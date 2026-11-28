@@ -413,7 +413,9 @@ async function newContext(browser, options = {}) {
         // the hero has scrolled away; until then it is off screen.
         if ((await link.getAttribute('tabindex')) === '-1') {
           if (label !== 'phone') continue
-          await page.mouse.wheel(0, 1400)
+          // Scroll just past the hero, however tall it is (UX-004-01 made the phone hero taller than the old fixed 1400 px).
+          const pastHero = await page.evaluate(() => Math.ceil(document.getElementById('hero').getBoundingClientRect().bottom) + 200)
+          await page.mouse.wheel(0, Math.max(1400, pastHero))
           await page.waitForFunction((el) => el.getAttribute('tabindex') === '0', await link.elementHandle(), { timeout: 3000 }).catch(() => {})
           if ((await link.getAttribute('tabindex')) !== '0') { failed.push(`link ${i + 1} (sticky bar) never appeared`); continue }
           await page.waitForTimeout(400)
