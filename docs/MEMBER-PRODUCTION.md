@@ -285,7 +285,9 @@ Some migrations are applied to staging but must wait for member Production.
 The first are 20261223000000 and 20261224000000 (BL-009, the waitlist to
 member journey), held by the founder on Nov 28, 2026, then 20261225000000
 (UX-004-05, the official account and official distribution), held until the
-founder approves it for member Production. A held migration is never pushed
+founder approves it for member Production, with 20261226000000 (sponsored
+distribution to several categories) and 20261227000000 (the official
+account's SP-UX-004 acceptance refinements) held with it. A held migration is never pushed
 to member Production.
 
 * **Plan and apply use the same list.** Both build the migration folder with

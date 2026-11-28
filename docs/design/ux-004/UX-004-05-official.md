@@ -140,10 +140,30 @@ the normal deletion path, so the deletion register and media cleanup apply.
 | North Star (`ops.connections`) | Pairs involving the official account are left out (so also creator and contribution insights). |
 | Founder overview | Activation, follows (7 days, by source), posts, creators posting and meaningful comments leave the official account out; official figures are reported apart under `official`. Members, scorecard and activation denominators read memberships, which the official account never holds. |
 | Activation | Follows of the official account never count towards "follows three creators" or the previous consumer metric. |
+| Advertising revenue (SP-UX-004 acceptance, 20261227000000) | No content ad is served on an official post (`app_ad_for`), so no content impression ever names the official account as the creator when the founder attributes campaign revenue. A trigger on `sim.revenue_entries` refuses any simulated revenue entry whose creator is the official account (`official_not_a_creator`): the founder's manual entry, campaign attribution and corrections alike. Feed ads, members' posts, the caps and every split are unchanged. |
 
 `analytics.events` keeps recording official activity with its account ids
 (as it does for every account); nothing computes metrics from it today. If a
 report is built on it later, it should filter `social.official_account`.
+
+### Acceptance refinements (20261227000000)
+
+After the founder's staging review: the official account must not create
+financial expectations or take part in member reward allocations (the
+revenue safeguards above), and it carries a system-controlled bio and link in
+bio. `ops.setup_official_account` now also sets (through the server-only
+helper `social.set_official_bio_and_link`), for the official account
+only, the bio "Don't just post. Get your split. Discover. Connect. Create.
+Contribute. Earn." and the link `https://splitpost.ca` (first-time setup is
+not marked done); the migration applies the same to an official account
+already set up, so staging needs no rerun. Members read them through
+`app_member_details` and `app_member_website`, like any profile. Held from
+member Production with 20261225000000. Tests:
+`supabase/tests-local/370_official_refinements.sql`,
+`supabase/tests/043_official_refinements.sql`; rollback
+`scripts/db/staging-rollback-official-refinements.sql` (phrase
+`REMOVE STAGING OFFICIAL REFINEMENTS`, run before the official account's own
+rollback) with `scripts/db/rollback-official-refinements-test.sh`.
 
 ## 5. Tests
 
