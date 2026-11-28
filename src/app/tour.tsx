@@ -1,21 +1,74 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Compass } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import { useMyProfile } from './AppApiContext'
 
 /**
- * The app tour (Nov 28): an optional, skippable, replayable walk through the
- * five destinations in the main navigation. It only points at what is there:
- * it never navigates, changes anything or blocks the app. Offered once inside
- * the Home guide; replayed from Profile, Help & getting started. Whether it
- * was seen is remembered on this device only (approved for the MVP).
+ * The app tour (Nov 28; UX-004-07): an optional, skippable, replayable walk
+ * through Splitpost's five principles (Discover, Connect, Create, Contribute
+ * and Earn), each explaining its value and spotlighting the navigation item
+ * where it happens. It only points at what is there: it never navigates,
+ * changes anything or blocks the app. Always reachable from Home (offered,
+ * then a compact "Take the tour" that stays after dismissal) and from Profile,
+ * Help & getting started. Whether it was seen is remembered on this device
+ * only (approved for the MVP); seeing it never brings back a mandatory step.
  */
 
-export const TOUR_STOPS: Array<{ key: string; title: string; body: string }> = [
-  { key: 'home', title: 'Home', body: 'Posts from the people you follow, newest first, with your Clique first. Your getting-started steps and goals sit at the top.' },
-  { key: 'discover', title: 'Discover', body: 'Find people and posts worth your time. Search, or switch between For you, People and Topics.' },
-  { key: 'create', title: 'Create', body: 'Share a post when you want to. Posting is optional: supporting the creators you value counts too.' },
-  { key: 'split', title: 'My Split', body: 'Your simulated rewards, Connection Points and both goal journeys, with what to do next.' },
-  { key: 'profile', title: 'Profile', body: 'Your posts, Your Insights, and Help & getting started, where you can take this tour again.' },
+export type TourStopDef = {
+  key: string
+  /** The navigation item to spotlight (data-tour in the navigation). */
+  spot: string
+  title: string
+  /** The founder-approved core message, verbatim. */
+  message: string
+  /** One plain, accurate sentence on the value of this principle. */
+  detail: string
+  /** Earn only: how members work toward earning a split, in order. */
+  how?: string[]
+}
+
+export const TOUR_STOPS: TourStopDef[] = [
+  {
+    key: 'discover',
+    spot: 'discover',
+    title: 'Discover',
+    message: 'Find valuable content and people who share your interests.',
+    detail: 'Search, or browse For you, People and Topics; nobody is added to your feed for you.',
+  },
+  {
+    key: 'connect',
+    spot: 'home',
+    title: 'Connect',
+    message: 'Build meaningful relationships through following and your Clique.',
+    detail: 'Home shows posts from the people you follow, newest first, and you choose who joins your Clique, whose posts come first.',
+  },
+  {
+    key: 'create',
+    spot: 'create',
+    title: 'Create',
+    message: 'Share your knowledge, creativity and experiences.',
+    detail: 'Posting is optional, and each post goes into your followers’ Home feeds.',
+  },
+  {
+    key: 'contribute',
+    spot: 'home',
+    title: 'Contribute',
+    message: 'Help others grow through meaningful engagement, sharing and genuine referrals.',
+    detail: 'Thoughtful comments, saves, reposts and shares on posts are recognized with Connection Points, and your personal invitation link is in My Split.',
+  },
+  {
+    key: 'earn',
+    spot: 'split',
+    title: 'Earn',
+    message: 'Understand how eligible contributions, qualification, review and rewards allocation work together.',
+    detail: 'My Split shows each step, and every pilot amount is simulated: nothing is paid.',
+    how: [
+      'Your contributions are recognized.',
+      'You meet all the goals for supporter earnings, creator earnings, or both: each is independent.',
+      'A founder review checks your eligibility.',
+      'Once it is approved, your locked simulated amounts unlock.',
+    ],
+  },
 ]
 
 const tourKey = (id: string) => `splitpost.tour.${id}`
@@ -36,7 +89,7 @@ export function markTourSeen(id: string) {
   }
 }
 
-type Tour = { start: () => void }
+type Tour = { start: () => void; seen: boolean; dismiss: () => void }
 const TourCtx = createContext<Tour | null>(null)
 
 /** The tour's controls, or null outside the members area. */
@@ -47,16 +100,62 @@ export function useTour() {
 export function TourProvider({ children }: { children: ReactNode }) {
   const { profile } = useMyProfile()
   const [step, setStep] = useState<number | null>(null)
-  const start = useCallback(() => setStep(0), [])
-  const finish = useCallback(() => {
+  const [seen, setSeen] = useState(() => tourSeen(profile.id))
+  const dismiss = useCallback(() => {
     markTourSeen(profile.id)
-    setStep(null)
+    setSeen(true)
   }, [profile.id])
+  const start = useCallback(() => {
+    dismiss()
+    setStep(0)
+  }, [dismiss])
+  const finish = useCallback(() => {
+    dismiss()
+    setStep(null)
+  }, [dismiss])
   return (
-    <TourCtx.Provider value={{ start }}>
+    <TourCtx.Provider value={{ start, seen, dismiss }}>
       {children}
       {step !== null && <TourStop step={step} onStep={setStep} onFinish={finish} />}
     </TourCtx.Provider>
+  )
+}
+
+/**
+ * The tour's entry on Home (UX-004-07). Until the tour has been seen it is a
+ * short offer with "Not now"; after that, or after "Not now", it stays as one
+ * compact "Take the tour" button, so the tour is never lost and never
+ * mandatory.
+ */
+export function HomeTourEntry() {
+  const tour = useTour()
+  if (!tour) return null
+  if (!tour.seen)
+    return (
+      <div className="mb-4 rounded-2xl bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900" data-testid="home-tour-entry" data-state="offer">
+        <p>
+          <strong className="font-semibold">New here?</strong> A one-minute tour of how Splitpost works: Discover, Connect, Create, Contribute and Earn.
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={tour.start} className={buttonClass('primary', 'sm')}>
+            <Compass className="h-4 w-4" aria-hidden="true" /> Take the tour
+          </button>
+          <button type="button" onClick={tour.dismiss} className={buttonClass('ghost', 'sm')}>
+            Not now
+          </button>
+        </div>
+      </div>
+    )
+  return (
+    <div className="-mt-2 mb-2 flex justify-end" data-testid="home-tour-entry" data-state="compact">
+      <button
+        type="button"
+        onClick={tour.start}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-brand-700 hover:bg-brand-50"
+      >
+        <Compass className="h-4 w-4" aria-hidden="true" /> Take the tour
+      </button>
+    </div>
   )
 }
 
@@ -77,11 +176,11 @@ function TourStop({ step, onStep, onFinish }: { step: number; onStep: (n: number
   const dialog = useRef<HTMLDivElement | null>(null)
   const returnTo = useRef<Element | null>(null)
   useLayoutEffect(() => {
-    const measure = () => setRect(target(stop.key))
+    const measure = () => setRect(target(stop.spot))
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [stop.key])
+  }, [stop.spot])
   useEffect(() => {
     if (!returnTo.current) returnTo.current = document.activeElement
     next.current?.focus()
@@ -114,7 +213,7 @@ function TourStop({ step, onStep, onFinish }: { step: number; onStep: (n: number
     ? { left: 16, right: 16, bottom: 96 }
     : below
       ? { left: 16, right: 16, bottom: window.innerHeight - rect.top + 16 }
-      : { left: rect.right + 16, top: Math.max(16, Math.min(rect.top - 16, window.innerHeight - 260)), width: 340 }
+      : { left: rect.right + 16, top: Math.max(16, Math.min(rect.top - 16, window.innerHeight - (stop.how ? 460 : 300))), width: 360 }
   return (
     <div className="fixed inset-0 z-[60]" data-testid="app-tour">
       {rect ? (
@@ -126,16 +225,32 @@ function TourStop({ step, onStep, onFinish }: { step: number; onStep: (n: number
       ) : (
         <div aria-hidden="true" className="absolute inset-0 bg-[rgb(15_20_30/0.62)]" />
       )}
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" className="absolute max-w-md rounded-[22px] bg-white p-5 shadow-xl" style={cardStyle}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" className="absolute max-h-[calc(100dvh-120px)] max-w-md overflow-y-auto rounded-[22px] bg-white p-5 shadow-xl" style={cardStyle} data-stop={stop.key}>
         <p className="text-[12px] font-bold uppercase tracking-wide text-brand-700">
           {step + 1} of {TOUR_STOPS.length}
         </p>
         <h2 id="tour-title" className="mt-1 font-display text-[20px] font-extrabold text-ink-900">
           {stop.title}
         </h2>
-        <p id="tour-body" className="mt-1 text-[15px] leading-relaxed text-ink-700">
-          {stop.body}
-        </p>
+        <div id="tour-body">
+          <p className="mt-1 text-[15.5px] font-semibold leading-snug text-ink-900" data-testid="tour-message">
+            {stop.message}
+          </p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-700">{stop.detail}</p>
+          {stop.how && (
+            <ol className="mt-3 space-y-1.5 text-[14px] leading-snug text-ink-800" data-testid="tour-earn-steps">
+              {stop.how.map((h, i) => (
+                <li key={h} className="flex gap-2.5">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-[12px] font-bold text-brand-800" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span>{h}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {last && <p className="mt-3 text-[12.5px] text-ink-600">Take this tour again any time from Home, or from Profile, Help &amp; getting started.</p>}
+        </div>
         <div className="mt-4 flex items-center justify-between gap-2">
           <button type="button" onClick={onFinish} className="text-[14px] font-semibold text-ink-600 hover:text-ink-900">
             Skip tour

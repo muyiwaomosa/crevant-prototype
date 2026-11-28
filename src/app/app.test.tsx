@@ -4201,12 +4201,23 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     steps: s,
   })
 
-  it('with the switch off, My Split is unchanged and shows no goals', async () => {
+  it('with the switch off, My Split shows no goals, and still explains how it works', async () => {
     const fake = fakeApi()
     renderApp('/app/split', fake.api)
     expect(await screen.findByRole('heading', { name: 'How My Split works' })).toBeTruthy()
     expect(screen.queryByTestId('split-progression')).toBeNull()
-    expect(screen.queryByTestId('goals-consumer')).toBeNull()
+    const page = screen.getByTestId('split-basic')
+    for (const id of ['splitpost-journey', 'journey-goal', 'goal-entitlement', 'split-achievements', 'split-hero', 'goal-action']) expect(within(page).queryAllByTestId(id)).toHaveLength(0)
+    expect(within(page).queryByRole('heading', { name: 'Your Splitpost Journey' })).toBeNull()
+    // The explanation is never empty (it used to render only while the goals were on).
+    expect(within(screen.getByTestId('split-explain')).getByTestId('explain-qualification').textContent).toMatch(/two independent qualifications/)
+    // Next actions point to places to contribute, without any goal or target.
+    const next = within(screen.getByTestId('split-next-actions')).getAllByTestId('next-action')
+    expect(next.map((n) => n.querySelector('a')?.getAttribute('href'))).toEqual(['/app/discover', '/app/clique', '/app/split#invite'])
+    expect(screen.getByTestId('split-next-actions').textContent).not.toMatch(/\d+ of \d+/)
+    // The order still holds: Connection Points, next actions, How My Split works, activity.
+    const order = [screen.getByTestId('split-points-section'), screen.getByTestId('split-next-actions'), screen.getByTestId('split-explain'), screen.getByRole('heading', { name: 'Recent activity' })]
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('Home holds getting started and both journeys in one compact component that minimizes to one line and comes back', async () => {
@@ -4225,15 +4236,17 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     // Qualification progress shows straight away, alongside the checklist, never after it.
     expect(guide.getByRole('heading', { name: 'Getting started' })).toBeTruthy()
     const supporter = guide.getByTestId('guide-journey-consumer')
-    expect(supporter.textContent).toMatch(/Supporter goals.*In progress.*Next: comment, save or repost thoughtfully · 21 of 30/)
+    expect(supporter.textContent).toMatch(/Supporter earnings.*In progress.*Next: comment, save or repost thoughtfully · 21 of 30/)
     expect(supporter.getAttribute('href')).toBe('/app/split#goals')
-    expect(guide.getByTestId('guide-journey-creator').textContent).toMatch(/Creator goals.*In progress/)
-    expect(guide.getByText(/Supporter goals never need a post/)).toBeTruthy()
+    expect(guide.getByTestId('guide-journey-creator').textContent).toMatch(/Creator earnings.*In progress/)
+    expect(guide.getByText(/Both apply to you automatically and are independent\. Supporter earnings never need a post/)).toBeTruthy()
+    // No identity framing: nobody is called a supporter or a creator.
+    expect(screen.getByTestId('home-guide').textContent).not.toMatch(/Supporter goals|Creator goals|as a supporter|as a creator/)
     // Minimize: one line that still shows both journeys, and an obvious way back.
     fireEvent.click(guide.getByRole('button', { name: 'Minimize' }))
     const min = await screen.findByTestId('home-guide')
     expect(min.getAttribute('data-state')).toBe('minimized')
-    expect(min.textContent).toMatch(/Getting started 0 of 4 · Supporter 1\/2 · Creator 0\/1/)
+    expect(min.textContent).toMatch(/Getting started 0 of 4 · Supporter earnings 1\/2 · Creator earnings 0\/1/)
     // Remembered on this device, and always restorable.
     cleanup()
     renderApp('/app', fake.api)
@@ -4267,7 +4280,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     renderApp('/app', fake.api)
     const guide = within(await screen.findByTestId('home-guide'))
     // No post needed: the supporter path is complete without publishing.
-    expect(guide.getByRole('heading', { name: 'Your goals' })).toBeTruthy()
+    expect(guide.getByRole('heading', { name: 'Your Splitpost Journey' })).toBeTruthy()
     expect(guide.queryByTestId('getting-started-steps')).toBeNull()
     expect(guide.getByTestId('guide-journey-consumer').textContent).toMatch(/Under review.*Eligibility review in progress; nothing unlocks until it’s approved/)
     cleanup()
@@ -4285,7 +4298,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(screen.queryByTestId('home-guide')).toBeNull()
   })
 
-  it('My Split is one page: the split (unlocked and locked, simulated), Connection Points, both journeys, then recent activity', async () => {
+  it('My Split is one page, in order: the total, locked and unlocked, Connection Points, Your Splitpost Journey, next actions, How My Split works, then achievements and activity', async () => {
     const fake = fakeApi()
     fake.rewards.points = { recognized: 970, redeemablePending: 0, redeemableApproved: 270, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 315 }
     fake.progression.my = {
@@ -4298,24 +4311,138 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     }
     renderApp('/app/split', fake.api)
     const hero = await screen.findByTestId('split-hero')
-    expect(hero.textContent).toMatch(/Your split so far.*Simulated.*\$12\.40.*Unlocked\$0\.00.*Locked\$12\.40.*As a supporter \$12\.40 · As a creator \$0\.00/)
-    expect(hero.textContent).toMatch(/Locked amounts are held until a journey’s 5 goals are met and its eligibility review is approved\. Nothing unlocks automatically/)
+    expect(hero.textContent).toMatch(/Your split so far.*Simulated.*\$12\.40.*Unlocked\$0\.00.*Locked\$12\.40.*Supporter earnings \$12\.40 · Creator earnings \$0\.00/)
+    expect(hero.textContent).toMatch(/Locked amounts are held until all the goals for those earnings are met and the eligibility review is approved\. Nothing unlocks automatically/)
     expect(hero.querySelector('svg')).toBeTruthy()
-    // The order on the page: split, Connection Points, goals, recent activity.
     const page = screen.getByTestId('split-progression')
-    const order = ['split-hero', 'split-points', 'goals-consumer', 'goals-creator'].map((id) => within(page).getByTestId(id))
+    const order = [
+      'split-total',
+      'split-amounts',
+      'split-points',
+      'splitpost-journey',
+      'split-next-actions',
+      'split-explain',
+      'split-achievements',
+      'points-history-or-empty',
+    ].map((id) => (id === 'points-history-or-empty' ? within(page).getByRole('heading', { name: 'Recent activity' }) : within(page).getByTestId(id)))
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(page).getByRole('heading', { name: 'Recent activity' })).toBeTruthy()
+    expect(within(page).getByRole('heading', { name: 'Your Splitpost Journey' })).toBeTruthy()
+    expect(within(page).getByRole('heading', { name: 'Recommended next actions' })).toBeTruthy()
+    expect(within(page).getByRole('heading', { name: 'How My Split works' })).toBeTruthy()
+    expect(within(page).getByRole('heading', { name: 'Recent achievements and activity' })).toBeTruthy()
     expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized970Counts your contribution\. Not redeemable\.Redeemable270/)
-    // The terms and the breakdown are one tap away.
-    const explain = screen.getByTestId('split-explain')
-    expect(explain.textContent).toMatch(/Locked is accumulated but held until that journey's goals are met and its eligibility review is approved/)
+    // Each entitlement's locked and unlocked amounts, apart, in Earn.
     expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Simulated.*Accumulated\$12\.40Locked\$12\.40Unlocked\$0\.00Settled\$0\.00/)
     expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Estimated for your reward-eligible points this month: \$3\.15/)
-    expect(explain.textContent).toMatch(/Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules\. All pilot amounts are simulated\./)
     expect(screen.getByTestId('earnings-creator')).toBeTruthy()
-    // No split percentages are shown to members (legal review safeguard).
+    expect(screen.getByTestId('journey-earn').textContent).toMatch(
+      /Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules\. All pilot amounts are simulated\./,
+    )
+    // No identity blocks, and no combined percentage across all goals (nor any split percentage: legal review safeguard).
+    expect(page.textContent).not.toMatch(/Supporter Journey|Creator Journey|Supporter goals|Creator goals|As a supporter|As a creator/)
     expect(page.textContent).not.toMatch(/\d+\s*%/)
+    expect(within(page).queryByText(/goals met overall|of all goals/i)).toBeNull()
+  })
+
+  it('Your Splitpost Journey groups every goal once under Connect, Create, Contribute and Earn, each tagged with the earnings it counts toward', async () => {
+    const fake = fakeApi()
+    const all = {
+      creator: [['original_posts', 20, 20], ['posting_weeks', 1, 3], ['genuine_followers', 40, 100], ['clique_connections', 2, 5], ['returning_supporters', 0, 5]],
+      consumer: [['clique_creators', 3, 10], ['meaningful_engagements', 13, 30], ['engaged_creators', 3, 3], ['supporting_weeks', 1, 4], ['external_shares', 1, 5], ['qualified_referrals', 0, 5]],
+    } as const
+    fake.progression.my = {
+      enabled: true,
+      goodStanding: true,
+      creator: journey('in_progress', steps(all.creator.map((x) => [...x]))),
+      consumer: journey('in_progress', steps(all.consumer.map((x) => [...x]))),
+      notices: [],
+      earnings: { creator: money(0, 0), consumer: money(0, 0) },
+    }
+    renderApp('/app/split', fake.api)
+    const journeyEl = await screen.findByTestId('splitpost-journey')
+    const metricsIn = (k: string) => within(screen.getByTestId(`journey-${k}`)).queryAllByTestId('journey-goal').map((g) => `${g.getAttribute('data-audience')}:${g.getAttribute('data-metric')}`)
+    expect(metricsIn('connect')).toEqual(['consumer:clique_creators', 'creator:genuine_followers', 'creator:clique_connections', 'creator:returning_supporters'])
+    expect(metricsIn('create')).toEqual(['creator:original_posts', 'creator:posting_weeks'])
+    expect(metricsIn('contribute')).toEqual(['consumer:meaningful_engagements', 'consumer:engaged_creators', 'consumer:supporting_weeks', 'consumer:external_shares', 'consumer:qualified_referrals'])
+    expect(metricsIn('earn')).toEqual([])
+    const every = within(journeyEl).getAllByTestId('journey-goal')
+    expect(every).toHaveLength(11)
+    expect(new Set(every.map((g) => g.getAttribute('data-metric'))).size).toBe(11)
+    for (const k of ['connect', 'create', 'contribute', 'earn']) expect(within(screen.getByTestId(`journey-${k}`)).getByRole('heading', { level: 3 })).toBeTruthy()
+    expect(screen.getByTestId('journey-connect').textContent).toMatch(/^Connect, Build meaningful relationships/)
+    expect(screen.getByTestId('journey-create').textContent).toMatch(/^Create, Share something valuable/)
+    expect(screen.getByTestId('journey-contribute').textContent).toMatch(/^Contribute, Help others grow/)
+    expect(screen.getByTestId('journey-earn').textContent).toMatch(/^Earn, Benefit from the value you help create/)
+    // Each goal: description, progress against target, a bar, status and the next action, tagged with its entitlement.
+    const clique = every.find((g) => g.getAttribute('data-metric') === 'clique_creators')!
+    const c = within(clique)
+    expect(c.getByRole('heading', { name: 'Add creators to your Clique' })).toBeTruthy()
+    expect(clique.textContent).toMatch(/Creators you keep in your Clique now\. Following someone doesn’t add them/)
+    expect(c.getByTestId('goal-progress').textContent).toBe('3 of 10 creators')
+    expect(c.getByTestId('goal-status').textContent).toBe('In progress')
+    expect(c.getByText('7 more to go')).toBeTruthy()
+    expect(c.getByRole('link', { name: 'Choose your Clique' }).getAttribute('href')).toBe('/app/clique')
+    expect(c.getByTestId('goal-entitlement').textContent).toBe('Counts toward Supporter earnings')
+    expect(clique.querySelector('[style*="width: 30%"]')).toBeTruthy()
+    const followers = within(every.find((g) => g.getAttribute('data-metric') === 'genuine_followers')!)
+    expect(followers.getByRole('heading', { name: 'Build genuine followers' })).toBeTruthy()
+    expect(followers.getByTestId('goal-entitlement').textContent).toBe('Counts toward Creator earnings')
+    expect(within(screen.getByTestId('journey-connect')).getByRole('heading', { name: 'Be added to other members’ Cliques' })).toBeTruthy()
+    expect(within(screen.getByTestId('journey-connect')).getByRole('heading', { name: 'Build returning active supporters (last 28 days)' })).toBeTruthy()
+    expect(within(screen.getByTestId('journey-create')).getByRole('heading', { name: 'Publish eligible original posts' })).toBeTruthy()
+    expect(within(screen.getByTestId('journey-create')).getByRole('heading', { name: 'Publish consistently across the required weeks (last 28 days)' })).toBeTruthy()
+    // A completed goal stays visible as an achievement, in its category and in the achievements list, with no further action.
+    const posts = every.find((g) => g.getAttribute('data-metric') === 'original_posts')!
+    expect(posts.getAttribute('data-state')).toBe('achieved')
+    expect(within(posts).getByTestId('goal-status').textContent).toBe('Achieved')
+    expect(within(posts).queryByRole('link')).toBeNull()
+    const achievements = within(screen.getByTestId('split-achievements')).getAllByTestId('achievement').map((a) => a.textContent)
+    expect(achievements).toEqual([
+      'Support different creators: 3 of 3Counts toward Supporter earnings',
+      'Publish eligible original posts: 20 of 20Counts toward Creator earnings',
+    ])
+    // Recommended next actions: the closest to done first, across both, with the existing links.
+    const next = within(screen.getByTestId('split-next-actions')).getAllByTestId('next-action')
+    expect(next).toHaveLength(3)
+    expect(next[0].textContent).toMatch(/Comment, save or repost thoughtfullyCounts toward Supporter earnings13 of 30\. 17 more times to go\./)
+    expect(within(next[0]).getByRole('link', { name: 'Find a post to support' }).getAttribute('href')).toBe('/app/discover')
+  })
+
+  it('Earn shows each entitlement on its own: its goals, status and amounts, never one combined figure', async () => {
+    const fake = fakeApi()
+    fake.progression.my = {
+      enabled: true,
+      goodStanding: true,
+      creator: journey('in_progress', steps([['original_posts', 2, 20], ['genuine_followers', 4, 100]])),
+      consumer: journey('in_progress', steps([['clique_creators', 10, 10], ['meaningful_engagements', 12, 30], ['external_shares', 1, 5]])),
+      notices: [],
+      earnings: { creator: money(0, 0), consumer: money(1240, 1240) },
+    }
+    renderApp('/app/split#goals', fake.api)
+    const earn = within(await screen.findByTestId('journey-earn'))
+    expect(earn.getByTestId('earn-independence').textContent).toBe(
+      'Supporter earnings and creator earnings are independent. Supporter earnings need only the supporter goals, and creator earnings need only the creator goals. Both apply to every member automatically: you never choose one, and you can work toward either, both or neither.',
+    )
+    expect(earn.getByTestId('entitlement-consumer-status').textContent).toBe('In progress')
+    expect(earn.getByTestId('entitlement-consumer-count').textContent).toBe('1 of 3 of its goals met')
+    expect(earn.getByTestId('entitlement-consumer-needs').textContent).toBe(
+      'Needs only its own goals, in Connect and Contribute: add creators to your clique; comment, save or repost thoughtfully; share posts outside splitpost.',
+    )
+    expect(earn.getByTestId('entitlement-consumer-line').textContent).toBe('Next: comment, save or repost thoughtfully.')
+    expect(earn.getByTestId('entitlement-creator-status').textContent).toBe('In progress')
+    expect(earn.getByTestId('entitlement-creator-count').textContent).toBe('0 of 2 of its goals met')
+    expect(earn.getByTestId('entitlement-creator-needs').textContent).toMatch(/^Needs only its own goals, in Create and Connect: publish eligible original posts; build genuine followers\.$/)
+    expect(earn.getByTestId('review-rule').textContent).toBe(
+      'Goals can be met in any order. Meeting all 5 goals starts an eligibility review. Nothing unlocks automatically: locked amounts unlock only if the review is approved.',
+    )
+    expect(earn.getByTestId('earn-allocation').textContent).toMatch(/Creator earnings are your simulated share of the advertising shown with your own posts/)
+    expect(earn.getByTestId('earn-allocation').textContent).toMatch(/in the pilot, only qualified referrals are reward eligible/)
+    expect(within(earn.getByTestId('entitlement-consumer')).getByText(/Goals in force since November 26, 2026/)).toBeTruthy()
+    // Every goal row names the earnings it counts toward, and nothing adds the two entitlements' goals together.
+    const tags = screen.getAllByTestId('journey-goal').map((g) => within(g).getByTestId('goal-entitlement').textContent)
+    expect(tags.filter((t) => t === 'Counts toward Supporter earnings')).toHaveLength(3)
+    expect(tags.filter((t) => t === 'Counts toward Creator earnings')).toHaveLength(2)
+    expect(screen.getByTestId('split-progression').textContent).not.toMatch(/1 of 5 goals|of 5 goals met|\d+\s*%/)
   })
 
   it('a new member with nothing yet sees $0.00 and a plain empty state, never a promise', async () => {
@@ -4333,54 +4460,52 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(screen.getByTestId('split-total').textContent).toBe('$0.00')
     expect(hero.textContent).toMatch(/Nothing yet\. Your split grows as you post and as you support the creators you value/)
     expect(hero.textContent).not.toMatch(/guarantee|will earn/i)
-    expect(within(screen.getByTestId('goals-consumer')).getByRole('link', { name: 'Choose your Clique' }).getAttribute('href')).toBe('/app/clique')
+    expect(within(screen.getByTestId('journey-connect')).getByRole('link', { name: 'Choose your Clique' }).getAttribute('href')).toBe('/app/clique')
+    expect(within(screen.getByTestId('split-achievements')).getByText('Each goal you meet is listed here, and stays.')).toBeTruthy()
   })
 
-  it('each journey always shows its title, milestones met and status; its milestones and each milestone open and close; meeting all five starts a review', async () => {
-    const fake = fakeApi()
-    fake.progression.my = {
-      enabled: true,
-      goodStanding: true,
-      creator: journey('in_progress', steps([['original_posts', 0, 20]])),
-      consumer: journey('in_progress', steps([['clique_creators', 10, 10], ['meaningful_engagements', 12, 30], ['external_shares', 1, 5]])),
-      notices: [],
-      earnings: { creator: money(0, 0), consumer: money(1240, 1240) },
+  it('How My Split works always explains the rules, whether or not the goals are on, with no percentages', async () => {
+    for (const on of [false, true]) {
+      const fake = fakeApi()
+      if (on)
+        fake.progression.my = {
+          enabled: true,
+          goodStanding: true,
+          creator: journey('in_progress', steps([['original_posts', 0, 20]])),
+          consumer: journey('in_progress', steps([['clique_creators', 0, 10]])),
+          notices: [],
+          earnings: { creator: money(0, 0), consumer: money(0, 0) },
+        }
+      renderApp('/app/split', fake.api)
+      const explain = await screen.findByTestId('split-explain')
+      expect(within(explain).getByRole('heading', { name: 'How My Split works' })).toBeTruthy()
+      const topics = ['recognized', 'points', 'eligible', 'qualification', 'locked', 'unlock', 'simulated'].map((k) => within(explain).getByTestId(`explain-${k}`))
+      expect(topics.map((t) => t.querySelector('summary')?.textContent)).toEqual([
+        'How your contributions are recognized',
+        'What Connection Points are',
+        'Which contributions are eligible for rewards allocation',
+        'How qualification works',
+        'Why earnings may be locked',
+        'How locked earnings unlock',
+        'Why pilot earnings are simulated',
+      ])
+      // Every topic has content: it never opens onto nothing.
+      for (const t of topics) expect((t.textContent ?? '').length).toBeGreaterThan(80)
+      expect(topics[0].textContent).toMatch(/Likes, follows, adding someone to your Clique, viewing ads and activity on your own posts earn no points/)
+      expect(topics[1].textContent).toMatch(/Reward-eligible \(redeemable\) points come only from qualified referrals in the pilot, after a review/)
+      expect(topics[2].textContent).toMatch(/simulated fan rewards pool is shared across approved reward-eligible points/)
+      expect(topics[3].textContent).toMatch(/supporter earnings need only the supporter goals, and creator earnings need only the creator goals/)
+      expect(topics[3].textContent).toMatch(/Nothing unlocks automatically: locked amounts unlock only if the review is approved/)
+      expect(topics[4].textContent).toMatch(/Locked doesn’t mean lost/)
+      expect(topics[5].textContent).toMatch(/Nothing unlocks automatically\. Once the eligibility review for those earnings is approved/)
+      expect(topics[6].textContent).toMatch(/nothing is collected, held or paid out, and points have no cash value/)
+      expect(within(explain).getByTestId('split-terms').textContent).toMatch(/Locked is accumulated but held until all the goals for those earnings are met and the eligibility review is approved/)
+      expect(explain.textContent).not.toMatch(/\d+\s*%/)
+      // Opening a topic works.
+      fireEvent.click(topics[0].querySelector('summary')!)
+      expect((topics[0] as HTMLDetailsElement).open).toBe(true)
+      cleanup()
     }
-    renderApp('/app/split#goals', fake.api)
-    const consumer = await screen.findByTestId('goals-consumer')
-    const card = within(consumer)
-    // The journey with the suggested next step starts open; the other starts collapsed but keeps its summary.
-    expect(consumer.getAttribute('data-open')).toBe('true')
-    const creator = screen.getByTestId('goals-creator')
-    expect(creator.getAttribute('data-open')).toBe('false')
-    expect(screen.getByTestId('goals-creator-badge').textContent).toBe('In progress')
-    expect(screen.getByTestId('goals-creator-count').textContent).toBe('0 of 1 goals met')
-    expect(within(creator).getByText('Creator goals')).toBeTruthy()
-    expect(screen.getByTestId('goals-consumer-badge').textContent).toBe('In progress')
-    expect(screen.getByTestId('goals-consumer-count').textContent).toBe('1 of 3 goals met')
-    expect(screen.getByTestId('goals-consumer-status').textContent).toBe('Next: comment, save or repost thoughtfully.')
-    // What is left, in any order, then what is done. The suggested milestone is open; the others open on a tap.
-    expect(card.getByText('To do, in any order')).toBeTruthy()
-    const rows = card.getAllByTestId('goal-step')
-    expect(rows.map((x) => x.getAttribute('data-suggested'))).toEqual(['true', null, null])
-    expect(rows[0].textContent).toMatch(/Comment, save or repost thoughtfully12 \/ 30.*18 more to go.*Find a post to support/)
-    expect(within(rows[0]).getByRole('link', { name: 'Find a post to support' }).getAttribute('href')).toBe('/app/discover')
-    expect(within(rows[1]).queryByRole('link')).toBeNull()
-    fireEvent.click(within(rows[1]).getByRole('button', { name: /Share posts outside Splitpost/ }))
-    expect(within(rows[1]).getByText('4 more to go')).toBeTruthy()
-    fireEvent.click(within(rows[0]).getByRole('button', { name: /Comment, save or repost/ }))
-    expect(within(rows[0]).queryByText('18 more to go')).toBeNull()
-    expect(within(card.getByTestId('goals-done')).getByText(/Keep creators in your Clique/)).toBeTruthy()
-    expect(card.getByText(/Locked for this journey: \$12\.40 \(simulated\)/)).toBeTruthy()
-    expect(card.getByTestId('review-rule-consumer').textContent).toBe(
-      'Goals can be met in any order. Meeting all 5 goals starts an eligibility review. Nothing unlocks automatically: locked amounts unlock only if the review is approved.',
-    )
-    expect(card.getByText(/Goals in force since November 26, 2026/)).toBeTruthy()
-    // Collapsing keeps the title, count and status on screen.
-    fireEvent.click(card.getByRole('button', { name: /Supporter goals/ }))
-    expect(consumer.getAttribute('data-open')).toBe('false')
-    expect(screen.getByTestId('goals-consumer-count').textContent).toBe('1 of 3 goals met')
-    expect(screen.getByTestId('goals-consumer-badge').textContent).toBe('In progress')
   })
 
   it('old links to My Goals and My Activity land on the same page', async () => {
@@ -4395,7 +4520,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     }
     for (const path of ['/app/split?face=goals', '/app/split?face=activity']) {
       renderApp(path, fake.api)
-      expect(await screen.findByTestId('goals-consumer')).toBeTruthy()
+      expect(await screen.findByTestId('splitpost-journey')).toBeTruthy()
       expect(screen.getByRole('heading', { name: 'Recent activity' })).toBeTruthy()
       expect(screen.queryAllByRole('tab')).toHaveLength(0)
       cleanup()
@@ -4454,7 +4579,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     cleanup()
     fake.progression.my = my(10)
     renderApp('/app/discover', fake.api)
-    expect((await screen.findByTestId('recognition')).textContent).toMatch(/Goal complete: keep creators in your clique.*1 of your 2 supporter goals/)
+    expect((await screen.findByTestId('recognition')).textContent).toMatch(/Goal complete: add creators to your clique.*1 of your 2 supporter goals/)
     cleanup()
     renderApp('/app/discover', fake.api)
     await screen.findByRole('tablist', { name: 'Discover views' })
@@ -4482,12 +4607,12 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     }
     renderApp('/app/u/creator_1', fake.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Join Clique (Creator 1)' }))
-    expect((await screen.findByTestId('recognition')).textContent).toMatch(/Added to your Clique.*keep creators in your clique, 3 of 10/)
+    expect((await screen.findByTestId('recognition')).textContent).toMatch(/Added to your Clique.*add creators to your clique, 3 of 10/)
     // One message, not two.
     expect(screen.queryByTestId('relationship-notice')).toBeNull()
   })
 
-  it('shows Under review, Qualified with optional growth guidance, and a paused amount', async () => {
+  it('shows Under review, Qualified with optional growth guidance, and a paused amount, per entitlement', async () => {
     const fake = fakeApi()
     fake.progression.my = {
       enabled: true,
@@ -4500,22 +4625,58 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     renderApp('/app/split', fake.api)
     expect((await screen.findByTestId('earnings-creator')).textContent).toMatch(/Paused while under review: \$20\.00/)
     expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Locked\$0\.00Unlocked\$5\.00/)
-    expect((await screen.findByTestId('goals-creator-badge')).textContent).toBe('Under review')
-    fireEvent.click(within(screen.getByTestId('goals-creator')).getByRole('button', { name: /Creator goals/ }))
-    expect(screen.getByTestId('goals-creator-status').textContent).toBe(
+    expect(screen.getByTestId('entitlement-creator-status').textContent).toBe('Under review')
+    expect(screen.getByTestId('entitlement-creator-line').textContent).toBe(
       'You have met all 5 goals, so your eligibility is under review. Locked amounts unlock only if the review is approved.',
     )
-    const creator = within(screen.getByTestId('goals-creator'))
+    const creator = within(screen.getByTestId('entitlement-creator'))
     expect(creator.getByTestId('progress-notice').textContent).toMatch(/One advertising entry is being checked\. Nothing is taken/)
-    expect(screen.getByTestId('goals-consumer-badge').textContent).toBe('Qualified')
-    expect(screen.getByTestId('goals-consumer-count').textContent).toBe('1 of 1 goals met')
-    fireEvent.click(within(screen.getByTestId('goals-consumer')).getByRole('button', { name: /Supporter goals/ }))
+    expect(screen.getByTestId('entitlement-consumer-status').textContent).toBe('Qualified')
+    expect(screen.getByTestId('entitlement-consumer-count').textContent).toBe('1 of 1 of its goals met')
+    expect(screen.getByTestId('entitlement-consumer-line').textContent).toBe('Qualified after review. These simulated earnings are unlocked. Nothing is paid during the pilot.')
     expect(screen.getByTestId('growth-consumer').textContent).toMatch(/Qualified on November 20, 2026.*Keep growing \(optional\).*never depends on them/)
-    // A creator hold is not shown on the supporter card.
-    expect(within(screen.getByTestId('goals-consumer')).queryByTestId('progress-notice')).toBeNull()
+    // A creator hold is not shown on supporter earnings.
+    expect(within(screen.getByTestId('entitlement-consumer')).queryByTestId('progress-notice')).toBeNull()
+    // Achievements keep the met goals and both milestones.
+    const achieved = within(screen.getByTestId('split-achievements')).getAllByTestId('achievement').map((a) => a.textContent)
+    expect(achieved).toEqual([
+      'Qualified for supporter earnings on November 20, 2026Counts toward Supporter earnings',
+      'Share posts outside Splitpost: 5 of 5Counts toward Supporter earnings',
+      'All goals met for creator earnings: eligibility review startedCounts toward Creator earnings',
+      'Publish eligible original posts: 20 of 20Counts toward Creator earnings',
+    ])
+    // Nothing left to suggest: both are past their goals.
+    expect(within(screen.getByTestId('split-next-actions')).getByText(/No goal is waiting on you right now/)).toBeTruthy()
   })
 
-  it('a revoked qualification tells the member why and how to appeal, even with the journey collapsed', async () => {
+  it('supporter earnings qualify on the supporter goals alone, with no creator goal met and no post', async () => {
+    const fake = fakeApi()
+    fake.progression.my = {
+      enabled: true,
+      goodStanding: true,
+      creator: journey('in_progress', steps([['original_posts', 0, 20], ['posting_weeks', 0, 3], ['genuine_followers', 0, 100], ['clique_connections', 0, 5], ['returning_supporters', 0, 5]])),
+      consumer: journey(
+        'qualified',
+        steps([['clique_creators', 10, 10], ['meaningful_engagements', 30, 30], ['engaged_creators', 3, 3], ['supporting_weeks', 4, 4], ['external_shares', 5, 5], ['qualified_referrals', 5, 5]]),
+        '2026-11-27T00:00:00Z',
+      ),
+      notices: [],
+      earnings: { creator: money(0, 0), consumer: money(900, 0, 900) },
+    }
+    renderApp('/app/split', fake.api)
+    expect((await screen.findByTestId('entitlement-consumer-status')).textContent).toBe('Qualified')
+    expect(screen.getByTestId('entitlement-creator-status').textContent).toBe('In progress')
+    expect(screen.getByTestId('entitlement-creator-count').textContent).toBe('0 of 5 of its goals met')
+    expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Locked\$0\.00Unlocked\$9\.00/)
+    // Every supporter goal is achieved; every creator goal is still open, and only those are suggested next.
+    const goals = screen.getAllByTestId('journey-goal')
+    expect(goals.filter((g) => g.getAttribute('data-audience') === 'consumer').every((g) => g.getAttribute('data-state') === 'achieved')).toBe(true)
+    expect(goals.filter((g) => g.getAttribute('data-audience') === 'creator').every((g) => g.getAttribute('data-state') === 'in_progress')).toBe(true)
+    const next = within(screen.getByTestId('split-next-actions')).getAllByTestId('next-action')
+    expect(next.every((n) => /Creator earnings/.test(n.textContent ?? ''))).toBe(true)
+  })
+
+  it('a revoked qualification tells the member why and how to appeal, on that entitlement only', async () => {
     const fake = fakeApi()
     fake.progression.my = {
       enabled: true,
@@ -4526,9 +4687,11 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
       earnings: { creator: money(4000, 4000), consumer: money(0, 0) },
     }
     renderApp('/app/split', fake.api)
-    expect((await screen.findByTestId('goals-creator-badge')).textContent).toBe('Qualification revoked')
-    expect(screen.getByTestId('goals-creator').getAttribute('data-open')).toBe('false')
-    expect(within(screen.getByTestId('goals-creator')).getByTestId('progress-notice').textContent).toMatch(/revoked after a review\. To appeal, send us a message through Feedback/)
+    expect((await screen.findByTestId('entitlement-creator-status')).textContent).toBe('Qualification revoked')
+    expect(within(screen.getByTestId('entitlement-creator')).getByTestId('progress-notice').textContent).toMatch(/revoked after a review\. To appeal, send us a message through Feedback/)
+    expect(within(screen.getByTestId('entitlement-consumer')).queryByTestId('progress-notice')).toBeNull()
+    // A goal outside the catalogue still shows, in its closest category.
+    expect(within(screen.getByTestId('journey-contribute')).getAllByTestId('journey-goal').map((g) => g.getAttribute('data-metric'))).toEqual(['shares'])
   })
 
   it('the founder sets goals, approves a member under review and runs a simulated settlement; the scorecard is labelled', async () => {
@@ -4541,11 +4704,11 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     renderApp('/app/control', f.api)
     const form = within(await screen.findByTestId('goal-form-creator'))
     expect(form.getByText(/Not set\. Until every value is set, nobody on this journey qualifies/)).toBeTruthy()
-    fireEvent.change(form.getByLabelText('Publish original posts'), { target: { value: '0' } })
+    fireEvent.change(form.getByLabelText('Publish eligible original posts'), { target: { value: '0' } })
     fireEvent.change(form.getByLabelText('Reason'), { target: { value: 'pilot goals v1' } })
     fireEvent.click(form.getByRole('button', { name: 'Save creator goals' }))
     expect(await form.findByText('Give every goal a whole number of 1 or more.')).toBeTruthy()
-    fireEvent.change(form.getByLabelText('Publish original posts'), { target: { value: '20' } })
+    fireEvent.change(form.getByLabelText('Publish eligible original posts'), { target: { value: '20' } })
     fireEvent.click(form.getByRole('button', { name: 'Save creator goals' }))
     expect(await screen.findByText(/In force since .*: pilot goals v1\. 0 met\./)).toBeTruthy()
     expect(f.progression.setCalls).toEqual([{ audience: 'creator', targets: { original_posts: 20 }, reason: 'pilot goals v1' }])
@@ -4564,7 +4727,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(f.progression.settleCalls).toEqual(['November statement'])
     const card = screen.getByTestId('progression-scorecard').textContent
     expect(card).toMatch(/Creators \(4\)Members who published/)
-    expect(card).toMatch(/Publish original posts: 1 \(25%\)/)
+    expect(card).toMatch(/Publish eligible original posts: 1 \(25%\)/)
     expect(card).toMatch(/Qualified referrals: 7; at most 1 supporters can reach the referral goal/)
   })
 
@@ -4597,54 +4760,108 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
   })
 })
 
-describe('the app tour (Nov 28): optional, skippable, replayable', () => {
-  it('is offered once inside the Home guide, walks the five destinations, and can be skipped; it changes nothing', async () => {
+describe('the app tour (Nov 28; UX-004-07): five principles, optional, replayable, always on Home', () => {
+  it('is offered on Home, walks the five principles with the approved messages, and can be skipped; it changes nothing', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     renderApp('/app', fake.api)
-    const offer = within(await screen.findByTestId('tour-offer'))
-    fireEvent.click(offer.getByRole('button', { name: 'Take the tour' }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'Home' }))
+    const entry = await screen.findByTestId('home-tour-entry')
+    expect(entry.getAttribute('data-state')).toBe('offer')
+    fireEvent.click(within(entry).getByRole('button', { name: 'Take the tour' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Discover' }))
     expect(dialog.getByText('1 of 5')).toBeTruthy()
-    const seen: string[] = []
+    const seen: Array<[string, string]> = []
     for (let i = 0; i < 5; i++) {
       const d = within(screen.getByRole('dialog'))
-      seen.push(d.getByRole('heading').textContent ?? '')
+      seen.push([d.getByRole('heading').textContent ?? '', d.getByTestId('tour-message').textContent ?? ''])
       if (i < 4) fireEvent.click(d.getByRole('button', { name: 'Next' }))
     }
-    expect(seen).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
-    expect(within(screen.getByRole('dialog')).getByText(/Help & getting started, where you can take this tour again/)).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back' }))
-    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('My Split')
+    expect(seen).toEqual([
+      ['Discover', 'Find valuable content and people who share your interests.'],
+      ['Connect', 'Build meaningful relationships through following and your Clique.'],
+      ['Create', 'Share your knowledge, creativity and experiences.'],
+      ['Contribute', 'Help others grow through meaningful engagement, sharing and genuine referrals.'],
+      ['Earn', 'Understand how eligible contributions, qualification, review and rewards allocation work together.'],
+    ])
+    // Earn says how members work toward a split: recognized, goals met, founder review, then locked amounts unlock.
+    const earn = within(screen.getByRole('dialog'))
+    expect(earn.getByTestId('tour-earn-steps').textContent).toMatch(
+      /Your contributions are recognized\..*You meet all the goals for supporter earnings, creator earnings, or both: each is independent\..*A founder review checks your eligibility\..*Once it is approved, your locked simulated amounts unlock\./,
+    )
+    expect(earn.getByText(/Take this tour again any time from Home, or from Profile, Help & getting started/)).toBeTruthy()
+    fireEvent.click(earn.getByRole('button', { name: 'Back' }))
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Contribute')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    // Not offered again on this device.
-    expect(screen.queryByTestId('tour-offer')).toBeNull()
+    // Not offered again, but still on Home as a compact entry.
+    expect(screen.getByTestId('home-tour-entry').getAttribute('data-state')).toBe('compact')
     cleanup()
     renderApp('/app', fake.api)
-    await screen.findByTestId('home-guide')
-    expect(screen.queryByTestId('tour-offer')).toBeNull()
+    const again = await screen.findByTestId('home-tour-entry')
+    expect(again.getAttribute('data-state')).toBe('compact')
+    fireEvent.click(within(again).getByRole('button', { name: 'Take the tour' }))
+    expect(await screen.findByRole('dialog', { name: 'Discover' })).toBeTruthy()
   })
 
-  it('can be replayed from Help & getting started, and Escape closes it', async () => {
+  it('spotlights the navigation item for each principle', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    renderApp('/app', fake.api)
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Take the tour' }))
+    const stops: string[] = []
+    for (let i = 0; i < 5; i++) {
+      const d = screen.getByRole('dialog')
+      stops.push(d.getAttribute('data-stop') ?? '')
+      if (i < 4) fireEvent.click(within(d).getByRole('button', { name: 'Next' }))
+    }
+    expect(stops).toEqual(['discover', 'connect', 'create', 'contribute', 'earn'])
+    for (const key of ['discover', 'home', 'create', 'split']) expect(document.querySelectorAll(`[data-tour="${key}"]`).length).toBeGreaterThan(0)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('can be replayed from Help & getting started, keeps focus in the card, and Escape closes it', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     renderApp('/app/help', fake.api)
     fireEvent.click(await screen.findByTestId('help-tour'))
-    expect(await screen.findByRole('dialog', { name: 'Home' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Discover' })).toBeTruthy()
     expect(document.activeElement?.textContent).toBe('Next')
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Help & getting started' })).toBeTruthy()
   })
 
-  it('"Not now" dismisses the offer without starting the tour', async () => {
+  it('"Not now" dismisses the offer without starting the tour, and the Home entry stays', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('tour-offer')).getByRole('button', { name: 'Not now' }))
-    expect(screen.queryByTestId('tour-offer')).toBeNull()
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Not now' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    const entry = screen.getByTestId('home-tour-entry')
+    expect(entry.getAttribute('data-state')).toBe('compact')
+    expect(within(entry).getByRole('button', { name: 'Take the tour' })).toBeTruthy()
+    expect(within(entry).queryByRole('button', { name: 'Not now' })).toBeNull()
+  })
+
+  it('stays on Home after getting started is done, even with no guide left to show', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('splitpost.tour.me', 'seen')
+    const fake = fakeApi()
+    fake.rewards.points = { recognized: 10, redeemablePending: 0, redeemableApproved: 0, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 0 }
+    fake.setDetails('me', { bio: 'Hello', topics: [] })
+    for (const c of ['c1', 'c2', 'c3']) fake.follows.add(fake.key('me', c))
+    fake.clique.add(fake.key('me', 'c1'))
+    renderApp('/app', fake.api)
+    const entry = await screen.findByTestId('home-tour-entry')
+    expect(entry.getAttribute('data-state')).toBe('compact')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(screen.queryByTestId('home-guide')).toBeNull()
+    expect(screen.getByTestId('home-tour-entry')).toBeTruthy()
   })
 })
 
