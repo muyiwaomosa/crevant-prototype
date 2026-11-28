@@ -225,3 +225,40 @@ git diff -- docs/function-evidence-log.md
 ```
 
 The last one catches rows that were never stashed (the v3 attempt may be there). The evidence log holds no secrets by design, but glance before pasting. Keep both stashes until #148 merges.
+
+## D. SP-UX-004 on staging (one session)
+
+**Deploy, in this order:**
+1. **Merge [#158](https://github.com/muyiwaomosa/crevant-prototype/pull/158), the SP-UX-004 integration.** This also updates your founder-only Production app. Its two new migrations are held from Production, and the new screens stay hidden there until they are released.
+2. **Run Actions, Deploy database to staging**, from `main`, and approve `staging`. This applies the official account and sponsored category migrations to staging only.
+3. Claude then moves the staging app to `main`. Check the staging page's build tag: View Source, `splitpost-commit`.
+4. **Set up the official account, once:**
+   * In the staging dashboard, Authentication, Add user: an email used only for this account, a long random password you don't keep, and **Auto Confirm** on.
+   * Copy its user id. In the SQL Editor, run `select ops.setup_official_account('<user id>', 'founder');`
+
+**Check, as a new tester (phone and laptop):**
+
+| # | Area | Expect |
+|---|---|---|
+| 1 | Welcome and Home | Setup says you'll follow Splitpost and can unfollow. A "From Splitpost" welcome post sits above the feed, with the five principles and **Take the app tour**. A **Take the tour** entry stays on Home after you dismiss it. |
+| 2 | Tour | Five stops: Discover, Connect, Create, Contribute, Earn. Earn explains the steps to a split. Skip, Back, Next and Escape all work. |
+| 3 | Discover | **For you** shows posts only. **People** lists people you don't follow yet first. **Topics** opens a topic's posts. The search box and the tabs stay put. |
+| 4 | Profile links | Tapping a profile picture, name or @username opens that profile on Home, Discover, post pages and comments. A repost shows the reposter and the original author separately. |
+| 5 | Profile | Your profile and another member's look the same, with Followers, In Cliques, Active supporters and Published content. Yours has **Edit profile** and an "Only you see this" section. Theirs has Follow, Join Clique and Support. There's no "See as others do". |
+| 6 | Official account | `@splitpost` shows an **Official** badge and offers Follow or Unfollow only. Unfollowing removes official items from Home. |
+| 7 | My Split | One page: total, locked and unlocked, Connection Points, **Your Splitpost Journey** (Connect, Create, Contribute, Earn), next actions, **How My Split works** (its topics open), then achievements. Supporter earnings and creator earnings each have their own status, and there's no combined percentage. |
+| 8 | Control Center | **Official posts**: publish to everyone, or by cohort, membership age or onboarding status, then edit and withdraw. Shows counts only. **Advertising**: a campaign can pick several categories, and sensitive ones are refused. |
+
+**Decisions for you** (each has a recommended default; I'll apply it unless you say otherwise):
+1. **"5 goals" vs 6 supporter measures.** The engine counts six supporter measures; the approved text says "all 5 goals". *Suggested:* "meeting all supporter goals", with no number.
+2. **Profile filters.** No "supported content" filters exist anywhere today. *Suggested:* Posts, Photos and Videos, as a small follow-up, if you want them.
+3. **"Published content" count.** It includes posts hidden by moderation. *Suggested:* leave hidden posts out of the count.
+4. **Excluding one ad category.** This hides the whole campaign from that member. *Suggested:* keep it, as it's the more protective option.
+5. **Campaign categories.** *Suggested:* limit them to the categories the advertiser chose at onboarding.
+6. **Official items at the top of Home.** They stay 14 days, or until dismissed. *Suggested:* keep.
+7. **Display names containing "Splitpost".** These are refused for members, to stop impersonation. *Suggested:* keep.
+8. **Unfollowing Splitpost.** This also hides official announcements. Any must-see notices would need a separate channel. *Suggested:* accept for the pilot.
+9. **Existing members.** They aren't auto-followed; only new members are. *Suggested:* keep.
+10. **Website copy gaps.** These are listed in #152 (G1 to G7). They need your wording; nothing was rewritten.
+11. **Website hero.** Approve the new hero in #152, then merge it to publish.
+12. **Production release** of the two held migrations. This follows the normal release governance, later.
