@@ -3036,14 +3036,15 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(fake.followSources.get(fake.key('me', 'c2'))).toBe('discover')
   })
 
-  it('a profile shows Followers, Clique and Active Supporters, and a labelled Support button with the non-binding sheet', async () => {
+  it('a profile shows Followers, In Cliques, Active supporters and Published content, and a labelled Support button with the non-binding sheet', async () => {
     const fake = fakeApi('me', { creators: 2 })
     fake.follows.add(fake.key('me', 'c1'))
     renderApp('/app/u/creator_1', fake.api)
     const counts = await screen.findByTestId('profile-counts')
     expect(counts.textContent).toMatch(/Followers1/)
     expect(counts.textContent).toMatch(/In Cliques0/)
-    expect(counts.textContent).toMatch(/Active Supporters0/)
+    expect(counts.textContent).toMatch(/Active supporters0/)
+    expect(counts.textContent).toMatch(/Published content0/)
     fireEvent.click(await screen.findByTestId('support-button'))
     const sheet = within(await screen.findByRole('dialog', { name: "Show Creator you'd support their work" }))
     expect(sheet.getByTestId('support-disclosure').textContent).toMatch(/Non-binding\. Nothing is charged, now or later\./)
@@ -3450,7 +3451,7 @@ describe('posts, comments and profiles', () => {
     expect(screen.getByRole('button', { name: 'Follow Creator 2' })).toBeTruthy()
     cleanup()
     renderApp('/app/u/mia', api)
-    expect(await screen.findByRole('link', { name: 'Edit your profile' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Edit profile' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Follow/ })).toBeNull()
   })
 
@@ -6040,5 +6041,185 @@ describe('video posts (20261213000000)', () => {
     fireEvent.click(turnOn())
     expect(await within(sw).findByText('New video uploads: On')).toBeTruthy()
     expect(f.video.on).toBe(true)
+  })
+})
+
+describe('one consolidated member profile (UX-004-04)', () => {
+  /** A member with a bio, a link in bio and a text, a photo and a video post. */
+  function profiled() {
+    const f = fakeApi('me', { creators: 3, video: true })
+    for (const id of ['me', 'c1']) {
+      f.setDetails(id, { bio: `Bio of ${id}.` })
+      f.websites.set(id, `https://${id}.example.org`)
+      f.seedPost(id, `Text from ${id}`)
+      const photo = f.seedPost(id, `Photo from ${id}`)
+      const video = f.seedPost(id, `Video from ${id}`)
+      f.posts.find((p) => p.id === photo)!.media = { kind: 'photo', width: 1600, height: 1067, description: null }
+      f.posts.find((p) => p.id === video)!.media = { kind: 'video', width: 720, height: 1280, description: null, durationMs: 11000, poster: true }
+    }
+    // c1 has two followers (me and c2), one of them in their Clique; me has one follower (c1).
+    f.follows.add(f.key('me', 'c1'))
+    f.follows.add(f.key('c2', 'c1'))
+    f.clique.add(f.key('c2', 'c1'))
+    f.follows.add(f.key('c1', 'me'))
+    return f
+  }
+  /** The page's structure, in document order: what is shown and where, never the actions inside. */
+  const SECTIONS = ['profile-header', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts', 'profile-grid']
+  function layout() {
+    const page = screen.getByTestId('profile')
+    return [...page.querySelectorAll<HTMLElement>('[data-testid]')].map((el) => el.dataset.testid!).filter((id) => SECTIONS.includes(id))
+  }
+  const countLabels = () => [...screen.getByTestId('profile-counts').querySelectorAll('dt')].map((dt) => dt.textContent)
+  async function ready(path: string, api: AppApi) {
+    renderApp(path, api)
+    await screen.findByTestId('member-website')
+    await waitFor(() => expect(screen.getAllByTestId('post-tile')).toHaveLength(3))
+  }
+
+  it('your profile and another member’s have the same layout and information, in the same order', async () => {
+    const f = profiled()
+    await ready('/app/profile', f.api)
+    expect(screen.getByTestId('profile').dataset.context).toBe('owner')
+    const owner = layout()
+    const ownerCounts = countLabels()
+    const ownerKinds = screen.getAllByTestId('post-tile').map((t) => t.dataset.kind)
+    cleanup()
+    await ready('/app/u/creator_1', f.api)
+    expect(screen.getByTestId('profile').dataset.context).toBe('visitor')
+    expect(layout()).toEqual(owner)
+    expect(owner).toEqual(SECTIONS)
+    expect(countLabels()).toEqual(ownerCounts)
+    expect(ownerCounts).toEqual(['Followers', 'In Cliques', 'Active supporters', 'Published content'])
+    // One grid for text, photo and video posts (BL-004 tiles), the same for both.
+    expect(screen.getAllByTestId('post-tile').map((t) => t.dataset.kind)).toEqual(ownerKinds)
+    expect([...ownerKinds].sort()).toEqual(['photo', 'text', 'video'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Posts'])
+  })
+
+  it('your own address (/app/u/<you>) is the same profile as /app/profile, not a preview of it', async () => {
+    const f = profiled()
+    await ready('/app/u/mia', f.api)
+    expect(screen.getByTestId('profile').dataset.context).toBe('owner')
+    const there = layout()
+    expect(screen.getByRole('link', { name: 'Edit profile' })).toBeTruthy()
+    expect(screen.getByTestId('owner-entries')).toBeTruthy()
+    cleanup()
+    await ready('/app/profile', f.api)
+    expect(layout()).toEqual(there)
+  })
+
+  it('the counts show Followers, In Cliques, Active supporters and Published content from the member’s data', async () => {
+    const f = profiled()
+    await ready('/app/u/creator_1', f.api)
+    const counts = screen.getByTestId('profile-counts').textContent
+    expect(counts).toBe('Followers2In Cliques1Active supporters0Published content3')
+    cleanup()
+    await ready('/app/profile', f.api)
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1In Cliques0Active supporters0Published content3')
+  })
+
+  it('on a database without relationships, only the counts it has are shown', async () => {
+    const f = profiled()
+    const member = f.api.member.bind(f.api)
+    f.api.member = async (u) => {
+      const m = await member(u)
+      if (!m) return m
+      const { cliqueCount: _c, activeSupporterCount: _a, ...rest } = m
+      return rest
+    }
+    await ready('/app/u/creator_1', f.api)
+    expect(countLabels()).toEqual(['Followers', 'Published content'])
+  })
+
+  it('only the actions change: Edit profile for you; Follow, Join Clique and Support for someone else', async () => {
+    const f = profiled()
+    await ready('/app/profile', f.api)
+    const own = within(screen.getByTestId('profile-actions'))
+    expect(own.getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/app/profile?edit=1')
+    expect(own.queryByRole('button', { name: /Follow|Join Clique/ })).toBeNull()
+    expect(screen.queryByTestId('support-button')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^More options/ })).toBeNull()
+    cleanup()
+    renderApp('/app/u/creator_2', f.api)
+    await screen.findByRole('heading', { name: 'Creator 2' })
+    const theirs = within(screen.getByTestId('profile-actions'))
+    expect(theirs.getByRole('button', { name: 'Follow Creator 2' })).toBeTruthy()
+    expect(await theirs.findByTestId('support-button')).toBeTruthy()
+    expect(theirs.queryByRole('link', { name: 'Edit profile' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit profile' })).toBeNull()
+    cleanup()
+    // Someone you follow: Join Clique.
+    await ready('/app/u/creator_1', f.api)
+    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
+  })
+
+  it('your insights, help and settings are on your profile only, never on anyone else’s, and are not even loaded there', async () => {
+    const f = profiled()
+    f.intel.creator = creatorInsightsFixture()
+    const insights = vi.spyOn(f.api, 'creatorInsights')
+    await ready('/app/profile', f.api)
+    const mine = within(screen.getByTestId('owner-entries'))
+    expect(mine.getByTestId('insights-card').getAttribute('href')).toBe('/app/insights')
+    expect(mine.getByTestId('help-entry').getAttribute('href')).toBe('/app/help')
+    expect(mine.getByRole('heading', { name: 'Settings' })).toBeTruthy()
+    expect(mine.getByRole('link', { name: /Your account/ }).getAttribute('href')).toBe('/app/account')
+    expect(mine.getByRole('link', { name: /Privacy, sharing and ads/ }).getAttribute('href')).toBe('/app/settings/privacy')
+    // After the profile everyone sees, never inside it.
+    expect(screen.getByTestId('profile-posts').compareDocumentPosition(screen.getByTestId('owner-entries')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(insights).toHaveBeenCalled()
+    cleanup()
+    insights.mockClear()
+    await ready('/app/u/creator_1', f.api)
+    for (const id of ['owner-entries', 'insights-card', 'help-entry']) expect(screen.queryByTestId(id)).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull()
+    expect(screen.queryByText('Only you see this')).toBeNull()
+    for (const name of [/Your account/, /Privacy, sharing and ads/, /Your data and privacy/, /Saved posts/]) expect(within(screen.getByTestId('profile')).queryByRole('link', { name })).toBeNull()
+    expect(insights).not.toHaveBeenCalled()
+  })
+
+  it('the link in bio is a clickable, safe link on both', async () => {
+    const f = profiled()
+    for (const [path, url] of [
+      ['/app/profile', 'https://me.example.org'],
+      ['/app/u/creator_1', 'https://c1.example.org'],
+    ]) {
+      await ready(path, f.api)
+      const link = screen.getByTestId('member-website') as HTMLAnchorElement
+      expect(link.tagName).toBe('A')
+      expect(link.getAttribute('href')).toBe(url)
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer')
+      expect(within(screen.getByTestId('profile-header')).getByRole('link', { name: url.replace('https://', '') })).toBe(link)
+      cleanup()
+    }
+  })
+
+  it('there is no "See as others do", no presentation switch and no creator or supporter split', async () => {
+    const f = profiled()
+    for (const path of ['/app/profile', '/app/u/mia', '/app/u/creator_1']) {
+      await ready(path, f.api)
+      const page = screen.getByTestId('profile')
+      expect(page.textContent).not.toMatch(/See as others|as others see|Preview|View as|public view/i)
+      expect(page.textContent).not.toMatch(/\b(creator|supporter|fan) (profile|mode|view|account)\b|\bas a (creator|supporter|fan)\b/i)
+      expect(within(page).queryByRole('tab')).toBeNull()
+      // Your own profile never links to itself as a second presentation.
+      expect(within(page).queryAllByRole('link').filter((a) => a.getAttribute('href') === '/app/u/mia')).toHaveLength(0)
+      cleanup()
+    }
+  })
+
+  it('an empty profile looks the same for both, with Create for you and what happens next for others', async () => {
+    const f = fakeApi('me', { creators: 2 })
+    renderApp('/app/profile', f.api)
+    const own = await screen.findByTestId('profile-posts-empty')
+    expect(within(own).getByRole('link', { name: 'Create your first post' }).getAttribute('href')).toBe('/app/new')
+    cleanup()
+    renderApp('/app/u/creator_2', f.api)
+    const theirs = await screen.findByTestId('profile-posts-empty')
+    expect(theirs.className).toBe(own.className)
+    expect(theirs.textContent).toBe("Creator 2 hasn't posted yet. Follow them to see their posts on Home when they do.")
+    expect(within(theirs).queryByRole('link')).toBeNull()
   })
 })

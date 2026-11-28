@@ -14,7 +14,7 @@ import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberLink, PostItem, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
-import { DetailsEditor, MemberAbout, SuggestedPeople, WebsiteLink, useTopics } from './profileDetails'
+import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profileDetails'
 import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide } from './onboarding'
 import { PostComposer, usePhotosEnabled } from './media'
@@ -573,8 +573,20 @@ export { DiscoverPage } from './discover'
 // A member's page.
 
 export function MemberPage() {
-  const api = useAppApi()
   const { username = '' } = useParams()
+  return <MemberProfile username={username} />
+}
+
+/**
+ * One profile for every member (UX-004-04). Your own profile (/app/profile)
+ * and anyone else's (/app/u/<username>) are this same page, with the same
+ * layout and information in the same order: picture, name, username, bio,
+ * link in bio, the counts, then the posts grid. Only the actions change:
+ * Edit profile for you; Follow, Join Clique and Support for someone else.
+ * Your private entries (Your Insights, Help, Settings) follow, for you only.
+ */
+function MemberProfile({ username }: { username: string }) {
+  const api = useAppApi()
   const { hash } = useLocation()
   const member = useLoad(() => api.member(username), [api, username])
   const m = member.data
@@ -592,83 +604,99 @@ export function MemberPage() {
   if (member.error !== null) return <ErrorNote error={member.error} />
   if (!m) return <BlockedProfilePanel username={username} fallback={<NotFoundPanel what="This member" />} onUnblocked={() => void member.reload()} />
   return (
-    <>
-      <MemberHeader member={m} onChange={member.reload} about={<MemberAbout details={details.data} topics={topics} website={website.data} />} />
-      <h2 id="posts" className="mb-3 mt-6 scroll-mt-20 font-display text-lg font-bold text-ink-900">
-        Posts
-      </h2>
-      {posts.loading && !posts.data && <Loading label="Loading posts…" />}
-      {posts.error !== null && <ErrorNote error={posts.error} />}
-      {posts.data && posts.data.length === 0 && (
-        <Message tone="info">
-          {m.isMe
-            ? "You haven't posted yet. Use Create to share your first post."
-            : m.followedByMe
-              ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
-              : `${m.displayName} hasn't posted yet. Follow them to see their posts on Home when they do.`}
-        </Message>
-      )}
-      {/* Approved design (SP-DESIGN-002): posts as a grid that opens each post. The owner edits or deletes a post from its own page. */}
-      {posts.data && posts.data.length > 0 && <PostList grid posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} />}
-      {m.isMe && posts.data && posts.data.length > 0 && <p className="mt-3 text-[13px] text-ink-600">Open a post to edit or delete it.</p>}
-    </>
+    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
+      <ProfileHeader member={m} onChange={member.reload} about={<MemberAbout details={details.data} topics={topics} website={website.data} />} />
+      <section aria-labelledby="posts" data-testid="profile-posts">
+        <h2 id="posts" className="mb-3 mt-6 scroll-mt-20 font-display text-lg font-bold text-ink-900">
+          Posts
+        </h2>
+        {posts.loading && !posts.data && <Loading label="Loading posts…" />}
+        {posts.error !== null && <ErrorNote error={posts.error} />}
+        {posts.data && posts.data.length === 0 && (
+          <div className="rounded-[22px] bg-[#fde6d3] p-5 text-[#5a2a0b]" data-testid="profile-posts-empty">
+            {m.isMe ? (
+              <>
+                <p className="font-display text-[20px] font-extrabold leading-snug">Your posts will live here.</p>
+                <p className="mt-1 text-[14px]">Share what you know. It goes into the Home feed of everyone who follows you.</p>
+                <Link to="/app/new" className={clsx(buttonClass('primary', 'sm'), 'mt-3 h-11 px-5')}>
+                  Create your first post
+                </Link>
+              </>
+            ) : (
+              <p className="text-[15px] font-semibold leading-snug">
+                {m.followedByMe
+                  ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
+                  : `${m.displayName} hasn't posted yet. Follow them to see their posts on Home when they do.`}
+              </p>
+            )}
+          </div>
+        )}
+        {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
+        {posts.data && posts.data.length > 0 && <PostList grid posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} />}
+        {m.isMe && posts.data && posts.data.length > 0 && <p className="mt-3 text-[13px] text-ink-600">Open a post to edit or delete it.</p>}
+      </section>
+      {m.isMe && <OwnerEntries />}
+    </div>
   )
 }
 
-function MemberHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
+/** The profile counts, in this order, for everyone (app_member already returns them to every member). */
+function profileCounts(member: Member): Array<[string, number]> {
+  return [
+    ['Followers', member.followerCount],
+    // In Cliques and Active supporters come with relationships (20261201000000); absent on a database without it.
+    ...(member.cliqueCount !== undefined ? ([['In Cliques', member.cliqueCount]] as Array<[string, number]>) : []),
+    ...(member.activeSupporterCount !== undefined ? ([['Active supporters', member.activeSupporterCount]] as Array<[string, number]>) : []),
+    ['Published content', member.postCount],
+  ]
+}
+
+function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
   // Approved design (SP-DESIGN-002, P1): an open header with a cover band, the
-  // picture over it, name, bio and three counts, then the relationship actions.
+  // picture over it, name, username, bio and link, the counts, then the actions.
   // Report and block are in the "···" menu. The band is the member's brand
   // tint with the split diagonal, so it is designed without a cover photo.
   const t = tintFor(member.id)
+  const counts = profileCounts(member)
   return (
-    <Card className="relative overflow-hidden p-0">
-      <div aria-hidden="true" className="relative h-24 sm:h-28" style={{ background: t.bg }}>
-        <span className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_56%,rgb(36_71_166/0.10)_56%_100%)]" />
-      </div>
-      {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
-      <div className="px-5 pb-5">
-        <div className="relative z-10 -mt-12 inline-block rounded-full ring-4 ring-white sm:-mt-14">
-          <MemberAvatar member={member} size={88} />
+    <header data-testid="profile-header">
+      <Card className="relative overflow-hidden p-0">
+        <div aria-hidden="true" className="relative h-24 sm:h-28" style={{ background: t.bg }}>
+          <span className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_56%,rgb(36_71_166/0.10)_56%_100%)]" />
         </div>
-        <div className="mt-2 min-w-0 max-w-full">
-          <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
-          <p className="text-[15px] text-ink-500">@{member.username}</p>
+        {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
+        <div className="px-5 pb-5">
+          <div className="relative z-10 -mt-12 inline-block rounded-full ring-4 ring-white sm:-mt-14">
+            <MemberAvatar member={member} size={88} />
+          </div>
+          <div className="mt-2 min-w-0 max-w-full" data-testid="profile-identity">
+            <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
+            <p className="text-[15px] text-ink-500">@{member.username}</p>
+          </div>
+          <div>{about}</div>
+          <dl className={clsx('mt-4 grid gap-2 text-sm', counts.length === 4 ? 'grid-cols-4 sm:max-w-md' : 'max-w-xs grid-cols-2')} data-testid="profile-counts">
+            {counts.map(([label, value]) => (
+              <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
+                <dt className="text-[12px] leading-tight text-ink-500">{label}</dt>
+                <dd className="font-display text-xl font-extrabold tabular-nums text-ink-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-4" data-testid="profile-actions">
+            {member.isMe ? (
+              <Link to="/app/profile?edit=1" className={clsx(buttonClass('secondary', 'sm'), 'h-11 px-4')}>
+                Edit profile
+              </Link>
+            ) : (
+              <div className="flex flex-wrap items-start gap-2">
+                <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
+                <SupportButton creator={member} />
+              </div>
+            )}
+          </div>
         </div>
-        <div>{about}</div>
-        <dl className="mt-4 grid max-w-sm grid-cols-3 gap-2 text-sm" data-testid="profile-counts">
-          {(member.activeSupporterCount !== undefined
-            ? [
-                ['Followers', member.followerCount],
-                ['In Cliques', member.cliqueCount ?? 0],
-                ['Active Supporters', member.activeSupporterCount],
-              ]
-            : [
-                ['Posts', member.postCount],
-                ['Followers', member.followerCount],
-                ['Following', member.followingCount],
-              ]
-          ).map(([label, value]) => (
-            <div key={label} className="flex flex-col-reverse">
-              <dt className="text-[12px] text-ink-500">{label}</dt>
-              <dd className="font-display text-xl font-extrabold tabular-nums text-ink-900">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-4">
-          {member.isMe ? (
-            <Link to="/app/profile?edit=1" className={buttonClass('secondary', 'sm')}>
-              Edit your profile
-            </Link>
-          ) : (
-            <div className="flex flex-wrap items-start gap-2">
-              <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
-              <SupportButton creator={member} />
-            </div>
-          )}
-        </div>
-      </div>
-    </Card>
+      </Card>
+    </header>
   )
 }
 
@@ -862,11 +890,14 @@ export { CliquePage } from './relationships'
 // Your profile.
 
 /**
- * Your profile (SP-DESIGN-002, P1). Your Insights has its own page
- * (/app/insights); old links to the insight faces (?insights, ?face=…) go there.
+ * Your profile (SP-DESIGN-002, P1; UX-004-04): the same profile everyone sees
+ * at /app/u/<your username>, with Edit profile and your private entries.
+ * Your Insights has its own page (/app/insights); old links to the insight
+ * faces (?insights, ?face=…) go there.
  */
 export function ProfilePage() {
   const [params] = useSearchParams()
+  const { profile } = useMyProfile()
   const editing = params.get('edit') === '1'
   if (params.has('insights') || ['attention', 'retention', 'money'].includes(params.get('face') ?? '')) return <Navigate to="/app/insights" replace />
   if (editing)
@@ -879,18 +910,18 @@ export function ProfilePage() {
         <ProfileFace />
       </>
     )
-  return <ProfileHome />
+  return <MemberProfile username={profile.username} />
 }
 
-function ProfileHome() {
+/**
+ * The owner's private entries, after the profile everyone sees: Your Insights
+ * (PR #144), Help & getting started, and Settings with account management.
+ * Rendered, and loaded, only on your own profile.
+ */
+function OwnerEntries() {
   const api = useAppApi()
-  const { profile } = useMyProfile()
-  const me = useLoad<Me>(() => api.me(), [api, profile.username, profile.displayName])
-  const member = useLoad(() => api.member(profile.username), [api, profile.username])
-  const posts = useLoad(async () => (member.data ? api.memberPosts(member.data.id) : []), [api, member.data?.id])
   const insight = useLoad(() => api.creatorInsights(7).catch(() => null), [api])
   const guide = useGettingStarted()
-  const website = useLoad(() => api.myWebsite().catch(() => null), [api])
   const { moderator } = useModeration()
   const { founder } = useFeedbackAccess()
   const settings: Array<[string, string]> = [
@@ -904,36 +935,15 @@ function ProfileHome() {
     ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
     ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
   ]
-  const memberId = member.data?.id
   return (
-    <>
-      {/* Approved design (SP-REFINE-001, preview 5): picture and name, two actions, the cobalt insights card, then a grid of posts. */}
-      <div data-testid="profile-home" className="flex items-center gap-4">
-        {member.data && <MemberAvatar member={member.data} size={76} />}
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{profile.displayName}</h1>
-          <p className="truncate text-[15px] text-ink-500">
-            @{profile.username}
-            {me.data && ` · ${me.data.followerCount} ${me.data.followerCount === 1 ? 'follower' : 'followers'}`}
-          </p>
-        </div>
-      </div>
-      {website.data && (
-        <div className="mt-3">
-          <WebsiteLink url={website.data} />
-        </div>
-      )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link to="/app/profile?edit=1" className={clsx(buttonClass('secondary', 'sm'), 'h-11 px-4')}>
-          Edit profile
-        </Link>
-        <Link to={`/app/u/${profile.username}`} className={clsx(buttonClass('secondary', 'sm'), 'h-11 px-4')}>
-          See as others do
-        </Link>
-      </div>
+    <section aria-labelledby="only-you-title" className="mt-8" data-testid="owner-entries">
+      <h2 id="only-you-title" className="mb-1 font-display text-lg font-bold text-ink-900">
+        Only you see this
+      </h2>
+      <p className="mb-3 text-[13px] text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
       <Link
         to="/app/insights"
-        className="relative mt-4 block overflow-hidden rounded-[22px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-22px_rgba(23,47,112,0.9)] transition hover:bg-brand-700"
+        className="relative block overflow-hidden rounded-[22px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-22px_rgba(23,47,112,0.9)] transition hover:bg-brand-700"
         data-testid="insights-card"
       >
         <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_60%,rgb(255_255_255/0.06)_60%_100%)]" />
@@ -976,20 +986,6 @@ function ProfileHome() {
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
       </Link>
-      <h2 id="posts" className="mb-3 mt-6 font-display text-lg font-bold text-ink-900">
-        Your posts
-      </h2>
-      {posts.data && posts.data.length === 0 && (
-        <div className="rounded-[22px] bg-[#fde6d3] p-5 text-[#5a2a0b]" data-testid="profile-posts-empty">
-          <p className="font-display text-[20px] font-extrabold leading-snug">Your posts will live here.</p>
-          <p className="mt-1 text-[14px]">Share what you know. It goes into the Home feed of everyone who follows you.</p>
-          <Link to="/app/new" className={clsx(buttonClass('primary', 'sm'), 'mt-3 h-11 px-5')}>
-            Create your first post
-          </Link>
-        </div>
-      )}
-      {posts.data && posts.data.length > 0 && memberId && <PostList grid posts={posts.data} loadOlder={(before) => api.memberPosts(memberId, before)} />}
-      <p className="mt-3 text-[13px] text-ink-600">Open a post to edit or delete it. Your Clique, saved posts, blocked members and privacy are in Settings.</p>
       <nav aria-labelledby="settings-title" className="mt-6">
         <h2 id="settings-title" className="mb-2 font-display text-lg font-bold text-ink-900">
           Settings
@@ -1003,8 +999,9 @@ function ProfileHome() {
             </li>
           ))}
         </ul>
+        <p className="mt-2 px-1 text-[13px] text-ink-600">Your Clique, saved posts, notices, blocked members and privacy are all here.</p>
       </nav>
-    </>
+    </section>
   )
 }
 
