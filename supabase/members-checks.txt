@@ -44,3 +44,5 @@
 038_preview_default.sql 20261222000000
 039_waitlist_handoff.sql 20261223000000
 040_waitlist_invitations.sql 20261224000000
+041_official_account.sql 20261225000000
+042_ads_multi_category.sql 20261226000000

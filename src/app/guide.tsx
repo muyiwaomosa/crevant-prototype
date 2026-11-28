@@ -2,20 +2,21 @@ import clsx from 'clsx'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronDown, ChevronRight, ChevronUp, Compass, PlayCircle } from 'lucide-react'
-import { Card, PageHeader, buttonClass } from '../components/ui'
+import { Card, PageHeader } from '../components/ui'
 import type { GoalAudience, Me, MyDetails, MyPoints, MyProgress, ProgressJourney, Topic } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { useLoad } from './components'
 import { openSteps, useProgressContext } from './journey'
 import { GoalRing, StatusPill, goalText, journeyProgress } from './progression'
-import { tourSeen, markTourSeen, useTour } from './tour'
+import { HomeTourEntry, useTour } from './tour'
 
 /**
  * Getting started and your goals (unified guidance, Nov 28).
  *
  * One compact component at the top of Home holds both: the getting-started
  * checklist, ticked off only from what the server reports, and a summary of
- * both qualification journeys. The member can minimize it to one line that
+ * both independent qualifications (supporter earnings and creator earnings,
+ * named by what they unlock, never as an identity). The member can minimize it to one line that
  * still shows their goal progress, and expand it again at any time; nothing
  * is hidden for good. Qualification progress never waits for the checklist,
  * and nobody has to publish to pursue the supporter journey: the first post is
@@ -51,7 +52,7 @@ export function gettingStartedSteps(input: {
       key: 'clique',
       title: 'Add a creator to your Clique',
       body: `Following someone doesn’t add them to your Clique: you choose who’s closest, and their posts come first.${
-        cliqueTarget ? ` Your supporter goal counts ${cliqueTarget} creators in your Clique; this is the first.` : ''
+        cliqueTarget ? ` The supporter earnings goal counts ${cliqueTarget} creators in your Clique; this is the first.` : ''
       }`,
       to: '/app/clique',
       cta: 'Your Clique',
@@ -70,7 +71,7 @@ export function gettingStartedSteps(input: {
   steps.push({
     key: 'post',
     title: 'Publish your first post',
-    body: 'Optional: supporter goals never need a post. Creator goals start here, and your followers can find it on their Home.',
+    body: 'Optional: supporter earnings never need a post. The goals toward creator earnings start here, and your post goes into your followers’ Home feeds.',
     to: '/app/new',
     cta: 'Create a post',
     done: postCount > 0,
@@ -132,8 +133,8 @@ function readMinimized(id: string) {
   }
 }
 
-const TITLE: Record<GoalAudience, string> = { consumer: 'Supporter goals', creator: 'Creator goals' }
-const SHORT: Record<GoalAudience, string> = { consumer: 'Supporter', creator: 'Creator' }
+// Each row names the earnings its goals count toward, never an identity: both apply to every member.
+const TITLE: Record<GoalAudience, string> = { consumer: 'Supporter earnings', creator: 'Creator earnings' }
 
 function journeyLine(j: ProgressJourney): string {
   const { set, next } = journeyProgress(j)
@@ -186,7 +187,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
             </p>
             {!step.done && <p className="text-sm text-ink-600">{step.body}</p>}
             {!step.done && step.to && step.cta && (
-              <Link to={step.to} className="mt-1 inline-block text-sm font-semibold text-brand-700 underline">
+              <Link to={step.to} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">
                 {step.cta}
               </Link>
             )}
@@ -202,42 +203,6 @@ function Bar({ done, total }: { done: number; total: number }) {
     <span className="block h-1.5 overflow-hidden rounded-full bg-[#efe9de]" aria-hidden="true">
       <span className="block h-full rounded-full bg-brand-600" style={{ width: `${total > 0 ? Math.round((100 * done) / total) : 0}%` }} />
     </span>
-  )
-}
-
-/** Offered once, inside the guide (never a card of its own): the optional tour of the five destinations. */
-function TourOffer() {
-  const { profile } = useMyProfile()
-  const tour = useTour()
-  const [seen, setSeen] = useState(() => tourSeen(profile.id))
-  if (seen || !tour) return null
-  return (
-    <div className="mt-4 rounded-2xl bg-brand-50 px-3 py-2.5 text-[13.5px] text-brand-900" data-testid="tour-offer">
-      <p>New here? A 30-second tour of the five places in the app.</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={() => {
-          markTourSeen(profile.id)
-          setSeen(true)
-          tour.start()
-        }}
-        className={buttonClass('primary', 'sm')}
-      >
-        Take the tour
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          markTourSeen(profile.id)
-          setSeen(true)
-        }}
-        className={buttonClass('ghost', 'sm')}
-      >
-        Not now
-      </button>
-      </div>
-    </div>
   )
 }
 
@@ -268,7 +233,7 @@ export function HomeGuide() {
     : []
   if (minimized)
     return (
-      <section className="mb-4" aria-label={complete ? 'Your goals' : 'Getting started and your goals'} data-testid="home-guide" data-state="minimized">
+      <section className="mb-4" aria-label={complete ? 'Your Splitpost Journey' : 'Getting started and your Splitpost Journey'} data-testid="home-guide" data-state="minimized">
         <button
           type="button"
           onClick={() => set(false)}
@@ -281,7 +246,7 @@ export function HomeGuide() {
             {journeys
               .map(([a, j]) => {
                 const { done, total } = journeyProgress(j)
-                return j.status === 'in_progress' ? `${SHORT[a]} ${done}/${total}` : `${SHORT[a]}: ${j.status === 'under_review' ? 'under review' : j.status === 'qualified' ? 'qualified' : 'see My Split'}`
+                return j.status === 'in_progress' ? `${TITLE[a]} ${done}/${total}` : `${TITLE[a]}: ${j.status === 'under_review' ? 'under review' : j.status === 'qualified' ? 'qualified' : 'see My Split'}`
               })
               .join(' · ')}
           </span>
@@ -297,7 +262,7 @@ export function HomeGuide() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 id="home-guide-title" className="font-display text-lg font-bold text-ink-900">
-              {complete ? 'Your goals' : 'Getting started'}
+              {complete ? 'Your Splitpost Journey' : 'Getting started'}
             </h2>
             {!complete && (
               <>
@@ -321,18 +286,44 @@ export function HomeGuide() {
         )}
         {journeys.length > 0 && (
           <div className={complete ? 'mt-2' : 'mt-4 border-t border-ink-100 pt-3'}>
-            {!complete && <h3 className="mb-1 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-600">Your goals</h3>}
+            {!complete && <h3 className="mb-1 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-600">Your Splitpost Journey</h3>}
             <ul className="space-y-1">
               {journeys.map(([a, j]) => (
                 <JourneyRow key={a} audience={a} journey={j} />
               ))}
             </ul>
-            <p className="mt-1 text-[12px] text-ink-600">Pursue either or both. Supporter goals never need a post.</p>
+            <p className="mt-1 text-[12px] text-ink-600">Both apply to you automatically and are independent. Supporter earnings never need a post.</p>
           </div>
         )}
-        {!complete && <TourOffer />}
       </Card>
     </section>
+  )
+}
+
+/**
+ * The official welcome post (UX-004-07): built by another workstream. This is
+ * its slot on Home, first in the onboarding sequence after the welcome
+ * screens: welcome screens, then the welcome post, then the getting-started
+ * guide with personalized next actions, then progress in My Split. Renders
+ * nothing until that post exists.
+ */
+export function WelcomePostSlot() {
+  return null
+}
+
+/**
+ * Home's onboarding, in sequence: the welcome post slot, the app tour entry
+ * (above the guide, so it is never below the fold; offered first, then a
+ * compact "Take the tour" that stays after it is dismissed or completed), and
+ * the getting-started guide with the goals.
+ */
+export function HomeOnboarding() {
+  return (
+    <div data-testid="home-onboarding">
+      <WelcomePostSlot />
+      <HomeTourEntry />
+      <HomeGuide />
+    </div>
   )
 }
 

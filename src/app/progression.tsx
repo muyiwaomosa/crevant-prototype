@@ -4,8 +4,8 @@
  * goals, review, holds, corrections and scorecard in Control Center. Shown to
  * members only while the progression switch is on. Nothing here is paid.
  */
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Check, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
@@ -17,7 +17,6 @@ import {
   type GoalStep,
   type MyProgress,
   type ProgressJourney,
-  type ProgressNotice,
   type ProgressionQueue,
   type ProgressionReport,
   type Activation,
@@ -26,20 +25,39 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 
-/** What each measure means, in the member's words (SP-PRG-001, CQ and FQ). */
+/**
+ * What each measure means, in the member's words (SP-PRG-001, CQ and FQ). The
+ * labels of the Connect and Create goals are the founder's (UX-004-06).
+ */
 export const GOAL_TEXT: Record<string, { label: string; unit: string }> = {
-  original_posts: { label: 'Publish original posts', unit: 'posts' },
-  posting_weeks: { label: 'Post in different weeks (last 28 days)', unit: 'weeks' },
-  genuine_followers: { label: 'Reach genuine followers', unit: 'followers' },
-  clique_connections: { label: 'Be in members’ Cliques', unit: 'members' },
-  returning_supporters: { label: 'Have supporters who come back (last 28 days)', unit: 'supporters' },
-  clique_creators: { label: 'Keep creators in your Clique', unit: 'creators' },
+  original_posts: { label: 'Publish eligible original posts', unit: 'posts' },
+  posting_weeks: { label: 'Publish consistently across the required weeks (last 28 days)', unit: 'weeks' },
+  genuine_followers: { label: 'Build genuine followers', unit: 'followers' },
+  clique_connections: { label: 'Be added to other members’ Cliques', unit: 'members' },
+  returning_supporters: { label: 'Build returning active supporters (last 28 days)', unit: 'supporters' },
+  clique_creators: { label: 'Add creators to your Clique', unit: 'creators' },
   meaningful_engagements: { label: 'Comment, save or repost thoughtfully', unit: 'times' },
   engaged_creators: { label: 'Support different creators', unit: 'creators' },
   supporting_weeks: { label: 'Support your Clique in different weeks (last 28 days)', unit: 'weeks' },
   external_shares: { label: 'Share posts outside Splitpost', unit: 'shares' },
   qualified_referrals: { label: 'Bring people who join and follow a creator', unit: 'referrals' },
 }
+
+/** One plain sentence per goal, from the approved definitions (SP-PRG-001 CQ-01 to CQ-05, FQ-01 to FQ-05). No new rule. */
+export const GOAL_DESCRIPTION: Record<string, string> = {
+  original_posts: 'Your own posts that are still up. Reposts, drafts and removed posts don’t count.',
+  posting_weeks: 'Weeks (Monday to Sunday, UTC) in the last 28 days in which you published at least one original post. Several posts in one week count once.',
+  genuine_followers: 'Active members with a verified email who follow you now. Your own account doesn’t count.',
+  clique_connections: 'Active members with a verified email who keep you in their Clique now.',
+  returning_supporters: 'Followers who commented thoughtfully on, saved or reposted your posts in at least two different weeks of the last 28 days.',
+  clique_creators: 'Creators you keep in your Clique now. Following someone doesn’t add them; you choose who joins.',
+  meaningful_engagements: 'Thoughtful comments, saves and reposts on other people’s posts, counted once each within the daily limits. Likes don’t count.',
+  engaged_creators: 'Different creators whose posts you have commented on thoughtfully, saved or reposted.',
+  supporting_weeks: 'Weeks in the last 28 days in which you meaningfully supported at least one creator in your Clique.',
+  external_shares: 'Posts by other people that you shared outside Splitpost, one per post.',
+  qualified_referrals: 'People who joined through your personal link, confirmed they are adults and verified their email, and whose own first follow was a creator other than you, approved after a review.',
+}
+export const goalDescription = (metric: string) => GOAL_DESCRIPTION[metric] ?? ''
 export const goalText = (metric: string) => GOAL_TEXT[metric] ?? { label: metric, unit: '' }
 
 /** One clear next action per open goal (UX-03): where the member does it. No new rule: it only points to the place. */
@@ -146,112 +164,6 @@ export function PointsBar({ recognized, redeemable }: { recognized: number; rede
   )
 }
 
-/**
- * One milestone (SP-PRG-001 goal). Its label, value against target and bar
- * always show; the detail (what is left and where to do it) opens and closes.
- * The suggested next milestone starts open. Values and targets are the server's.
- */
-function StepRow({ step, suggested = false }: { step: GoalStep; suggested?: boolean }) {
-  const t = goalText(step.metric)
-  const met = step.target !== null && step.value >= step.target
-  const action = NEXT_ACTION[step.metric]
-  const [open, setOpen] = useState(suggested)
-  const detailId = useId()
-  const expandable = !met && step.target !== null
-  const head = (
-    <>
-      <span className="flex items-center gap-2.5 text-[14px]">
-        <span
-          className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${met ? 'bg-[#0f7a64] text-white' : 'bg-ink-200'}`}
-          aria-hidden="true"
-        >
-          {met && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-        </span>
-        <span className="flex-1 text-ink-800">
-          {t.label}
-          {met && <span className="sr-only"> (done)</span>}
-        </span>
-        <span className="text-[12px] tabular-nums text-ink-600">
-          {step.target === null ? `${step.value} ${t.unit}` : `${Math.min(step.value, step.target)} / ${step.target}`}
-        </span>
-        {expandable && <ChevronDown className={`h-4 w-4 shrink-0 text-ink-500 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />}
-      </span>
-      {step.target !== null && (
-        <span className="ml-[32px] mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#efe9de]" aria-hidden="true">
-          <span
-            className={`block h-full rounded-full ${met ? 'bg-[#0f7a64]' : 'bg-brand-600'}`}
-            style={{ width: `${Math.round((Math.min(step.value, step.target) / Math.max(1, step.target)) * 100)}%` }}
-          />
-        </span>
-      )}
-    </>
-  )
-  return (
-    <li
-      data-testid="goal-step"
-      data-met={met ? 'true' : 'false'}
-      data-suggested={suggested ? 'true' : undefined}
-      className={suggested ? '-mx-2 rounded-2xl bg-[#fdeee2] px-2 py-2' : undefined}
-    >
-      {suggested && <p className="mb-1 ml-[32px] text-[11px] font-bold uppercase tracking-[0.1em] text-[#94481a]">Suggested next</p>}
-      {expandable ? (
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={detailId} className="block w-full text-left">
-          {head}
-        </button>
-      ) : (
-        <div>{head}</div>
-      )}
-      {expandable && open && step.target !== null && (
-        <div id={detailId} className="ml-[32px] mt-1">
-          <p className="text-[12px] text-ink-600">{Math.max(0, step.target - step.value)} more to go</p>
-          {action && (
-            <Link to={action.to} className="mt-1 inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-700" data-testid="goal-action">
-              {action.label} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-      )}
-    </li>
-  )
-}
-
-/**
- * The journey's milestones (SP-UAT-001): what is left, in any order (the goals
- * can be pursued together, so nothing is locked behind another), with the one
- * closest to done suggested; then what is done.
- */
-function GoalPath({ steps }: { steps: GoalStep[] }) {
-  const open = steps.filter((s) => s.target === null || s.value < s.target)
-  const done = steps.filter((s) => s.target !== null && s.value >= s.target)
-  const suggested = open
-    .filter((s): s is GoalStep & { target: number } => s.target !== null && s.target > 0)
-    .sort((a, b) => b.value / b.target - a.value / a.target)[0]?.metric
-  return (
-    <div className="mt-3 space-y-3">
-      {open.length > 0 && (
-        <div>
-          <h3 className="text-[12px] font-bold uppercase tracking-[0.1em] text-ink-600">To do, in any order</h3>
-          <ul className="mt-2 space-y-2.5">
-            {open.map((s) => (
-              <StepRow key={s.metric} step={s} suggested={s.metric === suggested} />
-            ))}
-          </ul>
-        </div>
-      )}
-      {done.length > 0 && (
-        <div data-testid="goals-done">
-          <h3 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#0f5b4c]">Done</h3>
-          <ul className="mt-2 space-y-2.5">
-            {done.map((s) => (
-              <StepRow key={s.metric} step={s} />
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export function EarningsRow({ e, testId, estimatedCents }: { e: EarningsByState; testId: string; estimatedCents?: number }) {
   const cells: Array<[string, number]> = [
     ['Accumulated', e.accumulatedCents],
@@ -265,7 +177,7 @@ export function EarningsRow({ e, testId, estimatedCents }: { e: EarningsByState;
         <span className="text-[14px] font-bold text-ink-900">Earnings</span>
         <span className="rounded-full bg-[#e7f4f1] px-2 py-0.5 text-[11px] font-bold text-[#1f5e52]">Simulated</span>
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-2 min-[380px]:grid-cols-4">
+      <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cells.map(([label, cents]) => (
           <div key={label}>
             <dt className="text-[12px] text-ink-600">{label}</dt>
@@ -292,7 +204,7 @@ export function statusLine(j: ProgressJourney, goalsSet: boolean, next: GoalStep
     case 'under_review':
       return 'You have met all 5 goals, so your eligibility is under review. Locked amounts unlock only if the review is approved.'
     case 'qualified':
-      return 'Qualified after review. Your simulated earnings for this journey are unlocked. Nothing is paid during the pilot.'
+      return 'Qualified after review. These simulated earnings are unlocked. Nothing is paid during the pilot.'
     case 'eligibility_paused':
       return 'Qualified, but release is paused while a review or restriction is in place. Your qualification is kept.'
     case 'revoked':
@@ -321,6 +233,181 @@ export function StatusPill({ status, testId }: { status: QualificationStatus; te
   )
 }
 
+// ---------------------------------------------------------------------------
+// Your Splitpost Journey (UX-004-06): the same approved goals, grouped by what
+// the member does rather than by who they are. Nobody picks an identity: every
+// goal shows the earnings it counts toward, and each entitlement keeps its own
+// status. Presentation only: the goals, targets, statuses and amounts are the
+// server's (app_my_progress), and no combined figure across both entitlements
+// is ever shown.
+
+/** The member-facing names of the two independent entitlements. */
+export const ENTITLEMENT: Record<GoalAudience, string> = { consumer: 'Supporter earnings', creator: 'Creator earnings' }
+
+export type JourneyCategoryKey = 'connect' | 'create' | 'contribute'
+export type JourneyCategory = { key: JourneyCategoryKey | 'earn'; title: string; tagline: string; metrics: Array<{ metric: string; audience: GoalAudience }> }
+
+/**
+ * The four principles, in order, with every approved metric (sim.goal_metrics)
+ * mapped to exactly one of them. Earn holds no metric: it explains how the
+ * goals above lead to each entitlement's review and unlock.
+ */
+export const JOURNEY_CATEGORIES: JourneyCategory[] = [
+  {
+    key: 'connect',
+    title: 'Connect',
+    tagline: 'Build meaningful relationships',
+    metrics: [
+      { metric: 'clique_creators', audience: 'consumer' },
+      { metric: 'genuine_followers', audience: 'creator' },
+      { metric: 'clique_connections', audience: 'creator' },
+      { metric: 'returning_supporters', audience: 'creator' },
+    ],
+  },
+  {
+    key: 'create',
+    title: 'Create',
+    tagline: 'Share something valuable',
+    metrics: [
+      { metric: 'original_posts', audience: 'creator' },
+      { metric: 'posting_weeks', audience: 'creator' },
+    ],
+  },
+  {
+    key: 'contribute',
+    title: 'Contribute',
+    tagline: 'Help others grow',
+    metrics: [
+      { metric: 'meaningful_engagements', audience: 'consumer' },
+      { metric: 'engaged_creators', audience: 'consumer' },
+      { metric: 'supporting_weeks', audience: 'consumer' },
+      { metric: 'external_shares', audience: 'consumer' },
+      { metric: 'qualified_referrals', audience: 'consumer' },
+    ],
+  },
+  { key: 'earn', title: 'Earn', tagline: 'Benefit from the value you help create', metrics: [] },
+]
+
+const mapped = (metric: string, audience: GoalAudience) => JOURNEY_CATEGORIES.some((c) => c.metrics.some((m) => m.metric === metric && m.audience === audience))
+
+/** The category a goal belongs to. A metric outside the approved catalogue goes to the closest fit for its entitlement. */
+export function categoryFor(metric: string, audience: GoalAudience): JourneyCategoryKey {
+  for (const c of JOURNEY_CATEGORIES) if (c.key !== 'earn' && c.metrics.some((m) => m.metric === metric && m.audience === audience)) return c.key
+  return audience === 'creator' ? 'create' : 'contribute'
+}
+
+/** A goal as the journey shows it: the server's step, the entitlement it counts toward, and that entitlement's status. */
+export type JourneyGoal = GoalStep & { audience: GoalAudience; status: QualificationStatus }
+
+/** The goals of one category, in the approved order, from the server's progress only (a goal it doesn't report isn't shown). */
+export function categoryGoals(progress: Extract<MyProgress, { enabled: true }>, key: JourneyCategoryKey): JourneyGoal[] {
+  const out: JourneyGoal[] = []
+  const category = JOURNEY_CATEGORIES.find((c) => c.key === key)!
+  for (const { metric, audience } of category.metrics) {
+    const step = progress[audience].steps.find((s) => s.metric === metric)
+    if (step) out.push({ ...step, audience, status: progress[audience].status })
+  }
+  // Anything else the server reports, placed in its closest category, so nothing is dropped.
+  for (const audience of ['consumer', 'creator'] as const)
+    for (const step of progress[audience].steps)
+      if (!mapped(step.metric, audience) && categoryFor(step.metric, audience) === key) out.push({ ...step, audience, status: progress[audience].status })
+  return out
+}
+
+/** Where a goal stands, in words: never inferred beyond the server's value, target and status. */
+export function goalState(g: JourneyGoal): 'achieved' | 'in_progress' | 'not_set' | 'not_needed' {
+  if (g.target === null) return 'not_set'
+  if (g.value >= g.target) return 'achieved'
+  return g.status === 'in_progress' ? 'in_progress' : 'not_needed'
+}
+const GOAL_STATE_TEXT = { achieved: 'Achieved', in_progress: 'In progress', not_set: 'Not set yet', not_needed: 'Not needed now' } as const
+
+export function EntitlementTag({ audience }: { audience: GoalAudience }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${audience === 'creator' ? 'bg-brand-50 text-brand-800' : 'bg-[#e7f4f1] text-[#1f5e52]'}`}
+      data-testid="goal-entitlement"
+    >
+      <span className="sr-only">Counts toward </span>
+      {ENTITLEMENT[audience]}
+    </span>
+  )
+}
+
+/** One measurable goal: what it is, progress against target, a bar, its status and where to do it. Achieved goals stay as achievements. */
+function JourneyGoalRow({ goal }: { goal: JourneyGoal }) {
+  const t = goalText(goal.metric)
+  const state = goalState(goal)
+  const action = NEXT_ACTION[goal.metric]
+  const shown = goal.target === null ? goal.value : Math.min(goal.value, goal.target)
+  return (
+    <li className="py-3" data-testid="journey-goal" data-metric={goal.metric} data-audience={goal.audience} data-state={state}>
+      <div className="flex items-start gap-2.5">
+        <span
+          className={`mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${state === 'achieved' ? 'bg-[#0f7a64] text-white' : 'bg-ink-200'}`}
+          aria-hidden="true"
+        >
+          {state === 'achieved' && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h4 className="text-[14.5px] font-semibold text-ink-900">{t.label}</h4>
+            <EntitlementTag audience={goal.audience} />
+          </div>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-600">{goalDescription(goal.metric)}</p>
+          <div className="mt-2 flex items-center gap-3">
+            <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#efe9de]" aria-hidden="true">
+              {goal.target !== null && (
+                <span
+                  className={`block h-full rounded-full ${state === 'achieved' ? 'bg-[#0f7a64]' : 'bg-brand-600'}`}
+                  style={{ width: `${Math.round((shown / Math.max(1, goal.target)) * 100)}%` }}
+                />
+              )}
+            </span>
+            <span className="shrink-0 text-[12.5px] tabular-nums text-ink-700" data-testid="goal-progress">
+              {goal.target === null ? `${goal.value} ${t.unit}` : `${shown} of ${goal.target} ${t.unit}`}
+            </span>
+          </div>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+            <span className={`font-semibold ${state === 'achieved' ? 'text-[#0f5b4c]' : 'text-ink-700'}`} data-testid="goal-status">
+              {GOAL_STATE_TEXT[state]}
+            </span>
+            {state === 'in_progress' && goal.target !== null && <span className="text-ink-600">{Math.max(0, goal.target - goal.value)} more to go</span>}
+            {state === 'in_progress' && action && (
+              <Link to={action.to} className="inline-flex min-h-11 items-center gap-0.5 font-semibold text-brand-700" data-testid="goal-action">
+                {action.label} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+          </p>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function CategoryCard({ category, goals, children }: { category: JourneyCategory; goals?: JourneyGoal[]; children?: ReactNode }) {
+  const id = `journey-${category.key}-title`
+  return (
+    <section aria-labelledby={id} data-testid={`journey-${category.key}`}>
+      <Card className="p-4 sm:p-5">
+        <h3 id={id} className="font-display text-[18px] font-extrabold text-ink-900">
+          {category.title}
+          <span className="font-sans text-[14px] font-semibold text-ink-600">, {category.tagline}</span>
+        </h3>
+        {goals && goals.length > 0 && (
+          <ul className="mt-1 divide-y divide-ink-100">
+            {goals.map((g) => (
+              <JourneyGoalRow key={`${g.audience}-${g.metric}`} goal={g} />
+            ))}
+          </ul>
+        )}
+        {goals && goals.length === 0 && <p className="mt-2 text-[13px] text-ink-600">No goals here are set yet.</p>}
+        {children}
+      </Card>
+    </section>
+  )
+}
+
 const GROWTH: Record<GoalAudience, string[]> = {
   creator: [
     'Reply to the comments of people who come back.',
@@ -330,125 +417,133 @@ const GROWTH: Record<GoalAudience, string[]> = {
   consumer: ['Keep supporting the creators in your Clique.', 'Discover a new creator in Discover.', 'Tell a creator what their post meant to you.'],
 }
 
-/**
- * One qualification journey (unified My Split). The title, milestones done and
- * qualification status always show, even collapsed, and so do notices about a
- * hold or a revocation; the milestones open and close.
- */
-function GoalCard({
-  title,
-  journey,
-  earnings,
+/** One entitlement in Earn: its own goals, status, locked and unlocked amounts, and what happens next. Independent of the other. */
+function EntitlementPanel({
   audience,
-  notices,
-  initiallyOpen,
+  progress,
+  estimatedCents,
 }: {
-  title: string
-  journey: ProgressJourney
-  earnings: EarningsByState
   audience: GoalAudience
-  notices: ProgressNotice[]
-  initiallyOpen: boolean
+  progress: Extract<MyProgress, { enabled: true }>
+  estimatedCents?: number
 }) {
+  const journey = progress[audience]
+  const earnings = progress.earnings[audience]
   const { set, done, total, next } = journeyProgress(journey)
-  const [open, setOpen] = useState(initiallyOpen)
-  const bodyId = useId()
-  const unlocks = earnings.lockedCents + earnings.pausedCents
+  const categories = Array.from(new Set(journey.steps.map((s) => JOURNEY_CATEGORIES.find((c) => c.key === categoryFor(s.metric, audience))!.title)))
   return (
-    <div data-testid={`goals-${audience}`} data-open={open ? 'true' : 'false'}>
-      <Card className="p-4 sm:p-5">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={bodyId} className="flex w-full items-center gap-3 text-left">
-          <GoalRing done={set ? done : 0} total={total || 5} tone={audience === 'creator' ? 'brand' : 'green'} />
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-display text-[18px] font-extrabold text-ink-900">{title}</span>
-              <StatusPill status={journey.status} testId={`goals-${audience}-badge`} />
-            </span>
-            <span className="block text-[13px] text-ink-600" data-testid={`goals-${audience}-count`}>
-              {set ? `${done} of ${total} goals met` : 'Goals not set yet'}
-            </span>
+    <div className="rounded-2xl border border-ink-100 p-4" data-testid={`entitlement-${audience}`}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h4 className="font-display text-[16px] font-extrabold text-ink-900">{ENTITLEMENT[audience]}</h4>
+        <StatusPill status={journey.status} testId={`entitlement-${audience}-status`} />
+      </div>
+      <p className="mt-0.5 text-[13px] text-ink-600" data-testid={`entitlement-${audience}-count`}>
+        {set ? `${done} of ${total} of its goals met` : 'Its goals are not set yet'}
+      </p>
+      <p className="mt-1 text-[13px] text-ink-700" data-testid={`entitlement-${audience}-needs`}>
+        Needs only its own goals{categories.length > 0 ? `, in ${categories.join(' and ')}` : ''}:{' '}
+        {journey.steps.map((s) => goalText(s.metric).label.replace(/ \(last 28 days\)/, '').toLowerCase()).join('; ') || 'none reported yet'}.
+      </p>
+      {journeyNotices(progress, audience).map((n) => (
+        <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="progress-notice">
+          {n.message}{' '}
+          <span className="text-ink-600">
+            {n.kind === 'hold' ? 'Nothing is taken: it is paused while we review it.' : 'To appeal, send us a message through Feedback.'}
           </span>
-          <ChevronDown className={`h-5 w-5 shrink-0 text-ink-500 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-          <span className="sr-only">{open ? 'Hide goals' : 'Show goals'}</span>
-        </button>
-        {notices.map((n) => (
-          <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="progress-notice">
-            {n.message}{' '}
-            <span className="text-ink-600">
-              {n.kind === 'hold' ? 'Nothing is taken: it is paused while we review it.' : 'To appeal, send us a message through Feedback.'}
-            </span>
-          </p>
-        ))}
-        <div id={bodyId} hidden={!open}>
-          <p className="mt-3 text-[13px] leading-relaxed text-ink-700" data-testid={`goals-${audience}-status`}>
-            {statusLine(journey, set, next)}
-          </p>
-          {journey.status === 'in_progress' && set && unlocks > 0 && (
-            <p className="mt-1 text-[12.5px] text-ink-600">Locked for this journey: {dollars(unlocks)} (simulated).</p>
-          )}
-          {journey.status === 'in_progress' && <GoalPath steps={journey.steps} />}
-          {journey.status === 'in_progress' && set && (
-            <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12.5px] leading-relaxed text-ink-700" data-testid={`review-rule-${audience}`}>
-              Goals can be met in any order. {REVIEW_RULE}
+        </p>
+      ))}
+      <p className="mt-2 text-[13px] leading-relaxed text-ink-700" data-testid={`entitlement-${audience}-line`}>
+        {statusLine(journey, set, next)}
+      </p>
+      <EarningsRow e={earnings} testId={`earnings-${audience}`} estimatedCents={estimatedCents} />
+      {journey.status === 'in_progress' && journey.goalsSince && set && (
+        <p className="mt-2 text-[12px] text-ink-600">
+          Goals in force since {new Date(journey.goalsSince).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.
+        </p>
+      )}
+      {(journey.status === 'qualified' || journey.status === 'eligibility_paused') && (
+        <div className="mt-3" data-testid={`growth-${audience}`}>
+          {journey.qualifiedAt && (
+            <p className="text-[13px] text-ink-700">
+              Qualified on {new Date(journey.qualifiedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.
             </p>
           )}
-          {journey.status === 'in_progress' && journey.goalsSince && set && (
-            <p className="mt-2 text-[12px] text-ink-600">
-              Goals in force since {new Date(journey.goalsSince).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.
-            </p>
-          )}
-          {(journey.status === 'qualified' || journey.status === 'eligibility_paused') && (
-            <div className="mt-3" data-testid={`growth-${audience}`}>
-              {journey.qualifiedAt && (
-                <p className="text-[13px] text-ink-700">
-                  Qualified on {new Date(journey.qualifiedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.
-                </p>
-              )}
-              <h3 className="mt-2 text-[13px] font-bold text-ink-900">Keep growing (optional)</h3>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px] text-ink-700">
-                {GROWTH[audience].map((g) => (
-                  <li key={g}>{g}</li>
-                ))}
-              </ul>
-              <p className="mt-1 text-[12px] text-ink-600">Optional. Your qualification never depends on them.</p>
-            </div>
-          )}
+          <h5 className="mt-2 text-[13px] font-bold text-ink-900">Keep growing (optional)</h5>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px] text-ink-700">
+            {GROWTH[audience].map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[12px] text-ink-600">Optional. Your qualification never depends on them.</p>
         </div>
-      </Card>
+      )}
     </div>
   )
 }
 
+/** The plain statement of independence, shown in Earn. */
+export const INDEPENDENCE =
+  'Supporter earnings and creator earnings are independent. Supporter earnings need only the supporter goals, and creator earnings need only the creator goals. Both apply to every member automatically: you never choose one, and you can work toward either, both or neither.'
+
 /**
- * Both journeys (shown only while progression is on): supporter first, since
- * anyone can pursue it without posting, then creator. `open` names the
- * journey that starts expanded (the one with the suggested next step).
+ * Your Splitpost Journey (shown only while progression is on): Connect,
+ * Create and Contribute hold the goals, each tagged with the earnings it
+ * counts toward; Earn shows each entitlement's own status and amounts.
  */
-export function ProgressCards({ progress, open = 'consumer' }: { progress: Extract<MyProgress, { enabled: true }>; open?: GoalAudience | null }) {
-  const creatorShown = creatorJourneyShown(progress)
-  const notices = (a: GoalAudience) => journeyNotices(progress, a)
+export function SplitpostJourney({ progress, estimatedCents }: { progress: Extract<MyProgress, { enabled: true }>; estimatedCents?: number }) {
+  const [connect, create, contribute, earn] = JOURNEY_CATEGORIES
+  const locked = progress.earnings.creator.lockedCents > 0 || progress.earnings.consumer.lockedCents > 0
   return (
-    <>
-      <GoalCard
-        title="Supporter goals"
-        audience="consumer"
-        journey={progress.consumer}
-        earnings={progress.earnings.consumer}
-        notices={notices('consumer')}
-        initiallyOpen={open === 'consumer'}
-      />
-      {creatorShown && (
-        <GoalCard
-          title="Creator goals"
-          audience="creator"
-          journey={progress.creator}
-          earnings={progress.earnings.creator}
-          notices={notices('creator')}
-          initiallyOpen={open === 'creator'}
-        />
-      )}
-    </>
+    <div className="space-y-3" data-testid="splitpost-journey">
+      <CategoryCard category={connect} goals={categoryGoals(progress, 'connect')} />
+      <CategoryCard category={create} goals={categoryGoals(progress, 'create')} />
+      <CategoryCard category={contribute} goals={categoryGoals(progress, 'contribute')} />
+      <CategoryCard category={earn}>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-ink-800" data-testid="earn-independence">
+          {INDEPENDENCE}
+        </p>
+        <div className="mt-3 space-y-3">
+          <EntitlementPanel audience="consumer" progress={progress} estimatedCents={estimatedCents} />
+          <EntitlementPanel audience="creator" progress={progress} />
+        </div>
+        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12.5px] leading-relaxed text-ink-700" data-testid="review-rule">
+          Goals can be met in any order. {REVIEW_RULE}
+        </p>
+        <div className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-ink-700" data-testid="earn-allocation">
+          <p>
+            <strong className="text-ink-900">How contributions relate to rewards.</strong> Creator earnings are your simulated share of the advertising shown
+            with your own posts. Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible
+            Connection Points; in the pilot, only qualified referrals are reward eligible.
+          </p>
+          <p>
+            Your amounts build up whether or not you have qualified. The goals decide qualification, and qualification after review is what unlocks them;
+            the goals don’t change how much is allocated.
+          </p>
+        </div>
+        {locked && (
+          <p className="mt-2 text-[12px] text-ink-600">
+            Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules. All pilot
+            amounts are simulated.
+          </p>
+        )}
+      </CategoryCard>
+    </div>
   )
+}
+
+/** Goals met, and qualification milestones, from the server's progress: achievements that stay. */
+export function journeyAchievements(progress: Extract<MyProgress, { enabled: true }>): Array<{ key: string; title: string; audience: GoalAudience }> {
+  const out: Array<{ key: string; title: string; audience: GoalAudience }> = []
+  const day = (d: string) => new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+  for (const a of ['consumer', 'creator'] as const) {
+    const j = progress[a]
+    if (j.status === 'qualified' || j.status === 'eligibility_paused')
+      out.push({ key: `${a}-qualified`, title: `Qualified for ${ENTITLEMENT[a].toLowerCase()}${j.qualifiedAt ? ` on ${day(j.qualifiedAt)}` : ''}`, audience: a })
+    if (j.status === 'under_review') out.push({ key: `${a}-review`, title: `All goals met for ${ENTITLEMENT[a].toLowerCase()}: eligibility review started`, audience: a })
+    for (const s of j.steps)
+      if (s.target !== null && s.value >= s.target) out.push({ key: `${a}-${s.metric}`, title: `${goalText(s.metric).label}: ${s.target} of ${s.target}`, audience: a })
+  }
+  return out
 }
 
 /**

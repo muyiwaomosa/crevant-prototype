@@ -248,7 +248,7 @@ J.run(async (browser) => {
   await fp.getByLabel('Button label').fill('See the shoes')
   await fp.getByLabel('Landing page').fill('https://littlesteps.example/shoes')
   await fp.getByLabel('Simulated price ($)').fill('60')
-  await fp.getByRole('group', { name: 'Commercial categories (from onboarding)' }).getByLabel('Kids & family products').check()
+  await fp.getByRole('group', { name: 'Commercial categories (choose one or more)' }).getByLabel('Kids & family products').check()
   await fp.getByRole('button', { name: 'Save campaign (as draft)' }).click()
   await fp.getByRole('button', { name: `Activate ${campaign}` }).click()
   await fp.getByRole('button', { name: `Pause ${campaign}` }).waitFor()

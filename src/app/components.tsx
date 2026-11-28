@@ -17,15 +17,62 @@ import { PostPhoto } from './media'
 import { PostVideo } from './video'
 import { EditPost, PostMetaLine, SaveRepostButtons, ShareButton } from './content'
 import { tintFor } from './tiles'
+import { OfficialBadge } from './officialContext'
 
 export function MemberAvatar({ member, size = 40 }: { member: MemberSummary; size?: number }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} />
 }
 
-export function MemberLink({ member, className }: { member: MemberSummary; className?: string }) {
+/**
+ * A member's profile address, or null when the app must not link to them.
+ * The server already leaves out blocked, suspended, deleted and incomplete
+ * accounts (social.visible_members); anything that still arrives without a
+ * valid username is treated the same way: shown as plain text, never linked.
+ */
+export function profilePath(member: { username?: string | null } | null | undefined): string | null {
+  const u = member?.username
+  return typeof u === 'string' && /^[a-z0-9_]{1,30}$/.test(u) ? `/app/u/${u}` : null
+}
+
+/**
+ * The profile picture, linking to the profile. Plain, unlinked, for a member the app can't link to.
+ * Named "<name>'s profile" by visually hidden text, not aria-label: the picture (or its
+ * initials) is hidden from assistive technology, so the link's name is exactly that text and
+ * never conflicts with initials shown on screen (WCAG 2.5.3, axe label-content-name-mismatch).
+ */
+export function MemberAvatarLink({ member, size = 40 }: { member: MemberSummary; size?: number }) {
+  const to = profilePath(member)
+  if (!to) return <MemberAvatar member={member} size={size} />
   return (
-    <Link to={`/app/u/${member.username}`} className={clsx('font-semibold text-ink-900 hover:underline', className)}>
+    <Link
+      to={to}
+      className="relative inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+      data-testid="member-avatar-link"
+    >
+      <MemberAvatar member={member} size={size} />
+      <span className="sr-only">{`${member.displayName}'s profile`}</span>
+    </Link>
+  )
+}
+
+/** The display name, linking to the profile; plain text for a member the app can't link to. */
+export function MemberLink({ member, className }: { member: MemberSummary; className?: string }) {
+  const to = profilePath(member)
+  if (!to) return <span className={clsx('font-semibold text-ink-900', className)}>{member.displayName}</span>
+  return (
+    <Link to={to} className={clsx('font-semibold text-ink-900 hover:underline', className)}>
       {member.displayName}
+    </Link>
+  )
+}
+
+/** "@username", linking to the profile. Nothing for a member the app can't link to. */
+export function MemberUsername({ member, className }: { member: MemberSummary; className?: string }) {
+  const to = profilePath(member)
+  if (!to) return null
+  return (
+    <Link to={to} className={clsx('hover:underline', className)} data-testid="member-username">
+      @{member.username}
     </Link>
   )
 }
@@ -113,12 +160,17 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
       )}
     >
       <span className={clsx(overlay && 'pointer-events-auto rounded-full ring-2 ring-white')}>
-        <MemberAvatar member={post.author} />
+        <MemberAvatarLink member={post.author} />
       </span>
       <div className="min-w-0 flex-1 leading-tight">
-        <MemberLink member={post.author} />
+        <MemberLink member={post.author} /> <OfficialBadge memberId={post.author.id} />
         <p className="truncate text-[13px] text-ink-500">
-          @{post.author.username} · <When iso={post.createdAt} />
+          {profilePath(post.author) && (
+            <>
+              <MemberUsername member={post.author} /> ·{' '}
+            </>
+          )}
+          <When iso={post.createdAt} />
           <PostMetaLine postId={post.id} />
         </p>
       </div>
@@ -138,11 +190,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
   return (
     <Card className={clsx('overflow-hidden rounded-[26px]', media ? 'p-0' : 'p-4 sm:p-5')}>
       <article ref={trackView} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
-        {post.repostedBy && (
-          <p className={clsx('mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-600', media && 'px-4 pt-3 sm:px-5')} data-testid="reposted-by">
-            <Repeat2 className="h-4 w-4" aria-hidden="true" /> Reposted by <MemberLink member={post.repostedBy} className="text-[13px]" />
-          </p>
-        )}
+        {post.repostedBy && <RepostedBy by={post.repostedBy} media={media} />}
         {media ? (
           <div className="relative">
             {header(true)}
@@ -245,6 +293,32 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         </div>
       </article>
     </Card>
+  )
+}
+
+/**
+ * Who reposted a post into Home, apart from its original author (who stays in
+ * the card's header): their own picture, name and username, each linking to
+ * their own profile. A reposter the app can't link to is never named.
+ */
+function RepostedBy({ by, media }: { by: MemberSummary; media: boolean }) {
+  return (
+    <p
+      className={clsx('mb-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold text-ink-600', media && 'px-4 pt-3 sm:px-5')}
+      data-testid="reposted-by"
+    >
+      <Repeat2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {profilePath(by) ? (
+        <>
+          <MemberAvatarLink member={by} size={20} />
+          <span className="min-w-0">
+            Reposted by <MemberLink member={by} className="text-[13px]" /> <MemberUsername member={by} className="font-normal text-ink-500" />
+          </span>
+        </>
+      ) : (
+        <span>Reposted</span>
+      )}
+    </p>
   )
 }
 

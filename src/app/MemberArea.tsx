@@ -22,6 +22,7 @@ import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider } from './tour'
+import { OfficialProvider } from './officialContext'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -89,6 +90,7 @@ function Gate() {
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      <OfficialProvider>
       <AvatarProvider>
       <PostMetaProvider>
         <FirstTimeSetup>
@@ -112,6 +114,7 @@ function Gate() {
         </FirstTimeSetup>
       </PostMetaProvider>
       </AvatarProvider>
+      </OfficialProvider>
     </ProfileProvider>
   )
 }

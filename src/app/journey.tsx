@@ -88,8 +88,7 @@ export function useSharedProgress(): MyProgress | null | undefined {
   return ctx ? ctx.progress : local
 }
 
-const TITLE: Record<GoalAudience, string> = { creator: 'Creator goals', consumer: 'Supporter goals' }
-const ROLE: Record<GoalAudience, string> = { creator: 'as a creator', consumer: 'as a supporter' }
+const TITLE: Record<GoalAudience, string> = { creator: 'Creator earnings', consumer: 'Supporter earnings' }
 
 export type Suggestion = {
   audience: GoalAudience
@@ -110,27 +109,32 @@ export function openSteps(j: ProgressJourney): Array<GoalStep & { target: number
     .map((s) => ({ ...s, share: s.target > 0 ? s.value / s.target : 0 }))
 }
 
-/** The open goal closest to done, across the member's journeys: a suggestion, not an order. */
-export function suggestNext(progress: Enabled): Suggestion | null {
-  // Supporter goals first, so a tie (a brand-new member) suggests supporting before posting.
+/**
+ * Every open goal across both entitlements, closest to done first: suggestions,
+ * never an order. On a tie, the entitlement with more goals done comes first,
+ * then supporter goals, so a brand-new member is offered supporting before posting.
+ */
+export function rankedNext(progress: Enabled): Suggestion[] {
   const journeys = (['consumer', 'creator'] as const).filter((a) => a === 'consumer' || creatorJourneyShown(progress))
-  let best: Suggestion | null = null
-  let bestShare = -1
+  const out: Array<{ s: Suggestion; score: number; order: number }> = []
   for (const a of journeys) {
     const j = a === 'creator' ? progress.creator : progress.consumer
     const { set, done, total } = journeyProgress(j)
     if (!set) continue
     const e: EarningsByState = progress.earnings[a]
-    for (const s of openSteps(j)) {
-      // Closest to done first; on a tie, the journey with more goals done.
-      const score = s.share + done / (total * 100)
-      if (score > bestShare) {
-        bestShare = score
-        best = { audience: a, title: TITLE[a], journey: j, step: s, done, total, unlockCents: e.lockedCents + e.pausedCents }
-      }
-    }
+    for (const s of openSteps(j))
+      out.push({
+        s: { audience: a, title: TITLE[a], journey: j, step: s, done, total, unlockCents: e.lockedCents + e.pausedCents },
+        score: s.share + done / (total * 100),
+        order: out.length,
+      })
   }
-  return best
+  return out.sort((x, y) => y.score - x.score || x.order - y.order).map((x) => x.s)
+}
+
+/** The open goal closest to done, across both entitlements: a suggestion, not an order. */
+export function suggestNext(progress: Enabled): Suggestion | null {
+  return rankedNext(progress)[0] ?? null
 }
 
 export function simulated(cents: number) {
@@ -147,11 +151,12 @@ export function remainingText(step: GoalStep & { target: number }) {
 /** Why the next action matters, in one plain sentence tied to the approved unlock rule. */
 export function whyItMatters(s: Suggestion) {
   const left = s.total - s.done
+  const which = s.audience === 'creator' ? 'creator' : 'supporter'
   const tail =
     s.unlockCents > 0
-      ? `When all ${s.total} are met, an eligibility review starts; if it is approved, your locked ${simulated(s.unlockCents)} ${ROLE[s.audience]} unlocks (simulated during the pilot).`
-      : `When all ${s.total} are met, an eligibility review starts; if it is approved, you qualify ${ROLE[s.audience]}.`
-  return `It's one of the ${left} ${s.audience === 'creator' ? 'creator' : 'supporter'} goals you have left, in any order. ${tail}`
+      ? `When all ${s.total} are met, an eligibility review starts; if it is approved, your locked ${simulated(s.unlockCents)} of ${which} earnings unlocks (simulated during the pilot).`
+      : `When all ${s.total} are met, an eligibility review starts; if it is approved, you qualify for ${which} earnings.`
+  return `It's one of the ${left} goals toward ${which} earnings you have left, in any order. ${tail}`
 }
 
 // ---------------------------------------------------------------------------
