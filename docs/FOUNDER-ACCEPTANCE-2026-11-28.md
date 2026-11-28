@@ -40,10 +40,16 @@ Nothing else needs a dashboard setting. The BL-009 invitation link is built in c
 
 1. Approve the seed run above. Its log ends with `status under_review` and `Committed.`
 2. Set the fixture's password with the reset test in A0 (the good link).
-3. Sign in as the fixture supporter: My Split shows **Under review**; locked amounts stay locked.
-4. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
-5. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, locked amounts unlock.
-6. Record check 8 in `docs/ACCEPTANCE-CHECKLIST.md`, then run the fixture workflow with mode **remove**.
+3. **Give the fixture a real locked amount, using your own Control Center tools** (simulated only). Sign in as yourself and go to My Split, **Simulated revenue and month close**:
+   1. Month: a **finished month that isn't closed yet** (try October 2026; if the close says it's already closed, use September 2026). Kind: **Content advertising (shared)**. Creator: `review_fixture_c01`. Amount: **50.00**. Note: `Staging review fixture: test data (check 8)`. Choose **Record simulated revenue**.
+   2. **Close the month (simulated)** for that same month.
+   * This is the normal pilot rule: 20% of content revenue goes to the supporter pool, shared by approved points. The fixture holds 500 approved points, from its five reviewed referrals.
+   * If other staging testers also hold approved points, they get their proportional simulated share too. The result message shows how many members received a share.
+   * Nothing is paid. The amounts are simulated and test data.
+4. Sign in as the fixture supporter: My Split shows **Under review**, with a **nonzero locked** amount.
+5. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
+6. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, and the same amount now shows **unlocked**.
+7. Record check 8 in `docs/ACCEPTANCE-CHECKLIST.md`. **Before** running the fixture workflow with mode **remove**, merge [#151](https://github.com/muyiwaomosa/crevant-prototype/pull/151). It makes remove close the fixture's simulated balances the same way an account deletion does.
 
 ## B. BL-009 end to end on staging (approved: a temporary, controlled window)
 
