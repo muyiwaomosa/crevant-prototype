@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests the staging rollback of 20261225000000 (the official Splitpost account
 # and official distribution), scripts/db/staging-rollback-official-account.sql,
-# against a LOCAL Supabase database. Local only. Called first by
-# scripts/db/rollback-test.sh, because 20261225000000 is the newest migration.
+# against a LOCAL Supabase database. Local only. Called by
+# scripts/db/rollback-test.sh once the later migrations (20261227000000, then
+# 20261226000000) are rolled back.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
