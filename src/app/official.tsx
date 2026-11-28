@@ -14,23 +14,14 @@
  */
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Coins, Compass, HeartHandshake, PenLine, Users, X } from 'lucide-react'
+import { BadgeCheck, X } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
 import { messageFor, type OfficialItem } from './api'
 import { useAppApi } from './AppApiContext'
 import { PictureAvatar } from './avatars'
 import { PostItem } from './components'
 import { OfficialBadge, useOfficialAccount } from './officialContext'
-import { useTour } from './tour'
-
-/** The founder-approved principles, in order, with their icons. */
-const PRINCIPLES = [
-  { name: 'Discover', Icon: Compass },
-  { name: 'Connect', Icon: Users },
-  { name: 'Create', Icon: PenLine },
-  { name: 'Contribute', Icon: HeartHandshake },
-  { name: 'Earn', Icon: Coins },
-] as const
+import { OfficialWelcomeBody } from './officialWelcome'
 
 /** Splits the welcome text into its principle lines ("Discover: ...") and the rest. */
 export function welcomeParts(body: string): { intro: string[]; principles: Array<{ name: string; text: string }>; outro: string[] } {
@@ -113,69 +104,25 @@ function DismissButton({ label, onClick }: { label: string; onClick: () => void 
   )
 }
 
-/** The welcome post: how Splitpost works, with the app tour one tap away. */
+/** The welcome post: the visual "How Splitpost works", with the app tour one tap away. */
 export function WelcomePost({ item, onDismiss }: { item: OfficialItem; onDismiss: () => void }) {
-  const tour = useTour()
-  const titleId = useId()
-  const { intro, principles, outro } = welcomeParts(item.body)
   return (
     <Card className="overflow-hidden rounded-[26px] p-0">
-      <article aria-labelledby={titleId} data-testid="official-welcome">
-        <div className="bg-brand-50 px-4 pb-4 pt-4 sm:px-5">
-          <header className="flex items-center gap-3">
-            <PictureAvatar id={item.author.id} name={item.author.displayName} size={40} />
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="flex flex-wrap items-center gap-1.5">
-                <Link to={`/app/u/${item.author.username}`} className="font-semibold text-ink-900 hover:underline">
-                  {item.author.displayName}
-                </Link>
-                <OfficialBadge memberId={item.author.id} />
-              </p>
-              <p className="truncate text-[13px] text-ink-500">@{item.author.username} · Welcome post</p>
-            </div>
-            <DismissButton label="Dismiss the welcome post" onClick={onDismiss} />
-          </header>
-          <h3 id={titleId} className="mt-3 font-display text-[22px] font-extrabold leading-snug text-ink-900">
-            Welcome to Splitpost
-          </h3>
-          {intro.filter((l) => !/^welcome to splitpost/i.test(l)).map((l) => (
-            <p key={l} className="mt-1 text-[15px] text-ink-700">
-              {l}
+      <article aria-label="Welcome post from Splitpost" data-testid="official-welcome">
+        <header className="flex items-center gap-3 px-4 pt-4 sm:px-5">
+          <PictureAvatar id={item.author.id} name={item.author.displayName} size={40} />
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="flex flex-wrap items-center gap-1.5">
+              <Link to={`/app/u/${item.author.username}`} className="font-semibold text-ink-900 hover:underline">
+                {item.author.displayName}
+              </Link>
+              <OfficialBadge memberId={item.author.id} />
             </p>
-          ))}
-        </div>
-        <ol className="divide-y divide-ink-100 px-4 sm:px-5">
-          {principles.map((p) => {
-            const Icon = PRINCIPLES.find((x) => x.name === p.name)?.Icon ?? Compass
-            return (
-              <li key={p.name} className="flex gap-3 py-3">
-                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700" aria-hidden="true">
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                <p className="text-[15px] leading-relaxed text-ink-800">
-                  <strong className="font-semibold text-ink-900">{p.name}.</strong> {p.text}
-                </p>
-              </li>
-            )
-          })}
-        </ol>
-        <div className="space-y-3 px-4 pb-4 sm:px-5">
-          {outro.map((l) => (
-            <p key={l} className="text-[14px] text-ink-600">
-              {l}
-            </p>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            {tour && (
-              <button type="button" onClick={() => tour.start()} className={buttonClass('primary')}>
-                Take the app tour
-              </button>
-            )}
-            <Link to={`/app/post/${item.id}`} className={buttonClass('secondary')}>
-              Open the post
-            </Link>
+            <p className="truncate text-[13px] text-ink-500">@{item.author.username} · Welcome post</p>
           </div>
-        </div>
+          <DismissButton label="Dismiss the welcome post" onClick={onDismiss} />
+        </header>
+        <OfficialWelcomeBody postId={item.id} />
       </article>
     </Card>
   )
