@@ -374,7 +374,7 @@ function JourneyGoalRow({ goal }: { goal: JourneyGoal }) {
             </span>
             {state === 'in_progress' && goal.target !== null && <span className="text-ink-600">{Math.max(0, goal.target - goal.value)} more to go</span>}
             {state === 'in_progress' && action && (
-              <Link to={action.to} className="inline-flex items-center gap-0.5 font-semibold text-brand-700" data-testid="goal-action">
+              <Link to={action.to} className="inline-flex min-h-11 items-center gap-0.5 font-semibold text-brand-700" data-testid="goal-action">
                 {action.label} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             )}

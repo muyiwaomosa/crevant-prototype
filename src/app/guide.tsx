@@ -187,7 +187,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
             </p>
             {!step.done && <p className="text-sm text-ink-600">{step.body}</p>}
             {!step.done && step.to && step.cta && (
-              <Link to={step.to} className="mt-1 inline-block text-sm font-semibold text-brand-700 underline">
+              <Link to={step.to} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">
                 {step.cta}
               </Link>
             )}

@@ -4235,6 +4235,8 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     const guide = within(await screen.findByTestId('home-guide'))
     // Qualification progress shows straight away, alongside the checklist, never after it.
     expect(guide.getByRole('heading', { name: 'Getting started' })).toBeTruthy()
+    // Each step's link is a full 44px target (WCAG 2.5.8), not a 20px line of text.
+    for (const link of within(guide.getByTestId('getting-started-steps')).getAllByRole('link')) expect(link.className).toMatch(/\binline-flex\b.*\bmin-h-11\b/)
     const supporter = guide.getByTestId('guide-journey-consumer')
     expect(supporter.textContent).toMatch(/Supporter earnings.*In progress.*Next: comment, save or repost thoughtfully · 21 of 30/)
     expect(supporter.getAttribute('href')).toBe('/app/split#goals')
