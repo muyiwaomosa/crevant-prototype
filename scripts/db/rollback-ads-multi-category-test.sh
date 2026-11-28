@@ -51,8 +51,15 @@ left=$(q "select (to_regprocedure('ads.category_is_sensitive(text, text)') is no
 [ "$(kept)" = "$before" ] && ok "every served ad, campaign, preference and category is kept" || bad "rows changed: $before then $(kept)"
 out=$(rollback check ""); code=$?
 [ $code -ne 0 ] && grep -q 'expected objects are missing' <<<"$out" && ok "a second run refuses" || bad "a second run did not refuse (exit $code)"
-out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-waitlist-invitations.sql 2>&1); code=$?
-[ $code -eq 0 ] && grep -q 'Check only' <<<"$out" && ok "the waitlist invitations rollback check then passes" || bad "waitlist invitations rollback check after (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+# The next earlier migration's rollback check now passes: the official account
+# (20261225000000) when it is recorded, otherwise waitlist review and invitations.
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261225000000')")" = t ]; then
+  prev=scripts/db/staging-rollback-official-account.sql; prev_name="official account"
+else
+  prev=scripts/db/staging-rollback-waitlist-invitations.sql; prev_name="waitlist invitations"
+fi
+out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f "$prev" 2>&1); code=$?
+[ $code -eq 0 ] && grep -q 'Check only' <<<"$out" && ok "the $prev_name rollback check then passes" || bad "$prev_name rollback check after (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
 
 echo "Ads multi category rollback tests: $pass passed, $failed failed"
 [ $failed -eq 0 ]
