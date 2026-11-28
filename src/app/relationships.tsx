@@ -5,7 +5,7 @@ import { Card, EmptyState, Modal, PageHeader, buttonClass } from '../components/
 import { Message } from '../public/auth/AuthUi'
 import { SUPPORT_CHOICES, type Audience, type FollowedCreator, type Relationship, type SupportChoice } from './api'
 import { useAppApi } from './AppApiContext'
-import { ErrorNote, MemberAvatar, MemberLink, When } from './components'
+import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
 import { FirstUseTip } from './split'
 
 /**
@@ -191,11 +191,11 @@ function RelationshipRow({
     <Card className="p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <MemberAvatar member={creator} size={40} />
+          <MemberAvatarLink member={creator} size={40} />
           <div className="min-w-0 leading-tight">
             <MemberLink member={creator} />
             <p className="truncate text-[13px] text-ink-500">
-              @{creator.username} ·{' '}
+              <MemberUsername member={creator} /> ·{' '}
               {creator.inMyClique && creator.cliqueAddedAt ? (
                 <>
                   in your Clique since <When iso={creator.cliqueAddedAt} />

@@ -1340,8 +1340,9 @@ export function toPost(r: PostRow): Post {
     media: toMedia(r.media),
     ...(r.activity_at ? { activityAt: r.activity_at } : {}),
     ...(r.reason ? { reason: r.reason } : {}),
-    ...(r.reposted_by_id
-      ? { repostedBy: { id: r.reposted_by_id, username: String(r.reposted_by_username), displayName: String(r.reposted_by_display_name) } }
+    // A reposter the server doesn't name (not a visible member) is never shown as "null".
+    ...(r.reposted_by_id && r.reposted_by_username && r.reposted_by_display_name
+      ? { repostedBy: { id: r.reposted_by_id, username: r.reposted_by_username, displayName: r.reposted_by_display_name } }
       : {}),
   }
 }

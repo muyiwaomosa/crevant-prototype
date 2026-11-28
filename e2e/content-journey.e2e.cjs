@@ -6,7 +6,7 @@
 //  3. A follower saves it (the private Saved list) and reposts it.
 //  4. Someone who follows the reposter, but not the creator, sees it on Home
 //     as "Reposted by", once.
-//  5. Discovery: that person finds it in For you with a reason, finds it by
+//  5. Discovery: For you is posts only; that person finds it on Topics with a reason, finds it by
 //     search, and shares it (recorded once; the search itself is not stored).
 // Every screen: WCAG 2.2 AA, 320 and 390 px, no CSP violations, no console errors.
 // Run by scripts/e2e/auth-journey.sh.
@@ -194,18 +194,39 @@ async function signIn(page, email) {
     const by = await pageV.getByTestId('reposted-by').first().innerText()
     check('the repost shows who reposted it', /Reposted by\s+Fola Follower/.test(by), by)
     check('the reposted post appears once', (await pageV.getByText(`${text}, updated`).count()) === 1)
+    {
+      // UX-004-03: the original author and the reposter apart, each with their picture, name and username linking to their own profile.
+      const card = pageV.getByTestId('post').filter({ hasText: `${text}, updated` }).first()
+      const hrefs = async (scope, href) => (await scope.locator(`a[href="${href}"]`).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim())))
+      const byLine = card.getByTestId('reposted-by')
+      const reposter = await hrefs(byLine, `/app/u/${userF}`)
+      const author = await hrefs(card, `/app/u/${userC}`)
+      check('the reposter\'s picture, name and username link to their profile', JSON.stringify(reposter) === JSON.stringify(["Fola Follower's profile", 'Fola Follower', `@${userF}`]), reposter.join(' | '))
+      check('the original author\'s picture, name and username link to their profile', JSON.stringify(author) === JSON.stringify(["Cara Content's profile", 'Cara Content', `@${userC}`]), author.join(' | '))
+      check('no link or button inside another', (await card.locator('a a, a button, button a, button button').count()) === 0)
+      await card.getByRole('link', { name: `@${userF}`, exact: true }).click()
+      await pageV.getByRole('heading', { name: 'Fola Follower', level: 1 }).waitFor()
+      check('the reposter\'s username opens their profile', pageV.url().endsWith(`/app/u/${userF}`), pageV.url())
+      await pageV.goBack()
+      await pageV.getByTestId('reposted-by').first().waitFor()
+    }
     await screenChecks(pageV, 'Home with a repost')
 
-    // 5. Discovery (20261203000000): For you with a focus, search, share.
+    // 5. Discovery (20261203000000): For you is posts only; a topic's posts are on Topics; search, share.
     await pageV.goto(`${APP}/app/discover`)
     // One layout (Nov 28): compact tabs under the search box, For you first.
     await pageV.getByRole('tab', { name: 'For you' }).click()
-    await pageV.getByRole('button', { name: 'Money & business' }).click()
-    // Wait for the focused list itself (the same post can be in the unfocused list too).
+    await pageV.getByTestId('for-you').waitFor()
+    check('For you shows posts only: no topic chips and no people rows (UX-004-02)',
+      (await pageV.getByTestId('for-you').getByRole('group').count()) === 0 && (await pageV.getByTestId('person-row').count()) === 0)
+    await screenChecks(pageV, 'Discover, For you')
+    await pageV.getByRole('tab', { name: 'Topics' }).click()
+    await pageV.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Money & business' }).click()
     const focused = pageV.getByRole('listitem').filter({ hasText: `${text}, updated` }).filter({ hasText: 'In Money & business, the topic you chose' })
     await focused.first().waitFor()
-    check('For you with a focus shows the post from someone not followed, with its reason', (await focused.count()) === 1)
-    await screenChecks(pageV, 'Discover, For you')
+    check('Topics shows the chosen topic\'s post from someone not followed, with its reason', (await focused.count()) === 1)
+    check('the topic is kept in the URL', /[?&]topic=money\b/.test(pageV.url()), pageV.url())
+    await screenChecks(pageV, 'Discover, Topics')
     await pageV.getByLabel('Search people, posts and topics').fill('budget')
     await pageV.getByRole('button', { name: 'Search', exact: true }).click()
     await pageV.getByRole('region', { name: 'Posts' }).getByText(`${text}, updated`).waitFor()

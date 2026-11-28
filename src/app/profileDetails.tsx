@@ -18,7 +18,7 @@ import {
   type FollowSource,
 } from './api'
 import { useAppApi } from './AppApiContext'
-import { MemberAvatar, MemberLink, RelationshipButtons } from './components'
+import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
 import { ProfilePictureField } from './avatars'
 import { InviterCard, MySplitIntro } from './onboarding'
 
@@ -577,13 +577,15 @@ export function PersonSummary({
   if (variant === 'row')
     return (
       <div className="flex items-center gap-3 py-2.5" data-testid="person-row">
-        <Link to={profile} aria-hidden="true" tabIndex={-1} className="shrink-0">
-          <MemberAvatar member={member} size={44} />
-        </Link>
+        <MemberAvatarLink member={member} size={44} />
         <div className="min-w-0 flex-1 leading-tight">
-          <MemberLink member={member} className="block truncate" />
+          {/* Name and username together, so the username is never cut off by a long reason (UX-004-02). */}
+          <p className="flex min-w-0 items-baseline gap-1.5">
+            <MemberLink member={member} className="min-w-0 truncate" />
+            <MemberUsername member={member} className="min-w-0 max-w-[50%] truncate text-[13px] text-ink-500" />
+          </p>
           <p className="mt-0.5 truncate text-[13px] text-ink-600" data-testid="person-reason">
-            {personReason(member, topics, myTopics)}
+            {personReason(member, topics, myTopics, false)}
           </p>
           {d?.bio && <p className="mt-0.5 truncate text-[13px] text-ink-800">{d.bio}</p>}
         </div>
@@ -597,16 +599,16 @@ export function PersonSummary({
           {/* The brand's split diagonal, as on the website heroes: designed without needing a photo. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,transparent_0_58%,rgb(255_255_255/0.07)_58%_100%)]" />
           <span aria-hidden="true" className="absolute -right-10 -top-10 -z-10 h-40 w-40 rounded-full bg-sp-accent/25" />
-          <Link to={profile} aria-hidden="true" tabIndex={-1} className="inline-block rounded-full ring-4 ring-white/90">
-            <MemberAvatar member={member} size={64} />
-          </Link>
+          <span className="inline-block rounded-full ring-4 ring-white/90">
+            <MemberAvatarLink member={member} size={64} />
+          </span>
           <p className="mt-3 font-display text-[26px] font-extrabold leading-tight">
             <Link to={profile} className="hover:underline">
               {member.displayName}
             </Link>
           </p>
           <p className="text-[13px] text-[#d3def3]">
-            @{member.username} · {member.postCount} {member.postCount === 1 ? 'post' : 'posts'} · {member.followerCount}{' '}
+            <MemberUsername member={member} /> · {member.postCount} {member.postCount === 1 ? 'post' : 'posts'} · {member.followerCount}{' '}
             {member.followerCount === 1 ? 'follower' : 'followers'}
           </p>
           {d?.bio && <p className="mt-2 text-[15px] leading-relaxed text-white">{d.bio}</p>}
@@ -629,13 +631,11 @@ export function PersonSummary({
   return (
     <Card className="p-4">
       <div className="flex min-w-0 items-center gap-3">
-        <Link to={profile} aria-hidden="true" tabIndex={-1} className="shrink-0">
-          <MemberAvatar member={member} size={44} />
-        </Link>
+        <MemberAvatarLink member={member} size={44} />
         <div className="min-w-0 flex-1 leading-tight">
           <MemberLink member={member} className="block truncate" />
           <p className="truncate text-[13px] text-ink-500">
-            @{member.username}
+            <MemberUsername member={member} />
             {' · '}
             {member.postCount} {member.postCount === 1 ? 'post' : 'posts'} · {member.followerCount} {member.followerCount === 1 ? 'follower' : 'followers'}
           </p>
@@ -671,7 +671,7 @@ export function PersonSummary({
  * nothing else: interests shared with you, or what they post about, then how
  * many posts they have. No signal is invented.
  */
-export function personReason(member: DiscoverMember, topics: Topic[] | null | undefined, myTopics?: string[]) {
+export function personReason(member: DiscoverMember, topics: Topic[] | null | undefined, myTopics?: string[], withUsername = true) {
   const label = (slug: string) => topics?.find((t) => t.slug === slug)?.label
   const theirs = member.details?.topics ?? []
   const shared = myTopics ? theirs.filter((t) => myTopics.includes(t)) : []
@@ -682,7 +682,7 @@ export function personReason(member: DiscoverMember, topics: Topic[] | null | un
     parts.push(first ? `Also into ${first}${n > 1 ? ` and ${n - 1} more of your interests` : ''}` : `Shares ${n} of your interests`)
   } else if (theirs[0] && label(theirs[0])) parts.push(`Posts about ${label(theirs[0])}`)
   parts.push(member.postCount === 0 ? 'No posts yet' : `${member.postCount} ${member.postCount === 1 ? 'post' : 'posts'}`)
-  parts.push(`@${member.username}`)
+  if (withUsername) parts.push(`@${member.username}`)
   return parts.join(' · ')
 }
 

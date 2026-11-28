@@ -1214,7 +1214,14 @@ function fakeApi(
         })
         .map((p) => {
           const label = topicList.find((t) => t.slug === postTopics.get(p.id))?.label ?? ''
-          return { ...toP(p), reason: topic ? `In ${label}, the topic you chose` : `Because you're interested in ${label}` }
+          return {
+            ...toP(p),
+            reason: topic
+              ? `In ${label}, the topic you chose`
+              : mineT.length > 0
+                ? `Because you're interested in ${label}`
+                : `New in ${label}. Choose interests to tailor this`,
+          }
         })
     },
     async searchPosts(q) {
@@ -2226,7 +2233,8 @@ describe('first-time setup and profile details (20261123000000)', () => {
     const rows = await screen.findAllByTestId('person-row')
     expect(within(rows[0]).getByRole('link', { name: 'Creator 1' })).toBeTruthy()
     // A compact row: why they're suggested, from known data only, and the bio on one line. Why follow is on their profile.
-    expect(within(rows[0]).getByTestId('person-reason').textContent).toBe('Also into Food & cooking · 0 posts · @creator_1'.replace('0 posts', 'No posts yet'))
+    expect(within(rows[0]).getByTestId('person-reason').textContent).toBe('Also into Food & cooking · No posts yet')
+    expect(within(rows[0]).getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
     expect(within(rows[0]).getByText('Budget recipes.')).toBeTruthy()
     expect(within(rows[0]).queryByText(/Why follow:/)).toBeNull()
     // The goal question is private personalization: never a public label (unified account).
@@ -2976,7 +2984,8 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     renderApp('/app/discover?face=creators', api)
     const row = within((await screen.findByRole('link', { name: 'Creator 1' })).closest('li')!)
     expect(row.getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
-    expect(row.getByTestId('person-reason').textContent).toBe('1 post · @creator_1')
+    expect(row.getByTestId('person-reason').textContent).toBe('1 post')
+    expect(row.getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
     fireEvent.click(row.getByRole('button', { name: 'Follow Creator 1' }))
     expect((await row.findByTestId('relationship-notice')).textContent).toBe("You're following Creator 1.")
     expect(follows.has(key('me', 'c1'))).toBe(true)
@@ -3002,7 +3011,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     const { api } = fakeApi()
     renderApp('/app/discover?face=creators', api)
     const row = within((await screen.findByRole('link', { name: 'Creator 3' })).closest('li')!)
-    expect(row.getByTestId('person-reason').textContent).toBe('No posts yet · @creator_3')
+    expect(row.getByTestId('person-reason').textContent).toBe('No posts yet')
     fireEvent.click(row.getByRole('button', { name: 'Follow Creator 3' }))
     await row.findByRole('button', { name: 'Join Clique (Creator 3)' })
     cleanup()
@@ -4026,6 +4035,108 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
   })
 })
 
+describe('post-to-profile navigation (UX-004-03)', () => {
+  const row = (over: Partial<Parameters<typeof toPost>[0]> = {}) =>
+    toPost({
+      id: 'p9',
+      author_id: 'c2',
+      author_username: 'creator_2',
+      author_display_name: 'Creator 2',
+      body: 'Reached you through a repost',
+      created_at: '2026-11-17T12:00:00Z',
+      like_count: 0,
+      comment_count: 0,
+      liked_by_me: false,
+      author_in_my_clique: false,
+      is_mine: false,
+      activity_at: '2026-11-17T13:00:00Z',
+      reposted_by_id: 'c1',
+      reposted_by_username: 'creator_1',
+      reposted_by_display_name: 'Creator 1',
+      ...over,
+    })
+  // No link or button inside another link or button.
+  const noNesting = (el: HTMLElement) => expect(el.querySelectorAll('a a, a button, button a, button button')).toHaveLength(0)
+  const links = (el: HTMLElement, href: string) => [...el.querySelectorAll(`a[href="${href}"]`)].map((a) => a.getAttribute('aria-label') ?? a.textContent)
+
+  it('on Home, a post’s picture, name and username each link to the author’s profile', async () => {
+    const fake = fakeApi()
+    fake.follows.add(fake.key('me', 'c1'))
+    fake.seedPost('c1', 'Hello from Creator 1')
+    renderApp('/app', fake.api)
+    const post = (await screen.findByText('Hello from Creator 1')).closest('article') as HTMLElement
+    const card = within(post)
+    expect(card.getByRole('link', { name: "Creator 1's profile" }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(card.getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(card.getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    // Each is a real link, reachable with the keyboard.
+    for (const l of [card.getByRole('link', { name: "Creator 1's profile" }), card.getByRole('link', { name: '@creator_1' })]) expect(l.getAttribute('tabindex')).toBeNull()
+    noNesting(post)
+  })
+
+  it('a repost shows the original author and the reposter apart, each linking to their own profile', async () => {
+    const fake = fakeApi()
+    fake.api.feed = async () => [row()]
+    renderApp('/app', fake.api)
+    const post = (await screen.findByText('Reached you through a repost')).closest('article') as HTMLElement
+    const by = within(within(post).getByTestId('reposted-by'))
+    expect(by.getByText(/Reposted by/)).toBeTruthy()
+    expect(by.getByRole('link', { name: "Creator 1's profile" }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(by.getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(by.getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    // The original author stays in the header, with their own links.
+    expect(links(post, '/app/u/creator_2')).toEqual(["Creator 2's profile", 'Creator 2', '@creator_2'])
+    expect(links(post, '/app/u/creator_1')).toEqual(["Creator 1's profile", 'Creator 1', '@creator_1'])
+    expect(post.getAttribute('aria-label')).toBe('Post by Creator 2')
+    noNesting(post)
+  })
+
+  it('a member the server does not name is never linked or revealed (a hidden reposter, an author without a username)', async () => {
+    const fake = fakeApi()
+    const hiddenReposter = row({ reposted_by_username: null, reposted_by_display_name: null })
+    expect(hiddenReposter.repostedBy).toBeUndefined()
+    const noUsername = { ...row({ id: 'p10', body: 'From an account without a username', reposted_by_id: null }), author: { id: 'gone', username: '', displayName: 'Former member' } }
+    const badReposter = { ...row({ id: 'p11', body: 'Reposted by someone unnamed' }), repostedBy: { id: 'x', username: '', displayName: 'Hidden' } }
+    fake.api.feed = async () => [hiddenReposter, noUsername, badReposter]
+    renderApp('/app', fake.api)
+    const hidden = (await screen.findByText('Reached you through a repost')).closest('article') as HTMLElement
+    expect(within(hidden).queryByTestId('reposted-by')).toBeNull()
+    expect(hidden.textContent).not.toMatch(/null/)
+    const anon = (await screen.findByText('From an account without a username')).closest('article') as HTMLElement
+    expect(anon.querySelectorAll('a[href^="/app/u/"]')).toHaveLength(0)
+    expect(within(anon).getByText('Former member').tagName).toBe('SPAN')
+    expect(anon.textContent).not.toMatch(/@/)
+    const unnamed = within((await screen.findByText('Reposted by someone unnamed')).closest('article') as HTMLElement)
+    expect(unnamed.getByTestId('reposted-by').textContent?.trim()).toBe('Reposted')
+    expect(unnamed.queryByText('Hidden')).toBeNull()
+  })
+
+  it('on a post and its comments, every author’s picture, name and username link to their profile', async () => {
+    const fake = fakeApi()
+    const id = fake.seedPost('c1', 'Worth discussing')
+    fake.commentStore.push({ id: 'cm1', post: id, author: 'c2', body: 'Good point', at: 1, deleted: false })
+    renderApp(`/app/post/${id}`, fake.api)
+    const comment = (await screen.findByText('Good point')).closest('[data-testid="comment"]') as HTMLElement
+    expect(links(comment, '/app/u/creator_2')).toEqual(["Creator 2's profile", 'Creator 2', '@creator_2'])
+    noNesting(comment)
+    const post = screen.getByText('Worth discussing').closest('article') as HTMLElement
+    expect(links(post, '/app/u/creator_1')).toEqual(["Creator 1's profile", 'Creator 1', '@creator_1'])
+  })
+
+  it('in Discover results, posts and people rows link the picture, name and username', async () => {
+    const fake = fakeApi()
+    fake.postTopics.set(fake.seedPost('c3', 'A tip worth sharing'), 'money')
+    renderApp('/app/discover', fake.api)
+    const post = (await screen.findByText('A tip worth sharing')).closest('article') as HTMLElement
+    expect(links(post, '/app/u/creator_3')).toEqual(["Creator 3's profile", 'Creator 3', '@creator_3'])
+    fireEvent.click(screen.getByRole('tab', { name: 'People' }))
+    const person = (await screen.findAllByTestId('person-row'))[0]
+    const href = within(person).getByRole('link', { name: /^@/ }).getAttribute('href')!
+    expect(links(person, href)).toHaveLength(3)
+    noNesting(person)
+  })
+})
+
 describe('discovery (20261203000000): value and intent based, search, share', () => {
   it("Discover opens on For you: posts in your interests from people you don't follow, each with its reason, two per creator", async () => {
     const fake = fakeApi()
@@ -4053,11 +4164,150 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
       "Because you're interested in Money & business",
       "Because you're interested in Money & business",
     ])
-    // A focus for this visit, never stored.
-    fireEvent.click(screen.getByRole('button', { name: 'Food & cooking' }))
+    // UX-004-02: For you is posts only. Topics and people have their own tabs.
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('Posts picked from your interests, from people you don’t follow yet.')
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Food & cooking' })).toBeNull()
+    expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
+    expect(screen.queryByText('A recipe')).toBeNull()
+    expect(screen.queryByTestId('for-you-no-interests')).toBeNull()
+  })
+
+  it('For you without interests: recent posts from across Splitpost, saying why, with a prompt to choose interests', async () => {
+    const fake = fakeApi()
+    fake.postTopics.set(fake.seedPost('c1', 'A budget tip'), 'money')
+    fake.postTopics.set(fake.seedPost('c2', 'A recipe'), 'food')
+    renderApp('/app/discover', fake.api)
+    await screen.findByText('A recipe')
+    expect(screen.getAllByTestId('post')).toHaveLength(2)
+    expect(screen.getAllByTestId('discover-reason').map((r) => r.textContent?.trim())).toEqual([
+      'New in Food & cooking. Choose interests to tailor this',
+      'New in Money & business. Choose interests to tailor this',
+    ])
+    const prompt = within(await screen.findByTestId('for-you-no-interests'))
+    expect(prompt.getByText(/You haven’t chosen any interests yet/)).toBeTruthy()
+    expect(prompt.getByRole('link', { name: 'Choose your interests' }).getAttribute('href')).toBe('/app/profile?edit=1')
+  })
+
+  it('For you has loading, empty, error (with Try again) and not-available states', async () => {
+    const fake = fakeApi()
+    fake.setDetails('me', { topics: ['money'] })
+    let release: () => void = () => undefined
+    const real = fake.api.discoverPosts
+    fake.api.discoverPosts = (t) => new Promise((r) => (release = () => r(real(t))))
+    renderApp('/app/discover', fake.api)
+    expect((await screen.findByTestId('discover-loading')).textContent).toBe('Finding posts for you…')
+    await act(async () => release())
+    // Empty: says why, and leads to Topics or interests.
+    expect(await screen.findByRole('heading', { name: 'Nothing new for you yet' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Browse topics' }))
+    expect(screen.getByRole('tab', { name: 'Topics' }).getAttribute('aria-selected')).toBe('true')
+    cleanup()
+    // An error, then a retry that works.
+    let fail = true
+    fake.api.discoverPosts = async (t) => {
+      if (fail) throw new AppApiError('network')
+      return real(t)
+    }
+    fake.postTopics.set(fake.seedPost('c1', 'Budget basics'), 'money')
+    renderApp('/app/discover', fake.api)
+    const error = within(await screen.findByTestId('discover-error'))
+    fail = false
+    fireEvent.click(error.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Budget basics')).toBeTruthy()
+    expect(screen.queryByTestId('discover-error')).toBeNull()
+    cleanup()
+    fake.api.discoverPosts = async () => null
+    renderApp('/app/discover', fake.api)
+    expect(await screen.findByText("Suggested posts aren't available yet. Try People or Topics.")).toBeTruthy()
+  })
+
+  it('People: members to follow, not yet followed first, each with picture, name, username, bio, a link to the profile and Follow', async () => {
+    const fake = fakeApi()
+    fake.follows.add(fake.key('me', 'c1'))
+    fake.setDetails('c2', { bio: 'Cooks on a budget.' })
+    renderApp('/app/discover?face=creators', fake.api)
+    const rows = await screen.findAllByTestId('person-row')
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('People to follow. Those who share your interests come first.')
+    // Someone already followed comes after everyone not followed yet.
+    const names = rows.map((r) => within(r).getAllByRole('link')[1].textContent)
+    expect(names.indexOf('Creator 1')).toBe(names.length - 1)
+    const row = within(rows.find((r) => r.textContent?.includes('Cooks on a budget.'))!)
+    expect(row.getByRole('link', { name: "Creator 2's profile" }).getAttribute('href')).toBe('/app/u/creator_2')
+    expect(row.getByRole('link', { name: 'Creator 2' }).getAttribute('href')).toBe('/app/u/creator_2')
+    expect(row.getByRole('link', { name: '@creator_2' }).getAttribute('href')).toBe('/app/u/creator_2')
+    expect(row.getByRole('button', { name: 'Follow Creator 2' })).toBeTruthy()
+    // People shows people only: no posts, no topic content.
+    expect(screen.queryAllByTestId('post')).toHaveLength(0)
+    // Following keeps the row where it is.
+    fireEvent.click(row.getByRole('button', { name: 'Follow Creator 2' }))
+    await row.findByRole('button', { name: 'Join Clique (Creator 2)' })
+    const after = screen.getAllByTestId('person-row').map((r) => within(r).getAllByRole('link')[1].textContent)
+    expect(after).toEqual(names)
+  })
+
+  it('People has loading, error (with Try again) and empty states', async () => {
+    const fake = fakeApi()
+    const real = fake.api.discover
+    // Held while loading, then it fails.
+    let release: () => void = () => undefined
+    fake.api.discover = () => new Promise((_, reject) => (release = () => reject(new AppApiError('network'))))
+    renderApp('/app/discover?face=creators', fake.api)
+    expect((await screen.findByTestId('discover-loading')).textContent).toBe('Finding people…')
+    await act(async () => release())
+    const error = within(await screen.findByTestId('discover-error'))
+    // Try again works.
+    fake.api.discover = real
+    fireEvent.click(error.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findAllByTestId('person-row')).not.toHaveLength(0)
+    cleanup()
+    fake.api.discover = async () => []
+    renderApp('/app/discover?face=creators', fake.api)
+    expect(await screen.findByRole('heading', { name: 'Nobody found' })).toBeTruthy()
+  })
+
+  it('Topics: choosing a topic shows its posts with the reason, counts the choice, and links to its people; nothing from For you or People', async () => {
+    const fake = fakeApi()
+    fake.setDetails('me', { topics: ['money'] })
+    fake.postTopics.set(fake.seedPost('c1', 'A budget tip'), 'money')
+    fake.postTopics.set(fake.seedPost('c2', 'A recipe'), 'food')
+    renderApp('/app/discover?face=content', fake.api)
+    expect(await screen.findByRole('heading', { name: 'Pick a topic' })).toBeTruthy()
+    expect(screen.queryAllByTestId('post')).toHaveLength(0)
+    const group = within(screen.getByRole('group', { name: 'Choose a topic' }))
+    fireEvent.click(group.getByRole('button', { name: 'Food & cooking' }))
     expect(await screen.findByText('A recipe')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Food & cooking' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByText("Your choice here only shapes this visit. It isn't saved.")).toBeTruthy()
+    expect(group.getByRole('button', { name: 'Food & cooking' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('heading', { name: 'Latest in Food & cooking' })).toBeTruthy()
+    expect(screen.queryByText('A budget tip')).toBeNull()
+    expect(screen.getAllByTestId('discover-reason').map((r) => r.textContent?.trim())).toEqual(['In Food & cooking, the topic you chose'])
+    expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
+    expect(screen.getByRole('link', { name: 'People into Food & cooking' }).getAttribute('href')).toBe('/app/discover?face=creators&interest=food')
+    await waitFor(() => expect(fake.searchNotes).toEqual([{ surface: 'focus', hadResults: true, topic: 'food' }]))
+    cleanup()
+    // The topic is kept in the URL; an empty topic says so and points to Home.
+    renderApp('/app/discover?face=content&topic=travel', fake.api)
+    expect(await screen.findByRole('heading', { name: 'Nothing new in Travel' })).toBeTruthy()
+    expect(screen.getByText(/Posts from people you follow are on Home/)).toBeTruthy()
+  })
+
+  it('Topics has loading, error (with Try again) and not-available states', async () => {
+    const fake = fakeApi()
+    const real = fake.api.topics
+    let fail = true
+    fake.api.topics = async () => {
+      if (fail) throw new AppApiError('network')
+      return real()
+    }
+    renderApp('/app/discover?face=content', fake.api)
+    const error = within(await screen.findByTestId('discover-error'))
+    fail = false
+    fireEvent.click(error.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('group', { name: 'Choose a topic' })).toBeTruthy()
+    cleanup()
+    fake.api.topics = async () => null
+    renderApp('/app/discover?face=content', fake.api)
+    expect(await screen.findByText("Topics aren't available yet.")).toBeTruthy()
   })
 
   it('search finds people, posts and topics together', async () => {
@@ -4088,7 +4338,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     // Arrow keys move between tabs.
     fireEvent.keyDown(tabs.getByRole('tab', { name: 'People' }), { key: 'ArrowRight' })
     expect(tabs.getByRole('tab', { name: 'Topics' }).getAttribute('aria-selected')).toBe('true')
-    expect(await screen.findByText('Pick a topic to see who posts about it and its latest posts.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Pick a topic' })).toBeTruthy()
     expect(screen.getByLabelText('Search people, posts and topics')).toBe(search)
   })
 

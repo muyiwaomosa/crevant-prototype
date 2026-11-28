@@ -11,7 +11,7 @@ import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeGuide, checklistComplete, useGettingStarted } from './guide'
 import { PostTile, tintFor } from './tiles'
 import { WelcomeIntro } from './welcome'
-import { ErrorNote, MemberAvatar, MemberLink, PostItem, RelationshipButtons, TextComposer, When, useLoad } from './components'
+import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
 import { DetailsEditor, MemberAbout, SuggestedPeople, WebsiteLink, useTopics } from './profileDetails'
@@ -790,10 +790,17 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
   return (
     <Card className="p-4">
       <div className="flex items-start gap-3" data-testid="comment">
-        <MemberAvatar member={comment.author} size={32} />
+        <MemberAvatarLink member={comment.author} size={32} />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] leading-tight text-ink-500">
-            <MemberLink member={comment.author} className="text-[14px]" /> · <When iso={comment.createdAt} />
+            <MemberLink member={comment.author} className="text-[14px]" />{' '}
+            {profilePath(comment.author) && (
+              <>
+                <MemberUsername member={comment.author} /> ·{' '}
+              </>
+            )}
+            {!profilePath(comment.author) && '· '}
+            <When iso={comment.createdAt} />
           </p>
           <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-800">{comment.body}</p>
           {error !== null && (
