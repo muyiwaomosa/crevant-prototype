@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { MyProgress, QualificationStatus } from './api'
-import { openSteps, remainingText, suggestNext, whyItMatters, type Enabled } from './journey'
+import { openSteps, rankedNext, remainingText, suggestNext, whyItMatters, type Enabled } from './journey'
 import { milestoneText, publishedText, recognitionText } from './recognition'
 import { checklistComplete, gettingStartedSteps } from './guide'
-import { REVIEW_RULE, statusLine } from './progression'
+import { GOAL_DESCRIPTION, GOAL_TEXT, JOURNEY_CATEGORIES, NEXT_ACTION, REVIEW_RULE, categoryFor, categoryGoals, goalState, journeyAchievements, statusLine } from './progression'
+import { TOUR_STOPS } from './tour'
 
 // SP-UAT-001 finding 4: the progression journey reads only the server's progress.
 const steps = (xs: Array<[string, number, number | null]>) => xs.map(([metric, value, target]) => ({ metric, value, target }))
@@ -44,7 +45,7 @@ describe('the progression journey', () => {
     const s = suggestNext(p)!
     expect(remainingText(s.step)).toBe('4 more posts to go')
     expect(whyItMatters(s)).toBe(
-      "It's one of the 1 creator goals you have left, in any order. When all 1 are met, an eligibility review starts; if it is approved, your locked $36.00 as a creator unlocks (simulated during the pilot).",
+      "It's one of the 1 goals toward creator earnings you have left, in any order. When all 1 are met, an eligibility review starts; if it is approved, your locked $36.00 of creator earnings unlocks (simulated during the pilot).",
     )
     expect(remainingText({ metric: 'genuine_followers', value: 99, target: 100 })).toBe('1 more follower to go')
   })
@@ -54,11 +55,11 @@ describe('the progression journey', () => {
     expect(publishedText(off)).toBeNull()
     expect(publishedText(progress(journey('in_progress', steps([['original_posts', 17, 20]])), journey('in_progress', steps([]))))).toMatchObject({
       title: 'Post published',
-      detail: 'Creator goals: publish original posts, 17 of 20.',
+      detail: 'Creator goals: publish eligible original posts, 17 of 20.',
       bar: { value: 17, target: 20 },
     })
     expect(publishedText(progress(journey('in_progress', steps([['original_posts', 20, 20]])), journey('in_progress', steps([]))))?.title).toBe(
-      'Goal complete: publish original posts',
+      'Goal complete: publish eligible original posts',
     )
     expect(publishedText(progress(journey('qualified', steps([['original_posts', 20, 20]])), journey('in_progress', steps([]))))).toBeNull()
   })
@@ -80,12 +81,12 @@ describe('the progression journey', () => {
     const before = { met: [], status: { consumer: 'in_progress', creator: 'in_progress' } }
     const met = progress(journey('in_progress', steps([['followers', 0, 100]])), journey('in_progress', steps([['clique_creators', 10, 10], ['external_shares', 1, 5]])))
     // The goal key carries the goal version (goalsSince), so a new goal version is a new milestone.
-    expect(milestoneText(before, met)).toMatchObject({ title: 'Goal complete: keep creators in your clique', detail: "That's 1 of your 2 supporter goals." })
+    expect(milestoneText(before, met)).toMatchObject({ title: 'Goal complete: add creators to your clique', detail: "That's 1 of your 2 supporter goals." })
     expect(milestoneText({ met: ['consumer:clique_creators:2026-11-26T00:00:00Z'], status: before.status }, met)).toBeNull()
     const review = progress(journey('in_progress', steps([])), journey('under_review', steps([['clique_creators', 10, 10]])))
     expect(milestoneText(before, review)).toMatchObject({ title: 'All 5 supporter goals met', detail: 'Your eligibility review has started. Nothing unlocks until it is approved.' })
     const qualified = progress(journey('qualified', steps([])), journey('in_progress', steps([])))
-    expect(milestoneText(before, qualified)?.title).toBe('Qualified as a creator')
+    expect(milestoneText(before, qualified)?.title).toBe('Qualified for creator earnings')
   })
 
   it('states the review rule: meeting every goal starts a review and never unlocks by itself', () => {
@@ -119,5 +120,107 @@ describe('getting started (Nov 28)', () => {
   it('leaves out a step the server cannot answer, rather than guessing', () => {
     const s = gettingStartedSteps({ ...base, contributed: null, profileDone: null })
     expect(s.map((x) => x.key)).toEqual(['follow', 'clique', 'post'])
+  })
+})
+
+
+// The approved catalogue, as sim.goal_metrics returns it (20261218000000_progression_rules.sql). Read only.
+const CATALOGUE = {
+  creator: ['original_posts', 'posting_weeks', 'genuine_followers', 'clique_connections', 'returning_supporters'],
+  consumer: ['clique_creators', 'meaningful_engagements', 'engaged_creators', 'supporting_weeks', 'external_shares', 'qualified_referrals'],
+} as const
+
+describe('Your Splitpost Journey (UX-004-06): the same goals, grouped by activity', () => {
+  it('has the four categories in order, and maps every approved metric exactly once, to its own entitlement', () => {
+    expect(JOURNEY_CATEGORIES.map((c) => [c.title, c.tagline])).toEqual([
+      ['Connect', 'Build meaningful relationships'],
+      ['Create', 'Share something valuable'],
+      ['Contribute', 'Help others grow'],
+      ['Earn', 'Benefit from the value you help create'],
+    ])
+    const mapped = JOURNEY_CATEGORIES.flatMap((c) => c.metrics.map((m) => `${m.audience}:${m.metric}`))
+    const approved = [...CATALOGUE.creator.map((m) => `creator:${m}`), ...CATALOGUE.consumer.map((m) => `consumer:${m}`)]
+    expect([...mapped].sort()).toEqual([...approved].sort())
+    expect(new Set(mapped).size).toBe(mapped.length)
+    const by = (k: string) => JOURNEY_CATEGORIES.find((c) => c.key === k)!.metrics.map((m) => m.metric)
+    expect(by('connect')).toEqual(['clique_creators', 'genuine_followers', 'clique_connections', 'returning_supporters'])
+    expect(by('create')).toEqual(['original_posts', 'posting_weeks'])
+    expect(by('contribute')).toEqual(['meaningful_engagements', 'engaged_creators', 'supporting_weeks', 'external_shares', 'qualified_referrals'])
+    expect(by('earn')).toEqual([])
+    // Every goal has a label, a description and the existing next action.
+    for (const m of approved.map((x) => x.split(':')[1])) {
+      expect(GOAL_TEXT[m]?.label).toBeTruthy()
+      expect(GOAL_DESCRIPTION[m]).toBeTruthy()
+      expect(NEXT_ACTION[m]?.to).toMatch(/^\/app/)
+    }
+    expect(GOAL_TEXT.clique_creators.label).toBe('Add creators to your Clique')
+    expect(GOAL_TEXT.genuine_followers.label).toBe('Build genuine followers')
+    expect(GOAL_TEXT.clique_connections.label).toBe('Be added to other members’ Cliques')
+    expect(GOAL_TEXT.original_posts.label).toBe('Publish eligible original posts')
+    // A metric outside the catalogue is never dropped: it goes to the closest fit for its entitlement.
+    expect(categoryFor('something_new', 'consumer')).toBe('contribute')
+    expect(categoryFor('something_new', 'creator')).toBe('create')
+  })
+
+  it('reads goals from the server only, tagged with their entitlement and its status; achieved goals stay', () => {
+    const p = progress(
+      journey('in_progress', steps([['original_posts', 20, 20], ['genuine_followers', 4, 100]])),
+      journey('qualified', steps([['clique_creators', 10, 10], ['external_shares', 3, 5]])),
+    )
+    const connect = categoryGoals(p, 'connect')
+    expect(connect.map((g) => [g.metric, g.audience, g.status])).toEqual([
+      ['clique_creators', 'consumer', 'qualified'],
+      ['genuine_followers', 'creator', 'in_progress'],
+    ])
+    expect(connect.map(goalState)).toEqual(['achieved', 'in_progress'])
+    expect(categoryGoals(p, 'create').map(goalState)).toEqual(['achieved'])
+    // Supporter earnings already qualified: an unmet supporter goal is no longer needed, never "in progress".
+    expect(categoryGoals(p, 'contribute').map(goalState)).toEqual(['not_needed'])
+    expect(goalState({ metric: 'original_posts', value: 3, target: null, audience: 'creator', status: 'in_progress' })).toBe('not_set')
+    expect(journeyAchievements(p).map((a) => a.title)).toEqual([
+      'Qualified for supporter earnings',
+      'Add creators to your Clique: 10 of 10',
+      'Publish eligible original posts: 20 of 20',
+    ])
+  })
+
+  it('treats the entitlements as independent: supporter earnings qualify without any creator goal', () => {
+    const p = progress(
+      journey('in_progress', steps([['original_posts', 0, 20], ['posting_weeks', 0, 3]])),
+      journey('under_review', steps(CATALOGUE.consumer.map((m) => [m, 5, 5] as [string, number, number]))),
+      0,
+      860,
+    )
+    expect(p.consumer.status).toBe('under_review')
+    expect(categoryGoals(p, 'create').every((g) => g.audience === 'creator' && goalState(g) === 'in_progress')).toBe(true)
+    expect(journeyAchievements(p)[0].title).toBe('All goals met for supporter earnings: eligibility review started')
+    // Next actions are only the creator goals; nothing suggests the supporter journey still needs anything.
+    expect(rankedNext(p).every((s) => s.audience === 'creator')).toBe(true)
+  })
+
+  it('ranks next actions across both entitlements, closest to done first', () => {
+    const p = progress(
+      journey('in_progress', steps([['original_posts', 16, 20], ['genuine_followers', 10, 100]])),
+      journey('in_progress', steps([['clique_creators', 2, 10], ['meaningful_engagements', 21, 30]])),
+    )
+    expect(rankedNext(p).map((s) => s.step.metric)).toEqual(['original_posts', 'meaningful_engagements', 'clique_creators', 'genuine_followers'])
+    expect(suggestNext(p)?.step.metric).toBe('original_posts')
+  })
+})
+
+describe('the app tour (UX-004-07): the five principles', () => {
+  it('uses the founder-approved messages verbatim, and Earn explains the path to a split', () => {
+    expect(TOUR_STOPS.map((s) => [s.title, s.message])).toEqual([
+      ['Discover', 'Find valuable content and people who share your interests.'],
+      ['Connect', 'Build meaningful relationships through following and your Clique.'],
+      ['Create', 'Share your knowledge, creativity and experiences.'],
+      ['Contribute', 'Help others grow through meaningful engagement, sharing and genuine referrals.'],
+      ['Earn', 'Understand how eligible contributions, qualification, review and rewards allocation work together.'],
+    ])
+    expect(TOUR_STOPS.map((s) => s.spot)).toEqual(['discover', 'home', 'create', 'home', 'split'])
+    const earn = TOUR_STOPS[4].how!.join(' ')
+    expect(earn).toMatch(/contributions are recognized.*goals.*founder review.*locked simulated amounts unlock/)
+    // At most one plain sentence added to each approved message.
+    for (const s of TOUR_STOPS) expect((s.detail.match(/[.!?](\s|$)/g) ?? []).length).toBe(1)
   })
 })

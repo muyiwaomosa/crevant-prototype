@@ -1,25 +1,33 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, ChevronDown, Copy, Lock, Share2, Unlock } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, Lock, Share2, Unlock } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Message } from '../public/auth/AuthUi'
-import { AppApiError, messageFor, type EarningsByState, type MyProgress, type MyPoints, type PointsEntry, type ReferralReview, type RewardsOverview } from './api'
+import { AppApiError, messageFor, type EarningsByState, type MyPoints, type PointsEntry, type ReferralReview, type RewardsOverview } from './api'
 import { Link, useLocation } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
-import { EarningsRow, ProgressCards, creatorJourneyShown } from './progression'
-import { suggestNext, useSharedProgress } from './journey'
+import { ENTITLEMENT, EntitlementTag, NEXT_ACTION, REVIEW_RULE, SplitpostJourney, goalText, journeyAchievements } from './progression'
+import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
 /**
- * My Split (SP-DESIGN-002; unified, Nov 28): one scrolling page about rewards
- * and progression. In order: the simulated split (unlocked and locked), the
- * Connection Points, both qualification journeys with their milestones and
- * status, then recent activity with the full history, and the personal
- * invitation link. Performance analytics live in Your Insights, not here.
- * Every value is the server's; the economic and eligibility rules are
- * unchanged: meeting all five goals starts an eligibility review, and nothing
- * unlocks automatically.
+ * My Split (SP-DESIGN-002; unified Nov 28; UX-004-06): one scrolling page about
+ * rewards and progression, in this order:
+ *   1. the total simulated split;
+ *   2. the locked and unlocked simulated amounts;
+ *   3. Connection Points (recognized apart from reward eligible);
+ *   4. Your Splitpost Journey: the approved goals grouped as Connect, Create,
+ *      Contribute and Earn, each goal tagged with the earnings it counts toward;
+ *   5. recommended next actions;
+ *   6. How My Split works;
+ *   7. recent achievements and contribution activity;
+ * then the personal invitation link. Nobody picks an identity: both
+ * entitlements apply to every member and are shown apart, never as one
+ * combined figure. Every value is the server's; the economic and eligibility
+ * rules are unchanged: meeting all of an entitlement's goals starts an
+ * eligibility review, and nothing unlocks automatically. With the progression
+ * switch off, no goal is shown.
  */
 export function MySplitPage() {
   const points = useMyPoints()
@@ -33,7 +41,6 @@ export function MySplitPage() {
     if (ready && target) document.getElementById(target)?.scrollIntoView?.({ block: 'start' })
   }, [ready, target])
   const enabled = progress?.enabled ? progress : null
-  const suggestion = enabled ? suggestNext(enabled) : null
   return (
     <>
       <PageHeader title="My Split" subtitle="Your rewards and progress. Every amount is simulated during the pilot." />
@@ -42,26 +49,31 @@ export function MySplitPage() {
       ) : (
         <div className="space-y-4" data-testid={enabled ? 'split-progression' : 'split-basic'}>
           {enabled && <SplitHero creator={enabled.earnings.creator} supporter={enabled.earnings.consumer} />}
-          <SplitExplained progress={enabled} points={points} />
-          <PointsSummary points={points} />
           <CreatorShare />
-          {enabled ? (
-            <section id="goals" aria-labelledby="goals-title" className="scroll-mt-20 space-y-3">
-              <h2 id="goals-title" className="mt-2 font-display text-lg font-bold text-ink-900">
-                Your goals
-              </h2>
-              <ProgressCards progress={enabled} open={suggestion?.audience ?? 'consumer'} />
+          <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
+            <PointsSummary points={points} />
+          </section>
+          {enabled && (
+            <section id="goals" aria-labelledby="goals-title" className="scroll-mt-20 space-y-3" data-testid="split-journey-section">
+              <div className="mt-2">
+                <h2 id="goals-title" className="font-display text-lg font-bold text-ink-900">
+                  Your Splitpost Journey
+                </h2>
+                <p className="mt-0.5 text-[13.5px] text-ink-600">
+                  Your goals, grouped by what you do. Each one shows the earnings it counts toward. Pursue them in any order.
+                </p>
+              </div>
+              <SplitpostJourney progress={enabled} estimatedCents={points?.simulatedValueCents} />
             </section>
-          ) : (
-            <Card className="p-5">
-              <MySplitIntro />
-              <p className="mt-3 text-[13px] text-ink-600">Goals will show here once they open in the pilot. Your contributions are already recognized below.</p>
-            </Card>
           )}
-          <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20">
-            <h2 id="activity-history" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
-              Recent activity
+          <NextActions progress={enabled} />
+          <HowMySplitWorks />
+          <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 space-y-3" data-testid="split-activity-section">
+            <h2 id="activity-history" className="mt-2 font-display text-lg font-bold text-ink-900">
+              Recent achievements and activity
             </h2>
+            {enabled && <Achievements progress={enabled} />}
+            <h3 className="text-[14px] font-bold text-ink-900">Recent activity</h3>
             <History />
           </section>
           <section id="invite" className="scroll-mt-20">
@@ -168,7 +180,7 @@ function SplitHero({ creator, supporter }: { creator: EarningsByState; supporter
       <p className="mt-1 font-display text-[44px] font-extrabold leading-none tracking-tight tabular-nums" data-testid="split-total">
         {simulatedDollars(total)}
       </p>
-      <dl className="mt-4 grid grid-cols-2 gap-2">
+      <dl className="mt-4 grid grid-cols-2 gap-2" data-testid="split-amounts" aria-label="Locked and unlocked">
         <div className="rounded-2xl bg-white/10 px-3 py-2.5">
           <dt className="flex items-center gap-1 text-[12px] text-[#d3def3]">
             <Unlock className="h-3.5 w-3.5" aria-hidden="true" /> Unlocked
@@ -186,77 +198,224 @@ function SplitHero({ creator, supporter }: { creator: EarningsByState; supporter
           </dd>
         </div>
       </dl>
-      <p className="mt-2 text-[12.5px] text-[#d3def3]">
-        As a supporter {simulatedDollars(supporter.accumulatedCents)} · As a creator {simulatedDollars(creator.accumulatedCents)}
+      <p className="mt-2 text-[12.5px] text-[#d3def3]" data-testid="split-by-entitlement">
+        {ENTITLEMENT.consumer} {simulatedDollars(supporter.accumulatedCents)} · {ENTITLEMENT.creator} {simulatedDollars(creator.accumulatedCents)}
       </p>
       <p className="mt-3 text-[13px] leading-relaxed text-[#e7edf9]">
         {total === 0
           ? 'Nothing yet. Your split grows as you post and as you support the creators you value. Your goals below show where to start.'
-          : 'Locked amounts are held until a journey’s 5 goals are met and its eligibility review is approved. Nothing unlocks automatically, and nothing is paid during the pilot.'}
+          : 'Locked amounts are held until all the goals for those earnings are met and the eligibility review is approved. Nothing unlocks automatically, and nothing is paid during the pilot.'}
       </p>
     </section>
   )
 }
 
-/** The plain meaning of each amount, and the breakdown per journey, one tap away. */
-function SplitExplained({ progress, points }: { progress: Extract<MyProgress, { enabled: true }> | null; points: MyPoints | null | undefined }) {
+/**
+ * Recommended next actions: up to three open goals, closest to done first,
+ * across both entitlements, each with its existing next action. With the
+ * progression switch off, the same places to contribute, without any goal.
+ */
+function NextActions({ progress }: { progress: Enabled | null }) {
+  const ranked = progress ? rankedNext(progress).slice(0, 3) : []
   return (
-    <details className="group rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]" data-testid="split-explain">
-      <summary className="flex cursor-pointer list-none items-center justify-between text-[14px] font-bold text-brand-700">
-        How My Split works <ChevronDown className="h-4 w-4 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
-      </summary>
-      {/* Without the goals, the same explanation is already on the page in its own card. */}
-      {progress && (
+    <section id="next" aria-labelledby="next-title" className="scroll-mt-20" data-testid="split-next-actions">
+      <h2 id="next-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
+        Recommended next actions
+      </h2>
+      <Card className="p-0">
+        {progress && ranked.length > 0 ? (
+          <ol className="divide-y divide-ink-100">
+            {ranked.map((s, i) => {
+              const action = NEXT_ACTION[s.step.metric]
+              return (
+                <li key={`${s.audience}-${s.step.metric}`} className="px-5 py-3.5" data-testid="next-action">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[14.5px] font-semibold text-ink-900">{goalText(s.step.metric).label}</span>
+                    <EntitlementTag audience={s.audience} />
+                  </div>
+                  <p className="mt-0.5 text-[13px] text-ink-600">
+                    {Math.min(s.step.value, s.step.target)} of {s.step.target}. {remainingText(s.step)}.
+                  </p>
+                  {i === 0 && <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{whyItMatters(s)}</p>}
+                  {action && (
+                    <Link to={action.to} className={`${buttonClass(i === 0 ? 'primary' : 'secondary', 'sm')} mt-2 h-auto! min-h-8 max-w-full whitespace-normal! py-1.5 text-center`} data-testid="next-action-link">
+                      {action.label}
+                    </Link>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        ) : progress ? (
+          <p className="px-5 py-4 text-[14px] text-ink-700">
+            No goal is waiting on you right now. Your earnings’ status is shown under Earn above. You can keep supporting the creators you value.
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink-100">
+            {[
+              { label: 'Support a post you value', body: 'A thoughtful comment, a save, a repost or a share is recognized.', to: '/app/discover' },
+              { label: 'Choose your Clique', body: 'Keep the creators you value most close.', to: '/app/clique' },
+              { label: 'Invite someone who’d value it', body: 'Share your personal link below.', to: '/app/split#invite' },
+            ].map((a) => (
+              <li key={a.label} data-testid="next-action">
+                <Link to={a.to} className="flex items-center gap-3 px-5 py-3.5 hover:bg-ink-50">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14.5px] font-semibold text-ink-900">{a.label}</span>
+                    <span className="block text-[13px] text-ink-600">{a.body}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </section>
+  )
+}
+
+/** Goals met and qualification milestones, from the server's progress. They stay. */
+function Achievements({ progress }: { progress: Enabled }) {
+  const items = journeyAchievements(progress)
+  return (
+    <div data-testid="split-achievements">
+      <h3 className="mb-2 text-[14px] font-bold text-ink-900">Achievements</h3>
+      {items.length === 0 ? (
+        <p className="text-[13.5px] text-ink-600">Each goal you meet is listed here, and stays.</p>
+      ) : (
+        <Card className="p-0">
+          <ul className="divide-y divide-ink-100">
+            {items.map((a) => (
+              <li key={a.key} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-3 text-[14px]" data-testid="achievement">
+                <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0f7a64] text-white" aria-hidden="true">
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                </span>
+                <span className="min-w-0 flex-1 font-semibold text-ink-900">{a.title}</span>
+                <EntitlementTag audience={a.audience} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+/**
+ * How My Split works (UX-004-06). Before, this was a disclosure whose body
+ * rendered only while the progression switch was on, so with the switch off
+ * it opened onto nothing. It now always explains the rules, in plain words,
+ * whatever the switch. Every statement restates the approved rules
+ * (docs/REWARDS.md, docs/SP-PRG-001.md, the progression migrations); nothing
+ * here is new economics, and no allocation percentage is shown (claims guard).
+ */
+export const HOW_IT_WORKS: Array<{ key: string; title: string; body: string[] }> = [
+  {
+    key: 'recognized',
+    title: 'How your contributions are recognized',
+    body: [
+      'A thoughtful comment, a save, a repost or a share outside Splitpost of someone else’s post is recorded by Splitpost’s servers as Connection Points. So is bringing someone who joins through your personal link and follows a creator.',
+      'Only what the server records counts. Likes, follows, adding someone to your Clique, viewing ads and activity on your own posts earn no points. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
+    ],
+  },
+  {
+    key: 'points',
+    title: 'What Connection Points are',
+    body: [
+      'Connection Points recognize how you help creators grow. Recognized points count your contribution and are never redeemable. Reward-eligible (redeemable) points come only from qualified referrals in the pilot, after a review.',
+      'Points are not money and have no cash value.',
+    ],
+  },
+  {
+    key: 'eligible',
+    title: 'Which contributions are eligible for rewards allocation',
+    body: [
+      'Supporter earnings: each month, the simulated fan rewards pool is shared across approved reward-eligible points. In the pilot, only qualified referrals are reward eligible: someone joins through your personal link, confirms they are an adult, verifies their email and makes their own first follow of a creator other than you, and the referral is approved after a review. Points are allocated once and never count in another month.',
+      'Creator earnings: your simulated share of the advertising shown with your own posts. Advertising elsewhere in the app isn’t shared with creators, and nobody earns anything for viewing ads.',
+    ],
+  },
+  {
+    key: 'qualification',
+    title: 'How qualification works',
+    body: [
+      'There are two independent qualifications, each with its own goals: supporter earnings need only the supporter goals, and creator earnings need only the creator goals. Both apply to every member automatically; you never choose one. Goals can be met in any order.',
+      `When all the goals for one of them are met, and your account is in good standing, an eligibility review starts. ${REVIEW_RULE} Qualifying is a one-time milestone: it isn’t taken away because your numbers fall later.`,
+    ],
+  },
+  {
+    key: 'locked',
+    title: 'Why earnings may be locked',
+    body: [
+      'Your simulated earnings build up from the start, whether or not you have qualified. Until all the goals for those earnings are met and the review is approved, they stay locked.',
+      'Locked doesn’t mean lost: your legitimate amounts stay attributed to you, subject to the integrity and adjustment rules.',
+    ],
+  },
+  {
+    key: 'unlock',
+    title: 'How locked earnings unlock',
+    body: [
+      'Nothing unlocks automatically. Once the eligibility review for those earnings is approved, their locked amounts unlock. A hold or a review can pause release without removing your qualification, and you’ll see a notice here if it does. Settled means a simulated monthly statement has closed the amount.',
+    ],
+  },
+  {
+    key: 'simulated',
+    title: 'Why pilot earnings are simulated',
+    body: [
+      'Splitpost is in a pilot. Every amount on this page is a simulated figure, shown so you can see how the model works: nothing is collected, held or paid out, and points have no cash value.',
+    ],
+  },
+]
+
+function HowMySplitWorks() {
+  return (
+    <section id="how" aria-labelledby="how-title" className="scroll-mt-20" data-testid="split-explain">
+      <Card className="p-5">
+        <h2 id="how-title" className="flex items-center gap-2 font-display text-lg font-extrabold text-ink-900">
+          <MySplitIcon className="h-6 w-6 text-brand-700" /> How My Split works
+        </h2>
         <div className="mt-3">
           <MySplitIntro heading={null} />
         </div>
-      )}
-      {progress && (
-        <>
-          <dl className="mt-4 space-y-2.5 text-[13.5px] leading-relaxed text-ink-700">
-            <div>
-              <dt className="inline font-semibold text-ink-900">Your split </dt>
-              <dd className="inline">
-                is everything you've accumulated on Splitpost: as a creator, from ads shown with your posts, and as a supporter, for helping creators grow.
-              </dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold text-ink-900">Locked </dt>
-              <dd className="inline">is accumulated but held until that journey's goals are met and its eligibility review is approved.</dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold text-ink-900">Unlocked </dt>
-              <dd className="inline">is available to you once the eligibility review is approved.</dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold text-ink-900">Settled </dt>
-              <dd className="inline">is what a monthly statement has closed.</dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold text-ink-900">Simulated </dt>
-              <dd className="inline">means these are practice amounts for the pilot. Points are not money and nothing is paid.</dd>
-            </div>
-          </dl>
-          <h3 className="mt-4 text-[13px] font-bold text-ink-900">The breakdown</h3>
+        <div className="mt-4 divide-y divide-ink-100 border-t border-ink-100">
+          {HOW_IT_WORKS.map((t) => (
+            <details key={t.key} className="group py-1" data-testid={`explain-${t.key}`}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[14.5px] font-semibold text-ink-900">
+                <span>{t.title}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              </summary>
+              <div className="space-y-2 pb-3 text-[13.5px] leading-relaxed text-ink-700">
+                {t.body.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+              </div>
+            </details>
+          ))}
+        </div>
+        <h3 className="mt-4 text-[13px] font-bold text-ink-900">The words on this page</h3>
+        <dl className="mt-2 space-y-2 text-[13.5px] leading-relaxed text-ink-700" data-testid="split-terms">
           <div>
-            <p className="mt-2 text-[12.5px] font-semibold text-ink-700">As a supporter</p>
-            <EarningsRow e={progress.earnings.consumer} testId="earnings-consumer" estimatedCents={points?.simulatedValueCents} />
+            <dt className="inline font-semibold text-ink-900">Your split </dt>
+            <dd className="inline">is everything you have accumulated: creator earnings from ads shown with your posts, and supporter earnings for helping creators grow.</dd>
           </div>
-          {creatorJourneyShown(progress) && (
-            <div>
-              <p className="mt-2 text-[12.5px] font-semibold text-ink-700">As a creator</p>
-              <EarningsRow e={progress.earnings.creator} testId="earnings-creator" />
-            </div>
-          )}
-          {(progress.earnings.creator.lockedCents > 0 || progress.earnings.consumer.lockedCents > 0) && (
-            <p className="mt-2 text-[12px] text-ink-600">
-              Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules. All pilot
-              amounts are simulated.
-            </p>
-          )}
-        </>
-      )}
-    </details>
+          <div>
+            <dt className="inline font-semibold text-ink-900">Locked </dt>
+            <dd className="inline">is accumulated but held until all the goals for those earnings are met and the eligibility review is approved.</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold text-ink-900">Unlocked </dt>
+            <dd className="inline">is available to you once the eligibility review is approved.</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold text-ink-900">Settled </dt>
+            <dd className="inline">is what a monthly statement has closed.</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold text-ink-900">Simulated </dt>
+            <dd className="inline">means these are practice amounts for the pilot. Points are not money and nothing is paid.</dd>
+          </div>
+        </dl>
+      </Card>
+    </section>
   )
 }
 

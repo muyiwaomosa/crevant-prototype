@@ -8,7 +8,7 @@ import { LIMITS, cursorOf, type Comment, type FeedFilter, type Member, type Me, 
 import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
-import { HomeGuide, checklistComplete, useGettingStarted } from './guide'
+import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { PostTile, tintFor } from './tiles'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
@@ -162,7 +162,7 @@ function HomeFeed({
   return (
     <>
       {withStrip && <CliqueRow />}
-      {filter === 'all' && <HomeGuide />}
+      {filter === 'all' && <HomeOnboarding />}
       {filter === 'clique' && (
         <div className="mb-3 flex justify-end">
           <Link to="/app/clique" className="text-[13px] font-semibold text-brand-700 underline underline-offset-2">

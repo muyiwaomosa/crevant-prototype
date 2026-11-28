@@ -61,7 +61,7 @@ export function publishedText(progress: MyProgress | null): Shown | null {
   const step = progress.creator.steps.find((s) => s.metric === 'original_posts')
   if (!step || step.target === null) return null
   const v = Math.min(step.value, step.target)
-  if (step.value >= step.target) return { id: -1, title: 'Goal complete: publish original posts', detail: `${step.target} of ${step.target}. It counts toward your creator goals.`, bar: { value: v, target: step.target } }
+  if (step.value >= step.target) return { id: -1, title: `Goal complete: ${goalText(step.metric).label.toLowerCase()}`, detail: `${step.target} of ${step.target}. It counts toward your creator goals.`, bar: { value: v, target: step.target } }
   return { id: -1, title: 'Post published', detail: `Creator goals: ${goalText(step.metric).label.toLowerCase()}, ${v} of ${step.target}.`, bar: { value: v, target: step.target } }
 }
 
@@ -116,7 +116,7 @@ export function milestoneText(before: Snapshot, p: Extract<MyProgress, { enabled
     if (now.status[a] === 'under_review')
       return { id: -2, title: `All 5 ${WHO[a]} goals met`, detail: 'Your eligibility review has started. Nothing unlocks until it is approved.' }
     if (now.status[a] === 'qualified')
-      return { id: -2, title: `Qualified as a ${WHO[a]}`, detail: 'Your eligibility review was approved. Your simulated earnings for this journey are unlocked.' }
+      return { id: -2, title: `Qualified for ${WHO[a]} earnings`, detail: 'Your eligibility review was approved. These simulated earnings are unlocked.' }
   }
   const fresh = now.met.filter((m) => !before.met.includes(m))
   if (fresh.length === 0) return null
