@@ -15,11 +15,14 @@ import {
   type AppApi,
   type FounderOfficial,
   type OfficialItem,
+  type Post,
 } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { OfficialBadge, OfficialProvider } from './officialContext'
 import { OfficialFollowCard, OfficialFollowNotice, OfficialProfileActions, OfficialSlot, welcomeParts } from './official'
 import { OfficialPanel, audienceSummary } from './control'
+import { MemberLink, PostItem } from './components'
+import { isWelcomeText } from './officialWelcome'
 
 const start = vi.fn()
 vi.mock('./tour', () => ({ useTour: () => ({ start }) }))
@@ -135,16 +138,23 @@ describe('the welcome post on Home', () => {
     expect(p.outro).toEqual(['You follow Splitpost for updates. You can unfollow any time.'])
   })
 
-  it('is the first item, labelled From Splitpost, with the principles, the app tour and dismiss', async () => {
+  it('is the first item, labelled From Splitpost, showing the visual How Splitpost works, the app tour and dismiss', async () => {
     const api = fakeApi()
     wrap(api, <OfficialSlot />)
     const slot = await screen.findByTestId('official-slot')
     expect(within(slot).getByRole('heading', { name: /From Splitpost/ })).toBeTruthy()
     const welcome = within(slot).getByTestId('official-welcome')
-    expect(within(welcome).getByRole('heading', { name: 'Welcome to Splitpost' })).toBeTruthy()
-    for (const name of ['Discover.', 'Connect.', 'Create.', 'Contribute.', 'Earn.']) expect(within(welcome).getByText(name)).toBeTruthy()
-    expect(within(welcome).getByText('Understand how eligible contributions, qualification, review and rewards allocation work together.', { exact: false })).toBeTruthy()
+    // The existing welcome faces, inline: the first face's heading, then Continue to the next.
+    const faces = within(welcome).getByTestId('welcome-inline')
+    expect(within(faces).getByRole('heading', { name: "Don't just post. Get your split." })).toBeTruthy()
+    expect(within(welcome).queryByRole('dialog')).toBeNull()
+    expect(within(faces).queryByRole('button', { name: 'Skip' })).toBeNull()
+    fireEvent.click(within(faces).getByRole('button', { name: 'Continue' }))
+    expect(within(faces).getByRole('heading', { name: 'Your people. Your feed.' })).toBeTruthy()
+    fireEvent.click(within(faces).getByRole('button', { name: /Back/ }))
+    expect(within(faces).getByRole('heading', { name: "Don't just post. Get your split." })).toBeTruthy()
     await waitFor(() => expect(within(welcome).getByText('Official')).toBeTruthy())
+    expect(within(welcome).getByRole('link', { name: 'Open the post' }).getAttribute('href')).toBe('/app/post/welcome-1')
     fireEvent.click(within(welcome).getByRole('button', { name: 'Take the app tour' }))
     expect(start).toHaveBeenCalledTimes(1)
     fireEvent.click(within(welcome).getByRole('button', { name: 'Dismiss the welcome post' }))
@@ -278,5 +288,58 @@ describe('audiences', () => {
     })
     expect(audienceSummary({})).toBe('Everyone who follows Splitpost')
     expect(audienceSummary({ cohorts: ['fan'], onboarding: 'incomplete' })).toBe('Fans · setup not complete')
+  })
+})
+
+describe('founder acceptance refinements (Nov 28)', () => {
+  it('puts the Official badge beside the official name wherever a name is shown, and never beside a member', async () => {
+    const api = fakeApi()
+    wrap(
+      api,
+      <>
+        <MemberLink member={{ id: OFFICIAL.id, username: 'splitpost', displayName: 'Splitpost' }} />
+        <MemberLink member={{ id: 'm-1', username: 'jane', displayName: 'Jane' }} />
+      </>,
+    )
+    await waitFor(() => expect(screen.getAllByTestId('official-badge')).toHaveLength(1))
+    // Outside the link, so the link's name stays the display name.
+    expect(screen.getByRole('link', { name: 'Splitpost' }).textContent).toBe('Splitpost')
+  })
+
+  it('shows the official welcome post as the visual How Splitpost works on the profile and post page', async () => {
+    const api = fakeApi()
+    const post = { ...item(), officialKind: undefined } as unknown as Post
+    wrap(api, <PostItem post={post} linkToPost={false} />)
+    const body = await screen.findByTestId('official-welcome-body')
+    expect(within(body).getByRole('heading', { name: "Don't just post. Get your split." })).toBeTruthy()
+    expect(within(body).getByRole('button', { name: 'Take the app tour' })).toBeTruthy()
+    expect(screen.queryByText(/^Discover: Find valuable content/)).toBeNull()
+  })
+
+  it('shows the same text from anyone else as an ordinary post', async () => {
+    const api = fakeApi()
+    const post = { ...item(), author: { id: 'm-1', username: 'jane', displayName: 'Jane' } } as unknown as Post
+    wrap(api, <PostItem post={post} linkToPost={false} />)
+    await waitFor(() => expect(api.officialAccount).toHaveBeenCalled())
+    expect(screen.queryByTestId('official-welcome-body')).toBeNull()
+    expect(screen.getByText(/Discover: Find valuable content/)).toBeTruthy()
+  })
+
+  it('recognises welcome text only at the start', () => {
+    expect(isWelcomeText(WELCOME_BODY)).toBe(true)
+    expect(isWelcomeText('Hello. Welcome to Splitpost. Here is how it works:')).toBe(false)
+  })
+
+  it('looks for the official account again when the member returns to the tab, until it exists', async () => {
+    let ready = false
+    const api = fakeApi({ officialAccount: vi.fn(async () => (ready ? OFFICIAL : null)) })
+    wrap(api, <OfficialBadge memberId={OFFICIAL.id} />)
+    await waitFor(() => expect(api.officialAccount).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('official-badge')).toBeNull()
+    ready = true
+    fireEvent.focus(window)
+    await waitFor(() => expect(screen.getByTestId('official-badge')).toBeTruthy())
+    fireEvent.focus(window)
+    expect(api.officialAccount).toHaveBeenCalledTimes(2)
   })
 })

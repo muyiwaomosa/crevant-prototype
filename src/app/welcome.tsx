@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, Bookmark, Check, Lock, MessageCircle, Share2 } from 'lucide-react'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
@@ -52,7 +52,15 @@ function reducedMotion() {
   }
 }
 
-export function WelcomeIntro({ onDone, doneLabel = 'Get started' }: { onDone: () => void; doneLabel?: string }) {
+/**
+ * `inline` (Nov 28, founder acceptance): the same faces, art, wording, swipe and
+ * Back/Continue, shown inside the official welcome post instead of over the
+ * screen. No dialog, no Skip or Escape, a section heading instead of the page
+ * heading, one column at every width. Without `onDone` the last face has no
+ * button (for example where the app tour isn't available).
+ */
+export function WelcomeIntro({ onDone, doneLabel = 'Get started', inline = false }: { onDone?: () => void; doneLabel?: string; inline?: boolean }) {
+  const titleId = useId()
   const [i, setI] = useState(0)
   const [enter, setEnter] = useState<'left' | 'right' | null>(null)
   const heading = useRef<HTMLHeadingElement | null>(null)
@@ -77,7 +85,7 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started' }: { onDone: ()
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'ArrowRight') go(i + 1)
     else if (e.key === 'ArrowLeft') go(i - 1)
-    else if (e.key === 'Escape') onDone()
+    else if (e.key === 'Escape' && !inline && onDone) onDone()
     else return
     e.preventDefault()
   }
@@ -96,20 +104,24 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started' }: { onDone: ()
 
   const face = WELCOME_FACES[i]
   const anim = enter && !reducedMotion() ? (enter === 'right' ? 'animate-[face-in-right_.32s_ease-out]' : 'animate-[face-in-left_.32s_ease-out]') : ''
+  const Heading = inline ? 'h3' : 'h1'
+  const headingId = inline ? titleId : 'welcome-title'
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-paper"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="welcome-title"
+      className={inline ? 'flex flex-col' : 'fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-paper'}
+      {...(inline ? { 'aria-roledescription': 'carousel', 'aria-labelledby': headingId } : { role: 'dialog', 'aria-modal': true, 'aria-labelledby': headingId })}
       onKeyDown={onKeyDown}
-      data-testid="welcome"
+      data-testid={inline ? 'welcome-inline' : 'welcome'}
     >
       <div
-        className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-8 pt-[max(env(safe-area-inset-top),16px)] md:max-w-3xl md:justify-center"
+        className={clsx(
+          'mx-auto flex w-full flex-1 flex-col',
+          inline ? 'px-4 pb-5 pt-1 sm:px-5' : 'max-w-md px-6 pb-8 pt-[max(env(safe-area-inset-top),16px)] md:max-w-3xl md:justify-center',
+        )}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
       >
+        {!inline && (
         <div className="flex h-12 items-center justify-between">
           {i > 0 ? (
             <button type="button" onClick={() => go(i - 1)} className="inline-flex items-center gap-1 rounded-full px-2 py-2 text-[15px] font-semibold text-ink-700 hover:text-ink-900">
@@ -118,18 +130,19 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started' }: { onDone: ()
           ) : (
             <span />
           )}
-          {i < last && (
+          {i < last && !inline && onDone && (
             <button type="button" onClick={onDone} className="rounded-full px-2 py-2 text-[15px] font-semibold text-ink-600 hover:text-ink-900">
               Skip
             </button>
           )}
         </div>
-        <section key={i} aria-roledescription="slide" aria-label={`${i + 1} of ${WELCOME_FACES.length}`} className={clsx('mt-2 flex flex-1 flex-col md:grid md:flex-none md:grid-cols-2 md:items-center md:gap-10', anim)}>
-          <Art index={i} />
-          <div className="mt-7 md:mt-0">
-            <h1 id="welcome-title" ref={heading} tabIndex={-1} className="font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-ink-900 outline-none md:text-[40px]">
+        )}
+        <section key={i} aria-roledescription="slide" aria-label={`${i + 1} of ${WELCOME_FACES.length}`} className={clsx('mt-2 flex flex-1 flex-col', !inline && 'md:grid md:flex-none md:grid-cols-2 md:items-center md:gap-10', anim)}>
+          <Art index={i} inline={inline} />
+          <div className={clsx('mt-7', !inline && 'md:mt-0')}>
+            <Heading id={headingId} ref={heading} tabIndex={-1} className={clsx('font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-ink-900 outline-none', !inline && 'md:text-[40px]')}>
               {face.title}
-            </h1>
+            </Heading>
             <p className="mt-3 text-[17px] leading-relaxed text-ink-700">{face.body}</p>
             {face.note && (
               <p className="mt-3 inline-flex rounded-full bg-[#e7f4f1] px-3 py-1 text-[13px] font-semibold text-[#1f5e52]" data-testid="welcome-note">
@@ -147,13 +160,22 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started' }: { onDone: ()
           <p className="sr-only" aria-live="polite">
             {i + 1} of {WELCOME_FACES.length}
           </p>
+          <div className={clsx(inline && 'flex items-center gap-2')}>
+          {inline && i > 0 && (
+            <button type="button" onClick={() => go(i - 1)} className="inline-flex min-h-[52px] items-center gap-1 rounded-full px-4 text-[15px] font-semibold text-ink-700 hover:bg-ink-100">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+            </button>
+          )}
+          {(i < last || onDone) && (
           <button
             type="button"
-            onClick={() => (i === last ? onDone() : go(i + 1))}
-            className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-brand-600 px-6 text-[16px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(36,71,166,0.8)] hover:bg-brand-700 md:mx-auto md:max-w-sm"
+            onClick={() => (i === last ? onDone?.() : go(i + 1))}
+            className={clsx('flex min-h-[52px] items-center justify-center rounded-full bg-brand-600 px-6 text-[16px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(36,71,166,0.8)] hover:bg-brand-700', inline ? 'flex-1' : 'w-full md:mx-auto md:max-w-sm')}
           >
             {i === last ? doneLabel : 'Continue'}
           </button>
+          )}
+          </div>
         </div>
       </div>
     </div>
@@ -161,8 +183,8 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started' }: { onDone: ()
 }
 
 /** One decorative illustration per face (the words carry the meaning). */
-function Art({ index }: { index: number }) {
-  const frame = 'relative grid h-[260px] place-items-center overflow-hidden rounded-[30px] md:h-[340px]'
+function Art({ index, inline = false }: { index: number; inline?: boolean }) {
+  const frame = clsx('relative grid h-[260px] place-items-center overflow-hidden rounded-[30px]', !inline && 'md:h-[340px]')
   const avatar = (label: string, color: string, size = 64) => (
     <span className="grid place-items-center rounded-full border-4 border-white font-bold text-white shadow-md" style={{ width: size, height: size, background: color, fontSize: size / 3.2 }}>
       {label}

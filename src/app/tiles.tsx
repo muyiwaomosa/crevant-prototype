@@ -4,6 +4,9 @@ import type { Post } from './api'
 import { hueFor } from './api'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
+import { useIsOfficial } from './officialContext'
+import { isWelcomeText } from './officialWelcome'
+import { SplitpostLogo } from '../logo/SplitpostLogo'
 
 /**
  * Brand tints for designed surfaces that have no photo (SP-UAT-001 finding 3):
@@ -31,7 +34,11 @@ export function tintFor(id: string) {
 export function PostTile({ post, className }: { post: Post; className?: string }) {
   const kind = post.media?.kind
   const t = tintFor(post.id)
-  const label = `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${post.author.displayName}${post.body ? `: ${post.body.slice(0, 80)}` : ''}`
+  // The official welcome post: the first face of "How Splitpost works" (welcome.tsx), not its raw text.
+  const welcome = useIsOfficial(post.author.id) && !kind && isWelcomeText(post.body)
+  const label = welcome
+    ? `How Splitpost works, the welcome post by ${post.author.displayName}`
+    : `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${post.author.displayName}${post.body ? `: ${post.body.slice(0, 80)}` : ''}`
   return (
     <Link
       to={`/app/post/${post.id}`}
@@ -39,11 +46,17 @@ export function PostTile({ post, className }: { post: Post; className?: string }
       data-testid="post-tile"
       data-kind={kind ?? 'text'}
       className={clsx('relative block aspect-square overflow-hidden focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300', className)}
-      style={kind ? undefined : { background: t.bg, color: t.fg }}
+      style={kind || welcome ? undefined : { background: t.bg, color: t.fg }}
     >
+      {welcome && (
+        <span aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-brand-600 p-3 text-center text-white">
+          <SplitpostLogo className="h-12 w-12" />
+          <span className="font-display text-[14px] font-extrabold leading-snug">How Splitpost works</span>
+        </span>
+      )}
       {kind === 'photo' && <PhotoThumb post={post} />}
       {kind === 'video' && <VideoThumb post={post} />}
-      {!kind && (
+      {!kind && !welcome && (
         <span aria-hidden="true" className="absolute inset-0 p-3 font-display text-[14px] font-extrabold leading-snug [display:-webkit-box] [-webkit-line-clamp:5] [-webkit-box-orient:vertical] overflow-hidden">
           {post.body}
         </span>
