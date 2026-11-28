@@ -17,7 +17,8 @@ import { PostPhoto } from './media'
 import { PostVideo } from './video'
 import { EditPost, PostMetaLine, SaveRepostButtons, ShareButton } from './content'
 import { tintFor } from './tiles'
-import { OfficialBadge } from './officialContext'
+import { OfficialBadge, useIsOfficial } from './officialContext'
+import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
 export function MemberAvatar({ member, size = 40 }: { member: MemberSummary; size?: number }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} />
@@ -55,14 +56,26 @@ export function MemberAvatarLink({ member, size = 40 }: { member: MemberSummary;
   )
 }
 
-/** The display name, linking to the profile; plain text for a member the app can't link to. */
+/**
+ * The display name, linking to the profile; plain text for a member the app can't link to.
+ * The official account's name always carries its "Official" badge, outside the link, so the
+ * badge sits beside the name wherever a name appears (posts, comments, reposts, Discover,
+ * Clique and following lists). The badge comes only from the server's designation.
+ */
 export function MemberLink({ member, className }: { member: MemberSummary; className?: string }) {
   const to = profilePath(member)
-  if (!to) return <span className={clsx('font-semibold text-ink-900', className)}>{member.displayName}</span>
-  return (
+  const name = !to ? (
+    <span className={clsx('font-semibold text-ink-900', className)}>{member.displayName}</span>
+  ) : (
     <Link to={to} className={clsx('font-semibold text-ink-900 hover:underline', className)}>
       {member.displayName}
     </Link>
+  )
+  return (
+    <>
+      {name}
+      <OfficialBadge memberId={member.id} className="ml-1.5" />
+    </>
   )
 }
 
@@ -103,6 +116,8 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
   const [error, setError] = useState<unknown>(null)
   const [body, setBody] = useState(post.body)
   useEffect(() => setBody(post.body), [post.body])
+  // The official welcome post shows the visual "How Splitpost works" (officialWelcome.tsx).
+  const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
   // Follow the server's values when they change (a refreshed feed), but never
   // on mount: the first state already holds them, and a like tapped before the
   // card's effects have run must not be undone by them.
@@ -163,7 +178,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         <MemberAvatarLink member={post.author} />
       </span>
       <div className="min-w-0 flex-1 leading-tight">
-        <MemberLink member={post.author} /> <OfficialBadge memberId={post.author.id} />
+        <MemberLink member={post.author} />
         <p className="truncate text-[13px] text-ink-500">
           {profilePath(post.author) && (
             <>
@@ -201,7 +216,11 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
           header(false)
         )}
         <div className={clsx(media && 'px-4 pb-4 sm:px-5')}>
-        {body !== '' && (
+        {officialWelcome ? (
+          <div className="-mx-4 mt-3 sm:-mx-5">
+            <OfficialWelcomeBody postId={linkToPost ? post.id : undefined} />
+          </div>
+        ) : body !== '' && (
           <p
             className={clsx(
               'mt-3 whitespace-pre-wrap break-words',

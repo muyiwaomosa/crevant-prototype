@@ -24,12 +24,28 @@ export function OfficialProvider({ children }: { children: ReactNode }) {
   const [official, setOfficial] = useState<OfficialAccount | null>(null)
   useEffect(() => {
     let live = true
-    api.officialAccount().then(
-      (o) => live && setOfficial(o),
-      () => undefined,
-    )
+    let found = false
+    const load = () => {
+      if (found) return
+      api.officialAccount().then(
+        (o) => {
+          if (!live) return
+          found = o !== null
+          setOfficial(o)
+        },
+        () => undefined,
+      )
+    }
+    load()
+    // Until the account exists, look again when the member comes back to the
+    // tab, so a page opened before setup picks it up without a reload.
+    const onVisible = () => document.visibilityState === 'visible' && load()
+    window.addEventListener('focus', load)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       live = false
+      window.removeEventListener('focus', load)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [api])
   return <OfficialCtx.Provider value={official}>{children}</OfficialCtx.Provider>
