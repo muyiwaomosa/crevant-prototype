@@ -238,7 +238,7 @@ function NextActions({ progress }: { progress: Enabled | null }) {
                   </p>
                   {i === 0 && <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{whyItMatters(s)}</p>}
                   {action && (
-                    <Link to={action.to} className={`${buttonClass(i === 0 ? 'primary' : 'secondary', 'sm')} mt-2`} data-testid="next-action-link">
+                    <Link to={action.to} className={`${buttonClass(i === 0 ? 'primary' : 'secondary', 'sm')} mt-2 h-auto! min-h-8 max-w-full whitespace-normal! py-1.5 text-center`} data-testid="next-action-link">
                       {action.label}
                     </Link>
                   )}

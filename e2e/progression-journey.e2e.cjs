@@ -200,7 +200,11 @@ async function splitBreakdown(page, APP) {
       await page.goto(`${APP}/app/split`)
       await page.getByRole('heading', { name: 'How My Split works' }).waitFor()
       check('with the switch off, My Split shows no goals', (await page.getByTestId('split-progression').count()) === 0 && (await page.getByTestId('journey-goal').count()) === 0)
-      check('with the switch off, How My Split works still explains qualification', /two independent qualifications/.test(await page.getByTestId('explain-qualification').innerText()))
+      // Each topic is a closed <details> until the member opens it (innerText skips closed content), so open it as a member would.
+      const qualification = page.getByTestId('explain-qualification')
+      await qualification.locator('summary').click()
+      check('with the switch off, How My Split works still explains qualification',
+        /two independent qualifications/.test(await qualification.innerText()) && /eligibility review starts/.test(await qualification.innerText()))
       await ctx.close()
     }
 

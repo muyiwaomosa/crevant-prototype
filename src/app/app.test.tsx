@@ -4406,6 +4406,8 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(next).toHaveLength(3)
     expect(next[0].textContent).toMatch(/Comment, save or repost thoughtfullyCounts toward Supporter earnings13 of 30\. 17 more times to go\./)
     expect(within(next[0]).getByRole('link', { name: 'Find a post to support' }).getAttribute('href')).toBe('/app/discover')
+    // Long action labels wrap instead of pushing the page sideways on a 320px phone.
+    for (const link of within(screen.getByTestId('split-next-actions')).getAllByTestId('next-action-link')) expect(link.className).toMatch(/whitespace-normal!.*max-w-full|max-w-full.*whitespace-normal!/)
   })
 
   it('Earn shows each entitlement on its own: its goals, status and amounts, never one combined figure', async () => {
