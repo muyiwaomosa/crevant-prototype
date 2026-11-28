@@ -89,7 +89,7 @@ J.run(async (browser) => {
   await fay.page.getByLabel('Button label').fill('Order a box')
   await fay.page.getByLabel('Landing page').fill('https://happypaws.example/box')
   await fay.page.getByLabel('Simulated price ($)').fill('80')
-  await fay.page.getByRole('group', { name: 'Commercial categories (from onboarding)' }).getByLabel('Pets').check()
+  await fay.page.getByRole('group', { name: 'Commercial categories (choose one or more)' }).getByLabel('Pets').check()
   await fay.page.getByRole('button', { name: 'Save campaign (as draft)' }).click()
   await fay.page.getByRole('button', { name: `Activate ${campaign}` }).click()
   await fay.page.getByRole('button', { name: `Pause ${campaign}` }).waitFor()

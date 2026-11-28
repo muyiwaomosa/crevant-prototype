@@ -368,18 +368,36 @@ function Picks({
   options,
   value,
   onChange,
+  hint,
+  counted,
 }: {
   legend: string
   options: Array<{ slug: string; label: string }>
   value: string[]
   onChange: (v: string[]) => void
+  /** Read with the group by screen readers (aria-describedby). */
+  hint?: string
+  /** Show how many are chosen, announced politely as it changes. */
+  counted?: boolean
 }) {
+  const id = useId()
   return (
-    <fieldset>
+    <fieldset aria-describedby={hint || counted ? `${id}-hint` : undefined}>
       <legend className="text-sm font-semibold text-ink-800">{legend}</legend>
+      {(hint || counted) && (
+        <p id={`${id}-hint`} className="mt-0.5 text-[13px] text-ink-600">
+          {hint}
+          {hint && counted ? ' ' : null}
+          {counted && (
+            <span aria-live="polite" className="font-semibold text-ink-800">
+              {value.length === 0 ? 'None chosen.' : `${value.length} chosen.`}
+            </span>
+          )}
+        </p>
+      )}
       <div className="mt-1 flex flex-wrap gap-2">
         {options.map((o) => (
-          <label key={o.slug} className="flex items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-[13px]">
+          <label key={o.slug} className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-[13px] has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600">
             <input
               type="checkbox"
               checked={value.includes(o.slug)}
@@ -562,7 +580,9 @@ function CampaignForm({ admin, onSaved }: { admin: AdsAdmin; onSaved: () => Prom
         </p>
       )}
       <Picks
-        legend="Commercial categories (from onboarding)"
+        legend="Commercial categories (choose one or more)"
+        hint="Approved categories only; sensitive ones are never offered. A member sees the ad if they chose any of these, and counts once however many they chose."
+        counted
         options={admin.categories}
         value={c.categories}
         onChange={(v) => setC((x) => ({ ...x, categories: v }))}
@@ -652,6 +672,9 @@ function ReportView({ campaign }: { campaign: Campaign }) {
     ['By preference (impressions, clicks)', `${r.byMatch.preference.impressions}, ${r.byMatch.preference.clicks}`],
     ['By context (impressions, clicks)', `${r.byMatch.context.impressions}, ${r.byMatch.context.clicks}`],
     ['Not personalized (impressions, clicks)', `${r.byMatch.general.impressions}, ${r.byMatch.general.clicks}`],
+    ...(r.byCategory ?? []).map(
+      (b) => [`Chose ${b.label} (impressions, clicks)`, `${b.impressions === null ? 'fewer than 10' : b.impressions}, ${b.clicks === null ? 'fewer than 10' : b.clicks}`] as [string, string],
+    ),
     ['With creators’ posts / in the feed', `${r.contentImpressions} / ${r.feedImpressions}`],
     ...(r.creativeKind === 'video' ? ([['Video plays (3 s) / completions', `${r.videoPlays} / ${r.videoCompletions}`]] as Array<[string, string]>) : []),
     ['Advertiser satisfaction', r.advertiserSatisfaction === null ? 'not recorded' : `${r.advertiserSatisfaction} of 5`],
@@ -853,6 +876,11 @@ export function AdsManagePage() {
                 {c.headline} · {c.placement === 'both' ? 'posts and feed' : c.placement === 'content' ? "creators' posts" : 'feed'} · {c.starts_on} to{' '}
                 {c.ends_on}
               </p>
+              {c.categories.length > 0 && (
+                <p className="mt-1 text-[13px] text-ink-600">
+                  Categories: {c.categories.map((slug) => admin.categories.find((k) => k.slug === slug)?.label ?? slug).join(', ')}
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {c.status !== 'active' && c.status !== 'completed' && (
                   <button type="button" onClick={() => act(() => api.founderSetCampaignStatus(c.id, 'active'))} className={buttonClass('primary', 'sm')}>
