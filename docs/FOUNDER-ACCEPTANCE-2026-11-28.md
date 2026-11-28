@@ -1,22 +1,32 @@
-# Founder acceptance: Nov 28, 2026 (one checklist)
+# Founder acceptance session: SP-UX-004, check 8 and BL-009 (staging)
 
-Everything left for you today, in order. Nothing here touches Production, external access on Production, invitations on Production or any real money: every amount stays simulated.
+One session, in order. It never touches Production data, Production registration, external access on Production or real money. Every amount stays simulated.
 
-Two workflow runs are already queued and only need your approval (**Review deployments**, tick the environment, **Approve and deploy**):
+## 0. Where things stand (checked Nov 28, 22:20 UTC)
+
+| | Commit | Status |
+|---|---|---|
+| `main` | `118328b` | #158 (SP-UX-004) and #151 (fixture remove fix) merged |
+| `staging` branch | `118328b` | Fast forwarded by Claude; the staging app builds from it |
+| Production app `app.splitpost.ca` | `118328b` | Serving main (founder-only app) |
+| Public site `www.splitpost.ca` | `118328b` | Unchanged content: the website work isn't on main (section 6) |
+| Staging database | 20261224 | 20261225 (official account) and 20261226 (sponsored categories) are waiting for your approval |
+| Member Production database | unchanged | 20261223 to 20261226 are held and are never pushed there |
+
+## 1. Approve two runs (one click each)
+
+Open each run, choose **Review deployments**, tick the environment, then **Approve and deploy**. Claude started both from `main` at `118328b`.
 
 | Run | What it does | Approve |
 |---|---|---|
-| [Staging review fixture, seed](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46180414488) | Prepares the check 8 test supporter | `staging` |
-| [Member database check](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46181135329) | Read only: proves member Production is unchanged (invitations off, external access closed, every check passing) | `members-production` |
+| [Deploy database to staging, apply](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46195975773) | Applies 20261225 and 20261226 to staging, then runs the staging security and separation checks. The throwaway database check before it already passed. | `staging` |
+| [Member database check](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46196192058) | Read only. Shows what member Production has applied, lists the four held migrations, confirms nothing would be pushed and runs every member Production check. It replaces the older run from `06286c9`, which Claude cancelled. | `members-production` |
 
-## A0. Staging Auth settings (one pass, before A and B)
+Claude reads both logs and reports. If the staging apply fails, nothing else in this session starts until it's fixed.
 
-**Why the reset email was wrong.** The email you received used Supabase's built-in template (a `/auth/v1/verify?token=pkce_...` link), not the one in the dashboard.
-* Since June 3, 2026, free projects on Supabase's built-in sender can't customise auth templates: the built-in ones are used as they are.
-* Customisation works again only with custom SMTP, which staging didn't have until today.
-* Supabase doesn't say whether a template saved before the switch takes effect. So save each template again now that SMTP is on, then request a **new** email. Any email sent before carries the old link.
+## 2. Staging Auth settings (skip if you already did this pass)
 
-**Why that link can't work, by design.** A `/auth/v1/verify` link uses up its token the moment anything opens it, including an email scanner. It then hands the app a `?code=` that the app deliberately doesn't accept. The app only accepts the code after `#` in a link to its own page, and spends it only when you press Continue. That's the scanner-safe design, and it isn't changed. CI's browser journey proves the whole flow (reset, invitation and sign-up confirmation) against a local Supabase using the repository's templates.
+Supabase only uses the repository's email templates once custom SMTP is on, so save the templates again after SMTP and request a **new** email.
 
 **The approved staging values** (from `docs/STAGING-ACCEPTANCE.md`, setup steps B and C). Check each one in the Supabase dashboard, and make sure the address bar shows project `kpudeppgokpjhvaqrprn`:
 
@@ -36,22 +46,79 @@ Nothing else needs a dashboard setting. The BL-009 invitation link is built in c
 * **Good:** the link starts with `https://splitpost-app-git-staging-crevant.vercel.app/auth/confirm#token_hash=`. Open it; it asks you to press Continue, then to choose a new password.
 * **Still wrong:** it starts with `https://kpudeppgokpjhvaqrprn.supabase.co/auth/v1/verify`. Don't open it. Check row 3 again (right project, right template, saved), wait a minute and request another.
 
-## A. Check 8 (SP-UX-003)
+## 3. Official Splitpost account (staging, once, after run 1 succeeds)
 
-1. Approve the seed run above. Its log ends with `status under_review` and `Committed.`
-2. Set the fixture's password with the reset test in A0 (the good link).
-3. **Give the fixture a real locked amount, using your own Control Center tools** (simulated only). Sign in as yourself and go to My Split, **Simulated revenue and month close**:
+**The account.**
+* **Email:** one used only for this account and never for anything else, for example `official@splitpost.ca`. It doesn't need to receive mail.
+* **Password:** long and random. Don't keep it. Setup blocks sign-in for this account permanently, so nobody ever signs in as it. You publish official posts from Control Center as yourself.
+* **Must not be:** your account, a tester, a fixture account, or anyone who has posted, followed or held pilot membership. Setup refuses all of these.
+
+**Steps.**
+1. Supabase, the **staging** project (`kpudeppgokpjhvaqrprn`), **Authentication, Users, Add user, Create new user**. Enter the email and password, and turn **Auto Confirm User** on. The registration hook doesn't apply to accounts added here, so this works with staging registration closed. Auto Confirm creates the profile.
+2. Copy the new user's **UID**.
+3. **SQL Editor**, staging:
+
+```sql
+select ops.setup_official_account('PASTE-THE-UID', 'founder');
+```
+
+It returns the welcome post's id. Running it again for the same account is harmless; it only refreshes the name.
+
+**If it refuses**, the message says why, and nothing changes:
+
+| Message | Fix |
+|---|---|
+| `no confirmed account with that id` | Auto Confirm was off, or the id is wrong |
+| `the account has no profile yet` | Same cause: the user isn't confirmed |
+| `is or was a pilot member` / `already has activity` | Use a brand new account |
+| `username splitpost is taken` | Tell Claude; another staging profile holds it |
+
+**Verify (SQL Editor, staging).** Every column should read as shown:
+
+```sql
+select
+  (select o.username from social.official_account o) as username,                                       -- splitpost
+  (select p.display_name from public.profiles p join social.official_account o on o.user_id = p.id) as name,  -- Splitpost
+  (select u.banned_until > now() + interval '900 years' from auth.users u join social.official_account o on o.user_id = u.id) as sign_in_blocked, -- true
+  (select count(*) from social.official_posts w where w.kind = 'welcome' and w.withdrawn_at is null) as welcome_posts, -- 1
+  (select string_agg(a.action, ', ' order by a.id) from ops.official_actions a) as audit;              -- published, account_set_up
+```
+
+Then, in the staging app: Control Center, **Official posts**, shows the account and the welcome post. `@splitpost` has the **Official** badge and offers Follow or Unfollow only.
+
+## 4. SP-UX-004 checks (phone and laptop)
+
+Rows 1, 2 and 6 need a **new** member, so they're checked with test address A in step 6. Existing accounts aren't auto-followed by design. Check the rest now as yourself and as a fixture account.
+
+| # | Area | Expect |
+|---|---|---|
+| 1 | Welcome and Home (new member) | Setup says you'll follow Splitpost and can unfollow. A "From Splitpost" welcome post sits above the feed, with the five principles and **Take the app tour**. A **Take the tour** entry stays on Home after you dismiss it. |
+| 2 | Tour (new member) | Five stops: Discover, Connect, Create, Contribute, Earn. Earn explains the steps to a split. Skip, Back, Next and Escape all work. |
+| 3 | Discover | **For you** shows posts only. **People** lists people you don't follow yet first. **Topics** opens a topic's posts. The search box and the tabs stay put. |
+| 4 | Profile links | Tapping a profile picture, name or @username opens that profile on Home, Discover, post pages and comments. A repost shows the reposter and the original author separately. |
+| 5 | Profile | Your profile and another member's look the same, with Followers, In Cliques, Active supporters and Published content. Yours has **Edit profile** and an "Only you see this" section. Theirs has Follow, Join Clique and Support. There's no "See as others do". |
+| 6 | Official account (new member) | `@splitpost` shows an **Official** badge and offers Follow or Unfollow only. Unfollowing removes official items from Home. |
+| 7 | My Split | One page: total, locked and unlocked, Connection Points, **Your Splitpost Journey** (Connect, Create, Contribute, Earn), next actions, **How My Split works** (its topics open), then achievements. Supporter earnings and creator earnings each have their own status, with no combined percentage. |
+| 8 | Control Center | **Official posts**: publish to everyone, or by cohort, membership age or onboarding status, then edit and withdraw. Shows counts only. **Advertising**: a campaign can pick several categories, and sensitive ones are refused. |
+
+## 5. Check 8 (SP-UX-003)
+
+The fixture was seeded earlier (run 46180414488: `under_review`, 16 accounts). Don't seed again.
+
+1. Set the fixture's password with the safe reset test in section 2 (the good link).
+2. **Give it a real locked amount, using your own Control Center tools** (simulated only). Sign in as yourself, My Split, **Simulated revenue and month close**:
    1. Month: a **finished month that isn't closed yet** (try October 2026; if the close says it's already closed, use September 2026). Kind: **Content advertising (shared)**. Creator: `review_fixture_c01`. Amount: **50.00**. Note: `Staging review fixture: test data (check 8)`. Choose **Record simulated revenue**.
    2. **Close the month (simulated)** for that same month.
-   * This is the normal pilot rule: 20% of content revenue goes to the supporter pool, shared by approved points. The fixture holds 500 approved points, from its five reviewed referrals.
-   * If other staging testers also hold approved points, they get their proportional simulated share too. The result message shows how many members received a share.
-   * Nothing is paid. The amounts are simulated and test data.
-4. Sign in as the fixture supporter: My Split shows **Under review**, with a **nonzero locked** amount.
-5. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
-6. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, and the same amount now shows **unlocked**.
-7. Record check 8 in `docs/ACCEPTANCE-CHECKLIST.md`. **Before** running the fixture workflow with mode **remove**, merge [#151](https://github.com/muyiwaomosa/crevant-prototype/pull/151). It makes remove close the fixture's simulated balances the same way an account deletion does.
+   * This is the normal pilot rule: 20% of content revenue goes to the supporter pool, shared by approved points. The fixture holds 500 approved points from five reviewed referrals. Other staging testers with approved points get their proportional simulated share too. Nothing is paid.
+3. Sign in as the fixture supporter: My Split shows **Under review**, with a **nonzero locked** amount.
+4. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
+5. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, and the same amount now shows **unlocked**.
 
-## B. BL-009 end to end on staging (approved: a temporary, controlled window)
+The fixture remove step is now safe (#151 merged). Run it only after acceptance is recorded.
+
+## 6. BL-009 end to end (approved: a temporary, controlled window)
+
+Do this after section 3, so that test address A also proves the new member rows (4.1, 4.2 and 4.6).
 
 **Test addresses.** Use three addresses you can read, for example your own address with `+bl9a`, `+bl9b` and `+bl9c`. Only these are invited or registered.
 
@@ -66,7 +133,7 @@ The CLOSE block reads those earlier values back and restores them exactly, close
 
 Run each block in Supabase, the **staging** project, SQL Editor.
 
-### B1. Open the window
+### 6.1 Open the window
 
 ```sql
 -- BL-009 staging acceptance window: OPEN (staging only; one transaction).
@@ -108,14 +175,14 @@ end $$;
 commit;
 ```
 
-### B2. The tests (Control Center unless said)
+### 6.2 The tests (Control Center unless said)
 
 1. **Join and verify:** join the staging waitlist with A, B and C. Each gets the verification email; open each link and it says confirmed.
 2. **Import:** **Import verified applicants**. All three appear.
 3. **Approve:** select **A and B only**, choose a cohort, **Approve selected**. Leave C undecided.
 4. **Send:** **Send approved invitations**, then confirm. The result says 2 sent, and A and B each get an email with a `/register/<code>` link.
 5. **Delivery:** the panel shows **Accepted by the email provider** 2, then **Delivery confirmed** 2 once Resend reports delivery.
-6. **Register and onboard (A):** register through A's link and finish onboarding. The panel shows **Invitation accepted** 1 and **Onboarded** 1.
+6. **Register and onboard (A):** register through A's link and finish onboarding. The panel shows **Invitation accepted** 1 and **Onboarded** 1. **As A, check rows 4.1, 4.2 and 4.6** (auto-follow, welcome post, tour, official account).
 7. **Replacement (B).** A delivered invitation can only be replaced once it has expired, so this marks B's as expired. Run in the SQL Editor, with B's address typed in:
 
 ```sql
@@ -145,7 +212,7 @@ end $$;
 8. **Deletion (C):** **Delete a waitlist applicant by email** with C. C disappears from review, and after the next **Import** C does not come back.
 9. **Simulated only:** A's and B's My Split show simulated amounts only.
 
-### B3. Close the window and restore
+### 6.3 Close the window and restore
 
 ```sql
 -- BL-009 staging acceptance window: CLOSE and restore (staging only; one transaction).
@@ -186,11 +253,43 @@ order by r.claimed_at;
 
 Expect `CLOSED: ... restored`, and the audit list showing only A and B.
 
-### B4. Production unchanged
+## 7. Record and close
 
-Approve the **Member database check** run above; it must pass. Record BL-009 in `docs/ACCEPTANCE-CHECKLIST.md`.
+1. Record SP-UX-004 rows 1 to 8, check 8 and BL-009 in `docs/ACCEPTANCE-CHECKLIST.md`, or tell Claude the results and Claude records them.
+2. **Scope freeze:** reinstated the moment you accept. After that, only verified defects are fixed before the Production release.
 
-## C. Ledger PR #148: the evidence in your stashes
+## 8. What blocks the Production release, and what doesn't
+
+**Release blockers** (all must pass):
+
+| # | Blocker | Owner | State |
+|---|---|---|---|
+| R1 | Staging apply run succeeds, with checks passing | You approve, Claude verifies | Waiting for approval |
+| R2 | Member Production check passes at `118328b` | You approve, Claude verifies | Waiting for approval |
+| R3 | Production regression check: today's app against a database shaped like member Production (held migrations absent), running the existing browser journeys | Claude | Running; result in the PR thread |
+| R4 | SP-UX-004 rows 1 to 8 pass on staging | You | Section 4 |
+| R5 | Check 8 passes | You | Section 5 |
+| R6 | BL-009 passes, the window is closed and settings are restored | You | Section 6 |
+| R7 | Decision 1: the qualification copy says "all 5 goals", but the engine counts six supporter measures. Members would see wrong text. | You decide; Claude applies | Default: "meeting all supporter goals" |
+| R8 | BL-009 only: the function evidence ledger (#148) is complete before `waitlist-bridge` goes to Production | You paste, Claude records | Section 9 |
+
+**Not blocking** (improvements, after release if wanted):
+* Decision 2, profile filters (Posts, Photos, Videos). Nothing like this exists today, so nothing regresses.
+* Decision 3, "Published content" counting hidden posts. It's only a number; no hidden post is shown. *Suggested:* leave hidden posts out, as a small fix.
+* Decision 5, limiting campaign categories to the advertiser's onboarding choices.
+
+**Business validation** (confirm the default; no code needed):
+* Decision 4: excluding one ad category hides that whole campaign from the member. *Default:* keep.
+* Decision 6: official items stay at the top of Home for 14 days, or until dismissed. *Default:* keep.
+* Decision 7: display names containing "Splitpost" are refused for members. *Default:* keep.
+* Decision 8: unfollowing Splitpost also hides official announcements. *Default:* accept for the pilot.
+* Decision 9: existing members aren't auto-followed. *Default:* keep.
+
+**Governed separately, not part of this session:**
+* Decision 12: releasing the four held migrations to member Production follows the normal release governance after acceptance.
+* Decisions 10 and 11: the website (section 10).
+
+## 9. Ledger PR #148: the evidence in your stashes
 
 The six rows never reached me, and I won't reconstruct them. What they must be:
 
@@ -226,39 +325,7 @@ git diff -- docs/function-evidence-log.md
 
 The last one catches rows that were never stashed (the v3 attempt may be there). The evidence log holds no secrets by design, but glance before pasting. Keep both stashes until #148 merges.
 
-## D. SP-UX-004 on staging (one session)
+## 10. Website work, kept separate
 
-**Deploy, in this order:**
-1. **Merge [#158](https://github.com/muyiwaomosa/crevant-prototype/pull/158), the SP-UX-004 integration.** This also updates your founder-only Production app. Its two new migrations are held from Production, and the new screens stay hidden there until they are released.
-2. **Run Actions, Deploy database to staging**, from `main`, and approve `staging`. This applies the official account and sponsored category migrations to staging only.
-3. Claude then moves the staging app to `main`. Check the staging page's build tag: View Source, `splitpost-commit`.
-4. **Set up the official account, once:**
-   * In the staging dashboard, Authentication, Add user: an email used only for this account, a long random password you don't keep, and **Auto Confirm** on.
-   * Copy its user id. In the SQL Editor, run `select ops.setup_official_account('<user id>', 'founder');`
-
-**Check, as a new tester (phone and laptop):**
-
-| # | Area | Expect |
-|---|---|---|
-| 1 | Welcome and Home | Setup says you'll follow Splitpost and can unfollow. A "From Splitpost" welcome post sits above the feed, with the five principles and **Take the app tour**. A **Take the tour** entry stays on Home after you dismiss it. |
-| 2 | Tour | Five stops: Discover, Connect, Create, Contribute, Earn. Earn explains the steps to a split. Skip, Back, Next and Escape all work. |
-| 3 | Discover | **For you** shows posts only. **People** lists people you don't follow yet first. **Topics** opens a topic's posts. The search box and the tabs stay put. |
-| 4 | Profile links | Tapping a profile picture, name or @username opens that profile on Home, Discover, post pages and comments. A repost shows the reposter and the original author separately. |
-| 5 | Profile | Your profile and another member's look the same, with Followers, In Cliques, Active supporters and Published content. Yours has **Edit profile** and an "Only you see this" section. Theirs has Follow, Join Clique and Support. There's no "See as others do". |
-| 6 | Official account | `@splitpost` shows an **Official** badge and offers Follow or Unfollow only. Unfollowing removes official items from Home. |
-| 7 | My Split | One page: total, locked and unlocked, Connection Points, **Your Splitpost Journey** (Connect, Create, Contribute, Earn), next actions, **How My Split works** (its topics open), then achievements. Supporter earnings and creator earnings each have their own status, and there's no combined percentage. |
-| 8 | Control Center | **Official posts**: publish to everyone, or by cohort, membership age or onboarding status, then edit and withdraw. Shows counts only. **Advertising**: a campaign can pick several categories, and sensitive ones are refused. |
-
-**Decisions for you** (each has a recommended default; I'll apply it unless you say otherwise):
-1. **"5 goals" vs 6 supporter measures.** The engine counts six supporter measures; the approved text says "all 5 goals". *Suggested:* "meeting all supporter goals", with no number.
-2. **Profile filters.** No "supported content" filters exist anywhere today. *Suggested:* Posts, Photos and Videos, as a small follow-up, if you want them.
-3. **"Published content" count.** It includes posts hidden by moderation. *Suggested:* leave hidden posts out of the count.
-4. **Excluding one ad category.** This hides the whole campaign from that member. *Suggested:* keep it, as it's the more protective option.
-5. **Campaign categories.** *Suggested:* limit them to the categories the advertiser chose at onboarding.
-6. **Official items at the top of Home.** They stay 14 days, or until dismissed. *Suggested:* keep.
-7. **Display names containing "Splitpost".** These are refused for members, to stop impersonation. *Suggested:* keep.
-8. **Unfollowing Splitpost.** This also hides official announcements. Any must-see notices would need a separate channel. *Suggested:* accept for the pilot.
-9. **Existing members.** They aren't auto-followed; only new members are. *Suggested:* keep.
-10. **Website copy gaps.** These are listed in #152 (G1 to G7). They need your wording; nothing was rewritten.
-11. **Website hero.** Approve the new hero in #152, then merge it to publish.
-12. **Production release** of the two held migrations. This follows the normal release governance, later.
+* The hero illustration and copy work (UX-004-01) is on branch `claude/ux004-website`, unchanged. GitHub shows #152 as merged only because the integration branch took its commits in and then removed the files. Its content isn't on `main`, and the live site is unchanged.
+* To finish: approve the hero, and give your wording for copy gaps G1 to G7 (listed in #152). Claude then opens a fresh website PR from that branch. Nothing on the site changes until you merge that PR.
