@@ -33,18 +33,23 @@ export function profilePath(member: { username?: string | null } | null | undefi
   return typeof u === 'string' && /^[a-z0-9_]{1,30}$/.test(u) ? `/app/u/${u}` : null
 }
 
-/** The profile picture, linking to the profile (named "<name>'s profile"). Plain, unlinked, for a member the app can't link to. */
+/**
+ * The profile picture, linking to the profile. Plain, unlinked, for a member the app can't link to.
+ * Named "<name>'s profile" by visually hidden text, not aria-label: the picture (or its
+ * initials) is hidden from assistive technology, so the link's name is exactly that text and
+ * never conflicts with initials shown on screen (WCAG 2.5.3, axe label-content-name-mismatch).
+ */
 export function MemberAvatarLink({ member, size = 40 }: { member: MemberSummary; size?: number }) {
   const to = profilePath(member)
   if (!to) return <MemberAvatar member={member} size={size} />
   return (
     <Link
       to={to}
-      aria-label={`${member.displayName}'s profile`}
-      className="inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+      className="relative inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
       data-testid="member-avatar-link"
     >
       <MemberAvatar member={member} size={size} />
+      <span className="sr-only">{`${member.displayName}'s profile`}</span>
     </Link>
   )
 }

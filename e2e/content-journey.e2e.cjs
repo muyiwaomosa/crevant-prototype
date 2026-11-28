@@ -197,7 +197,7 @@ async function signIn(page, email) {
     {
       // UX-004-03: the original author and the reposter apart, each with their picture, name and username linking to their own profile.
       const card = pageV.getByTestId('post').filter({ hasText: `${text}, updated` }).first()
-      const hrefs = async (scope, href) => (await scope.locator(`a[href="${href}"]`).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim())))
+      const hrefs = async (scope, href) => (await scope.locator(`a[href="${href}"]`).evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove()); return c.textContent.trim() })))
       const byLine = card.getByTestId('reposted-by')
       const reposter = await hrefs(byLine, `/app/u/${userF}`)
       const author = await hrefs(card, `/app/u/${userC}`)

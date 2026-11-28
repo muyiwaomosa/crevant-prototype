@@ -4057,7 +4057,13 @@ describe('post-to-profile navigation (UX-004-03)', () => {
     })
   // No link or button inside another link or button.
   const noNesting = (el: HTMLElement) => expect(el.querySelectorAll('a a, a button, button a, button button')).toHaveLength(0)
-  const links = (el: HTMLElement, href: string) => [...el.querySelectorAll(`a[href="${href}"]`)].map((a) => a.getAttribute('aria-label') ?? a.textContent)
+  // What each link is called: its text without anything hidden from assistive technology (the initials).
+  const spoken = (a: Element) => {
+    const c = a.cloneNode(true) as Element
+    c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove())
+    return c.textContent?.trim()
+  }
+  const links = (el: HTMLElement, href: string) => [...el.querySelectorAll(`a[href="${href}"]`)].map(spoken)
 
   it('on Home, a post’s picture, name and username each link to the author’s profile', async () => {
     const fake = fakeApi()
@@ -4071,6 +4077,11 @@ describe('post-to-profile navigation (UX-004-03)', () => {
     expect(card.getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
     // Each is a real link, reachable with the keyboard.
     for (const l of [card.getByRole('link', { name: "Creator 1's profile" }), card.getByRole('link', { name: '@creator_1' })]) expect(l.getAttribute('tabindex')).toBeNull()
+    // WCAG 2.5.3: the picture link is named by its own (visually hidden) text, never an aria-label
+    // that would differ from the initials on screen; the initials are hidden from assistive technology.
+    const avatar = card.getByRole('link', { name: "Creator 1's profile" })
+    expect(avatar.hasAttribute('aria-label')).toBe(false)
+    for (const shown of avatar.querySelectorAll('[data-avatar="initials"], img')) expect(shown.getAttribute('aria-hidden')).toBe('true')
     noNesting(post)
   })
 
