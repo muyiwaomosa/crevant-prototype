@@ -9,10 +9,37 @@ Two workflow runs are already queued and only need your approval (**Review deplo
 | [Staging review fixture, seed](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46180414488) | Prepares the check 8 test supporter | `staging` |
 | [Member database check](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46181135329) | Read only: proves member Production is unchanged (invitations off, external access closed, every check passing) | `members-production` |
 
+## A0. Staging Auth settings (one pass, before A and B)
+
+**Why the reset email was wrong.** The email you received used Supabase's built-in template (a `/auth/v1/verify?token=pkce_...` link), not the one in the dashboard.
+* Since June 3, 2026, free projects on Supabase's built-in sender can't customise auth templates: the built-in ones are used as they are.
+* Customisation works again only with custom SMTP, which staging didn't have until today.
+* Supabase doesn't say whether a template saved before the switch takes effect. So save each template again now that SMTP is on, then request a **new** email. Any email sent before carries the old link.
+
+**Why that link can't work, by design.** A `/auth/v1/verify` link uses up its token the moment anything opens it, including an email scanner. It then hands the app a `?code=` that the app deliberately doesn't accept. The app only accepts the code after `#` in a link to its own page, and spends it only when you press Continue. That's the scanner-safe design, and it isn't changed. CI's browser journey proves the whole flow (reset, invitation and sign-up confirmation) against a local Supabase using the repository's templates.
+
+**The approved staging values** (from `docs/STAGING-ACCEPTANCE.md`, setup steps B and C). Check each one in the Supabase dashboard, and make sure the address bar shows project `kpudeppgokpjhvaqrprn`:
+
+| # | Where | Must be |
+|---|---|---|
+| 1 | Authentication, URL Configuration | Site URL `https://splitpost-app-git-staging-crevant.vercel.app`; Redirect URLs include exactly `https://splitpost-app-git-staging-crevant.vercel.app/auth/confirm` (you did this) |
+| 2 | Authentication, Emails, SMTP Settings | Custom SMTP on: sender `noreply@mail.splitpost.ca`, name `Splitpost`, host `smtp.resend.com`, port `465`, username `resend` (you did this) |
+| 3 | Authentication, Emails, Templates | Paste each file's **whole** contents again and **Save**, even if it already looks right:<br>* **Confirm signup**: subject `Confirm your email for Splitpost`, file `supabase/templates/confirmation.html`. **BL-009 registration sends this one.**<br>* **Invite user**: subject `You're invited to Splitpost`, file `supabase/templates/invite.html`.<br>* **Reset password**: subject `Reset your Splitpost password`, file `supabase/templates/recovery.html`. |
+| 4 | Authentication, Sign In / Providers | Email provider on; **Allow new users to sign up** on; **Confirm email** on; minimum password length **10** |
+| 5 | Authentication, Auth Hooks | **Before User Created**: Postgres, schema `public`, function `hook_before_user_created`, **enabled**. Without it, BL-009 registration skips the 18+ and invitation checks |
+| 6 | Authentication, Rate Limits | Emails per hour `30` |
+| 7 | Resend, Domains, `mail.splitpost.ca` | **Click tracking off** and **open tracking off**. Tracking rewrites links, and then neither the Supabase emails nor the BL-009 invitations work |
+
+Nothing else needs a dashboard setting. The BL-009 invitation link is built in code from the staging address, and the waitlist verification address (`WAITLIST_VERIFY_ORIGIN`) is already verified.
+
+**Test it without spending a link.** On the staging app, choose **Forgot password** and request a reset for the fixture address. Before clicking, hover over or long-press the button in the new email:
+* **Good:** the link starts with `https://splitpost-app-git-staging-crevant.vercel.app/auth/confirm#token_hash=`. Open it; it asks you to press Continue, then to choose a new password.
+* **Still wrong:** it starts with `https://kpudeppgokpjhvaqrprn.supabase.co/auth/v1/verify`. Don't open it. Check row 3 again (right project, right template, saved), wait a minute and request another.
+
 ## A. Check 8 (SP-UX-003)
 
 1. Approve the seed run above. Its log ends with `status under_review` and `Committed.`
-2. On the staging app, **Forgot password** with the fixture address, and set a password.
+2. Set the fixture's password with the reset test in A0 (the good link).
 3. Sign in as the fixture supporter: My Split shows **Under review**; locked amounts stay locked.
 4. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
 5. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, locked amounts unlock.
