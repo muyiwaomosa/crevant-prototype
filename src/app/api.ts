@@ -795,6 +795,70 @@ export interface WaitlistOverview {
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
 
+/** The official Splitpost account (20261225000000). */
+export interface OfficialAccount {
+  id: string
+  username: string
+  displayName: string
+}
+/** An official item in the member's own "From Splitpost" slot on Home. */
+export type OfficialItem = Post & { officialKind: 'welcome' | 'announcement'; deliveredAt: string; editedAt: string | null }
+export type OfficialCohort = 'founder' | 'creator' | 'fan' | 'tester'
+/** The approved, non-sensitive audience criteria only (the server refuses anything else). */
+export interface OfficialAudience {
+  cohorts?: OfficialCohort[]
+  minMemberDays?: number
+  maxMemberDays?: number
+  onboarding?: 'complete' | 'incomplete'
+}
+export interface FounderOfficialPost {
+  id: string
+  kind: 'welcome' | 'announcement'
+  body: string
+  mediaKind: 'photo' | 'video' | null
+  audience: OfficialAudience
+  publishedAt: string
+  editedAt: string | null
+  withdrawnAt: string | null
+  /** Counts only: never who. */
+  recipients: number
+  dismissed: number
+  hidden: boolean
+}
+export interface FounderOfficial {
+  setUp: boolean
+  account: (OfficialAccount & { followers: number; automaticFollows: number; setUpAt: string }) | null
+  eligible: number
+  posts: FounderOfficialPost[]
+  actions: Array<{ id: number; occurredAt: string; action: string; postId: string | null; kind: string | null; mediaKind: string | null; recipients: number | null }>
+}
+
+/** The audience as the server spells it. */
+export function officialAudienceJson(a: OfficialAudience): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  if (a.cohorts && a.cohorts.length > 0) out.cohorts = a.cohorts
+  if (a.minMemberDays !== undefined) out.min_member_days = a.minMemberDays
+  if (a.maxMemberDays !== undefined) out.max_member_days = a.maxMemberDays
+  if (a.onboarding) out.onboarding = a.onboarding
+  return out
+}
+function officialAudienceFrom(j: unknown): OfficialAudience {
+  const o = (j ?? {}) as Record<string, unknown>
+  return {
+    ...(Array.isArray(o.cohorts) ? { cohorts: o.cohorts as OfficialCohort[] } : {}),
+    ...(o.min_member_days !== undefined ? { minMemberDays: Number(o.min_member_days) } : {}),
+    ...(o.max_member_days !== undefined ? { maxMemberDays: Number(o.max_member_days) } : {}),
+    ...(o.onboarding === 'complete' || o.onboarding === 'incomplete' ? { onboarding: o.onboarding } : {}),
+  }
+}
+
+/** Reads as "splitpost" once look-alike characters are mapped (same rule as the server, 20261225000000). */
+export function impersonatesOfficial(name: string): boolean {
+  const map: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', $: 's', '@': 'a', '!': 'i', '|': 'i' }
+  const s = [...name.toLowerCase()].map((c) => map[c] ?? c).join('').replace(/[^a-z]/g, '')
+  return s.includes('splitpost')
+}
+
 export interface AppApi {
   /** The signed-in account's own pilot membership state (needs no membership itself). */
   accessState(): Promise<AccessState>
@@ -1009,6 +1073,17 @@ export interface AppApi {
   founderWaitlistForgetEmail(email: string): Promise<WaitlistBridgeResult>
   /** A replacement for an invitation that expired, failed or bounced (after a fresh waitlist check). */
   founderWaitlistReplace(invitationId: string): Promise<WaitlistBridgeResult>
+  /** The official account (20261225000000): null before it is set up or before the migration. */
+  officialAccount(): Promise<OfficialAccount | null>
+  /** The member's own official items (welcome first, then newest delivery); [] before the migration. */
+  officialFeed(): Promise<OfficialItem[]>
+  dismissOfficial(postId: string): Promise<void>
+  /** Founder only. Null before the migration. */
+  founderOfficial(): Promise<FounderOfficial | null>
+  founderOfficialAudienceCount(audience: OfficialAudience): Promise<number>
+  founderOfficialPublish(p: { body: string; requestId: string; audience: OfficialAudience; mediaId?: string; mediaDescription?: string; welcome?: boolean }): Promise<{ postId: string; recipients: number }>
+  founderOfficialEdit(postId: string, body: string): Promise<void>
+  founderOfficialWithdraw(postId: string, reason: string): Promise<void>
   requestAdvertising(r: AdvertisingRequest): Promise<string>
   myAdvertising(): Promise<MyAdvertising | null>
   myCampaignReport(campaignId: string): Promise<CampaignReport>
@@ -1118,7 +1193,7 @@ export function usernameProblem(raw: string): string | null {
   if (!u) return 'Choose a username.'
   if (u.length < LIMITS.username.min || u.length > LIMITS.username.max) return 'Usernames are 3 to 30 characters.'
   if (!/^[a-z0-9_]+$/.test(u)) return 'Use lowercase letters, numbers and underscores only.'
-  if (RESERVED_USERNAMES.has(u)) return 'That username is reserved. Please choose another.'
+  if (RESERVED_USERNAMES.has(u) || impersonatesOfficial(u)) return 'That username is reserved. Please choose another.'
   return null
 }
 
@@ -1126,6 +1201,7 @@ export function displayNameProblem(raw: string): string | null {
   const d = raw.trim()
   if (!d) return 'Add the name people will see.'
   if ([...d].length > LIMITS.displayName) return 'Display names are at most 50 characters.'
+  if (impersonatesOfficial(d)) return 'That name is reserved for Splitpost. Please choose another.'
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F-\u009F]/.test(d)) return 'Remove any special control characters.'
   return null
@@ -1176,6 +1252,13 @@ const MESSAGES: Record<string, string> = {
   not_found: "That's no longer available.",
   no_pilot_access: "Your pilot access isn't active, so this isn't available.",
   username_taken: 'That username is taken. Please choose another.',
+  username_reserved: 'That username is reserved for Splitpost. Please choose another.',
+  display_name_reserved: 'That name is reserved for Splitpost. Please choose another.',
+  official_not_a_creator: "Splitpost's official account can't be added to a Clique or supported.",
+  official_not_set_up: "The official account isn't set up yet.",
+  invalid_audience: 'Choose the audience by cohort, membership age or onboarding only.',
+  welcome_exists: 'There is already a welcome post. Edit it, or withdraw it first.',
+  official_limit: 'That is the most official posts for today.',
   username_invalid: 'Use 3 to 30 lowercase letters, numbers or underscores, and not a reserved name.',
   display_name_invalid: 'Display names are 1 to 50 characters, with no special control characters.',
   invalid_identity: 'Choose creator, fan or both.',
@@ -2890,6 +2973,88 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return (data ?? {}) as WaitlistBridgeResult
     },
+    async officialAccount() {
+      const { data, error } = await client.rpc('app_official_account')
+      if (error) {
+        if (isMissingFunction(error, 'app_official_account')) return null
+        throw toAppError(error)
+      }
+      const r = ((data ?? []) as Array<Record<string, unknown>>)[0]
+      return r ? { id: String(r.id), username: String(r.username), displayName: String(r.display_name) } : null
+    },
+    async officialFeed() {
+      const { data, error } = await client.rpc('app_official_feed')
+      if (error) {
+        if (isMissingFunction(error, 'app_official_feed')) return []
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<PostRow & { official_kind: string; delivered_at: string; edited_at: string | null }>).map((r) => ({
+        ...toPost(r),
+        officialKind: r.official_kind === 'welcome' ? 'welcome' : 'announcement',
+        deliveredAt: r.delivered_at,
+        editedAt: r.edited_at ?? null,
+      }))
+    },
+    dismissOfficial: (postId) => rpc<void>('app_official_dismiss', { p_post: postId }),
+    async founderOfficial() {
+      const { data, error } = await client.rpc('app_founder_official_status')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_official_status')) return null
+        throw toAppError(error)
+      }
+      const d = (data ?? {}) as Record<string, unknown>
+      const a = d.account as Record<string, unknown> | null
+      return {
+        setUp: Boolean(d.set_up),
+        account: a
+          ? {
+              id: String(a.id),
+              username: String(a.username),
+              displayName: String(a.display_name),
+              followers: num(a.followers as number),
+              automaticFollows: num(a.automatic_follows as number),
+              setUpAt: String(a.set_up_at),
+            }
+          : null,
+        eligible: num(d.eligible as number),
+        posts: ((d.posts as Array<Record<string, unknown>> | null) ?? []).map((p) => ({
+          id: String(p.id),
+          kind: p.kind === 'welcome' ? 'welcome' : 'announcement',
+          body: String(p.body ?? ''),
+          mediaKind: p.media_kind === 'photo' || p.media_kind === 'video' ? p.media_kind : null,
+          audience: officialAudienceFrom(p.audience),
+          publishedAt: String(p.published_at),
+          editedAt: (p.edited_at as string | null) ?? null,
+          withdrawnAt: (p.withdrawn_at as string | null) ?? null,
+          recipients: num(p.recipients as number),
+          dismissed: num(p.dismissed as number),
+          hidden: Boolean(p.hidden),
+        })),
+        actions: ((d.actions as Array<Record<string, unknown>> | null) ?? []).map((x) => ({
+          id: num(x.id as number),
+          occurredAt: String(x.occurred_at),
+          action: String(x.action),
+          postId: (x.post_id as string | null) ?? null,
+          kind: (x.kind as string | null) ?? null,
+          mediaKind: (x.media_kind as string | null) ?? null,
+          recipients: x.recipients === null || x.recipients === undefined ? null : num(x.recipients as number),
+        })),
+      }
+    },
+    founderOfficialAudienceCount: async (audience) => num(await rpc<number>('app_founder_official_audience_count', { p_audience: officialAudienceJson(audience) })),
+    async founderOfficialPublish(p) {
+      const r = await rpc<Record<string, unknown>>('app_founder_official_publish', {
+        p_body: p.body,
+        p_request_id: p.requestId,
+        p_audience: officialAudienceJson(p.audience),
+        p_media: p.mediaId ?? null,
+        p_media_description: p.mediaDescription ?? null,
+        p_welcome: p.welcome ?? false,
+      })
+      return { postId: String(r.post_id), recipients: num(r.recipients as number) }
+    },
+    founderOfficialEdit: (postId, body) => rpc<void>('app_founder_official_edit', { p_post: postId, p_body: body }),
+    founderOfficialWithdraw: (postId, reason) => rpc<void>('app_founder_official_withdraw', { p_post: postId, p_reason: reason }),
     async founderWaitlistForgetEmail(email) {
       const { data, error } = await client.functions.invoke('waitlist-bridge/forget-email', { body: { email: email.trim() } })
       if (error) throw new AppApiError('waitlist_bridge_failed')

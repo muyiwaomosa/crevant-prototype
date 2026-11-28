@@ -17,6 +17,7 @@ import { PostPhoto } from './media'
 import { PostVideo } from './video'
 import { EditPost, PostMetaLine, SaveRepostButtons, ShareButton } from './content'
 import { tintFor } from './tiles'
+import { OfficialBadge } from './officialContext'
 
 export function MemberAvatar({ member, size = 40 }: { member: MemberSummary; size?: number }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} />
@@ -162,7 +163,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         <MemberAvatarLink member={post.author} />
       </span>
       <div className="min-w-0 flex-1 leading-tight">
-        <MemberLink member={post.author} />
+        <MemberLink member={post.author} /> <OfficialBadge memberId={post.author.id} />
         <p className="truncate text-[13px] text-ink-500">
           {profilePath(post.author) && (
             <>

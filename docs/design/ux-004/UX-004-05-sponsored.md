@@ -72,7 +72,7 @@ Before this change, four things were missing:
 
 ## Tests
 
-- `supabase/tests/041_ads_multi_category.sql`: read-only checks, also run on
+- `supabase/tests/042_ads_multi_category.sql`: read-only checks, also run on
   member Production through `members-checks.txt`.
 - `supabase/tests-local/360_ads_multi_category.sql` covers:
   - sensitive categories refused on the list, campaigns, advertisers and

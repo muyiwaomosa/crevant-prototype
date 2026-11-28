@@ -91,5 +91,5 @@ begin
 end $$;
 
 \else
-\echo 'Skipped 041_ads_multi_category.sql: 20261226000000 is not applied here.'
+\echo 'Skipped 042_ads_multi_category.sql: 20261226000000 is not applied here.'
 \endif

@@ -1354,6 +1354,18 @@ function fakeApi(
       wl.recent = wl.recent.map((r) => (r.id === id ? { ...r, status: 'replaced', replaceable: false } : r))
       return { status: 'replaced', sent: 1, failed: 0 }
     },
+    // The official account (20261225000000): not set up in these journeys
+    // (src/app/official.test.tsx covers it).
+    officialAccount: async () => null,
+    officialFeed: async () => [],
+    dismissOfficial: async () => undefined,
+    founderOfficial: async () => null,
+    founderOfficialAudienceCount: async () => 0,
+    founderOfficialPublish: async () => {
+      throw new AppApiError('official_not_set_up')
+    },
+    founderOfficialEdit: async () => undefined,
+    founderOfficialWithdraw: async () => undefined,
     async requestAdvertising(r) {
       complete()
       if (onb.advertising.requests.some((x) => x.status === 'pending')) throw new AppApiError('request_pending')
