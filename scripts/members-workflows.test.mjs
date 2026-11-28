@@ -196,9 +196,10 @@ test('the member checks list covers every shared check, each with a real migrati
 test('member Production holds back exactly the listed migrations; plan and apply use the same list, and staging never reads it', () => {
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
   // BL-009 (founder, Nov 28): the waitlist migrations stay off member Production until a reviewed change releases them.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000'])
+  // UX-004-05: the official account too (Production deployment is separately governed).
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000'])
   const unheld = run('unheld').trim().split('\n')
-  assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && unheld.includes('20261222000000'))
+  assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && unheld.includes('20261222000000'))
   const mw = read('.github/workflows/deploy-db-members-production.yml')
   // Plan and apply both build the "all" folder (which leaves out the held ones) and the same pending list.
   assert.match(mw, /activated\) scripts\/db\/members-subset\.sh prepare "\$RUNNER_TEMP\/members" all ;;/)

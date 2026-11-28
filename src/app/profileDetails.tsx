@@ -21,6 +21,7 @@ import { useAppApi } from './AppApiContext'
 import { MemberAvatar, MemberLink, RelationshipButtons } from './components'
 import { ProfilePictureField } from './avatars'
 import { InviterCard, MySplitIntro } from './onboarding'
+import { OfficialFollowCard, OfficialFollowNotice } from './official'
 
 /**
  * Profile details (Build 5, Stage 5.1): identity preference, interests, bio
@@ -311,6 +312,7 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
     body = (
       <>
         <Message tone="success">Your profile is saved. You can change it any time from Profile.</Message>
+        <OfficialFollowCard />
         <InviterCard />
         <SuggestedPeople heading={null} emptyText="No suggestions yet. As more members join, people who share your interests will appear here." />
         <button type="button" onClick={() => setStep(6)} className={`${buttonClass('primary')} w-full`}>
@@ -358,6 +360,7 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
             </button>
           </p>
         )}
+        {step < 5 && <OfficialFollowNotice />}
       </div>
     </main>
   )

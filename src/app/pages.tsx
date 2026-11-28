@@ -24,6 +24,8 @@ import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
+import { OfficialProfileActions, OfficialSlot } from './official'
+import { OfficialBadge, useIsOfficial } from './officialContext'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -128,6 +130,8 @@ export function FeedPage() {
       <h1 className="sr-only">Home</h1>
       <GovernanceBanner />
       <JoinedForPrompt />
+      {/* Official items (20261225000000): their own labelled space, never mixed into the feed below. */}
+      <OfficialSlot />
       <HomeFeed filter="all" withStrip withAd cliqueFirst />
     </>
   )
@@ -632,7 +636,10 @@ function MemberHeader({ member, onChange, about }: { member: Member; onChange: (
           <MemberAvatar member={member} size={88} />
         </div>
         <div className="mt-2 min-w-0 max-w-full">
-          <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
+            <OfficialBadge memberId={member.id} size="md" />
+          </div>
           <p className="text-[15px] text-ink-500">@{member.username}</p>
         </div>
         <div>{about}</div>
@@ -661,14 +668,22 @@ function MemberHeader({ member, onChange, about }: { member: Member; onChange: (
               Edit your profile
             </Link>
           ) : (
-            <div className="flex flex-wrap items-start gap-2">
-              <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
-              <SupportButton creator={member} />
-            </div>
+            <ProfileActions member={member} onChange={onChange} />
           )}
         </div>
       </div>
     </Card>
+  )
+}
+
+function ProfileActions({ member, onChange }: { member: Member; onChange: () => Promise<void> }) {
+  // The official account (20261225000000) is not a creator: follow or unfollow only.
+  if (useIsOfficial(member.id)) return <OfficialProfileActions memberId={member.id} followedByMe={member.followedByMe} onChange={onChange} />
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
+      <SupportButton creator={member} />
+    </div>
   )
 }
 

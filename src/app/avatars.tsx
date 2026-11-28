@@ -5,6 +5,7 @@ import { Avatar, Modal, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { AppApiError, hueFor, messageFor, type StoragePlan } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
+import { OFFICIAL_AVATAR, useIsOfficial } from './officialContext'
 
 /**
  * Profile pictures (Build 5.2b).
@@ -91,7 +92,9 @@ export function useRefreshAvatar(): (id: string) => void {
 
 export function PictureAvatar({ id, name, size = 40, className }: { id: string; name: string; size?: number; className?: string }) {
   const url = useAvatarUrl(id)
-  return <Avatar name={name} hue={hueFor(id)} src={url ?? undefined} size={size} className={className} />
+  // The official Splitpost account (20261225000000) always shows the brand icon.
+  const official = useIsOfficial(id)
+  return <Avatar name={name} hue={hueFor(id)} src={official ? OFFICIAL_AVATAR : (url ?? undefined)} size={size} className={className} />
 }
 
 // ---------------------------------------------------------------------------

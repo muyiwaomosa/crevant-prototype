@@ -6,7 +6,7 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type Audience, type ContributionInsights, type CreatorInsights, type FounderOverview, type SupportChoice } from './api'
 import { SUPPORT_LABEL, audienceStory } from './relationships'
 import { useAppApi } from './AppApiContext'
-import { InvitationLinksPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
+import { InvitationLinksPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
@@ -836,6 +836,9 @@ export function ControlCenterPage() {
         <a href="#operations" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Registration and links
         </a>
+        <a href="#official" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
+          Official announcements
+        </a>
         <Link to="/app/ads" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Advertisers and campaigns
         </Link>
@@ -853,6 +856,9 @@ export function ControlCenterPage() {
         <h2 id="operations-title" className="font-display text-xl font-extrabold text-ink-900">
           Operations
         </h2>
+        <div id="official" className="scroll-mt-20">
+          <OfficialPanel />
+        </div>
         <RegistrationPanel />
         <InvitationLinksPanel />
         <WaitlistPanel />
