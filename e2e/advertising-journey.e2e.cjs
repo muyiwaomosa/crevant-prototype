@@ -223,13 +223,18 @@ async function signIn(page, email) {
       await page.getByLabel('Creative', { exact: true }).selectOption('image')
       await page.getByLabel('File (uploaded to the ad-creatives bucket)').selectOption(imgPath)
       await page.getByLabel('Text alternative (what the image or video shows)').fill('A phone showing a monthly budget.')
-      await page.getByRole('group', { name: 'Commercial categories (from onboarding)' }).getByLabel('Software & apps').check()
+      // One campaign, two approved categories (UX-004-05): checkboxes in a labelled group.
+      const cats = page.getByRole('group', { name: 'Commercial categories (choose one or more)' })
+      await cats.getByLabel('Software & apps').check()
+      await cats.getByLabel('Courses & skills').check()
+      check('the category group says how many are chosen', /2 chosen\./.test(await cats.innerText()))
       const topics = page.getByRole('group', { name: 'Content topics for contextual ads (never faith or health)' })
       check('faith and health topics cannot be chosen for contextual ads', (await topics.getByLabel('Faith & Spirituality').count()) === 0 && (await topics.getByLabel('Health & wellness').count()) === 0)
       await topics.getByLabel('Money & business').check()
       await page.getByRole('button', { name: 'Save campaign (as draft)' }).click()
       await page.getByRole('button', { name: `Activate Spring ${RUN}` }).click()
       await page.getByRole('button', { name: `Pause Spring ${RUN}` }).waitFor()
+      check('the campaign keeps both categories, each once', sql(`select array_to_string(categories, ',') from ads.campaigns where name = 'Spring ${RUN}'`) === 'software_apps,courses')
       await screenChecks(page, 'the founder advertising page')
       await ctx.close()
     }
@@ -308,6 +313,7 @@ async function signIn(page, email) {
       check('the report is aggregate: 2 impressions, 1 click, small groups withheld',
         /Valid impressions 2 /.test(t) && /Outbound clicks 1 /.test(t) && /Eligible audience \(chose a matching category\) fewer than 10/.test(t) && /Reach fewer than 10/.test(t), t)
       check('the report separates preference and contextual delivery', /By preference \(impressions, clicks\) 1, 1/.test(t) && /By context \(impressions, clicks\) 1, 0/.test(t), t)
+      check('preference delivery is split by the one category matched, adding up once', /Chose Software & apps \(impressions, clicks\) 1, 1/.test(t) && /Chose Courses & skills \(impressions, clicks\) 0, 0/.test(t), t)
       check('the report names no member', !t.includes('Max Member') && !t.includes(`adm${RUN}`) && !t.includes(m))
       await rep.getByLabel('Month', { exact: true }).fill(month)
       await rep.getByLabel('Verified conversions').fill('1')

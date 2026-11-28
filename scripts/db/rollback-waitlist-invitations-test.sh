@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests the staging rollback of 20261224000000 (waitlist review and
 # invitations, member side), scripts/db/staging-rollback-waitlist-invitations.sql,
-# against a LOCAL Supabase database. Local only. Called first by
-# scripts/db/rollback-test.sh, because 20261224000000 is the newest migration.
+# against a LOCAL Supabase database. Local only. Called by
+# scripts/db/rollback-test.sh once sponsored distribution to several
+# categories (20261226000000) is rolled back.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"

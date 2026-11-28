@@ -5883,6 +5883,104 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     await waitFor(() => expect(f.ads.savedAdvertisers[0]).toMatchObject({ name: 'Shop Co', offering: 'Kitchen tools', objective: 'traffic' }))
     expect(screen.getByTestId('ad-demand').textContent).toMatch(/Software & appsfewer than 10/)
   })
+
+  it('a campaign targets several approved categories with accessible checkboxes, and the report splits delivery by category once', async () => {
+    const f = fakeApi('me', { founder: true })
+    const adv = {
+      id: 'a1',
+      name: 'Pet & Kid Co',
+      status: 'approved' as const,
+      website: 'https://p.example',
+      offering: 'Beds',
+      problem_solved: 'p',
+      desired_outcome: 'o',
+      customer_needs: 'n',
+      objective: 'sales' as const,
+      conversion_action: 'Order',
+      eligibility_notes: null,
+      categories: ['pets', 'kids_family'],
+      review_note: null,
+    }
+    const campaign = {
+      id: 'k1',
+      advertiser_id: 'a1',
+      advertiser: 'Pet & Kid Co',
+      name: 'Beds',
+      status: 'active' as const,
+      placement: 'both' as const,
+      categories: ['pets', 'kids_family'],
+      context_topics: [],
+      allow_general: false,
+      starts_on: '2026-11-01',
+      ends_on: '2026-12-31',
+      daily_cap: 3,
+      price_cents: 0,
+      headline: 'Beds that last',
+      body: 'B',
+      cta_label: 'See',
+      landing_url: 'https://p.example',
+    }
+    f.ads.admin = {
+      advertisers: [adv],
+      campaigns: [campaign],
+      categories: [
+        { slug: 'kids_family', label: 'Kids & family products' },
+        { slug: 'pets', label: 'Pets' },
+        { slug: 'travel', label: 'Travel & experiences' },
+      ],
+      topics: [],
+    }
+    f.ads.report = {
+      eligibleAudience: 15,
+      served: 20,
+      impressions: 17,
+      clicks: 1,
+      ctr: 0.0588,
+      reach: 15,
+      relevant: 0,
+      notRelevant: 0,
+      hidden: 1,
+      reported: 0,
+      byMatch: { preference: { impressions: 17, clicks: 1 }, context: { impressions: 0, clicks: 0 }, general: { impressions: 0, clicks: 0 } },
+      categories: [
+        { slug: 'pets', label: 'Pets' },
+        { slug: 'kids_family', label: 'Kids & family products' },
+      ],
+      byCategory: [
+        { slug: 'pets', label: 'Pets', impressions: 1, clicks: 0 },
+        { slug: 'kids_family', label: 'Kids & family products', impressions: 16, clicks: 1 },
+      ],
+      contentImpressions: 9,
+      feedImpressions: 8,
+      creativeKind: 'text',
+      videoPlays: 0,
+      videoCompletions: 0,
+      verifiedConversions: 4,
+      selfReportedConversions: null,
+      advertiserSatisfaction: null,
+      simulatedRevenueCents: 0,
+    }
+    renderApp('/app/ads', f.api)
+    // The campaign card names its categories.
+    expect((await screen.findByText(/Categories: Pets, Kids & family products/)).textContent).toBeTruthy()
+    // The form: a labelled group of checkboxes, described, with the count announced.
+    const group = screen.getByRole('group', { name: 'Commercial categories (choose one or more)' })
+    expect(group.getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(group.getAttribute('aria-describedby')!)!.textContent).toMatch(/sensitive ones are never offered.*any of these.*counts once.*None chosen\./)
+    fireEvent.click(within(group).getByRole('checkbox', { name: 'Pets' }))
+    fireEvent.click(within(group).getByRole('checkbox', { name: 'Kids & family products' }))
+    expect(within(group).getByText('2 chosen.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Campaign name'), { target: { value: 'Beds for all' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save campaign (as draft)' }))
+    await waitFor(() => expect(f.ads.savedCampaigns[0]).toMatchObject({ name: 'Beds for all', categories: ['pets', 'kids_family'] }))
+    // The report: delivery by category adds up to the preference delivery.
+    fireEvent.click(screen.getByRole('button', { name: 'Report for Beds' }))
+    const rep = await screen.findByTestId('campaign-report')
+    expect(rep.textContent).toMatch(/By preference \(impressions, clicks\)17, 1/)
+    expect(rep.textContent).toMatch(/Chose Pets \(impressions, clicks\)1, 0/)
+    expect(rep.textContent).toMatch(/Chose Kids & family products \(impressions, clicks\)16, 1/)
+    expect(rep.textContent).toMatch(/Reach15/)
+  })
 })
 
 // ---------------------------------------------------------------------------

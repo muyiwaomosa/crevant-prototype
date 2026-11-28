@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20261226000000', name: 'ads_multi_category', file: 'supabase/migrations/20261226000000_ads_multi_category.sql', rollback: 'scripts/db/staging-rollback-ads-multi-category.sql', phrase: 'REMOVE STAGING ADS MULTI CATEGORY' },
   { version: '20261224000000', name: 'waitlist_invitations', file: 'supabase/migrations/20261224000000_waitlist_invitations.sql', rollback: 'scripts/db/staging-rollback-waitlist-invitations.sql', phrase: 'REMOVE STAGING WAITLIST INVITATIONS' },
   { version: '20261223000000', name: 'waitlist_handoff', file: 'supabase/migrations/20261223000000_waitlist_handoff.sql', rollback: 'scripts/db/staging-rollback-waitlist-handoff.sql', phrase: 'REMOVE STAGING WAITLIST HANDOFF' },
   { version: '20261222000000', name: 'preview_default', file: 'supabase/migrations/20261222000000_preview_default.sql', rollback: 'scripts/db/staging-rollback-preview-default.sql', phrase: 'REMOVE STAGING PREVIEW DEFAULT' },

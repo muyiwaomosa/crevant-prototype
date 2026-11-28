@@ -459,6 +459,14 @@ export interface CampaignReport {
   hidden: number
   reported: number
   byMatch: Record<AdMatch, { impressions: number; clicks: number }>
+  /** The campaign's commercial categories, in the order chosen (20261226000000). */
+  categories?: Array<{ slug: string; label: string }>
+  /**
+   * Preference delivery split by the one category each served ad matched (20261226000000).
+   * Each served ad belongs to one category, so these add up to byMatch.preference.
+   * In the advertiser's own view, figures under 10 come back as null.
+   */
+  byCategory?: Array<{ slug: string; label: string; impressions: number | null; clicks: number | null }>
   contentImpressions: number
   feedImpressions: number
   creativeKind: 'text' | 'image' | 'video'
@@ -1210,6 +1218,7 @@ const MESSAGES: Record<string, string> = {
   not_founder: 'Only the founder can see this.',
   cannot_block_self: "You can't block yourself.",
   invalid_ad_category: 'Choose commercial categories from the list.',
+  sensitive_ad_category: 'Sensitive or prohibited categories are never used for ads.',
   invalid_topic: 'Faith and health content is never used for ads.',
   advertiser_not_approved: 'Approve the advertiser before activating a campaign.',
   already_attributed: 'That campaign month already has its revenue recorded.',
@@ -1682,6 +1691,12 @@ function toFeedbackItem(r: Record<string, unknown>): FeedbackItem {
 function toCampaignReport(r: Record<string, unknown>): CampaignReport {
   const n = (v: unknown) => (v === null || v === undefined ? null : Number(v))
   const m = (r.by_match ?? {}) as Record<string, { impressions: number; clicks: number }>
+  const categories = Array.isArray(r.categories) ? (r.categories as Array<{ slug: string; label: string }>) : []
+  // In the campaign's own order; a category since removed from the campaign comes last.
+  const rank = (slug: string) => {
+    const i = categories.findIndex((c) => c.slug === slug)
+    return i === -1 ? categories.length : i
+  }
   return {
     eligibleAudience: n(r.eligible_audience),
     served: Number(r.served ?? 0),
@@ -1698,6 +1713,10 @@ function toCampaignReport(r: Record<string, unknown>): CampaignReport {
       context: m.context ?? { impressions: 0, clicks: 0 },
       general: m.general ?? { impressions: 0, clicks: 0 },
     },
+    categories,
+    byCategory: Object.entries((r.by_category ?? {}) as Record<string, { label?: string; impressions: unknown; clicks: unknown }>)
+      .map(([slug, v]) => ({ slug, label: String(v?.label ?? slug), impressions: n(v?.impressions), clicks: n(v?.clicks) }))
+      .sort((x, y) => rank(x.slug) - rank(y.slug)),
     contentImpressions: Number(r.content_impressions ?? 0),
     feedImpressions: Number(r.feed_impressions ?? 0),
     creativeKind: ((r.creative_kind as string | undefined) ?? 'text') as CampaignReport['creativeKind'],
@@ -2924,6 +2943,8 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const withheld = Object.keys(raw).filter((k) => raw[k] === null)
       const byMatch = (raw.by_match ?? {}) as Record<string, Record<string, unknown>>
       for (const [m, v] of Object.entries(byMatch)) for (const k of ['impressions', 'clicks']) if (v?.[k] === null) withheld.push(`by_match.${m}.${k}`)
+      const byCategory = (raw.by_category ?? {}) as Record<string, Record<string, unknown>>
+      for (const [c, v] of Object.entries(byCategory)) for (const k of ['impressions', 'clicks']) if (v?.[k] === null) withheld.push(`by_category.${c}.${k}`)
       return { ...toCampaignReport(raw), feedbackWithheld, withheld }
     },
     async features() {

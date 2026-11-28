@@ -264,6 +264,10 @@ function MyReport({ campaignId }: { campaignId: string }) {
         <Row label="Clicks to your site" value={n('clicks', r.clicks)} kind="Actual" />
         <Row label="Click-through" value={r.ctr === null ? 'not yet (needs 10 impressions)' : `${(r.ctr * 100).toFixed(1)}%`} kind="Actual" />
         <Row label="Shown because members chose your category" value={n('by_match.preference.impressions', r.byMatch.preference.impressions)} />
+        {(r.byCategory ?? []).length > 1 &&
+          (r.byCategory ?? []).map((b) => (
+            <Row key={b.slug} label={`Of those, members who chose ${b.label}`} value={n(`by_category.${b.slug}.impressions`, b.impressions ?? 0)} />
+          ))}
         <Row label="Shown next to related posts" value={n('by_match.context.impressions', r.byMatch.context.impressions)} />
         <Row label="Not personalized" value={n('by_match.general.impressions', r.byMatch.general.impressions)} />
         <Row label="Found it relevant" value={w && r.relevant === 0 ? 'fewer than 10' : r.relevant} />

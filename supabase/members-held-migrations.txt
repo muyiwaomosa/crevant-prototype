@@ -17,3 +17,4 @@
 # Format: <14-digit version> <reason>
 20261223000000 BL-009 waitlist handoff: held until the waitlist to member journey is approved for member Production (founder, Nov 28, 2026)
 20261224000000 BL-009 waitlist review and invitations: held until the waitlist to member journey is approved for member Production (founder, Nov 28, 2026)
+20261226000000 UX-004-05 sponsored distribution to several categories: held until UX-004 is approved for member Production (founder decision pending)
