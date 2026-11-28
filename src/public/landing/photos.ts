@@ -141,72 +141,41 @@ const portrait = (id: string, file: string, sourceUrl: string, photographer: str
   ...LICENCES.Unsplash,
 })
 
-const UNSPLASH_CHECK_UX004 =
-  'Listing read Nov 28 (UX-004-01): photographer as credited, "Free to use under the Unsplash License" (not Unsplash+), no "Sponsored" line, not marked AI-generated. Downloaded from the listing\'s images.unsplash.com file; cropped, resized, converted to WebP and stripped of metadata; checked for logos and text at the size shown.'
-
-const heroPortrait = (id: string, file: string, sourceUrl: string, photographer: string, photographerUrl: string): HeroPortrait => ({
-  ...portrait(id, file, sourceUrl, photographer, photographerUrl),
-  verification: UNSPLASH_CHECK_UX004,
-})
-
 /**
- * The hero picture (UX-004-01, replacing the SP-BRAND-003 podcast post): one
- * sample post by a fictional home baker, Clara Bennett, labelled SAMPLE, and
- * the people engaging with that same post below it. Every picture is a stock
- * photo of a model who is not a Splitpost member and does not endorse
- * Splitpost. The post photo and the profile picture come from two listings
- * (the post photo shows hands and a loaf, not a face). None of these photos is
- * used anywhere else on the page (the WHY section keeps its own).
- *
- * The caption, names and comments are illustrative interface content, not
- * brand messaging: plain, natural and free of money, figures and promises.
- * Only one interaction carries the "recognized" mark, so the picture never
- * suggests that every interaction counts, or that any of them pays.
+ * The hero picture (SP-BRAND-003): one sample post by a fictional creator,
+ * David Mitchell, labelled SAMPLE, and the community below it. Every picture
+ * is a stock photo of a model who is not a Splitpost member and does not
+ * endorse Splitpost. The post photo and its profile picture are crops of the
+ * same listing; none of these photos is used anywhere else on the page (the
+ * WHY section keeps its own).
  */
 export const HERO_POST = {
   creator: {
-    name: 'Clara Bennett',
-    role: 'Home baker',
-    avatar: heroPortrait('hero-baker', 'hero-baker', 'https://unsplash.com/photos/young-woman-with-long-brown-hair-smiling-4MWikVuXEi0', 'Vitaly Gariev', 'https://unsplash.com/@silverkblack'),
+    name: 'David Mitchell',
+    role: 'Personal Development',
+    avatar: portrait('hero-creator', 'hero-creator', 'https://unsplash.com/photos/Yf_kyVn-k8s', 'Cody Board', 'https://unsplash.com/@codypboard'),
   },
   media: {
-    id: 'hero-bread',
-    base: '/media/landing/photos/hero-bread',
+    id: 'hero-podcast',
+    base: '/media/landing/photos/hero-podcast',
     widths: [640, 960] as const,
     width: 960,
     height: 600,
     source: 'Unsplash' as const,
-    sourceUrl: 'https://unsplash.com/photos/a-woman-preparing-a-loaf-of-bread-on-a-table-AFndE0VVtCM',
-    photographer: 'Just living life',
-    photographerUrl: 'https://unsplash.com/@agelesspix_',
+    sourceUrl: 'https://unsplash.com/photos/Yf_kyVn-k8s',
+    photographer: 'Cody Board',
+    photographerUrl: 'https://unsplash.com/@codypboard',
     verified: true,
-    verification: UNSPLASH_CHECK_UX004,
+    verification: UNSPLASH_CHECK_BRAND3,
     ...LICENCES.Unsplash,
   },
-  /** The post's own words (illustrative UI text): natural, not promotional. */
-  caption: "Finally got the rise right, just in time for Saturday's market stall. Thank you for all the tips on my last post!",
-  /** A quiet hint at the creator's opportunity: a label, no amount. */
-  splitTag: 'Eligible for a split',
+  title: '3 habits that changed my life.',
   community: [
     portrait('community-1', 'community-1', 'https://unsplash.com/photos/woman-in-white-crew-neck-shirt-smiling-IF9TK5Uy-KI', 'Jake Nackos', 'https://unsplash.com/@jakenackos'),
     portrait('community-2', 'community-2', 'https://unsplash.com/photos/man-in-black-dress-shirt-wearing-black-framed-eyeglasses-_ObjhzjnMmc', 'Olawale Munna', 'https://unsplash.com/@shattathecreator'),
     portrait('community-3', 'community-3', 'https://unsplash.com/photos/smiling-woman-with-long-dark-hair-against-colorful-wall-ZoSb5J3jU28', 'Vitaly Gariev', 'https://unsplash.com/@silverkblack'),
     portrait('community-4', 'community-4', 'https://unsplash.com/photos/elderly-man-with-glasses-smiling-at-the-camera-oZ3zejPLEg8', 'Vitaly Gariev', 'https://unsplash.com/@silverkblack'),
   ],
-  /**
-   * Two comments on the post, by the first two people pictured (illustrative
-   * UI text). The first is the tip the caption thanks, and is the one
-   * interaction marked as recognized.
-   */
-  comments: [
-    { name: 'Amira', text: 'Told you the overnight proof would do it. That crust looks perfect.', recognized: true },
-    { name: 'Daniel', text: 'Could you show how you shaped it? Mine keep spreading flat.', recognized: false },
-  ],
-  /** The mark on an eligible contribution (Connection Points, never money). */
-  recognizedLabel: 'Recognized contribution',
-  /** For screen readers: what the decorative picture shows. */
-  description:
-    'Illustration: a sample post by a home baker showing her fresh loaf. Below the diagonal cut, people respond to the same post with comments, a like, a save, a share and a follow. One helpful comment is marked as a recognized contribution.',
 } as const
 
 /** Every hero picture, for the register checks. */
@@ -216,9 +185,8 @@ export const HERO_PICTURES = [HERO_POST.creator.avatar, HERO_POST.media, ...HERO
  * Photos that appear inside the HOW screenshots (SP-BRAND-003). The screens
  * were captured through the actual app on a local, isolated test database with
  * a fictional demo community (never pilot data). Every profile picture and post
- * photo in them is one of these verified Unsplash photos, including David
- * Mitchell's post and picture (the SP-BRAND-003 hero photo, which UX-004-01
- * took out of the hero). Names are fictional.
+ * photo in them is one of these verified Unsplash photos; the HERO_POST photos
+ * also appear (David Mitchell's post and picture). Names are fictional.
  */
 export const DEMO_SCREEN_PHOTOS = [
   ['Grace Adeyemi (profile)', 'https://unsplash.com/photos/a-smiling-woman-poses-in-front-of-a-wall-xSEFkIAopxA', 'Brooke Balentine'],
@@ -236,5 +204,4 @@ export const DEMO_SCREEN_PHOTOS = [
   ['Helen: open notebook', 'https://unsplash.com/photos/open-notebook-with-pen-and-pencils-on-desk-n9AaeihA9HI', 'Clay Banks'],
   ['Marcus: laptop and notebook', 'https://unsplash.com/photos/laptop-phone-and-notebook-on-a-wooden-desk-Qw_WS6EFY00', 'Jakub Żerdzicki'],
   ['Lena: shop stock check', 'https://unsplash.com/photos/woman-reviews-inventory-in-a-clothing-store-Pvaaeer8kws', 'Vitaly Gariev'],
-  ['David Mitchell (profile and post)', 'https://unsplash.com/photos/Yf_kyVn-k8s', 'Cody Board'],
 ].map(([use, sourceUrl, photographer]) => ({ use, sourceUrl, photographer, verified: true, verification: UNSPLASH_CHECK_BRAND3, ...LICENCES.Unsplash }))

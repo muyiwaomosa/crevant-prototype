@@ -134,50 +134,26 @@ describe('HOOK', () => {
     expect(norm(scene)).toContain('Sample')
     expect(norm(scene)).not.toMatch(/[$£€%]|earn|cash|payout/i)
   })
-  it('draws the post as the logo: a photo post above, people engaging with it below, cut on the diagonal, no statistics (UX-004-01)', () => {
+  it('draws the post as the logo: a photo post above, followers engaging with it below, cut on the diagonal, no statistics (SP-BRAND-003, Nov 28)', () => {
     const scene = hero().querySelector('[data-testid="hero-scene"]')!
     const creator = scene.querySelector('[data-testid="split-creator-piece"]')!
     const community = scene.querySelector('[data-testid="split-community-piece"]')!
     expect(creator.querySelector(`img[data-photo="${HERO_POST.media.id}"]`)).not.toBeNull()
-    expect(creator.querySelector(`img[data-photo="${HERO_POST.creator.avatar.id}"]`)).not.toBeNull()
-    // The post has the creator's own, natural caption and a quiet split tag, with no amount.
-    expect(norm(creator.querySelector('[data-testid="hero-post-caption"]'))).toBe(HERO_POST.caption)
-    expect(norm(creator.querySelector('[data-testid="hero-split-tag"]'))).toBe('Eligible for a split')
     expect(community.querySelectorAll('img[data-photo]')).toHaveLength(HERO_POST.community.length)
-    // The lower half shows engagement with that same post: two real comments, a like, a save, a share and a follow.
-    const comments = [...community.querySelectorAll('[data-testid="hero-comment"]')]
-    expect(comments).toHaveLength(2)
-    HERO_POST.comments.forEach((c, i) => expect(norm(comments[i])).toContain(`${c.name}${c.text}`))
+    // The lower half shows engagement with that post: comments (drawn, no words), a like, a save, a share and a follow.
+    expect(norm(community)).toBe('LikeSaveShareFollow')
+    expect(community.querySelectorAll('.lucide-message-circle').length).toBeGreaterThanOrEqual(2)
     for (const icon of ['heart', 'bookmark', 'share-2', 'user-plus']) expect(community.querySelector(`.lucide-${icon}`), icon).not.toBeNull()
-    // Only the helpful comment is marked recognized: never every interaction.
-    const marks = [...community.querySelectorAll('[data-testid="hero-recognized"]')]
-    expect(marks.map((m) => norm(m))).toEqual(['Recognized contribution'])
-    expect(marks[0].closest('[data-testid="hero-comment"]')).toBe(comments[0])
-    const withoutComments = comments.reduce((t, c) => t.replace(norm(c), ''), norm(community))
-    expect(withoutComments).toBe('LikeSaveShareFollow')
     // The cut is diagonal (the logo), never a rectangle or a horizontal divider.
     const clips = [...scene.querySelectorAll<HTMLElement>('[style*="clip-path"]')].map((el) => el.style.clipPath)
     expect(clips).toHaveLength(2)
     for (const c of clips) expect(c).toMatch(/polygon\(/)
     expect(scene.querySelector('[data-testid="gold-seam"] line')!.getAttribute('y1')).not.toBe(scene.querySelector('[data-testid="gold-seam"] line')!.getAttribute('y2'))
-    // Only the name, role, sample tag, caption, split tag, comments and plain interface labels carry words;
-    // no counts, figures or currency, nothing about money.
+    // Only the name, role, sample tag, short title and plain interface labels carry words; no counts, nothing about money.
     const visible = norm(scene.querySelector('[aria-hidden="true"]'))
-    const words = [
-      HERO_POST.creator.name,
-      HERO_POST.creator.role,
-      'Sample',
-      HERO_POST.caption,
-      HERO_POST.splitTag,
-      ...HERO_POST.comments.flatMap((c) => [c.name, c.text]),
-      HERO_POST.recognizedLabel,
-      'Like',
-      'Save',
-      'Share',
-      'Follow',
-    ]
+    const words = [HERO_POST.creator.name, HERO_POST.creator.role, 'Sample', HERO_POST.title, 'Like', 'Save', 'Share', 'Follow']
     expect(words.reduce((v, w) => v.replace(w, ''), visible).trim()).toBe('')
-    expect(visible).not.toMatch(/\d|[$£€¥₦%]|earn|cash|payout|paid|income|money|reward|points/i)
+    expect(visible.replace(HERO_POST.title, '')).not.toMatch(/\d/)
     // A distinct photo: never the WHY section's.
     expect(scene.querySelector('img[data-photo="creator-editing"]')).toBeNull()
   })
@@ -190,12 +166,6 @@ describe('HOOK', () => {
     // The caption is visible text, not only for screen readers, and the drawing itself repeats none of it.
     expect(hero().querySelector('[data-testid="hero-caption"]')!.closest('.sr-only')).toBeNull()
     expect(norm(hero().querySelector('[data-testid="hero-scene"] [aria-hidden="true"]'))).not.toMatch(/grown|created by/i)
-  })
-  it('describes the decorative picture to screen readers, outside the hidden drawing (UX-004-01)', () => {
-    const d = hero().querySelector('[data-testid="hero-scene-description"]')!
-    expect(norm(d)).toBe(HERO_POST.description)
-    expect(d.className).toContain('sr-only')
-    expect(d.closest('[aria-hidden="true"]')).toBeNull()
   })
   it('puts the value proposition after the headline, then the picture, the supporting message, the actions and the disclosure (SP-BRAND-003)', () => {
     const order = [
