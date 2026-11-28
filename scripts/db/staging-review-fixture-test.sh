@@ -209,18 +209,40 @@ grep -q "already has its supporter qualification recorded: nothing changed" /tmp
 [ "$(count_all)" = "$n" ] || fail "a second seed added data"
 echo "PASS: staging review fixture seed is idempotent"
 
+# 6b. Check 8's locked allocation, through the founder's own Control Center
+# functions (record simulated revenue, close a finished month): never written
+# into balances directly. Before approval the fixture's share is locked.
+as_founder() { q "select pg_catalog.set_config('request.jwt.claims', '{\"sub\":\"$founder\",\"role\":\"authenticated\"}', false); set role authenticated; $1" | tail -1; }
+fx_creator=$(q "select id from auth.users where email = 'review-fixture-creator-1@staging-fixture.invalid'")
+as_founder "select public.app_founder_record_sim_revenue('2002-02-01', 'content_ad', '$fx_creator', null, 5000, 'Staging review fixture: test data (check 8)')" >/dev/null \
+  || fail "the founder could not record simulated revenue for a fixture creator"
+as_founder "select allocated_cents from public.app_founder_close_month('2002-02-01')" >/dev/null || fail "the simulated month close failed"
+locked=$(q "select (sim.earnings_summary('$member') -> 'consumer' ->> 'locked_cents')::bigint")
+[ "$locked" -gt 0 ] || fail "the fixture supporter has no locked simulated allocation after the month close"
+[ "$(q "select (sim.earnings_summary('$member') -> 'consumer' ->> 'eligible_cents')::bigint")" = 0 ] || fail "the allocation is not locked before approval"
+echo "PASS: staging review fixture: check 8 allocation through the founder's revenue and month close is locked before approval ($locked cents)"
+
 # 7. The founder's real decision works on it (check 8).
 q "select pg_catalog.set_config('request.jwt.claims', '{\"sub\":\"$founder\",\"role\":\"authenticated\"}', false);
    set role authenticated;
    select public.app_founder_decide_qualification('$member', 'consumer', 'approved', 'staging review fixture check', null, null)" >/dev/null
 [ "$(q "select sim.qualification_status('$member', 'consumer')")" = qualified ] || fail "the founder's approval did not qualify the fixture supporter"
-echo "PASS: staging review fixture: the founder's approval qualifies the fixture supporter"
+[ "$(q "select (sim.earnings_summary('$member') -> 'consumer' ->> 'locked_cents')::bigint")" = 0 ] \
+  && [ "$(q "select (sim.earnings_summary('$member') -> 'consumer' ->> 'eligible_cents')::bigint")" = "$locked" ] \
+  || fail "the founder's approval did not unlock the locked allocation: $(q "select sim.earnings_summary('$member') -> 'consumer'")"
+echo "PASS: staging review fixture: the founder's approval qualifies the fixture supporter and unlocks its $locked cents"
 
 # 8. Remove: nothing fixture-related remains; the register has each account.
 ids=$(q "select string_agg(id::text, ',') from auth.users where raw_user_meta_data ->> 'staging_review_fixture' = 'true'")
 started=$(q "select now()")
+orphans_before=$(q "select coalesce(sum(points), 0) from sim.outstanding() where member_id is null")
+closures_before=$(q "select count(*) from sim.balance_closures where closed_by = 'staging-review-fixture'")
 run remove STAGING_FOUNDER_ACCOUNT_ID="$founder" >/tmp/fx.out 2>&1 || fail "remove failed: $(cat /tmp/fx.out)"
 [ "$(marked)" = 0 ] || fail "fixture accounts remain after remove"
+[ "$(q "select coalesce(sum(points), 0) from sim.outstanding() where member_id is null")" = "$orphans_before" ] \
+  || fail "remove left approved points with no member (a later month close would count them)"
+[ "$(q "select count(*) from sim.balance_closures where closed_by = 'staging-review-fixture'")" = $((closures_before + 16)) ] \
+  || fail "remove did not record a simulated balance closure for each fixture account"
 [ "$(q "select count(*) from ops.deletion_register where kind = 'account' and event = 'deleted' and target_id::text = any(string_to_array('$ids', ',')) and occurred_at >= '$started'")" = 16 ] \
   || fail "the deletion register does not hold every removed account"
 leftover=$("${P[@]}" -At 2>&1 <<SQL | sed -n 's/.*LEFT://p'
