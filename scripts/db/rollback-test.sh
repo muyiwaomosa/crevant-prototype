@@ -16,9 +16,11 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: waitlist review and invitations
-# (20261224000000, scripts/db/rollback-waitlist-invitations-test.sh, the newest,
-# so it goes first), waitlist verification and the handoff (20261223000000,
+# Later migrations follow the waitlist: sponsored distribution to several
+# categories (20261226000000, scripts/db/rollback-ads-multi-category-test.sh,
+# the newest, so it goes first), the official account (20261225000000,
+# scripts/db/rollback-official-account-test.sh), waitlist review and invitations
+# (20261224000000, scripts/db/rollback-waitlist-invitations-test.sh), waitlist verification and the handoff (20261223000000,
 # scripts/db/rollback-waitlist-handoff-test.sh), public previews on by default
 # (20261222000000, scripts/db/rollback-preview-default-test.sh), link in bio (20261221000000, scripts/db/rollback-profile-link-test.sh),
 # the video release decision (20261220000000, scripts/db/rollback-video-release-test.sh),
@@ -133,9 +135,41 @@ refuses() {
 # Later migrations first, newest first: each refuses while a later one is
 # recorded. The social core (20261117000000), then creator acquisition
 # (20261116000000).
+ADSMULTI=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261226000000')")
+OFFICIAL=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261225000000')")
+if [ "$ADSMULTI" = t ]; then
+  if [ "$OFFICIAL" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-official-account.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the official account rollback refuses while ads multi category is recorded" \
+      || bad "the official account rollback did not refuse while ads multi category is recorded (exit $code)"
+  fi
+  # The newest migration (sponsored distribution to several categories) goes first.
+  out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-waitlist-invitations.sql 2>&1); code=$?
+  [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+    && ok "the waitlist invitations rollback refuses while ads multi category is recorded" \
+    || bad "the waitlist invitations rollback did not refuse while ads multi category is recorded (exit $code)"
+  if DB_URL="$DB_URL" bash scripts/db/rollback-ads-multi-category-test.sh; then
+    ok "ads multi category: the rollback refuses while a later migration exists, and otherwise restores targeting, serving and reports exactly"
+  else
+    bad "the ads multi category rollback tests failed"
+  fi
+fi
+if [ "$OFFICIAL" = t ]; then
+  # Then the official account.
+  out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-waitlist-invitations.sql 2>&1); code=$?
+  [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+    && ok "the waitlist invitations rollback refuses while the official account is recorded" \
+    || bad "the waitlist invitations rollback did not refuse while the official account is recorded (exit $code)"
+  if DB_URL="$DB_URL" bash scripts/db/rollback-official-account-test.sh; then
+    ok "official account: the rollback refuses while a later migration exists, and otherwise restores the earlier definitions and removes the official records exactly"
+  else
+    bad "the official account rollback tests failed"
+  fi
+fi
 INVITES=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261224000000')")
 if [ "$INVITES" = t ]; then
-  # The newest migration (waitlist review and invitations) goes first.
+  # Then waitlist review and invitations.
   out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-waitlist-handoff.sql 2>&1); code=$?
   [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
     && ok "the waitlist handoff rollback refuses while the waitlist invitations are recorded" \
@@ -867,9 +901,33 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         && ok "after reapplying, the waitlist handoff rollback refuses while the waitlist invitations are recorded" \
                                                         || bad "the waitlist handoff rollback did not refuse after reapply while the waitlist invitations are recorded (exit $code)"
                                                       out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-waitlist-invitations.sql 2>&1); code=$?
+                                                      if [ "$OFFICIAL" = t ] || [ "$ADSMULTI" = t ]; then
+                                                        [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                          && ok "after reapplying, the waitlist invitations rollback refuses while a later migration is recorded" \
+                                                          || bad "the waitlist invitations rollback did not refuse after reapply while a later migration is recorded (exit $code)"
+                                                        if [ "$OFFICIAL" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-official-account.sql 2>&1); code=$?
+                                                          if [ "$ADSMULTI" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the official account rollback refuses while ads multi category is recorded" \
+                                                              || bad "the official account rollback did not refuse after reapply while ads multi category is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the official account rollback check passes again" \
+                                                              || bad "official account rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$ADSMULTI" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ads-multi-category.sql 2>&1); code=$?
+                                                          [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                            && ok "after reapplying, the ads multi category rollback check passes again" \
+                                                            || bad "ads multi category rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                        fi
+                                                      else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
                                                         && ok "after reapplying, the waitlist invitations rollback check passes again" \
                                                         || bad "waitlist invitations rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                      fi
                                                     else
                                                     [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
                                                       && ok "after reapplying, the waitlist handoff rollback check passes again" \

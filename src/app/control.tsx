@@ -1,15 +1,17 @@
 /**
  * Control Center operations for the founder (20261211000000, 20261212000000):
- * registration and invitation links, operational switches and privacy
- * requests. Every change goes through a founder-only database function that
+ * registration and invitation links, operational switches, privacy
+ * requests and official announcements (20261225000000). Every change goes through a founder-only database function that
  * checks and records it; these panels only call them.
  */
-import { useEffect, useState, type FormEvent } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { BadgeCheck, Check, Copy } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type FounderMemberRequest, type FounderSwitches, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
+import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
 import { useAppApi } from './AppApiContext'
+import { PostComposer } from './media'
+import { OFFICIAL_AVATAR } from './officialContext'
 
 /** Sent by the video readiness panel (video.tsx) when a device test or the cap is saved. */
 export const VIDEO_READINESS_EVENT = 'splitpost:video-readiness'
@@ -700,5 +702,343 @@ export function WaitlistPanel() {
         </ul>
       )}
     </Panel>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The official account (20261225000000): publishing as Splitpost, founder
+// only. Every step is a founder-only database function that checks and
+// records it (ops.official_actions); this panel only calls them. Counts only:
+// it never shows who received or dismissed anything.
+
+const COHORTS: Array<{ value: OfficialCohort; label: string }> = [
+  { value: 'creator', label: 'Creators' },
+  { value: 'fan', label: 'Fans' },
+  { value: 'tester', label: 'Testers' },
+  { value: 'founder', label: 'Founder' },
+]
+
+export function audienceSummary(a: OfficialAudience): string {
+  const parts: string[] = []
+  if (a.cohorts && a.cohorts.length > 0) parts.push(a.cohorts.map((c) => COHORTS.find((x) => x.value === c)?.label ?? c).join(', '))
+  if (a.minMemberDays !== undefined) parts.push(`members for at least ${a.minMemberDays} days`)
+  if (a.maxMemberDays !== undefined) parts.push(`members for at most ${a.maxMemberDays} days`)
+  if (a.onboarding) parts.push(a.onboarding === 'complete' ? 'setup complete' : 'setup not complete')
+  return parts.length > 0 ? parts.join(' · ') : 'Everyone who follows Splitpost'
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  account_set_up: 'Account set up',
+  account_refreshed: 'Account setup run again',
+  published: 'Published',
+  edited: 'Edited',
+  withdrawn: 'Withdrawn',
+}
+
+export function OfficialPanel() {
+  const api = useAppApi()
+  const [s, setS] = useState<FounderOfficial | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  const load = () =>
+    api.founderOfficial().then(
+      (x) => (setS(x), setError(null)),
+      (e) => (setError(e), setS(null)),
+    )
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api])
+  if (s === undefined) return <Spinner label="Loading the official account…" />
+  if (!s) return error ? <Message tone="error">{messageFor(error)}</Message> : null
+  const live = s.posts.filter((p) => !p.withdrawnAt)
+  return (
+    <Panel title="Official account and announcements" testId="official-panel">
+      <p className="text-[14px] text-ink-700">
+        Publish as Splitpost. Official posts reach members only in the labelled <strong>From Splitpost</strong> space at the top of Home, never in
+        their chronological feed, and never earn points or count towards anyone's goals. Every action is recorded.
+      </p>
+      {!s.setUp || !s.account ? (
+        <Message tone="info">
+          The official account isn't set up yet. Create an account used only for Splitpost, then run the owner-only setup in the SQL Editor (see
+          docs/design/ux-004/UX-004-05-official.md).
+        </Message>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper px-4 py-3">
+            <img src={OFFICIAL_AVATAR} alt="" className="h-10 w-10 rounded-full" />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink-900">
+                {s.account.displayName}
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-px text-[11px] font-semibold text-white">
+                  <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Official
+                </span>
+              </p>
+              <p className="text-[13px] text-ink-600">@{s.account.username}</p>
+            </div>
+            <dl className="grid grid-cols-3 gap-3 text-[13px]" data-testid="official-counts">
+              {[
+                ['Followers', s.account.followers],
+                ['Followed at setup', s.account.automaticFollows],
+                ['Eligible now', s.eligible],
+              ].map(([k, v]) => (
+                <div key={String(k)}>
+                  <dt className="text-ink-600">{k}</dt>
+                  <dd className="font-display text-lg font-extrabold tabular-nums text-ink-900">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <OfficialComposer hasWelcome={live.some((p) => p.kind === 'welcome')} onPublished={load} />
+          <h3 className="pt-2 font-display text-base font-bold text-ink-900">Official posts</h3>
+          {s.posts.length === 0 ? (
+            <p className="text-[14px] text-ink-600">Nothing published yet.</p>
+          ) : (
+            <ul className="space-y-2" data-testid="official-posts">
+              {s.posts.map((p) => (
+                <OfficialPostRow key={p.id} post={p} onChanged={load} />
+              ))}
+            </ul>
+          )}
+          {s.actions.length > 0 && (
+            <>
+              <h3 className="pt-2 font-display text-base font-bold text-ink-900">Recorded actions</h3>
+              <ul className="space-y-1 text-[13px] text-ink-700" data-testid="official-actions">
+                {s.actions.slice(0, 10).map((a) => (
+                  <li key={a.id}>
+                    {new Date(a.occurredAt).toLocaleString()} · {ACTION_LABEL[a.action] ?? a.action}
+                    {a.kind ? ` (${a.kind === 'welcome' ? 'welcome post' : 'announcement'}${a.mediaKind ? `, ${a.mediaKind}` : ''})` : ''}
+                    {a.action === 'published' && a.kind === 'announcement' && a.recipients !== null ? ` · sent to ${a.recipients}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </Panel>
+  )
+}
+
+function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; onPublished: () => Promise<void> }) {
+  const api = useAppApi()
+  const [mode, setMode] = useState<'all' | 'selected'>('all')
+  const [cohorts, setCohorts] = useState<OfficialCohort[]>([])
+  const [minDays, setMinDays] = useState('')
+  const [maxDays, setMaxDays] = useState('')
+  const [onboarding, setOnboarding] = useState<'' | 'complete' | 'incomplete'>('')
+  const [welcome, setWelcome] = useState(false)
+  const [count, setCount] = useState<number | null>(null)
+  const [countError, setCountError] = useState<unknown>(null)
+  const [done, setDone] = useState<string | null>(null)
+  const audience: OfficialAudience =
+    mode === 'all' || welcome
+      ? {}
+      : {
+          ...(cohorts.length > 0 ? { cohorts } : {}),
+          ...(minDays.trim() !== '' ? { minMemberDays: Number(minDays) } : {}),
+          ...(maxDays.trim() !== '' ? { maxMemberDays: Number(maxDays) } : {}),
+          ...(onboarding ? { onboarding } : {}),
+        }
+  const key = JSON.stringify(audience)
+  useEffect(() => {
+    if (welcome) return
+    let live = true
+    const t = setTimeout(() => {
+      api.founderOfficialAudienceCount(JSON.parse(key) as OfficialAudience).then(
+        (n) => live && (setCount(n), setCountError(null)),
+        (e) => live && (setCount(null), setCountError(e)),
+      )
+    }, 250)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [api, key, welcome])
+  const groupId = useId()
+  return (
+    <div className="space-y-3 rounded-2xl border border-ink-100 p-4" data-testid="official-composer">
+      <h3 className="font-display text-base font-bold text-ink-900">New official post</h3>
+      <fieldset className="space-y-2">
+        <legend className="text-[14px] font-semibold text-ink-900">Who gets it in their From Splitpost space</legend>
+        <div className="flex flex-wrap gap-x-4 text-[14px]">
+          <label className="inline-flex min-h-11 items-center gap-2">
+            <input type="radio" name={`${groupId}-mode`} checked={mode === 'all' && !welcome} disabled={welcome} onChange={() => setMode('all')} />
+            Everyone who follows Splitpost
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2">
+            <input type="radio" name={`${groupId}-mode`} checked={mode === 'selected' && !welcome} disabled={welcome} onChange={() => setMode('selected')} />
+            A selected audience
+          </label>
+        </div>
+        {mode === 'selected' && !welcome && (
+          <div className="grid gap-3 rounded-xl bg-paper p-3 sm:grid-cols-2" data-testid="official-audience">
+            <fieldset className="sm:col-span-2">
+              <legend className="text-[13px] font-semibold text-ink-800">Cohort (none chosen: every cohort)</legend>
+              <div className="mt-1 flex flex-wrap gap-x-4">
+                {COHORTS.map((c) => (
+                  <label key={c.value} className="inline-flex min-h-11 items-center gap-2 text-[14px]">
+                    <input
+                      type="checkbox"
+                      checked={cohorts.includes(c.value)}
+                      onChange={(e) => setCohorts((xs) => (e.target.checked ? [...xs, c.value] : xs.filter((x) => x !== c.value)))}
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="text-[13px] font-semibold text-ink-800">
+              Member for at least (days)
+              <input className={input} inputMode="numeric" value={minDays} onChange={(e) => setMinDays(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+            </label>
+            <label className="text-[13px] font-semibold text-ink-800">
+              Member for at most (days)
+              <input className={input} inputMode="numeric" value={maxDays} onChange={(e) => setMaxDays(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+            </label>
+            <label className="text-[13px] font-semibold text-ink-800 sm:col-span-2">
+              First-time setup
+              <select className={input} value={onboarding} onChange={(e) => setOnboarding(e.target.value as '' | 'complete' | 'incomplete')}>
+                <option value="">Either</option>
+                <option value="complete">Complete</option>
+                <option value="incomplete">Not complete</option>
+              </select>
+            </label>
+            <p className="text-[12px] text-ink-600 sm:col-span-2">
+              Only these approved criteria can be used. Interests, beliefs, activity and other personal attributes are never available.
+            </p>
+          </div>
+        )}
+        {!hasWelcome && (
+          <label className="inline-flex min-h-11 items-center gap-2 text-[14px]">
+            <input type="checkbox" checked={welcome} onChange={(e) => setWelcome(e.target.checked)} />
+            Make this the welcome post (shown to each new member when they finish setup)
+          </label>
+        )}
+        <p className="text-[14px] font-semibold text-ink-900" aria-live="polite" data-testid="official-reach">
+          {welcome
+            ? 'Delivered to each new member when they finish setup.'
+            : countError !== null
+              ? messageFor(countError)
+              : count === null
+                ? 'Counting…'
+                : `Reaches ${count} ${count === 1 ? 'member' : 'members'} now`}
+        </p>
+      </fieldset>
+      <PostComposer
+        label="Official post"
+        placeholder="Write an update from Splitpost…"
+        onPost={async ({ text, requestId, photo, video }) => {
+          setDone(null)
+          const r = await api.founderOfficialPublish({
+            body: text,
+            requestId,
+            audience,
+            mediaId: video?.uploadId ?? photo?.uploadId,
+            mediaDescription: photo?.description,
+            welcome,
+          })
+          setDone(welcome ? 'Published as the welcome post.' : `Published. Sent to ${r.recipients} ${r.recipients === 1 ? 'member' : 'members'}.`)
+          setWelcome(false)
+          await onPublished()
+        }}
+      />
+      {done && (
+        <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#1f7a4d]" role="status">
+          <Check className="h-4 w-4" aria-hidden="true" /> {done}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function OfficialPostRow({ post, onChanged }: { post: FounderOfficialPost; onChanged: () => Promise<void> }) {
+  const api = useAppApi()
+  const [mode, setMode] = useState<'view' | 'edit' | 'withdraw'>('view')
+  const [body, setBody] = useState(post.body)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  async function run(f: () => Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await f()
+      setMode('view')
+      await onChanged()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const excerpt = post.body.length > 160 ? `${post.body.slice(0, 160)}…` : post.body
+  return (
+    <li className="rounded-xl bg-paper px-3 py-2 text-[14px]" data-testid="official-post">
+      <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-ink-600">
+        {post.kind === 'welcome' ? 'Welcome post' : 'Announcement'}
+        {post.mediaKind && <span>· {post.mediaKind}</span>}
+        {post.withdrawnAt && <span className="text-[#b4233a]">· Withdrawn</span>}
+        {post.hidden && <span className="text-[#b4233a]">· Hidden by moderation</span>}
+      </p>
+      {mode === 'edit' ? (
+        <label className="mt-1 block text-[13px] font-semibold text-ink-800">
+          Text
+          <textarea className={`${input} min-h-28 py-2`} value={body} maxLength={2000} onChange={(e) => setBody(e.target.value)} />
+        </label>
+      ) : (
+        <p className="mt-1 whitespace-pre-wrap break-words text-ink-900">{excerpt || '(photo or video only)'}</p>
+      )}
+      <p className="mt-1 text-[13px] text-ink-600">
+        {post.kind === 'welcome' ? `Delivered to ${post.recipients} new members` : `${audienceSummary(post.audience)} · sent to ${post.recipients}`} · dismissed by{' '}
+        {post.dismissed} · {new Date(post.publishedAt).toLocaleDateString()}
+        {post.editedAt ? ' · edited' : ''}
+      </p>
+      {mode === 'withdraw' && (
+        <label className="mt-2 block text-[13px] font-semibold text-ink-800">
+          Why it's being withdrawn (recorded)
+          <input className={input} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
+      {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+      {!post.withdrawnAt && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {mode === 'view' && (
+            <>
+              <button type="button" onClick={() => (setBody(post.body), setMode('edit'))} className={buttonClass('secondary', 'sm')}>
+                Edit
+              </button>
+              <button type="button" onClick={() => setMode('withdraw')} className={buttonClass('secondary', 'sm')}>
+                Withdraw
+              </button>
+            </>
+          )}
+          {mode === 'edit' && (
+            <>
+              <button type="button" disabled={busy} onClick={() => void run(() => api.founderOfficialEdit(post.id, body))} className={buttonClass('primary', 'sm')}>
+                {busy ? 'Saving…' : 'Save'}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setMode('view')} className={buttonClass('secondary', 'sm')}>
+                Cancel
+              </button>
+            </>
+          )}
+          {mode === 'withdraw' && (
+            <>
+              <button
+                type="button"
+                disabled={busy || reason.trim().length < 3}
+                onClick={() => void run(() => api.founderOfficialWithdraw(post.id, reason.trim()))}
+                className={buttonClass('danger', 'sm')}
+              >
+                {busy ? 'Withdrawing…' : 'Withdraw everywhere'}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setMode('view')} className={buttonClass('secondary', 'sm')}>
+                Keep
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </li>
   )
 }

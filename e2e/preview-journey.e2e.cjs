@@ -164,6 +164,8 @@ async function signIn(page, email) {
       await screenChecks(pageC, 'the public preview setting')
       await box.uncheck()
       await pageC.getByText('Off: only members can open links to your posts.').waitFor()
+      // The text changes at once (optimistic); the box is re-enabled only when the save has finished.
+      await pageC.getByRole('checkbox', { name: 'Allow public previews of my posts', disabled: false }).waitFor()
       check('switching off is recorded at once', sql(`select count(*) from social.preview_optouts where member_id = '${c}'`) === '1')
       await page.goto(`${APP}/p/${postId}?r=${ref}`)
       await page.getByRole('heading', { name: "This post isn't available" }).waitFor()
@@ -171,6 +173,7 @@ async function signIn(page, email) {
       // And on again, recording the wording shown.
       await box.check()
       await pageC.getByText('On: shared links to your posts show a public preview.').waitFor()
+      await pageC.getByRole('checkbox', { name: 'Allow public previews of my posts', disabled: false }).waitFor()
       check('switching on again records the wording shown', sql(`select wording_version from social.preview_consents where member_id = '${c}'`) === 'previews-v2')
       await ctxC.close()
     }

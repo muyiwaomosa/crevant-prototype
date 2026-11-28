@@ -247,6 +247,17 @@ declare
     'public.app_founder_waitlist_forget(uuid)',
     'public.app_founder_waitlist_overview()'
   ];
+  -- The official account (20261225000000), once applied: the badge and slot for members, publishing for the founder.
+  official text[] := array[
+    'public.app_founder_official_audience_count(jsonb)',
+    'public.app_founder_official_edit(uuid,text)',
+    'public.app_founder_official_publish(text,uuid,jsonb,uuid,text,boolean)',
+    'public.app_founder_official_status()',
+    'public.app_founder_official_withdraw(uuid,text)',
+    'public.app_official_account()',
+    'public.app_official_dismiss(uuid)',
+    'public.app_official_feed()'
+  ];
   -- Progression rules (20261218000000), once applied.
   progression_rules text[] := array[
     'public.app_founder_correct_allocation(bigint,uuid,bigint,text,text,text)',
@@ -302,6 +313,9 @@ begin
   end if;
   if to_regclass('ops.waitlist_review') is not null then
     expected := expected || waitlist_invitations;
+  end if;
+  if to_regclass('social.official_account') is not null then
+    expected := expected || official;
   end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
