@@ -2,14 +2,16 @@
 // LOCAL Supabase with real Auth, with the production security headers.
 //
 //  1. A member follows a creator from the creator's profile (the follow records
-//     its source), joins their Clique, and the profile shows Followers, Clique and
-//     Active Supporters with a labelled Support button.
+//     its source), joins their Clique, and the profile shows Followers, In Cliques,
+//     Active supporters and Published content with a labelled Support button.
 //  2. The Support sheet records a non-binding Support Intent and says so.
 //  3. Home, Clique first: a new post from the Clique leads, then everything else
 //     newest first, each post once.
 //  4. A meaningful comment makes the member an Active Supporter.
 //  5. Mute: the creator leaves Home and the follow stays; unmute brings them back.
-//  6. The creator's own audience insight counts it all (aggregates only).
+//  6. The creator's own audience insight counts it all (aggregates only), and her
+//     own profile is the same profile M saw, with Edit profile and her private
+//     entries instead of the relationship buttons (UX-004-04).
 // Every screen: WCAG 2.2 AA, 320 and 390 px, no CSP violations, no console errors.
 // Run by scripts/e2e/auth-journey.sh.
 const { chromium } = require('playwright')
@@ -109,6 +111,14 @@ async function newContext(browser) {
   return ctx
 }
 
+// The profile's sections in page order (UX-004-04): the same for the owner and a visitor.
+const profileLayout = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="profile"] [data-testid]')]
+      .map((el) => el.getAttribute('data-testid'))
+      .filter((id) => ['profile-header', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts', 'profile-grid', 'profile-posts-empty'].includes(id)),
+  )
+
 async function signIn(page, email) {
   await page.goto(`${APP}/sign-in?next=%2Fapp`)
   await page.getByLabel('Email address', { exact: true }).fill(email)
@@ -158,7 +168,11 @@ async function signIn(page, email) {
     await page.reload()
     await page.getByTestId('profile-counts').waitFor()
     const counts = await page.getByTestId('profile-counts').innerText()
-    check('the profile shows Followers, In Cliques and Active Supporters', /Followers\s*1/.test(counts) && /In Cliques\s*1/.test(counts) && /Active Supporters\s*0/.test(counts), counts.replace(/\s+/g, ' '))
+    check('the profile shows Followers, In Cliques, Active supporters and Published content', /Followers\s*1/.test(counts) && /In Cliques\s*1/.test(counts) && /Active supporters\s*0/.test(counts) && /Published content\s*0/.test(counts), counts.replace(/\s+/g, ' '))
+    // UX-004-04: one profile; a visitor never sees the owner's private entries, and there is no preview mode.
+    check('a visitor sees no private entries, no Edit profile and no "See as others do"',
+      (await page.getByTestId('owner-entries').count()) === 0 && (await page.getByTestId('insights-card').count()) === 0 &&
+      (await page.getByRole('link', { name: 'Edit profile' }).count()) === 0 && !/See as others/.test(await page.locator('main').innerText()))
     await page.getByTestId('support-button').waitFor()
     check('the Support button is labelled', /Support/.test(await page.getByTestId('support-button').innerText()))
     await screenChecks(page, 'a creator profile')
@@ -203,7 +217,9 @@ async function signIn(page, email) {
     await page.getByText('This was really helpful for planning my month').waitFor()
     await page.goto(`${APP}/app/u/${userA}`)
     await page.getByTestId('profile-counts').waitFor()
-    check('a meaningful comment makes the member an Active Supporter', /Active Supporters\s*1/.test(await page.getByTestId('profile-counts').innerText()))
+    check('a meaningful comment makes the member an Active Supporter', /Active supporters\s*1/.test(await page.getByTestId('profile-counts').innerText()))
+    await page.getByTestId('post-tile').first().waitFor()
+    const visitorLayout = await profileLayout(page)
 
     // 5. Mute Bo, then unmute.
     await page.goto(`${APP}/app/clique`)
@@ -243,6 +259,17 @@ async function signIn(page, email) {
     check('the audience insight tells What happened, What it means and What to do next', /What happened/i.test(text) && /What it means/i.test(text) && /What to do next/i.test(text))
     check('the audience insight marks Support Intent as non-binding', /Non-binding/.test(text) && /Nothing is charged/.test(text))
     await screenChecks(pageA, 'Your Insights with the audience insight')
+    // Her own profile: the same layout and counts M saw, with her own actions and private entries.
+    await pageA.goto(`${APP}/app/profile`)
+    await pageA.getByTestId('owner-entries').waitFor()
+    const own = (await pageA.getByTestId('profile-counts').innerText()).replace(/\s+/g, ' ')
+    check('her own profile shows the same four counts', /Followers 1/.test(own) && /In Cliques 1/.test(own) && /Active supporters 1/.test(own) && /Published content 1/.test(own), own)
+    check('her own profile has the same layout as the one her visitor saw', JSON.stringify(await profileLayout(pageA)) === JSON.stringify(visitorLayout), JSON.stringify([await profileLayout(pageA), visitorLayout]))
+    check('her own profile offers Edit profile, Your Insights and Settings, and no Follow or "See as others do"',
+      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-card').count()) === 1 &&
+      (await pageA.getByRole('heading', { name: 'Settings' }).count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
+      !/See as others/.test(await pageA.locator('main').innerText()))
+    await screenChecks(pageA, 'your own profile')
     await ctxA.close()
 
     check('no Content Security Policy violations', csp.length === 0, csp.slice(0, 2).join(' | '))
