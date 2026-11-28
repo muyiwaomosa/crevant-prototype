@@ -419,7 +419,7 @@ end $$;
 do $$
 declare
   v_n integer;
-  u record;
+  fx record;
   e jsonb;
   v_key text;
   v_recognition integer;
@@ -434,17 +434,17 @@ begin
   -- totals-only record per account. Without this, approved points would be
   -- left with no member and still counted by sim.outstanding(), and a later
   -- month close would put them in its denominator.
-  for u in select x.id from auth.users x
+  for fx in select x.id from auth.users x
            where x.raw_user_meta_data ->> 'staging_review_fixture' = 'true'
              and exists (select 1 from ops.member_access a where a.user_id = x.id and a.cohort = 'tester' and a.updated_by = 'staging-review-fixture') loop
-    e := sim.earnings_summary(u.id);
+    e := sim.earnings_summary(fx.id);
     select coalesce(sum(l.points) filter (where not l.redeemable), 0), coalesce(sum(l.points) filter (where l.redeemable), 0)
       into v_recognition, v_eligible
     from sim.points_ledger l
-    where l.member_id = u.id and l.reverses is null and l.points > 0
+    where l.member_id = fx.id and l.reverses is null and l.points > 0
       and sim.award_state(l.id) in ('recognized', 'pending_review', 'approved');
     for v_key in select l.source_key from sim.points_ledger l
-                 where l.member_id = u.id and l.reverses is null and l.points > 0
+                 where l.member_id = fx.id and l.reverses is null and l.points > 0
                    and sim.award_state(l.id) in ('recognized', 'pending_review', 'approved') loop
       perform sim.reverse(v_key, 'account_deleted:' || v_key);
     end loop;
