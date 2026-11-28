@@ -312,6 +312,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await interest.selectOption({ label: 'Learning' })
     await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).waitFor()
     check('browsing Discover by "Learning" finds A', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 1)
+    {
+      // UX-004-03: the row's picture, name and username each link to A's profile, and nothing interactive is nested.
+      const row = pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first()
+      const links = await row.locator(`a[href="/app/u/${userA}"]`).evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove()); return c.textContent.trim() }))
+      check('a People row links the picture, name and username to the profile', JSON.stringify(links) === JSON.stringify(["Aye Teacher's profile", 'Aye Teacher', `@${userA}`]), links.join(' | '))
+      check('a People row nests no link or button inside another', (await row.locator('a a, a button, button a, button button').count()) === 0)
+    }
     await interest.selectOption({ label: 'Travel' })
     await pageB.getByText(/Nobody has chosen Travel yet|Try another interest/).first().waitFor()
     check('browsing by an interest A did not choose does not list A', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 0)
