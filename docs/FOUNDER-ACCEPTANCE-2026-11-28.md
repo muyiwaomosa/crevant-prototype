@@ -1,0 +1,194 @@
+# Founder acceptance: Nov 28, 2026 (one checklist)
+
+Everything left for you today, in order. Nothing here touches Production, external access on Production, invitations on Production or any real money: every amount stays simulated.
+
+Two workflow runs are already queued and only need your approval (**Review deployments**, tick the environment, **Approve and deploy**):
+
+| Run | What it does | Approve |
+|---|---|---|
+| [Staging review fixture, seed](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46180414488) | Prepares the check 8 test supporter | `staging` |
+| [Member database check](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46181135329) | Read only: proves member Production is unchanged (invitations off, external access closed, every check passing) | `members-production` |
+
+## A. Check 8 (SP-UX-003)
+
+1. Approve the seed run above. Its log ends with `status under_review` and `Committed.`
+2. On the staging app, **Forgot password** with the fixture address, and set a password.
+3. Sign in as the fixture supporter: My Split shows **Under review**; locked amounts stay locked.
+4. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
+5. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, locked amounts unlock.
+6. Record check 8 in `docs/ACCEPTANCE-CHECKLIST.md`, then run the fixture workflow with mode **remove**.
+
+## B. BL-009 end to end on staging (approved: a temporary, controlled window)
+
+**Test addresses.** Use three addresses you can read, for example your own address with `+bl9a`, `+bl9b` and `+bl9c`. Only these are invited or registered.
+
+**How the window is restricted.** The OPEN block below:
+
+* opens external access on staging only (it stops on member Production);
+* allows at most **2** new registrations (A and B), through the caps;
+* refuses **every referral link** (the per-referrer cap is 0), so only BL-009 invitations can register anyone;
+* records everything: the launch gate's history, and the registration settings history with the values from before.
+
+The CLOSE block reads those earlier values back and restores them exactly, closes external access again, and lists every account that registered during the window. Both blocks were tested on a local copy of the schema. That test covered open, a refused second open, a referral refused, a BL-009 link valid, close, exact restore and a refused second close.
+
+Run each block in Supabase, the **staging** project, SQL Editor.
+
+### B1. Open the window
+
+```sql
+-- BL-009 staging acceptance window: OPEN (staging only; one transaction).
+begin;
+do $$
+declare
+  s ops.registration_settings;
+  v_today date := (pg_catalog.now() at time zone 'America/Toronto')::date;
+  v_total bigint;
+  v_day bigint;
+begin
+  if pg_catalog.to_regclass('env_identity.marker') is not null then
+    raise exception 'STOP: this is the member Production database. These steps are for staging only.';
+  end if;
+  if (select founder_user_id from ops.member_launch_settings where id) is null then
+    raise exception 'STOP: no launch founder is set on this database.';
+  end if;
+  if exists (select 1 from ops.registration_setting_events e
+             where e.reason = 'BL-009 staging acceptance: window opened'
+               and not exists (select 1 from ops.registration_setting_events c
+                               where c.reason = 'BL-009 staging acceptance: window closed' and c.id > e.id)) then
+    raise exception 'STOP: a BL-009 acceptance window is already open. Run the CLOSE block first.';
+  end if;
+  if (select external_access_approved from ops.member_launch_settings where id) then
+    raise exception 'STOP: external access is already open on staging; this block expects it closed. Nothing was changed.';
+  end if;
+  select count(*) into v_total from ops.registrations;
+  select count(*) into v_day from ops.registrations r where (r.claimed_at at time zone 'America/Toronto')::date = v_today;
+  -- At most 2 new registrations (the two test addresses), and no referral link works at all.
+  s := ops.set_registration_settings('founder', 'BL-009 staging acceptance: window opened',
+         false, (v_total + 2)::int, (v_day + 2)::int, 0);
+  perform ops.set_external_access('founder', true, 'APPROVE EXTERNAL MEMBER ACCESS');
+  raise notice 'OPEN: external access approved; registration open for at most 2 new accounts (total cap %, daily cap %); referral links refused.', s.total_cap, s.daily_cap;
+  raise notice 'Other unexpired invitation links not made by BL-009 (also limited by the caps): %',
+    (select count(*) from ops.registration_links l where l.kind = 'invitation' and l.revoked_at is null
+       and (l.expires_at is null or l.expires_at > pg_catalog.now()) and (l.max_uses is null or l.uses < l.max_uses)
+       and l.created_by <> 'waitlist-bridge');
+end $$;
+commit;
+```
+
+### B2. The tests (Control Center unless said)
+
+1. **Join and verify:** join the staging waitlist with A, B and C. Each gets the verification email; open each link and it says confirmed.
+2. **Import:** **Import verified applicants**. All three appear.
+3. **Approve:** select **A and B only**, choose a cohort, **Approve selected**. Leave C undecided.
+4. **Send:** **Send approved invitations**, then confirm. The result says 2 sent, and A and B each get an email with a `/register/<code>` link.
+5. **Delivery:** the panel shows **Accepted by the email provider** 2, then **Delivery confirmed** 2 once Resend reports delivery.
+6. **Register and onboard (A):** register through A's link and finish onboarding. The panel shows **Invitation accepted** 1 and **Onboarded** 1.
+7. **Replacement (B).** A delivered invitation can only be replaced once it has expired, so this marks B's as expired. Run in the SQL Editor, with B's address typed in:
+
+```sql
+-- BL-009 staging acceptance: let the replacement test run without waiting 14 days.
+-- Marks ONE open BL-009 invitation, for the test address you type, as expired. Staging only.
+do $$
+declare
+  v_email text := lower(btrim('TEST-ADDRESS-B'));   -- replace with your second test address
+  n integer;
+begin
+  if pg_catalog.to_regclass('env_identity.marker') is not null then
+    raise exception 'STOP: this is the member Production database. These steps are for staging only.';
+  end if;
+  update ops.invitations i
+     set expires_at = i.created_at + interval '1 second'
+   where i.email = v_email and i.waitlist_id is not null and i.accepted_at is null and i.revoked_at is null
+     and i.created_at < pg_catalog.now() - interval '2 seconds';
+  get diagnostics n = row_count;
+  if n <> 1 then
+    raise exception 'STOP: expected exactly one open BL-009 invitation for that address, found %; nothing was changed.', n;
+  end if;
+  raise notice 'The invitation for that address now counts as expired. In Control Center choose Send a new invitation.';
+end $$;
+```
+
+   Then **Send a new invitation** for B. The old email's link now says the link isn't valid; the new email's link registers B. **Invitation accepted** becomes 2.
+8. **Deletion (C):** **Delete a waitlist applicant by email** with C. C disappears from review, and after the next **Import** C does not come back.
+9. **Simulated only:** A's and B's My Split show simulated amounts only.
+
+### B3. Close the window and restore
+
+```sql
+-- BL-009 staging acceptance window: CLOSE and restore (staging only; one transaction).
+begin;
+do $$
+declare
+  e ops.registration_setting_events;
+  b jsonb;
+begin
+  if pg_catalog.to_regclass('env_identity.marker') is not null then
+    raise exception 'STOP: this is the member Production database. These steps are for staging only.';
+  end if;
+  select * into e from ops.registration_setting_events x
+  where x.reason = 'BL-009 staging acceptance: window opened' order by x.id desc limit 1;
+  if e.id is null or exists (select 1 from ops.registration_setting_events c
+                              where c.reason = 'BL-009 staging acceptance: window closed' and c.id > e.id) then
+    raise exception 'STOP: no BL-009 acceptance window is open; nothing was changed.';
+  end if;
+  b := e.before;
+  perform ops.set_external_access('founder', false);
+  perform ops.set_registration_settings('founder', 'BL-009 staging acceptance: window closed',
+    (b ->> 'paused')::boolean, (b ->> 'total_cap')::int, (b ->> 'daily_cap')::int, (b ->> 'per_referrer_daily_cap')::int);
+  if (select external_access_approved from ops.member_launch_settings where id)
+     or (select pg_catalog.to_jsonb(s) - 'updated_at' - 'updated_by' from ops.registration_settings s where s.id)
+        is distinct from (b - 'updated_at' - 'updated_by') then
+    raise exception 'FAIL: the settings did not return to their values before the window; nothing was changed.';
+  end if;
+  raise notice 'CLOSED: external access closed; registration settings restored to their values from before the window (paused %, total cap %, daily cap %, per referrer %).',
+    b ->> 'paused', b ->> 'total_cap', b ->> 'daily_cap', b ->> 'per_referrer_daily_cap';
+end $$;
+commit;
+-- Audit: every account that registered while the window was open. Expect only your two test addresses.
+select u.email, r.kind, r.claimed_at
+from ops.registrations r join auth.users u on u.id = r.user_id
+where r.claimed_at >= (select x.changed_at from ops.registration_setting_events x where x.reason = 'BL-009 staging acceptance: window opened' order by x.id desc limit 1)
+order by r.claimed_at;
+```
+
+Expect `CLOSED: ... restored`, and the audit list showing only A and B.
+
+### B4. Production unchanged
+
+Approve the **Member database check** run above; it must pass. Record BL-009 in `docs/ACCEPTANCE-CHECKLIST.md`.
+
+## C. Ledger PR #148: the evidence in your stashes
+
+The six rows never reached me, and I won't reconstruct them. What they must be:
+
+* On staging, `scripts/functions/deploy.mjs` writes evidence only for `waitlist-bridge`. `join-waitlist` and `waitlist-handoff` are deployed with the plain Supabase command, which writes no rows.
+* Each attempt writes exactly **two** rows: `deploy started`, then one of `deployed, unverified`, `deploy FAILED` or `deploy FAILED VERIFICATION`. Six rows means three attempts.
+* You reported the v3 attempt (started 05:38:09.990Z, completed 05:38:14.489Z). The other four rows are the two earlier attempts, which will also show where v2 came from.
+
+In your local repository folder, in PowerShell, run these and paste **all** the output:
+
+```powershell
+git stash list
+```
+
+```powershell
+git stash show --stat 'stash@{0}'
+```
+
+```powershell
+git stash show -p 'stash@{0}' -- docs/function-evidence-log.md
+```
+
+```powershell
+git stash show --stat 'stash@{1}'
+```
+
+```powershell
+git stash show -p 'stash@{1}' -- docs/function-evidence-log.md
+```
+
+```powershell
+git diff -- docs/function-evidence-log.md
+```
+
+The last one catches rows that were never stashed (the v3 attempt may be there). The evidence log holds no secrets by design, but glance before pasting. Keep both stashes until #148 merges.
