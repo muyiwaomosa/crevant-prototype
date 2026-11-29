@@ -235,7 +235,6 @@ async function confirmAndSetUp(page, email, username, displayName) {
       const vc = await axe(page)
       check('the confirmation screen has no WCAG 2.2 AA violations', vc.length === 0, vc.join(', '))
       await page.getByLabel('I confirm that I am 18 or older.').check()
-      await page.getByLabel(/I have read and agree to the Terms of Service/).check()
       await page.getByRole('button', { name: 'Continue' }).click()
       // Then the value-first welcome (SP-UX-002), then the name step.
       await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
