@@ -25,3 +25,6 @@
 # Format: <14-digit version> <reason>
 20261228000000 Early access cohort and pilot baseline: needed on member Production before controlled early access opens; adds only new objects and one column, independent of the held migrations (founder, Nov 29, 2026)
 20261229000000 Member policy acceptance enforced and recorded on the server: needed on member Production before the published policies are required; inactive until the founder sets the versions; replaces only the account creation hook, which no held migration defines (founder, Nov 29, 2026)
+20261230000000 SP-GAM-003 Connection Economy (gam2-v1 schedule, Connection Score, unified economy behind its owner-only setting, off): released to member Production with Rewards Rules 1.1 (founder, Nov 29, 2026: controlled Production testing approved in principle); creates and replaces only objects no held migration defines, and uses nothing only a held migration creates
+20261231000000 SP-GAM-002 section 10 Discover corrections (people search by public profile words and posting topics): released with 20261230000000; replaces only people search, which no held migration defines
+20261231100000 SP-GAM-003 qualification basis guard (only the 2,500 CP basis qualifies supporter rewards under the unified economy): released with 20261230000000; replaces two functions from 20261218000000 that no held migration defines
