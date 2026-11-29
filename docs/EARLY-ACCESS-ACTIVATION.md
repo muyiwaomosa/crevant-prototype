@@ -1,6 +1,6 @@
 # Controlled early access on member Production: activation
 
-Status: **preparation only.** Nothing in this document has been carried out. Every step is the founder's, at the time. Legal governance follows the founder's proportionate approach for early access (`docs/LEGAL-GOVERNANCE.md`). Nothing unapproved is published, and nothing is activated.
+Status: **preparation complete; nothing activated.** The code and migrations this path needs are on main and applied to member Production (Nov 29: 20261228000000 and 20261229000000, apply run 46222249115, check run 46223588554). External access is still closed. Every remaining step is the founder's, at the time. Legal governance follows the founder's proportionate approach for early access (`docs/LEGAL-GOVERNANCE.md`). Nothing unapproved is published, and nothing is activated.
 
 **Target:** member Production only, Supabase project `brfdqkondnnzsguailcc`, app `https://app.splitpost.ca`.
 
@@ -12,7 +12,7 @@ Status: **preparation only.** Nothing in this document has been carried out. Eve
 * Stays off: the public waitlist (`docs/WAITLIST-PRODUCTION-READINESS.md`), external advertising campaigns and real financial transactions.
 * Previews stay subject to legal clearance.
 
-Controlled early access is **its own milestone**, separate from the formal 60-day pilot. It must be identifiable separately in intelligence and reporting. A tagging PR is pending.
+Controlled early access is **its own milestone**, separate from the formal 60-day pilot. It must be identifiable separately in intelligence and reporting: the acquisition cohort and pilot baseline (20261228000000) are applied.
 
 This reuses existing evidence and approved requirements, and doesn't repeat completed tests.
 
@@ -22,11 +22,11 @@ This reuses existing evidence and approved requirements, and doesn't repeat comp
 
 | # | Setting | Where | Current value and evidence | Effect |
 |---|---|---|---|---|
-| 1 | `POLICIES_PUBLISHED` | Code, `src/public/auth/RegisterPage.tsx:31` | `false` | `/register/<code>` shows "isn't open to new members yet" (`RegisterPage.tsx:80`), and `/p/...` shows the closed join actions (`src/public/PublicPostPage.tsx:128`). |
+| 1 | `POLICIES_PUBLISHED` | Code, `src/public/policies/published.ts` (re-exported by `RegisterPage.tsx`) | `false` | `/register/<code>` shows "isn't open to new members yet" (`RegisterPage.tsx:80`), and `/p/...` shows the closed join actions (`src/public/PublicPostPage.tsx:128`). |
 | 2 | Auth, **Allow new users to sign up** | Supabase dashboard | **Off.** Set by the founder on Nov 27 (`docs/ACCEPTANCE-CHECKLIST.md`, O1 item D1). | Auth refuses every sign-up. |
 | 3 | `ops.member_launch_settings.external_access_approved` | Database, 20261129000000 | `false`. Run 46196192058: "external member access is closed (founder only)". | `ops.registration_check` returns `closed`, and the gate refuses any grant. |
 | 4 | `ops.registration_settings.paused` | Database, 20261130000000:162 | Default `true`, and no change is recorded. The default limits are 200 total, 25 a day and 5 per referrer. | `registration_check` returns `paused`. |
-| 5 | `invitationsApproved` | `config/member-production.json` | `false` | If external access opens, `001_member_production.sql:116` fails every member workflow. |
+| 5 | `invitationsApproved` | `config/member-production.json` | **`true`** since PR #170 (Nov 29). Check run 46223588554: "invitations approved". | No longer blocking. It changed nothing in the database. |
 | 6 | `ops.public_preview_settings.enabled` | Database, 20261204000000 | `false`. Run 46196192058, check 038: "project switch false". | Visitors see "This post isn't available". |
 
 **Not blocking:**
@@ -48,7 +48,12 @@ Everything this path uses is already applied:
 * video (20261220000000);
 * previews by default (20261222000000).
 
-Run 46196192058 confirms it: "Not yet applied: none", "0 skipped, 4 held".
+Run 46196192058 confirmed it: "Not yet applied: none", "0 skipped, 4 held".
+
+Since then, the two migrations this path added were applied on their own, with the held ones left out (`supabase/members-independent-migrations.txt`):
+* **20261228000000** (acquisition cohort and pilot baseline) and **20261229000000** (policy acceptance): apply run 46222249115 at `9fab3bd`, founder approved with the backup confirmed. The push applied exactly these two. A second apply (run 46223159781) found "Remote database is up to date".
+* Check run 46223588554 at `9fab3bd`: "Not yet applied on member Production: none"; check 044 PASS ("start not set, joining now as early_access; members: 1 early access, 0 pilot"); check 045 PASS ("not required yet (no versions set); 0 acceptance record(s)"); "external member access is closed (founder only)"; "Member Production checks passed (0 skipped, 5 held)".
+* Held, not applied: 20261223000000 to 20261227000000.
 
 20261223000000 and 20261224000000 (BL-009) are the waitlist path, which founder links don't use. For the official account, see answer 5.
 
@@ -59,12 +64,12 @@ M1 and M2 follow the interim approach (`docs/LEGAL-GOVERNANCE.md`); only M7, if 
 | # | Requirement (source) | Exact action | Owner | Status |
 |---|---|---|---|---|
 | M1 | The founder approves the Interim Early Access Policies v1.0 (`docs/policies/interim-1.0/`, version `1.0-interim`; not legally reviewed) | 1. Fill every FOUNDER TO CONFIRM field (`docs/policies/interim-1.0/README.md`, section 4). 2. Confirm the class (a) items are handled (`docs/policies/interim-1.0/QUESTION-CLASSIFICATION.md`). 3. Accept uncertainties U1 to U8 in writing as residual risk. Record all three, dated, in `docs/LEGAL-GOVERNANCE.md`, section 7. The counsel package stays unchanged for later; class (b) questions still gate their features (27 for M7, 50 for BL-009, set B for advertisers). | Founder | Not done |
-| M2 | The four interim documents (version `1.0-interim`) are published and accepted at registration (`docs/MEMBER-PRODUCTION.md`, opening step 1) | Policy publication infrastructure is **PR pending**. It renders the approved interim texts and records each member's explicit acceptance on the server (the member, the document versions and the time), and registration can't go around it. After M1, a reviewed PR sets `POLICIES_PUBLISHED = true`, with no FOUNDER TO CONFIRM field left. Then deploy `main` and check the build tag. | Founder approves; engineering | PR pending |
-| M3 | Invitations approved in config (`docs/MEMBER-PRODUCTION.md`, opening step 2) | The `"invitationsApproved": true` change is **PR pending**. It has no database effect. | Founder merges | PR pending |
+| M2 | The four interim documents (version `1.0-interim`) are published and accepted at registration (`docs/MEMBER-PRODUCTION.md`, opening step 1) | The publication infrastructure is merged (#169, via #168) and its migration 20261229000000 is applied; nothing is published or required yet. After M1: a reviewed PR fills the FOUNDER TO CONFIRM fields, then a reviewed PR sets `POLICIES_PUBLISHED = true`; deploy `main` and check the build tag; then require the versions in SQL (step 1b). Procedure: `docs/policies/PUBLISHING.md`. | Founder approves; engineering | Infrastructure done; publication waits for M1 |
+| M3 | Invitations approved in config (`docs/MEMBER-PRODUCTION.md`, opening step 2) | `"invitationsApproved": true`, merged in PR #170. No database effect. | Founder merges | **Done** (Nov 29) |
 | M4 | The founder's written authorization (opening step 3; checklist O7) | Add an evidence log row in `docs/MEMBER-PRODUCTION.md`: the date, the reason and "founder". Record the M5 deferral and the O2 deferral in the same row (answers 1 and 2). | Founder | Not done |
 | M6 | Production Auth is ready for sign-ups | Work through the Auth readiness checklist (section e). Then turn on **Allow new users to sign up** at step 3. | Founder | Most of it is confirmed already (D1, B1) |
 | M8 | The first cohort is named and the invitation text approved, with the elements in `docs/LEGAL-GOVERNANCE.md`, section 4 (checklist O6, B5) | Make a list of up to 25 people, one single-use link each. | Founder | Not done |
-| M9 | Early access is identifiable separately in intelligence and reporting (founder refinement 1) | The milestone tagging is **PR pending**. Merge and deploy it before step 4, so it records from the first registration. | Engineering; founder merges | PR pending |
+| M9 | Early access is identifiable separately in intelligence and reporting (founder refinement 1) | Merged (#168) and applied (20261228000000, run 46222249115). Every membership is tagged `early_access` until the founder sets a pilot start. | Engineering; founder merges | **Done** (Nov 29) |
 | M10 | Recovery: the minimum validation (answer 2) | At step 0, open Database, Backups for `brfdqkondnnzsguailcc`. Confirm a daily backup from the last 24 hours, and write down its time. | Founder | At activation |
 | M7 | Only if previews go on: counsel's answer to question 27 (`docs/PREVIEWS.md`) | Otherwise previews stay off (table f). | Founder and counsel | Not needed for registration |
 
@@ -87,7 +92,7 @@ M1 and M2 follow the interim approach (`docs/LEGAL-GOVERNANCE.md`); only M7, if 
 
 ## (b) Activation steps, in order
 
-Run the SQL in the Supabase dashboard, project **`brfdqkondnnzsguailcc`**, SQL Editor. Every changing block stops unless the member Production identity marker is present. Start only when M1 to M4, M6, M8 and M9 are done.
+Run the SQL in the Supabase dashboard, project **`brfdqkondnnzsguailcc`**, SQL Editor. Every changing block stops unless the member Production identity marker is present. Start only when M1, M2 (up to publication), M4, M6 and M8 are done. M3 and M9 are done.
 
 **Step 0. State query (read only), plus the backup check (M10).**
 
@@ -118,7 +123,15 @@ Expected today:
 
 If `open_invitation_links` isn't 0, stop each unintended link: Control Center, **Invitation links**, **Stop this link**.
 
-**Step 1. Merge and deploy M2, M3 and M9.** Expected: View Source on `app.splitpost.ca`, in a private window, shows the merged commit as `splitpost-commit`. `/register/0000000000000000` shows the form with the published documents.
+**Step 1. Publish (M2).** Merge the reviewed `POLICIES_PUBLISHED = true` PR and deploy `main`. Expected: View Source on `app.splitpost.ca`, in a private window, shows the merged commit as `splitpost-commit`. `/register/0000000000000000` shows the form with the four published documents and their versions.
+
+**Step 1b. Require acceptance of those versions** (`docs/policies/PUBLISHING.md`):
+
+```sql
+select ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.0-interim', 'Interim Early Access Policies v1.0 published');
+```
+
+Use exactly the versions the published files state. From then on, a sign-up or membership without acceptance of all four is refused, and each acceptance is recorded in `ops.policy_acceptances`.
 
 **Step 2. Record M4.**
 
@@ -211,6 +224,7 @@ Expected: the panel says "Registration is **open**; external access is **approve
 **Step 8. Run the member database `check` workflow** (`deploy-db-members-production.yml`, mode `check`, at the current `main` commit). This is opening step 4 in `docs/MEMBER-PRODUCTION.md`. Expected:
 * "invitations approved";
 * "external member access is APPROVED";
+* check 045: versions required, with acceptance records for the cohort;
 * check 033 "switch ON";
 * "0 skipped, 5 held".
 
@@ -252,7 +266,7 @@ select ops.set_public_previews('founder', true, 'Controlled early access: counse
    * In a third private window, try **C** through the same link. Expect "This link has been used a lot today. Please try again tomorrow." No account is created.
    * Optional, read only: `select status from ops.registration_check('<A''s code>');` returns `referrer_limit`.
 5. **Negative checks.** A's invitation link, opened again, says it isn't valid (1 of 1 used).
-6. **State.** Run the state query. Expect:
+6. **State.** Run the state query, and `select count(*) from ops.policy_acceptances;` (one row each for A and B). Expect:
    * `registered_total` up by 2;
    * `active_members` 3;
    * `registered_today` up by 2.
@@ -311,13 +325,12 @@ Already done:
 - [x] Functions: avatar v1 and post-media v3 verified (runs 46051975445 and 46051971520). Photo cleanup schedule applied (run 46053163571).
 - [x] Founder-only photos on, with six processing checks; moderator granted; video on with a 50 GB cap (checklist O5 and T4; check 036). Rewards not paused (check 021).
 - [x] Staging acceptance: SP-UX-004 18/18 and the official account 5/5 (Nov 29). Production regression check R3: 0 regressions.
+- [x] Interim policies v1.0 merged to main (#167). Policy publication infrastructure (#169) and cohort tagging (#168) merged; `invitationsApproved` true (#170) (M3, M9).
+- [x] 20261228000000 and 20261229000000 applied to member Production with the backup confirmed (apply run 46222249115); check run 46223588554 passed, "0 skipped, 5 held", external access closed.
 
 To do, in this order:
 1. [ ] M1: fill the FOUNDER TO CONFIRM fields, approve the interim policies and record the decision and accepted residual risks in `docs/LEGAL-GOVERNANCE.md`.
-2. [ ] Review and merge the pending PRs as they arrive. None of them changes the database.
-   * M3: `invitationsApproved`.
-   * M9: early-access milestone tagging. This keeps the acquisition cohort (`early_access` or `pilot`) separate from the reporting period. Early-access members carry into the pilot with nothing reset.
-   * M2: the publication infrastructure. Policy acceptance is recorded on the server (the member, the document versions and the time), and registration can't go around it.
+2. [ ] Send the F1 to F11 answers; engineering makes the fill-in PR for review (M1, M2).
 3. [ ] Name the cohort and draft the invitation text (M8), using `docs/LEGAL-GOVERNANCE.md`, section 4 (CASL stays uncertainty U7).
 4. [ ] Auth readiness check: read only, in the dashboard for `brfdqkondnnzsguailcc`. Rows already confirmed by O1 need only a glance.
 
@@ -332,10 +345,10 @@ To do, in this order:
   | Authentication, Attack Protection, CAPTCHA | Either on with Turnstile, and the `splitpost-app` Vercel Production variable `VITE_AUTH_TURNSTILE_SITE_KEY` set (`src/auth/captcha.tsx`); or off, and that variable unset | **Not confirmed. Check both together.** |
   | Resend, Domains, `mail.splitpost.ca` | Click tracking and open tracking **off** | Confirmed for staging, on the same domain; glance once |
 
-5. [ ] Publish the approved interim texts by reviewed PR, with `POLICIES_PUBLISHED = true` (M2).
+5. [ ] Merge the reviewed `POLICIES_PUBLISHED = true` PR (M2), once no FOUNDER TO CONFIRM field is left.
 6. [ ] Record the written authorization, together with the M5 and O2 deferrals (M4; answers 1 and 2).
 7. [ ] Step 0: run the state query and record the newest backup time (M10).
-8. [ ] Step 1: merge and deploy, then check the build tag.
+8. [ ] Step 1: deploy `main` and check the build tag; step 1b: require the `1.0-interim` versions.
 9. [ ] Step 3: turn on Auth sign-ups.
 10. [ ] Step 4: open for the test accounts.
 11. [ ] Step 5: check the storage limits, open photos to all members, turn Progression on and Advertising off.
@@ -346,7 +359,7 @@ To do, in this order:
 
 ### 2. Mandatory before the formal pilot
 
-- [ ] **Set the formal pilot baseline timestamp** at the start of the pilot. The founder sets it, and the mechanism is in the M9 PR (pending). Activity before it doesn't count in the pilot's success metrics.
+- [ ] **Set the formal pilot baseline timestamp** at the start of the pilot with `ops.set_pilot_start` (applied, 20261228000000). Activity before it doesn't count in the pilot's success metrics.
 - [ ] The waitlist login rehearsal (M5; answer 1).
 - [ ] The staging recovery exercise (O2) and a hosted restore drill (answer 2).
 - [ ] Uptime checks (O1 B4).
@@ -359,6 +372,7 @@ To do, in this order:
 ### 3. Non-blocking improvements
 
 - [ ] Public previews. Turn them on any time after counsel answers question 27 (M7, step 10). Registration doesn't depend on them.
+- [ ] Staging: apply 20261228000000 and 20261229000000 (`deploy-db-staging.yml`, mode **apply**). Run 46224117403 on Nov 29 was mode plan: "Would push these migrations: 20261228000000, 20261229000000". Keeps staging in step; it doesn't block Production.
 - [ ] Acceptance decisions 2, 3 and 5 (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8).
 
 ## Answers to the founder's questions
@@ -448,7 +462,7 @@ The options:
 | Uptime checks (O1 B4) | 3 | Deferred by the founder to external pilot readiness. The health workflows and `check` stay available. |
 | T7 tester session, check 8 unlock (R5), real-device speed (T5), advertising acceptance (R10) | 3 | The smoke test covers two non-founder accounts. Nothing locked unlocks without the founder's approval for each member. |
 | Raising the 25 cap; BL-009 | 3 | Separate approvals. |
-| Formal pilot baseline timestamp | 3 | The founder sets it at the start of the pilot (mechanism in the M9 PR, pending). Activity before it isn't counted in the pilot's success metrics. Early-access members carry into the pilot with nothing reset. |
+| Formal pilot baseline timestamp | 3 | The founder sets it at the start of the pilot with `ops.set_pilot_start` (20261228000000, applied). Activity before it isn't counted in the pilot's success metrics. Early-access members carry into the pilot with nothing reset. |
 | A copy of members' photos and videos | 3 | `docs/RECOVERY.md`: accepted for the controlled pilot, with the composer's disclosure. Required before the wider commercial launch. |
 | Acceptance decisions 2, 3 and 5 | 4 | Improvements (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8). |
 
