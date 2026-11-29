@@ -99,7 +99,7 @@ Rows 1, 2 and 6 need a **new** member, so they're checked with test address A in
    * the creator side unchanged: 0/5, **In progress**.
 
 **C. Approve the supporter only (you)**
-6. Open **Insights**. Under **Operations**, go to **Progression**, then **Qualification review**.
+6. Open **Control Center** (`/app/control`), choose **Operations**, then in **Progression** find **Qualification review**.
 7. Type a **Decision reason**, for example `Check 8: fixture met all supporter goals; integrity reviewed`.
 8. Find the row **@review_fixture_supporter · supporter · Under review** and choose **Approve** on that row only. If a creator row exists for the same member, don't touch it. Every decision is per audience (supporter or creator), so this never changes the creator side.
 
