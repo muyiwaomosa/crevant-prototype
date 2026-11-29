@@ -269,7 +269,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('setting up a profile changed nothing about A\'s pilot membership', sql(`select cohort || '|' || status from ops.member_access where user_id = '${idA}'`) === 'tester|active')
   await pageA.reload()
   await pageA.getByRole('heading', { name: 'Home' }).waitFor()
-  check('after a reload, first-time setup is not shown again', (await pageA.getByRole('progressbar').count()) === 0)
+  check('after a reload, first-time setup is not shown again', (await pageA.getByRole('progressbar', { name: 'Profile setup' }).count()) === 0)
   // Home opens on content; posting is one tap away in Create (approved design, V1).
   check('Home has no composer', (await pageA.getByLabel('Write a post').count()) === 0)
   await pageA.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).first().click()
@@ -305,13 +305,31 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check("Discover shows A's bio and what A posts about, and never a stakeholder label", (await card.getByText('Maths teacher making fractions fun.').count()) === 1
       && /Learning/.test(await card.getByTestId('person-reason').innerText())
       && (await card.getByText(/Creator ·/).count()) === 0)
-    // Interest-based discovery: by topic, without searching.
+    // SP-GAM-002 section 10: People is people only (no topic chips); a search shows the open tab's results.
+    check('the People search shows people only: no topics and no posts',
+      (await pageB.getByRole('region', { name: 'Topics' }).count()) === 0 && (await pageB.getByRole('region', { name: 'Posts' }).count()) === 0)
+    // A new member is found by a word of their public bio (20261231000000), never by an interest.
+    await pageB.getByLabel('Search people, posts and topics').fill('fractions')
+    await pageB.getByRole('button', { name: 'Search', exact: true }).click()
+    await pageB.getByRole('region', { name: 'People' }).getByRole('link', { name: `@${userA}`, exact: true }).waitFor()
+    check('People search finds A, who has no topic posts yet, by a word of their bio', true)
+    await pageB.getByLabel('Search people, posts and topics').fill('Books')
+    await pageB.getByRole('button', { name: 'Search', exact: true }).click()
+    await pageB.getByTestId('search-creators').getByText('“Books”').waitFor()
+    await pageB.getByTestId('discover-loading').waitFor({ state: 'detached' })
+    check('People search never finds A by an interest (interests are private personalization)', (await pageB.getByRole('link', { name: `@${userA}`, exact: true }).count()) === 0)
     await pageB.getByRole('button', { name: 'Clear search' }).click()
     await pageB.getByRole('tab', { name: 'People' }).click()
-    const interest = { selectOption: ({ label }) => pageB.getByRole('group', { name: 'Browse by interest' }).getByRole('button', { name: label, exact: true }).click() }
-    await interest.selectOption({ label: 'Learning' })
+    await pageB.getByTestId('people').waitFor()
+    check('the People tab has no topics', (await pageB.getByTestId('people').getByRole('group').count()) === 0
+      && (await pageB.getByTestId('people').getByRole('button', { name: 'Learning', exact: true }).count()) === 0)
+    // Interest-based discovery, without searching: from a topic on Topics, "People into" it.
+    await pageB.getByRole('tab', { name: 'Topics' }).click()
+    await pageB.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Learning', exact: true }).click()
+    await pageB.getByRole('link', { name: 'People into Learning' }).click()
     await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).waitFor()
-    check('browsing Discover by "Learning" finds A', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 1)
+    check('browsing Discover by "Learning" finds A', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 1
+      && (await pageB.getByTestId('people-narrowed').getByText('People into Learning').count()) === 1)
     {
       // UX-004-03: the row's picture, name and username each link to A's profile, and nothing interactive is nested.
       const row = pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first()
@@ -326,14 +344,14 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
       check('a People row links the picture, name and username to the profile', JSON.stringify(links) === JSON.stringify(["Aye Teacher's profile", 'Aye Teacher', `@${userA}`]), links.join(' | '))
       check('a People row nests no link or button inside another', (await row.locator('a a, a button, button a, button button').count()) === 0)
     }
-    await interest.selectOption({ label: 'Travel' })
+    await pageB.goto(`${APP}/app/discover?face=creators&interest=travel`)
     await pageB.getByText(/Nobody has chosen Travel yet|Try another interest/).first().waitFor()
     check('browsing by an interest A did not choose does not list A', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 0)
-    await interest.selectOption({ label: 'Learning' })
+    await pageB.goto(`${APP}/app/discover?face=creators&interest=learning`)
     await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).waitFor()
     const v = await axe(pageB)
     check('Discover, with interests and person cards, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
-    await noSidewaysScroll(pageB, 'Discover with interest filters')
+    await noSidewaysScroll(pageB, 'Discover, people into an interest')
   }
   await pageB.getByRole('button', { name: 'Follow Aye Teacher' }).click()
   // The compact row: after following, its one button offers the separate Clique choice.

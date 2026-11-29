@@ -573,3 +573,224 @@ describe('progression (20261217000000)', () => {
     })
   })
 })
+
+describe('Connection progression (SP-GAM-002)', () => {
+  const missing = (fn: string, params = '') => ({
+    code: 'PGRST202',
+    message: params ? `Could not find the function public.${fn}(${params}) in the schema cache` : `Could not find the function public.${fn} without parameters in the schema cache`,
+    details: '',
+    hint: '',
+  })
+
+  it('reads the Connection Score, levels and next milestone from app_connection_progress', async () => {
+    const { api, calls } = fakeClient([
+      {
+        data: {
+          score: 1234,
+          today: 12,
+          level: 3,
+          level_name: 'Contributor',
+          next_level: 4,
+          next_name: 'Influencer',
+          next_threshold: 2500,
+          remaining: 1266,
+          progress_pct: 36,
+          qualification_target: 2500,
+          clique_multiplier: 5,
+          levels: [
+            { level: 2, name: 'Connector', threshold: 100 },
+            { level: 1, name: 'Member', threshold: 0 },
+          ],
+        },
+      },
+    ])
+    expect(await api.connectionProgress()).toMatchObject({
+      score: 1234,
+      today: 12,
+      level: 3,
+      levelName: 'Contributor',
+      nextLevel: 4,
+      nextName: 'Influencer',
+      nextThreshold: 2500,
+      remaining: 1266,
+      progressPct: 36,
+      qualificationTarget: 2500,
+      cliqueMultiplier: 5,
+      levels: [
+        { level: 1, name: 'Member', threshold: 0 },
+        { level: 2, name: 'Connector', threshold: 100 },
+      ],
+    })
+    expect(calls).toEqual([{ fn: 'app_connection_progress', args: undefined }])
+  })
+
+  it('keeps the top level as nulls, and clamps progress', async () => {
+    const { api } = fakeClient([
+      { data: { score: 30000, today: 0, level: 6, level_name: 'Champion', next_level: null, next_name: null, next_threshold: null, remaining: null, progress_pct: 140, levels: [] } },
+    ])
+    expect(await api.connectionProgress()).toMatchObject({ level: 6, nextLevel: null, nextName: null, nextThreshold: null, remaining: null, progressPct: 100 })
+  })
+
+  it('reads the points schedule and the latest award', async () => {
+    const { api, calls } = fakeClient([
+      {
+        data: [
+          { action: 'like', label: 'Like', general: 1, clique: 5, daily_limit: 50 },
+          { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, daily_limit: null },
+        ],
+      },
+      { data: { status: 'recognized', points: 15, clique: true } },
+      { data: { status: 'pending_review', points: 2, clique: false } },
+      { data: { status: 'something_else', points: 9 } },
+      { data: null },
+    ])
+    expect(await api.pointsSchedule()).toEqual([
+      { action: 'like', label: 'Like', general: 1, clique: 5, dailyLimit: 50 },
+      { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: null },
+    ])
+    expect(await api.latestAward('post-1', 'meaningful_comment')).toEqual({ status: 'recognized', points: 15, clique: true })
+    expect(await api.latestAward('post-1', 'save')).toEqual({ status: 'pending_review', points: 2, clique: false })
+    expect(await api.latestAward('post-1', 'save')).toEqual({ status: 'none', points: 9, clique: false })
+    expect(await api.latestAward('post-1', 'like')).toEqual({ status: 'none', points: 0, clique: false })
+    expect(calls[1]).toEqual({ fn: 'app_latest_award', args: { p_post: 'post-1', p_action: 'meaningful_comment' } })
+  })
+
+  it("reads another member's score and level, and null when profile scores are off", async () => {
+    const { api, calls } = fakeClient([{ data: { score: 640, level: 3, level_name: 'Contributor', next_threshold: 2500, progress_pct: 7 } }, { data: null }])
+    expect(await api.memberConnection('m1')).toEqual({ score: 640, level: 3, levelName: 'Contributor', nextThreshold: 2500, progressPct: 7 })
+    expect(await api.memberConnection('m2')).toBeNull()
+    expect(calls.map((c) => c.args)).toEqual([{ p_member: 'm1' }, { p_member: 'm2' }])
+  })
+
+  it('reads the referral journey as counts only', async () => {
+    const { api } = fakeClient([
+      { data: { registered: 5, email_verified: 4, pending_qualification: 2, qualified_pending_review: 1, points_awarded: 1, rejected: 0 } },
+    ])
+    expect(await api.myReferralJourney()).toEqual({ registered: 5, emailVerified: 4, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 0 })
+  })
+
+  it('returns null for each function that is not deployed yet, and still reports other errors', async () => {
+    const { api } = fakeClient([
+      { error: missing('app_connection_progress') },
+      { error: missing('app_points_schedule') },
+      { error: missing('app_latest_award', 'p_action, p_post') },
+      { error: missing('app_member_connection', 'p_member') },
+      { error: missing('app_my_referral_journey') },
+      { error: { code: '42501', message: 'permission denied', details: '', hint: '' } },
+      // Another function missing is not this one.
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.connectionProgress()).toBeNull()
+    expect(await api.pointsSchedule()).toBeNull()
+    expect(await api.latestAward('p', 'like')).toBeNull()
+    expect(await api.memberConnection('m')).toBeNull()
+    expect(await api.myReferralJourney()).toBeNull()
+    await expect(api.connectionProgress()).rejects.toBeInstanceOf(AppApiError)
+    await expect(api.pointsSchedule()).rejects.toBeInstanceOf(AppApiError)
+  })
+})
+
+describe('the Connection Economy (SP-GAM-003)', () => {
+  const missing = (fn: string, params: string) => ({ code: 'PGRST202', message: `Could not find the function public.${fn}(${params}) in the schema cache`, details: '', hint: '' })
+  const TOKEN = '6f1c2b8a-4d3e-4f5a-9b7c-1d2e3f4a5b6c'
+
+  it('reads the one-currency fields of app_connection_progress, and defaults them on an older answer', async () => {
+    const { api } = fakeClient([
+      {
+        data: {
+          score: 2600,
+          today: 30,
+          this_month: 410,
+          daily_limit: 200,
+          level: 4,
+          level_name: 'Influencer',
+          qualification_target: 2500,
+          meets_qualification_target: true,
+          unified_economy: true,
+          unsettled: 410,
+          settled: 2190,
+          on_hold: 12,
+          qualified: false,
+          qualification_state: 'eligible_awaiting_review',
+          eligibility_paused: false,
+          settled_locked_cents: 1240,
+          settled_unlocked_cents: 0,
+          on_hold_cents: 30,
+          levels: [],
+        },
+      },
+      { data: { score: 5, level: 1, level_name: 'Member', qualification_state: 'something_new' } },
+    ])
+    expect(await api.connectionProgress()).toMatchObject({
+      thisMonth: 410,
+      dailyLimit: 200,
+      meetsQualificationTarget: true,
+      unifiedEconomy: true,
+      unsettled: 410,
+      settled: 2190,
+      onHold: 12,
+      qualified: false,
+      qualificationState: 'eligible_awaiting_review',
+      eligibilityPaused: false,
+      settledLockedCents: 1240,
+      settledUnlockedCents: 0,
+      onHoldCents: 30,
+    })
+    expect(await api.connectionProgress()).toMatchObject({ thisMonth: 0, dailyLimit: 0, unifiedEconomy: false, qualified: false, qualificationState: null, onHold: 0 })
+  })
+
+  it('reads held and limit_reached awards, including video completions', async () => {
+    const { api, calls } = fakeClient([{ data: { status: 'held', points: 3, clique: false } }, { data: { status: 'limit_reached', points: 0, clique: false } }])
+    expect(await api.latestAward('p', 'video_completion')).toEqual({ status: 'held', points: 3, clique: false })
+    expect(await api.latestAward('p', 'save')).toEqual({ status: 'limit_reached', points: 0, clique: false })
+    expect(calls[0].args).toEqual({ p_post: 'p', p_action: 'video_completion' })
+  })
+
+  it('starts and reports a video session', async () => {
+    const { api, calls } = fakeClient([
+      { data: { session: 'sess-1', eligible: true, duration_ms: 20000, required_ms: 18000, min_seconds: 10 } },
+      { data: { session: null, eligible: false, reason: 'too_short' } },
+      { data: { status: 'recognized', coverage_pct: 92.5, points: 15, clique: true } },
+      { data: { status: 'recorded', coverage_pct: 40 } },
+    ])
+    expect(await api.videoSessionStart('p1')).toEqual({ eligible: true, session: 'sess-1', durationMs: 20000, requiredMs: 18000, minSeconds: 10 })
+    expect(await api.videoSessionStart('p2')).toEqual({ eligible: false, reason: 'too_short' })
+    expect(await api.videoSessionReport('sess-1', [[0, 4000]], true)).toEqual({ status: 'recognized', coveragePct: 92.5, points: 15, clique: true })
+    expect(await api.videoSessionReport('sess-1', [], false)).toEqual({ status: 'recorded', coveragePct: 40, points: 0, clique: false })
+    expect(calls.map((c) => c.args)).toEqual([
+      { p_post: 'p1' },
+      { p_post: 'p2' },
+      { p_session: 'sess-1', p_intervals: [[0, 4000]], p_final: true },
+      { p_session: 'sess-1', p_intervals: [], p_final: false },
+    ])
+  })
+
+  it('gets a share token and reports an opened shared link', async () => {
+    const { api, calls } = fakeClient([{ data: TOKEN }, { data: 'not a token' }, { data: { post: 'post-1' } }, { data: { post: null } }])
+    expect(await api.shareLink('post-1', 'copy_link')).toBe(TOKEN)
+    expect(await api.shareLink('post-1', 'share_sheet')).toBeNull()
+    expect(await api.openShared(TOKEN)).toEqual({ post: 'post-1' })
+    expect(await api.openShared(TOKEN)).toEqual({ post: null })
+    expect(calls.map((c) => [c.fn, c.args])).toEqual([
+      ['app_share_link', { p_post: 'post-1', p_channel: 'copy_link' }],
+      ['app_share_link', { p_post: 'post-1', p_channel: 'share_sheet' }],
+      ['app_open_shared', { p_token: TOKEN }],
+      ['app_open_shared', { p_token: TOKEN }],
+    ])
+  })
+
+  it('returns null for each function that is not deployed yet', async () => {
+    const { api } = fakeClient([
+      { error: missing('app_video_session_start', 'p_post') },
+      { error: missing('app_video_session_report', 'p_final, p_intervals, p_session') },
+      { error: missing('app_share_link', 'p_channel, p_post') },
+      { error: missing('app_open_shared', 'p_token') },
+      { error: { code: 'P0001', message: 'rate_limited', details: '', hint: '' } },
+    ])
+    expect(await api.videoSessionStart('p')).toBeNull()
+    expect(await api.videoSessionReport('s', [], true)).toBeNull()
+    expect(await api.shareLink('p', 'copy_link')).toBeNull()
+    expect(await api.openShared(TOKEN)).toBeNull()
+    await expect(api.videoSessionStart('p')).rejects.toBeInstanceOf(AppApiError)
+  })
+})

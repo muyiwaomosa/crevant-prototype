@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthProvider'
 import { getSupabase } from '../auth/client'
 import { relativeTime } from '../lib/time'
 import { LinkedText } from '../lib/linkify'
@@ -33,6 +34,11 @@ export function PublicPostPage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const ref = REF.test(params.get('r') ?? '') ? (params.get('r') as string) : null
+  // A member's verified share (SP-GAM-003): a signed-in member opens the post
+  // in the members area, which tells the server the shared link was opened.
+  const shareToken = UUID.test(params.get('s') ?? '') ? (params.get('s') as string) : null
+  const memberPath = shareToken && UUID.test(id) ? `/app/post/${id}?s=${shareToken}` : null
+  const { status } = useAuth()
   const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ok'; post: Preview } | { kind: 'gone' } | { kind: 'busy' }>({ kind: 'loading' })
 
   // A referral link is kept on this device (first link wins, as on /register),
@@ -78,6 +84,7 @@ export function PublicPostPage() {
     }
   }, [id, ref])
 
+  if (memberPath && status === 'signed-in') return <Navigate to={memberPath} replace />
   return (
     <div className="min-h-screen bg-paper px-4 py-10">
       <div className="mx-auto max-w-xl">
@@ -90,7 +97,7 @@ export function PublicPostPage() {
           <div className="rounded-3xl bg-white p-6 shadow-sm">
             <h1 className="font-display text-xl font-extrabold text-ink-900">This post isn't available</h1>
             <p className="mt-2 text-ink-700">It may have been removed, or its creator keeps their posts for members only.</p>
-            <JoinActions ref_={ref} />
+            <JoinActions ref_={ref} next={memberPath ?? undefined} />
           </div>
         )}
         {state.kind === 'ok' && (
@@ -110,7 +117,7 @@ export function PublicPostPage() {
             <div className="mt-6 border-t border-ink-100 pt-5">
               <h2 className="font-display text-[17px] font-bold text-ink-900">Follow {state.post.displayName} on Splitpost</h2>
               <p className="mt-1 text-[14px] text-ink-700">Splitpost is a creator-first community, in a closed pilot for adults.</p>
-              <JoinActions ref_={ref} username={state.post.username} />
+              <JoinActions ref_={ref} username={state.post.username} next={memberPath ?? undefined} />
             </div>
           </article>
         )}
@@ -125,14 +132,26 @@ export function PublicPostPage() {
  * their invitation is kept on this device, and they can sign in, read about
  * Splitpost or open the waitlist page (which says whether it is open).
  */
-export function JoinActions({ ref_, username, registrationOpen = registrationOpenHere() }: { ref_: string | null; username?: string; registrationOpen?: boolean }) {
-  const next = username ? `/app/u/${username}` : '/app'
+export function JoinActions({
+  ref_,
+  username,
+  next: given,
+  registrationOpen = registrationOpenHere(),
+}: {
+  ref_: string | null
+  username?: string
+  /** Where signing in leads instead of the profile (a shared post). */
+  next?: string
+  registrationOpen?: boolean
+}) {
+  const next = given ?? (username ? `/app/u/${username}` : '/app')
+  const follow = username && !given
   const signIn = (
     <Link
       to={`/sign-in?next=${encodeURIComponent(next)}`}
       className="inline-flex h-11 items-center rounded-full border border-ink-200 bg-white px-5 text-sm font-semibold text-ink-800 hover:bg-ink-50"
     >
-      I'm a member: sign in{username ? ' and follow' : ''}
+      I'm a member: sign in{follow ? ' and follow' : ''}
     </Link>
   )
   if (!registrationOpen) {

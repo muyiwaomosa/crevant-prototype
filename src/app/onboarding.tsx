@@ -93,7 +93,7 @@ export function InviterCard() {
 }
 
 /** How My Split works, in three short points. */
-export function MySplitIntro({ heading = 'How My Split works' }: { heading?: string | null }) {
+export function MySplitIntro({ heading = 'How My Split works', unified = false }: { heading?: string | null; unified?: boolean }) {
   return (
     <div className="space-y-3" data-testid="my-split-intro">
       {heading && (
@@ -111,8 +111,10 @@ export function MySplitIntro({ heading = 'How My Split works' }: { heading?: str
         <li className="flex gap-3">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-[13px] font-bold text-brand-800">2</span>
           <span>
-            <strong>Splitpost recognizes it with Connection Points.</strong> Points are recognized first. Some, like a referral, become redeemable after a quick
-            review.
+            <strong>Splitpost recognizes it with Connection Points.</strong>{' '}
+            {unified
+              ? 'They add up to your lifetime Connection Score, and each month they share in the simulated fan rewards pool.'
+              : 'Points are recognized first. Some, like a referral, become redeemable after a quick review.'}
           </span>
         </li>
         <li className="flex gap-3">

@@ -1,0 +1,505 @@
+import { Fragment, createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { Link } from 'react-router-dom'
+import { Check, ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
+import { Card } from '../components/ui'
+import type { ConnectionProgress, LatestAward, MemberConnection, PointsScheduleItem, Post, ReferralJourney } from './api'
+import { useAppApi } from './AppApiContext'
+
+/**
+ * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
+ *
+ * One Connection Score, six levels and one points schedule, all read from the
+ * server (app_connection_progress, app_points_schedule). Nothing is computed
+ * on the device: the score, today's points, the level, the next milestone and
+ * the progress are the server's. Points are recognition only: no value per
+ * point and no percentage of anything is ever shown. Every surface here shows
+ * nothing at all where its function is not deployed yet, so the app looks and
+ * works exactly as before.
+ */
+
+type Ctx = {
+  /** Undefined while loading, null where unavailable. */
+  progress: ConnectionProgress | null | undefined
+  schedule: PointsScheduleItem[] | null | undefined
+  refresh: () => Promise<void>
+}
+const ConnectionCtx = createContext<Ctx | null>(null)
+
+export function ConnectionProvider({ children }: { children: ReactNode }) {
+  const api = useAppApi()
+  const [progress, setProgress] = useState<ConnectionProgress | null | undefined>(undefined)
+  const [schedule, setSchedule] = useState<PointsScheduleItem[] | null | undefined>(undefined)
+  const last = useRef(0)
+  const refresh = useCallback(async () => {
+    last.current = Date.now()
+    try {
+      setProgress(await api.connectionProgress())
+    } catch {
+      setProgress(null)
+    }
+  }, [api])
+  useEffect(() => {
+    void refresh()
+    let live = true
+    api.pointsSchedule().then(
+      (s) => live && setSchedule(s && s.length > 0 ? s : null),
+      () => live && setSchedule(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, refresh])
+  // Points also move on other pages and devices: read again when the member comes back, at most every 20 seconds.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last.current > 20_000) void refresh()
+    }
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [refresh])
+  return <ConnectionCtx.Provider value={{ progress, schedule, refresh }}>{children}</ConnectionCtx.Provider>
+}
+
+/** The shared Connection Score, or null outside the members area (the surfaces then show nothing). */
+export function useConnection(): Ctx | null {
+  return useContext(ConnectionCtx)
+}
+
+/** One read on mount (and when its inputs change); undefined while loading. Errors read as null. */
+function useRead<T>(read: () => Promise<T | null>, deps: unknown[]): T | null | undefined {
+  const [value, setValue] = useState<T | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    read().then(
+      (v) => live && setValue(v),
+      () => live && setValue(null),
+    )
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return value
+}
+
+export const fmt = (n: number) => n.toLocaleString('en-US')
+
+export const LIMIT_REACHED = "You've reached today's points limit for this. You can keep engaging; points start again tomorrow."
+
+/** The message after a server-confirmed award; null when there is nothing to say. */
+export function awardText(a: LatestAward | null): { title: string; detail: string } | null {
+  if (!a || a.status === 'none') return null
+  if (a.status === 'limit_reached') return { title: 'Daily points limit reached', detail: LIMIT_REACHED }
+  if (a.points <= 0) return null
+  if (a.status === 'held') return { title: `+${fmt(a.points)} Connection Points on hold for review`, detail: 'They count if the review clears them.' }
+  if (a.status === 'pending_review')
+    return { title: `+${fmt(a.points)} Connection Points pending review`, detail: 'They count once the review is done.' }
+  return { title: `+${fmt(a.points)} Connection Points`, detail: a.clique ? 'Thanks for supporting someone in your Clique!' : '' }
+}
+
+function ProgressBar({ pct, label, tone = 'brand', size = 'normal' }: { pct: number; label: string; tone?: 'brand' | 'light'; size?: 'normal' | 'thin' }) {
+  const v = Math.round(Math.max(0, Math.min(100, pct)))
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={v}
+      className={clsx(size === 'thin' ? 'h-1' : 'h-2', 'overflow-hidden rounded-full', tone === 'light' ? 'bg-white/25' : 'bg-ink-100')}
+      data-testid="connection-bar"
+    >
+      <div className={clsx('h-full rounded-full', tone === 'light' ? 'bg-[#a8d9cf]' : size === 'thin' ? 'bg-[#0f7a64]' : 'bg-brand-600')} style={{ width: `${v}%` }} />
+    </div>
+  )
+}
+
+/** The score that counts toward qualification: points on integrity hold don't, until the review clears them. */
+export const qualifyingScore = (p: ConnectionProgress) => Math.max(0, p.score - p.onHold)
+
+/** Under the one-currency economy, before qualifying: how far to the qualification target. Otherwise null. */
+export function toQualification(p: ConnectionProgress): number | null {
+  if (!p.unifiedEconomy || p.qualified || p.qualificationTarget <= 0 || p.meetsQualificationTarget) return null
+  const left = p.qualificationTarget - qualifyingScore(p)
+  return left > 0 ? left : null
+}
+
+/** Points on hold, said plainly before qualifying (they don't count toward the target yet). */
+export function OnHoldNote({ p, className }: { p: ConnectionProgress; className?: string }) {
+  if (!p.unifiedEconomy || p.qualified || p.onHold <= 0) return null
+  return (
+    <p className={clsx('text-[13px] text-ink-700', className)} data-testid="connection-on-hold">
+      {fmt(p.onHold)} {p.onHold === 1 ? 'point is' : 'points are'} on hold for review. They don't count toward the {fmt(p.qualificationTarget)} until the review clears
+      them.
+    </p>
+  )
+}
+
+function nextLine(p: ConnectionProgress) {
+  if (p.nextLevel === null || p.nextName === null) return `You've reached ${p.levelName}, the top level. Your score keeps growing as you connect.`
+  return `${fmt(p.remaining ?? Math.max(0, (p.nextThreshold ?? 0) - p.score))} points to Level ${p.nextLevel}, ${p.nextName}`
+}
+
+const COLLAPSED_KEY = 'splitpost.connectionCard.collapsed'
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Home: the compact progression card. It stays on Home for good (never
+ * dismissed after onboarding); collapsing only shortens it, remembered on this
+ * device. It sits above the feed and never changes the feed's order.
+ */
+export function ConnectionCard() {
+  const ctx = useConnection()
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const bodyId = useId()
+  const p = ctx?.progress
+  if (!p) return null
+  const top = p.nextLevel === null
+  const toQualify = toQualification(p)
+  const limitReached = p.dailyLimit > 0 && p.today >= p.dailyLimit
+  function toggle() {
+    const next = !collapsed
+    setCollapsed(next)
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0')
+    } catch {
+      // Remembered for this visit only.
+    }
+  }
+  return (
+    <section aria-labelledby={`${bodyId}-title`} className="mb-3" data-testid="connection-card" data-collapsed={collapsed ? 'true' : 'false'}>
+      <Card className="p-0">
+        <h2 id={`${bodyId}-title`} className="m-0">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={!collapsed}
+            aria-controls={bodyId}
+            className="flex min-h-12 w-full items-center gap-3 rounded-[inherit] px-4 py-2.5 text-left hover:bg-ink-50"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700" aria-hidden="true">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] font-semibold text-ink-600">Connection Score</span>
+              <span className="block truncate font-display text-[16px] font-extrabold text-ink-900">
+                <span className="tabular-nums" data-testid="connection-score">{fmt(p.score)}</span>
+                <span className="font-sans text-[13px] font-semibold text-ink-600"> · Level {p.level}, {p.levelName}</span>
+              </span>
+            </span>
+            <ChevronDown className={clsx('h-4 w-4 shrink-0 text-ink-500 transition motion-reduce:transition-none', !collapsed && 'rotate-180')} aria-hidden="true" />
+          </button>
+        </h2>
+        {!collapsed && (
+          <div id={bodyId} className="space-y-2 px-4 pb-4" data-testid="connection-card-body">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px] text-ink-700">
+              <p data-testid="connection-today">
+                <strong className="tabular-nums text-ink-900">+{fmt(p.today)}</strong>
+                {p.dailyLimit > 0 ? ` of ${fmt(p.dailyLimit)} today` : ' earned today'}
+              </p>
+              {p.dailyLimit > 0 && (
+                <p data-testid="connection-month">
+                  <strong className="tabular-nums text-ink-900">+{fmt(p.thisMonth)}</strong> this month
+                </p>
+              )}
+            </div>
+            {p.dailyLimit > 0 && <ProgressBar pct={(p.today / p.dailyLimit) * 100} label="Today's Connection Points" size="thin" />}
+            {limitReached && (
+              <p className="rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="connection-limit">
+                You've reached today's points limit. You can keep engaging; points start again tomorrow.
+              </p>
+            )}
+            {toQualify !== null ? (
+              <>
+                <ProgressBar pct={(qualifyingScore(p) / p.qualificationTarget) * 100} label="Progress to qualification" />
+                <p className="text-[13px] text-ink-700" data-testid="connection-next">
+                  {fmt(toQualify)} points to {fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards
+                </p>
+                <OnHoldNote p={p} />
+              </>
+            ) : (
+              <>
+                <ProgressBar pct={top ? 100 : p.progressPct} label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
+                <p className="text-[13px] text-ink-700" data-testid="connection-next">
+                  {nextLine(p)}
+                </p>
+              </>
+            )}
+            {p.cliqueMultiplier > 1 && (
+              <p className="text-[13px] font-semibold text-brand-800" data-testid="connection-clique-tip">
+                Earn {p.cliqueMultiplier}× Connection Points when you engage with your Clique.
+              </p>
+            )}
+            <Link to="/app/split#connection" className="inline-flex min-h-6 items-center gap-1 text-[13px] font-semibold text-brand-700 underline underline-offset-2">
+              See it in My Split <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+      </Card>
+    </section>
+  )
+}
+
+const ENGAGE_LABEL: Record<string, string> = {
+  like: 'Like',
+  save: 'Save',
+  meaningful_comment: 'Comment',
+  repost: 'Repost',
+  external_share: 'Share',
+  video_completion: 'Watch',
+}
+
+/** The schedule's actions that earn something (an action worth 0 is never shown as a way to earn). */
+export function earning(schedule: PointsScheduleItem[]): PointsScheduleItem[] {
+  return schedule.filter((s) => s.general > 0 || (s.clique ?? 0) > 0)
+}
+
+/**
+ * On someone else's post: what each engagement can earn, from the server's
+ * schedule, Clique figures for a creator in the member's Clique. One quiet
+ * line; the points themselves come only from the server after the action.
+ */
+export function PotentialPoints({ post }: { post: Post }) {
+  const schedule = useConnection()?.schedule
+  if (!schedule || post.isMine) return null
+  const clique = post.authorInMyClique
+  const video = post.media?.kind === 'video'
+  const items = earning(schedule)
+    .filter((s) => ENGAGE_LABEL[s.action] && (s.action !== 'video_completion' || video))
+    .map((s) => {
+      const n = clique && s.clique !== null ? s.clique : s.general
+      return { key: s.action, text: `${ENGAGE_LABEL[s.action]} +${fmt(n)}${clique && s.clique !== null ? ' Clique' : ''}` }
+    })
+  if (items.length === 0) return null
+  return (
+    <p className="mt-1 text-[12px] leading-snug text-ink-600" data-testid="potential-points">
+      <span className="sr-only">Connection Points you can earn on this post: </span>
+      {/* Each figure stays on one line; the line wraps between them. */}
+      {items.map((i, n) => (
+        <Fragment key={i.key}>
+          {n > 0 && <span aria-hidden="true"> · </span>}
+          <span className="whitespace-nowrap">{i.text}</span>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+/** My Split (2): score, level and next milestone. */
+export function ConnectionScoreSection() {
+  const ctx = useConnection()
+  const p = ctx?.progress
+  if (!p) return null
+  return (
+    <section id="connection" aria-labelledby="connection-title" className="scroll-mt-20" data-testid="split-connection-score">
+      <h2 id="connection-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
+        Connection Score
+      </h2>
+      <Card className="space-y-3 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <p className="font-display text-[34px] font-extrabold leading-none tabular-nums text-ink-900" data-testid="split-connection-total">
+            {fmt(p.score)}
+          </p>
+          <p className="text-[14px] font-semibold text-ink-800" data-testid="split-connection-level">
+            Level {p.level}, {p.levelName}
+          </p>
+        </div>
+        <p className="text-[13px] text-ink-700">+{fmt(p.today)} earned today</p>
+        <ProgressBar pct={p.nextLevel === null ? 100 : p.progressPct} label={p.nextLevel === null ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
+        <p className="text-[13.5px] text-ink-700" data-testid="split-connection-next">
+          {p.nextLevel === null ? nextLine(p) : `Next milestone: ${nextLine(p)}.`}
+        </p>
+        <p className="text-[12.5px] text-ink-600">Connection Points recognize how you help creators grow. They are not money and have no cash value.</p>
+      </Card>
+    </section>
+  )
+}
+
+/** My Split (3): the six levels, with where the member stands. */
+export function ConnectionJourneySection() {
+  const p = useConnection()?.progress
+  if (!p || p.levels.length === 0) return null
+  return (
+    <section id="journey" aria-labelledby="journey-title" className="scroll-mt-20" data-testid="split-connection-journey">
+      <h2 id="journey-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
+        Connection Journey
+      </h2>
+      <Card className="p-0">
+        <ol className="divide-y divide-ink-100">
+          {p.levels.map((l) => {
+            const reached = p.score >= l.threshold && l.level <= p.level
+            const current = l.level === p.level
+            return (
+              <li
+                key={l.level}
+                className={clsx('flex items-center gap-3 px-5 py-3 text-[14px]', current && 'bg-brand-50')}
+                data-testid="journey-level"
+                data-state={current ? 'current' : reached ? 'reached' : 'ahead'}
+                aria-current={current ? 'step' : undefined}
+              >
+                <span
+                  className={clsx(
+                    'grid h-7 w-7 shrink-0 place-items-center rounded-full text-[12px] font-bold',
+                    reached ? 'bg-[#0f7a64] text-white' : 'bg-ink-100 text-ink-700',
+                  )}
+                  aria-hidden="true"
+                >
+                  {reached ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : l.level}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink-900">
+                    Level {l.level}, {l.name}
+                    {current && <span className="ml-1.5 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">You are here</span>}
+                  </span>
+                  <span className="block text-[12.5px] text-ink-600">{l.threshold === 0 ? 'Where everyone starts' : `From ${fmt(l.threshold)} points`}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+      </Card>
+    </section>
+  )
+}
+
+/** How an action is verified, where it isn't obvious. */
+export const EARN_NOTE: Record<string, string> = {
+  external_share: 'Sharing a link earns nothing by itself. The points come when someone you shared with opens it on Splitpost and engages with the post.',
+  video_completion: 'Once per video, when at least nine tenths of it has played on Splitpost while the page was open. Videos under 10 seconds and your own videos don’t count.',
+  qualified_referral: 'Reviewed by Splitpost before the points are awarded.',
+}
+
+/** My Split (4): the server's points schedule. Points only: no value per point. */
+export function WaysToEarnSection() {
+  const ctx = useConnection()
+  const schedule = ctx?.schedule
+  if (!schedule) return null
+  const m = ctx?.progress?.cliqueMultiplier ?? 0
+  return (
+    <section id="earn" aria-labelledby="earn-title" className="scroll-mt-20" data-testid="split-ways-to-earn">
+      <h2 id="earn-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
+        Ways to Earn
+      </h2>
+      <Card className="p-0">
+        {m > 1 && (
+          <p className="border-b border-ink-100 px-5 py-3 text-[13px] font-semibold text-brand-800">
+            Earn {m}× Connection Points when you engage with your Clique.
+          </p>
+        )}
+        <ul className="divide-y divide-ink-100">
+          {earning(schedule).map((s) => (
+            <li key={s.action} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-5 py-3 text-[14px]" data-testid="earn-row">
+              <span className="min-w-0 font-semibold text-ink-900">{s.label}</span>
+              <span className="text-right text-[13px] text-ink-700">
+                <strong className="tabular-nums text-ink-900">+{fmt(s.general)}</strong>
+                {s.clique !== null && (
+                  <>
+                    {' · '}
+                    <strong className="tabular-nums text-ink-900">+{fmt(s.clique)}</strong> in your Clique
+                  </>
+                )}
+                {s.dailyLimit !== null && <span className="block text-[12px] text-ink-600">Rewarded up to {fmt(s.dailyLimit)} {s.dailyLimit === 1 ? 'time' : 'times'} a day</span>}
+              </span>
+              {EARN_NOTE[s.action] && (
+                <span className="basis-full text-[12.5px] text-ink-600" data-testid="earn-note">
+                  {EARN_NOTE[s.action]}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-ink-100 px-5 py-3 text-[12.5px] text-ink-600">
+          {(ctx?.progress?.dailyLimit ?? 0) > 0 && `At most ${fmt(ctx!.progress!.dailyLimit)} Connection Points a day in all. `}
+          Only what Splitpost's servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.
+        </p>
+      </Card>
+    </section>
+  )
+}
+
+/** My Split (6): the referral stages, counts only. Never names the people referred. */
+export function ReferralStages() {
+  const api = useAppApi()
+  const j = useRead<ReferralJourney>(() => api.myReferralJourney(), [api])
+  const referral = useReferralPoints()
+  if (!j) return null
+  const stages: Array<{ key: string; label: string; count: number; note?: string }> = [
+    { key: 'registered', label: 'Registered', count: j.registered },
+    { key: 'email_verified', label: 'Email verified', count: j.emailVerified },
+    { key: 'pending_qualification', label: 'Pending qualification', count: j.pendingQualification },
+    { key: 'qualified', label: 'Qualified', count: j.qualifiedPendingReview, note: 'Waiting for review' },
+    { key: 'points_awarded', label: 'Points awarded', count: j.pointsAwarded },
+    ...(j.rejected > 0 ? [{ key: 'rejected', label: 'Not approved', count: j.rejected }] : []),
+  ]
+  return (
+    <div data-testid="referral-journey">
+      <Card className="p-5">
+        <h3 className="font-display text-[16px] font-extrabold text-ink-900">Your referrals</h3>
+        <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {stages.map((s) => (
+            <li key={s.key} className="rounded-2xl bg-paper px-3 py-2.5" data-testid="referral-stage" data-stage={s.key}>
+              <span className="block text-[12.5px] text-ink-600">{s.label}</span>
+              <span className="block font-display text-[20px] font-extrabold tabular-nums text-ink-900">{fmt(s.count)}</span>
+              {s.note && <span className="block text-[11.5px] text-ink-600">{s.note}</span>}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-[13px] leading-relaxed text-ink-700" data-testid="referral-rule">
+          Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps, and every
+          qualified referral is reviewed by Splitpost before its points are awarded{referral !== null ? ` (+${fmt(referral)} Connection Points)` : ''}.
+        </p>
+      </Card>
+    </div>
+  )
+}
+
+/** The qualified referral's points from the schedule, or null. */
+function useReferralPoints(): number | null {
+  const s = useConnection()?.schedule
+  return s?.find((x) => x.action === 'qualified_referral')?.general ?? null
+}
+
+/**
+ * Profiles: a compact level beside the member's name, and their score, level
+ * and progress, only when the server returns them (profile scores on, and the
+ * viewer allowed). Never earnings, eligibility, allocations or reviews.
+ */
+export function useMemberConnection(memberId: string | undefined): MemberConnection | null {
+  const api = useAppApi()
+  const inApp = useConnection() !== null
+  return useRead<MemberConnection>(async () => (memberId && inApp ? api.memberConnection(memberId) : null), [api, memberId, inApp]) ?? null
+}
+
+export function LevelBadge({ c }: { c: MemberConnection | null }) {
+  if (!c) return null
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full bg-brand-50 px-2 py-0.5 text-[12px] font-bold text-brand-800" data-testid="profile-level-badge">
+      Level {c.level}, {c.levelName}
+    </span>
+  )
+}
+
+export function MemberConnectionPanel({ c, name }: { c: MemberConnection | null; name: string }) {
+  if (!c) return null
+  return (
+    <div className="mt-3 max-w-md rounded-2xl bg-paper px-3 py-2.5" data-testid="profile-connection">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-ink-700">
+        <span>
+          Connection Score <strong className="tabular-nums text-ink-900">{fmt(c.score)}</strong>
+        </span>
+        <span className="font-semibold text-ink-800">{c.levelName}</span>
+      </p>
+      <div className="mt-1.5">
+        <ProgressBar pct={c.nextThreshold === null ? 100 : c.progressPct} label={`${name}'s progress to the next level`} />
+      </div>
+    </div>
+  )
+}

@@ -3,40 +3,45 @@ import { Check, ChevronDown, ChevronRight, Copy, Lock, Share2, Unlock } from 'lu
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Message } from '../public/auth/AuthUi'
-import { AppApiError, messageFor, type EarningsByState, type MyPoints, type PointsEntry, type ReferralReview, type RewardsOverview } from './api'
+import { AppApiError, messageFor, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry, type ReferralReview, type RewardsOverview } from './api'
 import { Link, useLocation } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
-import { ENTITLEMENT, EntitlementTag, NEXT_ACTION, REVIEW_RULE, SplitpostJourney, goalText, journeyAchievements } from './progression'
+import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
+import { ConnectionJourneySection, ConnectionScoreSection, OnHoldNote, ReferralStages, WaysToEarnSection, fmt, qualifyingScore, useConnection } from './connection'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
 /**
- * My Split (SP-DESIGN-002; unified Nov 28; UX-004-06): one scrolling page about
- * rewards and progression, in this order:
- *   1. the total simulated split;
- *   2. the locked and unlocked simulated amounts;
- *   3. Connection Points (recognized apart from reward eligible);
- *   4. Your Splitpost Journey: the approved goals grouped as Connect, Create,
- *      Contribute and Earn, each goal tagged with the earnings it counts toward;
- *   5. recommended next actions;
- *   6. How My Split works;
- *   7. recent achievements and contribution activity;
- * then the personal invitation link. Nobody picks an identity: both
- * entitlements apply to every member and are shown apart, never as one
- * combined figure. Every value is the server's; the economic and eligibility
- * rules are unchanged: meeting all of an entitlement's goals starts an
- * eligibility review, and nothing unlocks automatically. With the progression
- * switch off, no goal is shown.
+ * My Split (SP-DESIGN-002; unified Nov 28; UX-004-06; SP-GAM-002): one
+ * scrolling page about rewards and progression, in this order:
+ *   1. My Split: the simulated earnings (total, locked and unlocked, the
+ *      creator share, recognized and reward-eligible points) and the current
+ *      eligibility status of each entitlement;
+ *   2. Connection Score: score, level and the next milestone;
+ *   3. Connection Journey: the six levels;
+ *   4. Ways to Earn: the server's points schedule;
+ *   5. My Activity: the points history;
+ *   6. Referrals: the referral stages (counts only) and the personal link;
+ * then How My Split works and the simulated disclosure. Sections 2 to 4 and
+ * the referral stages show only once their functions exist. The task-based
+ * creator and supporter goal lists are no longer shown here (SP-GAM-002); the
+ * goals, their server records and the progression switch are unchanged, and
+ * SplitpostJourney, NextActions and Achievements stay available. Every value
+ * is the server's; no value per point and no percentage is shown.
  */
 export function MySplitPage() {
   const points = useMyPoints()
   const progress = useSharedProgress()
+  const connection = useConnection()
   const { hash, search } = useLocation()
-  // Old links to the former faces (?face=goals, ?face=activity) land on the matching section.
+  // Old links to the former faces and sections land on the nearest section now.
   const legacy = new URLSearchParams(search).get('face')
-  const target = hash.replace('#', '') || (legacy === 'goals' ? 'goals' : legacy === 'activity' ? 'activity' : '')
-  const ready = progress !== undefined
+  const raw = hash.replace('#', '') || (legacy === 'goals' ? 'goals' : legacy === 'activity' ? 'activity' : '')
+  const target = raw === 'goals' || raw === 'next' ? (connection?.progress ? 'connection' : 'split') : raw
+  // The one-currency economy (SP-GAM-003) decides which first section shows, so wait for it too.
+  const ready = progress !== undefined && (connection === null || connection.progress !== undefined)
+  const unified = connection?.progress?.unifiedEconomy ? connection.progress : null
   useEffect(() => {
     if (ready && target) document.getElementById(target)?.scrollIntoView?.({ block: 'start' })
   }, [ready, target])
@@ -48,42 +53,233 @@ export function MySplitPage() {
         <p className="text-sm text-ink-600">Loading your split…</p>
       ) : (
         <div className="space-y-4" data-testid={enabled ? 'split-progression' : 'split-basic'}>
-          {enabled && <SplitHero creator={enabled.earnings.creator} supporter={enabled.earnings.consumer} />}
-          <CreatorShare />
-          <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
-            <PointsSummary points={points} />
+          <section id="split" aria-label="My Split: simulated earnings and eligibility" className="scroll-mt-20 space-y-4" data-testid="split-earnings-section">
+            {unified ? (
+              <>
+                <UnifiedSplit p={unified} />
+                <CreatorShare />
+              </>
+            ) : (
+              <>
+                {enabled && <SplitHero creator={enabled.earnings.creator} supporter={enabled.earnings.consumer} />}
+                <CreatorShare />
+                <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
+                  <PointsSummary points={points} />
+                </section>
+                {enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} />}
+              </>
+            )}
           </section>
-          {enabled && (
-            <section id="goals" aria-labelledby="goals-title" className="scroll-mt-20 space-y-3" data-testid="split-journey-section">
-              <div className="mt-2">
-                <h2 id="goals-title" className="font-display text-lg font-bold text-ink-900">
-                  Your Splitpost Journey
-                </h2>
-                <p className="mt-0.5 text-[13.5px] text-ink-600">
-                  Your goals, grouped by what you do. Each one shows the earnings it counts toward. Pursue them in any order.
-                </p>
-              </div>
-              <SplitpostJourney progress={enabled} estimatedCents={points?.simulatedValueCents} />
-            </section>
-          )}
-          <NextActions progress={enabled} />
-          <HowMySplitWorks />
+          <ConnectionScoreSection />
+          <ConnectionJourneySection />
+          <WaysToEarnSection />
           <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 space-y-3" data-testid="split-activity-section">
             <h2 id="activity-history" className="mt-2 font-display text-lg font-bold text-ink-900">
-              Recent achievements and activity
+              My Activity
             </h2>
-            {enabled && <Achievements progress={enabled} />}
-            <h3 className="text-[14px] font-bold text-ink-900">Recent activity</h3>
             <History />
           </section>
-          <section id="invite" className="scroll-mt-20">
-            <Opportunities />
+          <section id="referrals" aria-labelledby="referrals-title" className="scroll-mt-20 space-y-3" data-testid="split-referrals-section">
+            <h2 id="referrals-title" className="mt-2 font-display text-lg font-bold text-ink-900">
+              Referrals
+            </h2>
+            <ReferralStages />
+            <div id="invite" className="scroll-mt-20">
+              <Opportunities />
+            </div>
           </section>
+          <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} unified={unified !== null} />
           <Disclosure />
           <FounderReviewLink />
         </div>
       )}
     </>
+  )
+}
+
+/** The rules in the one-currency economy (SP-GAM-003, founder decisions of Nov 29), in plain words. No percentages. */
+export const UNIFIED_HOW: Record<string, string[]> = {
+  points: [
+    'Connection Points recognize how you help creators grow. Your lifetime Connection Score adds up every contribution once and never resets. Levels are recognition only.',
+    'Points are not money and have no cash value.',
+  ],
+  eligible: [
+    'Supporter rewards: each month, the simulated fan rewards pool is shared across the Connection Points that haven’t been settled yet. A month with no pool funds settles nothing, and your points carry forward. Points on hold for review are left out until the review clears them.',
+    'Creator earnings: your simulated share of the advertising shown with your own posts. Advertising elsewhere in the app isn’t shared with creators, and nobody earns anything for viewing ads.',
+  ],
+  qualification: [
+    'Reach 2,500 Connection Points in good standing; then Splitpost reviews your account. Points on hold for review don’t count toward the 2,500 until the review clears them.',
+    'Qualifying is a one-time milestone: it isn’t taken away because your numbers fall later.',
+  ],
+  locked: [
+    'Your settled rewards build up from your first month, whether or not you have qualified. Until you qualify, they stay locked.',
+    'Locked doesn’t mean lost: your legitimate amounts stay attributed to you, subject to the integrity and adjustment rules.',
+  ],
+  unlock: [
+    'Nothing unlocks automatically. When the review approves your account, all your settled rewards unlock at once, and later months unlock as they settle. A hold or a review can pause release, and you’ll see it here if it does.',
+  ],
+}
+
+/** Where the member stands on qualification, in plain words (unified economy). */
+export function qualificationLine(p: ConnectionProgress): string {
+  const target = fmt(p.qualificationTarget)
+  switch (p.qualificationState) {
+    case 'eligible_awaiting_review':
+      return `You've reached ${target} Connection Points. Splitpost is reviewing your account; if it's approved, all your settled rewards unlock, and later months unlock as they settle.`
+    case 'qualified':
+      return p.eligibilityPaused
+        ? 'Qualified. Release is paused while a review or hold is in place; your qualification is kept.'
+        : 'Qualified. Your settled rewards are unlocked, and later months unlock as they settle.'
+    case 'not_approved':
+      return 'Your account wasn’t approved after review, so your settled rewards stay locked. To appeal, send us a message through Feedback.'
+    default: {
+      const left = Math.max(0, p.qualificationTarget - qualifyingScore(p))
+      return `Reach ${target} Connection Points; then Splitpost reviews your account, and your settled rewards unlock.${left > 0 ? ` ${fmt(left)} to go.` : ''}`
+    }
+  }
+}
+
+const QUALIFICATION_PILL: Record<string, string> = {
+  not_eligible: 'Not qualified yet',
+  eligible_awaiting_review: 'Under review',
+  qualified: 'Qualified',
+  not_approved: 'Not approved',
+}
+
+/**
+ * My Split (1) in the one-currency economy: the lifetime score, this month
+ * and the points not yet settled, the simulated rewards as locked (until you
+ * qualify), unlocked and on hold, and where qualification stands. One
+ * currency: no separate reward-eligible figure.
+ */
+function UnifiedSplit({ p }: { p: ConnectionProgress }) {
+  const state = p.qualificationState ?? 'not_eligible'
+  return (
+    <section className="rounded-[26px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-20px_rgba(23,47,112,0.8)]" aria-labelledby="unified-title" data-testid="split-unified">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="unified-title" className="flex items-center gap-2 text-[14px] font-semibold text-[#e7edf9]">
+          <MySplitIcon className="h-5 w-5" strokeWidth={2.2} /> Your simulated rewards
+        </h2>
+        <span className="rounded-full bg-[#e7f4f1] px-2.5 py-0.5 text-[11px] font-bold text-[#1f5e52]">Simulated</span>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="unified-rewards">
+        {(
+          [
+            ['locked', 'Locked', 'until you qualify', p.settledLockedCents, Lock],
+            ['unlocked', 'Unlocked', null, p.settledUnlockedCents, Unlock],
+            ['on-hold', 'On hold', 'for review', p.onHoldCents, null],
+          ] as const
+        ).map(([key, label, note, cents, Icon]) => (
+          <div key={key} className="rounded-2xl bg-white/10 px-3 py-2.5" data-testid={`unified-${key}`}>
+            <dt className="flex items-center gap-1 text-[12px] text-[#e7edf9]">
+              {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+              {label}
+              {note && <span className="sr-only">, {note}</span>}
+            </dt>
+            <dd className="font-display text-[21px] font-extrabold tabular-nums">{simulatedDollars(cents)}</dd>
+            {note && (
+              <dd className="text-[11.5px] text-[#e7edf9]" aria-hidden="true">
+                {note}
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-[12px] text-[#e7edf9]" data-testid="unified-points">
+        {(
+          [
+            ['Connection Score', p.score],
+            ['This month', p.thisMonth],
+            ['Not yet settled', p.unsettled],
+          ] as const
+        ).map(([label, n]) => (
+          <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
+            <dt className="leading-tight">{label}</dt>
+            <dd className="font-display text-[17px] font-extrabold tabular-nums text-white">{fmt(n)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 rounded-2xl bg-white p-3 text-ink-800" data-testid="unified-qualification">
+        <p className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-ink-900">
+          Qualification <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[12px] text-brand-800" data-testid="unified-qualification-state">{QUALIFICATION_PILL[state]}</span>
+        </p>
+        <p className="mt-1 text-[13px] leading-relaxed" data-testid="unified-qualification-line">
+          {qualificationLine(p)}
+        </p>
+        <OnHoldNote p={p} className="mt-1" />
+      </div>
+      <p className="mt-3 text-[12.5px] leading-relaxed text-[#e7edf9]">
+        Each month, your Connection Points share in the simulated fan rewards pool. Settled rewards stay locked until you qualify. Nothing is paid during the
+        pilot, and points have no cash value.
+      </p>
+    </section>
+  )
+}
+
+/**
+ * Where each entitlement stands: the server's qualification status, its
+ * notices, its simulated amounts (accumulated, locked, unlocked, settled and
+ * any paused amount), and the review rule, with the same disclosures as
+ * before. No goal list (SP-GAM-002): the goals still decide qualification on
+ * the server, unchanged.
+ */
+function EligibilityStatus({ progress, estimatedCents }: { progress: Enabled; estimatedCents?: number }) {
+  const c = useConnection()?.progress
+  const locked = progress.earnings.creator.lockedCents > 0 || progress.earnings.consumer.lockedCents > 0
+  return (
+    <div data-testid="split-eligibility">
+      <Card className="p-5">
+        <h2 className="font-display text-lg font-bold text-ink-900">Eligibility</h2>
+        <p className="mt-0.5 text-[13px] text-ink-600">{INDEPENDENCE}</p>
+        <div className="mt-3 space-y-3">
+          {(['consumer', 'creator'] as const).map((a) => {
+            const j = progress[a]
+            return (
+              <div key={a} className="rounded-2xl border border-ink-100 p-4" data-testid={`entitlement-${a}`}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h3 className="font-display text-[16px] font-extrabold text-ink-900">{ENTITLEMENT[a]}</h3>
+                  <StatusPill status={j.status} testId={`entitlement-${a}-status`} />
+                </div>
+                {journeyNotices(progress, a).map((n) => (
+                  <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="progress-notice">
+                    {n.message}{' '}
+                    <span className="text-ink-600">
+                      {n.kind === 'hold' ? 'Nothing is taken: it is paused while we review it.' : 'To appeal, send us a message through Feedback.'}
+                    </span>
+                  </p>
+                ))}
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-700" data-testid={`entitlement-${a}-line`}>
+                  {j.status === 'in_progress'
+                    ? 'Not qualified yet. Your simulated earnings build up and stay locked until your eligibility review is approved.'
+                    : statusLine(j, true, undefined)}
+                </p>
+                <EarningsRow e={progress.earnings[a]} testId={`earnings-${a}`} estimatedCents={a === 'consumer' ? estimatedCents : undefined} />
+              </div>
+            )
+          })}
+        </div>
+        {c && c.qualificationTarget > 0 && (
+          <p className="mt-3 text-[13px] text-ink-700" data-testid="split-qualification-target">
+            Connection Score toward qualification: <strong className="tabular-nums text-ink-900">{fmt(Math.min(c.score, c.qualificationTarget))}</strong> of{' '}
+            {fmt(c.qualificationTarget)}.
+          </p>
+        )}
+        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12.5px] leading-relaxed text-ink-700" data-testid="review-rule">
+          {REVIEW_RULE}
+        </p>
+        <p className="mt-3 text-[13px] leading-relaxed text-ink-700" data-testid="earn-allocation">
+          <strong className="text-ink-900">How contributions relate to rewards.</strong> Creator earnings are your simulated share of the advertising shown with
+          your own posts. Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible Connection
+          Points; in the pilot, only qualified referrals are reward eligible.
+        </p>
+        {locked && (
+          <p className="mt-2 text-[12px] text-ink-600" data-testid="split-attributed">
+            Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules. All pilot
+            amounts are simulated.
+          </p>
+        )}
+      </Card>
+    </div>
   )
 }
 
@@ -214,8 +410,9 @@ function SplitHero({ creator, supporter }: { creator: EarningsByState; supporter
  * Recommended next actions: up to three open goals, closest to done first,
  * across both entitlements, each with its existing next action. With the
  * progression switch off, the same places to contribute, without any goal.
+ * Not shown on My Split since SP-GAM-002 (Ways to Earn replaces it); kept for reuse.
  */
-function NextActions({ progress }: { progress: Enabled | null }) {
+export function NextActions({ progress }: { progress: Enabled | null }) {
   const ranked = progress ? rankedNext(progress).slice(0, 3) : []
   return (
     <section id="next" aria-labelledby="next-title" className="scroll-mt-20" data-testid="split-next-actions">
@@ -274,8 +471,8 @@ function NextActions({ progress }: { progress: Enabled | null }) {
   )
 }
 
-/** Goals met and qualification milestones, from the server's progress. They stay. */
-function Achievements({ progress }: { progress: Enabled }) {
+/** Goals met and qualification milestones, from the server's progress. Not shown on My Split since SP-GAM-002; kept for reuse. */
+export function Achievements({ progress }: { progress: Enabled }) {
   const items = journeyAchievements(progress)
   return (
     <div data-testid="split-achievements">
@@ -366,7 +563,13 @@ export const HOW_IT_WORKS: Array<{ key: string; title: string; body: string[] }>
   },
 ]
 
-function HowMySplitWorks() {
+/** With the points schedule live (SP-GAM-002), the old list of what earns points gives way to Ways to Earn above. */
+export const RECOGNIZED_WITH_SCHEDULE = [
+  'What earns Connection Points, and how many, is listed under Ways to Earn above, and engaging with your Clique earns more.',
+  'Only what Splitpost’s servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
+]
+
+function HowMySplitWorks({ rulesFromSchedule = false, unified = false }: { rulesFromSchedule?: boolean; unified?: boolean }) {
   return (
     <section id="how" aria-labelledby="how-title" className="scroll-mt-20" data-testid="split-explain">
       <Card className="p-5">
@@ -374,7 +577,7 @@ function HowMySplitWorks() {
           <MySplitIcon className="h-6 w-6 text-brand-700" /> How My Split works
         </h2>
         <div className="mt-3">
-          <MySplitIntro heading={null} />
+          <MySplitIntro heading={null} unified={unified} />
         </div>
         <div className="mt-4 divide-y divide-ink-100 border-t border-ink-100">
           {HOW_IT_WORKS.map((t) => (
@@ -384,7 +587,7 @@ function HowMySplitWorks() {
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-2 pb-3 text-[13.5px] leading-relaxed text-ink-700">
-                {t.body.map((p) => (
+                {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : unified && UNIFIED_HOW[t.key] ? UNIFIED_HOW[t.key] : t.body).map((p) => (
                   <p key={p}>{p}</p>
                 ))}
               </div>
@@ -399,12 +602,22 @@ function HowMySplitWorks() {
           </div>
           <div>
             <dt className="inline font-semibold text-ink-900">Locked </dt>
-            <dd className="inline">is accumulated but held until all the goals for those earnings are met and the eligibility review is approved.</dd>
+            <dd className="inline">
+              {unified
+                ? 'is settled but held until you reach 2,500 Connection Points and Splitpost’s review approves your account.'
+                : 'is accumulated but held until all the goals for those earnings are met and the eligibility review is approved.'}
+            </dd>
           </div>
           <div>
             <dt className="inline font-semibold text-ink-900">Unlocked </dt>
-            <dd className="inline">is available to you once the eligibility review is approved.</dd>
+            <dd className="inline">{unified ? 'is available to you once your account is approved.' : 'is available to you once the eligibility review is approved.'}</dd>
           </div>
+          {unified && (
+            <div>
+              <dt className="inline font-semibold text-ink-900">On hold </dt>
+              <dd className="inline">is held while Splitpost reviews it. Nothing is taken.</dd>
+            </div>
+          )}
           <div>
             <dt className="inline font-semibold text-ink-900">Settled </dt>
             <dd className="inline">is what a monthly statement has closed.</dd>

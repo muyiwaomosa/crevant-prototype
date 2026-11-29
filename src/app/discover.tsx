@@ -9,6 +9,7 @@ import { ErrorNote, PostItem } from './components'
 import { PersonSummary } from './profileDetails'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
+import { matchingTopics, searchPostsWithTopics } from './discoverSearch'
 
 /**
  * Discover (SP-DESIGN-001: "find new value"), value and intent based
@@ -17,12 +18,18 @@ import { DiscoverGoalHint } from './journey'
  * changes only the results below. The tab is kept in the URL (?face=) so Back
  * and links work. Nothing about a search or a topic choice is stored.
  *
+ * A search shows the open tab's kind of result only (SP-GAM-002 section 10),
+ * and switching tabs keeps it: For you finds posts (by their words or their
+ * topic, every eligible post of a topic the words name), People finds
+ * members, Topics finds topics and their posts.
+ *
  * Each tab has one purpose and nothing from the others (UX-004-02):
  *  * For you: posts only, recommended by the server from the member's
  *    interests (relevance, recency and fair creator rotation; no popularity),
  *    each with why it is shown. Without interests: recent posts from across
  *    Splitpost, with a prompt to choose interests.
- *  * People: members to follow, those not followed yet first.
+ *  * People: members to follow, those not followed yet first. No topics:
+ *    a link from a topic (?interest=) narrows the list, said in one line.
  *  * Topics: the topics, and the chosen topic's posts (?topic=).
  *
  * Home stays relationship driven (people you follow); Discover stays
@@ -44,9 +51,12 @@ export function DiscoverPage() {
   const requested = params.get('face')
   const tab: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : 'for-you'
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  function choose(key: TabKey, focus = false, extra?: Record<string, string>) {
-    setSubmitted('')
-    setQuery('')
+  /** Opens a tab. A tab chosen by the member keeps the search (its results, for that tab); a link into a topic starts afresh. */
+  function choose(key: TabKey, focus = false, extra?: Record<string, string>, keepSearch = false) {
+    if (!keepSearch) {
+      setSubmitted('')
+      setQuery('')
+    }
     const p = new URLSearchParams(params)
     for (const k of ['browse', 'topic', 'interest']) p.delete(k)
     if (key === 'for-you') p.delete('face')
@@ -60,7 +70,7 @@ export function DiscoverPage() {
     const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null
     if (to === null) return
     e.preventDefault()
-    choose(TABS[(to + TABS.length) % TABS.length].key, true)
+    choose(TABS[(to + TABS.length) % TABS.length].key, true, undefined, true)
   }
   function search(e: FormEvent) {
     e.preventDefault()
@@ -103,21 +113,30 @@ export function DiscoverPage() {
             type="button"
             role="tab"
             id={`discover-tab-${t.key}`}
-            aria-selected={!submitted && tab === t.key}
+            aria-selected={tab === t.key}
             aria-controls="discover-panel"
             tabIndex={tab === t.key ? 0 : -1}
-            onClick={() => choose(t.key)}
+            onClick={() => choose(t.key, false, undefined, true)}
             className={`-mb-px min-h-11 flex-1 border-b-2 px-2 text-[15px] font-semibold transition ${
-              !submitted && tab === t.key ? 'border-brand-600 text-ink-900' : 'border-transparent text-ink-500 hover:text-ink-800'
+              tab === t.key ? 'border-brand-600 text-ink-900' : 'border-transparent text-ink-500 hover:text-ink-800'
             }`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      <div id="discover-panel" role="tabpanel" aria-labelledby={submitted ? undefined : `discover-tab-${tab}`} aria-label={submitted ? 'Search results' : undefined}>
+      <div id="discover-panel" role="tabpanel" aria-labelledby={`discover-tab-${tab}`}>
         {submitted ? (
-          <SearchResults query={submitted} topics={topics} onClear={clear} onTopic={openTopic} api={api} />
+          <SearchResults
+            key={tab}
+            tab={tab}
+            query={submitted}
+            topics={topics}
+            onClear={clear}
+            onTopic={openTopic}
+            onTab={(key) => choose(key, false, undefined, true)}
+            api={api}
+          />
         ) : (
           <>
             <p className="mb-3 text-[13.5px] text-ink-600" data-testid="discover-purpose">
@@ -284,33 +303,35 @@ function useNotFollowedFirst(people: DiscoverMember[] | null | undefined, key: s
   return [...people].sort((a, b) => rank(a) - rank(b))
 }
 
-/** People: members to follow, those who share your interests first; browse by interest. */
+/**
+ * People: members to follow, those who share your interests first. People
+ * only: topics are on Topics (SP-GAM-002 section 10). Getting started on Home
+ * and a topic's "People into" link open it narrowed to that interest
+ * (?interest=), said in one line with a way back to everyone.
+ */
 function Creators({ topics }: { topics: Topic[] | null }) {
   const api = useAppApi()
-  // Getting started on Home and a topic's page can open People on an interest.
-  const [params] = useSearchParams()
-  const [topic, setTopic] = useState(() => params.get('interest') ?? '')
+  const [params, setParams] = useSearchParams()
+  const topic = params.get('interest') ?? ''
   const list = useAsync(() => api.discover('', topic || undefined), [api, topic])
   const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? [], [api])
   const people = useNotFollowedFirst(list.data, topic)
   const topicLabel = topics?.find((t) => t.slug === topic)?.label
+  function everyone() {
+    const p = new URLSearchParams(params)
+    p.delete('interest')
+    setParams(p, { replace: true })
+  }
   return (
     <div data-testid="people">
       <DiscoverGoalHint />
-      {topics && topics.length > 0 && (
-        <fieldset className="mb-2">
-          <legend className="sr-only">Browse by interest</legend>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={topic === ''} onClick={() => setTopic('')} className={chip(topic === '')}>
-              Everyone
-            </button>
-            {topics.map((t) => (
-              <button key={t.slug} type="button" aria-pressed={topic === t.slug} onClick={() => setTopic(t.slug)} className={chip(topic === t.slug)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+      {topic && topicLabel && people && people.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-ink-700" data-testid="people-narrowed">
+          <span>People into {topicLabel}</span>
+          <button type="button" onClick={everyone} className={buttonClass('ghost', 'sm')}>
+            Show everyone
+          </button>
+        </div>
       )}
       {list.error !== null && <Failed error={list.error} onRetry={list.retry} />}
       {list.data === undefined && list.error === null && <Loading>Finding people…</Loading>}
@@ -321,7 +342,7 @@ function Creators({ topics }: { topics: Topic[] | null }) {
           body={topicLabel ? `Nobody has chosen ${topicLabel} yet. Try another interest.` : 'No other members yet. Invited members will appear here.'}
           action={
             topic ? (
-              <button type="button" onClick={() => setTopic('')} className={buttonClass('secondary')}>
+              <button type="button" onClick={everyone} className={buttonClass('secondary')}>
                 Show everyone
               </button>
             ) : undefined
@@ -431,47 +452,74 @@ function ByTopic({ onTopic }: { onTopic: (slug: string) => void }) {
   )
 }
 
-/** Search results: people, topics and posts for the words typed. */
+/**
+ * Search results for the open tab only (SP-GAM-002 section 10): For you,
+ * posts (by their words, or every eligible post of a topic the words name);
+ * People, members; Topics, the topics the words name and their posts.
+ * Switching tabs keeps the search. One count per search and tab (no words,
+ * no member), with the approved topic it matched.
+ */
 function SearchResults({
+  tab,
   query,
   topics,
   onClear,
   onTopic,
+  onTab,
   api,
 }: {
+  tab: TabKey
   query: string
   topics: Topic[] | null
   onClear: () => void
   onTopic: (slug: string) => void
+  onTab: (key: TabKey) => void
   api: ReturnType<typeof useAppApi>
 }) {
-  const people = useAsync(() => api.discover(query), [api, query])
-  const posts = useAsync(async () => (query.length >= 2 ? api.searchPosts(query) : []), [api, query])
-  const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? [], [api])
-  const matchingTopics = (topics ?? []).filter((t) => t.label.toLowerCase().includes(query.toLowerCase()))
+  const matched = matchingTopics(topics, query)
+  const topicKey = matched.map((t) => t.slug).join(',')
+  const wantsPeople = tab === 'creators'
+  const people = useAsync(async () => (wantsPeople ? api.discover(query) : []), [api, query, wantsPeople])
+  const posts = useAsync(async () => {
+    if (wantsPeople) return []
+    const found = await searchPostsWithTopics(api, query, matched)
+    // Topics: the named topics' posts only.
+    return tab === 'content' && found ? found.filter((p) => !!p.topic && matched.some((t) => t.slug === p.topic)) : found
+  }, [api, query, tab, topicKey])
+  const mine = useAsync(async () => (wantsPeople ? ((await api.myDetails().catch(() => null))?.topics ?? []) : []), [api, wantsPeople])
   const done = people.data !== undefined && posts.data !== undefined
-  // Measurement (20261204000000): one count per search, whether it found anything, and the approved topic it matched.
-  const topicSlug = matchingTopics.length === 1 ? matchingTopics[0].slug : undefined
-  const found = (people.data?.length ?? 0) + (posts.data?.length ?? 0) + matchingTopics.length > 0
+  // Measurement (20261204000000): the approved topic it matched, when exactly one.
+  const topicSlug = matched.length === 1 ? matched[0].slug : undefined
+  const shownTopics = tab === 'content' ? matched : []
+  const peopleFound = people.data?.length ?? 0
+  const postsFound = posts.data?.length ?? 0
+  const found = peopleFound + postsFound + shownTopics.length > 0
+  const counted = useRef('')
   useEffect(() => {
-    if (done) void api.noteSearch('search', found, topicSlug).catch(() => undefined)
-    // Once per search, when its results are in.
+    // Once per search and tab, when its results are in.
+    if (!done || counted.current === `${tab}|${query}`) return
+    counted.current = `${tab}|${query}`
+    void api.noteSearch('search', found, topicSlug).catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, query])
+  }, [done, query, tab])
   const opened = () => void api.noteSearchSelection('search', topicSlug).catch(() => undefined)
-  const nothing = done && (people.data?.length ?? 0) === 0 && (posts.data?.length ?? 0) === 0 && matchingTopics.length === 0
+  const failed = people.error !== null || posts.error !== null
+  const nothing = done && !found && posts.data !== null
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid={`search-${tab}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-ink-700" aria-live="polite">
-          Results for <strong>“{query}”</strong>
+          {tab === 'creators' ? 'People' : tab === 'content' ? 'Topics' : 'Posts'} for <strong>“{query}”</strong>
         </p>
         <button type="button" onClick={onClear} className={buttonClass('ghost', 'sm')}>
           Clear search
         </button>
       </div>
-      {!done && people.error === null && posts.error === null && <Loading>Searching…</Loading>}
-      {nothing && (
+      {!done && !failed && <Loading>Searching…</Loading>}
+      {people.error !== null && <ErrorNote error={people.error} />}
+      {posts.error !== null && <ErrorNote error={posts.error} />}
+      {posts.data === null && <Message tone="info">Searching posts isn't available yet. Try People.</Message>}
+      {nothing && tab === 'creators' && (
         <EmptyState
           icon={<Search className="h-7 w-7" />}
           title="Nothing found"
@@ -483,13 +531,29 @@ function SearchResults({
           }
         />
       )}
-      {matchingTopics.length > 0 && (
+      {nothing && tab !== 'creators' && (
+        <EmptyState
+          icon={<Search className="h-7 w-7" />}
+          title="Nothing found"
+          body={
+            tab === 'content'
+              ? `No topic matches "${query}". Try a topic's name, or search posts in For you.`
+              : `No posts match "${query}". Try another word, or search People.`
+          }
+          action={
+            <button type="button" onClick={() => onTab(tab === 'content' ? 'for-you' : 'creators')} className={buttonClass('secondary')}>
+              {tab === 'content' ? 'Search posts' : 'Search people'}
+            </button>
+          }
+        />
+      )}
+      {shownTopics.length > 0 && (
         <section aria-labelledby="results-topics">
           <h2 id="results-topics" className="mb-2 font-display text-[15px] font-bold text-ink-900">
             Topics
           </h2>
           <ul className="flex flex-wrap gap-2">
-            {matchingTopics.map((t) => (
+            {shownTopics.map((t) => (
               <li key={t.slug}>
                 <button type="button" onClick={() => onTopic(t.slug)} className={chip(false)}>
                   {t.label}
@@ -499,8 +563,7 @@ function SearchResults({
           </ul>
         </section>
       )}
-      {people.error !== null && <ErrorNote error={people.error} />}
-      {people.data && people.data.length > 0 && (
+      {tab === 'creators' && people.data && people.data.length > 0 && (
         <section aria-labelledby="results-people">
           <h2 id="results-people" className="mb-2 font-display text-[15px] font-bold text-ink-900">
             People
@@ -508,14 +571,18 @@ function SearchResults({
           <People people={people.data} topics={topics} myTopics={mine.data} onChange={people.reload} fromSearch onOpen={opened} />
         </section>
       )}
-      {posts.error !== null && <ErrorNote error={posts.error} />}
-      {posts.data && posts.data.length > 0 && (
+      {tab !== 'creators' && posts.data && posts.data.length > 0 && (
         <section aria-labelledby="results-posts">
           <h2 id="results-posts" className="mb-2 font-display text-[15px] font-bold text-ink-900">
             Posts
           </h2>
           <PostResults posts={posts.data} empty={null} onOpen={opened} />
         </section>
+      )}
+      {tab === 'content' && done && shownTopics.length > 0 && postsFound === 0 && posts.data !== null && (
+        <p className="text-sm text-ink-600" data-testid="search-topics-no-posts">
+          No posts in {shownTopics.length === 1 ? shownTopics[0].label : 'these topics'} yet.
+        </p>
       )}
     </div>
   )

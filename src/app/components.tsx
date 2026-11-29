@@ -4,6 +4,7 @@ import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, Heart, MessageCircle, MoreHorizontal, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
+import { PotentialPoints } from './connection'
 import { useProgressContext } from './journey'
 import { Card, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
@@ -304,6 +305,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
             </div>
           )}
         </footer>
+        <PotentialPoints post={post} />
         {error !== null && (
           <div className="mt-3">
             <ErrorNote error={error} />

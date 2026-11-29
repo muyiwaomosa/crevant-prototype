@@ -8,8 +8,9 @@
 #
 # Rules (scripts/db/members-subset.sh fails the workflow otherwise):
 #   * one line per migration: <version> <reason>
-#   * an existing, approved migration that is not held and is newer than
-#     every held migration
+#   * an existing, approved migration that is not held and is newer than the
+#     oldest held migration (a held migration may be newer than it: a later
+#     migration can't be a dependency of an earlier one)
 #   * it redefines no function, view or trigger that a held migration
 #     defines or replaces, and uses none of their objects
 #     (scripts/members-workflows.test.mjs reads the files and checks this)

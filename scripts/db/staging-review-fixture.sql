@@ -94,6 +94,13 @@ select count(*) as fx_before from auth.users u where u.raw_user_meta_data ->> 's
 begin;
 set local lock_timeout = '10s';
 set local statement_timeout = '300s';
+-- The fixture meets the SP-PRG-001 goals as they were written, under the d6-v1
+-- point table (20261230000000 made gam2-v1 active, whose limits and verified
+-- shares can't reach those goals in one run). Inside this one transaction
+-- only: the version in force is put back exactly before anything is
+-- committed, and other sessions never see the change.
+create temporary table fx_rules on commit drop as select r.rule_version, r.updated_at, r.updated_by from sim.reward_settings r where r.id;
+update sim.reward_settings set rule_version = 'd6-v1' where id and to_regclass('sim.connection_rules') is not null;
 -- Only booleans are shown, never the address or the founder's id.
 select set_config('fx.mode', :'mode', true) as mode,
        set_config('fx.journey', :'journey', true) as journey,
@@ -470,11 +477,17 @@ begin
   end if;
 end $$;
 
+-- The point table in force, exactly as it was.
+update sim.reward_settings r set rule_version = f.rule_version, updated_at = f.updated_at, updated_by = f.updated_by from fx_rules f where r.id;
+
 -- Before anything is committed: the launch gate is exactly as it began, the
 -- fixture's recorded switches come in open-then-close pairs, and every
 -- membership it holds belongs to a marked fixture account in the tester cohort.
 do $$
 begin
+  if (select r.rule_version from sim.reward_settings r where r.id) is distinct from (select f.rule_version from fx_rules f) then
+    raise exception 'FAIL: the point table in force is not as it began; nothing was changed';
+  end if;
   if (select s.external_access_approved::text from ops.member_launch_settings s where s.id) is distinct from current_setting('fx.gate_open') then
     raise exception 'FAIL: the launch gate is not as it began; nothing was changed';
   end if;

@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { LIMITS, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
@@ -26,6 +26,7 @@ import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
+import { ConnectionCard, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -166,6 +167,8 @@ function HomeFeed({
   return (
     <>
       {withStrip && <CliqueRow />}
+      {/* SP-GAM-002: the member's own progression, above the feed; it never reorders the feed. */}
+      {filter === 'all' && <ConnectionCard />}
       {filter === 'all' && <HomeOnboarding />}
       {filter === 'clique' && (
         <div className="mb-3 flex justify-end">
@@ -662,6 +665,8 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   // tint with the split diagonal, so it is designed without a cover photo.
   const t = tintFor(member.id)
   const counts = profileCounts(member)
+  // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
+  const connection = useMemberConnection(member.id)
   return (
     <header data-testid="profile-header">
       <Card className="relative overflow-hidden p-0">
@@ -677,8 +682,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
               <OfficialBadge memberId={member.id} size="md" />
+              <LevelBadge c={connection} />
             </div>
             <p className="text-[15px] text-ink-500">@{member.username}</p>
+            <MemberConnectionPanel c={connection} name={member.displayName} />
           </div>
           <div>{about}</div>
           <dl className={clsx('mt-4 grid gap-2 text-sm', counts.length === 4 ? 'grid-cols-4 sm:max-w-md' : 'max-w-xs grid-cols-2')} data-testid="profile-counts">
@@ -755,6 +762,29 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
 // ---------------------------------------------------------------------------
 // One post and its comments.
 
+/**
+ * A post opened from someone's shared link (?s=<token>, SP-GAM-003): the
+ * server is told once that this member opened it (app_open_shared). The share
+ * is verified only if the member then engages with the post. The token is
+ * taken out of the address afterwards, so a reload never sends it again.
+ */
+function useOpenShared() {
+  const api = useAppApi()
+  const [params, setParams] = useSearchParams()
+  const token = params.get('s')
+  const sent = useRef<string | null>(null)
+  useEffect(() => {
+    if (!token) return
+    if (SHARE_TOKEN.test(token) && sent.current !== token) {
+      sent.current = token
+      void api.openShared(token).catch(() => undefined)
+    }
+    const rest = new URLSearchParams(params)
+    rest.delete('s')
+    setParams(rest, { replace: true })
+  }, [api, token, params, setParams])
+}
+
 export function PostPage() {
   const api = useAppApi()
   const recognize = useRecognize()
@@ -766,6 +796,7 @@ export function PostPage() {
   useEffect(() => {
     if (id) void api.noteOpen(id).catch(() => undefined)
   }, [api, id])
+  useOpenShared()
 
   if (post.loading && post.data === undefined) return <Loading label="Loading post…" />
   if (post.error !== null) return <ErrorNote error={post.error} />
@@ -789,7 +820,7 @@ export function PostPage() {
             rows={2}
             onSubmit={async (text, requestId) => {
               await api.addComment(p.id, text, requestId)
-              recognize()
+              recognize({ postId: p.id, action: 'meaningful_comment' })
               await Promise.all([comments.reload(), post.reload()])
             }}
           />

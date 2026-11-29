@@ -21,6 +21,8 @@ Each file starts with the label line `> **Interim Early Access Policy v1.0. Not 
 
 Supporting records: `QUESTION-CLASSIFICATION.md` (the 50 counsel questions in three classes, and the residual uncertainties).
 
+Proposed, **not published**: `REWARDS-RULES-1.1-DRAFT.md`, an amendment for SP-GAM-002 (one Connection Points system, the new point table, Clique 5x, the Connection Score and levels, the 20-point referral). It is not one of the four documents, the app never reads it, and Rewards Rules v1.0 stay in force until a reviewed change publishes it.
+
 ## 2. Status
 
 | Step | State |

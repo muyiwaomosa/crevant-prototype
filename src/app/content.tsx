@@ -3,11 +3,11 @@ import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Bookmark, Check, Pencil, Repeat2, Share2 } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
-import { AppApiError, LIMITS, type Post, type PostMeta, type Topic } from './api'
+import { AppApiError, LIMITS, type AwardAction, type Post, type PostMeta, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { useFeatures } from './onboarding'
 import { ErrorNote } from './components'
-import { useRecognize } from './recognition'
+import { useRecognize, useSay } from './recognition'
 
 /**
  * Content (IP-4a, 20261202000000): post topics, saves, reposts and editing.
@@ -96,14 +96,14 @@ export function SaveRepostButtons({ post }: { post: Post }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   if (!available || !meta) return null
-  async function run(action: () => Promise<void>, optimistic: Partial<PostMeta>, undo: Partial<PostMeta>, contributed = false) {
+  async function run(action: () => Promise<void>, optimistic: Partial<PostMeta>, undo: Partial<PostMeta>, contributed: false | AwardAction = false) {
     if (busy) return
     setBusy(true)
     setError(null)
     set(optimistic)
     try {
       await action()
-      if (contributed) recognize()
+      if (contributed) recognize({ postId: post.id, action: contributed })
     } catch (e) {
       set(undo)
       setError(e)
@@ -125,7 +125,7 @@ export function SaveRepostButtons({ post }: { post: Post }) {
               () => (reposted ? api.unrepost(post.id) : api.repost(post.id)),
               { repostedByMe: !reposted, repostCount: meta.repostCount + (reposted ? -1 : 1) },
               { repostedByMe: reposted, repostCount: meta.repostCount },
-              !reposted,
+              !reposted && 'repost',
             )
           }
           className={clsx(
@@ -151,7 +151,7 @@ export function SaveRepostButtons({ post }: { post: Post }) {
         disabled={busy}
         aria-pressed={saved}
         aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
-        onClick={() => run(() => (saved ? api.unsave(post.id) : api.save(post.id)), { savedByMe: !saved }, { savedByMe: saved }, !saved)}
+        onClick={() => run(() => (saved ? api.unsave(post.id) : api.save(post.id)), { savedByMe: !saved }, { savedByMe: saved }, !saved && 'save')}
         className={clsx('inline-flex h-9 w-9 items-center justify-center rounded-full transition', saved ? 'text-brand-700' : 'text-ink-600 hover:bg-ink-100')}
       >
         <Bookmark className={clsx('h-[18px] w-[18px]', saved && 'fill-current')} aria-hidden="true" />
@@ -304,10 +304,14 @@ export function EditPost({ post, onEdited }: { post: Post; onEdited: (body: stri
  * recorded once per post and channel an hour; sharing works even if
  * recording fails.
  */
+/** What a verified share earns, and when (never from the click). */
+export const SHARE_POINTS_NOTE = 'Sharing earns no points by itself. You earn Connection Points when someone you shared with opens it on Splitpost and engages with the post.'
+
 export function ShareButton({ post }: { post: Post }) {
   const features = useFeatures()
   const api = useAppApi()
   const recognize = useRecognize()
+  const say = useSay()
   const { available } = usePostMeta(post.id)
   const [copied, setCopied] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -330,9 +334,27 @@ export function ShareButton({ post }: { post: Post }) {
     } catch {
       code = null
     }
-    const url = `${window.location.origin}/p/${post.id}${code ? `?r=${code}` : ''}`
-    let channel: 'copy_link' | 'share_sheet' | null = null
     const nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator
+    const intended: 'copy_link' | 'share_sheet' = nav && typeof nav.share === 'function' ? 'share_sheet' : 'copy_link'
+    // Verified shares (SP-GAM-003): someone else's post carries the member's
+    // share token (?s=), which also records the share. The click earns
+    // nothing; a share counts once someone opens the link on Splitpost and
+    // engages with the post. Before the function exists, or if it fails, the
+    // link is shared as before and the share recorded after.
+    let token: string | null = null
+    if (!post.isMine) {
+      try {
+        token = await api.shareLink(post.id, intended)
+      } catch {
+        token = null
+      }
+    }
+    const query = new URLSearchParams()
+    if (code) query.set('r', code)
+    if (token) query.set('s', token)
+    const qs = query.toString()
+    const url = `${window.location.origin}/p/${post.id}${qs ? `?${qs}` : ''}`
+    let channel: 'copy_link' | 'share_sheet' | null = null
     if (nav && typeof nav.share === 'function') {
       try {
         await nav.share({ title: `A post by ${post.author.displayName} on Splitpost`, url })
@@ -350,7 +372,8 @@ export function ShareButton({ post }: { post: Post }) {
         return
       }
     }
-    void api.recordShare(post.id, channel).then(recognize, () => undefined)
+    if (token) say('Link shared', SHARE_POINTS_NOTE)
+    else void api.recordShare(post.id, channel).then(() => recognize({ postId: post.id, action: 'external_share' }), () => undefined)
   }
   if (!features.sharing) return null
   return (
