@@ -2,7 +2,7 @@
 
 # Splitpost Member Privacy Notice
 
-Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.0-interim | Effective date: November 29, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost and approved by its founder; it has not been reviewed by a lawyer.
 
@@ -61,9 +61,8 @@ We never collect payment details. We don't sell personal information.
 | Provider | What it does | Where |
 |---|---|---|
 | Supabase | Database, sign-in, file storage, server functions | Database and files: Canada (Central). Server functions: the Supabase region closest to you when the function runs, which may be outside Canada (for example the United States or Europe) |
-| Vercel | Hosts the app | [FOUNDER TO CONFIRM: Vercel processing locations] |
-| Resend | Sends account emails (for example, email confirmation) | [FOUNDER TO CONFIRM: Resend processing location] |
-| Cloudflare (Turnstile) | Checks at registration and sign-in that you're a person, not an automated program | Cloudflare's global network |
+| Vercel | Hosts the app and delivers it to your device | The app's files are delivered from Vercel's global network, from the location nearest you. The project's configured processing region is Washington, D.C., United States. Vercel may also process request information, such as logs, in other locations under its own terms |
+| Resend | Sends account emails (for example, email confirmation) | United States |
 
 Information processed outside Canada is subject to the laws of those countries and may be accessible to their courts, law enforcement and national security authorities.
 

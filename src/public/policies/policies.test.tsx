@@ -16,7 +16,6 @@ import {
   POLICY_ACCEPTANCE_WORDING,
   RegisterPage,
   policyAcceptance,
-  registrationOpenHere,
   registrationPolicies,
   registrationProblem,
 } from '../auth/RegisterPage'
@@ -76,12 +75,19 @@ function fill(accept: boolean | null) {
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 }
 
-describe('member policies: off until counsel approves and a reviewed PR publishes them', () => {
-  it('nothing is published in this build, and no policy text is in the app', () => {
-    expect(POLICIES_PUBLISHED).toBe(false)
-    expect(registrationPolicies()).toBeNull()
-    expect(APPROVED_MEMBER_POLICIES).toEqual([])
-    expect(POLICY_TEXT_FILES).toEqual([])
+describe('member policies: published by a reviewed PR once the founder approved the interim texts', () => {
+  it('this build publishes the four interim texts, version 1.0-interim, effective November 29, 2026', () => {
+    expect(POLICIES_PUBLISHED).toBe(true)
+    expect(registrationPolicies()?.map((p) => p.key)).toEqual(['terms', 'privacy', 'standards', 'rewards'])
+    expect(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version, p.effectiveDate])).toEqual([
+      ['terms', '1.0-interim', 'November 29, 2026'],
+      ['privacy', '1.0-interim', 'November 29, 2026'],
+      ['standards', '1.0-interim', 'November 29, 2026'],
+      ['rewards', '1.0-interim', 'November 29, 2026'],
+    ])
+    expect(POLICY_TEXT_FILES).toHaveLength(4)
+    // Each keeps its interim label, shown as written.
+    for (const p of APPROVED_MEMBER_POLICIES) expect(p.text, p.key).toMatch(/Not reviewed by legal counsel|Not legally reviewed/i)
   })
 
   it('the app reads the four interim files in docs/policies/interim-1.0 (once they are merged)', () => {
@@ -136,10 +142,10 @@ describe('member policies: off until counsel approves and a reviewed PR publishe
   })
 })
 
-describe('nothing public changes now', () => {
-  it('the policy addresses are not served: the member app address sends them to /app, other builds show not found', async () => {
+describe('what publishing changes', () => {
+  it('each policy address is served on the member app address and shows its document', async () => {
     for (const d of MEMBER_POLICY_DOCUMENTS) {
-      expect(resolveEntry({ hostname: 'app.splitpost.ca', pathname: d.path, search: '', hash: '' }), d.path).toEqual({ kind: 'member', redirectTo: '/app' })
+      expect(resolveEntry({ hostname: 'app.splitpost.ca', pathname: d.path, search: '', hash: '' }), d.path).toEqual({ kind: 'member' })
       render(
         <AuthProvider client={makeClient() as unknown as SupabaseClient}>
           <MemoryRouter initialEntries={[d.path]}>
@@ -147,28 +153,34 @@ describe('nothing public changes now', () => {
           </MemoryRouter>
         </AuthProvider>,
       )
-      expect(await screen.findByText('Page not found'), d.path).toBeTruthy()
+      expect(await screen.findByTestId(`policy-${d.key}`), d.path).toBeTruthy()
+      expect(screen.getByRole('heading', { level: 1 }).textContent, d.path).toContain(d.title)
       cleanup()
     }
   })
 
-  it('on the production address registration stays closed, and the preview form shows the review note, no policies and records none', async () => {
-    expect(registrationOpenHere()).toBe(true) // jsdom is not app.splitpost.ca
+  it('the default registration form lists the four documents, requires acceptance and records the versions', async () => {
     const client = makeClient()
-    renderRegister(client, { open: false })
-    expect(await screen.findByText("Splitpost isn't open to new members yet")).toBeTruthy()
-    cleanup()
     renderRegister(client, {})
     await screen.findByTestId('register-form')
-    expect(screen.getByTestId('policies-pending')).toBeTruthy()
-    expect(screen.queryByTestId('policies')).toBeNull()
-    fill(null)
+    expect(screen.queryByTestId('policies-pending')).toBeNull()
+    expect(screen.getByTestId('policies')).toBeTruthy()
+    fill(true)
     await screen.findByText(/Check your email/)
     const data = (client.auth.signUp.mock.calls[0] as unknown as [{ options: { data: Record<string, unknown> } }])[0].options.data
-    expect(data).toEqual({ registration_code: CODE, adult_attested: true })
+    expect(data).toEqual({
+      registration_code: CODE,
+      adult_attested: true,
+      policies_accepted: { wording: 'policies-v1', terms: '1.0-interim', privacy: '1.0-interim', standards: '1.0-interim', rewards: '1.0-interim' },
+    })
   })
 
-  it('no page links to a policy page', async () => {
+  it('a closed registration still shows no form', async () => {
+    renderRegister(makeClient(), { open: false })
+    expect(await screen.findByText("Splitpost isn't open to new members yet")).toBeTruthy()
+  })
+
+  it('the public site build still links to no member document (the member app footer and registration do)', async () => {
     render(
       <AuthProvider client={makeClient() as unknown as SupabaseClient}>
         <MemoryRouter initialEntries={['/sign-in']}>

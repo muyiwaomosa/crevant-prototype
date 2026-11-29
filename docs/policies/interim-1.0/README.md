@@ -26,10 +26,10 @@ Supporting records: `QUESTION-CLASSIFICATION.md` (the 50 counsel questions in th
 | Step | State |
 |---|---|
 | Prepared | Yes, 1.0-interim |
-| FOUNDER TO CONFIRM fields filled | Partly: F6, F8 and F9 remain (section 4) |
+| FOUNDER TO CONFIRM fields filled | Yes (section 4) |
 | Founder approved | No |
 | Legally reviewed | **No, and not claimed** |
-| Published at registration | No (publication code merged, #169; `POLICIES_PUBLISHED` false) |
+| Published at registration | In the publication PR: `POLICIES_PUBLISHED = true`, effective November 29, 2026 |
 
 ## 3. Acceptance at registration (requirement)
 
@@ -57,14 +57,14 @@ Only the founder knows these. Nothing was invented.
 
 | # | Filled with | Before publication |
 |---|---|---|
-| F1, F2 | 1000859123 ONTARIO INC.; 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada (as in the waitlist notice) | Founder confirms the entity operates the member app and the address |
+| F1, F2 | 1000859123 ONTARIO INC.; 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Confirmed by the founder |
 | F3 | Ontario and applicable federal law, Ontario courts, without taking away a consumer's protection or courts where they live | None |
-| F4, F5 | support@splitpost.ca; privacy@splitpost.ca | Founder confirms both inboxes exist and are monitored |
-| F6 | **Placeholder kept** | Filled with the actual publication date in the publication PR |
+| F4, F5 | support@splitpost.ca; privacy@splitpost.ca | Confirmed by the founder: both active and monitored |
+| F6 | November 29, 2026 | The publication date. If the PR merges on a later day, the date is changed to that day before merging |
 | F7 | The Supabase region closest to the member, possibly outside Canada | None. Verified: Supabase documents that functions "automatically execute in the region closest to the user making the request" unless a region is pinned, and no call in `src` pins one |
-| F8 | **Placeholder kept** | Founder reads the location in Vercel (see `docs/EARLY-ACCESS-ACTIVATION.md`, section e) |
-| F9 | **Placeholder kept** | Founder reads the domain's region in Resend (same section) |
-| F10 | Cloudflare (Turnstile) row kept, at registration and sign-in | CAPTCHA stays on: the founder confirms it in Auth and Vercel (Auth readiness check) |
+| F8 | Delivered from Vercel's global network; the project's configured region is Washington, D.C., United States (`iad1`, founder read it in Vercel); other processing under Vercel's terms | None. The app has no Vercel Functions; the configured region is stated apart from Vercel's wider processing |
+| F9 | United States | None. Founder read it in Resend: `mail.splitpost.ca` verified, sending region United States, click and open tracking not configured |
+| F10 | Cloudflare row removed | None. Founder read it: Supabase CAPTCHA disabled and `VITE_AUTH_TURNSTILE_SITE_KEY` absent in Vercel, kept so for early access. The member app loads no Turnstile without that key (`src/auth/captcha.tsx`). Other protections stay: single-use invitation links, the hook's checks, rate limits |
 | F11 | Purpose based, matching the system: enforcements, notices and appeals are deleted with the account (`on delete cascade`, 20261206000000); the moderation log (`ops.moderation_actions`) keeps ids, the action and a short note, with no purge, reviewed at each policy review | None |
 
 
