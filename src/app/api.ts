@@ -1119,6 +1119,10 @@ export interface AppApi {
   /** Null when profile scores are switched off, for anyone not authorized, or before the function exists. */
   memberConnection(memberId: string): Promise<MemberConnection | null>
   myReferralJourney(): Promise<ReferralJourney | null>
+  /** 20261231200000: the member document versions required now, and which the member hasn't accepted (null before the migration). */
+  myPolicyStatus(): Promise<PolicyStatus | null>
+  /** 20261231200000: accepts exactly the required versions the member was shown. */
+  acceptCurrentPolicies(wording: string, versions: Record<string, string>): Promise<PolicyStatus>
   /** SP-GAM-003: null wherever the function is not deployed yet. */
   videoSessionStart(postId: string): Promise<VideoSession | null>
   videoSessionReport(session: string, intervals: Array<[number, number]>, final: boolean): Promise<VideoReport | null>
@@ -1336,6 +1340,8 @@ export class AppApiError extends Error {
 }
 
 const MESSAGES: Record<string, string> = {
+  versions_changed: "Splitpost's documents were just updated. Reload the page to see the current versions.",
+  not_required: 'There is nothing to accept right now.',
   not_signed_in: 'Please sign in again.',
   profile_incomplete: 'Choose a username and display name first.',
   empty: 'Write something first.',
@@ -1583,6 +1589,18 @@ export function isMissingRequestIdVersion(error: { code?: string; message?: stri
  * "the gate isn't there".
  */
 /** Reads app_my_progress (20261217000000). Amounts are SIMULATED cents. */
+/** The member documents (20261231200000): the required versions, and the ones this member still has to accept. */
+export type PolicyStatus = { required: Record<string, string> | null; outstanding: string[] }
+
+export function toPolicyStatus(x: unknown): PolicyStatus {
+  const r = (x ?? {}) as Record<string, unknown>
+  const req = r.required && typeof r.required === 'object' ? (r.required as Record<string, unknown>) : null
+  return {
+    required: req ? Object.fromEntries(Object.entries(req).map(([k, v]) => [k, String(v)])) : null,
+    outstanding: Array.isArray(r.outstanding) ? r.outstanding.map(String) : [],
+  }
+}
+
 export function toMyProgress(r: Record<string, unknown>): MyProgress {
   if (r.enabled !== true) return { enabled: false }
   const steps = (x: unknown): GoalStep[] =>
@@ -2898,6 +2916,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toMemberConnection(data)
+    },
+    async myPolicyStatus() {
+      const { data, error } = await client.rpc('app_my_policy_status')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_policy_status')) return null
+        throw toAppError(error)
+      }
+      return toPolicyStatus(data)
+    },
+    async acceptCurrentPolicies(wording, versions) {
+      return toPolicyStatus(await rpc<unknown>('app_accept_current_policies', { p_wording: wording, p_versions: versions }))
     },
     async myReferralJourney() {
       const { data, error } = await client.rpc('app_my_referral_journey')

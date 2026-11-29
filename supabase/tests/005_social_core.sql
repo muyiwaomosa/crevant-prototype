@@ -154,6 +154,8 @@ declare
                              'app_founder_integrity_flags', 'app_founder_integrity_scan', 'app_founder_points_reconciliation',
                              'app_founder_release_award', 'app_latest_award', 'app_member_connection', 'app_my_referral_journey',
                              'app_open_shared', 'app_points_schedule', 'app_share_link', 'app_video_session_report', 'app_video_session_start'];
+  -- Policy re-acceptance (20261231200000): the member's own document status and acceptance.
+  reacceptance text[] := array['app_accept_current_policies', 'app_my_policy_status'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -230,6 +232,9 @@ begin
   end if;
   if to_regclass('sim.connection_rules') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || connection) x);
+  end if;
+  if to_regprocedure('public.app_my_policy_status()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || reacceptance) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -422,7 +427,9 @@ begin
                -- founder's official publishing functions (check 041).
                -- And (20261228000000) the pilot start, acquisition cohorts and period figures,
                -- read only by the founder's program report (check 044).
-               and regexp_replace(p.prosrc, 'ops\.(pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions)\M', '', 'g')
+               -- And (20261231200000) the required document versions and the member's own
+               -- acceptances, read and written only for the signed-in member (check 049).
+               and regexp_replace(p.prosrc, 'ops\.(pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).

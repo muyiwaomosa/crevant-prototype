@@ -68,6 +68,8 @@ import {
   type QualificationStatus,
 } from './api'
 import { MemberArea } from './MemberArea'
+import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
+import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
 import { ModerationAppealsPage, ModerationQueuePage, ModerationReportPage } from './moderation'
 import { NoticesPage } from './governance'
 import { AdsManagePage, campaignStory } from './ads'
@@ -223,6 +225,8 @@ function fakeApi(
     },
   }
   // SP-GAM-002: every new function is absent (null) unless a test sets it.
+  // Policy re-acceptance (20261231200000): null (a database without it) unless a test sets a status.
+  const policy = { status: null as null | { required: Record<string, string> | null; outstanding: string[] }, accepts: [] as Array<{ wording: string; versions: Record<string, string> }>, fail: null as null | string }
   const gam = {
     progress: null as ConnectionProgress | null,
     schedule: null as PointsScheduleItem[] | null,
@@ -1705,6 +1709,15 @@ function fakeApi(
     async myReferralJourney() {
       return gam.referrals
     },
+    async myPolicyStatus() {
+      return policy.status
+    },
+    async acceptCurrentPolicies(wording, versions) {
+      if (policy.fail) throw new AppApiError(policy.fail)
+      policy.accepts.push({ wording, versions })
+      policy.status = { required: policy.status?.required ?? null, outstanding: [] }
+      return policy.status
+    },
     async videoSessionStart(postId) {
       gam.videoStarts.push(postId)
       return gam.videoStart
@@ -1894,6 +1907,7 @@ function fakeApi(
     previews,
     rewards,
     gam,
+    policy,
     progression,
     governance,
     ads,
@@ -7734,5 +7748,63 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect((await screen.findByTestId('split-points')).textContent).toMatch(/Reward-eligible270/)
     expect(screen.queryByTestId('split-unified')).toBeNull()
     expect(screen.getByTestId('explain-qualification').textContent).toMatch(/two independent qualifications/)
+  })
+})
+
+describe('updated policies: existing members accept a later required version (20261231200000, Terms section 14)', () => {
+  const appVersions = () => Object.fromEntries(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version]))
+  it('a member with an outstanding document sees only the update until they accept; acceptance sends exactly the versions shown', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: ['rewards'] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Updated Splitpost policies' })).toBeTruthy()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+    const doc = screen.getByTestId('policy-update-rewards')
+    expect(within(doc).getByRole('link').getAttribute('href')).toBe('/rewards-rules')
+    expect(screen.queryByTestId('policy-update-terms')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByText('Please confirm that you have read and agree to the updated documents.')).toBeTruthy()
+    expect(policy.accepts).toHaveLength(0)
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
+  })
+
+  it('nothing outstanding, or a database without the step: straight into the app', async () => {
+    for (const status of [null, { required: appVersions(), outstanding: [] }]) {
+      const { api, policy } = fakeApi()
+      policy.status = status
+      const { unmount } = renderApp('/app', api)
+      expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+      expect(screen.queryByTestId('policy-update')).toBeNull()
+      unmount()
+    }
+  })
+
+  it('when the required versions are not the ones this app publishes, nothing can be accepted yet', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: { ...appVersions(), rewards: '9.9-interim' }, outstanding: ['rewards'] }
+    renderApp('/app', api)
+    expect(await screen.findByText(/documents are being updated\. Please reload this page/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Accept and continue' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+  })
+
+  it('a refusal from the server is explained, and the member stays on the update', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: ['rewards'] }
+    policy.fail = 'versions_changed'
+    renderApp('/app', api)
+    fireEvent.click(await screen.findByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByText(/were just updated\. Reload the page/)).toBeTruthy()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+  })
+
+  it('shows the bullet points of a text\'s "What changed" section', () => {
+    const text = ['# Rules', '', '## What changed in version 1.1', '', '* There is now **one kind** of point.', '* Likes earn nothing.', '', '## 1. Points', '* Not this one.'].join('\n')
+    expect(whatChanged(text)).toEqual(['There is now one kind of point.', 'Likes earn nothing.'])
+    expect(whatChanged('# Rules\n\n## 1. Points\n* Nothing changed here.')).toEqual([])
   })
 })

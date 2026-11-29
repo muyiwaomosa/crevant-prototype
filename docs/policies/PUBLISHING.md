@@ -45,7 +45,7 @@ Each is named in `src/public/policies/registry.ts` and `approved.ts`. A later se
   * `recorded_at`.
 
   The records are never edited, and are removed only with the account. The user metadata only carries the acceptance from the form to the server. A refused claim leaves nothing behind.
-* Nothing changes while no versions are required. Existing members aren't affected. Asking them to accept a later version is a separate decision.
+* Nothing changes while no versions are required. Existing members accept a later required version in the app (20261231200000, below).
 
 ## Publishing, in order
 
@@ -65,6 +65,11 @@ Each is named in `src/public/policies/registry.ts` and `approved.ts`. A later se
    * The smoke test (`docs/EARLY-ACCESS-ACTIVATION.md`, section c) shows four rows in `ops.policy_acceptances` for the test account.
 
 **A later version:** update the file, with its new version line, and deploy. Then set the new versions (step 4). New sign-ups accept the new versions, and earlier acceptances stay tied to the versions they saw.
+* **Existing members** (20261231200000, Terms section 14) see **Updated Splitpost policies** before anything else in the app:
+  * it lists each document whose required version they haven't accepted, with its "What changed" section;
+  * they accept, or sign out, or delete their account from account settings;
+  * `public.app_accept_current_policies` records exactly the required versions, with source `in_app` and wording `reaccept-v1`, in `ops.policy_acceptances`;
+  * if the app's published versions and the required ones differ (the minutes between deploying and requiring), the page asks them to reload and records nothing.
 
 **To stop requiring them** (for example, to roll back the publication), run `select ops.set_policy_requirements('founder', null, null, null, null, '<reason>');`. The change is recorded, and every acceptance is kept.
 

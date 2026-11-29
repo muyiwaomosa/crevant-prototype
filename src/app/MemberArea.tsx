@@ -24,6 +24,7 @@ import { ConnectionProvider } from './connection'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider } from './tour'
 import { OfficialProvider } from './officialContext'
+import { PolicyGate } from './policyUpdate'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -91,6 +92,8 @@ function Gate() {
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
+      <PolicyGate>
       <OfficialProvider>
       <AvatarProvider>
       <PostMetaProvider>
@@ -118,6 +121,7 @@ function Gate() {
       </PostMetaProvider>
       </AvatarProvider>
       </OfficialProvider>
+      </PolicyGate>
     </ProfileProvider>
   )
 }
