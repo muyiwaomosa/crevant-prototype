@@ -3,6 +3,7 @@ import { Link, Outlet } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import { SplitpostWordmark } from './landing/ui/SplitpostWordmark'
 import { PUBLIC_SITE_URL } from './member-host'
+import { registrationPolicies } from './auth/RegisterPage'
 
 /**
  * The layout for sign in, password reset, the invitation link and the privacy
@@ -47,6 +48,12 @@ export function MemberHostLayout({ account }: { account: ReactNode }) {
             <Link to="/privacy" className="hover:text-sp-secondary-on-dark">
               Privacy
             </Link>
+            {/* The member documents, once published (none today). */}
+            {registrationPolicies()?.map((p) => (
+              <Link key={p.key} to={p.path} className="hover:text-sp-secondary-on-dark">
+                {p.title}
+              </Link>
+            ))}
             <a href={PUBLIC_SITE_URL} data-testid="public-site-link" className="inline-flex items-center gap-1.5 hover:text-sp-secondary-on-dark">
               Splitpost website <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="sr-only"> (www.splitpost.ca)</span>

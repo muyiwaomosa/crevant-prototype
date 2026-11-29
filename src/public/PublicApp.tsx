@@ -13,9 +13,11 @@ import { VerifyEmailPage } from './waitlist/VerifyEmailPage'
 import { PublicNotFound } from './PublicNotFound'
 import { PrivacyPage } from './PrivacyPage'
 import { PilotAccessPage } from './PilotAccessPage'
+import { PolicyPage } from './policies/PolicyPage'
+import type { ApprovedPolicy } from './policies/approved'
 import { SignInPage } from './auth/SignInPage'
 import { PublicPostPage } from './PublicPostPage'
-import { RegisterPage } from './auth/RegisterPage'
+import { RegisterPage, registrationPolicies } from './auth/RegisterPage'
 import { ForgotPasswordPage } from './auth/ForgotPasswordPage'
 import { ConfirmPage } from './auth/ConfirmPage'
 import { SetPasswordPage } from './auth/SetPasswordPage'
@@ -89,6 +91,15 @@ function memberAreaRoute() {
   )
 }
 
+/**
+ * The member documents (src/public/policies), each at its own path, only
+ * once published: today there are none, so these paths are served as before
+ * (not found, or /app on the member app address).
+ */
+function policyRoutes(backTo: string, policies: ApprovedPolicy[] | null = registrationPolicies()) {
+  return (policies ?? []).map((p) => <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage policy={p} backTo={backTo} />} />)
+}
+
 /** Previews and local builds: the public site pages, the account pages and the members area. */
 function AllRoutes() {
   return (
@@ -100,6 +111,7 @@ function AllRoutes() {
         <Route path="waitlist/verify" element={<VerifyEmailPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="pilot-access" element={<PilotAccessPage />} />
+        {policyRoutes('/')}
         {/* The earlier creator and supporter pages now point to the one waitlist. */}
         <Route path="join/creator" element={<Navigate to="/join" replace />} />
         <Route path="join/supporter" element={<Navigate to="/join" replace />} />
@@ -165,6 +177,7 @@ function MemberHostRoutes() {
           }
         />
         <Route path="privacy" element={<PrivacyPage backTo="/app" />} />
+        {policyRoutes('/app')}
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
       {memberAreaRoute()}
