@@ -50,6 +50,19 @@ export function Invitation() {
           <p data-testid="invitation-disclosure" className="mt-4 max-w-xl text-sm leading-relaxed text-sp-muted-on-dark">
             {copy.disclosure}
           </p>
+          {/* The founder sign-off, restored beneath the invitation with its approved wording. */}
+          <div data-testid="founder-signoff" className="mt-8 flex items-center gap-3">
+            <img
+              src="/media/landing/founder.jpg"
+              alt=""
+              width={640}
+              height={640}
+              loading="lazy"
+              decoding="async"
+              className="h-10 w-10 rounded-full object-cover ring-2 ring-white/25"
+            />
+            <p className="text-sm font-semibold text-white">{copy.signOff}</p>
+          </div>
         </div>
 
         {/* The pilot disclosures (BRD-10), word for word, as on /join. */}

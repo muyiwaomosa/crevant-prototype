@@ -412,6 +412,14 @@ describe('THE INVITATION and the pilot disclosures', () => {
     expect(t).toContain(DISCLOSURES.noGuarantee)
     expect(landing().querySelectorAll('[data-testid="pilot-details"]')).toHaveLength(1)
   })
+  it('is signed by the founder beneath the invitation, with the founder photo and the approved wording (restored Nov 29)', () => {
+    const sign = inv().querySelector('[data-testid="founder-signoff"]')!
+    expect(norm(sign).trim()).toBe('Muyiwa Omosa, Founder of Splitpost')
+    expect(sign.querySelector('img')!.getAttribute('src')).toBe('/media/landing/founder.jpg')
+    // Beneath the invitation: after the call to action and its disclosure, before the pilot list.
+    const order = [...inv().querySelectorAll('[data-testid="invitation-disclosure"], [data-testid="founder-signoff"], [data-testid="pilot-details"]')].map((e) => e.getAttribute('data-testid'))
+    expect(order).toEqual(['invitation-disclosure', 'founder-signoff', 'pilot-details'])
+  })
   it('has a phone-only waitlist bar that starts hidden', () => {
     const bar = landing().querySelector('[data-testid="mobile-waitlist-bar"]')!
     expect(bar.getAttribute('aria-hidden')).toBe('true')
