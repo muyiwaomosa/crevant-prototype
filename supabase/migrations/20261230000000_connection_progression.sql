@@ -25,8 +25,9 @@
 --             Original-post CP joins the fan pool only if
 --             original_posts_in_pool is also true (default false, a founder
 --             decision).
--- 2. Schedule gam2-v1 (general / Clique / rewarded actions a day): like
---    1/5/10, save 2/10/5, meaningful comment 3/15/5, qualified video
+-- 2. Schedule gam2-v1 (general / Clique / rewarded actions a day): like 0
+--    (founder, Nov 29: interest, not a connection; the row stays), save
+--    2/10/5, meaningful comment 3/15/5, qualified video
 --    completion 3/15/5, repost 5/25/3, verified external share 5/25/3,
 --    qualified referral 20/-/2; original posts 0 (founder proposal: no
 --    automatic publishing points; the rule row stays). Follows, Clique, post
@@ -45,8 +46,9 @@
 --    member and video. Client-reported playback is never proof of attention.
 -- 5. Verified external share: the click alone earns nothing. A share link
 --    (app_share_link) earns only when a different signed-in member opens it
---    (app_open_shared) AND then engages with the post (a like, save,
---    meaningful comment, video completion or repost), once per sharer and post.
+--    (app_open_shared) AND then engages with the post (a save, meaningful
+--    comment, video completion or repost; a like is not engagement enough),
+--    once per sharer and post.
 -- 6. Integrity: one rewarded action per member, post and action (undo and
 --    redo never re-award); never your own content; meaningful and
 --    non-duplicate comments (the same text by the same member within 7 days
@@ -57,7 +59,8 @@
 -- 7a. Qualification (founder decision, Nov 29; unified economy only). All
 --    legitimate CP takes part from day one and settles monthly whatever the
 --    member's qualification. A member's settled allocations stay LOCKED until
---    their lifetime score reaches 2,500 CP (recorded once as a consumer
+--    their qualifying score (the lifetime score less points on integrity
+--    hold, sim.qualifying_score) reaches 2,500 CP (recorded once as a consumer
 --    qualification with basis connection_score) AND the founder approves it
 --    after integrity review (app_founder_decide_connection_qualification, the
 --    existing sim.qualification_decisions). Approval unlocks 100% of the
@@ -1048,9 +1051,10 @@ begin
 end;
 $$;
 
--- A visitor who came through a share link engages with the post (rewarded or
--- not, because a limit was reached): the sharer's share is verified, once per
--- sharer and post. Shares themselves never verify other shares.
+-- A visitor who came through a share link engages with the post (a save,
+-- meaningful comment, video completion or repost, rewarded or not because a
+-- limit was reached): the sharer's share is verified, once per sharer and
+-- post. Likes earn nothing and don't verify; shares never verify other shares.
 create function sim.share_verification()
 returns trigger
 language plpgsql
@@ -1061,7 +1065,7 @@ declare
   r record;
 begin
   if new.member_id is null or new.post_id is null or new.source_key like 'restored:%'
-     or new.action not in ('like', 'save', 'meaningful_comment', 'video_completion', 'repost') then
+     or new.action not in ('save', 'meaningful_comment', 'video_completion', 'repost') then
     return null;
   end if;
   if tg_table_name = 'points_ledger' then
@@ -1137,6 +1141,8 @@ begin
     'progress_pct', v_level -> 'progress_pct',
     -- Display only: reaching it unlocks nothing (no qualification, eligibility or financial state).
     'qualification_target', v_conn.qualification_target,
+    -- The lifetime score less points on integrity hold: what counts toward qualification.
+    'qualifying_score', sim.qualifying_score(v_uid),
     'meets_qualification_target', sim.qualifying_score(v_uid) >= v_conn.qualification_target and sim.in_good_standing(v_uid),
     'clique_multiplier', v_conn.clique_multiplier,
     'unified_economy', (select s.unified_economy from sim.reward_settings s where s.id),
@@ -1494,7 +1500,7 @@ comment on function public.app_founder_release_award(bigint, text) is 'Founder: 
 create function public.app_founder_points_reconciliation()
 returns table (username text, test boolean, historical_recognized bigint, historical_reward_eligible_pending bigint,
                historical_reward_eligible_approved bigint, historical_reward_eligible_settled bigint, referral_recognition bigint,
-               lifetime_score bigint, economy_unsettled bigint, economy_settled bigint, implication text)
+               lifetime_score bigint, qualifying_score bigint, held_points bigint, economy_unsettled bigint, economy_settled bigint, implication text)
 language plpgsql
 stable
 security definer
@@ -1514,11 +1520,16 @@ begin
          coalesce(sum(l.points) filter (where l.redeemable and not l.economy and l.reverses is null and sim.award_state(l.id) = 'settled'), 0)::bigint,
          coalesce(sum(l.points) filter (where l.action = 'qualified_referral_recognition' and l.reverses is null and sim.award_state(l.id) = 'recognized'), 0)::bigint,
          sim.connection_score(m.member_id),
+         sim.qualifying_score(m.member_id),
+         sim.connection_score(m.member_id) - sim.qualifying_score(m.member_id),
          (sim.member_accounting(m.member_id) ->> 'unsettled')::bigint,
          (sim.member_accounting(m.member_id) ->> 'settled')::bigint,
-         case when bool_or(l.redeemable and not l.economy and l.reverses is null)
-              then 'Legacy reward-eligible points keep their own review and settlement states. They are not converted, repriced or counted in the lifetime score (their contribution is counted once, through its recognition where one exists).'
-              else 'None: no legacy reward-eligible points.' end
+         concat_ws(' ',
+           case when bool_or(l.redeemable and not l.economy and l.reverses is null)
+                then 'Legacy reward-eligible points keep their own review and settlement states. They are not converted, repriced or counted in the lifetime score (their contribution is counted once, through its recognition where one exists).'
+                else 'No legacy reward-eligible points.' end,
+           case when sim.qualifying_score(m.member_id) < sim.connection_score(m.member_id)
+                then 'Points on integrity hold stay in the lifetime score but count toward neither qualification nor settlement until released.' end)
   from (select distinct x.member_id from sim.points_ledger x where x.member_id is not null) m
   join sim.points_ledger l on l.member_id = m.member_id
   left join public.profiles p on p.id = m.member_id
@@ -1526,7 +1537,7 @@ begin
   order by p.username;
 end;
 $$;
-comment on function public.app_founder_points_reconciliation() is 'Founder: per member, historical recognized and reward-eligible points (pending, approved, settled), referral recognition, the lifetime Connection Score under the new definition, unified-economy CP, and the implication. Read only; nothing is converted.';
+comment on function public.app_founder_points_reconciliation() is 'Founder: per member, historical recognized and reward-eligible points (pending, approved, settled), referral recognition, the lifetime Connection Score under the new definition, the qualifying score (less points on hold), unified-economy CP, and the implication. Read only; nothing is converted.';
 
 create function public.app_founder_connection_overview()
 returns jsonb
@@ -1555,7 +1566,7 @@ begin
     ), awards as (
       select * from l where l.reverses is null and l.points > 0
     ), scores as (
-      select a.user_id, sim.connection_score(a.user_id) as score from ops.member_access a
+      select a.user_id, sim.connection_score(a.user_id) as score, sim.qualifying_score(a.user_id) as qualifying from ops.member_access a
       where a.status = 'active' and (a.expires_at is null or a.expires_at > pg_catalog.now()) and a.cohort not in ('tester', 'founder')
     )
     select pg_catalog.jsonb_build_object(
@@ -1598,12 +1609,15 @@ begin
                    'members', (select count(*) from scores s where (sim.connection_level(s.score) ->> 'level')::integer = lv.level))
                    order by lv.level)
                  from sim.connection_levels lv where lv.version = v_conn.version),
-      'members_at_target', (select count(*) from scores s where s.score >= v_conn.qualification_target),
-      -- Days from a member's first award to the award that took them past the target.
+      -- At the target without held points (points under review never count toward qualification).
+      'members_at_target', (select count(*) from scores s where s.qualifying >= v_conn.qualification_target),
+      'members_at_target_with_held_points', (select count(*) from scores s where s.score >= v_conn.qualification_target and s.qualifying < v_conn.qualification_target),
+      -- Days from a member's first award to the award that took them past the target (held awards left out).
       'median_days_to_target', (select pg_catalog.percentile_cont(0.5) within group (order by t.days) from (
                                   select extract(epoch from (min(c.created_at) filter (where c.running >= v_conn.qualification_target) - min(c.created_at))) / 86400 as days
                                   from (select a.member_id, a.created_at, sum(a.points) over (partition by a.member_id order by a.id) as running
-                                        from awards a where (not a.redeemable or a.economy)) c
+                                        from awards a where (not a.redeemable or a.economy) and sim.award_state(a.id) in ('recognized', 'approved', 'settled')
+                                          and not sim.award_held(a.id)) c
                                   group by c.member_id
                                   having max(c.running) >= v_conn.qualification_target) t),
       'members_hitting_limits_today', (select count(distinct u.member_id) from sim.unrewarded u

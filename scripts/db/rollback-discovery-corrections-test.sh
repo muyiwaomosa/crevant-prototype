@@ -52,8 +52,14 @@ if [ $code -eq 0 ] && grep -q 'Applied' <<<"$out"; then ok "apply succeeds"; els
 [ "$(kept)" = "$before" ] && ok "every profile, detail, interest, posting topic, post and membership is kept" || bad "rows changed: $before then $(kept)"
 out=$(rollback check ""); code=$?
 [ $code -ne 0 ] && grep -q 'expected objects are missing' <<<"$out" && ok "a second run refuses" || bad "a second run did not refuse (exit $code)"
-out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance.sql 2>&1); code=$?
-[ $code -eq 0 ] && grep -q 'Check only' <<<"$out" && ok "the policy acceptance rollback check then passes" || bad "policy acceptance rollback check after (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+# The next newest migration's rollback check then passes: connection progression (20261230000000) when recorded, else policy acceptance.
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261230000000')")" = t ]; then
+  next=scripts/db/staging-rollback-connection-progression.sql; next_name="connection progression"
+else
+  next=scripts/db/staging-rollback-policy-acceptance.sql; next_name="policy acceptance"
+fi
+out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f "$next" 2>&1); code=$?
+[ $code -eq 0 ] && grep -q 'Check only' <<<"$out" && ok "the $next_name rollback check then passes" || bad "$next_name rollback check after (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
 
 echo "Discovery corrections rollback tests: $pass passed, $failed failed"
 [ $failed -eq 0 ]

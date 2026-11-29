@@ -91,7 +91,7 @@ off.
 
 | Action | General | Clique (5x) | Rewarded a day |
 |---|---|---|---|
-| Like | 1 | 5 | 10 |
+| Like | **0** (founder, Nov 29: interest, not a connection; the rule row stays) | none | 10 (not applicable) |
 | Save | 2 | 10 | 5 |
 | Meaningful comment (at least 20 visible characters, not a repeat) | 3 | 15 | 5 |
 | Qualified video completion | 3 | 15 | 5 |
@@ -136,8 +136,10 @@ the action still happens but isn't rewarded. It is recorded in
   and flags are all append-only.
 * **Holds and flags.**
   * `app_founder_hold_award` and `app_founder_release_award` hold a single
-    unified-economy award. It stays in the score but leaves the pool and
-    settlement until released.
+    unified-economy award. It stays in the displayed lifetime score, but
+    counts toward neither qualification (`sim.qualifying_score`) nor
+    settlement (`sim.in_pool`) until released. Releasing it re-checks
+    qualification.
   * `app_founder_integrity_scan` records deterministic flags for review, never
     penalties: reciprocal engagement, pair concentration, referral lockstep
     and repetitive content. Artificial playback is flagged as it happens.
@@ -145,8 +147,9 @@ the action still happens but isn't rewarded. It is recorded in
 * **Verified external share.** A share click earns nothing. `app_share_link`
   gives the sharer a token to put in the shared link. When a different
   signed-in member (not the author) opens it (`app_open_shared`) **and then
-  engages** with the post (a like, save, meaningful comment, video completion
-  or repost, rewarded or not), the sharer earns the share once per post.
+  engages** with the post (a save, meaningful comment, video completion or
+  repost, rewarded or not; a like isn't enough), the sharer earns the share
+  once per post.
   * Visitors who aren't signed in don't count: public previews are off in
     member Production.
   * Registration through a shared link is designed but not built.
@@ -172,8 +175,9 @@ the action still happens but isn't rewarded. It is recorded in
 * **Qualification** (unified economy, founder decision of Nov 29):
   * All legitimate CP takes part from day one and settles monthly, whatever
     the member's qualification. Settled allocations stay **locked**.
-  * When the lifetime score reaches **2,500 CP**, in good standing with
-    active membership, the member is recorded once as
+  * When the **qualifying score** (the lifetime score less points on
+    integrity hold, `sim.qualifying_score`) reaches **2,500 CP**, in good
+    standing with active membership, the member is recorded once as
     `eligible_awaiting_review` (a consumer qualification with
     `basis = 'connection_score'`).
   * The founder decides with `app_founder_decide_connection_qualification`
@@ -222,7 +226,9 @@ Returns:
 * `score`, `today`, `this_month`, `daily_limit` (200)
 * `level`, `level_name`, `next_level`, `next_name`, `next_threshold`,
   `remaining`, `progress_pct`, `levels`
-* `qualification_target` (2500), `meets_qualification_target` (display),
+* `qualification_target` (2500), `qualifying_score` (the lifetime score less
+  held points), `meets_qualification_target` (display, on the qualifying
+  score),
   `clique_multiplier` (5), `unified_economy`
 * `unsettled`, `settled`, `on_hold` (CP)
 * `qualified`, `qualification_state` (one of `not_eligible`,
@@ -235,14 +241,15 @@ Returns:
 
 Returns `[{action, label, general, clique, daily_limit}]`.
 
-* The actions are like, save, meaningful_comment, video_completion, repost,
+* The actions are save, meaningful_comment, video_completion, repost,
   external_share and qualified_referral.
-* Original posts are left out while they earn 0.
+* Likes and original posts are left out while they earn 0.
 
 #### `app_latest_award(p_post, p_action)`
 
 Returns `{status, points, clique}`, where `status` is one of `recognized`,
-`pending_review`, `held`, `limit_reached` or `none`.
+`pending_review`, `held`, `limit_reached` or `none` (always `none` for likes,
+which earn 0).
 
 * `p_action` is one of like, save, meaningful_comment, repost,
   external_share, original_post or video_completion.
@@ -288,7 +295,8 @@ Test accounts are excluded throughout. It reports:
 * video completion awards
 * average score per active member
 * level distribution
-* members at the target, and the median days to reach it
+* members at the target without held points (plus those at it only with
+  held points), and the median days to reach it (held awards left out)
 * members hitting limits today, and unrewarded actions by reason
 * the top member's and top creator's share of issuance
 * flags, holds and reversals
@@ -325,8 +333,8 @@ and are counted in the score only through their recognition.
   false.
 * **Referral award.** Whether the single 20 CP referral award is
   reward-eligible before Production, and retiring the 100 award.
-* **Settled holds.** Holds keep CP in the lifetime score. Decide whether held
-  CP should leave the score instead.
+* **Displayed score.** Held CP stays in the displayed lifetime score but never
+  counts toward qualification or settlement. Confirm.
 * **Approved referrals.** Historical approved referrals receive no
   retrospective 20 CP recognition.
 * **Profile scores.** Turning on `profile_scores`.

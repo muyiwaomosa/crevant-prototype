@@ -1,6 +1,6 @@
 -- TEST ONLY (throwaway databases). The connection economy (20261230000000,
 -- SP-GAM-002/003): the gam2-v1 schedule and limits, the Clique multiplier and
--- its 24-hour rule, likes, comments, verified shares and video completion, the
+-- its 24-hour rule, likes (0 CP), comments, verified shares and video completion, the
 -- integrity records, referrals with and without the unified economy, the
 -- Connection Score and levels, the API, and (unified economy) monthly
 -- settlement, carry-forward, qualification and unlocking. Members and the
@@ -10,15 +10,16 @@
 --   R ...e001 referrer  N ...e002, M ...e003, K ...e004 joined through R's link
 --   T ...7001 tester    X ...b001 no membership   G ...9001 member
 --   P ...aa01, Q ...aa02 members for settlement   S ...aa03 member for the issuance limit
+--   H ...aa04, J ...aa05 members whose points go on integrity hold
 \set ON_ERROR_STOP on
 
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0ca0c030' || n)::uuid, 'cp-' || n || '@example.test', now(), '{}'
-from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', 'b001', '9001', 'aa01', 'aa02', 'aa03']) n;
+from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', 'b001', '9001', 'aa01', 'aa02', 'aa03', 'aa04', 'aa05']) n;
 reset role;
 update public.profiles p set username = 'cp_' || n, display_name = 'Cp ' || upper(n)
-from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', 'b001', '9001', 'aa01', 'aa02', 'aa03']) n
+from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', 'b001', '9001', 'aa01', 'aa02', 'aa03', 'aa04', 'aa05']) n
 where p.id = ('00000000-0000-4000-8000-0ca0c030' || n)::uuid;
 
 create function pg_temp.g(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-0ca0c030' || n)::uuid $$;
@@ -70,11 +71,11 @@ $$;
 update ops.member_launch_settings set founder_user_id = pg_temp.g('f001') where id;
 select ops.grant_member_access(pg_temp.g('f001'), 'founder', 'cp-test');
 select ops.grant_member_access(pg_temp.g(n), 'fan', 'cp-test')
-from unnest(array['a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '9001', 'aa01', 'aa02', 'aa03']) n;
+from unnest(array['a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '9001', 'aa01', 'aa02', 'aa03', 'aa04', 'aa05']) n;
 select ops.grant_member_access(pg_temp.g('7001'), 'tester', 'cp-test');
 insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.g(n), 'adult-v1', 'test'
-from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', '9001', 'aa01', 'aa02', 'aa03']) n
+from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', '9001', 'aa01', 'aa02', 'aa03', 'aa04', 'aa05']) n
 on conflict do nothing;
 
 -- Posts: C 1-40, D 41-80, R 81-99, T/N/M/F 100-139.
@@ -110,20 +111,23 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 2. Likes: 1 once per member and post; unlike and like again never re-award; never your own.
+-- 2. Likes earn 0 CP (founder, Nov 29): no award, general or Clique; the like itself stands.
 do $$
 begin
   perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(1)));
   perform pg_temp.run('a001', format('select public.app_unlike(%L)', pg_temp.x(1)));
   perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(1)));
   perform pg_temp.run('c001', format('select public.app_like(%L)', pg_temp.x(2)));
-  if pg_temp.pts('a001') <> 'like:1:recognized' or pg_temp.pts('c001') <> '' then
+  if pg_temp.pts('a001') <> '' or pg_temp.pts('c001') <> ''
+     or not exists (select 1 from social.likes where user_id = pg_temp.g('a001') and post_id = pg_temp.x(1))
+     or exists (select 1 from sim.unrewarded where action = 'like') then
     raise exception 'FAIL: likes: A %, C %', pg_temp.pts('a001'), pg_temp.pts('c001');
   end if;
-  if pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', pg_temp.x(1), 'like')) <> '{"status": "recognized", "points": 1, "clique": false}'::jsonb then
-    raise exception 'FAIL: likes: latest award';
+  if pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', pg_temp.x(1), 'like')) <> '{"status": "none", "points": 0, "clique": false}'::jsonb
+     or not exists (select 1 from sim.point_rules where version = 'gam2-v1' and action = 'like' and points = 0 and clique_points is null) then
+    raise exception 'FAIL: likes: latest award or the rule row';
   end if;
-  raise notice 'PASS: likes: 1 CP once per member and post, not again after unlike and like, never for your own post';
+  raise notice 'PASS: likes: 0 CP (no award, latest award none); the like stands and the rule row stays';
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -145,12 +149,14 @@ begin
   perform pg_temp.run('a001', format('select public.app_repost(%L)', pg_temp.x(1)));                                                     -- 25
   perform pg_temp.run('a001', format('select public.app_unrepost(%L)', pg_temp.x(1)));
   perform pg_temp.run('a001', format('select public.app_repost(%L)', pg_temp.x(1)));                                                     -- again: nothing
-  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(3)));                                                       -- 5
+  perform pg_temp.run('a001', format('select public.app_save(%L)', pg_temp.x(3)));                                                       -- 10
+  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(3)));                                                       -- a Clique like: still 0
   -- D is not in A's Clique: general.
-  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(41)));                                                      -- 1
+  perform pg_temp.run('a001', format('select public.app_save(%L)', pg_temp.x(41)));                                                      -- 2
   perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(41), 'A thoughtful note on this post, D.'));    -- 3
   perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(42), 'A thoughtful note on this post, D!'));    -- same text: nothing
-  if pg_temp.pts('a001') <> 'like:1:recognized,save:2:recognized,meaningful_comment:15:recognized:clique,repost:25:recognized:clique,like:5:recognized:clique,like:1:recognized,meaningful_comment:3:recognized' then
+  if pg_temp.pts('a001') <> 'save:2:recognized,meaningful_comment:15:recognized:clique,repost:25:recognized:clique,save:10:recognized:clique,save:2:recognized,meaningful_comment:3:recognized'
+     or pg_temp.latest('a001', pg_temp.x(3), 'like') <> 'none' then
     raise exception 'FAIL: Clique: %', pg_temp.pts('a001');
   end if;
   if not exists (select 1 from sim.unrewarded where member_id = pg_temp.g('a001') and reason = 'duplicate_comment' and post_id = pg_temp.x(42)) then
@@ -159,8 +165,8 @@ begin
   -- Removed and added again: the 24 hours start over.
   perform pg_temp.run('a001', format('select public.app_clique_remove(%L)', pg_temp.g('c001')));
   perform pg_temp.run('a001', format('select public.app_clique_add(%L)', pg_temp.g('c001')));
-  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(4)));
-  if (select points || ':' || clique from sim.points_ledger where member_id = pg_temp.g('a001') and post_id = pg_temp.x(4)) <> '1:false' then
+  perform pg_temp.run('a001', format('select public.app_save(%L)', pg_temp.x(4)));
+  if (select points || ':' || clique from sim.points_ledger where member_id = pg_temp.g('a001') and post_id = pg_temp.x(4)) <> '2:false' then
     raise exception 'FAIL: Clique: re-adding did not restart the 24 hours';
   end if;
   raise notice 'PASS: Clique: 5x only after 24 continuous hours (removing and re-adding restarts); one reward per member, post and action; the same comment text earns once';
@@ -171,18 +177,26 @@ end $$;
 do $$
 declare i integer; n integer;
 begin
-  -- A has 4 rewarded likes today; 10 more likes on D's posts reward 6 (10 a day).
-  for i in 43 .. 52 loop
+  -- A has 4 rewarded saves today; 5 more saves on D's posts reward 1 (5 a day).
+  for i in 43 .. 47 loop
+    perform pg_temp.run('a001', format('select public.app_save(%L)', pg_temp.x(i)));
+  end loop;
+  n := (select count(*) from sim.points_ledger where member_id = pg_temp.g('a001') and action = 'save' and reverses is null);
+  if n <> 5 or not exists (select 1 from social.saves where member_id = pg_temp.g('a001') and post_id = pg_temp.x(47)) then
+    raise exception 'FAIL: save limit: % rewarded', n;
+  end if;
+  if pg_temp.latest('a001', pg_temp.x(47), 'save') <> 'limit_reached' or pg_temp.latest('a001', pg_temp.x(43), 'save') <> 'recognized' then
+    raise exception 'FAIL: latest award past the limit: %', pg_temp.latest('a001', pg_temp.x(47), 'save');
+  end if;
+  -- Likes never count toward a limit: twelve likes, no award and no unrewarded record.
+  for i in 43 .. 54 loop
     perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(i)));
   end loop;
-  n := (select count(*) from sim.points_ledger where member_id = pg_temp.g('a001') and action = 'like' and reverses is null);
-  if n <> 10 or not exists (select 1 from social.likes where user_id = pg_temp.g('a001') and post_id = pg_temp.x(52)) then
-    raise exception 'FAIL: like limit: % rewarded', n;
+  if exists (select 1 from sim.points_ledger where member_id = pg_temp.g('a001') and action = 'like')
+     or exists (select 1 from sim.unrewarded where member_id = pg_temp.g('a001') and action = 'like') then
+    raise exception 'FAIL: likes earned or were limited';
   end if;
-  if pg_temp.latest('a001', pg_temp.x(52), 'like') <> 'limit_reached' then
-    raise exception 'FAIL: latest award past the limit: %', pg_temp.latest('a001', pg_temp.x(52), 'like');
-  end if;
-  raise notice 'PASS: limits: 10 likes a day are rewarded; later likes still count as likes, and the app is told limit_reached';
+  raise notice 'PASS: limits: 5 saves a day are rewarded; later saves still count as saves, and the app is told limit_reached; likes never earn';
 end $$;
 -- The per-creator (100 CP) and overall (200 CP) daily limits, with S keeping C, D and R in an aged Clique.
 select pg_temp.aged_clique('aa03', 'c001'), pg_temp.aged_clique('aa03', 'd001'), pg_temp.aged_clique('aa03', 'e001');
@@ -232,7 +246,12 @@ begin
      or exists (select 1 from sim.points_ledger where member_id = pg_temp.g('9001') and action = 'external_share') then
     raise exception 'FAIL: share: verified by a visit alone, or by the sharer';
   end if;
+  -- A like is not engagement enough (it earns nothing).
   perform pg_temp.run('e002', format('select public.app_like(%L)', pg_temp.x(60)));
+  if exists (select 1 from sim.points_ledger where member_id = pg_temp.g('9001') and action = 'external_share') then
+    raise exception 'FAIL: share: verified by a like';
+  end if;
+  perform pg_temp.run('e002', format('select public.app_repost(%L)', pg_temp.x(60)));
   perform pg_temp.call('e003', format('select public.app_open_shared(%L)', t));
   perform pg_temp.run('e003', format('select public.app_save(%L)', pg_temp.x(60)));
   if (select count(*) from sim.points_ledger where member_id = pg_temp.g('9001') and action = 'external_share') <> 1
@@ -339,8 +358,7 @@ begin
     raise exception 'FAIL: progress: % (score %)', r, s;
   end if;
   r := pg_temp.call('a001', 'select public.app_points_schedule()');
-  if r <> '[{"label": "Like", "action": "like", "clique": 5, "general": 1, "daily_limit": 10},
-           {"label": "Save", "action": "save", "clique": 10, "general": 2, "daily_limit": 5},
+  if r <> '[{"label": "Save", "action": "save", "clique": 10, "general": 2, "daily_limit": 5},
            {"label": "Meaningful comment", "action": "meaningful_comment", "clique": 15, "general": 3, "daily_limit": 5},
            {"label": "Video completion", "action": "video_completion", "clique": 15, "general": 3, "daily_limit": 5},
            {"label": "Repost", "action": "repost", "clique": 25, "general": 5, "daily_limit": 3},
@@ -403,7 +421,7 @@ end $$;
 do $$
 declare a bigint; s0 bigint := pg_temp.score('9001');
 begin
-  perform pg_temp.run('e003', format('select public.app_like(%L)', pg_temp.x(101)));
+  perform pg_temp.run('e003', format('select public.app_save(%L)', pg_temp.x(101)));
   if (select redeemable::text || ':' || economy::text || ':' || status from sim.points_ledger where member_id = pg_temp.g('e003') and post_id = pg_temp.x(101)) <> 'true:true:recognized' then
     raise exception 'FAIL: economy: a new award does not take part in the economy';
   end if;
@@ -549,17 +567,74 @@ end $$;
 do $$
 declare a bigint; s bigint;
 begin
-  perform sim.award(pg_temp.g('aa02'), 'like', 'like:s:hold', pg_temp.g('d001'), pg_temp.x(71));
-  select id into a from sim.points_ledger where source_key = 'like:s:hold';
+  perform sim.award(pg_temp.g('aa02'), 'save', 'save:s:hold', pg_temp.g('d001'), pg_temp.x(71));
+  select id into a from sim.points_ledger where source_key = 'save:s:hold';
   s := pg_temp.score('aa02');
   perform pg_temp.run('f001', format('select public.app_founder_hold_award(%s, %L)', a, 'reciprocal pattern'));
-  if sim.in_pool(a) or pg_temp.score('aa02') <> s or (pg_temp.progress('aa02') ->> 'on_hold')::int <> 1
-     or pg_temp.latest('aa02', pg_temp.x(71), 'like') <> 'held' then
+  if sim.in_pool(a) or pg_temp.score('aa02') <> s or (pg_temp.progress('aa02') ->> 'on_hold')::int <> 2
+     or pg_temp.latest('aa02', pg_temp.x(71), 'save') <> 'held' then
     raise exception 'FAIL: award hold';
   end if;
   perform pg_temp.run('f001', format('select public.app_founder_release_award(%s, %L)', a, 'reviewed'));
   if not sim.in_pool(a) then raise exception 'FAIL: award release'; end if;
   raise notice 'PASS: holds: a held award leaves the pool and settlement, stays in the score, and returns when released';
+end $$;
+
+-- Points on integrity hold never enable qualification or settlement (founder, Nov 29).
+-- The displayed lifetime score still includes them; the qualifying score does not.
+do $$
+declare h bigint; j bigint; r jsonb;
+begin
+  -- H: 200 CP goes on hold, then 2,400 more: 2,600 lifetime, 2,400 qualifying, so not eligible.
+  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, economy)
+  values (pg_temp.g('aa04'), 'own_audience_referral', 200, true, 'recognized', 'gam2-v1', 'cp-test:h-held', true) returning id into h;
+  perform pg_temp.run('f001', format('select public.app_founder_hold_award(%s, %L)', h, 'pair concentration under review'));
+  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, economy)
+  values (pg_temp.g('aa04'), 'own_audience_referral', 2400, true, 'recognized', 'gam2-v1', 'cp-test:h-rest', true);
+  r := pg_temp.progress('aa04');
+  if (r ->> 'score')::int <> 2600 or (r ->> 'qualifying_score')::int <> 2400 or (r ->> 'meets_qualification_target')::boolean
+     or r ->> 'qualification_state' <> 'not_eligible' or (r ->> 'on_hold')::int <> 200 then
+    raise exception 'FAIL: held points created eligibility: %', r;
+  end if;
+  raise notice 'PASS: holds: held points stay in the displayed lifetime score (2,600) but not in the qualifying score (2,400), so they create no eligibility';
+  -- J: eligible at 2,500, then 200 of it goes on hold: the founder can't approve at 2,300 qualifying.
+  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, economy)
+  values (pg_temp.g('aa05'), 'own_audience_referral', 2300, true, 'recognized', 'gam2-v1', 'cp-test:j-rest', true);
+  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, economy)
+  values (pg_temp.g('aa05'), 'own_audience_referral', 200, true, 'recognized', 'gam2-v1', 'cp-test:j-held', true) returning id into j;
+  if pg_temp.progress('aa05') ->> 'qualification_state' <> 'eligible_awaiting_review' then
+    raise exception 'FAIL: J did not become eligible at 2,500';
+  end if;
+  perform pg_temp.run('f001', format('select public.app_founder_hold_award(%s, %L)', j, 'reciprocal engagement under review'));
+  if coalesce(pg_temp.call('f001', format('select public.app_founder_decide_connection_qualification(%L, true, %L)', pg_temp.g('aa05'), 'review')) ->> 'error', '')
+     !~ 'below_target_without_held_points' or pg_temp.progress('aa05') ->> 'qualification_state' <> 'eligible_awaiting_review' then
+    raise exception 'FAIL: a member at the target only with held points was approved';
+  end if;
+  raise notice 'PASS: holds: a member at 2,500 only with held points can''t be approved';
+  -- Releasing H's hold: H reaches the target without held points and becomes eligible.
+  perform pg_temp.run('f001', format('select public.app_founder_release_award(%s, %L)', h, 'reviewed, legitimate'));
+  r := pg_temp.progress('aa04');
+  if r ->> 'qualification_state' <> 'eligible_awaiting_review' or (r ->> 'qualifying_score')::int <> 2600 or not (r ->> 'meets_qualification_target')::boolean then
+    raise exception 'FAIL: releasing the hold did not make H eligible: %', r;
+  end if;
+  raise notice 'PASS: holds: releasing the hold makes the member eligible for review';
+end $$;
+-- Held points never settle: J's held 200 gets no allocation while the rest of the pool settles.
+do $$
+declare j bigint := (select id from sim.points_ledger where source_key = 'cp-test:j-held'); sid bigint; total bigint; pool bigint;
+begin
+  perform pg_temp.run('f001', format('select public.app_founder_record_sim_revenue(%L, %L, %L, %L, 5000, %L)', '2025-04-01', 'content_ad', pg_temp.g('d001'), pg_temp.x(61), 'cp test'));
+  pool := sim.open_pool_cents();
+  total := (select sum(points) from sim.outstanding());
+  sid := (pg_temp.call('f001', 'select to_jsonb(x) from public.app_founder_close_month(''2025-04-01'') x') ->> 'settlement_id')::bigint;
+  if sid is null or exists (select 1 from sim.points_ledger where reverses = j and status = 'settled')
+     or (select points from sim.settlement_lines where settlement_id = sid and member_id = pg_temp.g('aa05')) <> 2300
+     or (select value_cents from sim.settlement_lines where settlement_id = sid and member_id = pg_temp.g('aa05')) <> pool * 2300 / total
+     or not exists (select 1 from sim.points_ledger where reverses = (select id from sim.points_ledger where source_key = 'cp-test:j-rest') and status = 'settled')
+     or pg_temp.score('aa05') <> 2500 then
+    raise exception 'FAIL: held points settled, or the rest did not';
+  end if;
+  raise notice 'PASS: holds: held points get no allocation and never settle while the member''s other points settle; the lifetime score keeps them';
 end $$;
 
 -- ---------------------------------------------------------------------------
