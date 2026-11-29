@@ -123,11 +123,20 @@ begin
     elsif r.proname like 'app\_founder\_%' then
       -- Feedback (20261126000000): membership AND the founder cohort, through social.current_founder().
       if position('social.current_founder()' in r.prosrc) = 0 then bad := bad || r.proname; end if;
+    elsif r.proname in ('app_my_policy_status', 'app_accept_current_policies', 'app_submit_member_request', 'app_my_member_requests',
+                        'app_withdraw_member_request', 'app_my_deletion_consequences')
+          and to_regprocedure('social.current_member_policy_exempt()') is not null then
+      -- Acceptance enforcement (20261231300000): accepting the documents and privacy requests need
+      -- membership but not the acceptance itself, through social.current_member_policy_exempt().
+      if position('social.current_member_policy_exempt()' in r.prosrc) = 0 then bad := bad || r.proname; end if;
     elsif position('social.current_member()' in r.prosrc) = 0 then
       bad := bad || r.proname;
     end if;
   end loop;
-  if position('social.current_access()' in (select prosrc from pg_proc where oid = 'social.current_member()'::regprocedure)) = 0 then
+  -- From 20261231300000 the identity checks are in social.current_member_policy_exempt(), which current_member calls.
+  if position('social.current_access()' in (select prosrc from pg_proc where oid = coalesce(to_regprocedure('social.current_member_policy_exempt()'), 'social.current_member()'::regprocedure))) = 0
+     or (to_regprocedure('social.current_member_policy_exempt()') is not null
+         and position('social.current_member_policy_exempt()' in (select prosrc from pg_proc where oid = 'social.current_member()'::regprocedure)) = 0) then
     bad := bad || 'social.current_member'::text;
   end if;
   if position('ops.member_access_active(v_uid)' in (select prosrc from pg_proc where oid = 'social.current_access()'::regprocedure)) = 0 then

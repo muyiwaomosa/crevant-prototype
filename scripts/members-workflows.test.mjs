@@ -203,7 +203,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
-  assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000'))
+  assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -236,7 +236,7 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline, and member
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000'])
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -250,15 +250,19 @@ test('an independent migration redefines nothing and uses nothing that only a he
     const sql = read(`supabase/migrations/${file(v)}`)
     const mine = definedObjects(sql)
     assert.ok(mine.length > 0, `${v}: no objects found`)
+    const code = sql.replace(/--.*$/gm, '').toLowerCase()
+    // Functions it alters (a setting, or a rename to keep the earlier body under a new name, 20261231300000).
+    const altered = [...code.matchAll(/\balter\s+function\s+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\(/g)].map((m) => m[1])
+    const renamed = new Set([...code.matchAll(/\balter\s+function\s+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\([^)]*\)\s*rename\s+to/g)].map((m) => m[1]))
+    for (const n of altered) assert.ok(!heldNames.has(n), `${v} alters ${n}, which a held migration defines or replaces`)
     for (const o of mine) {
       // It may replace a function only if no held migration defines or replaces it (20261229000000: the account creation hook).
       assert.ok(!o.replace || o.kind === 'function', `${v} replaces the ${o.kind} ${o.name}: only a function may be replaced`)
       assert.ok(!heldNames.has(o.name), `${v} defines ${o.name}, which a held migration defines or replaces`)
-      assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger', `${v} creates ${o.name}, which already exists`)
+      assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger' || renamed.has(o.name), `${v} creates ${o.name}, which already exists`)
     }
-    const code = sql.replace(/--.*$/gm, '').toLowerCase()
     for (const n of heldOnly) if (n.includes('.')) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)
-    assert.ok(!/\b(drop|alter)\s+(function|view)\b/i.test(code), `${v} drops or alters a function or view`)
+    assert.ok(!/\bdrop\s+(function|view)\b/i.test(code) && !/\balter\s+view\b/i.test(code), `${v} drops a function or view, or alters a view`)
   }
   // The rule itself catches a break: a migration replacing a held migration's function would be refused.
   assert.ok(definedObjects('create or replace function public.app_founder_overview() returns jsonb as $$ select 1 $$;').some((o) => o.replace && heldNames.has(o.name)))
