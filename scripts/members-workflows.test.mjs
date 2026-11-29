@@ -200,6 +200,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
+  // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
+  assert.ok(unheld.includes('20261228000000'))
   const mw = read('.github/workflows/deploy-db-members-production.yml')
   // Plan and apply both build the "all" folder (which leaves out the held ones) and the same pending list.
   assert.match(mw, /activated\) scripts\/db\/members-subset\.sh prepare "\$RUNNER_TEMP\/members" all ;;/)
@@ -210,4 +212,48 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.match(read('scripts/db/members-run-checks.sh'), /is held for member Production/)
   // Staging receives every approved migration.
   for (const f of ['deploy-db-staging.yml']) assert.ok(!/members-held-migrations|members-subset\.sh/.test(read(`.github/workflows/${f}`)), `${f} must not read the member Production hold`)
+})
+
+// The objects a migration creates or replaces: functions, views, tables and triggers, by name.
+function definedObjects(sql) {
+  const body = sql.replace(/--.*$/gm, '').replace(/\$\$[\s\S]*?\$\$/g, '')
+  return [...body.matchAll(/create\s+(or\s+replace\s+)?(function|view|table|trigger)\s+([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => ({
+    replace: Boolean(m[1]),
+    kind: m[2].toLowerCase(),
+    name: m[3].toLowerCase(),
+  }))
+}
+
+test('an independent migration redefines nothing and uses nothing that only a held migration creates', () => {
+  const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
+  const held = run('held').trim().split('\n').filter(Boolean)
+  const independent = run('independent').trim().split('\n').filter(Boolean)
+  // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline reach member Production without the held migrations.
+  assert.deepEqual(independent, ['20261228000000'])
+  const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
+  const file = (v) => files.find((f) => f.startsWith(`${v}_`))
+  const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
+  const heldNames = new Set(heldObjects.map((o) => o.name))
+  // Objects that only held migrations create (not already created by an unheld one).
+  const unheldCreated = new Set(
+    files.filter((f) => !held.includes(f.slice(0, 14)) && !independent.includes(f.slice(0, 14))).flatMap((f) => definedObjects(read(`supabase/migrations/${f}`)).map((o) => o.name)),
+  )
+  const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
+  for (const v of independent) {
+    const sql = read(`supabase/migrations/${file(v)}`)
+    const mine = definedObjects(sql)
+    assert.ok(mine.length > 0, `${v}: no objects found`)
+    for (const o of mine) {
+      assert.ok(!o.replace, `${v} replaces ${o.name}: an independent migration only creates new objects`)
+      assert.ok(!heldNames.has(o.name), `${v} defines ${o.name}, which a held migration defines or replaces`)
+      assert.ok(!unheldCreated.has(o.name) || o.kind === 'trigger', `${v} creates ${o.name}, which already exists`)
+    }
+    const code = sql.replace(/--.*$/gm, '').toLowerCase()
+    for (const n of heldOnly) if (n.includes('.')) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)
+    assert.ok(!/\b(drop|alter)\s+(function|view)\b/i.test(code), `${v} drops or alters a function or view`)
+  }
+  // The rule itself catches a break: a migration replacing a held migration's function would be refused.
+  assert.ok(definedObjects('create or replace function public.app_founder_overview() returns jsonb as $$ select 1 $$;').some((o) => o.replace && heldNames.has(o.name)))
+  // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
+  assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

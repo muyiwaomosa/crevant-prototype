@@ -3,7 +3,17 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Download, Lightbulb } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type Audience, type ContributionInsights, type CreatorInsights, type FounderOverview, type SupportChoice } from './api'
+import {
+  messageFor,
+  type AcquisitionCohort,
+  type Audience,
+  type ContributionInsights,
+  type CreatorInsights,
+  type FounderOverview,
+  type FounderProgram,
+  type ProgramPeriod,
+  type SupportChoice,
+} from './api'
 import { SUPPORT_LABEL, audienceStory } from './relationships'
 import { useAppApi } from './AppApiContext'
 import { InvitationLinksPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
@@ -804,6 +814,7 @@ function EcosystemHealth() {
         </h2>
         <Steps story={founderStory(o)} />
       </Card>
+      <EarlyAccessAndPilot />
       <Card className="mt-4 p-5">
         <h2 className="font-display text-lg font-bold text-ink-900">
           Business hypotheses <Tag kind="Hypothesis" />
@@ -820,6 +831,139 @@ function EcosystemHealth() {
       </Card>
       <p className="mt-4 text-[12px] text-ink-600">{o.north_star.definition}</p>
     </>
+  )
+}
+
+const COHORT_LABEL: Record<AcquisitionCohort, string> = { early_access: 'Early access', pilot: 'Pilot' }
+
+function PeriodRow({ label, p }: { label: string; p: ProgramPeriod | null }) {
+  if (!p) {
+    return (
+      <tr>
+        <th scope="row" className="py-1.5 pr-3 text-left font-semibold">
+          {label}
+        </th>
+        <td colSpan={5} className="py-1.5 text-ink-600">
+          Starts at the pilot start
+        </td>
+      </tr>
+    )
+  }
+  return (
+    <tr>
+      <th scope="row" className="py-1.5 pr-3 text-left font-semibold">
+        {label}
+      </th>
+      <td className="py-1.5 pr-3 tabular-nums">
+        {p.connections.total} ({p.connections.early_access_consumers} early access · {p.connections.pilot_consumers} pilot)
+      </td>
+      <td className="py-1.5 pr-3 tabular-nums">{p.registrations}</td>
+      <td className="py-1.5 pr-3 tabular-nums">{p.posts}</td>
+      <td className="py-1.5 pr-3 tabular-nums">{p.follows}</td>
+      <td className="py-1.5 tabular-nums">{p.recognized_points.points}</td>
+    </tr>
+  )
+}
+
+/**
+ * Early access apart from the formal pilot (20261228000000): members by how
+ * they joined (acquisition cohort) and activity by when it happened (before
+ * or from the pilot start). Pilot figures count only activity from the start.
+ */
+function EarlyAccessAndPilot() {
+  const api = useAppApi()
+  const [p, setP] = useState<FounderProgram | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    api.founderProgram().then(setP, setError)
+  }, [api])
+  if (error !== null) return <Message tone="error">{messageFor(error)}</Message>
+  if (p === undefined) return <Spinner label="Loading early access and pilot figures…" />
+  if (p === null) return null
+  const start = p.pilot_starts_at ? new Date(p.pilot_starts_at).toLocaleString() : null
+  return (
+    <section data-testid="early-access-pilot" aria-label="Early access and the pilot">
+    <Card className="mt-4 p-5">
+      <h2 className="font-display text-lg font-bold text-ink-900">
+        Early access and the pilot <Tag kind="Actual" />
+      </h2>
+      <p className="text-[13px] text-ink-600" data-testid="pilot-baseline">
+        {start
+          ? p.pilot_started
+            ? `Pilot started ${start}. Pilot figures count only activity from then; early access activity stays below.`
+            : `Pilot starts ${start}. Until then everyone joins in early access.`
+          : 'No pilot start set yet: everyone who joins now is in early access.'}{' '}
+        Early-access members carry into the pilot unchanged. Test accounts excluded.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-[13px] text-ink-800">
+          <caption className="sr-only">Members by how they joined</caption>
+          <thead>
+            <tr className="text-left text-ink-600">
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Joined in</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Active members</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Registrations (by referral)</th>
+              <th scope="col" className="py-1.5 font-semibold">Activation (7 days)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(['early_access', 'pilot'] as const).map((k) => {
+              const c = p.cohorts[k]
+              return (
+                <tr key={k} data-testid={`cohort-${k}`}>
+                  <th scope="row" className="py-1.5 pr-3 text-left font-semibold">
+                    {COHORT_LABEL[k]}
+                  </th>
+                  <td className="py-1.5 pr-3 tabular-nums">{c.active_members}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">
+                    {c.registrations} ({c.by_referral})
+                  </td>
+                  <td className="py-1.5 tabular-nums">
+                    {pct(c.activated, c.activation_eligible)}% · {c.activated} of {c.activation_eligible}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-[13px] text-ink-800">
+          <caption className="sr-only">Activity by period</caption>
+          <thead>
+            <tr className="text-left text-ink-600">
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Period</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Connections (by consumer)</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Registrations</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Posts</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Follows</th>
+              <th scope="col" className="py-1.5 font-semibold">Points (simulated)</th>
+            </tr>
+          </thead>
+          <tbody data-testid="program-periods">
+            <PeriodRow label="Early access" p={p.periods.early_access} />
+            <PeriodRow label="Pilot" p={p.periods.pilot} />
+          </tbody>
+        </table>
+      </div>
+      {p.pilot_weeks.length > 0 && (
+        <p className="mt-3 text-[13px] text-ink-700" data-testid="pilot-weeks">
+          North Star, pilot weeks: {p.pilot_weeks.map((w) => w.connections).join(' · ')} (this week:{' '}
+          {p.pilot_weeks[p.pilot_weeks.length - 1].early_access_consumers} from early-access members,{' '}
+          {p.pilot_weeks[p.pilot_weeks.length - 1].pilot_consumers} from pilot members)
+        </p>
+      )}
+      <div className="mt-3">
+        <button
+          type="button"
+          onClick={() => download('splitpost-early-access-pilot.json', 'application/json', JSON.stringify(p, null, 2))}
+          className={buttonClass('secondary', 'sm')}
+        >
+          <Download className="h-4 w-4" aria-hidden="true" /> Export JSON
+        </button>
+      </div>
+    </Card>
+    </section>
   )
 }
 

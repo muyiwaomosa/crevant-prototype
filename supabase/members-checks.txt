@@ -47,3 +47,4 @@
 041_official_account.sql 20261225000000
 042_ads_multi_category.sql 20261226000000
 043_official_refinements.sql 20261227000000
+044_acquisition_cohort.sql 20261228000000

@@ -48,6 +48,32 @@ Profile, Control Center (founder only). The North Star for the last eight weeks 
 
 Simulated outcomes are never presented as commercial success: revenue, shares and pool values only appear under the Simulated label, and no projection is shown as a result.
 
+## Early access and the pilot (20261228000000)
+
+Controlled early access runs before the formal 60-day pilot. Its activity is kept identifiable in two separate ways.
+
+* **Acquisition cohort: how a member joined.** Every membership (`ops.member_access.acquisition_cohort`) is `early_access` or `pilot`. The database sets it when the membership is created: `pilot` if it was granted on or after the pilot start, otherwise `early_access`. No writer can choose it, and it never changes, even if the membership is revoked and restored.
+* **Reporting period: when activity happened.** `ops.pilot_baseline.starts_at` is the formal pilot start. It is unset until the founder sets it, in the SQL Editor:
+
+  ```sql
+  select ops.set_pilot_start('founder', '2027-01-11 09:00 America/Toronto', 'Formal 60-day pilot starts');
+  ```
+
+  It needs a label and a reason, can't be in the past, and can be moved or cleared (`null`) only until it is reached. Then it is fixed, so cohorts and periods always agree. Every change is recorded in `ops.pilot_baseline_events` (append-only).
+
+**Nothing carries over differently.** Reaching the pilot start changes no data: early-access members keep their content, follows, Clique, Connection Points, qualification progress and simulated earnings exactly as they are. Nothing is reset, migrated or recalculated.
+
+**The Control Center** (Ecosystem health, under the founder insight) adds **Early access and the pilot**, from `public.app_founder_program()`. It uses the same records and definitions as the overview, with test accounts excluded, and app_founder_overview and app_founder_activation are unchanged:
+
+* members by acquisition cohort: active members, registrations (by referral), and the 7-day activation;
+* activity by period: before the pilot start (early access) and from it (pilot), with connections split by the consumer's cohort, registrations, posts, follows and recognized Connection Points (Simulated). Pilot figures count only activity on or after the start;
+* the North Star for pilot weeks only (the first week starts at the pilot start), split by the consumer's cohort;
+* Export JSON.
+
+Evidence: check `044_acquisition_cohort.sql`, behaviour test `380_acquisition_cohort.sql` (cohorts set by the database and immutable, the start's rules, periods meeting at the start, pilot weeks excluding earlier activity, early-access data unchanged), the staging rollback `scripts/db/staging-rollback-acquisition-cohort.sql` first in the chain, and unit tests for the panel.
+
+**Member Production.** The migration is independent of the held migrations (20261223000000 to 20261227000000). It only creates new objects and one column, and redefines nothing they define (`scripts/members-workflows.test.mjs`). `scripts/db/members-workflow-test.sh` applies the unheld set with it, as the member deploy does, and runs every member check. It is listed in `supabase/members-independent-migrations.txt`, so the member Production apply pushes it without the held ones (`docs/MEMBER-PRODUCTION.md`).
+
 ## Evidence (local)
 
 * Staging-safe check `026_intelligence.sql` (functions, privileges, empty search paths, no intent and simulated money together, no feedback).

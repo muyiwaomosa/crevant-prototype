@@ -53,6 +53,7 @@ import {
   type ContributionInsights,
   type CreatorInsights,
   type FounderOverview,
+  type FounderProgram,
   type FounderGoals,
   type MyProgress,
   type ProgressionQueue,
@@ -300,6 +301,7 @@ function fakeApi(
     creator: null as CreatorInsights | null,
     contribution: null as ContributionInsights | null,
     overview: null as FounderOverview | null,
+    program: null as FounderProgram | null,
     opens: [] as string[],
   }
   // Waitlist review and invitations (BL-009).
@@ -1260,6 +1262,10 @@ function fakeApi(
     async founderOverview() {
       if (!isFounder.value) throw new AppApiError('not_founder')
       return intel.overview
+    },
+    async founderProgram() {
+      if (!isFounder.value) throw new AppApiError('not_founder')
+      return intel.program
     },
     async noteOpen(postId) {
       intel.opens.push(postId)
@@ -6171,6 +6177,65 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     expect(csv).toMatch(/members,test_members,3,test/)
     expect(csv).toMatch(/hypothesis$/m)
     expect(founderStory(f.intel.overview).happened).toMatch(/^17 creator-consumer connections this week, up 6% on last week; 2 involve you\./)
+  })
+
+  it('the Control Center splits early access from the pilot by cohort and by period (20261228000000)', async () => {
+    const f = fakeApi('me', { founder: true })
+    f.intel.overview = overviewFixture()
+    const period = (total: number, ea: number, pi: number) => ({
+      from: null,
+      to: '2026-12-01T00:00:00Z',
+      connections: { kind: 'actual' as const, definition: 'pairs', total, founder_dependent: 0, early_access_consumers: ea, pilot_consumers: pi, test: 1 },
+      registrations: 3,
+      posts: 9,
+      meaningful_comments: 2,
+      follows: 4,
+      recognized_points: { kind: 'simulated' as const, points: 120 },
+    })
+    f.intel.program = {
+      generated_at: '2026-11-29T00:00:00Z',
+      pilot_starts_at: null,
+      pilot_started: false,
+      joining_now: 'early_access',
+      cohorts: {
+        early_access: { active_members: 12, registrations: 10, by_referral: 4, activation_eligible: 8, activated: 6 },
+        pilot: { active_members: 0, registrations: 0, by_referral: 0, activation_eligible: 0, activated: 0 },
+      },
+      periods: { early_access: period(7, 7, 0), pilot: null },
+      pilot_weeks: [],
+    }
+    renderApp('/app/control', f.api)
+    const box = await screen.findByTestId('early-access-pilot')
+    expect(within(box).getByTestId('pilot-baseline').textContent).toMatch(/No pilot start set yet: everyone who joins now is in early access\./)
+    expect(within(box).getByTestId('cohort-early_access').textContent).toMatch(/Early access.*12.*10 \(4\).*75% · 6 of 8/)
+    expect(within(box).getByTestId('program-periods').textContent).toMatch(/Early access7 \(7 early access · 0 pilot\).*PilotStarts at the pilot start/)
+    expect(within(box).queryByTestId('pilot-weeks')).toBeNull()
+    cleanup()
+
+    const g = fakeApi('me', { founder: true })
+    g.intel.overview = overviewFixture()
+    g.intel.program = {
+      ...(f.intel.program as FounderProgram),
+      pilot_starts_at: '2026-12-01T05:00:00Z',
+      pilot_started: true,
+      joining_now: 'pilot',
+      periods: { early_access: period(7, 7, 0), pilot: { ...period(5, 3, 2), from: '2026-12-01T05:00:00Z' } },
+      pilot_weeks: [{ week_start: '2026-11-30T05:00:00Z', from: '2026-12-01T05:00:00Z', connections: 5, founder_dependent: 0, early_access_consumers: 3, pilot_consumers: 2, test: 0 }],
+    }
+    renderApp('/app/control', g.api)
+    const box2 = await screen.findByTestId('early-access-pilot')
+    expect(within(box2).getByTestId('pilot-baseline').textContent).toMatch(/^Pilot started .*Pilot figures count only activity from then/)
+    expect(within(box2).getByTestId('program-periods').textContent).toMatch(/Pilot5 \(3 early access · 2 pilot\)/)
+    expect(within(box2).getByTestId('pilot-weeks').textContent).toMatch(/North Star, pilot weeks: 5 \(this week: 3 from early-access members, 2 from pilot members\)/)
+  })
+
+  it('without the migration the split is simply absent', async () => {
+    const f = fakeApi('me', { founder: true })
+    f.intel.overview = overviewFixture()
+    renderApp('/app/control', f.api)
+    await screen.findByTestId('north-star')
+    await waitFor(() => expect(screen.queryByText('Loading early access and pilot figures…')).toBeNull())
+    expect(screen.queryByTestId('early-access-pilot')).toBeNull()
   })
 
   it('members cannot open the Control Center', async () => {

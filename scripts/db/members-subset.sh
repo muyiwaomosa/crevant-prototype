@@ -26,12 +26,24 @@
 #                                         and names them)
 #   members-subset.sh held                the held versions, one per line
 #   members-subset.sh unheld              every other version, one per line
+#   members-subset.sh independent         the independent versions (below)
 #
 # Held migrations (supabase/members-held-migrations.txt) are applied to staging
 # as usual but never pushed to member Production until a reviewed change
 # removes them from that file. The file is validated every time: a malformed
 # line, a duplicate, an unknown or unapproved version, a version not after the
 # launch gate, or a held migration older than one that would be pushed fails.
+#
+# One reviewed exception to "held migrations are the newest":
+# supabase/members-independent-migrations.txt lists migrations newer than the
+# held ones that member Production receives anyway, because they don't depend
+# on them: they redefine nothing a held migration defines or replaces
+# (scripts/members-workflows.test.mjs), and the unheld set applies and passes
+# every member check without the held ones (scripts/db/members-workflow-test.sh).
+# Each listed version must be an approved migration, not held, and newer than
+# every held one. Releasing a held migration once one of these is applied on
+# member Production means pushing out of order (supabase db push
+# --include-all): that release is its own reviewed change.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fail() { echo "::error::$1" >&2; exit 1; }
@@ -42,6 +54,7 @@ GATE=20261129000000
 
 all() { local f; for f in supabase/migrations/*.sql; do basename "$f"; done; }
 HELD_FILE=supabase/members-held-migrations.txt
+INDEPENDENT_FILE=supabase/members-independent-migrations.txt
 words_or_none() { if [ -n "$1" ]; then tr '\n' ' ' <<<"$1" | sed 's/ $//'; else echo none; fi; }
 
 # The held versions, validated (see the header).
@@ -59,12 +72,32 @@ held() {
     seen="$seen$v"$'\n'
   done < "$HELD_FILE"
   seen="$(sed '/^$/d' <<<"$seen" | sort)"
+  local ind; ind="$(independent "$seen")"
   if [ -n "$seen" ]; then
     oldest_held="$(head -1 <<<"$seen")"
-    newest_unheld="$(all | cut -c1-14 | grep -vxF "$seen" | tail -1)"
+    newest_unheld="$(all | cut -c1-14 | grep -vxF "$seen" | { if [ -n "$ind" ]; then grep -vxF "$ind"; else cat; fi; } | tail -1)"
     [[ "$newest_unheld" < "$oldest_held" ]] || fail "$HELD_FILE holds $oldest_held, but $newest_unheld is newer and would be pushed: held migrations must be the newest (a later one may depend on them)."
   fi
   [ -z "$seen" ] || echo "$seen"
+}
+# The independent versions (see the header), validated against the held
+# versions given as $1.
+independent() {
+  [ -f "$INDEPENDENT_FILE" ] || return 0
+  local line v reason seen="" newest_held
+  newest_held="$(tail -1 <<<"$1")"
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ "$line" =~ ^([0-9]{14})[[:space:]]+(.+)$ ]] || fail "Malformed line in $INDEPENDENT_FILE (expected: <version> <reason>): $line"
+    v="${BASH_REMATCH[1]}"; reason="${BASH_REMATCH[2]}"
+    [ -n "${reason// /}" ] || fail "$INDEPENDENT_FILE: $v has no reason."
+    grep -qx "$v" <<<"$seen" && fail "$INDEPENDENT_FILE lists $v twice."
+    [ "$(all | grep -c "^${v}_")" = 1 ] || fail "$INDEPENDENT_FILE lists $v, which is not exactly one migration in supabase/migrations."
+    grep -qx "$v" <<<"$1" && fail "$INDEPENDENT_FILE lists $v, which is held."
+    { [ -n "$newest_held" ] && [[ "$v" > "$newest_held" ]]; } || fail "$INDEPENDENT_FILE lists $v, which is not newer than every held migration (only those are listed)."
+    seen="$seen$v"$'\n'
+  done < "$INDEPENDENT_FILE"
+  sed '/^$/d' <<<"$seen" | sort
 }
 unheld() { local h; h="$(held)"; all | cut -c1-14 | { if [ -n "$h" ]; then grep -vxF "$h"; else cat; fi; } }
 foundation() { all | awk -v a="$FIRST" -v b="$LAST_FOUNDATION" '{v=substr($0,1,14)} v>=a && v<=b'; }
@@ -98,6 +131,7 @@ case "${1:-}" in
   verify) verify ;;
   held) verify >/dev/null; held ;;
   unheld) verify >/dev/null; unheld ;;
+  independent) verify >/dev/null; independent "$(held)" ;;
   prepare)
     verify >/dev/null
     dir="${2:?usage: members-subset.sh prepare <dir> <foundation|all>}"
@@ -119,5 +153,5 @@ case "${1:-}" in
     esac
     echo "Prepared $dir ($set_name): $(ls "$dir/supabase/migrations" | cut -c1-14 | tr '\n' ' ')"
     ;;
-  *) echo "usage: members-subset.sh verify | prepare <dir> <foundation|all> | held | unheld" >&2; exit 2 ;;
+  *) echo "usage: members-subset.sh verify | prepare <dir> <foundation|all> | held | unheld | independent" >&2; exit 2 ;;
 esac

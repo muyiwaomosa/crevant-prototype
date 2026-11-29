@@ -1,0 +1,25 @@
+# Migrations newer than the held ones that MEMBER PRODUCTION receives anyway
+# (reviewed changes only).
+#
+# Normally held migrations must be the newest (supabase/members-held-migrations.txt),
+# because a later migration may depend on them. A migration listed here is a
+# reviewed exception: it does not depend on any held migration, so member
+# Production applies it with the unheld set while the held ones stay held.
+#
+# Rules (scripts/db/members-subset.sh fails the workflow otherwise):
+#   * one line per migration: <version> <reason>
+#   * an existing, approved migration that is not held and is newer than
+#     every held migration
+#   * it redefines no function, view or trigger that a held migration
+#     defines or replaces, and uses none of their objects
+#     (scripts/members-workflows.test.mjs reads the files and checks this)
+#   * the unheld set, with it, applies to a new database and passes every
+#     member check (scripts/db/members-workflow-test.sh, run before every
+#     member Production apply)
+#
+# Consequence: once one of these is applied on member Production, releasing a
+# held migration means pushing it out of order (supabase db push
+# --include-all). That release is its own reviewed change.
+#
+# Format: <14-digit version> <reason>
+20261228000000 Early access cohort and pilot baseline: needed on member Production before controlled early access opens; adds only new objects and one column, independent of the held migrations (founder, Nov 29, 2026)

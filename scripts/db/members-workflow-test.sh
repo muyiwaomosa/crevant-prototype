@@ -321,19 +321,41 @@ if [ $code -ne 0 ] && grep -q 'already recorded' <<<"$out"; then ok "a second ac
 out=$(MEMBERS_PRODUCTION_DATABASE_URL="$M" scripts/db/members-pending-migrations.sh 2>/dev/null)
 later=$(scripts/db/members-subset.sh unheld | awk '$1 > "20261129000000"' | tr '\n' ' ' | sed 's/ $//')
 if [ "$out" = "$later" ]; then ok "after the activation, only the later migrations are pending (${later:-none})"; else bad "pending after activation: $out (expected ${later:-none})"; fi
-# The later migrations go through the normal member deploy (db push of the "all" set).
-# Only up to the newest migration that isn't held, as the "all" folder would.
-last_unheld=$(scripts/db/members-subset.sh unheld | tail -1)
-if [ -n "$later" ]; then apply_range "$M" 20261129000001 "$last_unheld" || bad "could not apply the later migrations"; fi
+# The later migrations go through the normal member deploy (db push of the "all" set):
+# exactly the migrations in the folder members-subset.sh prepares, in order. The
+# held ones are not in it; an independent migration newer than them
+# (supabase/members-independent-migrations.txt) is, and must apply and pass
+# every check without them.
+sub=$(mktemp -d)
+scripts/db/members-subset.sh prepare "$sub/members" all >/dev/null || bad "could not prepare the member Production folder"
+if [ -n "$later" ]; then
+  for f in "$sub"/members/supabase/migrations/*.sql; do
+    v=$(basename "$f" | cut -d_ -f1)
+    [[ "$v" > 20261129000000 ]] || continue
+    psql "$M" -X -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 || { bad "could not apply $(basename "$f") with the held migrations left out"; break; }
+    psql "$M" -X -q -c "insert into supabase_migrations.schema_migrations (version, name) values ('$v', '$(basename "$f" .sql | cut -d_ -f2-)')" >/dev/null
+  done
+fi
 out=$(MEMBERS_PRODUCTION_DATABASE_URL="$M" scripts/db/members-pending-migrations.sh 2>/dev/null)
 if [ -z "$out" ]; then ok "after the later migrations, nothing is pending (the held ones are not)"; else bad "pending after the later migrations: $out"; fi
-want=$(ls supabase/migrations/*.sql | xargs -n1 basename | awk -v l="$last_unheld" 'substr($0,1,14) <= l' | sed 's/\.sql$//' | tr '\n' ' ' | sed 's/ $//')
+ind=$(scripts/db/members-subset.sh independent | tr '\n' ' ' | sed 's/ $//')
+[ -z "$ind" ] || ok "independent migrations applied without the held ones: $ind"
+want=$(ls "$sub"/members/supabase/migrations/*.sql | xargs -n1 basename | sed 's/\.sql$//' | tr '\n' ' ' | sed 's/ $//')
+rm -rf "$sub"
 got=$(psql "$M" -X -At -c "select string_agg(version || '_' || name, ' ' order by version) from supabase_migrations.schema_migrations")
 if [ "$got" = "$want" ]; then ok "the migration history records every migration once, in order, with its name (as db push would)"; else bad "migration history: $got"; fi
 out=$(MEMBERS_PRODUCTION_DATABASE_URL="$M" scripts/db/members-run-checks.sh --require-all 2>&1); code=$?
 if [ $code -eq 0 ] && grep -q '(0 skipped, ' <<<"$out" && grep -q 'external member access is closed (founder only)' <<<"$out" && grep -q 'PASS: photo posting is off' <<<"$out"; then
   ok "after the activation, every check runs and passes; the gate is closed, photos are off"
 else bad "checks after activation (exit $code): $(grep -E 'ERROR|FAIL' <<<"$out" | head -3)"; fi
+# Each independent migration's own check ran (not held, not skipped) without the held migrations.
+for v in $ind; do
+  c=$(awk -v v="$v" '$2 == v {print $1}' supabase/members-checks.txt)
+  nheld=$(scripts/db/members-subset.sh held | wc -l | tr -d ' ')
+  if [ -n "$c" ] && grep -q "^Running supabase/tests/$c" <<<"$out" && grep -qF "checks passed (0 skipped, $nheld held)" <<<"$out"; then
+    ok "independent migration $v: its check $c ran and passed with the held migrations left out"
+  else bad "independent migration $v: its check did not run"; fi
+done
 # A held migration that is somehow recorded (the hold bypassed) stops everything.
 first_held=$(scripts/db/members-subset.sh held | head -1)
 if [ -n "$first_held" ]; then
