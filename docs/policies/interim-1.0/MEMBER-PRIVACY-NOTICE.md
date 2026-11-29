@@ -2,13 +2,13 @@
 
 # Splitpost Member Privacy Notice
 
-Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: [FOUNDER TO CONFIRM: legal entity name], [FOUNDER TO CONFIRM: address] | Privacy contact: [FOUNDER TO CONFIRM: privacy email]
+Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost and approved by its founder; it has not been reviewed by a lawyer.
 
 ## 1. Who we are
 
-Splitpost is operated by [FOUNDER TO CONFIRM: legal entity name], in Ontario, Canada. We are responsible for the personal information described here.
+Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are responsible for the personal information described here.
 
 ## 2. What we collect
 
@@ -60,10 +60,10 @@ We never collect payment details. We don't sell personal information.
 
 | Provider | What it does | Where |
 |---|---|---|
-| Supabase | Database, sign-in, file storage, server functions | Database and files: Canada (Central). Server functions: [FOUNDER TO CONFIRM: Supabase Edge Functions region] |
+| Supabase | Database, sign-in, file storage, server functions | Database and files: Canada (Central). Server functions: the Supabase region closest to you when the function runs, which may be outside Canada (for example the United States or Europe) |
 | Vercel | Hosts the app | [FOUNDER TO CONFIRM: Vercel processing locations] |
 | Resend | Sends account emails (for example, email confirmation) | [FOUNDER TO CONFIRM: Resend processing location] |
-| Cloudflare (Turnstile) | Tells people from automated programs at registration, if switched on | [FOUNDER TO CONFIRM: whether registration uses Turnstile; if not, remove this row] |
+| Cloudflare (Turnstile) | Checks at registration and sign-in that you're a person, not an automated program | Cloudflare's global network |
 
 Information processed outside Canada is subject to the laws of those countries and may be accessible to their courts, law enforcement and national security authorities.
 
@@ -75,7 +75,7 @@ If a breach of security safeguards involving your information creates a real ris
 
 ## 8. Your choices and rights
 
-* **A copy of your data, or a correction:** Profile, privacy requests, or email [FOUNDER TO CONFIRM: privacy email]. We reply within 30 days.
+* **A copy of your data, or a correction:** Profile, privacy requests, or email privacy@splitpost.ca. We reply within 30 days.
 * **Optional information:** change or remove Support Intent, commercial preferences and interests at any time.
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
 * **Complain:** if you aren't satisfied with our answer, you can contact the Office of the Privacy Commissioner of Canada.
@@ -95,7 +95,8 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Activity records | Kept to measure early access; on account deletion the link to your account is removed |
 | Connection Points ledger and simulated settlements | Kept so totals still add up; on account deletion the link to your account is removed |
 | Reports you send, with the copy of the reported content | While open, then 90 days after resolution (longer only under a recorded legal or safety hold) |
-| Moderation outcomes, enforcement, appeals and audit records (no message text) | As accountability records, in minimal form, until [FOUNDER TO CONFIRM: retention limit for accountability records] |
+| Warnings, restrictions, suspensions, the notices about them and your appeals | While your account exists, so they can be applied, explained and reviewed. Deleted with your account |
+| Moderation log: which action was taken, when, by whom and on which item, with a short moderator note (no copy of your content) | Kept as an audit record of how Splitpost moderates, for as long as it's needed for that purpose. We review whether it is still needed whenever these policies are reviewed |
 | Feedback | Through the early access and pilot evaluation, then deleted within 30 days after it closes |
 | Deletion register (ids and times only, no names, emails or content) | 30 days in our database; 7 days in our provider's function logs. It makes sure deleted accounts and content stay deleted if a backup is restored |
 | Database backups (photos and videos aren't backed up) | 7 days, then overwritten |
@@ -107,4 +108,4 @@ We publish every new version with a new version number and date. If a change aff
 
 ## 12. Contact
 
-Privacy: [FOUNDER TO CONFIRM: privacy email]. [FOUNDER TO CONFIRM: legal entity name], [FOUNDER TO CONFIRM: address].
+Privacy: privacy@splitpost.ca. 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada.

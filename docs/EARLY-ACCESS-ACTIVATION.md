@@ -315,64 +315,64 @@ Then run the state query and the `check` workflow.
 
 ## (e) Founder checklist
 
-One prioritized list, in three parts. [x] means done (don't repeat); [ ] means still to do. **Counsel** marks the items that wait for counsel. Do the rest now, in parallel.
+One list, in three categories, in the order to do them. [x] is done (don't repeat). Nothing here opens external access until you authorize it in writing (item 1.8).
 
-### 1. Mandatory before early access
+**Already done:** member Production activated, founder only, launch gate on (run 44989940477). Every migration except the five held ones is applied (apply run 46222249115; check run 46223588554: nothing pending, "0 skipped, 5 held", external access closed). Functions verified (avatar v1, post-media v3). Founder-only photos on, video on with a 50 GB cap, rewards not paused, moderator granted. Staging acceptance: SP-UX-004 18/18 and the official account 5/5. Policy publication code, cohort tagging and `invitationsApproved` merged (#167 to #170). F1 to F5, F7, F10 and F11 drafted (#172).
 
-Already done:
-- [x] Member Production activated, founder only, with the launch gate on (activation run 44989940477, Nov 22).
-- [x] Migrations through 20261222000000 applied. PB-2 run 46050706596, video run 46064254403, apply run 46100546944. Check run 46196192058: nothing pending, all checks passed.
-- [x] Functions: avatar v1 and post-media v3 verified (runs 46051975445 and 46051971520). Photo cleanup schedule applied (run 46053163571).
-- [x] Founder-only photos on, with six processing checks; moderator granted; video on with a 50 GB cap (checklist O5 and T4; check 036). Rewards not paused (check 021).
-- [x] Staging acceptance: SP-UX-004 18/18 and the official account 5/5 (Nov 29). Production regression check R3: 0 regressions.
-- [x] Interim policies v1.0 merged to main (#167). Policy publication infrastructure (#169) and cohort tagging (#168) merged; `invitationsApproved` true (#170) (M3, M9).
-- [x] 20261228000000 and 20261229000000 applied to member Production with the backup confirmed (apply run 46222249115); check run 46223588554 passed, "0 skipped, 5 held", external access closed.
+**Kept for early access, whatever else changes:** at most 25 members at a time; invitations and controlled referrals only (10 a day, 2 a day per member link); adults only (18+); free membership; simulated rewards only. Members get text, photo and video posting, Discover, Following and Clique, Connection Points, qualification goals and simulated earnings. Real payments, external advertising campaigns, public previews and automated waitlist onboarding stay off.
 
-To do, in this order:
-1. [ ] M1: fill the FOUNDER TO CONFIRM fields, approve the interim policies and record the decision and accepted residual risks in `docs/LEGAL-GOVERNANCE.md`.
-2. [ ] Send the F1 to F11 answers; engineering makes the fill-in PR for review (M1, M2).
-3. [ ] Name the cohort and draft the invitation text (M8), using `docs/LEGAL-GOVERNANCE.md`, section 4 (CASL stays uncertainty U7).
-4. [ ] Auth readiness check: read only, in the dashboard for `brfdqkondnnzsguailcc`. Rows already confirmed by O1 need only a glance.
+### 1. Mandatory before early-access activation
 
-  | Page | Must be | Already confirmed |
-  |---|---|---|
-  | Authentication, Sign In / Providers | Email provider on. **Allow new users to sign up: off** until step 3. **Confirm email: on.** Minimum password length 10. | Sign-ups off and Confirm email on: D1. Password length: confirm. |
-  | Authentication, Auth Hooks | **Before User Created**: Postgres, `public.hook_before_user_created`, enabled | D1 |
-  | Authentication, URL Configuration | Site URL `https://app.splitpost.ca`; Redirect URLs include `https://app.splitpost.ca/auth/confirm` | D1 |
-  | Authentication, Emails, SMTP Settings | Custom SMTP on: sender `noreply@mail.splitpost.ca`, name `Splitpost`, host `smtp.resend.com`, port `465`, username `resend` (Resend key `supabase-members-production`) | B1; delivery verified at D5 |
-  | Authentication, Emails, Templates | Confirm signup: "Confirm your email for Splitpost" (`supabase/templates/confirmation.html`). Invite user: "You're invited to Splitpost". Reset password: "Reset your Splitpost password". | D1 ("three templates"). Confirm signup is first used at the smoke test. |
-  | Authentication, Rate Limits | Emails per hour at least `30`, the staging value | **Not confirmed. Check it.** |
-  | Authentication, Attack Protection, CAPTCHA | Either on with Turnstile, and the `splitpost-app` Vercel Production variable `VITE_AUTH_TURNSTILE_SITE_KEY` set (`src/auth/captcha.tsx`); or off, and that variable unset | **Not confirmed. Check both together.** |
-  | Resend, Domains, `mail.splitpost.ca` | Click tracking and open tracking **off** | Confirmed for staging, on the same domain; glance once |
+1. [ ] **Merge the policy preparation PR** (https://github.com/muyiwaomosa/crevant-prototype/pull/172). Expected: on `main`, only F6, F8 and F9 remain as FOUNDER TO CONFIRM.
+2. [ ] **Confirm F1, F2, F4 and F5.** Reply to confirm, or correct, each of these:
+   * 1000859123 ONTARIO INC. operates the member app;
+   * 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada is its address;
+   * support@splitpost.ca and privacy@splitpost.ca are inboxes you read. Send a test email to each from another address. Expected: both arrive.
+3. [ ] **Read F8 and F9 from the providers** and send them to me:
+   * F8, Vercel: https://vercel.com/crevant/splitpost-app/settings/functions. Note the **Function Region** shown. The app is static, with no Vercel Functions, so Vercel serves it from its global network; the region is where Vercel's own processing and logs sit.
+   * F9, Resend: https://resend.com/domains, open `mail.splitpost.ca`. Note the **Region**. On the same page, confirm **Click tracking** and **Open tracking** are off.
+4. [ ] **Auth readiness check**, read only, project `brfdqkondnnzsguailcc`. Change nothing except to fix a row that doesn't match.
+   * https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/providers: Email on, **Allow new users to sign up off** (until step 3), **Confirm email on**, minimum password length **10**.
+   * https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/rate-limits: emails per hour **at least 30**.
+   * https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/protection: **CAPTCHA on, provider Turnstile** (F10: existing protection kept). Then https://vercel.com/crevant/splitpost-app/settings/environment-variables: `VITE_AUTH_TURNSTILE_SITE_KEY` set for **Production**. Expected: both set. If either is missing, tell me before step 1; the site key and Supabase's secret must be the same Turnstile widget.
+   * Already confirmed (D1, B1): the hook, URL configuration, SMTP and templates. No need to open them again.
+5. [ ] **Approve the interim policies (M1).** Reply with "I approve", and I'll record the three dated rows in `docs/LEGAL-GOVERNANCE.md`, section 7: the approval, the class (a) confirmation, and acceptance of U1 to U8 as residual risk for early access only. The jurisdiction points in that section are part of what you accept.
+6. [ ] **Name the cohort and approve the invitation text (M8).** Up to 25 adults you know. Check each against the jurisdiction points (`docs/LEGAL-GOVERNANCE.md`, section 7): Quebec, age of majority 19, outside Canada. Proposed text, one to one, from your own email:
 
-5. [ ] Merge the reviewed `POLICIES_PUBLISHED = true` PR (M2), once no FOUNDER TO CONFIRM field is left.
-6. [ ] Record the written authorization, together with the M5 and O2 deferrals (M4; answers 1 and 2).
-7. [ ] Step 0: run the state query and record the newest backup time (M10).
-8. [ ] Step 1: deploy `main` and check the build tag; step 1b: require the `1.0-interim` versions.
-9. [ ] Step 3: turn on Auth sign-ups.
-10. [ ] Step 4: open for the test accounts.
-11. [ ] Step 5: check the storage limits, open photos to all members, turn Progression on and Advertising off.
-12. [ ] Step 6: run the smoke test, then remove A and B.
-13. [ ] Step 7: set the limits to registrations + 25, 10 a day, 2 per member link.
-14. [ ] Step 8: run the `check` workflow.
-15. [ ] Step 9: send one single-use link per invited person.
+   > Hi [name], I'd like to invite you to Splitpost's early access. It's a small, free, experimental group of up to 25 people. Earnings and points in it are simulated: no real money is paid or charged. Here is your personal link, which works once and lasts 14 days: [link]. The terms and privacy notice are shown before you register. Questions: support@splitpost.ca. If you'd rather I didn't contact you about Splitpost again, just say so. [Your name], Splitpost (1000859123 ONTARIO INC.)
 
-### 2. Mandatory before the formal pilot
+7. [ ] **Merge the publication PR (M2).** I prepare it after items 2 and 3: it fills F6 with the actual publication date and F8 and F9 with what you read, and sets `POLICIES_PUBLISHED = true`. The CI guard fails if any FOUNDER TO CONFIRM remains. Merging deploys `main` to app.splitpost.ca. Expected (step 1): View Source in a private window shows the merged commit as `splitpost-commit`, and `/register/0000000000000000` shows the four documents with version `1.0-interim`. Registration is still refused, because sign-ups are off.
+8. [ ] **Authorize external access in writing (M4).** Your message to me is the authorization; I record it in the evidence log (`docs/MEMBER-PRODUCTION.md`) with the M5 and O2 deferrals. Nothing below runs until then.
+9. [ ] **Step 0** (section b): run the state query in https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new and check https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/database/backups/scheduled. Expected: the values listed under step 0, and a backup from the last 24 hours (write down its time).
+10. [ ] **Step 1b:** require the policy versions (SQL in section b). Expected: the next `check` shows 045 with versions required.
+11. [ ] **Step 3:** turn on **Allow new users to sign up** (https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/providers). Expected: `/register/0000000000000000` says the link isn't valid, and no account is created.
+12. [ ] **Step 4:** open for the three test accounts (SQL in section b). Expected: the "OPEN for the smoke test" notice.
+13. [ ] **Step 5:** storage limits (5a), photos for all members (5b), **Progression on** (5c), **Advertising off** (5d). Expected for each: as listed in section b.
+14. [ ] **Step 6:** smoke test (section c), then delete A and B. Expected: every check in section c passes; counts back to their earlier values.
+15. [ ] **Step 7:** registration limits: current registrations + 25, 10 a day, 2 per member link. Expected: "Registration is open; external access is approved".
+16. [ ] **Step 8:** run https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml, mode `check`, at the current `main` commit. Expected: invitations approved; external member access APPROVED; 033 switch ON; 045 versions required; "0 skipped, 5 held".
+17. [ ] **Step 9:** create one link per person in Control Center, **Invitation links** (People who can join `1`, Days it lasts `14`), and send it with the approved text.
 
-- [ ] **Set the formal pilot baseline timestamp** at the start of the pilot with `ops.set_pilot_start` (applied, 20261228000000). Activity before it doesn't count in the pilot's success metrics.
-- [ ] The waitlist login rehearsal (M5; answer 1).
-- [ ] The staging recovery exercise (O2) and a hosted restore drill (answer 2).
+### 2. Mandatory before the formal 60-day pilot
+
+- [ ] Staging: apply 20261228000000 and 20261229000000 (https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-staging.yml, branch `main`, mode **apply**, then approve the staging environment). Run 46224117403 was mode plan. Expected: "Applying migration 20261228000000…", "…20261229000000…", checks 044 and 045 pass. In parallel; doesn't block item 1.
+- [ ] Set the pilot start with `ops.set_pilot_start` (20261228000000). Early-access members carry into the pilot unchanged.
+- [ ] Waitlist login rehearsal (M5; answer 1).
+- [ ] Staging recovery exercise (O2) and a hosted restore drill (answer 2).
 - [ ] Uptime checks (O1 B4).
-- [ ] The T7 tester session, check 8 unlock (R5), real-device speed (T5) and advertising acceptance (R10).
-- [ ] Any decision to raise the 25 cap, open BL-009 or the waitlist (with counsel on question 50), or release 23 to 27 (answer 5, option B).
-- [ ] A copy of members' photos and videos, before the wider commercial launch (`docs/RECOVERY.md`).
-- [ ] External advertisers: counsel set B (questions 20, 21).
-- [ ] Professional legal review at the triggers in `docs/LEGAL-GOVERNANCE.md`, section 3 (including before raising the cap and before the formal pilot).
+- [ ] T7 tester session, check 8 unlock (R5), real-device speed (T5).
+- [ ] Decision on releasing the held 20261223000000 to 20261227000000 (official account; answer 5, option B).
+- [ ] Professional legal review at the triggers in `docs/LEGAL-GOVERNANCE.md`, section 3 (before the pilot and before raising the 25 cap), including the jurisdiction points in section 7.
 
-### 3. Non-blocking improvements
+### 3. Deferred until commercialization or wider public release
 
-- [ ] Public previews. Turn them on any time after counsel answers question 27 (M7, step 10). Registration doesn't depend on them.
-- [ ] Staging: apply 20261228000000 and 20261229000000 (`deploy-db-staging.yml`, mode **apply**). Run 46224117403 on Nov 29 was mode plan: "Would push these migrations: 20261228000000, 20261229000000". Keeps staging in step; it doesn't block Production.
+- [ ] Real payments, withdrawals or redemption (none exist; L3).
+- [ ] External advertising campaigns: counsel set B (questions 20, 21) and advertising acceptance (R10).
+- [ ] Public previews: counsel question 27 (M7, step 10).
+- [ ] Public waitlist and automated waitlist onboarding (BL-009, `waitlist-bridge`): counsel question 50.
+- [ ] Raising the 25 member limit.
+- [ ] A copy of members' photos and videos (`docs/RECOVERY.md`).
+- [ ] French versions, and other jurisdictions' requirements (GDPR and others) for a wider audience.
 - [ ] Acceptance decisions 2, 3 and 5 (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8).
 
 ## Answers to the founder's questions

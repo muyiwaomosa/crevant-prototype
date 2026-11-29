@@ -26,10 +26,10 @@ Supporting records: `QUESTION-CLASSIFICATION.md` (the 50 counsel questions in th
 | Step | State |
 |---|---|
 | Prepared | Yes, 1.0-interim |
-| FOUNDER TO CONFIRM fields filled | No |
+| FOUNDER TO CONFIRM fields filled | Partly: F6, F8 and F9 remain (section 4) |
 | Founder approved | No |
 | Legally reviewed | **No, and not claimed** |
-| Published at registration | No (publication code pending on branch `claude/policy-publication`) |
+| Published at registration | No (publication code merged, #169; `POLICIES_PUBLISHED` false) |
 
 ## 3. Acceptance at registration (requirement)
 
@@ -52,6 +52,21 @@ Only the founder knows these. Nothing was invented.
 | F9 | Resend processing location | Privacy Notice 6 | Not recorded in the repository |
 | F10 | Whether registration uses Cloudflare Turnstile | Privacy Notice 6 | Auth readiness checklist, CAPTCHA row, is unconfirmed. Remove the row if off |
 | F11 | Retention limit for accountability records (moderation outcomes, enforcement, appeals, audit) | Privacy Notice 10 | No limit exists in code today |
+
+**Status (founder decisions, Nov 29).** The recommended answers are the working basis.
+
+| # | Filled with | Before publication |
+|---|---|---|
+| F1, F2 | 1000859123 ONTARIO INC.; 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada (as in the waitlist notice) | Founder confirms the entity operates the member app and the address |
+| F3 | Ontario and applicable federal law, Ontario courts, without taking away a consumer's protection or courts where they live | None |
+| F4, F5 | support@splitpost.ca; privacy@splitpost.ca | Founder confirms both inboxes exist and are monitored |
+| F6 | **Placeholder kept** | Filled with the actual publication date in the publication PR |
+| F7 | The Supabase region closest to the member, possibly outside Canada | None. Verified: Supabase documents that functions "automatically execute in the region closest to the user making the request" unless a region is pinned, and no call in `src` pins one |
+| F8 | **Placeholder kept** | Founder reads the location in Vercel (see `docs/EARLY-ACCESS-ACTIVATION.md`, section e) |
+| F9 | **Placeholder kept** | Founder reads the domain's region in Resend (same section) |
+| F10 | Cloudflare (Turnstile) row kept, at registration and sign-in | CAPTCHA stays on: the founder confirms it in Auth and Vercel (Auth readiness check) |
+| F11 | Purpose based, matching the system: enforcements, notices and appeals are deleted with the account (`on delete cascade`, 20261206000000); the moderation log (`ops.moderation_actions`) keeps ids, the action and a short note, with no purge, reviewed at each policy review | None |
+
 
 ## 5. Safeguards, stated the same way everywhere
 

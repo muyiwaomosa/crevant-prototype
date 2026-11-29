@@ -2,13 +2,13 @@
 
 # Splitpost Terms of Service
 
-Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: [FOUNDER TO CONFIRM: legal entity name], [FOUNDER TO CONFIRM: address]
+Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada
 
 These are interim terms for controlled early access. They were prepared by Splitpost and approved by its founder. They have not been reviewed by a lawyer, and they may change when they are.
 
 ## 1. Who we are
 
-Splitpost is operated by [FOUNDER TO CONFIRM: legal entity name] ("Splitpost", "we", "us"), of [FOUNDER TO CONFIRM: address]. These terms are the agreement between you and us when you use the Splitpost app (app.splitpost.ca) as a member.
+Splitpost is operated by 1000859123 ONTARIO INC. ("Splitpost", "we", "us"), of 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada. These terms are the agreement between you and us when you use the Splitpost app (app.splitpost.ca) as a member.
 
 They work with three other interim documents, which you accept at the same time:
 
@@ -60,7 +60,7 @@ The Rewards Rules explain this in full.
 
 ## 7. Your account
 
-Keep your password private. You're responsible for what happens on your account. Tell us at [FOUNDER TO CONFIRM: support email] if you think someone else has used it.
+Keep your password private. You're responsible for what happens on your account. Tell us at support@splitpost.ca if you think someone else has used it.
 
 ## 8. Rules
 
@@ -78,7 +78,7 @@ Follow the Community Standards. In particular, don't break the law, harass or ex
 
 ## 10. Copyright and other rights complaints
 
-If you believe content on Splitpost infringes your rights, write to [FOUNDER TO CONFIRM: support email] with the subject "IP complaint", the content, the right concerned, your contact details and a statement that the information is accurate. We review it, may hide the content, tell the member who posted it, and consider their reply. Repeat infringers may lose their account.
+If you believe content on Splitpost infringes your rights, write to support@splitpost.ca with the subject "IP complaint", the content, the right concerned, your contact details and a statement that the information is accurate. We review it, may hide the content, tell the member who posted it, and consider their reply. Repeat infringers may lose their account.
 
 ## 11. Moderation
 
@@ -100,7 +100,7 @@ We publish every new version with a new version number and date. If a change is 
 
 ## 15. Governing law
 
-[FOUNDER TO CONFIRM: governing law and courts]. Please contact us first so we can try to resolve any problem.
+These terms are governed by the laws of Ontario and the federal laws of Canada that apply there, and the courts of Ontario can hear disputes about them. If you are a consumer, nothing in these terms takes away the protection of the laws where you live, or your right to go to the courts there. Please contact us first so we can try to resolve any problem.
 
 ## 16. How you accept these terms
 
@@ -108,4 +108,4 @@ You accept these terms, the Member Privacy Notice, the Community Standards and t
 
 ## 17. Contact
 
-[FOUNDER TO CONFIRM: legal entity name], [FOUNDER TO CONFIRM: address]. Support, appeals and IP complaints: [FOUNDER TO CONFIRM: support email]. Privacy: [FOUNDER TO CONFIRM: privacy email].
+1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada. Support, appeals and IP complaints: support@splitpost.ca. Privacy: privacy@splitpost.ca.
