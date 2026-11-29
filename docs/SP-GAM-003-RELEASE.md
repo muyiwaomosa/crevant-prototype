@@ -1,8 +1,8 @@
 # SP-GAM-003 Production release: the Connection Economy
 
-Status: **economic parameters approved (Nov 29); staging rehearsed; Production
-preflight run.** Nothing has been applied to member Production
-(`brfdqkondnnzsguailcc`). The consolidated execution checklist is section 9.
+Status: **controlled Production release authorized (Nov 29), as one session
+(section 9); preferred activation date December 1, 2026.** Nothing has been
+applied to member Production (`brfdqkondnnzsguailcc`) yet.
 
 Scope: the approved SP-GAM-003 capabilities, released as one controlled
 change:
@@ -39,9 +39,9 @@ when the database functions appear.
 | Browser journey of the 1.0 to 1.1 transition with a controlled fixture (`e2e/policy-reacceptance.e2e.cjs`) | 17 of 17 passed |
 | Rollback of the enforcement (`rollback-policy-acceptance-enforcement-test.sh`) | 15 passed |
 | Member Production deploy simulation with all five release migrations | 88 passed |
+| Manual staging acceptance journey (`review_fixture_supporter`: the step, the tick, accept, no repeat) | **Deferred** by founder decision (Nov 29), not passed. The pre-acceptance checks passed on staging. The journey runs as step 2 of section 9 |
 
-Still to run: the enforcement PR's CI (automatic), and the final staging
-rehearsal (section 9, steps 2 to 6).
+Still to run: the deferred staging journey (section 9, step 2).
 
 ## 2. Historical points, qualifications, allocations and audit records are preserved
 
@@ -159,7 +159,7 @@ the apply.
   would mean writing an acceptance on its behalf, or requiring 1.0 again on
   staging, which would touch genuine accounts. Neither is done. On staging,
   the fixture shows the same mechanism with all four documents outstanding
-  (section 9, step 6). On Production, P2 covers an account that really
+  (section 9, step 2). On Production, step 9 covers an account that really
   accepted 1.0.
 * **Evidence:**
   * `supabase/tests-local/430_policy_reacceptance.sql` and
@@ -173,14 +173,20 @@ the apply.
 ## 5. One controlled release
 
 The database release, the policy transition, turning off the legacy
-progression switch and the economy activation run as one sequence, in one
-sitting, in the order of section 9. Rewards Rules 1.0 promises that changes
-are published before they take effect, so Rules 1.1 is published first. Then
-come, in order:
-1. the apply;
-2. requiring 1.1, which existing members then accept in the app;
-3. turning `progression` off;
-4. turning the unified economy on.
+progression switch and the economy activation run as one session, in the
+order of section 9 (founder decision of Nov 29). Applying 20261230000000
+makes gam2-v1 the active schedule at once, even with the economy off, and
+Rules 1.0 promises that changes are published before they take effect. So
+point issuance is paused before the apply, and resumed only after everything
+below:
+1. pause point issuance;
+2. the apply;
+3. publishing Rules 1.1;
+4. requiring 1.1, which restricts every existing member who hasn't accepted
+   it immediately, until they accept in the app;
+5. turning `progression` off;
+6. turning the unified economy on;
+7. resuming point issuance.
 
 ## 6. The earlier qualification framework and the 2,500 CP threshold
 
@@ -276,144 +282,190 @@ Everything else is fixed forward. Levels 2 and 3 were rehearsed locally: an
 award earned under the economy kept its flag and pool place after the switch
 went off, a paused award wrote nothing, and resuming awarded again.
 
-## 9. Consolidated execution checklist
+## 9. Release session: one sitting, in this order
+
+Founder decision of Nov 29: Stage A (deployment) and Stage B (activation) run
+in **one coordinated session**, so members spend as little time as possible in
+an intermediate state. Preferred activation date: **December 1, 2026**, the
+effective date in Rules 1.1. If the session moves to another day, I change
+the date in PR #184 first.
 
 Links:
-* Actions:
-  * [Deploy database to staging](https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-staging.yml)
-  * [Deploy database to member Production](https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml)
-* SQL Editor:
-  * [staging](https://supabase.com/dashboard/project/kpudeppgokpjhvaqrprn/sql/new)
-  * [member Production](https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new)
+* Actions: [Deploy database to member Production](https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml)
+* SQL Editor: [member Production](https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new), [staging](https://supabase.com/dashboard/project/kpudeppgokpjhvaqrprn/sql/new)
 * [Member Production backups](https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/database/backups/scheduled)
 * [Vercel `splitpost-app` deployments](https://vercel.com/crevant/splitpost-app/deployments)
+* Scripts, all read only (open the file on GitHub, copy, paste):
+  * [preflight](https://github.com/muyiwaomosa/crevant-prototype/blob/main/scripts/db/release-preflight.sql)
+  * [snapshot](https://github.com/muyiwaomosa/crevant-prototype/blob/main/scripts/db/release-snapshot.sql)
+  * [verify](https://github.com/muyiwaomosa/crevant-prototype/blob/main/scripts/db/release-verify.sql)
+  * [policy check](https://github.com/muyiwaomosa/crevant-prototype/blob/main/scripts/db/policy-acceptance-check.sql)
+* Rules 1.1 PR: [#184](https://github.com/muyiwaomosa/crevant-prototype/pull/184), merged only at step 7.
 
-**Done (Nov 29):**
-* release PR #181 merged;
-* staging rehearsal of 20261230000000, 20261231000000 and 20261231100000,
-  verified;
-* Production preflight run;
-* economic parameters approved.
+Stays off throughout: the held migrations 20261223000000 to 20261227000000,
+`profile_scores`, advertising, real payments and historical points
+conversion. Every historical point, balance and acceptance record is kept.
 
-**A. Final staging rehearsal**
+**Stop rule.** If any result differs from what's expected, stop and send it to
+me. Don't rerun a failed step.
 
-1. **Done (Nov 29):** the re-acceptance PR merged, 20261231200000 applied to
-   staging, staging requires Rewards Rules 1.1, and `progression` is off on
-   staging. **Now: merge the enforcement PR**, which contains
-   20261231300000 and these guides.
-2. **Staging apply.** Run Deploy database to staging on `main`, with mode
-   `apply` and `kpudeppgokpjhvaqrprn`, and approve the environment. Expected:
-   20261231300000 applied, and checks 049 and 050 pass.
-3. **Staging app with Rules 1.1.** I point the `staging` branch at `main`
-   plus the Rules 1.1 commit. Rules 1.1 reaches only the staging app;
-   app.splitpost.ca is unchanged. Check the staging build tag I give you.
-4. **Require 1.1 on staging.** In the staging SQL Editor:
-   ```sql
-   select ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.1-interim', 'SP-GAM-003 staging rehearsal: Rewards Rules 1.1');
-   ```
-5. **Progression off on staging.** In the Control Center, under Switches, turn
-   Progression off with a reason.
-6. **Staging acceptance, with `review_fixture_supporter`.** Use a private
-   window, and don't sign in to your own accounts during this step.
-   * In the staging SQL Editor, run
-     `scripts/db/policy-acceptance-check.sql`. It acts as the fixture
-     inside a transaction that always rolls back, so it records nothing.
-     Expected before:
-     * outstanding: privacy, rewards, standards, terms;
-     * the feed: `refused: policies_not_accepted`;
-     * privacy requests: `work`;
-     * an award: `not awarded: policies_not_accepted`.
+### Before the session
 
-     Note the fixture points and the count of all acceptance records.
-   * Sign in as the fixture. Expect **Updated Splitpost policies**, with
-     nothing else of the app.
-   * Press Accept and continue without ticking. Nothing is accepted.
-   * Tick, and press Accept and continue. The app opens.
-   * Reload the page, then sign out and back in. The step doesn't return.
-   * Run the check again. Expected after:
-     * four rows: privacy, standards and terms `1.0-interim in_app`, and
-       rewards `1.1-interim in_app`;
-     * outstanding: none;
-     * the feed: `works`;
-     * an award: `awarded`, or a daily-limit reason, but never
-       `policies_not_accepted`;
-     * the fixture points unchanged;
-     * all acceptance records up by exactly 4.
-   * Run `scripts/db/release-verify.sql`. Every row equals expected, except
-     the held-migrations row, which shows 5 on staging.
+* **Approve the Rules 1.1 text** in #184 (step 3 below). It can be approved
+  ahead of the session.
+* **Approve restricting ordinary app access until acceptance** (step 8).
 
-**B. Production, in one sitting, in a quiet hour**
+### The session
 
-7. **Backup.** Confirm a daily backup from the last 24 hours, and note its
-   time.
-8. **Snapshot and preflight before.**
-   * Run `scripts/db/release-snapshot.sql` and send me the result.
-   * Run `scripts/db/release-preflight.sql` again. It has a new last row: the
-     active accounts, the founder and testers included, missing a version
-     required now. From the apply on, each listed account sees only the
-     acceptance step until it accepts. Expected: none. If your own accounts
-     are listed, sign in to each after the apply and accept; the Control
-     Center opens once you have.
-9. **Email templates.** These have been outstanding since activation:
-   * Confirm signup: `{{ .SiteURL }}/auth/confirm#token_hash={{ .TokenHash }}&type=email`
-   * Reset password: the same with `type=recovery`
-10. **Publish Rules 1.1.** I set the effective date to today; you open the
-    Rules 1.1 pull request (link in my message) and merge it once CI is
-    green.
-    * Check the app.splitpost.ca build tag.
-    * Check that `/rewards-rules` shows `1.1-interim`.
-    * Until step 14, new sign-ups are refused ("Please accept the current
-      Splitpost terms and policies"), because the app offers 1.1 and the
-      database still requires 1.0. Go straight on.
-11. **Plan.** Run Deploy database to member Production with:
-    * mode `plan`;
-    * expected commit: the full `main` SHA I give you;
-    * `brfdqkondnnzsguailcc`.
+**1. Backup, release commit, preflight, snapshot, plan**
+* **1a. Backup.** Confirm a daily backup from the last 24 hours, and note its time.
+* **1b. Release commit.** The release commit is the latest `main`. I confirm
+  its full SHA and that its migrations are exactly those of `607ab2b`
+  (#183). Check that the app.splitpost.ca Production deployment in Vercel
+  shows that SHA.
+* **1c. Preflight.** Run the preflight script. Expected:
+  * release migrations not yet applied: 0;
+  * latest applied: 20261229000000;
+  * d6-v1;
+  * not paused;
+  * 0 supporter qualifications;
+  * 0 duplicate settlements;
+  * every policy 1.0-interim;
+  * last row (accounts held at the step from the apply): **none**.
+* **1d. Snapshot before.** Run the snapshot script and keep the result.
+* **1e. Plan.** Run Deploy database to member Production with:
+  * mode `plan`;
+  * expected commit: the step 1b SHA;
+  * project `brfdqkondnnzsguailcc`.
 
-    Expected:
-    * pending exactly 20261230000000, 20261231000000, 20261231100000,
-      20261231200000 and 20261231300000;
-    * held 20261223000000 to 20261227000000.
-12. **Apply.** The same, with mode `apply`, the phrase
-    `APPLY TO MEMBER PRODUCTION` and "backup confirmed" ticked. Expected:
-    * the five migrations applied;
-    * checks 046 to 050 pass.
-13. **Snapshot after and verify.** Run `scripts/db/release-snapshot.sql` and
-    send me the result; every earlier table must match step 8. Then run
-    `scripts/db/release-verify.sql`. At this point, every row equals expected
-    except two: `progression` still shows on, and the economy shows false.
-14. **Require Rules 1.1 for new and existing members.**
-    ```sql
-    select ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.1-interim', 'SP-GAM-003: Rewards Rules 1.1 published');
-    ```
-    Registration works again with 1.1. From now on, each existing member sees
-    the acceptance step on their next visit. Until they accept, the server
-    refuses their ordinary member functions and records no Connection Points
-    for them.
-15. **Progression off.** In the Control Center, under Switches, turn
-    Progression off. Reason: "SP-GAM-003: supporters qualify by Connection
-    Score; creator goals are reviewed by the founder".
-16. **Turn on the unified economy.**
-    ```sql
-    select ops.set_economy_setting('founder', 'unified_economy', true, 'SP-GAM-003 controlled Production testing authorized');
-    ```
-    Run `scripts/db/release-verify.sql` once more: every row now equals
-    expected, with the economy `true` and `progression` off.
+  Expected:
+  * pending exactly 20261230000000, 20261231000000, 20261231100000,
+    20261231200000 and 20261231300000;
+  * held 20261223000000 to 20261227000000.
 
-**C. Accept and record**
+**2. The deferred staging acceptance journey.** This is the manual step the
+founder deferred on Nov 29. It isn't recorded as passed until now. The
+pre-acceptance check already ran on staging (the feed refused, no award, 606
+CP in 45 entries), so it isn't repeated. On the staging app, in a private
+window, signed in as `review_fixture_supporter`:
+* **Updated Splitpost policies** appears, with nothing else of the app;
+* Accept and continue without the tick records nothing;
+* tick, then Accept and continue: the app opens;
+* reload, then sign out and back in: the step doesn't return.
 
-17. Work through section 10 with your two test accounts.
-18. Before your first creator review, run the creator check (section 6).
-19. I record the release, your decisions and the evidence in
-    `docs/LEGAL-GOVERNANCE.md` and `docs/MEMBER-PRODUCTION.md`, in a reviewed
-    PR.
+Then, in the staging SQL Editor, run the policy check once. Expected:
+* four `in_app` rows (rewards `1.1-interim`);
+* outstanding none;
+* the feed `works`;
+* an award `awarded`;
+* points `45 / 606`.
 
-If anything from step 11 on differs from what's expected, stop and send it to
-me. Steps 14 to 16 are each one recorded change, and section 8 gives the way
-back. For step 14, the way back is requiring 1.0 again, with the v1.0 text
-restored in the app. The enforcement itself is fixed forward on member
-Production: its staging rollback refuses once anything is recorded as
-`policies_not_accepted`.
+**3. Approve Rewards Rules 1.1.** Read the complete text in #184
+(`docs/policies/interim-1.0/REWARDS-RULES.md`), effective December 1,
+2026. Approval is required before step 7.
+
+**4. Pause point issuance.** This is the audited emergency control (section 8,
+level 3). It records who and why in `sim.reward_settings.updated_by`. Paused
+awards write nothing. Members can still post, save and comment.
+```sql
+update sim.reward_settings set paused = true, updated_at = now(), updated_by = 'owner:SP-GAM-003 release session: paused before the apply' where id;
+select paused, rule_version, updated_by from sim.reward_settings where id;
+```
+Expected: `true | d6-v1 | owner:SP-GAM-003 release session: paused before the apply`.
+Rollback: the same update with `false`.
+
+**5. Apply the five migrations.** Run the same workflow as 1e with:
+* mode `apply`;
+* the phrase `APPLY TO MEMBER PRODUCTION`;
+* "backup confirmed" ticked.
+
+Expected: exactly the five applied, and checks 046 to 050 pass. The schedule
+is now gam2-v1, but nothing earns while paused.
+
+On member Production this is fixed forward. The staging rollback scripts are
+not used here, and restoring the backup is for catastrophic corruption only
+(section 8).
+
+**6. Verify history, access and integrity.**
+* Run the snapshot script. Every table that existed in 1d must match.
+* Run the verify script. Every row equals expected, except these at this
+  point:
+  * `progression` still on;
+  * economy `false`;
+  * rewards paused `true`.
+* `select document, version from ops.policy_requirements order by document;`
+  should still be all `1.0-interim`.
+* Sign in as yourself and as test account A. Home opens with no acceptance
+  step.
+
+**7. Publish Rules 1.1.** Merge #184 once its CI is green. Wait until the
+Vercel Production deployment is Ready, then check that `/rewards-rules` shows
+`1.1-interim`. New sign-ups are refused until step 8, so go straight on.
+Rollback: in Vercel, promote the previous deployment.
+
+**8. Require explicit re-acceptance.**
+```sql
+select ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.1-interim', 'SP-GAM-003: Rewards Rules 1.1 published');
+```
+**From this statement on, every existing member who hasn't accepted 1.1 is
+restricted at once, whether or not they are signed in, before any member
+test:**
+* on their next page load or sign-in, they see only the acceptance step;
+* an app that is already open gets "Please accept the updated Splitpost
+  terms and policies to continue" on its next action;
+* the server refuses their ordinary member functions;
+* it records no Connection Points for them; their activity is listed as
+  `policies_not_accepted` and is never rewarded later;
+* reading the policies, privacy and deletion requests, and signing out still
+  work.
+
+There is no per-account requirement, so no member test can come before this
+exposure. That is why step 2 was the targeted journey, and step 9 follows
+immediately. Rollback, which lifts the restriction for everyone at once: the
+same statement with `'1.0-interim'` for rewards, together with step 7's
+rollback.
+
+**9. Verify the founder and test member journeys.**
+* Sign in as yourself. Accept, and the app and the Control Center open.
+* Sign in as test account A. You see **Updated Splitpost policies** with
+  Rules 1.1 and "What changed". Accept, and the app opens. Reload: no step.
+* Run the policy check with A's username in its first statement. Expected:
+  * outstanding none;
+  * the feed `works`;
+  * A's records include `rewards 1.1-interim in_app` beside the earlier
+    `rewards 1.0-interim` row;
+  * A's points as in 1d.
+
+If either journey fails, use step 8's rollback and stop.
+
+**10. Legacy progression off, then the unified economy on.**
+* In the Control Center, under Switches, turn Progression off, with the
+  reason "SP-GAM-003: supporters qualify by Connection Score; creator goals
+  are reviewed by the founder". Rollback: switch it on.
+* Then:
+  ```sql
+  select ops.set_economy_setting('founder', 'unified_economy', true, 'SP-GAM-003 controlled Production testing authorized');
+  select feature, enabled from ops.feature_switches where feature in ('profile_scores', 'ads') order by feature;
+  ```
+  Expected: `ads false`, `profile_scores false`. Rollback: the setting with
+  `false`. CP already earned keeps its state.
+
+**11. Resume point issuance.**
+```sql
+update sim.reward_settings set paused = false, updated_at = now(), updated_by = 'owner:SP-GAM-003 activated' where id;
+```
+Then run the verify script. Every row equals expected:
+* economy `true`;
+* `progression` off;
+* not paused.
+
+Rollback: pause again (step 4).
+
+**12. Targeted Production acceptance, then the record.** Work through section
+10 with test accounts A and B. Run the creator check (section 6) before your
+first creator review. Then I record the release, your decisions, the deferral
+and the step 2 result in `docs/LEGAL-GOVERNANCE.md` and
+`docs/MEMBER-PRODUCTION.md`, in a reviewed PR.
 
 ## 10. Production acceptance checklist
 
@@ -423,8 +475,7 @@ B's interests.
 | # | Check | Expected |
 |---|---|---|
 | P1 | app.splitpost.ca build tag; `/rewards-rules` | The merge commit; Version 1.1-interim |
-| P2 | Before signing in, a test account that accepted 1.0: run `scripts/db/policy-acceptance-check.sql` with its username (it is read only and safe on Production) | Outstanding: rewards. The feed refused (`policies_not_accepted`); privacy requests work; an award not awarded |
-| P2a | Sign in as that account | "Updated Splitpost policies": Rewards Rules 1.1 and what changed. Accept and continue opens the app; it doesn't return. The check now shows outstanding none, the feed works, its points unchanged |
+| P2 | Test account A's re-acceptance (done in section 9, step 9) | Recorded: `rewards 1.1-interim in_app` beside the earlier 1.0 row; no step after reload; points unchanged |
 | P3 | `select user_id, document, version, source, wording_version from ops.policy_acceptances where source = 'in_app';` | One row per member who accepted: rewards, 1.1-interim, in_app, reaccept-v1 |
 | P4 | Home and My Split with `progression` off | No supporter goals and no "counts toward your supporter goals" |
 | P5 | B likes A's post | The like counts; no points and no feedback |
