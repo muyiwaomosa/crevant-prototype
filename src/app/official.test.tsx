@@ -21,7 +21,8 @@ import { AppApiProvider } from './AppApiContext'
 import { OfficialBadge, OfficialProvider } from './officialContext'
 import { OfficialFollowCard, OfficialFollowNotice, OfficialProfileActions, OfficialSlot, welcomeParts } from './official'
 import { OfficialPanel, audienceSummary } from './control'
-import { MemberLink, PostItem } from './components'
+import { MemberLink, PostItem, RelationshipButtons } from './components'
+import { SupportButton } from './relationships'
 import { isWelcomeText } from './officialWelcome'
 
 const start = vi.fn()
@@ -341,5 +342,46 @@ describe('founder acceptance refinements (Nov 28)', () => {
     await waitFor(() => expect(screen.getByTestId('official-badge')).toBeTruthy())
     fireEvent.focus(window)
     expect(api.officialAccount).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the official account offers Follow or Unfollow only, on every surface (Nov 29)', () => {
+  const official = { id: OFFICIAL.id, displayName: 'Splitpost', followedByMe: true, inMyClique: false }
+  const member = { id: 'm-1', displayName: 'Jane', followedByMe: true, inMyClique: false }
+
+  it('Discover, search and recommendation rows (compact) show Following, never Join Clique, for the official account', async () => {
+    const api = fakeApi()
+    wrap(api, <RelationshipButtons member={official} onChange={() => undefined} compact />)
+    await waitFor(() => expect(screen.getByRole('button', { name: /Following/ })).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /Join Clique/ })).toBeNull()
+  })
+
+  it('full relationship buttons show Following, never Join Clique, for the official account', async () => {
+    const api = fakeApi()
+    wrap(api, <RelationshipButtons member={official} onChange={() => undefined} />)
+    await waitFor(() => expect(api.officialAccount).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Join Clique/ })).toBeNull())
+    expect(screen.getByRole('button', { name: /Following/ })).toBeTruthy()
+  })
+
+  it('a member still gets Join Clique in the same rows', async () => {
+    const api = fakeApi()
+    wrap(api, <RelationshipButtons member={member} onChange={() => undefined} compact />)
+    await waitFor(() => expect(api.officialAccount).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: /Join Clique/ })).toBeTruthy()
+  })
+
+  it('Support never appears for the official account, and does for a member', async () => {
+    const api = fakeApi({ supportIntent: vi.fn(async () => null) })
+    wrap(
+      api,
+      <>
+        <SupportButton creator={{ id: OFFICIAL.id, displayName: 'Splitpost' }} />
+        <SupportButton creator={{ id: 'm-1', displayName: 'Jane' }} />
+      </>,
+    )
+    await waitFor(() => expect(screen.getAllByTestId('support-button')).toHaveLength(1))
+    await waitFor(() => expect(api.officialAccount).toHaveBeenCalled())
+    expect(screen.getAllByTestId('support-button')).toHaveLength(1)
   })
 })

@@ -7,6 +7,7 @@ import { SUPPORT_CHOICES, type Audience, type FollowedCreator, type Relationship
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
 import { FirstUseTip } from './split'
+import { useIsOfficial } from './officialContext'
 
 /**
  * Relationships and Home (IP-2, SP-DESIGN-002). Three stages: Following,
@@ -171,6 +172,7 @@ function RelationshipRow({
   following?: boolean
 }) {
   const api = useAppApi()
+  const official = useIsOfficial(creator.id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const name = creator.displayName
@@ -226,7 +228,7 @@ function RelationshipRow({
             </button>
           ) : (
             <>
-              {creator.inMyClique ? (
+              {official ? null : creator.inMyClique ? (
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-sm font-semibold text-brand-700">
                   <Users className="h-4 w-4" aria-hidden="true" /> Clique
                 </span>
@@ -279,6 +281,8 @@ function RelationshipRow({
 
 export function SupportButton({ creator, size = 'md' }: { creator: { id: string; displayName: string }; size?: 'sm' | 'md' }) {
   const api = useAppApi()
+  // Never for the official Splitpost account: no Support Intent (refused by the server too).
+  const official = useIsOfficial(creator.id)
   const [open, setOpen] = useState(false)
   // undefined: not available on this database (the button is hidden).
   const [current, setCurrent] = useState<SupportChoice | null | undefined>(undefined)
@@ -293,7 +297,7 @@ export function SupportButton({ creator, size = 'md' }: { creator: { id: string;
       live = false
     }
   }, [api, creator.id])
-  if (!loaded || current === undefined) return null
+  if (official || !loaded || current === undefined) return null
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={buttonClass('secondary', size)} data-testid="support-button">
