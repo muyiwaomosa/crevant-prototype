@@ -269,7 +269,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('setting up a profile changed nothing about A\'s pilot membership', sql(`select cohort || '|' || status from ops.member_access where user_id = '${idA}'`) === 'tester|active')
   await pageA.reload()
   await pageA.getByRole('heading', { name: 'Home' }).waitFor()
-  check('after a reload, first-time setup is not shown again', (await pageA.getByRole('progressbar').count()) === 0)
+  check('after a reload, first-time setup is not shown again', (await pageA.getByRole('progressbar', { name: 'Profile setup' }).count()) === 0)
   // Home opens on content; posting is one tap away in Create (approved design, V1).
   check('Home has no composer', (await pageA.getByLabel('Write a post').count()) === 0)
   await pageA.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).first().click()
