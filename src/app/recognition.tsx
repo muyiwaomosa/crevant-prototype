@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { useAppApi, useMyProfile } from './AppApiContext'
-import type { GoalAudience, GoalStep, MyProgress, PointsEntry } from './api'
+import type { AwardAction, GoalAudience, GoalStep, MyProgress, PointsEntry } from './api'
+import { awardText, useConnection } from './connection'
 import { useProgressContext } from './journey'
 import { goalText, journeyProgress } from './progression'
 
@@ -12,6 +13,12 @@ import { goalText, journeyProgress } from './progression'
  * contribution the server did not recognize shows nothing. Where progression
  * is on, it also says which goal the contribution counts toward. One message
  * at a time, polite to screen readers, gone after a few seconds.
+ *
+ * SP-GAM-002: when the action names its post (like, save, comment, repost,
+ * share), the server's own award for it is read back (app_latest_award) and
+ * only that is said: "+15 Connection Points", pending review, or nothing.
+ * The Home card and My Split are refreshed from the server at the same time.
+ * Before that function exists, the earlier behaviour is kept unchanged.
  */
 
 export const RECOGNIZED_ACTION: Record<string, string> = {
@@ -33,7 +40,8 @@ const ACTION_GOAL: Record<string, string> = {
 }
 
 type Shown = { id: number; title: string; detail: string; bar?: { value: number; target: number } }
-type Api = { recognize: () => void; published: () => void; progressed: (metric: string, title: string) => Promise<void> }
+export type AwardTarget = { postId: string; action: AwardAction }
+type Api = { recognize: (target?: AwardTarget) => void; published: () => void; progressed: (metric: string, title: string) => Promise<void> }
 const Ctx = createContext<Api>({ recognize: () => {}, published: () => {}, progressed: async () => {} })
 
 /** Call after a contribution succeeds; it checks with the server and says something only if it was recorded. */
@@ -134,6 +142,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
   const api = useAppApi()
   const { profile } = useMyProfile()
   const progressCtx = useProgressContext()
+  const connection = useConnection()
   const [shown, setShown] = useState<Shown | null>(null)
   const announced = useRef<Set<number>>(new Set())
   const timer = useRef<number | undefined>(undefined)
@@ -169,10 +178,22 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
     if (text && Date.now() - lastShown.current > 1500) show(text)
   }, [current, profile.id, show])
 
-  const recognize = useCallback(() => {
+  const recognize = useCallback((target?: AwardTarget) => {
     const asked = Date.now()
     void (async () => {
       try {
+        if (target) {
+          const award = await api.latestAward(target.postId, target.action)
+          if (award !== null) {
+            const text = awardText(award)
+            if (!text) return
+            show({ id: -4, ...text })
+            await Promise.all([connection?.refresh(), progressCtx?.refresh()])
+            return
+          }
+          // Before app_latest_award: likes earned nothing, so nothing is said.
+          if (target.action === 'like') return
+        }
         const rows = await api.myPointsHistory()
         const latest = rows.find((r) => !announced.current.has(r.id) && Math.abs(asked - Date.parse(r.createdAt)) < WINDOW_MS)
         if (!latest) return
@@ -186,7 +207,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
         // Recognition is a courtesy: never interrupt the member over it.
       }
     })()
-  }, [api, progressCtx, show])
+  }, [api, progressCtx, connection, show])
 
   const published = useCallback(() => {
     void (async () => {
@@ -236,7 +257,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] font-semibold">{shown.title}</span>
-              <span className="block text-[12.5px] text-[#c9d4ea]">{shown.detail}</span>
+              {shown.detail && <span className="block text-[12.5px] text-[#c9d4ea]">{shown.detail}</span>}
               {shown.bar && (
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true" data-testid="recognition-bar">
                   <span className="block h-full rounded-full bg-[#a8d9cf]" style={{ width: `${Math.round((shown.bar.value / shown.bar.target) * 100)}%` }} />

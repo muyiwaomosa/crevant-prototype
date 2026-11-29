@@ -20,6 +20,7 @@ import { AvatarProvider, PictureAvatar } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
+import { ConnectionProvider } from './connection'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider } from './tour'
 import { OfficialProvider } from './officialContext'
@@ -100,11 +101,13 @@ function Gate() {
                 <VideoProvider>
                   <ViewTrackerProvider userId={status.profile.id}>
                     <ProgressProvider>
-                      <RecognitionProvider>
-                        <TourProvider>
-                          <MemberLayout />
-                        </TourProvider>
-                      </RecognitionProvider>
+                      <ConnectionProvider>
+                        <RecognitionProvider>
+                          <TourProvider>
+                            <MemberLayout />
+                          </TourProvider>
+                        </RecognitionProvider>
+                      </ConnectionProvider>
                     </ProgressProvider>
                   </ViewTrackerProvider>
                 </VideoProvider>

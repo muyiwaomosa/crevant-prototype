@@ -26,6 +26,7 @@ import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
+import { ConnectionCard, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -166,6 +167,8 @@ function HomeFeed({
   return (
     <>
       {withStrip && <CliqueRow />}
+      {/* SP-GAM-002: the member's own progression, above the feed; it never reorders the feed. */}
+      {filter === 'all' && <ConnectionCard />}
       {filter === 'all' && <HomeOnboarding />}
       {filter === 'clique' && (
         <div className="mb-3 flex justify-end">
@@ -662,6 +665,8 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   // tint with the split diagonal, so it is designed without a cover photo.
   const t = tintFor(member.id)
   const counts = profileCounts(member)
+  // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
+  const connection = useMemberConnection(member.id)
   return (
     <header data-testid="profile-header">
       <Card className="relative overflow-hidden p-0">
@@ -677,8 +682,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
               <OfficialBadge memberId={member.id} size="md" />
+              <LevelBadge c={connection} />
             </div>
             <p className="text-[15px] text-ink-500">@{member.username}</p>
+            <MemberConnectionPanel c={connection} name={member.displayName} />
           </div>
           <div>{about}</div>
           <dl className={clsx('mt-4 grid gap-2 text-sm', counts.length === 4 ? 'grid-cols-4 sm:max-w-md' : 'max-w-xs grid-cols-2')} data-testid="profile-counts">
@@ -789,7 +796,7 @@ export function PostPage() {
             rows={2}
             onSubmit={async (text, requestId) => {
               await api.addComment(p.id, text, requestId)
-              recognize()
+              recognize({ postId: p.id, action: 'meaningful_comment' })
               await Promise.all([comments.reload(), post.reload()])
             }}
           />

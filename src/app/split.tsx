@@ -8,34 +8,37 @@ import { Link, useLocation } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
-import { ENTITLEMENT, EntitlementTag, NEXT_ACTION, REVIEW_RULE, SplitpostJourney, goalText, journeyAchievements } from './progression'
+import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
+import { ConnectionJourneySection, ConnectionScoreSection, ReferralStages, WaysToEarnSection, fmt, useConnection } from './connection'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
 /**
- * My Split (SP-DESIGN-002; unified Nov 28; UX-004-06): one scrolling page about
- * rewards and progression, in this order:
- *   1. the total simulated split;
- *   2. the locked and unlocked simulated amounts;
- *   3. Connection Points (recognized apart from reward eligible);
- *   4. Your Splitpost Journey: the approved goals grouped as Connect, Create,
- *      Contribute and Earn, each goal tagged with the earnings it counts toward;
- *   5. recommended next actions;
- *   6. How My Split works;
- *   7. recent achievements and contribution activity;
- * then the personal invitation link. Nobody picks an identity: both
- * entitlements apply to every member and are shown apart, never as one
- * combined figure. Every value is the server's; the economic and eligibility
- * rules are unchanged: meeting all of an entitlement's goals starts an
- * eligibility review, and nothing unlocks automatically. With the progression
- * switch off, no goal is shown.
+ * My Split (SP-DESIGN-002; unified Nov 28; UX-004-06; SP-GAM-002): one
+ * scrolling page about rewards and progression, in this order:
+ *   1. My Split: the simulated earnings (total, locked and unlocked, the
+ *      creator share, recognized and reward-eligible points) and the current
+ *      eligibility status of each entitlement;
+ *   2. Connection Score: score, level and the next milestone;
+ *   3. Connection Journey: the six levels;
+ *   4. Ways to Earn: the server's points schedule;
+ *   5. My Activity: the points history;
+ *   6. Referrals: the referral stages (counts only) and the personal link;
+ * then How My Split works and the simulated disclosure. Sections 2 to 4 and
+ * the referral stages show only once their functions exist. The task-based
+ * creator and supporter goal lists are no longer shown here (SP-GAM-002); the
+ * goals, their server records and the progression switch are unchanged, and
+ * SplitpostJourney, NextActions and Achievements stay available. Every value
+ * is the server's; no value per point and no percentage is shown.
  */
 export function MySplitPage() {
   const points = useMyPoints()
   const progress = useSharedProgress()
+  const connection = useConnection()
   const { hash, search } = useLocation()
-  // Old links to the former faces (?face=goals, ?face=activity) land on the matching section.
+  // Old links to the former faces and sections land on the nearest section now.
   const legacy = new URLSearchParams(search).get('face')
-  const target = hash.replace('#', '') || (legacy === 'goals' ? 'goals' : legacy === 'activity' ? 'activity' : '')
+  const raw = hash.replace('#', '') || (legacy === 'goals' ? 'goals' : legacy === 'activity' ? 'activity' : '')
+  const target = raw === 'goals' || raw === 'next' ? (connection?.progress ? 'connection' : 'split') : raw
   const ready = progress !== undefined
   useEffect(() => {
     if (ready && target) document.getElementById(target)?.scrollIntoView?.({ block: 'start' })
@@ -48,42 +51,105 @@ export function MySplitPage() {
         <p className="text-sm text-ink-600">Loading your split…</p>
       ) : (
         <div className="space-y-4" data-testid={enabled ? 'split-progression' : 'split-basic'}>
-          {enabled && <SplitHero creator={enabled.earnings.creator} supporter={enabled.earnings.consumer} />}
-          <CreatorShare />
-          <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
-            <PointsSummary points={points} />
-          </section>
-          {enabled && (
-            <section id="goals" aria-labelledby="goals-title" className="scroll-mt-20 space-y-3" data-testid="split-journey-section">
-              <div className="mt-2">
-                <h2 id="goals-title" className="font-display text-lg font-bold text-ink-900">
-                  Your Splitpost Journey
-                </h2>
-                <p className="mt-0.5 text-[13.5px] text-ink-600">
-                  Your goals, grouped by what you do. Each one shows the earnings it counts toward. Pursue them in any order.
-                </p>
-              </div>
-              <SplitpostJourney progress={enabled} estimatedCents={points?.simulatedValueCents} />
+          <section id="split" aria-label="My Split: simulated earnings and eligibility" className="scroll-mt-20 space-y-4" data-testid="split-earnings-section">
+            {enabled && <SplitHero creator={enabled.earnings.creator} supporter={enabled.earnings.consumer} />}
+            <CreatorShare />
+            <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
+              <PointsSummary points={points} />
             </section>
-          )}
-          <NextActions progress={enabled} />
-          <HowMySplitWorks />
+            {enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} />}
+          </section>
+          <ConnectionScoreSection />
+          <ConnectionJourneySection />
+          <WaysToEarnSection />
           <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 space-y-3" data-testid="split-activity-section">
             <h2 id="activity-history" className="mt-2 font-display text-lg font-bold text-ink-900">
-              Recent achievements and activity
+              My Activity
             </h2>
-            {enabled && <Achievements progress={enabled} />}
-            <h3 className="text-[14px] font-bold text-ink-900">Recent activity</h3>
             <History />
           </section>
-          <section id="invite" className="scroll-mt-20">
-            <Opportunities />
+          <section id="referrals" aria-labelledby="referrals-title" className="scroll-mt-20 space-y-3" data-testid="split-referrals-section">
+            <h2 id="referrals-title" className="mt-2 font-display text-lg font-bold text-ink-900">
+              Referrals
+            </h2>
+            <ReferralStages />
+            <div id="invite" className="scroll-mt-20">
+              <Opportunities />
+            </div>
           </section>
+          <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} />
           <Disclosure />
           <FounderReviewLink />
         </div>
       )}
     </>
+  )
+}
+
+/**
+ * Where each entitlement stands: the server's qualification status, its
+ * notices, its simulated amounts (accumulated, locked, unlocked, settled and
+ * any paused amount), and the review rule, with the same disclosures as
+ * before. No goal list (SP-GAM-002): the goals still decide qualification on
+ * the server, unchanged.
+ */
+function EligibilityStatus({ progress, estimatedCents }: { progress: Enabled; estimatedCents?: number }) {
+  const c = useConnection()?.progress
+  const locked = progress.earnings.creator.lockedCents > 0 || progress.earnings.consumer.lockedCents > 0
+  return (
+    <div data-testid="split-eligibility">
+      <Card className="p-5">
+        <h2 className="font-display text-lg font-bold text-ink-900">Eligibility</h2>
+        <p className="mt-0.5 text-[13px] text-ink-600">{INDEPENDENCE}</p>
+        <div className="mt-3 space-y-3">
+          {(['consumer', 'creator'] as const).map((a) => {
+            const j = progress[a]
+            return (
+              <div key={a} className="rounded-2xl border border-ink-100 p-4" data-testid={`entitlement-${a}`}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h3 className="font-display text-[16px] font-extrabold text-ink-900">{ENTITLEMENT[a]}</h3>
+                  <StatusPill status={j.status} testId={`entitlement-${a}-status`} />
+                </div>
+                {journeyNotices(progress, a).map((n) => (
+                  <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="progress-notice">
+                    {n.message}{' '}
+                    <span className="text-ink-600">
+                      {n.kind === 'hold' ? 'Nothing is taken: it is paused while we review it.' : 'To appeal, send us a message through Feedback.'}
+                    </span>
+                  </p>
+                ))}
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-700" data-testid={`entitlement-${a}-line`}>
+                  {j.status === 'in_progress'
+                    ? 'Not qualified yet. Your simulated earnings build up and stay locked until your eligibility review is approved.'
+                    : statusLine(j, true, undefined)}
+                </p>
+                <EarningsRow e={progress.earnings[a]} testId={`earnings-${a}`} estimatedCents={a === 'consumer' ? estimatedCents : undefined} />
+              </div>
+            )
+          })}
+        </div>
+        {c && c.qualificationTarget > 0 && (
+          <p className="mt-3 text-[13px] text-ink-700" data-testid="split-qualification-target">
+            Connection Score toward qualification: <strong className="tabular-nums text-ink-900">{fmt(Math.min(c.score, c.qualificationTarget))}</strong> of{' '}
+            {fmt(c.qualificationTarget)}.
+          </p>
+        )}
+        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12.5px] leading-relaxed text-ink-700" data-testid="review-rule">
+          {REVIEW_RULE}
+        </p>
+        <p className="mt-3 text-[13px] leading-relaxed text-ink-700" data-testid="earn-allocation">
+          <strong className="text-ink-900">How contributions relate to rewards.</strong> Creator earnings are your simulated share of the advertising shown with
+          your own posts. Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible Connection
+          Points; in the pilot, only qualified referrals are reward eligible.
+        </p>
+        {locked && (
+          <p className="mt-2 text-[12px] text-ink-600" data-testid="split-attributed">
+            Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules. All pilot
+            amounts are simulated.
+          </p>
+        )}
+      </Card>
+    </div>
   )
 }
 
@@ -214,8 +280,9 @@ function SplitHero({ creator, supporter }: { creator: EarningsByState; supporter
  * Recommended next actions: up to three open goals, closest to done first,
  * across both entitlements, each with its existing next action. With the
  * progression switch off, the same places to contribute, without any goal.
+ * Not shown on My Split since SP-GAM-002 (Ways to Earn replaces it); kept for reuse.
  */
-function NextActions({ progress }: { progress: Enabled | null }) {
+export function NextActions({ progress }: { progress: Enabled | null }) {
   const ranked = progress ? rankedNext(progress).slice(0, 3) : []
   return (
     <section id="next" aria-labelledby="next-title" className="scroll-mt-20" data-testid="split-next-actions">
@@ -274,8 +341,8 @@ function NextActions({ progress }: { progress: Enabled | null }) {
   )
 }
 
-/** Goals met and qualification milestones, from the server's progress. They stay. */
-function Achievements({ progress }: { progress: Enabled }) {
+/** Goals met and qualification milestones, from the server's progress. Not shown on My Split since SP-GAM-002; kept for reuse. */
+export function Achievements({ progress }: { progress: Enabled }) {
   const items = journeyAchievements(progress)
   return (
     <div data-testid="split-achievements">
@@ -366,7 +433,13 @@ export const HOW_IT_WORKS: Array<{ key: string; title: string; body: string[] }>
   },
 ]
 
-function HowMySplitWorks() {
+/** With the points schedule live (SP-GAM-002), the old list of what earns points gives way to Ways to Earn above. */
+export const RECOGNIZED_WITH_SCHEDULE = [
+  'What earns Connection Points, and how many, is listed under Ways to Earn above, and engaging with your Clique earns more.',
+  'Only what Splitpost’s servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
+]
+
+function HowMySplitWorks({ rulesFromSchedule = false }: { rulesFromSchedule?: boolean }) {
   return (
     <section id="how" aria-labelledby="how-title" className="scroll-mt-20" data-testid="split-explain">
       <Card className="p-5">
@@ -384,7 +457,7 @@ function HowMySplitWorks() {
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-2 pb-3 text-[13.5px] leading-relaxed text-ink-700">
-                {t.body.map((p) => (
+                {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : t.body).map((p) => (
                   <p key={p}>{p}</p>
                 ))}
               </div>

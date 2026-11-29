@@ -573,3 +573,119 @@ describe('progression (20261217000000)', () => {
     })
   })
 })
+
+describe('Connection progression (SP-GAM-002)', () => {
+  const missing = (fn: string, params = '') => ({
+    code: 'PGRST202',
+    message: params ? `Could not find the function public.${fn}(${params}) in the schema cache` : `Could not find the function public.${fn} without parameters in the schema cache`,
+    details: '',
+    hint: '',
+  })
+
+  it('reads the Connection Score, levels and next milestone from app_connection_progress', async () => {
+    const { api, calls } = fakeClient([
+      {
+        data: {
+          score: 1234,
+          today: 12,
+          level: 3,
+          level_name: 'Contributor',
+          next_level: 4,
+          next_name: 'Influencer',
+          next_threshold: 2500,
+          remaining: 1266,
+          progress_pct: 36,
+          qualification_target: 2500,
+          clique_multiplier: 5,
+          levels: [
+            { level: 2, name: 'Connector', threshold: 100 },
+            { level: 1, name: 'Member', threshold: 0 },
+          ],
+        },
+      },
+    ])
+    expect(await api.connectionProgress()).toEqual({
+      score: 1234,
+      today: 12,
+      level: 3,
+      levelName: 'Contributor',
+      nextLevel: 4,
+      nextName: 'Influencer',
+      nextThreshold: 2500,
+      remaining: 1266,
+      progressPct: 36,
+      qualificationTarget: 2500,
+      cliqueMultiplier: 5,
+      levels: [
+        { level: 1, name: 'Member', threshold: 0 },
+        { level: 2, name: 'Connector', threshold: 100 },
+      ],
+    })
+    expect(calls).toEqual([{ fn: 'app_connection_progress', args: undefined }])
+  })
+
+  it('keeps the top level as nulls, and clamps progress', async () => {
+    const { api } = fakeClient([
+      { data: { score: 30000, today: 0, level: 6, level_name: 'Champion', next_level: null, next_name: null, next_threshold: null, remaining: null, progress_pct: 140, levels: [] } },
+    ])
+    expect(await api.connectionProgress()).toMatchObject({ level: 6, nextLevel: null, nextName: null, nextThreshold: null, remaining: null, progressPct: 100 })
+  })
+
+  it('reads the points schedule and the latest award', async () => {
+    const { api, calls } = fakeClient([
+      {
+        data: [
+          { action: 'like', label: 'Like', general: 1, clique: 5, daily_limit: 50 },
+          { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, daily_limit: null },
+        ],
+      },
+      { data: { status: 'recognized', points: 15, clique: true } },
+      { data: { status: 'pending_review', points: 2, clique: false } },
+      { data: { status: 'something_else', points: 9 } },
+      { data: null },
+    ])
+    expect(await api.pointsSchedule()).toEqual([
+      { action: 'like', label: 'Like', general: 1, clique: 5, dailyLimit: 50 },
+      { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: null },
+    ])
+    expect(await api.latestAward('post-1', 'meaningful_comment')).toEqual({ status: 'recognized', points: 15, clique: true })
+    expect(await api.latestAward('post-1', 'save')).toEqual({ status: 'pending_review', points: 2, clique: false })
+    expect(await api.latestAward('post-1', 'save')).toEqual({ status: 'none', points: 9, clique: false })
+    expect(await api.latestAward('post-1', 'like')).toEqual({ status: 'none', points: 0, clique: false })
+    expect(calls[1]).toEqual({ fn: 'app_latest_award', args: { p_post: 'post-1', p_action: 'meaningful_comment' } })
+  })
+
+  it("reads another member's score and level, and null when profile scores are off", async () => {
+    const { api, calls } = fakeClient([{ data: { score: 640, level: 3, level_name: 'Contributor', next_threshold: 2500, progress_pct: 7 } }, { data: null }])
+    expect(await api.memberConnection('m1')).toEqual({ score: 640, level: 3, levelName: 'Contributor', nextThreshold: 2500, progressPct: 7 })
+    expect(await api.memberConnection('m2')).toBeNull()
+    expect(calls.map((c) => c.args)).toEqual([{ p_member: 'm1' }, { p_member: 'm2' }])
+  })
+
+  it('reads the referral journey as counts only', async () => {
+    const { api } = fakeClient([
+      { data: { registered: 5, email_verified: 4, pending_qualification: 2, qualified_pending_review: 1, points_awarded: 1, rejected: 0 } },
+    ])
+    expect(await api.myReferralJourney()).toEqual({ registered: 5, emailVerified: 4, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 0 })
+  })
+
+  it('returns null for each function that is not deployed yet, and still reports other errors', async () => {
+    const { api } = fakeClient([
+      { error: missing('app_connection_progress') },
+      { error: missing('app_points_schedule') },
+      { error: missing('app_latest_award', 'p_action, p_post') },
+      { error: missing('app_member_connection', 'p_member') },
+      { error: missing('app_my_referral_journey') },
+      { error: { code: '42501', message: 'permission denied', details: '', hint: '' } },
+      // Another function missing is not this one.
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.connectionProgress()).toBeNull()
+    expect(await api.pointsSchedule()).toBeNull()
+    expect(await api.latestAward('p', 'like')).toBeNull()
+    expect(await api.memberConnection('m')).toBeNull()
+    expect(await api.myReferralJourney()).toBeNull()
+    await expect(api.connectionProgress()).rejects.toBeInstanceOf(AppApiError)
+    await expect(api.pointsSchedule()).rejects.toBeInstanceOf(AppApiError)
+  })
+})

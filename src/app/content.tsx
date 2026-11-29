@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Bookmark, Check, Pencil, Repeat2, Share2 } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
-import { AppApiError, LIMITS, type Post, type PostMeta, type Topic } from './api'
+import { AppApiError, LIMITS, type AwardAction, type Post, type PostMeta, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { useFeatures } from './onboarding'
 import { ErrorNote } from './components'
@@ -96,14 +96,14 @@ export function SaveRepostButtons({ post }: { post: Post }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   if (!available || !meta) return null
-  async function run(action: () => Promise<void>, optimistic: Partial<PostMeta>, undo: Partial<PostMeta>, contributed = false) {
+  async function run(action: () => Promise<void>, optimistic: Partial<PostMeta>, undo: Partial<PostMeta>, contributed: false | AwardAction = false) {
     if (busy) return
     setBusy(true)
     setError(null)
     set(optimistic)
     try {
       await action()
-      if (contributed) recognize()
+      if (contributed) recognize({ postId: post.id, action: contributed })
     } catch (e) {
       set(undo)
       setError(e)
@@ -125,7 +125,7 @@ export function SaveRepostButtons({ post }: { post: Post }) {
               () => (reposted ? api.unrepost(post.id) : api.repost(post.id)),
               { repostedByMe: !reposted, repostCount: meta.repostCount + (reposted ? -1 : 1) },
               { repostedByMe: reposted, repostCount: meta.repostCount },
-              !reposted,
+              !reposted && 'repost',
             )
           }
           className={clsx(
@@ -151,7 +151,7 @@ export function SaveRepostButtons({ post }: { post: Post }) {
         disabled={busy}
         aria-pressed={saved}
         aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
-        onClick={() => run(() => (saved ? api.unsave(post.id) : api.save(post.id)), { savedByMe: !saved }, { savedByMe: saved }, !saved)}
+        onClick={() => run(() => (saved ? api.unsave(post.id) : api.save(post.id)), { savedByMe: !saved }, { savedByMe: saved }, !saved && 'save')}
         className={clsx('inline-flex h-9 w-9 items-center justify-center rounded-full transition', saved ? 'text-brand-700' : 'text-ink-600 hover:bg-ink-100')}
       >
         <Bookmark className={clsx('h-[18px] w-[18px]', saved && 'fill-current')} aria-hidden="true" />
@@ -350,7 +350,7 @@ export function ShareButton({ post }: { post: Post }) {
         return
       }
     }
-    void api.recordShare(post.id, channel).then(recognize, () => undefined)
+    void api.recordShare(post.id, channel).then(() => recognize({ postId: post.id, action: 'external_share' }), () => undefined)
   }
   if (!features.sharing) return null
   return (
