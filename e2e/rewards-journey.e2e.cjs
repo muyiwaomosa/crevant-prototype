@@ -246,7 +246,7 @@ async function signIn(page, email) {
       await page.getByLabel('Email address', { exact: true }).fill(emailN)
       await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
       await page.getByLabel('Confirm password').fill(PASSWORD)
-      await page.getByLabel('I confirm that I am 18 or older.').check()
+      await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
       await page.getByLabel(/I have read and agree to the Terms of Service/).check()
       await page.getByRole('button', { name: 'Create account' }).click()
       await page.getByTestId('register-sent').waitFor()

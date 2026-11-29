@@ -239,7 +239,7 @@ export function ConfirmAdult({ onConfirmed }: { onConfirmed: () => Promise<void>
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    if (!checked) return setError('Please confirm that you are 18 or older to continue.')
+    if (!checked) return setError('Please confirm that you are at least 18 years old and have reached the age of majority where you live.')
     setBusy(true)
     setError(null)
     try {
@@ -264,7 +264,7 @@ export function ConfirmAdult({ onConfirmed }: { onConfirmed: () => Promise<void>
           {error && <Message tone="error">{error}</Message>}
           <label className="flex items-start gap-3 text-sm text-ink-800">
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-1 h-4 w-4" />
-            <span>I confirm that I am 18 or older.</span>
+            <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>
           </label>
           <button type="submit" disabled={busy} className={`${buttonClass('primary')} w-full`}>
             {busy ? 'Saving…' : 'Continue'}

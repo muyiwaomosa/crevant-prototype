@@ -163,7 +163,7 @@ describe('pilot membership (20261122000000)', () => {
     }
     const granted = fakeClient([none, { data: 'active' }])
     expect(await granted.api.accessState()).toEqual({ status: 'active', expiresAt: null })
-    expect(granted.calls[1]).toEqual({ fn: 'app_claim_access', args: { p_code: null, p_adult_attested: false, p_wording_version: 'adult-v1' } })
+    expect(granted.calls[1]).toEqual({ fn: 'app_claim_access', args: { p_code: null, p_adult_attested: false, p_wording_version: 'adult-v2' } })
     const revoked = fakeClient([none, { data: 'revoked' }])
     expect(await revoked.api.accessState()).toEqual({ status: 'revoked', expiresAt: null })
     // An unexpected answer is never access.
@@ -442,7 +442,7 @@ describe('foundation v2 (20261130000000): complete paging, adult confirmation, r
   it('records the adult confirmation with the wording version', async () => {
     const { api, calls } = fakeClient([{ data: '2026-11-30T12:00:00Z' }])
     await api.attestAdult()
-    expect(calls).toEqual([{ fn: 'app_attest_adult', args: { p_wording_version: 'adult-v1' } }])
+    expect(calls).toEqual([{ fn: 'app_attest_adult', args: { p_wording_version: 'adult-v2' } }])
   })
 
   it('reads the personal referral code, or nothing before the migration', async () => {

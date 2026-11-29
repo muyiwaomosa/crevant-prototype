@@ -305,7 +305,7 @@ export type RegistrationOutcome = 'link_required' | 'not_confirmed' | 'invalid' 
 export type AccessState = { status: AccessStatus; expiresAt: string | null; preGate?: true; registration?: RegistrationOutcome }
 
 /** The wording version of the 18+ confirmation shown in the app and at registration. */
-export const ADULT_WORDING_VERSION = 'adult-v1'
+export const ADULT_WORDING_VERSION = 'adult-v2'
 
 /** Where a page of posts ends: the next page starts strictly after it (20261130000000 pages on both). */
 export type PostCursor = { createdAt: string; id: string }
@@ -890,7 +890,7 @@ export function impersonatesOfficial(name: string): boolean {
 export interface AppApi {
   /** The signed-in account's own pilot membership state (needs no membership itself). */
   accessState(): Promise<AccessState>
-  /** Confirms the signed-in member is 18 or older (once; needs active membership). */
+  /** Confirms the signed-in member is at least 18 and has reached the age of majority where they live (once; needs active membership). */
   attestAdult(): Promise<void>
   /** The member's personal referral link code (created on first request), or null before 20261130000000. */
   myReferralCode(): Promise<string | null>

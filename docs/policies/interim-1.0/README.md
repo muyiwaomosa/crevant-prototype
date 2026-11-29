@@ -73,7 +73,7 @@ Only the founder knows these. Nothing was invented.
 | Safeguard | Terms | Privacy | Standards | Rewards | How Production enforces it |
 |---|---|---|---|---|---|
 | At most 25 registrations at a time | 2 | | | 3 | `ops.registration_settings.total_cap` = registrations + 25; deletion frees a place |
-| Adults only (18+) | 2, 5 | 2, 9 | 1.6 | 3 | Attestation required at registration (`ops.age_attestations`, wording `adult-v1`); self-declared, no ID check |
+| Adults only (at least 18, and the age of majority where the member lives) | 2, 5 | 2, 9 | 1.6 | 3 | Declaration required at registration and in the app ("I confirm that I am at least 18 years old and have reached the age of majority where I live.", `ops.age_attestations`, wording `adult-v2` since Nov 29; `adult-v1` was "18 or older"); self-declared, no ID check |
 | Invitations and controlled referrals only | 2 | 2 | | 3 | Valid link required; 10 a day, 2 a day per member's link |
 | Free; no real payments, deposits, withdrawals or redemption | 3, 4 | 2 | 1.11 | Read first | No payment system exists; no payment details collected |
 | Simulated earnings; points have no monetary value; no entitlement | 4 | | 1.11 | Read first, 4, 6, 9 | Ledger in the `sim` schema; amounts labelled Simulated |

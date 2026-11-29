@@ -196,7 +196,7 @@ function journey(name, password) {
     await page.getByLabel('Email address', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByLabel('Confirm password').fill(password)
-    await page.getByLabel('I confirm that I am 18 or older.').check()
+    await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
     await page.getByLabel(/I have read and agree to the Terms of Service/).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await page.getByTestId('register-sent').waitFor()

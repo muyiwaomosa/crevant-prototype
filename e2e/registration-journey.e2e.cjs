@@ -102,7 +102,7 @@ async function register(page, url, email) {
   await page.getByLabel('Email address', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByLabel('Confirm password').fill(PASSWORD)
-  await page.getByLabel('I confirm that I am 18 or older.').check()
+  await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
   await page.getByLabel(/I have read and agree to the Terms of Service/).check()
   await page.getByRole('button', { name: 'Create account' }).click()
 }
@@ -234,7 +234,7 @@ async function confirmAndSetUp(page, email, username, displayName) {
       check('a member without an 18+ confirmation sees only the confirmation', (await page.getByRole('navigation', { name: 'Main' }).count()) === 0)
       const vc = await axe(page)
       check('the confirmation screen has no WCAG 2.2 AA violations', vc.length === 0, vc.join(', '))
-      await page.getByLabel('I confirm that I am 18 or older.').check()
+      await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
       await page.getByRole('button', { name: 'Continue' }).click()
       // Then the value-first welcome (SP-UX-002), then the name step.
       await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
