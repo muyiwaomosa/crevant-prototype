@@ -16,9 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: member policy acceptance
-# (20261229000000, scripts/db/rollback-policy-acceptance-test.sh, the newest,
-# so it goes first), the early access cohort and pilot baseline
+# Later migrations follow the waitlist: connection and rewards progression
+# (20261230000000, scripts/db/rollback-connection-progression-test.sh, the
+# newest, so it goes first), member policy acceptance
+# (20261229000000, scripts/db/rollback-policy-acceptance-test.sh), the early access cohort and pilot baseline
 # (20261228000000, scripts/db/rollback-acquisition-cohort-test.sh), the official account's acceptance
 # refinements (20261227000000, scripts/db/rollback-official-refinements-test.sh),
 # sponsored distribution to several
@@ -145,8 +146,23 @@ ADSMULTI=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.sch
 OFFICIAL=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261225000000')")
 COHORT=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261228000000')")
 POLICIES=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261229000000')")
+CONNECTION=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261230000000')")
+if [ "$CONNECTION" = t ]; then
+  # The newest migration (connection and rewards progression) goes first.
+  if [ "$POLICIES" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the policy acceptance rollback refuses while connection progression is recorded" \
+      || bad "the policy acceptance rollback did not refuse while connection progression is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-connection-progression-test.sh; then
+    ok "connection progression: the rollback refuses while a later migration exists, gam2-v1 awards exist or the profile_scores switch was changed, and otherwise restores sim.award and d6-v1 exactly and removes the rest"
+  else
+    bad "the connection progression rollback tests failed"
+  fi
+fi
 if [ "$POLICIES" = t ]; then
-  # The newest migration (member policy acceptance) goes first.
+  # Then member policy acceptance.
   if [ "$COHORT" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-acquisition-cohort.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1003,9 +1019,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$POLICIES" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance.sql 2>&1); code=$?
+                                                          if [ "$CONNECTION" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the policy acceptance rollback refuses while connection progression is recorded" \
+                                                              || bad "the policy acceptance rollback did not refuse after reapply while connection progression is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the policy acceptance rollback check passes again" \
+                                                              || bad "policy acceptance rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$CONNECTION" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-connection-progression.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the policy acceptance rollback check passes again" \
-                                                            || bad "policy acceptance rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the connection progression rollback check passes again" \
+                                                            || bad "connection progression rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \

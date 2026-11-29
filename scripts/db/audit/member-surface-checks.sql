@@ -321,6 +321,12 @@ begin
   if to_regclass('ops.pilot_baseline') is not null then
     expected := expected || array['public.app_founder_program()'];
   end if;
+  -- Connection progression (20261230000000, SP-GAM-002): the member's score, schedule, awards, another
+  -- member's score (behind profile_scores), referral counts, and the founder's overview.
+  if to_regclass('sim.connection_rules') is not null then
+    expected := expected || array['public.app_connection_progress()', 'public.app_points_schedule()', 'public.app_latest_award(uuid,text)',
+                                  'public.app_member_connection(uuid)', 'public.app_my_referral_journey()', 'public.app_founder_connection_overview()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
