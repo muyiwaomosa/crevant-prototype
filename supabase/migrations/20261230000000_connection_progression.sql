@@ -124,7 +124,8 @@ comment on column sim.point_rules.clique_points is 'Points when the Clique multi
 comment on column sim.point_rules.label is 'The member-facing name in the points schedule (20261230000000). Null: not listed.';
 
 insert into sim.point_rules (version, action, points, redeemable, daily_cap, clique_points, label, display_order) values
-  ('gam2-v1', 'like',                           1,   false, 10,   5,    'Like',                    1),
+  -- Founder (Nov 29): a like shows interest, not a meaningful connection: 0 CP, general and Clique.
+  ('gam2-v1', 'like',                           0,   false, 10,   null, 'Like',                    1),
   ('gam2-v1', 'save',                           2,   false, 5,    10,   'Save',                    2),
   ('gam2-v1', 'meaningful_comment',             3,   false, 5,    15,   'Meaningful comment',      3),
   ('gam2-v1', 'video_completion',               3,   false, 5,    15,   'Video completion',        4),
@@ -688,6 +689,25 @@ as $$
 $$;
 revoke all on function sim.connection_score(uuid) from public, anon, authenticated;
 
+-- The score that counts toward qualification: the lifetime score less any
+-- points on integrity hold (founder, Nov 29: points under review never enable
+-- qualification or settlement; settlement already leaves held CP out, sim.in_pool).
+create function sim.qualifying_score(p_member uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select sim.connection_score(p_member) - coalesce((
+    select sum(l.points) from sim.points_ledger l
+    where l.member_id = p_member and l.reverses is null and l.points > 0
+      and (not l.redeemable or l.economy)
+      and sim.award_state(l.id) in ('recognized', 'approved', 'settled')
+      and sim.award_held(l.id)), 0)::bigint;
+$$;
+revoke all on function sim.qualifying_score(uuid) from public, anon, authenticated;
+
 -- The same currency, by accounting state (unified-economy CP; zero without it).
 create function sim.member_accounting(p_member uuid)
 returns jsonb
@@ -725,7 +745,7 @@ begin
     return;
   end if;
   select g.id into v_version from sim.goal_versions g where g.audience = 'consumer' order by g.id desc limit 1;
-  if v_version is null or sim.connection_score(p_member) < (sim.connection_settings()).qualification_target
+  if v_version is null or sim.qualifying_score(p_member) < (sim.connection_settings()).qualification_target
      or not sim.in_good_standing(p_member) or not sim.eligible_member(p_member) then
     return;
   end if;
@@ -1117,7 +1137,7 @@ begin
     'progress_pct', v_level -> 'progress_pct',
     -- Display only: reaching it unlocks nothing (no qualification, eligibility or financial state).
     'qualification_target', v_conn.qualification_target,
-    'meets_qualification_target', v_score >= v_conn.qualification_target and sim.in_good_standing(v_uid),
+    'meets_qualification_target', sim.qualifying_score(v_uid) >= v_conn.qualification_target and sim.in_good_standing(v_uid),
     'clique_multiplier', v_conn.clique_multiplier,
     'unified_economy', (select s.unified_economy from sim.reward_settings s where s.id),
     'unsettled', v_acc -> 'unsettled',
@@ -1407,6 +1427,10 @@ begin
   if exists (select 1 from sim.qualification_decisions d where d.member_id = p_member and d.audience = 'consumer') then
     raise exception 'decision_not_allowed' using errcode = 'P0001';
   end if;
+  -- Points on integrity hold never count: approval needs the target without them.
+  if p_approve and sim.qualifying_score(p_member) < (sim.connection_settings()).qualification_target then
+    raise exception 'below_target_without_held_points' using errcode = 'P0001';
+  end if;
   if not p_approve and (nullif(pg_catalog.btrim(coalesce(p_evidence_ref, '')), '') is null
                         or char_length(pg_catalog.btrim(coalesce(p_member_message, ''))) < 3) then
     raise exception 'evidence_required' using errcode = 'P0001';
@@ -1460,6 +1484,8 @@ begin
     raise exception 'not_found' using errcode = 'P0001';
   end if;
   insert into sim.award_hold_releases (award_id, reason, released_by) values (p_award, pg_catalog.left(pg_catalog.btrim(p_reason), 500), 'founder:' || v_uid);
+  -- A released award counts again, so the member may now reach the target.
+  perform sim.check_connection_qualification((select l.member_id from sim.points_ledger l where l.id = p_award));
 end;
 $$;
 comment on function public.app_founder_release_award(bigint, text) is 'Founder: releases a held award. Recorded.';
