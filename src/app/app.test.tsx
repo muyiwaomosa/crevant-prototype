@@ -6754,6 +6754,17 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Posts'])
   })
 
+  it('each post tile is named from the words on it, with no aria-label over them (WCAG 2.5.3)', async () => {
+    const f = profiled()
+    await ready('/app/u/creator_1', f.api)
+    const tiles = screen.getAllByTestId('post-tile')
+    for (const tile of tiles) expect(tile.hasAttribute('aria-label')).toBe(false)
+    const text = tiles.find((t) => t.dataset.kind === 'text')!
+    expect(screen.getByRole('link', { name: 'Post by Creator 1: Text from c1' })).toBe(text)
+    expect(screen.getByRole('link', { name: 'Photo post by Creator 1: Photo from c1' }).dataset.kind).toBe('photo')
+    expect(screen.getByRole('link', { name: 'Video post by Creator 1: Video from c1' }).dataset.kind).toBe('video')
+  })
+
   it('your own address (/app/u/<you>) is the same profile as /app/profile, not a preview of it', async () => {
     const f = profiled()
     await ready('/app/u/mia', f.api)

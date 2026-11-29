@@ -36,30 +36,37 @@ export function PostTile({ post, className }: { post: Post; className?: string }
   const t = tintFor(post.id)
   // The official welcome post: the first face of "How Splitpost works" (welcome.tsx), not its raw text.
   const welcome = useIsOfficial(post.author.id) && !kind && isWelcomeText(post.body)
-  const label = welcome
-    ? `How Splitpost works, the welcome post by ${post.author.displayName}`
-    : `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${post.author.displayName}${post.body ? `: ${post.body.slice(0, 80)}` : ''}`
+  const by = post.author.displayName
   return (
+    // Named from what's on the tile plus screen-reader words, with no aria-label
+    // over it, so the spoken name contains the visible text (WCAG 2.5.3):
+    // "Post by X: <the text on the tile>", "How Splitpost works, the welcome post by X".
+    // A photo or video tile shows no words, so its name is all screen-reader text.
     <Link
       to={`/app/post/${post.id}`}
-      aria-label={label}
       data-testid="post-tile"
       data-kind={kind ?? 'text'}
       className={clsx('relative block aspect-square overflow-hidden focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300', className)}
       style={kind || welcome ? undefined : { background: t.bg, color: t.fg }}
     >
       {welcome && (
-        <span aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-brand-600 p-3 text-center text-white">
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-brand-600 p-3 text-center text-white">
           <SplitpostLogo className="h-12 w-12" />
-          <span className="font-display text-[14px] font-extrabold leading-snug">How Splitpost works</span>
+          <span className="font-display text-[14px] font-extrabold leading-snug">
+            How Splitpost works<span className="sr-only">{`, the welcome post by ${by}`}</span>
+          </span>
         </span>
       )}
       {kind === 'photo' && <PhotoThumb post={post} />}
       {kind === 'video' && <VideoThumb post={post} />}
+      {kind && <span className="sr-only">{`${kind === 'photo' ? 'Photo post' : 'Video post'} by ${by}${post.body ? `: ${post.body.slice(0, 80)}` : ''}`}</span>}
       {!kind && !welcome && (
-        <span aria-hidden="true" className="absolute inset-0 p-3 font-display text-[14px] font-extrabold leading-snug [display:-webkit-box] [-webkit-line-clamp:5] [-webkit-box-orient:vertical] overflow-hidden">
-          {post.body}
-        </span>
+        <>
+          <span className="sr-only">{`Post by ${by}${post.body ? ': ' : ''}`}</span>
+          <span className="absolute inset-0 p-3 font-display text-[14px] font-extrabold leading-snug [display:-webkit-box] [-webkit-line-clamp:5] [-webkit-box-orient:vertical] overflow-hidden">
+            {post.body}
+          </span>
+        </>
       )}
     </Link>
   )
