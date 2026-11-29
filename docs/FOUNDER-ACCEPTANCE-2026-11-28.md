@@ -72,20 +72,45 @@ Rows 1, 2 and 6 need a **new** member, so they're checked with test address A in
 | 7 | My Split | One page: total, locked and unlocked, Connection Points, **Your Splitpost Journey** (Connect, Create, Contribute, Earn), next actions, **How My Split works** (its topics open), then achievements. Supporter earnings and creator earnings each have their own status, with no combined percentage. |
 | 8 | Control Center | **Official posts**: publish to everyone, or by cohort, membership age or onboarding status, then edit and withdraw. Shows counts only. **Advertising**: a campaign can pick several categories, and sensitive ones are refused. |
 
-## 5. Check 8 (SP-UX-003)
+## 5. Check 8 (SP-UX-003): finish it
 
-The fixture was seeded earlier (run 46180414488: `under_review`, 16 accounts). Don't seed again.
+**Already passed (Nov 29):** supporter goals 6/6, supporter status **Under review**, creator goals 0/5 and **In progress**, 106 recognized and 500 redeemable Connection Points. Don't reseed.
 
-1. Set the fixture's password with the safe reset test in section 2 (the good link).
-2. **Give it a real locked amount, using your own Control Center tools** (simulated only). Sign in as yourself, My Split, **Simulated revenue and month close**:
-   1. Month: a **finished month that isn't closed yet** (try October 2026; if the close says it's already closed, use September 2026). Kind: **Content advertising (shared)**. Creator: `review_fixture_c01`. Amount: **50.00**. Note: `Staging review fixture: test data (check 8)`. Choose **Record simulated revenue**.
-   2. **Close the month (simulated)** for that same month.
-   * This is the normal pilot rule: 20% of content revenue goes to the supporter pool, shared by approved points. The fixture holds 500 approved points from five reviewed referrals. Other staging testers with approved points get their proportional simulated share too. Nothing is paid.
-3. Sign in as the fixture supporter: My Split shows **Under review**, with a **nonzero locked** amount.
-4. Sign in as yourself: Control Center, **Qualification review**, approve `@review_fixture_supporter`.
-5. Sign in as the fixture again: one "Qualified as a supporter" message, the badge reads **Qualified**, and the same amount now shows **unlocked**.
+**Why every balance shows $0.00:** nothing has been allocated yet. A supporter's simulated earnings only exist once content revenue is recorded and its month is closed. That's the approved settlement mechanism, and it never writes a balance directly. The steps below do it once, then the approval unlocks it.
 
-The fixture remove step is now safe (#151 merged). Run it only after acceptance is recorded.
+**A. Allocate (you, signed in as yourself, about 2 minutes)**
+1. Open **My Split** and scroll to **Simulated revenue and month close** (founder only).
+2. Fill in:
+   * **Month:** October 2026.
+   * **Kind:** Content advertising (shared).
+   * **Creator:** `review_fixture_c01`.
+   * **Amount:** 50.00.
+   * **Note:** `Check 8: staging fixture, simulated`.
+3. Choose **Record simulated revenue**.
+4. Choose **Close the month (simulated)** for October 2026. The message reads "Closed 2026-10: $X of a $Y pool to N members". If it says the month is already closed, repeat steps 2 to 4 with September 2026.
+   * This is the normal pilot rule: 20% of content revenue goes to the supporter pool, shared by redeemable (approved) points.
+   * The fixture's 500 points give it all or part of a $10.00 pool (part if other staging testers also hold redeemable points).
+   * `review_fixture_c01` gets the creator share. Nothing is paid.
+
+**B. Check it's locked (as the fixture supporter)**
+5. Sign in as `review_fixture_supporter` and open My Split. Expect:
+   * the supporter side still **Under review**, with a **nonzero locked** simulated amount;
+   * the review message reads: "You have met all the required goals, so your eligibility is under review. Locked earnings unlock only after your review is approved." (once #163 is merged and staging redeployed);
+   * the creator side unchanged: 0/5, **In progress**.
+
+**C. Approve the supporter only (you)**
+6. Open **Insights**. Under **Operations**, go to **Progression**, then **Qualification review**.
+7. Type a **Decision reason**, for example `Check 8: fixture met all supporter goals; integrity reviewed`.
+8. Find the row **@review_fixture_supporter · supporter · Under review** and choose **Approve** on that row only. If a creator row exists for the same member, don't touch it. Every decision is per audience (supporter or creator), so this never changes the creator side.
+
+**D. Check it's unlocked (as the fixture supporter)**
+9. Sign in as `review_fixture_supporter` again. Expect:
+   * one "Qualified as a supporter" message;
+   * the supporter badge reads **Qualified**;
+   * the same amount now shows **unlocked**, still simulated;
+   * the creator side still 0/5, **In progress**.
+
+That completes check 8. Run the fixture **remove** only after acceptance is recorded.
 
 ## 6. BL-009 end to end (approved: a temporary, controlled window)
 
