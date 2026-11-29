@@ -158,15 +158,17 @@ const heroPortrait = (id: string, file: string, sourceUrl: string, photographer:
  * (the post photo shows hands and a loaf, not a face). None of these photos is
  * used anywhere else on the page (the WHY section keeps its own).
  *
- * The caption, names and comments are illustrative interface content, not
- * brand messaging: plain, natural and free of money, figures and promises.
- * Only one interaction carries the "recognized" mark, so the picture never
- * suggests that every interaction counts, or that any of them pays.
+ * The caption, names, comments and engagement counts are illustrative
+ * interface content, not brand messaging: plain, natural and free of money,
+ * amounts and promises. Only some interactions carry the "recognized" mark,
+ * so the picture never suggests that every interaction counts, or that any
+ * of them pays.
  */
 export const HERO_POST = {
   creator: {
     name: 'Clara Bennett',
-    role: 'Home baker',
+    handle: '@clarabakes',
+    time: '2h',
     avatar: heroPortrait('hero-baker', 'hero-baker', 'https://unsplash.com/photos/young-woman-with-long-brown-hair-smiling-4MWikVuXEi0', 'Vitaly Gariev', 'https://unsplash.com/@silverkblack'),
   },
   media: {
@@ -183,9 +185,15 @@ export const HERO_POST = {
     verification: UNSPLASH_CHECK_UX004,
     ...LICENCES.Unsplash,
   },
-  /** The post's own words (illustrative UI text): natural, not promotional. */
-  caption: "Finally got the rise right, just in time for Saturday's market stall. Thank you for all the tips on my last post!",
-  /** A quiet hint at the creator's opportunity: a label, no amount. */
+  /** The post's own words (illustrative UI text): first person, natural, not promotional. */
+  caption: "Finally got the rise right, just in time for Saturday's market. Thank you all for the tips on my last post!",
+  /**
+   * The post's engagement, as any social app shows it (illustrative sample
+   * counts of likes, comments, shares and saves: never money, points or
+   * earnings).
+   */
+  counts: { likes: '248', comments: '36', shares: '19', saves: '52' },
+  /** The creator's side: a quiet hint at her opportunity, a label with no amount. */
   splitTag: 'Eligible for a split',
   community: [
     portrait('community-1', 'community-1', 'https://unsplash.com/photos/woman-in-white-crew-neck-shirt-smiling-IF9TK5Uy-KI', 'Jake Nackos', 'https://unsplash.com/@jakenackos'),
@@ -194,19 +202,23 @@ export const HERO_POST = {
     portrait('community-4', 'community-4', 'https://unsplash.com/photos/elderly-man-with-glasses-smiling-at-the-camera-oZ3zejPLEg8', 'Vitaly Gariev', 'https://unsplash.com/@silverkblack'),
   ],
   /**
-   * Two comments on the post, by the first two people pictured (illustrative
-   * UI text). The first is the tip the caption thanks, and is the one
-   * interaction marked as recognized.
+   * The supporters' side (illustrative UI text): the comment that gave the
+   * tip the caption thanks, then a share and a save by two more followers.
+   * The comment and the share carry the recognized state; the save does not,
+   * so the picture never suggests that every interaction counts.
    */
-  comments: [
-    { name: 'Amira', text: 'Told you the overnight proof would do it. That crust looks perfect.', recognized: true },
-    { name: 'Daniel', text: 'Could you show how you shaped it? Mine keep spreading flat.', recognized: false },
+  comment: { name: 'Amira', text: 'Told you the overnight proof would do it. That crust looks perfect.' },
+  activity: [
+    { name: 'Daniel', action: 'shared', kind: 'share', recognized: true },
+    { name: 'Leah', action: 'saved', kind: 'save', recognized: false },
   ],
   /** The mark on an eligible contribution (Connection Points, never money). */
   recognizedLabel: 'Recognized contribution',
+  /** Where the two pieces meet: one neutral marker of value shared by both sides, with no amount (proposed, see docs/design/website/DECISIONS.md). */
+  sharedLabel: 'Shared value',
   /** For screen readers: what the decorative picture shows. */
   description:
-    'Illustration: a sample post by a home baker showing her fresh loaf. Below the diagonal cut, people respond to the same post with comments, a like, a save, a share and a follow. One helpful comment is marked as a recognized contribution.',
+    'Illustration: a sample social post by a home baker, Clara, showing her fresh loaf, with its likes, comments, shares and saves. The post is cut on a diagonal like the Splitpost logo. Below the cut, her followers engage with the same post: Amira\'s helpful comment and Daniel\'s share are marked as recognized contributions, and Leah saves it. Where the two halves meet, a marker shows the value as shared between the creator and her supporters.',
 } as const
 
 /** Every hero picture, for the register checks. */

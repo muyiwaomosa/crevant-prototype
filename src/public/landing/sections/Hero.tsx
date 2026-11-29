@@ -92,7 +92,7 @@ export function Hero() {
       <div className="mx-auto grid max-w-6xl px-4 pb-12 pt-5 [grid-template-areas:'title'_'value'_'scene'_'rest'] sm:px-6 sm:pb-20 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-14 lg:pb-24 lg:pt-16 lg:[grid-template-areas:'top_scene'_'title_scene'_'value_scene'_'rest_scene'_'end_scene']">
         <div className="min-w-0 [grid-area:title]">{headline}</div>
         <div className="min-w-0 [grid-area:value]">{value}</div>
-        <div className="mt-10 min-w-0 [grid-area:scene] sm:mt-12 lg:mt-0 lg:self-center">
+        <div className="mt-7 min-w-0 [grid-area:scene] sm:mt-12 lg:mt-0 lg:self-center">
           <SplitThePost />
         </div>
         <div className="mt-12 min-w-0 [grid-area:rest] sm:mt-14 lg:mt-5">{rest}</div>

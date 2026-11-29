@@ -126,9 +126,26 @@ export const HOMEPAGE_COPY = {
     headline: 'A better split starts with a better connection.',
     /** SP-BRAND-003: each step opens with a recognizable problem, then the approved hook and body. Founder-approved wording, Nov 27. */
     problemStatus: 'final' as CopyStatus,
+    /**
+     * Website redesign (for founder approval): the five stages at a glance,
+     * each with its principle line. The lines are the founder-approved
+     * principles of the app's welcome post, word for word (the official
+     * account's welcome post, supabase/migrations/20261225000000_official_account.sql);
+     * showing them on the website is the proposal (docs/design/website/DECISIONS.md, D9).
+     */
+    principlesStatus: 'approved-in-principle' as CopyStatus,
+    /**
+     * Website redesign (for founder approval): the small labels that name the
+     * problem each step solves and the benefit it delivers. PROPOSED wording
+     * (docs/design/website/DECISIONS.md, D10), not yet approved.
+     */
+    labelsStatus: 'proposed' as CopyStatus,
+    problemLabel: 'The problem',
+    answerLabel: 'How Splitpost helps',
     steps: [
       {
         id: 'discover',
+        principle: 'Find valuable content and people who share your interests.',
         number: '01',
         label: 'Discover',
         title: 'Find your people.',
@@ -143,6 +160,7 @@ export const HOMEPAGE_COPY = {
       },
       {
         id: 'connect',
+        principle: 'Build meaningful relationships through following and your Clique.',
         number: '02',
         label: 'Connect',
         title: 'Keep your people close.',
@@ -157,6 +175,7 @@ export const HOMEPAGE_COPY = {
       },
       {
         id: 'create',
+        principle: 'Share your knowledge, creativity and experiences.',
         number: '03',
         label: 'Create',
         title: 'Share what makes you valuable.',
@@ -171,6 +190,7 @@ export const HOMEPAGE_COPY = {
       },
       {
         id: 'contribute',
+        principle: 'Help others grow through meaningful engagement, sharing and genuine referrals.',
         number: '04',
         label: 'Contribute',
         title: 'Make your support count.',
@@ -186,6 +206,7 @@ export const HOMEPAGE_COPY = {
       },
       {
         id: 'earn',
+        principle: 'Understand how eligible contributions, qualification, review and rewards allocation work together.',
         number: '05',
         label: 'Earn',
         title: 'Get your split.',

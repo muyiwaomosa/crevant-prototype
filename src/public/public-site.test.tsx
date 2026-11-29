@@ -134,50 +134,63 @@ describe('HOOK', () => {
     expect(norm(scene)).toContain('Sample')
     expect(norm(scene)).not.toMatch(/[$£€%]|earn|cash|payout/i)
   })
-  it('draws the post as the logo: a photo post above, people engaging with it below, cut on the diagonal, no statistics (UX-004-01)', () => {
+  it('draws one authentic post as the logo: the creator above the cut, her followers engaging below, shared value where they meet (website redesign)', () => {
     const scene = hero().querySelector('[data-testid="hero-scene"]')!
     const creator = scene.querySelector('[data-testid="split-creator-piece"]')!
     const community = scene.querySelector('[data-testid="split-community-piece"]')!
     expect(creator.querySelector(`img[data-photo="${HERO_POST.media.id}"]`)).not.toBeNull()
     expect(creator.querySelector(`img[data-photo="${HERO_POST.creator.avatar.id}"]`)).not.toBeNull()
-    // The post has the creator's own, natural caption and a quiet split tag, with no amount.
+    // A real-looking post: name, handle, her own first-person caption, a photo and its engagement counts.
+    expect(norm(creator)).toContain(`${HERO_POST.creator.name}${HERO_POST.creator.handle} · ${HERO_POST.creator.time}`)
     expect(norm(creator.querySelector('[data-testid="hero-post-caption"]'))).toBe(HERO_POST.caption)
+    const c = HERO_POST.counts
+    expect([...creator.querySelectorAll('[data-testid^="hero-count-"]')].map((e) => norm(e))).toEqual([c.likes, c.comments, c.shares, c.saves])
+    // The creator's recognition: a quiet split tag, with no amount.
     expect(norm(creator.querySelector('[data-testid="hero-split-tag"]'))).toBe('Eligible for a split')
-    expect(community.querySelectorAll('img[data-photo]')).toHaveLength(HERO_POST.community.length)
-    // The lower half shows engagement with that same post: two real comments, a like, a save, a share and a follow.
+    // The supporters' side: the comment the caption thanks, a share and a save on that same post.
     const comments = [...community.querySelectorAll('[data-testid="hero-comment"]')]
-    expect(comments).toHaveLength(2)
-    HERO_POST.comments.forEach((c, i) => expect(norm(comments[i])).toContain(`${c.name}${c.text}`))
-    for (const icon of ['heart', 'bookmark', 'share-2', 'user-plus']) expect(community.querySelector(`.lucide-${icon}`), icon).not.toBeNull()
-    // Only the helpful comment is marked recognized: never every interaction.
+    expect(comments).toHaveLength(1)
+    expect(norm(comments[0])).toContain(`${HERO_POST.comment.name}${HERO_POST.comment.text}`)
+    const activity = [...community.querySelectorAll('[data-testid="hero-activity"]')]
+    expect(activity.map((a) => norm(a))).toEqual(HERO_POST.activity.map((a) => `${a.name} ${a.action}`))
+    // Recognized: the comment and the share, never the save, so not every interaction counts.
     const marks = [...community.querySelectorAll('[data-testid="hero-recognized"]')]
-    expect(marks.map((m) => norm(m))).toEqual(['Recognized contribution'])
+    expect(marks).toHaveLength(2)
+    expect(norm(marks[0])).toBe('Recognized contribution')
     expect(marks[0].closest('[data-testid="hero-comment"]')).toBe(comments[0])
-    const withoutComments = comments.reduce((t, c) => t.replace(norm(c), ''), norm(community))
-    expect(withoutComments).toBe('LikeSaveShareFollow')
+    expect(marks[1].closest('[data-testid="hero-activity"]')).toBe(activity[0])
+    expect(activity[1].querySelector('[data-testid="hero-recognized"]')).toBeNull()
+    // Where the two sides meet: one neutral shared value marker, the creator with her supporters, no amount.
+    const shared = scene.querySelector('[data-testid="hero-shared"]')!
+    expect(norm(shared)).toBe(HERO_POST.sharedLabel)
+    expect(shared.querySelector(`img[data-photo="${HERO_POST.creator.avatar.id}"]`)).not.toBeNull()
     // The cut is diagonal (the logo), never a rectangle or a horizontal divider.
     const clips = [...scene.querySelectorAll<HTMLElement>('[style*="clip-path"]')].map((el) => el.style.clipPath)
     expect(clips).toHaveLength(2)
-    for (const c of clips) expect(c).toMatch(/polygon\(/)
+    for (const cl of clips) expect(cl).toMatch(/polygon\(/)
     expect(scene.querySelector('[data-testid="gold-seam"] line')!.getAttribute('y1')).not.toBe(scene.querySelector('[data-testid="gold-seam"] line')!.getAttribute('y2'))
-    // Only the name, role, sample tag, caption, split tag, comments and plain interface labels carry words;
-    // no counts, figures or currency, nothing about money.
+    // Only the post, its counts, the comment, the activity and plain labels carry words.
+    // The only figures are the engagement counts and the post's age; no currency, amounts or anything about money.
     const visible = norm(scene.querySelector('[aria-hidden="true"]'))
     const words = [
+      HERO_POST.sharedLabel,
       HERO_POST.creator.name,
-      HERO_POST.creator.role,
+      `${HERO_POST.creator.handle} · ${HERO_POST.creator.time}`,
       'Sample',
       HERO_POST.caption,
+      c.likes,
+      c.comments,
+      c.shares,
+      c.saves,
       HERO_POST.splitTag,
-      ...HERO_POST.comments.flatMap((c) => [c.name, c.text]),
+      HERO_POST.comment.name,
+      HERO_POST.comment.text,
       HERO_POST.recognizedLabel,
-      'Like',
-      'Save',
-      'Share',
-      'Follow',
+      ...HERO_POST.activity.map((a) => `${a.name} ${a.action}`),
     ]
     expect(words.reduce((v, w) => v.replace(w, ''), visible).trim()).toBe('')
-    expect(visible).not.toMatch(/\d|[$£€¥₦%]|earn|cash|payout|paid|income|money|reward|points/i)
+    const withoutCounts = [c.likes, c.comments, c.shares, c.saves, HERO_POST.creator.time].reduce((v, n) => v.replace(n, ''), visible)
+    expect(withoutCounts).not.toMatch(/\d|[$£€¥₦%]|earn|cash|payout|paid|income|money|reward|points/i)
     // A distinct photo: never the WHY section's.
     expect(scene.querySelector('img[data-photo="creator-editing"]')).toBeNull()
   })
@@ -317,6 +330,33 @@ describe('HOW (the product demonstration)', () => {
     expect(norm(sec().querySelector('[data-testid="how-earn-note"]'))).toBe(
       'All pilot earnings are simulated. No cash is paid during the pilot. Eligibility, verification and qualification review requirements apply. Future earnings are not guaranteed.',
     )
+  })
+  it('shows the five stages at a glance with the approved welcome-post principle lines, each linking to its step (website redesign)', () => {
+    expect(HOMEPAGE_COPY.how.steps.map((s) => `${s.label}: ${s.principle}`)).toEqual([
+      'Discover: Find valuable content and people who share your interests.',
+      'Connect: Build meaningful relationships through following and your Clique.',
+      'Create: Share your knowledge, creativity and experiences.',
+      'Contribute: Help others grow through meaningful engagement, sharing and genuine referrals.',
+      'Earn: Understand how eligible contributions, qualification, review and rewards allocation work together.',
+    ])
+    const how = sec()
+    const links = [...how.querySelectorAll('[data-testid="how-overview"] a')]
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(HOMEPAGE_COPY.how.steps.map((s) => `#how-${s.id}`))
+    HOMEPAGE_COPY.how.steps.forEach((s, i) => {
+      expect(norm(links[i])).toBe(`${s.number}${s.label}${s.principle}`)
+      expect(how.querySelector(`#how-${s.id}`)).toBe(how.querySelector(`[data-testid="how-${s.id}"]`))
+    })
+  })
+  it('names the problem each step solves and how Splitpost helps (proposed labels, website redesign)', () => {
+    expect(HOMEPAGE_COPY.how.labelsStatus).toBe('proposed')
+    const how = sec()
+    for (const s of HOMEPAGE_COPY.how.steps) {
+      const li = how.querySelector(`[data-testid="how-${s.id}"]`)!
+      const problem = li.querySelector(`[data-testid="how-${s.id}-problem"]`)!
+      const solution = li.querySelector(`[data-testid="how-${s.id}-solution"]`)!
+      expect(norm(problem.previousElementSibling)).toBe(HOMEPAGE_COPY.how.problemLabel)
+      expect(norm(solution.previousElementSibling)).toBe(HOMEPAGE_COPY.how.answerLabel)
+    }
   })
   it('shows no retired feed tabs and no video publishing', () => {
     expect(norm(sec())).not.toMatch(/Following tab|My Clique tab|\bvideo\b/i)
