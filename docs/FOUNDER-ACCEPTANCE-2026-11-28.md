@@ -242,7 +242,7 @@ Expect `CLOSED: ... restored`, and the audit list showing only A and B.
 | R5 | Check 8 passes | You | Section 5 |
 | R6 | BL-009 passes, the window is closed and settings are restored | You | Section 6 |
 | R7 | Decision 1: the qualification copy says "all 5 goals", but the engine counts six supporter measures. Members would see wrong text. | You decide; Claude applies | Default: "meeting all supporter goals" |
-| R9 | Official account accepted on staging (section 3), after #161 | You | Waiting for #161 and the build tag |
+| R9 | Official account accepted on staging (section 3), after #161 | You | #161 merged; staging deployed `3d5ffcb` automatically |
 | R8 | BL-009 only: the function evidence ledger (#148) is complete before `waitlist-bridge` goes to Production | You paste, Claude records | Section 9 |
 
 **Not blocking** (improvements, after release if wanted):
@@ -297,7 +297,9 @@ git diff -- docs/function-evidence-log.md
 
 The last one catches rows that were never stashed (the v3 attempt may be there). The evidence log holds no secrets by design, but glance before pasting. Keep both stashes until #148 merges.
 
-## 10. Website work, kept separate
+## 10. Website redesign (separate release, needs your approval)
 
-* The hero illustration and copy work (UX-004-01) is on branch `claude/ux004-website`, unchanged. GitHub shows #152 as merged only because the integration branch took its commits in and then removed the files. Its content isn't on `main`, and the live site is unchanged.
-* To finish: approve the hero, and give your wording for copy gaps G1 to G7 (listed in #152). Claude then opens a fresh website PR from that branch. Nothing on the site changes until you merge that PR.
+* PR #162 (draft, branch `claude/website-redesign-v2`) recovers #152's work and adds the redesigned hero and the How Splitpost works overview. Merging publishes the public site, so it waits for you.
+* Approve the hero from the previews in `docs/design/website/previews/`, and decide G1 to G7 and D8 to D12 in `docs/design/website/DECISIONS.md` (each has a recommendation).
+* It doesn't block the member app release, and the app doesn't block it.
+* PR #73 is an old superseded draft on the `claude/website-redesign` branch; it can be closed.
