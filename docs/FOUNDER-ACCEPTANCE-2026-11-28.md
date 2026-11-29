@@ -2,27 +2,23 @@
 
 One session, in order. It never touches Production data, Production registration, external access on Production or real money. Every amount stays simulated.
 
-## 0. Where things stand (checked Nov 28, 22:20 UTC)
+## 0. Where things stand (updated Nov 29)
 
 | | Commit | Status |
 |---|---|---|
-| `main` | `118328b` | #158 (SP-UX-004) and #151 (fixture remove fix) merged |
-| `staging` branch | `118328b` | Fast forwarded by Claude; the staging app builds from it |
-| Production app `app.splitpost.ca` | `118328b` | Serving main (founder-only app) |
-| Public site `www.splitpost.ca` | `118328b` | Unchanged content: the website work isn't on main (section 6) |
-| Staging database | 20261224 | 20261225 (official account) and 20261226 (sponsored categories) are waiting for your approval |
-| Member Production database | unchanged | 20261223 to 20261226 are held and are never pushed there |
+| `main` | `86112df` | SP-UX-004 (#158), the fixture fix (#151), the official account frontend (#159) and its migration (#160) merged |
+| Staging app | `86112df` | Serving it since your redeploy at 00:13 UTC (the automatic staging deployments had been failing; see below) |
+| Production app `app.splitpost.ca` | `86112df` | Founder-only app; held features stay hidden there |
+| Public site | unchanged | The website redesign is its own PR, waiting for your approval (section 10) |
+| Staging database | 20261227 | 25, 26 and 27 applied, all staging checks passing (runs 46195975773 and 46203976058). Don't repeat them |
+| Member Production database | unchanged | Check run 46196192058 passed: nothing pending, 20261223 to 20261227 held |
+| Official account (staging) | set up | `@splitpost`, sign-in blocked, welcome post, bio and link in bio (from 27) |
 
-## 1. Approve two runs (one click each)
+**Before every staging test session: check the build tag.** On the staging app, View Source and find `splitpost-commit`. It must equal the commit Claude names. If it doesn't, the automatic staging deployment failed: in Vercel, `splitpost-app`, Deployments, open the latest `staging` deployment and choose **Redeploy**. Claude also checks each staging deployment's result after every merge before asking you to test.
 
-Open each run, choose **Review deployments**, tick the environment, then **Approve and deploy**. Claude started both from `main` at `118328b`.
+## 1. Approvals
 
-| Run | What it does | Approve |
-|---|---|---|
-| [Deploy database to staging, apply](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46195975773) | Applies 20261225 and 20261226 to staging, then runs the staging security and separation checks. The throwaway database check before it already passed. | `staging` |
-| [Member database check](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/46196192058) | Read only. Shows what member Production has applied, lists the four held migrations, confirms nothing would be pushed and runs every member Production check. It replaces the older run from `06286c9`, which Claude cancelled. | `members-production` |
-
-Claude reads both logs and reports. If the staging apply fails, nothing else in this session starts until it's fixed.
+Both runs from this session's first step are done and passed. No database run is waiting.
 
 ## 2. Staging Auth settings (skip if you already did this pass)
 
@@ -46,45 +42,20 @@ Nothing else needs a dashboard setting. The BL-009 invitation link is built in c
 * **Good:** the link starts with `https://splitpost-app-git-staging-crevant.vercel.app/auth/confirm#token_hash=`. Open it; it asks you to press Continue, then to choose a new password.
 * **Still wrong:** it starts with `https://kpudeppgokpjhvaqrprn.supabase.co/auth/v1/verify`. Don't open it. Check row 3 again (right project, right template, saved), wait a minute and request another.
 
-## 3. Official Splitpost account (staging, once, after run 1 succeeds)
+## 3. Official Splitpost account (done; acceptance after #161)
 
-**The account.**
-* **Email:** one used only for this account and never for anything else, for example `official@splitpost.ca`. It doesn't need to receive mail.
-* **Password:** long and random. Don't keep it. Setup blocks sign-in for this account permanently, so nobody ever signs in as it. You publish official posts from Control Center as yourself.
-* **Must not be:** your account, a tester, a fixture account, or anyone who has posted, followed or held pilot membership. Setup refuses all of these.
+Setup is done and verified (`splitpost | Splitpost | t | 1 | published, account_set_up`). Migration 27 added the bio and link without rerunning setup.
 
-**Steps.**
-1. Supabase, the **staging** project (`kpudeppgokpjhvaqrprn`), **Authentication, Users, Add user, Create new user**. Enter the email and password, and turn **Auto Confirm User** on. The registration hook doesn't apply to accounts added here, so this works with staging registration closed. Auto Confirm creates the profile.
-2. Copy the new user's **UID**.
-3. **SQL Editor**, staging:
+**Accept it on the staging app once #161 is merged and the build tag matches:**
 
-```sql
-select ops.setup_official_account('PASTE-THE-UID', 'founder');
-```
-
-It returns the welcome post's id. Running it again for the same account is harmless; it only refreshes the name.
-
-**If it refuses**, the message says why, and nothing changes:
-
-| Message | Fix |
+| Where | Expect |
 |---|---|
-| `no confirmed account with that id` | Auto Confirm was off, or the id is wrong |
-| `the account has no profile yet` | Same cause: the user isn't confirmed |
-| `is or was a pilot member` / `already has activity` | Use a brand new account |
-| `username splitpost is taken` | Tell Claude; another staging profile holds it |
-
-**Verify (SQL Editor, staging).** Every column should read as shown:
-
-```sql
-select
-  (select o.username from social.official_account o) as username,                                       -- splitpost
-  (select p.display_name from public.profiles p join social.official_account o on o.user_id = p.id) as name,  -- Splitpost
-  (select u.banned_until > now() + interval '900 years' from auth.users u join social.official_account o on o.user_id = u.id) as sign_in_blocked, -- true
-  (select count(*) from social.official_posts w where w.kind = 'welcome' and w.withdrawn_at is null) as welcome_posts, -- 1
-  (select string_agg(a.action, ', ' order by a.id) from ops.official_actions a) as audit;              -- published, account_set_up
-```
-
-Then, in the staging app: Control Center, **Official posts**, shows the account and the welcome post. `@splitpost` has the **Official** badge and offers Follow or Unfollow only.
+| `@splitpost` profile | Splitpost logo; **Official** badge beside the name; bio "Don't just post. Get your split. Discover. Connect. Create. Contribute. Earn."; clickable `splitpost.ca`; **Follow or Following only** (no Join Clique, no Support) |
+| Profile posts grid | The welcome post tile reads "How Splitpost works" with the logo; opening it shows the visual experience |
+| Home | "From Splitpost" welcome post shows the visual "How Splitpost works" (swipe, Back, Continue), with **Take the app tour** |
+| Discover (For you, People, search) | Logo and badge; **Follow or Following only** |
+| Clique page, Following list | Mute and Unfollow only for Splitpost |
+| Posts, comments, reposts | Badge beside the Splitpost name |
 
 ## 4. SP-UX-004 checks (phone and laptop)
 
@@ -264,13 +235,14 @@ Expect `CLOSED: ... restored`, and the audit list showing only A and B.
 
 | # | Blocker | Owner | State |
 |---|---|---|---|
-| R1 | Staging apply run succeeds, with checks passing | You approve, Claude verifies | Waiting for approval |
-| R2 | Member Production check passes at `118328b` | You approve, Claude verifies | Waiting for approval |
-| R3 | Production regression check: today's app against a database shaped like member Production (held migrations absent), running the existing browser journeys | Claude | Running; result in the PR thread |
+| R1 | Staging migrations 25, 26, 27 applied with checks passing | Done | Runs 46195975773 and 46203976058 passed |
+| R2 | Member Production check passes | Done | Run 46196192058: nothing pending, held migrations held |
+| R3 | Production regression check (today's app on a database shaped like member Production) | Done | 0 regressions across 22 journeys; only expected gaps from held features |
 | R4 | SP-UX-004 rows 1 to 8 pass on staging | You | Section 4 |
 | R5 | Check 8 passes | You | Section 5 |
 | R6 | BL-009 passes, the window is closed and settings are restored | You | Section 6 |
 | R7 | Decision 1: the qualification copy says "all 5 goals", but the engine counts six supporter measures. Members would see wrong text. | You decide; Claude applies | Default: "meeting all supporter goals" |
+| R9 | Official account accepted on staging (section 3), after #161 | You | Waiting for #161 and the build tag |
 | R8 | BL-009 only: the function evidence ledger (#148) is complete before `waitlist-bridge` goes to Production | You paste, Claude records | Section 9 |
 
 **Not blocking** (improvements, after release if wanted):
