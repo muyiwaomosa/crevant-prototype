@@ -16,9 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the Discover corrections
-# (20261231000000, scripts/db/rollback-discovery-corrections-test.sh, the
-# newest, first), then connection and rewards progression
+# Later migrations follow the waitlist: the qualification basis guard
+# (20261231100000, scripts/db/rollback-qualification-basis-guard-test.sh, the
+# newest, first), the Discover corrections
+# (20261231000000, scripts/db/rollback-discovery-corrections-test.sh), then connection and rewards progression
 # (20261230000000, scripts/db/rollback-connection-progression-test.sh, the
 # newest, so it goes first), member policy acceptance
 # (20261229000000, scripts/db/rollback-policy-acceptance-test.sh), the early access cohort and pilot baseline
@@ -150,8 +151,23 @@ COHORT=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schem
 POLICIES=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261229000000')")
 CORRECTIONS=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231000000')")
 CONNECTION=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261230000000')")
+GUARD=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231100000')")
+if [ "$GUARD" = t ]; then
+  # The newest migration (the qualification basis guard) goes first.
+  if [ "$CORRECTIONS" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-discovery-corrections.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the Discover corrections rollback refuses while the qualification basis guard is recorded" \
+      || bad "the Discover corrections rollback did not refuse while the qualification basis guard is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-qualification-basis-guard-test.sh; then
+    ok "qualification basis guard: the rollback refuses while a later migration exists, and otherwise restores both functions exactly as 20261218000000 wrote them, keeping every row"
+  else
+    bad "the qualification basis guard rollback tests failed"
+  fi
+fi
 if [ "$CORRECTIONS" = t ]; then
-  # The newest migration (the Discover corrections) goes first.
+  # Then the Discover corrections.
   if [ "$CONNECTION" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-connection-progression.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1060,9 +1076,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$CORRECTIONS" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-discovery-corrections.sql 2>&1); code=$?
+                                                          if [ "$GUARD" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the Discover corrections rollback refuses while the qualification basis guard is recorded" \
+                                                              || bad "the Discover corrections rollback did not refuse after reapply while the qualification basis guard is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the Discover corrections rollback check passes again" \
+                                                              || bad "Discover corrections rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$GUARD" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-qualification-basis-guard.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the Discover corrections rollback check passes again" \
-                                                            || bad "Discover corrections rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the qualification basis guard rollback check passes again" \
+                                                            || bad "qualification basis guard rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \

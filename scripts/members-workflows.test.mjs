@@ -199,15 +199,14 @@ test('member Production holds back exactly the listed migrations; plan and apply
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
   // BL-009 (founder, Nov 28): the waitlist migrations stay off member Production until a reviewed change releases them.
   // UX-004-05: the official account, sponsored distribution to several categories and the official account's acceptance refinements stay off member Production until UX-004 is approved for it.
-  // SP-GAM-002 (founder, Nov 29): connection and rewards progression and the Discover corrections stay off member Production until the founder approves them there.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20261230000000', '20261231000000'])
+  // SP-GAM-003 Production release (founder, Nov 29): the Connection Economy, the Discover corrections and the qualification basis guard are released, independent of the held ones.
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
-  assert.ok(!unheld.includes('20261231000000'))
+  assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
-  // A held migration newer than the independent ones: they are still pushed, it is not.
-  assert.ok(unheld.includes('20261229000000') && !unheld.includes('20261230000000'))
+  assert.ok(unheld.includes('20261229000000'))
   const mw = read('.github/workflows/deploy-db-members-production.yml')
   // Plan and apply both build the "all" folder (which leaves out the held ones) and the same pending list.
   assert.match(mw, /activated\) scripts\/db\/members-subset\.sh prepare "\$RUNNER_TEMP\/members" all ;;/)
@@ -236,7 +235,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const independent = run('independent').trim().split('\n').filter(Boolean)
   // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline, and member
   // policy acceptance, reach member Production without the held migrations.
-  assert.deepEqual(independent, ['20261228000000', '20261229000000'])
+  // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -262,26 +262,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   }
   // The rule itself catches a break: a migration replacing a held migration's function would be refused.
   assert.ok(definedObjects('create or replace function public.app_founder_overview() returns jsonb as $$ select 1 $$;').some((o) => o.replace && heldNames.has(o.name)))
-  // A held migration newer than the independent ones (20261231000000, the Discover corrections) touches nothing
-  // an independent or an older held migration defines, and uses nothing only a held one creates, so releasing it
-  // later is an ordinary push of the newest migration.
-  const corrections = definedObjects(read(`supabase/migrations/${file('20261231000000')}`))
-  assert.deepEqual(corrections.map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function public.app_discover_people'])
-  const othersHeld = new Set(held.filter((v) => v !== '20261231000000').flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).map((o) => o.name)))
-  const independentNames = new Set(independent.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).map((o) => o.name)))
-  for (const o of corrections) assert.ok(!othersHeld.has(o.name) && !independentNames.has(o.name) && unheldCreated.has(o.name), `20261231000000 redefines ${o.name}`)
-  const correctionsCode = read(`supabase/migrations/${file('20261231000000')}`).replace(/--.*$/gm, '').toLowerCase()
-  for (const n of heldOnly) if (n.includes('.')) assert.ok(!correctionsCode.includes(n), `20261231000000 uses ${n}, which only a held migration creates`)
-  // Connection progression (20261230000000) is held after the independent ones, and uses nothing that only the
-  // earlier held migrations create, so the founder can release it on its own later.
-  const gam = '20261230000000'
-  const earlierHeld = held.filter((v) => v < gam)
-  const earlierNames = new Set(earlierHeld.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).map((o) => o.name)))
-  const gamCode = read(`supabase/migrations/${file(gam)}`).replace(/--.*$/gm, '').toLowerCase()
-  for (const n of earlierNames) {
-    if (n.includes('.') && !unheldCreated.has(n)) assert.ok(!gamCode.includes(n), `${gam} uses ${n}, which only an earlier held migration creates`)
-  }
-  for (const o of definedObjects(gamCode)) assert.ok(!earlierNames.has(o.name), `${gam} redefines ${o.name}, which an earlier held migration defines`)
+  // The release replaces only what it should: people search, and the two qualification functions from 20261218000000.
+  assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231000000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function public.app_discover_people'])
+  assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231100000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function sim.qualification_status', 'replace function sim.check_qualification'])
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

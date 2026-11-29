@@ -320,6 +320,28 @@ Read only, one row per member:
 Legacy reward-eligible points keep their own states. They are not converted
 and are counted in the score only through their recognition.
 
+### Qualification under the unified economy (20261231100000)
+
+The earlier SP-PRG-001 goals framework also records supporter ("consumer")
+qualifications. Without a guard, under the unified economy a goals-based
+approval would unlock settled supporter allocations below 2,500 CP, and with
+`progression` on, members could still create such qualifications.
+20261231100000 replaces two functions:
+* while the unified economy is on, `sim.qualification_status` counts only a
+  supporter qualification with basis `connection_score`, so `sim.released`,
+  `sim.release_qualified` and `sim.connection_qualification` follow it;
+* `sim.check_qualification` records no supporter qualification.
+
+Creator earnings keep the goals framework. Earlier records are untouched and
+count again if the economy is switched off. With the economy off (the
+default), nothing changes.
+
+Evidence:
+* `supabase/tests-local/425_qualification_basis_guard.sql`;
+* check `supabase/tests/048_qualification_basis_guard.sql`;
+* staging rollback `scripts/db/staging-rollback-qualification-basis-guard.sql`,
+  tested by `scripts/db/rollback-qualification-basis-guard-test.sh`.
+
 ### Pending founder decisions
 
 * **Defaults.**
