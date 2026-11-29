@@ -10,6 +10,8 @@ change:
   20261231000000 (the Discover corrections);
 * a small guard, 20261231100000, that closes the one conflict this
   preparation found (item 6);
+* the in-app acceptance of a later policy version, 20261231200000, and its
+  server-side enforcement, 20261231300000 (section 4);
 * the Rewards Rules 1.1 publication;
 * turning on the unified economy.
 
@@ -33,8 +35,12 @@ when the database functions appear.
 | Staging rehearsal (Nov 29): the three migrations | Verified by the founder: every value as expected |
 | Policy re-acceptance (20261231200000): test 430, check 049, all staging checks, rollback test, app tests | Passed: 430 passed; rollback 13 passed; app 1,130 passed |
 | Member Production deploy simulation with all four release migrations | 87 passed |
+| Server-side enforcement (20261231300000) on a real local Supabase stack (non-superuser `postgres`, as on staging and Production): every staging-safe check, test 435, check 050 | Passed |
+| Browser journey of the 1.0 to 1.1 transition with a controlled fixture (`e2e/policy-reacceptance.e2e.cjs`) | 17 of 17 passed |
+| Rollback of the enforcement (`rollback-policy-acceptance-enforcement-test.sh`) | 15 passed |
+| Member Production deploy simulation with all five release migrations | 88 passed |
 
-Still to run: the re-acceptance PR's CI (automatic), and the final staging
+Still to run: the enforcement PR's CI (automatic), and the final staging
 rehearsal (section 9, steps 2 to 6).
 
 ## 2. Historical points, qualifications, allocations and audit records are preserved
@@ -109,10 +115,58 @@ the apply.
   * the server accepts only exactly the required versions. If the app and the
     database disagree (during the minutes between publishing and requiring),
     the page asks the member to reload, and records nothing.
+* **The server enforces it too (20261231300000, founder decision of Nov 29).**
+  While a member has a required version they haven't accepted:
+  * every ordinary member function refuses with `policies_not_accepted`
+    (feed, posting, following, comments, rewards, the Control Center);
+  * still available: seeing and accepting the documents, privacy and deletion
+    requests, and signing out;
+  * no Connection Points are recorded for them, including awards that someone
+    else's action would trigger (a verified share, a qualified referral). The
+    contribution is listed in `sim.unrewarded` as `policies_not_accepted`, and
+    it is never rewarded later;
+  * nothing changes for members who have accepted every required version, and
+    existing records, points and balances are untouched.
+
+  The member's identity checks are kept unchanged in
+  `social.current_member_policy_exempt()`. Only the six exempt functions use
+  it. (Attaching a setting to those functions instead needs a superuser,
+  which Supabase doesn't give migrations. A real local Supabase stack caught
+  this before staging.)
+* **Why the founder and leadershipwisdom accounts saw no step on staging:**
+  they already have `1.1-interim` acceptance records, and the step appears
+  only for versions not yet accepted. To see where those records came from:
+  ```sql
+  select p.username, a.document, a.version, a.source, a.accepted_at
+  from ops.policy_acceptances a join public.profiles p on p.id = a.user_id
+  where a.version = '1.1-interim' order by a.accepted_at;
+  ```
+* **The 1.0 to 1.1 transition itself** is proven by the controlled fixture
+  journey. A member registered accepting Rewards Rules 1.0 has points, then
+  1.1 becomes required:
+  * the server refuses before acceptance, and the member earns nothing;
+  * the step appears first; nothing is accepted without the member's own tick
+    and click;
+  * the server records `1.1-interim in_app reaccept-v1` beside the earlier
+    `registration` row;
+  * points are unchanged;
+  * the step doesn't come back after a reload or a new sign-in;
+  * access and earning resume.
+
+  On staging, `review_fixture_supporter` has no acceptance records at all. The
+  staging app publishes 1.1, and the server records only the versions the app
+  shows, so that fixture can't first accept 1.0 there. Giving it a 1.0 history
+  would mean writing an acceptance on its behalf, or requiring 1.0 again on
+  staging, which would touch genuine accounts. Neither is done. On staging,
+  the fixture shows the same mechanism with all four documents outstanding
+  (section 9, step 6). On Production, P2 covers an account that really
+  accepted 1.0.
 * **Evidence:**
-  * `supabase/tests-local/430_policy_reacceptance.sql`;
-  * check `049`;
-  * staging rollback and its test (13 passed);
+  * `supabase/tests-local/430_policy_reacceptance.sql` and
+    `435_policy_acceptance_enforcement.sql`;
+  * checks `049` and `050`;
+  * the browser journey above;
+  * staging rollbacks and their tests (13 and 15 passed);
   * five app tests.
 * **The privacy notice** needs no change while `profile_scores` stays off.
 
@@ -243,12 +297,13 @@ Links:
 
 **A. Final staging rehearsal**
 
-1. **Merge the re-acceptance PR.** It contains 20261231200000, the
-   in-app step and these guides. It changes nothing for members until a later
-   version is required.
+1. **Done (Nov 29):** the re-acceptance PR merged, 20261231200000 applied to
+   staging, staging requires Rewards Rules 1.1, and `progression` is off on
+   staging. **Now: merge the enforcement PR**, which contains
+   20261231300000 and these guides.
 2. **Staging apply.** Run Deploy database to staging on `main`, with mode
    `apply` and `kpudeppgokpjhvaqrprn`, and approve the environment. Expected:
-   20261231200000 applied, and check 049 passes.
+   20261231300000 applied, and checks 049 and 050 pass.
 3. **Staging app with Rules 1.1.** I point the `staging` branch at `main`
    plus the Rules 1.1 commit. Rules 1.1 reaches only the staging app;
    app.splitpost.ca is unchanged. Check the staging build tag I give you.
@@ -258,20 +313,47 @@ Links:
    ```
 5. **Progression off on staging.** In the Control Center, under Switches, turn
    Progression off with a reason.
-6. **Staging acceptance.** Sign in as an existing staging test member. Expect
-   **Updated Splitpost policies** with Rewards Rules 1.1 and "What changed".
-   * Accept, and the app opens.
-   * Sign in again, and the step doesn't return.
-   * Run `scripts/db/release-verify.sql`: every row equals expected, except
+6. **Staging acceptance, with `review_fixture_supporter`.** Use a private
+   window, and don't sign in to your own accounts during this step.
+   * In the staging SQL Editor, run
+     `scripts/db/policy-acceptance-check.sql`. It acts as the fixture
+     inside a transaction that always rolls back, so it records nothing.
+     Expected before:
+     * outstanding: privacy, rewards, standards, terms;
+     * the feed: `refused: policies_not_accepted`;
+     * privacy requests: `work`;
+     * an award: `not awarded: policies_not_accepted`.
+
+     Note the fixture points and the count of all acceptance records.
+   * Sign in as the fixture. Expect **Updated Splitpost policies**, with
+     nothing else of the app.
+   * Press Accept and continue without ticking. Nothing is accepted.
+   * Tick, and press Accept and continue. The app opens.
+   * Reload the page, then sign out and back in. The step doesn't return.
+   * Run the check again. Expected after:
+     * four rows: privacy, standards and terms `1.0-interim in_app`, and
+       rewards `1.1-interim in_app`;
+     * outstanding: none;
+     * the feed: `works`;
+     * an award: `awarded`, or a daily-limit reason, but never
+       `policies_not_accepted`;
+     * the fixture points unchanged;
+     * all acceptance records up by exactly 4.
+   * Run `scripts/db/release-verify.sql`. Every row equals expected, except
      the held-migrations row, which shows 5 on staging.
 
 **B. Production, in one sitting, in a quiet hour**
 
 7. **Backup.** Confirm a daily backup from the last 24 hours, and note its
    time.
-8. **Snapshot before.** Run `scripts/db/release-snapshot.sql` and send me the
-   result. Re-run `scripts/db/release-preflight.sql` too if more than a day
-   has passed since Nov 29.
+8. **Snapshot and preflight before.**
+   * Run `scripts/db/release-snapshot.sql` and send me the result.
+   * Run `scripts/db/release-preflight.sql` again. It has a new last row: the
+     active accounts, the founder and testers included, missing a version
+     required now. From the apply on, each listed account sees only the
+     acceptance step until it accepts. Expected: none. If your own accounts
+     are listed, sign in to each after the apply and accept; the Control
+     Center opens once you have.
 9. **Email templates.** These have been outstanding since activation:
    * Confirm signup: `{{ .SiteURL }}/auth/confirm#token_hash={{ .TokenHash }}&type=email`
    * Reset password: the same with `type=recovery`
@@ -289,13 +371,13 @@ Links:
     * `brfdqkondnnzsguailcc`.
 
     Expected:
-    * pending exactly 20261230000000, 20261231000000, 20261231100000 and
-      20261231200000;
+    * pending exactly 20261230000000, 20261231000000, 20261231100000,
+      20261231200000 and 20261231300000;
     * held 20261223000000 to 20261227000000.
 12. **Apply.** The same, with mode `apply`, the phrase
     `APPLY TO MEMBER PRODUCTION` and "backup confirmed" ticked. Expected:
-    * the four migrations applied;
-    * checks 046 to 049 pass.
+    * the five migrations applied;
+    * checks 046 to 050 pass.
 13. **Snapshot after and verify.** Run `scripts/db/release-snapshot.sql` and
     send me the result; every earlier table must match step 8. Then run
     `scripts/db/release-verify.sql`. At this point, every row equals expected
@@ -304,8 +386,10 @@ Links:
     ```sql
     select ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.1-interim', 'SP-GAM-003: Rewards Rules 1.1 published');
     ```
-    Registration works again with 1.1. Each existing member sees the
-    acceptance step on their next visit.
+    Registration works again with 1.1. From now on, each existing member sees
+    the acceptance step on their next visit. Until they accept, the server
+    refuses their ordinary member functions and records no Connection Points
+    for them.
 15. **Progression off.** In the Control Center, under Switches, turn
     Progression off. Reason: "SP-GAM-003: supporters qualify by Connection
     Score; creator goals are reviewed by the founder".
@@ -327,7 +411,9 @@ Links:
 If anything from step 11 on differs from what's expected, stop and send it to
 me. Steps 14 to 16 are each one recorded change, and section 8 gives the way
 back. For step 14, the way back is requiring 1.0 again, with the v1.0 text
-restored in the app.
+restored in the app. The enforcement itself is fixed forward on member
+Production: its staging rollback refuses once anything is recorded as
+`policies_not_accepted`.
 
 ## 10. Production acceptance checklist
 
@@ -337,7 +423,8 @@ B's interests.
 | # | Check | Expected |
 |---|---|---|
 | P1 | app.splitpost.ca build tag; `/rewards-rules` | The merge commit; Version 1.1-interim |
-| P2 | Sign in as a test account that accepted 1.0 | "Updated Splitpost policies": Rewards Rules 1.1 and what changed. Accept and continue opens the app; it doesn't return |
+| P2 | Before signing in, a test account that accepted 1.0: run `scripts/db/policy-acceptance-check.sql` with its username (it is read only and safe on Production) | Outstanding: rewards. The feed refused (`policies_not_accepted`); privacy requests work; an award not awarded |
+| P2a | Sign in as that account | "Updated Splitpost policies": Rewards Rules 1.1 and what changed. Accept and continue opens the app; it doesn't return. The check now shows outstanding none, the feed works, its points unchanged |
 | P3 | `select user_id, document, version, source, wording_version from ops.policy_acceptances where source = 'in_app';` | One row per member who accepted: rewards, 1.1-interim, in_app, reaccept-v1 |
 | P4 | Home and My Split with `progression` off | No supporter goals and no "counts toward your supporter goals" |
 | P5 | B likes A's post | The like counts; no points and no feedback |

@@ -53,3 +53,4 @@
 047_discovery_corrections.sql 20261231000000
 048_qualification_basis_guard.sql 20261231100000
 049_policy_reacceptance.sql 20261231200000
+050_policy_acceptance_enforcement.sql 20261231300000

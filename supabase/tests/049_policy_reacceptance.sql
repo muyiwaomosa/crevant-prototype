@@ -16,12 +16,14 @@ begin
      or not has_function_privilege('authenticated', st, 'EXECUTE') or not has_function_privilege('authenticated', ac, 'EXECUTE') then
     bad := bad || 'the policy functions are not members only'::text;
   end if;
-  if not (select prosecdef from pg_proc where oid = st) or (select proconfig from pg_proc where oid = st) is distinct from array['search_path=""']
-     or not (select prosecdef from pg_proc where oid = ac) or (select proconfig from pg_proc where oid = ac) is distinct from array['search_path=""'] then
+  -- (The search path is checked on its own setting, whatever other settings are added later.)
+  if not (select prosecdef from pg_proc where oid = st) or not coalesce('search_path=""' = any ((select proconfig from pg_proc where oid = st)::text[]), false)
+     or not (select prosecdef from pg_proc where oid = ac) or not coalesce('search_path=""' = any ((select proconfig from pg_proc where oid = ac)::text[]), false) then
     bad := bad || 'a policy function is not security definer with an empty search path'::text;
   end if;
-  if position('social.current_member()' in (select prosrc from pg_proc where oid = st)) = 0
-     or position('social.current_member()' in (select prosrc from pg_proc where oid = ac)) = 0 then
+  -- (20261231300000 changes the call to social.current_member_policy_exempt().)
+  if position('social.current_member' in (select prosrc from pg_proc where oid = st)) = 0
+     or position('social.current_member' in (select prosrc from pg_proc where oid = ac)) = 0 then
     bad := bad || 'a policy function does not start from the signed-in member'::text;
   end if;
   -- Exactly the required versions are accepted, and recorded as in_app.
