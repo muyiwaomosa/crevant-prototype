@@ -501,6 +501,9 @@ export function RelationshipButtons({
   const [justFollowed, setJustFollowed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const name = member.displayName
+  // The official Splitpost account (server designation, officialContext): Follow or Unfollow only.
+  // It can't be in a Clique; the server refuses it too (ops.official_not_a_creator).
+  const official = useIsOfficial(member.id)
 
   async function run(action: () => Promise<void>, next: { followedByMe: boolean; inMyClique: boolean }, message: string | null, followed = false) {
     if (inFlight.current) return
@@ -526,7 +529,7 @@ export function RelationshipButtons({
     }
   }
 
-  const addToClique = (className: string) => (
+  const addToClique = (className: string) => official ? null : (
     <button
       type="button"
       disabled={busy}
@@ -546,7 +549,7 @@ export function RelationshipButtons({
       <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
     </button>
   )
-  const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact
+  const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact && !official
 
   if (compact)
     return (
@@ -559,6 +562,15 @@ export function RelationshipButtons({
             className={buttonClass('primary', 'sm')}
           >
             Follow<span className="sr-only">{` ${name}`}</span>
+          </button>
+        ) : official ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => api.unfollow(member.id), { followedByMe: false, inMyClique: false }, `You unfollowed ${name}.`)}
+            className={buttonClass('secondary', 'sm')}
+          >
+            <Check className="h-4 w-4" aria-hidden="true" /> Following<span className="sr-only">{` (${name}, tap to unfollow)`}</span>
           </button>
         ) : state.inMyClique ? (
           <button
