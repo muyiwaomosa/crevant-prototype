@@ -229,8 +229,20 @@ async function signIn(page, email) {
     await screenChecks(pageV, 'Discover, Topics')
     await pageV.getByLabel('Search people, posts and topics').fill('budget')
     await pageV.getByRole('button', { name: 'Search', exact: true }).click()
+    // SP-GAM-002 section 10: a search shows the open tab's results. Topics finds topics ("budget" names none);
+    // For you, with the search kept, finds the post by its words.
+    await pageV.getByText('No topic matches "budget".', { exact: false }).waitFor()
+    await pageV.getByRole('tab', { name: 'For you' }).click()
     await pageV.getByRole('region', { name: 'Posts' }).getByText(`${text}, updated`).waitFor()
     check('search finds the post by its words', true)
+    // The topic's words find its posts too, not only the exact label (here, a word of "Money & business").
+    await pageV.getByLabel('Search people, posts and topics').fill('business tips')
+    await pageV.getByRole('button', { name: 'Search', exact: true }).click()
+    await pageV.getByRole('region', { name: 'Posts' }).getByText(`${text}, updated`).waitFor()
+    check('searching a topic\'s words finds its eligible post', true)
+    await pageV.getByLabel('Search people, posts and topics').fill('budget')
+    await pageV.getByRole('button', { name: 'Search', exact: true }).click()
+    await pageV.getByRole('region', { name: 'Posts' }).getByText(`${text}, updated`).waitFor()
     await screenChecks(pageV, 'Discover search results')
     await ctxV.grantPermissions(['clipboard-read', 'clipboard-write'])
     await pageV.getByRole('region', { name: 'Posts' }).getByRole('button', { name: 'Share' }).first().click()

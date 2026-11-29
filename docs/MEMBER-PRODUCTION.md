@@ -289,8 +289,22 @@ member journey), held by the founder on Nov 28, 2026, then 20261225000000
 (UX-004-05, the official account and official distribution), held until the
 founder approves it for member Production, with 20261226000000 (sponsored
 distribution to several categories) and 20261227000000 (the official
-account's SP-UX-004 acceptance refinements) held with it. A held migration is never pushed
+account's SP-UX-004 acceptance refinements) held with it, and 20261231000000
+(SP-GAM-002 section 10, the Discover corrections: people search by public
+profile words and posting topics, `docs/DISCOVERY.md`), held until the
+founder approves it for member Production. A held migration is never pushed
 to member Production.
+
+20261231000000 is newer than the independent migrations (20261228000000 and
+20261229000000), which member Production receives anyway. That needs no
+exception: nothing pushed can depend on a later migration, and
+`members-subset.sh` only requires an independent migration to be newer than
+the **oldest** held one. While it is held, member Production's `check` and
+`plan` runs name it as held, its check (047) is reported as held, and
+nothing is pending because of it. The member app works with or without it:
+the function keeps its signature, and the app's post search reaches a
+topic's posts on every database version. Releasing it later is an ordinary
+push of the newest migration.
 
 * **Plan and apply use the same list.** Both build the migration folder with
   `members-subset.sh prepare ... all`, which leaves the held migrations out
@@ -339,7 +353,8 @@ needed before the published policies are required.
   out, and runs every member check with `--require-all`, including the
   independent migration's own check.
 * **The list fails closed.** The workflow fails if a line is malformed, a
-  version is listed twice, unknown, held, or not newer than every held one.
+  version is listed twice, unknown, held, or not newer than the oldest held
+  one. A held migration may be newer than an independent one (20261231000000).
 * **Releasing a held migration afterwards** means pushing it older than a
   migration already applied (`supabase db push --include-all`). That release
   is its own reviewed change.

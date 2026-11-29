@@ -44,6 +44,8 @@ export interface Post {
   repostedBy?: MemberSummary | null
   /** Discovery (20261203000000): why this post was suggested. */
   reason?: string
+  /** Discovery and search (20261203000000): the post's topic slug, where the server gives it. */
+  topic?: string
 }
 
 /** Connection Points (20261205000000). All values are SIMULATED during the pilot: never money. */
@@ -1441,6 +1443,7 @@ type PostRow = {
   media?: unknown
   activity_at?: string
   reason?: string | null
+  topic?: string | null
   reposted_by_id?: string | null
   reposted_by_username?: string | null
   reposted_by_display_name?: string | null
@@ -1462,6 +1465,7 @@ export function toPost(r: PostRow): Post {
     media: toMedia(r.media),
     ...(r.activity_at ? { activityAt: r.activity_at } : {}),
     ...(r.reason ? { reason: r.reason } : {}),
+    ...(r.topic ? { topic: r.topic } : {}),
     // A reposter the server doesn't name (not a visible member) is never shown as "null".
     ...(r.reposted_by_id && r.reposted_by_username && r.reposted_by_display_name
       ? { repostedBy: { id: r.reposted_by_id, username: r.reposted_by_username, displayName: r.reposted_by_display_name } }

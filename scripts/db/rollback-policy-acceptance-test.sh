@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests the staging rollback of 20261229000000 (member policy acceptance),
 # scripts/db/staging-rollback-policy-acceptance.sql, against a LOCAL Supabase
-# database. Local only. Called by scripts/db/rollback-test.sh first (it is
-# the newest migration).
+# database. Local only. Called by scripts/db/rollback-test.sh once the
+# Discover corrections (20261231000000) are rolled back.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"

@@ -35,3 +35,47 @@ Discovery never changes Home: it only reads, and a test proves discovered creato
 ## Evidence (local)
 
 Database suite with the new `019_discovery.sql` and `150_discovery.sql` (interests, focus, two per creator, reasons, exclusions, search, shares, Home untouched), rollback chain 83 passed with the new `rollback-discovery-test.sh`, Auth integration 135, unit tests including For you, search and share, and the content browser journey's discovery steps (For you with a focus, search, share recorded once, nothing about the search stored).
+
+## Discover corrections (SP-GAM-002 section 10)
+
+Three founder-reported issues. App change in `src/app/discover.tsx` and
+`src/app/discoverSearch.ts`; database change in
+`supabase/migrations/20261231000000_discovery_corrections.sql` (checksum
+recorded, held from member Production).
+
+| Issue | Cause | Fix |
+|---|---|---|
+| Eligible posts don't appear when searching associated topics | `app_search_posts` (20261203000000) matches a topic only when its whole label contains the whole search (`strpos(lower(label), lower(query))`), and the app matched topics the same way. "fitness tips", "food and cooking", "style" or "travelling" reached no topic, so the topic's posts were missing unless their text had every word. | The app works out which approved topics a search names (word starts, the slug, "&" or "and", a longer form of a label word: `matchingTopics`) and adds each named topic's posts, found by the topic's own label and kept only if they carry that topic (`searchPostsWithTopics`, at most three topics). Same eligibility as before: live posts by visible members, never muted creators. Works on every database version, so no database change for this one. |
+| Newly registered members don't appear when searching relevant interests | People search (`app_discover_people`, 20261124000000) matched only the username and display name. A new member has no posts, so nothing else could surface them by what they are about. | 20261231000000: a search also matches a word of the member's public bio or "why follow" (3 letters at least), what they post about (`social.creator_topics`), and the topics of their live posts, using the same topic rule. Hidden profile details stay hidden. Name matches come first while searching; otherwise the order is unchanged. Not matched: interests (below). |
+| Topics appear inside the People tab | People had a "Browse by interest" row of topic chips, and a search showed topics, people and posts together whichever tab was open. | People shows people only. A search shows the open tab's kind of result: For you, posts; People, people; Topics, the topics named and their posts. Switching tabs keeps the search. A topic's "People into" link and Home's Getting started still open People narrowed to that interest, said in one line with Show everyone. |
+
+### Interests are not searched (founder decision needed)
+
+Interests (`social.member_topics`) personalise For you and order People.
+Members see them on profiles and Discover rows, but they have no setting for
+whether others may *find* them by interest, and the interest picker does not
+say so. People search therefore never matches interests, so a new member who
+only chose interests (no bio, no posting topics, no posts) is still not found
+by searching that interest. Matching interests needs a founder decision on
+disclosure and a visibility setting; until then, members are found by what
+they chose to make public, and the existing "People into" link (browse by
+interest) is unchanged.
+
+### Member Production
+
+20261231000000 is listed in `supabase/members-held-migrations.txt`: staging
+receives it, member Production does not until a reviewed change removes the
+line (`docs/MEMBER-PRODUCTION.md`). The app needs no database change to fix
+the first and third issues there; the second is fixed on member Production
+when the migration is released.
+
+### Evidence (local)
+
+`supabase/tests-local/400_discovery_corrections.sql` (bio and why follow,
+posting topics, live-post topics, never interests, hidden details, name
+search, browse by interest and privileges unchanged), staging check
+`supabase/tests/047_discovery_corrections.sql`, rollback
+`scripts/db/staging-rollback-discovery-corrections.sql` (restores the
+20261124000000 function exactly) with `scripts/db/rollback-discovery-corrections-test.sh`
+chained first in `rollback-test.sh`, unit tests in
+`src/app/discoverSearch.test.ts` and `src/app/app.test.tsx`.

@@ -41,9 +41,13 @@
 # (scripts/members-workflows.test.mjs), and the unheld set applies and passes
 # every member check without the held ones (scripts/db/members-workflow-test.sh).
 # Each listed version must be an approved migration, not held, and newer than
-# every held one. Releasing a held migration once one of these is applied on
-# member Production means pushing out of order (supabase db push
-# --include-all): that release is its own reviewed change.
+# the oldest held one (otherwise it needs no exception). A held migration may
+# also be newer than an independent one (20261231000000, the Discover
+# corrections, is held while 20261228000000 and 20261229000000 are pushed):
+# nothing pushed can depend on a later migration, so that needs no exception.
+# Releasing a held migration older than an applied independent one means
+# pushing out of order (supabase db push --include-all): that release is its
+# own reviewed change.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fail() { echo "::error::$1" >&2; exit 1; }
@@ -84,8 +88,8 @@ held() {
 # versions given as $1.
 independent() {
   [ -f "$INDEPENDENT_FILE" ] || return 0
-  local line v reason seen="" newest_held
-  newest_held="$(tail -1 <<<"$1")"
+  local line v reason seen="" oldest_held
+  oldest_held="$(head -1 <<<"$1")"
   while IFS= read -r line; do
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
     [[ "$line" =~ ^([0-9]{14})[[:space:]]+(.+)$ ]] || fail "Malformed line in $INDEPENDENT_FILE (expected: <version> <reason>): $line"
@@ -94,7 +98,7 @@ independent() {
     grep -qx "$v" <<<"$seen" && fail "$INDEPENDENT_FILE lists $v twice."
     [ "$(all | grep -c "^${v}_")" = 1 ] || fail "$INDEPENDENT_FILE lists $v, which is not exactly one migration in supabase/migrations."
     grep -qx "$v" <<<"$1" && fail "$INDEPENDENT_FILE lists $v, which is held."
-    { [ -n "$newest_held" ] && [[ "$v" > "$newest_held" ]]; } || fail "$INDEPENDENT_FILE lists $v, which is not newer than every held migration (only those are listed)."
+    { [ -n "$oldest_held" ] && [[ "$v" > "$oldest_held" ]]; } || fail "$INDEPENDENT_FILE lists $v, which is not newer than the oldest held migration (only those are listed)."
     seen="$seen$v"$'\n'
   done < "$INDEPENDENT_FILE"
   sed '/^$/d' <<<"$seen" | sort

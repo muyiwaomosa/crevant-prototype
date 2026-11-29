@@ -1242,7 +1242,8 @@ function fakeApi(
               false),
         )
         .sort(newestFirst)
-        .map(toP)
+        // As app_search_posts: each post with its topic.
+        .map((p) => ({ ...toP(p), ...(postTopics.get(p.id) ? { topic: postTopics.get(p.id) } : {}) }))
     },
     async recordShare(id, channel) {
       shares.push({ id, channel })
@@ -2242,7 +2243,7 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(screen.queryByRole('heading', { name: 'About you' })).toBeNull()
   })
 
-  it('Discover filters by interest and shows bios, follow reasons and shared interests', async () => {
+  it('People shows bios, follow reasons and shared interests, with no topics in the tab; a link from a topic narrows it to that interest', async () => {
     const f = fakeApi()
     f.setDetails('me', { topics: ['food'] })
     f.setDetails('c1', { identity: 'creator', bio: 'Budget recipes.', followReason: 'A new recipe every week', topics: ['food'] })
@@ -2257,21 +2258,23 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(within(rows[0]).queryByText(/Why follow:/)).toBeNull()
     // The goal question is private personalization: never a public label (unified account).
     expect(within(rows[0]).queryByText(/Creator ·/)).toBeNull()
-    const filter = within(screen.getByRole('group', { name: 'Browse by interest' }))
-    expect(filter.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Everyone',
-      'Food & cooking',
-      'Money & business',
-      'Tech',
-      'Music',
-      'Travel',
-      'Books & writing',
-    ])
-    fireEvent.click(filter.getByRole('button', { name: 'Travel' }))
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Creator 1' })).toBeNull())
-    expect(screen.getByRole('link', { name: 'Creator 2' })).toBeTruthy()
+    // SP-GAM-002 section 10: People is people only. No topic chips or topic results (they are on Topics).
+    const panel = within(screen.getByTestId('people'))
+    expect(panel.queryByRole('group')).toBeNull()
+    for (const label of ['Everyone', 'Food & cooking', 'Money & business', 'Travel', 'Books & writing']) expect(panel.queryByRole('button', { name: label })).toBeNull()
+    expect(screen.queryByTestId('people-narrowed')).toBeNull()
+    cleanup()
+    // From a topic's "People into" link (or Getting started): narrowed, said in one line, with a way back.
+    renderApp('/app/discover?face=creators&interest=travel', f.api)
+    expect(await screen.findByRole('link', { name: 'Creator 2' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Creator 1' })).toBeNull()
+    expect(within(screen.getByTestId('people-narrowed')).getByText('People into Travel')).toBeTruthy()
     expect(screen.queryByText(/Creator and fan ·/)).toBeNull()
-    fireEvent.click(filter.getByRole('button', { name: 'Books & writing' }))
+    fireEvent.click(within(screen.getByTestId('people-narrowed')).getByRole('button', { name: 'Show everyone' }))
+    expect(await screen.findByRole('link', { name: 'Creator 1' })).toBeTruthy()
+    expect(screen.queryByTestId('people-narrowed')).toBeNull()
+    cleanup()
+    renderApp('/app/discover?face=creators&interest=books', f.api)
     expect(await screen.findByText('Nobody has chosen Books & writing yet. Try another interest.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Show everyone' }))
     expect(await screen.findByRole('link', { name: 'Creator 1' })).toBeTruthy()
@@ -4340,19 +4343,85 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     expect(await screen.findByText("Topics aren't available yet.")).toBeTruthy()
   })
 
-  it('search finds people, posts and topics together', async () => {
-    const fake = fakeApi()
+  it('a search shows the open tab only: posts on For you, people on People, topics and their posts on Topics; switching tabs keeps it', async () => {
+    const fake = fakeApi('me', { creators: 4 })
     fake.postTopics.set(fake.seedPost('c2', 'Weekend travel on a budget'), 'travel')
+    fake.postTopics.set(fake.seedPost('c3', 'Lisbon in three days'), 'travel')
+    fake.postTopics.set(fake.seedPost('c4', 'A travel mug review'), 'tech')
     renderApp('/app/discover', fake.api)
     fireEvent.change(await screen.findByLabelText('Search people, posts and topics'), { target: { value: 'travel' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    const tabs = within(screen.getByRole('tablist', { name: 'Discover views' }))
+    // For you: posts only, by their words or their topic.
     const posts = within(await screen.findByRole('region', { name: 'Posts' }))
+    await posts.findByText('Lisbon in three days')
     expect(posts.getByText('Weekend travel on a budget')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Topics' })).getByText('Travel')).toBeTruthy()
-    // The tabs stay where they are while searching; clearing returns to the same tab.
-    expect(screen.getByRole('tablist', { name: 'Discover views' })).toBeTruthy()
+    expect(posts.getByText('A travel mug review')).toBeTruthy()
+    expect(tabs.getByRole('tab', { name: 'For you' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('region', { name: 'Topics' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'People' })).toBeNull()
+    expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
+    // People: people only. No topics and no posts.
+    fireEvent.click(tabs.getByRole('tab', { name: 'People' }))
+    expect(tabs.getByRole('tab', { name: 'People' }).getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByText('Nothing matches "travel". Try a different name, username or word.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Topics' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Travel' })).toBeNull()
+    expect(screen.queryAllByTestId('post')).toHaveLength(0)
+    expect((screen.getByLabelText('Search people, posts and topics') as HTMLInputElement).value).toBe('travel')
+    // Topics: the topic and its posts only (not the Tech post that mentions travel).
+    fireEvent.click(tabs.getByRole('tab', { name: 'Topics' }))
+    const topics = within(await screen.findByRole('region', { name: 'Topics' }))
+    expect(topics.getAllByRole('button').map((b) => b.textContent)).toEqual(['Travel'])
+    const topicPosts = within(await screen.findByRole('region', { name: 'Posts' }))
+    await topicPosts.findByText('Lisbon in three days')
+    expect(topicPosts.getByText('Weekend travel on a budget')).toBeTruthy()
+    expect(topicPosts.queryByText('A travel mug review')).toBeNull()
+    expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
+    // Choosing the topic opens it, and the search ends.
+    fireEvent.click(topics.getByRole('button', { name: 'Travel' }))
+    expect(await screen.findByRole('heading', { name: 'Latest in Travel' })).toBeTruthy()
+    expect((screen.getByLabelText('Search people, posts and topics') as HTMLInputElement).value).toBe('')
+    // Clearing a search returns to the same tab.
+    fireEvent.change(screen.getByLabelText('Search people, posts and topics'), { target: { value: 'Creator 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    fireEvent.click(tabs.getByRole('tab', { name: 'People' }))
+    expect(await within(await screen.findByRole('region', { name: 'People' })).findByRole('link', { name: 'Creator 2' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect((await screen.findByRole('tab', { name: 'For you' })).getAttribute('aria-selected')).toBe('true')
+    expect((await screen.findByRole('tab', { name: 'People' })).getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByTestId('people')).toBeTruthy()
+  })
+
+  it("searching a topic's words finds its eligible posts, whatever words they use (cook, food and cooking, cooking tips, travelling)", async () => {
+    const fake = fakeApi('me', { creators: 3 })
+    fake.postTopics.set(fake.seedPost('c1', 'Sunday roast, step by step'), 'food')
+    fake.postTopics.set(fake.seedPost('c2', 'Ten days in Japan'), 'travel')
+    fake.seedPost('c3', 'No topic here, about nothing')
+    renderApp('/app/discover', fake.api)
+    const box = await screen.findByLabelText('Search people, posts and topics')
+    for (const [words, found, missing] of [
+      ['cook', 'Sunday roast, step by step', 'Ten days in Japan'],
+      ['food and cooking', 'Sunday roast, step by step', 'Ten days in Japan'],
+      ['Food & cooking', 'Sunday roast, step by step', 'Ten days in Japan'],
+      ['cooking tips', 'Sunday roast, step by step', 'Ten days in Japan'],
+      ['travelling', 'Ten days in Japan', 'Sunday roast, step by step'],
+    ] as const) {
+      fireEvent.change(box, { target: { value: words } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      const posts = within(await screen.findByRole('region', { name: 'Posts' }))
+      expect(await posts.findByText(found)).toBeTruthy()
+      expect(posts.queryByText(missing)).toBeNull()
+      expect(posts.queryByText('No topic here, about nothing')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    }
+    // Nothing matches: For you says so and offers People; Topics offers posts.
+    fireEvent.change(box, { target: { value: 'zzz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(await screen.findByText('No posts match "zzz". Try another word, or search People.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Search people' }))
+    expect(await screen.findByText('Nothing matches "zzz". Try a different name, username or word.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Topics' }))
+    expect(await screen.findByText("No topic matches \"zzz\". Try a topic's name, or search posts in For you.")).toBeTruthy()
   })
 
   it('switching Discover tabs keeps the header, search and tabs in place, changes only the results, and keeps the tab in the URL', async () => {
@@ -4401,7 +4470,7 @@ describe('previews and search measurement (20261204000000)', () => {
 
   it('a follow from search results records "search" as its source', async () => {
     const fake = fakeApi()
-    renderApp('/app/discover', fake.api)
+    renderApp('/app/discover?face=creators', fake.api)
     fireEvent.change(await screen.findByLabelText('Search people, posts and topics'), { target: { value: 'Creator 4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     fireEvent.click(await within(await screen.findByRole('region', { name: 'People' })).findByRole('button', { name: 'Follow Creator 4' }))
