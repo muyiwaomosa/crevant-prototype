@@ -4,7 +4,7 @@
 
 Version: 1.0-interim | Effective date: November 29, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
-This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost and approved by its founder; it has not been reviewed by a lawyer.
+This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
 ## 1. Who we are
 

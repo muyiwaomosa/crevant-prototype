@@ -27,9 +27,9 @@ Supporting records: `QUESTION-CLASSIFICATION.md` (the 50 counsel questions in th
 |---|---|
 | Prepared | Yes, 1.0-interim |
 | FOUNDER TO CONFIRM fields filled | Yes (section 4) |
-| Founder approved | No |
+| Founder approved | **No.** The texts are published on app.splitpost.ca (#173), but the founder's written approval is outstanding (`docs/LEGAL-GOVERNANCE.md`, section 7). No member has accepted them: Auth sign-ups are off and no version is required. Approval must be recorded before step 1b |
 | Legally reviewed | **No, and not claimed** |
-| Published at registration | In the publication PR: `POLICIES_PUBLISHED = true`, effective November 29, 2026 |
+| Published at registration | Yes: `POLICIES_PUBLISHED = true` since #173, effective November 29, 2026. Shown on the registration form; registration itself is closed |
 
 ## 3. Acceptance at registration (requirement)
 
@@ -85,7 +85,7 @@ Only the founder knows these. Nothing was invented.
 
 ## 6. Known differences between the app and these texts
 
-* The app labels referral points **"Redeemable"**. The Rewards Rules explain that nothing can be redeemed. Renaming the label in the app (for example to "Reward-eligible") would reduce the risk in class (a) item 13; that is an app change, not made here.
+* Referral points are labelled **"Reward-eligible"** in the app and in the Rewards Rules (founder decision, Nov 29; terminology only: the rewards mechanism, ledger, economics and qualification requirements are unchanged). The database keeps its internal name (`redeemable`), which members never see.
 * Video completion earns no points in Production, so the interim table shows 0 (the v0.1 draft proposed 3).
 * My Clique has no limit (v0.1 draft review note is resolved). Comments can be reported, authors get notices and appeals exist (the v0.1 review notes are resolved by the build).
 * Appeals are allowed within 30 days (the build), not the 14 days the v0.1 draft proposed.

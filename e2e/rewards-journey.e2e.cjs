@@ -206,7 +206,7 @@ async function signIn(page, email) {
       check('saving the same post again earns nothing more', pts(m) === 9, String(pts(m)))
       await page.goto(`${APP}/app/split`)
       await page.getByTestId('split-points').waitFor()
-      check('My Split shows the recognized points, and nothing redeemable yet', /Recognized 9 .*Redeemable 0/.test(await points(page)), await points(page))
+      check('My Split shows the recognized points, and nothing redeemable yet', /Recognized 9 .*Reward-eligible 0/.test(await points(page)), await points(page))
       check('the simulated disclosure is shown', (await page.getByTestId('split-disclosure').innerText()).includes('simulated'))
       await screenChecks(page, 'My Split')
       const hist = page.getByTestId('points-history')
@@ -278,7 +278,7 @@ async function signIn(page, email) {
       await signIn(page, email('r'))
       await page.goto(`${APP}/app/split`)
       await page.getByTestId('split-points').waitFor()
-      check('Remi sees 100 waiting for review, none redeemable yet', /Redeemable 0 From qualified referrals\. 100 waiting for review/.test(await points(page)), await points(page))
+      check('Remi sees 100 waiting for review, none redeemable yet', /Reward-eligible 0 From qualified referrals\. 100 waiting for review/.test(await points(page)), await points(page))
       await ctx.close()
     }
 
@@ -324,7 +324,7 @@ async function signIn(page, email) {
       await signIn(page, email('r'))
       await page.goto(`${APP}/app/split`)
       await page.getByTestId('split-points').waitFor()
-      check('Remi\'s 100 redeemable points are valued from the simulated pool ($20.00)', /Redeemable 100 .*Simulated \$20\.00/.test(await points(page)), await points(page))
+      check('Remi\'s 100 redeemable points are valued from the simulated pool ($20.00)', /Reward-eligible 100 .*Simulated \$20\.00/.test(await points(page)), await points(page))
       await ctx.close()
     }
     {

@@ -18,11 +18,11 @@ Version: 1.0-interim | Effective date: November 29, 2026 | Operator: 1000859123 
 Connection Points ("points") are how Splitpost recognizes contributions. There is one points system. My Split shows two figures:
 
 * **Recognized:** points recognized for your contributions. They never count toward any estimate.
-* **Redeemable:** points from qualified referrals (also called reward-eligible). They are used only to calculate a simulated estimate. Despite the label, **nothing can be redeemed**: not for money, and not for anything else.
+* **Reward-eligible:** points from qualified referrals. They are used only to calculate a simulated estimate. **Nothing can be redeemed**: not for money, and not for anything else.
 
 ## 2. The point table
 
-| Activity | Points | Redeemable | Daily limit |
+| Activity | Points | Reward-eligible | Daily limit |
 |---|---|---|---|
 | Meaningful comment (at least 20 visible characters) | 2 | No | 20 |
 | Save a post | 2 | No | 20 |
@@ -33,7 +33,7 @@ Connection Points ("points") are how Splitpost recognizes contributions. There i
 | Follow, join a Clique, like, view or click an ad, video completion | 0 | No | |
 
 * Your own content never earns you points, and each item earns points only once.
-* There is also a platform-wide monthly limit on redeemable points.
+* There is also a platform-wide monthly limit on reward-eligible points.
 * Once a limit is reached, activity is still welcome but earns no more points that day or month.
 * Every entry in your history names the rule version it was given under.
 
@@ -50,7 +50,7 @@ A referral **qualifies** when a person joins through your personal link, confirm
 ## 4. Simulated earnings
 
 * **Creators** see simulated earnings attributed to their content, by month, marked Simulated.
-* **Supporters** see a simulated estimate of what their redeemable points would be worth, from a simulated fan pool, marked Simulated.
+* **Supporters** see a simulated estimate of what their reward-eligible points would be worth, from a simulated fan pool, marked Simulated.
 * These figures are calculated by Splitpost's internal simulation. They can go up or down, can be corrected, and may be zero. Nothing is held for you and no money moves.
 
 ## 5. Goals and qualification

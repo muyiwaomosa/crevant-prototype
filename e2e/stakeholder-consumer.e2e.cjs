@@ -209,8 +209,8 @@ J.run(async (browser) => {
   const box = kai.page.getByTestId('split-points')
   await box.waitFor()
   const t8 = flat(await box.innerText())
-  check('Recognized 14, marked not redeemable', /Recognized 14 Counts your contribution\. Not redeemable\./.test(t8), t8)
-  check('Redeemable 0, with 100 waiting for review', /Redeemable 0 From qualified referrals\. 100 waiting for review\./.test(t8), t8)
+  check('Recognized 14, marked not reward-eligible', /Recognized 14 Counts your contribution\. Not reward-eligible\./.test(t8), t8)
+  check('Reward-eligible 0, with 100 waiting for review', /Reward-eligible 0 From qualified referrals\. 100 waiting for review\./.test(t8), t8)
   check('the estimated value is labelled Simulated and is $0.00 until review', /Estimated value of your redeemable points Simulated \$0\.00/.test(t8), t8)
   check('the disclosure: simulated, no cash value, nothing paid out', /simulated.*no cash value.*nothing is paid out/i.test(await kai.page.getByTestId('split-disclosure').innerText()))
   // Nov 28: his week is in Your Insights (performance); My Split keeps rewards.

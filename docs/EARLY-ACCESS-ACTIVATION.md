@@ -8,8 +8,8 @@ Status: **preparation complete; nothing activated.** The code and migrations thi
 * Who can join: external members by invitation and controlled referral only.
 * Limits: 25 new members, at most 10 a day, and at most 2 a day through any one member's link.
 * Eligibility: email verification and 18+ required.
-* Members get the **complete core member experience**: text, photo and video posting, Discover, Following, Clique, engagement, sharing, Connection Points, simulated earnings, qualification goals and insights. Every existing security, moderation, storage and usage safeguard stays.
-* Stays off: the public waitlist (`docs/WAITLIST-PRODUCTION-READINESS.md`), external advertising campaigns and real financial transactions.
+* Members get the **complete core member experience**: text, photo and video posting, Discover, Following, Clique, engagement, sharing, Connection Points, simulated earnings, qualification goals, Support Intent and insights. The creator and supporter qualification goals stay as they are; full creator qualification may not be reachable within a 25-member cohort (founder decision, Nov 29). Every existing security, moderation, storage and usage safeguard stays.
+* Stays off: the public waitlist (`docs/WAITLIST-PRODUCTION-READINESS.md`), unrestricted registration, external advertising campaigns, public previews and real financial transactions.
 * Previews stay subject to legal clearance.
 
 Controlled early access is **its own milestone**, separate from the formal 60-day pilot. It must be identifiable separately in intelligence and reporting: the acquisition cohort and pilot baseline (20261228000000) are applied.
@@ -328,7 +328,7 @@ One list, in three categories, in the order to do them. [x] is done (don't repea
 
 ### 1. Mandatory before early-access activation
 
-1. [ ] **Approve the four interim policies and the acceptance wording (M1).** Read the final texts in the publication PR (`docs/policies/interim-1.0/`), then reply "I approve". I record the three dated rows in `docs/LEGAL-GOVERNANCE.md`, section 7 (approval; class (a) confirmation; U1 to U8, with the jurisdiction points, accepted as residual risk for early access only) in the same PR. The registration tick reads: "I have read and agree to the Terms of Service, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." (wording version `policies-v1`).
+1. [ ] **Approve the four interim policies and the acceptance wording (M1).** Read the final texts (`docs/policies/interim-1.0/`, published by #173 and corrected by the final preparation PR: "Reward-eligible", and no claim of founder approval), then reply "I approve", and approve or decline the residual risks U1 to U8 one by one. I record the three dated rows in `docs/LEGAL-GOVERNANCE.md`, section 7 (approval; class (a) confirmation; U1 to U8, with the jurisdiction points, accepted as residual risk for early access only) in the same PR. The registration tick reads: "I have read and agree to the Terms of Service, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." (wording version `policies-v1`).
 2. [ ] **Name the cohort and approve the invitation text (M8).** Up to 25 adults you know; check each against the jurisdiction points (`docs/LEGAL-GOVERNANCE.md`, section 7). Proposed text, one to one, from your own email:
 
    > Hi [name], I'd like to invite you to Splitpost's early access. It's a small, free, experimental group of up to 25 people. Earnings and points in it are simulated: no real money is paid or charged. Here is your personal link, which works once and lasts 14 days: [link]. The terms and privacy notice are shown before you register. Questions: support@splitpost.ca. If you'd rather I didn't contact you about Splitpost again, just say so. [Your name], Splitpost (1000859123 ONTARIO INC.)

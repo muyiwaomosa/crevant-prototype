@@ -4,7 +4,7 @@
 
 Version: 1.0-interim | Effective date: November 29, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada
 
-These are interim terms for controlled early access. They were prepared by Splitpost and approved by its founder. They have not been reviewed by a lawyer, and they may change when they are.
+These are interim terms for controlled early access. They were prepared by Splitpost. They have not been reviewed by a lawyer, and they may change when they are.
 
 ## 1. Who we are
 

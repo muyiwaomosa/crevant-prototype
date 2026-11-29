@@ -22,22 +22,24 @@ Splitpost is at product and business model validation. For **controlled early ac
 8. Explicit acceptance of all four interim policies at registration, recorded on the server (member, versions, time).
 9. Privacy requests, account deletion (with the deletion register), blocking, reporting, moderation with notices and appeals, and audit records stay on.
 
-## 3. Deferred, and what triggers professional review
+## 3. Deferred, and what triggers a reassessment or targeted review
 
-Comprehensive legal review is deferred. Qualified professional advice is required **before** any of these:
+Comprehensive paid legal review is deferred. Governance stays proportionate and risk based (founder decision, Nov 29). Each trigger below needs one of two things **before** it happens:
 
-| Trigger | Questions |
-|---|---|
-| Raising the cap above 25 registrations | All class (a), and U1 to U8 |
-| The formal 60-day pilot | All class (a) and (c) as they apply |
-| Any external advertiser or campaign (turning Advertising on) | Set B (20, 21), 6, 7, 8, 22, 24, 25, 39 |
-| Real payments, payouts, redemption or paid support | 40 to 45, and 13 to 15, 31, 32, 35 again |
-| Public previews (turning the project switch on) | 27 |
-| The public waitlist or BL-009 invitations | 50, 23 |
-| Showing the allocation percentages to members, or marketing the economic model | 12, 33 |
-| A minor is found to have joined, a privacy complaint, a regulator contact or a significant breach | As the event requires |
+* **Reassessment:** a documented risk reassessment by the founder. Update the question classification and the residual uncertainties for the change, record the decision (dated) in section 7, and, where it changes what members agree to, publish a new policy version for members to accept. Professional review is commissioned only if the reassessment finds a material legal risk that can't be handled by wording, a restriction or an existing control.
+* **Targeted review:** qualified professional advice on the named questions only. No paid service is commissioned without the founder's authorization.
 
-Each trigger also needs a new policy version, accepted again by members.
+| Trigger | Needs | Questions |
+|---|---|---|
+| Raising the cap above 25 registrations | Reassessment | Class (a), U1 to U8, and the jurisdiction points in section 7 |
+| The formal 60-day pilot | Reassessment | Class (a) and (c) as they apply |
+| Admitting a member where a jurisdiction point applies (section 7) | Reassessment for that member, before inviting them | The point concerned |
+| Real payments, payouts, redemption or paid support | **Targeted review** | 40 to 45, and 13 to 15, 31, 32, 35 again |
+| Any external advertiser or campaign (turning Advertising on) | **Targeted review** | Set B (20, 21), 6, 7, 8, 22, 24, 25, 39 |
+| Public previews (turning the project switch on) | Targeted review | 27 |
+| The public waitlist or BL-009 invitations | Targeted review | 50, 23 |
+| Showing the allocation percentages to members, or marketing the economic model | Reassessment | 12, 33 |
+| A minor is found to have joined, a privacy complaint, a regulator contact or a significant breach | As the event requires; targeted review if the risk is material | As the event requires |
 
 ## 4. Invitation messages (founder practice)
 
@@ -45,12 +47,35 @@ Send each invitation yourself, one to one, to an adult you know. Include: who it
 
 ## 5. Breach response (interim procedure)
 
-1. Contain it, and record it the same day: what happened, when, what data and whose, and what was done. Keep every record, including breaches judged minor.
+1. Contain it, and record it the same day: what happened, when, what data and whose, and what was done. **Keep a record of every breach, including minor ones, for at least 24 months** after the day it was determined to have occurred (PIPEDA s. 10.3; Breach of Security Safeguards Regulations, s. 6, verified below).
 2. Assess whether it creates a real risk of significant harm to anyone.
-3. If it does: notify affected members, report it to the Office of the Privacy Commissioner of Canada, and tell any organization that can reduce the harm, as soon as feasible.
-4. Pause registration while assessing (`docs/EARLY-ACCESS-ACTIVATION.md`, section d), and treat it as a review trigger.
+3. If it does, **as soon as feasible**: report it to the Office of the Privacy Commissioner of Canada, notify affected members, and tell any organization that can reduce the harm (PIPEDA s. 10.1).
+4. Check the extra rules for where the affected members live (table below), and apply any that are stricter.
+5. Pause registration while assessing (`docs/EARLY-ACCESS-ACTIVATION.md`, section d), and treat it as a reassessment trigger (section 3).
 
-This reflects the founder's understanding of the federal breach rules. It hasn't been verified (U3).
+### Breach reporting and record retention, by law
+
+Read on Nov 29, 2026 from the official text where marked. **NOT VERIFIED** means the official source couldn't be read from this environment; the obligation is listed as understood, not resolved.
+
+| Law | Report and notify | Records | Status |
+|---|---|---|---|
+| Canada, PIPEDA (all members' data; Splitpost is in Ontario) | Report to the Privacy Commissioner, and notify the individual, of a breach where "it is reasonable in the circumstances to believe that the breach creates a real risk of significant harm to an individual", "as soon as feasible after the organization determines that the breach has occurred" (s. 10.1) | "maintain a record of every breach of security safeguards for 24 months after the day on which the organization determines that the breach has occurred" (Regulations SOR/2018-64, s. 6) | **Verified** (laws-lois.justice.gc.ca) |
+| Quebec, private sector Act (Law 25) (Quebec members) | Understood: notify the Commission d'accès à l'information and the persons concerned of a confidentiality incident presenting a risk of serious injury, promptly | Understood: keep a register of all confidentiality incidents, for a period set by regulation | **NOT VERIFIED** (legisquebec.gouv.qc.ca refuses automated access) |
+| Alberta, PIPA (Alberta members) | Understood: notify the Alberta Information and Privacy Commissioner without unreasonable delay of a loss, unauthorized access or disclosure where a reasonable person would consider there is a real risk of significant harm | Not established | **NOT VERIFIED** (oipc.ab.ca not reachable from here) |
+| British Columbia, PIPA (BC members) | Understood: no mandatory private sector breach notification | Not established | **NOT VERIFIED** |
+| EU and UK GDPR (members in the EU or UK) | Understood: notify the supervisory authority within 72 hours where the breach is likely to result in a risk, and the individuals where the risk is high (Art. 33, 34) | Understood: document every breach (Art. 33(5)) | **NOT VERIFIED** (eur-lex.europa.eu refuses automated access) |
+
+### Provider data processing terms
+
+Read on Nov 29, 2026 from each provider's published terms. All three take effect with the provider's terms of service; none needs a separate signature.
+
+| Provider | Terms | Takes effect | Breach notice to Splitpost | International transfers | End of service | Sub-processors |
+|---|---|---|---|---|---|---|
+| Supabase | DPA, "Version 1, August 1, 2026" (supabase.com/legal/dpa) | "supplements and forms part of the Supabase Terms of Service"; effective with the agreement | "without undue delay, and where feasible, within forty-eight (48) hours" of becoming aware of a Security Incident (defined as "a confirmed breach of security") | EU SCCs incorporated ("acceptance of the Agreement shall have the same effect as signing the SCCs"), with UK and Swiss addenda | Copy on request within 30 days of expiry, then deletion | supabase.com/legal/subprocessors; 30 days' notice of changes to subscribers |
+| Vercel | Data Processing Addendum, last updated March 17, 2026, effective March 31, 2026 (vercel.com/legal/dpa) | "forms part of the Agreement" | "upon becoming aware of a confirmed Security Incident, Vercel will notify Customer without undue delay unless prohibited by applicable law", to the extent required by applicable law; no fixed hours | SCCs and UK IDTA. Canada schedule: Vercel's sub-processors "are third parties under the PIPEDA" bound by "a written contract that includes terms substantially similar to this Addendum" | Customer may delete or export at any time while using the service | security.vercel.com |
+| Resend | DPA (resend.com/legal/dpa) | "entered into as of the effective date ... of the applicable customer's ... acceptance of the Terms" | "In the event of a Personal Data Breach, Company shall, without undue delay, inform Customer"; no fixed hours | EU and UK SCCs | "at Customer's choice, Company shall return or delete Customer's Personal Data" | resend.com/legal/subprocessors (last update November 5, 2026; all listed in the USA, including AWS for sending) |
+
+**Not verified:** that the Splitpost accounts with each provider are on these standard terms (no separate agreement was checked), and whether any provider's terms meet Quebec's requirements for communicating personal information outside Quebec (section 7, point 1).
 
 ## 6. Owner
 
@@ -63,7 +88,7 @@ The founder owns these decisions, the conditions and the residual risks. Record 
 | | I approve the Interim Early Access Policies v1.0 (version `1.0-interim`) with the FOUNDER TO CONFIRM fields filled as recorded. | |
 | | I confirm the class (a) items are handled as `QUESTION-CLASSIFICATION.md` describes. | |
 | | I accept uncertainties U1 to U8 as residual risk for controlled early access only. I understand the interim policies are not legally reviewed and that my approval does not establish legal compliance. | |
-| | Decisions on the class (a) options (for example, renaming the "Redeemable" label for Q13; Q2: no geographic restriction, founder decision Nov 29): | |
+| | Decisions on the class (a) options (Q13: the label is "Reward-eligible", founder decision Nov 29; Q2: no geographic restriction, founder decision Nov 29): | |
 | 2026-11-29 | Early access is not limited to Ontario; no residency restriction is introduced. The approved safeguards stay. The interim policies don't override applicable law. | Founder (written instruction) |
 
 **Jurisdiction points that affect who is invited** (Nov 29). No geographic restriction applies, and none is introduced without the founder's approval. The interim texts were written for Canadian federal law and Ontario; they don't override the law where a member lives. None of these needs code. Check each invitee against them when naming the cohort (M8).
