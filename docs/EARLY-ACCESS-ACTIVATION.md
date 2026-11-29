@@ -1,10 +1,20 @@
 # Controlled early access on member Production: activation
 
-Status: **preparation only.** Nothing in this document has been carried out. Every step is the founder's, at the time.
+Status: **preparation only.** Nothing in this document has been carried out. Every step is the founder's, at the time. Technical preparation runs in parallel with counsel. Nothing unapproved is published, and nothing is activated.
 
-Target: member Production only (Supabase project `brfdqkondnnzsguailcc`, app `https://app.splitpost.ca`). Founder decision: external members by invitation and controlled referral only, 25 new members, at most 10 a day, at most 2 a day through any one member's link, email verification and 18+ required, Connection Points and simulated earnings on, real payments off, public waitlist closed (`docs/WAITLIST-PRODUCTION-READINESS.md`), public previews switched separately from registration.
+**Target:** member Production only, Supabase project `brfdqkondnnzsguailcc`, app `https://app.splitpost.ca`.
 
-This document reuses existing evidence and approved requirements. It does not repeat completed tests.
+**The founder's decision:**
+* Who can join: external members by invitation and controlled referral only.
+* Limits: 25 new members, at most 10 a day, and at most 2 a day through any one member's link.
+* Eligibility: email verification and 18+ required.
+* Members get the **complete core member experience**: text, photo and video posting, Discover, Following, Clique, engagement, sharing, Connection Points, simulated earnings, qualification goals and insights. Every existing security, moderation, storage and usage safeguard stays.
+* Stays off: the public waitlist (`docs/WAITLIST-PRODUCTION-READINESS.md`), external advertising campaigns and real financial transactions.
+* Previews stay subject to legal clearance.
+
+Controlled early access is **its own milestone**, separate from the formal 60-day pilot. It must be identifiable separately in intelligence and reporting. A tagging PR is pending.
+
+This reuses existing evidence and approved requirements, and doesn't repeat completed tests.
 
 ## Summary
 
@@ -12,56 +22,74 @@ This document reuses existing evidence and approved requirements. It does not re
 
 | # | Setting | Where | Current value and evidence | Effect |
 |---|---|---|---|---|
-| 1 | `POLICIES_PUBLISHED` | Code, `src/public/auth/RegisterPage.tsx:31` | `false` | On `app.splitpost.ca`, `/register/<code>` shows "Splitpost isn't open to new members yet" (`RegisterPage.tsx:80`). A shared `/p/...` page shows the closed join actions (`src/public/PublicPostPage.tsx:128`). Only a reviewed PR changes it, once the documents are published. |
-| 2 | Auth, **Allow new users to sign up** | Supabase dashboard | **Off.** The founder configured it on Nov 27 (`docs/ACCEPTANCE-CHECKLIST.md`, O1 item D1) | Supabase Auth refuses every sign-up before the hook runs. |
-| 3 | `ops.member_launch_settings.external_access_approved` | Database (20261129000000) | `false`. Run 46196192058: "the launch gate is enabled; external member access is closed (founder only)" | `ops.registration_check` returns `closed`, so the hook refuses. The gate trigger refuses any grant to anyone but the launch founder. |
-| 4 | `ops.registration_settings.paused` | Database (20261130000000, line 162) | Defaults to `true`. The check run doesn't print it, and nothing records a change. Defaults: total 200, daily 25, per referrer 5 | `registration_check` returns `paused` (checked before `closed`). |
-| 5 | `invitationsApproved` | Config, `config/member-production.json` | `false` | If external access opens while this is false, check `001_member_production.sql:116` fails and every member workflow stops. |
-| 6 | `ops.public_preview_settings.enabled` | Database (20261204000000) | `false`. Run 46196192058, check 038: "previews: project switch false" | `public.app_public_post` raises `not_available`, so a signed-out visitor sees "This post isn't available". |
+| 1 | `POLICIES_PUBLISHED` | Code, `src/public/auth/RegisterPage.tsx:31` | `false` | `/register/<code>` shows "isn't open to new members yet" (`RegisterPage.tsx:80`), and `/p/...` shows the closed join actions (`src/public/PublicPostPage.tsx:128`). |
+| 2 | Auth, **Allow new users to sign up** | Supabase dashboard | **Off.** Set by the founder on Nov 27 (`docs/ACCEPTANCE-CHECKLIST.md`, O1 item D1). | Auth refuses every sign-up. |
+| 3 | `ops.member_launch_settings.external_access_approved` | Database, 20261129000000 | `false`. Run 46196192058: "external member access is closed (founder only)". | `ops.registration_check` returns `closed`, and the gate refuses any grant. |
+| 4 | `ops.registration_settings.paused` | Database, 20261130000000:162 | Default `true`, and no change is recorded. The default limits are 200 total, 25 a day and 5 per referrer. | `registration_check` returns `paused`. |
+| 5 | `invitationsApproved` | `config/member-production.json` | `false` | If external access opens, `001_member_production.sql:116` fails every member workflow. |
+| 6 | `ops.public_preview_settings.enabled` | Database, 20261204000000 | `false`. Run 46196192058, check 038: "project switch false". | Visitors see "This post isn't available". |
 
-These are not blocking:
-* Routing: `/register/<code>` and `/p/<uuid>` are member-host paths (`src/entry.ts:36-45`), and `vercel.json` rewrites them to the app.
-* The app's security policy (CSP) allows the member project.
-* Auth is already configured on Production (O1 item D1): **Confirm email** on, **Before User Created** hook on (`public.hook_before_user_created`), three templates, and Site URL and redirect set to `app.splitpost.ca`. Custom SMTP is on and delivery was verified (O1 item B1, at D5).
-* The **Sharing** switch defaults to on (`20261212000000_privacy_and_switches.sql:29`).
+**Not blocking:**
+* Routing: `src/entry.ts:36-45` and the `vercel.json` rewrites.
+* The member host's security policy (CSP).
+* The Auth settings already in place: the Confirm email setting, the hook, the templates, the URLs and SMTP (O1 items D1 and B1).
+* The Sharing switch: on by default (`20261212000000_privacy_and_switches.sql:29`).
 
-What can't be seen from the repository is the Auth dashboard, Vercel variables, secrets, the registration settings values and any existing invitation links. **One read-only place to check them all:** the Supabase dashboard for `brfdqkondnnzsguailcc`.
-* Run the **state query** (step 0 below) in the SQL Editor.
-* Then look at **Authentication**: Sign In / Providers, Auth Hooks, Emails (SMTP and Templates), Rate Limits, and Attack Protection.
+**What can't be seen from the repository:** the Auth dashboard, the Vercel variables, the secrets, the registration and media setting values, and any existing links. Check them in one read-only place: the Supabase dashboard for `brfdqkondnnzsguailcc`. Run the state query (step 0) and work through the Auth readiness checklist (section e).
 
-### Is any held migration needed?
+### No held migration is needed
 
-**No.** Everything controlled early access uses is already applied on member Production:
-* registration links, settings, the hook, the claim and the 18+ record (20261130000000);
-* invitation link creation and revocation in Control Center (20261211000000);
+Everything this path uses is already applied:
+* registration, the hook, the claim and 18+ (20261130000000);
+* the Control Center link tools (20261211000000);
 * privacy requests and switches (20261212000000);
 * the deletion register (20261216000000);
 * progression (20261217000000 to 20261219000000);
 * video (20261220000000);
-* previews on by default (20261222000000).
+* previews by default (20261222000000).
 
-Run 46196192058 reports "Not yet applied: none" and "0 skipped, 4 held". The holds don't affect this path:
-* **20261223000000 and 20261224000000** (BL-009) are the waitlist to member path. Founder invitation links (`ops.registration_links`) don't use them.
-* **20261225000000 to 20261227000000** are the official account and multi-category ads. Without them, new members don't get the `@splitpost` welcome post or the auto-follow. The Production regression check found "0 regressions, only expected gaps from held features" (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8, R3).
+Run 46196192058 confirms it: "Not yet applied: none", "0 skipped, 4 held".
+
+20261223000000 and 20261224000000 (BL-009) are the waitlist path, which founder links don't use. For the official account, see answer 5.
 
 ## (a) Mandatory before the first external member
 
-| # | Requirement (source) | Exact action | Owner | Done? |
+These depend on counsel: M1, M2, and M7 if previews go on. Everything else can be done now, in parallel.
+
+| # | Requirement (source) | Exact action | Owner | Status |
 |---|---|---|---|---|
-| M1 | Counsel answers the set A blocking questions (`docs/policies/LEGAL-REVIEW-QUESTIONS.md`, summary; checklist L1). Not yet with counsel. | Send `docs/policies/COUNSEL-PACKAGE.md`. The questions needed for this path are 1 to 5, 12 to 15, 49, 23 (CASL: invitation emails and referral links), 26, 31, 32, 35, 36 and 46. Two are outside it: **27** (previews) gates only M7, and **50** (waitlist copy) belongs to the held BL-009 path. | Founder and counsel | No |
-| M2 | The member documents are approved and published, and shown at registration (`docs/MEMBER-PRODUCTION.md`, "Opening external access", step 1; `RegisterPage.tsx:26`). The documents are the Terms, the Member Privacy Notice, the Community Standards and the Rewards Rules; all are at v0.1 (`docs/policies/README.md`). | A reviewed PR does four things:<br>* publishes the final texts in the app;<br>* links them from `/register`;<br>* sets `POLICIES_PUBLISHED = true`;<br>* records which versions each new member accepted, if counsel requires that (M1, question 1).<br>Today only the 18+ wording is recorded (`ops.age_attestations.wording_version`, `adult-v1`). The version can travel in the sign-up metadata, beside `registration_code`, with no migration. The founder then deploys `main` to `app.splitpost.ca` and checks the build tag. | Claude prepares; founder approves and merges | No |
-| M3 | Invitations approved in config (`docs/MEMBER-PRODUCTION.md`, step 2) | A reviewed PR sets `"invitationsApproved": true` in `config/member-production.json` and updates the assertions in `scripts/members-workflows.test.mjs:169` and `scripts/functions-workflows.test.mjs:89`. It changes nothing in the database. | Claude prepares; founder merges | No |
-| M4 | The founder's written authorization of the opening (`docs/MEMBER-PRODUCTION.md`, step 3; checklist O7) | Add a row to the evidence log in `docs/MEMBER-PRODUCTION.md` with the date, the reason and "founder". | Founder | No |
-| M5 | Waitlist login rehearsal on the real project, "before any member signs up" (`docs/MEMBER-PRODUCTION.md`, "Rehearsal on the real project"). No evidence row records it yet. | Follow that section: give `waitlist_writer` a temporary password, try the pooler and the direct host, expect `too many connections for role` on both, then `alter role waitlist_writer password null`. Record it in the evidence log. **If it was already done, record the date instead of repeating it.** | Founder | Not recorded |
-| M6 | Production Auth is ready for sign-ups | In the dashboard:<br>1. Confirm the **Before User Created** hook is still enabled.<br>2. Confirm **Rate Limits** allow the confirmation emails (staging uses 30 an hour).<br>3. Confirm **Attack Protection, CAPTCHA** matches the Turnstile key in the app's Production build (`src/auth/captcha.tsx`).<br>4. Only then turn on **Allow new users to sign up** (activation step 3). | Founder | Hook, SMTP, templates and URLs done (O1 item D1). Sign-ups still off |
-| M7 | Only if previews go on at launch: counsel's answer to question 27 (`docs/PREVIEWS.md`, last section) | Otherwise, previews stay off (see table (f)). | Founder and counsel | No |
-| M8 | The first cohort is named, and the invitation text is approved, with the CASL elements from M1 (checklist O6, B5) | Make a list of up to 25 people. Each gets their own single-use link. | Founder | No |
+| M1 | Counsel answers the set A blocking questions (`docs/policies/LEGAL-REVIEW-QUESTIONS.md`, summary; checklist L1) | Send `docs/policies/COUNSEL-PACKAGE.md`. The questions needed now are 1 to 5, 12 to 15, 49, 23 (CASL), 26, 31, 32, 35, 36 and 46. Question 27 gates M7 only; question 50 belongs to the held BL-009 path. | Founder and counsel | Not yet with counsel |
+| M2 | The member documents are approved, published and shown at registration (`docs/MEMBER-PRODUCTION.md`, opening step 1). All four are at v0.1 (`docs/policies/README.md`). | Policy publication infrastructure is **PR pending**. It records each member's acceptance on the server (the member, the document versions and the time), and registration can't go around it. After counsel's sign-off, a reviewed PR adds the final texts and sets `POLICIES_PUBLISHED = true`. Then deploy `main` and check the build tag. | Founder approves; engineering | PR pending |
+| M3 | Invitations approved in config (`docs/MEMBER-PRODUCTION.md`, opening step 2) | The `"invitationsApproved": true` change is **PR pending**. It has no database effect. | Founder merges | PR pending |
+| M4 | The founder's written authorization (opening step 3; checklist O7) | Add an evidence log row in `docs/MEMBER-PRODUCTION.md`: the date, the reason and "founder". Record the M5 deferral and the O2 deferral in the same row (answers 1 and 2). | Founder | Not done |
+| M6 | Production Auth is ready for sign-ups | Work through the Auth readiness checklist (section e). Then turn on **Allow new users to sign up** at step 3. | Founder | Most of it is confirmed already (D1, B1) |
+| M8 | The first cohort is named and the invitation text approved, with the CASL elements from M1 (checklist O6, B5) | Make a list of up to 25 people, one single-use link each. | Founder | Not done |
+| M9 | Early access is identifiable separately in intelligence and reporting (founder refinement 1) | The milestone tagging is **PR pending**. Merge and deploy it before step 4, so it records from the first registration. | Engineering; founder merges | PR pending |
+| M10 | Recovery: the minimum validation (answer 2) | At step 0, open Database, Backups for `brfdqkondnnzsguailcc`. Confirm a daily backup from the last 24 hours, and write down its time. | Founder | At activation |
+| M7 | Only if previews go on: counsel's answer to question 27 (`docs/PREVIEWS.md`) | Otherwise previews stay off (table f). | Founder and counsel | Not needed for registration |
+
+## Core member experience: switches and current Production state
+
+| Capability | Switch or setting | Production state (evidence) | Action at activation |
+|---|---|---|---|
+| Text posts, Discover, Following, Clique, engagement, insights | None. They need active membership and 18+ (`social.current_access`, 20261130000000). Insights (`app_creator_insights`, `app_my_contribution_insights`, 20261210000000) have no switch. | Applied (run 46196192058, checks 005 to 027 pass) | None |
+| Photo posting | `ops.media_settings.photos_enabled`, with the cap and both egress thresholds required (`ops.set_media_settings`, `20261127000000_post_photos.sql:296-298`) | **On.** Run 46196192058: "photo posting is on (approved)", so the cap and thresholds are set. Also done: six processing checks (checklist O5), the cleanup schedule (run 46053163571) and post-media v3 verified (run 46051971520). | None |
+| Photo posting **audience** | `ops.media_settings.photos_audience` (`20261128000000_photo_audience.sql:25`) | **`founder`** (checklist O5; `docs/PHOTOS.md`, "Founder-only photos") | **Step 5b:** widen it to `members` |
+| Photo storage limits | The cap and the egress review and pause thresholds | Not printed by the check. `docs/PHOTOS.md` step 9 set **1 GB, 5 GB and 10 GB**, "provisional, founder only". | **Step 5a:** read them, compare with the plan's Usage, and keep or raise them |
+| Video uploads and playback | `video_posts` and `video_playback`, with the cap. `ops.videos_open` has no audience, so all members can upload once they're on. | **On.** Run 46196192058, check 036: "cap set true, uploads switch t, playback switch t" (50 GB, T4). | None |
+| Sharing | `ops.feature_switches.sharing`, on by default | Not printed. Checklist O5 lists "confirm sharing stays at its default" as remaining. | Confirm it is **On** (step 0) |
+| Connection Points | `sim.reward_settings.paused` | **Not paused.** Run 46196192058, check 021: "paused: f" | None |
+| Simulated earnings, qualification goals | `ops.feature_switches.progression` | **Off.** Run 46196192058 (Nov 28, 22:25 UTC), check 033: "progression: switch off, creator goals set, consumer goals set". Checklist O5 says it was turned on on Nov 27, so it was turned off afterwards, or O5 is wrong. | **Step 5c:** turn **Progression** on |
+| External advertising | `ops.feature_switches.ads`, on by default. Counsel set B (questions 20 and 21) gates external campaigns. | Not printed | **Step 5d:** turn **Advertising** off, and approve no advertiser |
+| Public previews | `ops.public_preview_settings.enabled` | **Off** (check 038) | Stays off until M7 |
+| Public waitlist | The waitlist project, and `waitlist_submissions` off here | **Closed** (run 46196192058, check 001) | None |
+| Real money | None exists (checklist L3) | Not available | None |
 
 ## (b) Activation steps, in order
 
-Run the SQL in the Supabase dashboard, project **`brfdqkondnnzsguailcc`**, SQL Editor. Every changing block stops unless the database holds the member Production identity marker. Start only when M1 to M6 and M8 are done.
+Run the SQL in the Supabase dashboard, project **`brfdqkondnnzsguailcc`**, SQL Editor. Every changing block stops unless the member Production identity marker is present. Start only when M1 to M4, M6, M8 and M9 are done.
 
-**Step 0. State query (read only, run it any time).**
+**Step 0. State query (read only), plus the backup check (M10).**
 
 ```sql
 select s.paused, s.total_cap, s.daily_cap, s.per_referrer_daily_cap, s.updated_by, s.updated_at,
@@ -71,6 +99,9 @@ select s.paused, s.total_cap, s.daily_cap, s.per_referrer_daily_cap, s.updated_b
   (select m.external_access_approved from ops.member_launch_settings m where m.id) as external_access,
   (select m.founder_user_id is not null from ops.member_launch_settings m where m.id) as launch_founder_set,
   (select p.enabled from ops.public_preview_settings p where p.id) as previews_on,
+  (select pg_catalog.jsonb_object_agg(f.feature, f.enabled) from ops.feature_switches f) as switches,
+  (select pg_catalog.to_jsonb(x) from (select photos_enabled, photos_audience, photo_storage_cap_bytes, egress_review_gb, egress_pause_gb,
+     video_storage_cap_bytes from ops.media_settings where id) x) as media,
   (select count(*) from ops.invitations) as bl009_invitations,
   (select count(*) from ops.registration_links l where l.kind = 'invitation' and l.revoked_at is null
      and (l.expires_at is null or l.expires_at > now()) and (l.max_uses is null or l.uses < l.max_uses)) as open_invitation_links,
@@ -80,25 +111,20 @@ from ops.registration_settings s where s.id;
 ```
 
 Expected today:
-* `paused` true;
-* `external_access` false;
-* `launch_founder_set` true;
-* `previews_on` false;
-* `bl009_invitations` 0;
-* `active_members` 1;
-* `database` `splitpost-members-production`.
+* `paused` true, `external_access` false, `launch_founder_set` true and `previews_on` false;
+* `switches`: sharing true and video_posts true;
+* `media`: photos_enabled true and photos_audience `founder`;
+* `bl009_invitations` 0, `active_members` 1, and `database` `splitpost-members-production`.
 
-Note `registered_total`; it is expected to be 0, because the founder joined through the activation workflow, not a link. If `open_invitation_links` is not 0, stop each of those links (Control Center, **Invitation links**, **Stop this link**) unless you made them on purpose.
+If `open_invitation_links` isn't 0, stop each unintended link: Control Center, **Invitation links**, **Stop this link**.
 
-**Step 1. Merge M2 and M3, and deploy.** Expected:
-* in a private window, View Source on `app.splitpost.ca` shows `splitpost-commit` equal to the merged `main` commit;
-* `/register/0000000000000000` shows the form with the published documents. It no longer says "isn't open to new members yet".
+**Step 1. Merge and deploy M2, M3 and M9.** Expected: View Source on `app.splitpost.ca`, in a private window, shows the merged commit as `splitpost-commit`. `/register/0000000000000000` shows the form with the published documents.
 
-**Step 2. Record M4.** Expected: the evidence log row exists.
+**Step 2. Record M4.**
 
-**Step 3. Auth: turn on Allow new users to sign up (M6).** Expected: registration through `/register/0000000000000000` is refused with "This invitation or referral link isn't valid". The hook refuses an unknown code before it checks anything else (`ops.registration_check`). A real code would be refused with "Registration is paused right now", because the database still has registration paused and access closed. No account is created.
+**Step 3. Turn on Auth, Allow new users to sign up.** Expected: `/register/0000000000000000` is refused with "This invitation or referral link isn't valid", and no account is created. An unknown code fails before any other check (`ops.registration_check`).
 
-**Step 4. Open the smoke test window (one registration only, referrals refused).**
+**Step 4. Open for the smoke test: test accounts only, with referrals refused.**
 
 ```sql
 begin;
@@ -117,31 +143,48 @@ begin
   end if;
   select count(*) into v_total from ops.registrations;
   select count(*) into v_day from ops.registrations r where (r.claimed_at at time zone 'America/Toronto')::date = v_today;
-  s := ops.set_registration_settings('founder', 'Early access smoke test: one test registration, referrals refused',
-         false, (v_total + 1)::int, (v_day + 1)::int, 0);
+  -- Room for the three smoke test addresses (A, B and C). Referrals refused until step c4.
+  s := ops.set_registration_settings('founder', 'Early access smoke test: test addresses only',
+         false, (v_total + 3)::int, (v_day + 3)::int, 0);
   perform ops.set_external_access('founder', true, 'APPROVE EXTERNAL MEMBER ACCESS');
-  raise notice 'OPEN for one registration: total cap %, daily cap %, per referrer 0; external access approved.', s.total_cap, s.daily_cap;
+  raise notice 'OPEN for the smoke test: total cap %, daily cap %, per referrer 0; external access approved.', s.total_cap, s.daily_cap;
 end $$;
 commit;
 ```
 
-Expected: the notice. In the state query:
-* `paused` false;
-* `total_cap` equals `registered_total` + 1;
-* `external_access` true.
+Expected: the notice is shown. Both changes are recorded, in `ops.registration_setting_events` and `ops.member_launch_events`.
 
-Both changes are recorded, in `ops.registration_setting_events` and `ops.member_launch_events`.
+**Step 5. Complete the core experience.** Run these before the smoke test, so it covers them.
 
-**Step 5. Smoke test** (section c). Expected: every check passes. Then remove the test account.
+* **5a. Storage limits.** Compare `media` from step 0 with the plan's Billing and Usage figures. To raise them (example values; choose your own), run:
 
-**Step 6. Open for the cohort.** Prefer Control Center, **Operations**, **Registration**:
+  ```sql
+  select ops.set_media_settings('founder', true, <cap bytes>, <review GB>, <pause GB>);
+  ```
+
+  The review threshold must be lower than the pause threshold. Egress isn't enforced by the database: compare Usage, Egress weekly.
+* **5b. Photo posting for all members.** Run:
+
+  ```sql
+  select ops.set_photo_audience('founder', 'members', 'OPEN PHOTO POSTING TO ALL MEMBERS');
+  ```
+
+  Expected: `select photos_enabled, photos_audience from ops.media_settings;` returns `t`, `members`. The change is recorded in `ops.media_admin_events`.
+  * This needs `photos_enabled`, which is on, a cap set, which it is, and `photosApproved: true`, which it already is (`config/member-production.json`).
+  * Undo it with `select ops.set_photo_audience('founder', 'founder');`.
+* **5c. Progression.** Control Center, **Operations**, **Operational switches**: enter a reason, then choose **Turn progression on**. Expected: "Progression: On".
+* **5d. Advertising.** In the same panel, enter a reason, then choose **Turn advertising off**. Expected: "Advertising: Off".
+
+**Step 6. Smoke test** (section c). Expected: every check passes. The test accounts are then removed.
+
+**Step 7. Open for the cohort.** Do it in Control Center, **Operations**, **Registration**:
 1. Tick **Accept new registrations through invitation and personal links**.
-2. Set **Total limit** to the `registered_total` from the state query plus 25. Run the state query after the test account is removed: deleting an account removes its registration, so it frees its place.
+2. Set **Total limit** to `registered_total` (from the state query, after the test accounts are removed) **+ 25**. See answer 3.
 3. Set **Per day** to `10`.
 4. Set **Per member's link per day** to `2`.
-5. Give a reason, then choose **Save registration settings**.
+5. Enter a reason, then choose **Save registration settings**.
 
-The SQL equivalent:
+The equivalent in SQL:
 
 ```sql
 begin;
@@ -163,151 +206,255 @@ end $$;
 commit;
 ```
 
-Expected: the Registration panel says "Registration is **open**; external access is **approved**", with the new limits. The total and daily caps count every registration, invitation and referral alike (`ops.registration_check`).
+Expected: the panel says "Registration is **open**; external access is **approved**", with the new limits.
 
-**Step 7. Run the member database `check` workflow** (`deploy-db-members-production.yml`, mode `check`, at the current `main` commit). This is the step 4 check that `docs/MEMBER-PRODUCTION.md` requires after opening. Expected:
+**Step 8. Run the member database `check` workflow** (`deploy-db-members-production.yml`, mode `check`, at the current `main` commit). This is opening step 4 in `docs/MEMBER-PRODUCTION.md`. Expected:
 * "invitations approved";
 * "external member access is APPROVED";
+* check 033 "switch ON";
 * "0 skipped, 5 held".
 
-**Step 8. Issue the invitations.** In Control Center, **Invitation links**, create **one link per person**:
-* **People who can join**: `1`. The default is 25; change it, so a forwarded link can't admit others.
+**Step 9. Send the invitations.** In **Invitation links**, create one link per person:
+* **People who can join**: `1`. The panel defaults to 25.
 * **Days it lasts**: `14`.
-* Add a creator's username only for a creator's own audience.
 
-Choose **Copy link**, and send the link in the approved invitation text (M8). Expected: each link reads "0 joined · 0 of 1 used".
+Choose **Copy link** and send it in the approved text (M8).
 
-**Step 9 (optional, only after M7).** Turn on previews:
+**Step 10 (optional, only after M7).** Run:
 
 ```sql
 select ops.set_public_previews('founder', true, 'Controlled early access: counsel answered question 27');
 ```
 
-There is no Control Center control for this switch. Expected: check 038 in the next `check` run reports "project switch true".
-
 ## (c) Minimal Production smoke test
 
-This covers only what CI and staging can't. These are already covered, so don't repeat them:
-* the full flow in CI: invitation link, sign-up, email confirmation, automatic sign-in, claim, profile, Home, referral attribution, the 18+ gate (`e2e/registration-journey.e2e.cjs`, against real Auth and email);
-* previews (`e2e/preview-journey.e2e.cjs`);
-* SP-UX-004, accepted 18/18, and the official account, accepted 5/5, on staging (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, sections 3 and 4);
-* Production SMTP delivery (O1 item B1).
+**Not repeated:**
+* the invitation, sign-up, confirmation, claim, onboarding, referral attribution and 18+ flow, covered in CI (`e2e/registration-journey.e2e.cjs`, against real Auth and email);
+* previews (`e2e/preview-journey.e2e.cjs`), and the photo and video journeys;
+* SP-UX-004 (18/18) and the official account (5/5) on staging (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`);
+* Production SMTP delivery (O1 B1 at D5);
+* founder photo and video posting on Production (O5, T4).
 
-What has never been tested on Production: sign-up through the hook, the Production confirmation template, and the claim.
+**New on Production:** sign-up through the hook, the confirmation template, the claim, a non-founder posting a photo, and the per-referrer limit. Use three test addresses you can read: your address with `+ea1` (A), `+ea2` (B) and `+ea3` (C).
 
-1. In Control Center, **Invitation links**, create a link with **People who can join** `1` and **Days it lasts** `1`, then **Copy link**.
-2. On your phone, in a private window, open the link. Expect the registration form with the published documents.
-3. Register with a test address you can read, for example your own address with `+ea1`. Tick 18+, pass the CAPTCHA if shown, and create the account. Expect "Check your email".
-4. The email arrives from Splitpost with the subject "Confirm your email for Splitpost". Before opening it, long-press the button: the link must start with `https://app.splitpost.ca/auth/confirm#token_hash=`, not `...supabase.co/auth/v1/verify`.
-5. Open the link. Expect to be signed in, with membership claimed. Finish the profile setup and reach Home.
-6. Open **My Split**. Expect Connection Points, simulated amounts marked simulated, and a personal referral link.
-7. Negative checks, in another private window. Each one must create no account:
-   * the same invitation link must say the link isn't valid (1 of 1 used);
-   * the test account's referral link, with a second address, must be refused ("full", because the total cap is reached).
-8. Run the state query. Expect `registered_total` up by 1 and `active_members` 2. In the Invitation links panel, expect "1 joined".
+1. **Invitation.** In Control Center, **Invitation links**, set **People who can join** to `1` and **Days it lasts** to `1`, then choose **Copy link**. On your phone, in a private window, open the link. Expect the form with the published documents.
+2. **Register A.** Tick 18+, pass the CAPTCHA if one is shown, and create the account. Expect:
+   * the email from Splitpost, "Confirm your email for Splitpost";
+   * its button starts with `https://app.splitpost.ca/auth/confirm#token_hash=`. Long-press to check before opening.
 
-**Remove the test account.**
-1. As the test account: **Settings**, then the privacy requests, then **Delete my account**, and submit.
-2. As yourself: Control Center, **Operations**, **Privacy requests**. Open the request and complete the deletion by typing the test username (`public.app_founder_delete_member`).
-3. Expect the state query to show `registered_total` back to its earlier value and `active_members` 1.
-4. Check that this returns no rows:
+   Open it. Expect to be signed in and the membership claimed. Finish the profile, and reach Home.
+3. **A's experience.** As A:
+   * post a text post, and a photo post with a caption;
+   * open Discover, follow yourself (the founder), and like and comment;
+   * open **My Split**. Expect Connection Points, simulated amounts marked simulated, the goals, and a personal referral link (copy it).
+4. **Per-referrer limit (answer 4).** As yourself, in **Registration**, set **Per member's link per day** to `1` and save. Then:
+   * In a second private window, register **B** through A's referral link. It succeeds. Confirm B.
+   * In a third private window, try **C** through the same link. Expect "This link has been used a lot today. Please try again tomorrow." No account is created.
+   * Optional, read only: `select status from ops.registration_check('<A''s code>');` returns `referrer_limit`.
+5. **Negative checks.** A's invitation link, opened again, says it isn't valid (1 of 1 used).
+6. **State.** Run the state query. Expect:
+   * `registered_total` up by 2;
+   * `active_members` 3;
+   * `registered_today` up by 2.
+
+   Then run:
+
    ```sql
-   select 1 from auth.users where email = '<the test address>';
+   select kind, referrer_id is not null as referred from ops.registrations order by claimed_at desc limit 2;
    ```
 
-The deletion register records the deletion. Check 032 confirms it in the step 7 `check` run.
+   Expect B as `referral, true` and A as `invitation, false`.
+7. **Remove A and B.** Do this for each:
+   1. As the test account: Settings, privacy requests, **Delete my account**.
+   2. As yourself: Control Center, **Operations**, **Privacy requests**. Complete it by typing the username (`public.app_founder_delete_member`).
+
+   Expect:
+   * `registered_total` and `active_members` (1) back to their earlier values;
+   * `select count(*) from auth.users where email like '%+ea%';` returns 0.
+
+   The deletion register records both, and check 032 confirms it at step 8.
 
 ## (d) Emergency pause and resume
 
-**Pause.** This stops all new registrations immediately and leaves existing members untouched.
-1. Control Center, **Operations**, **Registration**: untick **Accept new registrations through invitation and personal links**, give a reason, and choose **Save registration settings**.
-   * The hook then refuses every new sign-up with "Registration is paused".
-   * `app_claim_access` refuses claims by accounts that confirmed but haven't claimed yet.
-   * Existing members are unaffected: the gate only blocks giving or widening access, and pausing changes no membership.
+**Pause.** This stops new registrations at once. Existing members are untouched.
+1. In Control Center, **Registration**: untick **Accept new registrations through invitation and personal links**, enter a reason, and save.
+   * The hook refuses every new sign-up ("paused").
+   * `app_claim_access` refuses unclaimed accounts.
+   * Pausing changes no membership, and the gate never narrows access.
 
-   SQL equivalent:
-   ```sql
-   select ops.set_registration_settings('founder', 'EMERGENCY PAUSE: <reason>', true);
-   ```
-2. If a link is leaking: in **Invitation links**, choose **Stop this link**. To stop every member's referral link, set **Per member's link per day** to `0`.
-3. If you need a hard stop as well: `select ops.set_external_access('founder', false);` (no phrase needed). This stops any new membership being granted; it revokes nobody. Optionally also turn off Auth **Allow new users to sign up**.
-4. Shared post previews: `select ops.set_public_previews('founder', false, 'EMERGENCY PAUSE: <reason>');`. This is independent of registration.
-5. Check: the state query shows `paused` true. A test registration is refused, and existing members still sign in.
+   In SQL: `select ops.set_registration_settings('founder', 'EMERGENCY PAUSE: <reason>', true);`
+2. For a leaking link, choose **Stop this link** on it. For every member's link at once, set **Per member's link per day** to `0`.
+3. Hard stop, if needed: `select ops.set_external_access('founder', false);`. No phrase is needed, and nobody is revoked. You can also turn off Auth sign-ups.
+4. If a feature is the problem, use the switch for that feature only:
+   * Operational switches, for advertising, sharing, video and progression;
+   * photos: `select ops.set_photo_audience('founder', 'founder');` or `ops.set_media_settings(..., false, ...)`. Existing photos stay.
+   * previews: `select ops.set_public_previews('founder', false, '<reason>');`
+5. Check: the state query shows `paused` true, a test registration is refused, and existing members still sign in.
 
 **Resume.** Reverse only what you changed:
-* tick the Registration box again, and restore the per-member limit to `2`;
-* if access was closed, run `select ops.set_external_access('founder', true, 'APPROVE EXTERNAL MEMBER ACCESS');`;
+* tick Registration again, and set the per-member limit back to `2`;
+* if access was closed: `select ops.set_external_access('founder', true, 'APPROVE EXTERNAL MEMBER ACCESS');`;
 * turn Auth sign-ups back on;
-* create replacement links as needed.
+* create replacement links.
 
-Then run the state query, and the `check` workflow.
+Then run the state query and the `check` workflow.
 
 ## (e) Founder checklist
 
-**Already done, don't repeat:**
+One prioritized list, in three parts. [x] means done (don't repeat); [ ] means still to do. **Counsel** marks the items that wait for counsel. Do the rest now, in parallel.
 
-* [x] Member Production activated, with the founder only and the launch gate on (activation run 44989940477, Nov 22).
-* [x] Foundation and all migrations through 20261222000000 applied:
-  * PB-2 run 46050706596;
-  * video run 46064254403;
-  * apply run 46100546944;
-  * check run 46196192058: nothing pending, 4 held, all checks passed.
-* [x] Production Auth configured: Confirm email, the hook, the templates, Site URL and redirects, SMTP delivery (O1 items D1 and B1). The avatar and post-media functions are verified (runs 46051975445 and 46051971520).
-* [x] Progression on, video on, photo posting on for the founder only (checklist O5 and T4). Rewards not paused (check 021 "paused: f").
-* [x] Staging acceptance: SP-UX-004 18/18 and the official account 5/5 (Nov 29), and the Production regression check (R3).
+### 1. Mandatory before early access
 
-**Blockers to clear first:**
+Already done:
+- [x] Member Production activated, founder only, with the launch gate on (activation run 44989940477, Nov 22).
+- [x] Migrations through 20261222000000 applied. PB-2 run 46050706596, video run 46064254403, apply run 46100546944. Check run 46196192058: nothing pending, all checks passed.
+- [x] Functions: avatar v1 and post-media v3 verified (runs 46051975445 and 46051971520). Photo cleanup schedule applied (run 46053163571).
+- [x] Founder-only photos on, with six processing checks; moderator granted; video on with a 50 GB cap (checklist O5 and T4; check 036). Rewards not paused (check 021).
+- [x] Staging acceptance: SP-UX-004 18/18 and the official account 5/5 (Nov 29). Production regression check R3: 0 regressions.
 
-* [ ] M1: counsel answers set A, without 50, and without 27 unless previews go on.
-* [ ] M2: documents published, with the `POLICIES_PUBLISHED` PR merged and deployed.
-* [ ] M3: the `invitationsApproved` PR merged.
-* [ ] M4: the written authorization recorded.
-* [ ] M5: the waitlist login rehearsal, recorded (or its earlier date recorded).
-* [ ] M6: Auth hook, rate limits and CAPTCHA confirmed.
-* [ ] M8: the cohort list and the invitation text.
+To do, in this order:
+1. [ ] Send the counsel package (M1). **This is the long pole: start it first.**
+2. [ ] Review and merge the pending PRs as they arrive. None of them changes the database.
+   * M3: `invitationsApproved`.
+   * M9: early-access milestone tagging. This keeps the acquisition cohort (`early_access` or `pilot`) separate from the reporting period. Early-access members carry into the pilot with nothing reset.
+   * M2: the publication infrastructure. Policy acceptance is recorded on the server (the member, the document versions and the time), and registration can't go around it.
+3. [ ] Name the cohort and draft the invitation text (M8). Approval of the text is **counsel** (question 23).
+4. [ ] Auth readiness check: read only, in the dashboard for `brfdqkondnnzsguailcc`. Rows already confirmed by O1 need only a glance.
 
-**Activation:**
+  | Page | Must be | Already confirmed |
+  |---|---|---|
+  | Authentication, Sign In / Providers | Email provider on. **Allow new users to sign up: off** until step 3. **Confirm email: on.** Minimum password length 10. | Sign-ups off and Confirm email on: D1. Password length: confirm. |
+  | Authentication, Auth Hooks | **Before User Created**: Postgres, `public.hook_before_user_created`, enabled | D1 |
+  | Authentication, URL Configuration | Site URL `https://app.splitpost.ca`; Redirect URLs include `https://app.splitpost.ca/auth/confirm` | D1 |
+  | Authentication, Emails, SMTP Settings | Custom SMTP on: sender `noreply@mail.splitpost.ca`, name `Splitpost`, host `smtp.resend.com`, port `465`, username `resend` (Resend key `supabase-members-production`) | B1; delivery verified at D5 |
+  | Authentication, Emails, Templates | Confirm signup: "Confirm your email for Splitpost" (`supabase/templates/confirmation.html`). Invite user: "You're invited to Splitpost". Reset password: "Reset your Splitpost password". | D1 ("three templates"). Confirm signup is first used at the smoke test. |
+  | Authentication, Rate Limits | Emails per hour at least `30`, the staging value | **Not confirmed. Check it.** |
+  | Authentication, Attack Protection, CAPTCHA | Either on with Turnstile, and the `splitpost-app` Vercel Production variable `VITE_AUTH_TURNSTILE_SITE_KEY` set (`src/auth/captcha.tsx`); or off, and that variable unset | **Not confirmed. Check both together.** |
+  | Resend, Domains, `mail.splitpost.ca` | Click tracking and open tracking **off** | Confirmed for staging, on the same domain; glance once |
 
-* [ ] Step 0: the state query.
-* [ ] Step 1: deploy.
-* [ ] Step 3: Auth sign-ups on.
-* [ ] Step 4: open for one registration.
+5. [ ] **Counsel:** set A answers received and changes made (M1). Then publish the final texts by reviewed PR, with `POLICIES_PUBLISHED = true` (M2).
+6. [ ] Record the written authorization, together with the M5 and O2 deferrals (M4; answers 1 and 2).
+7. [ ] Step 0: run the state query and record the newest backup time (M10).
+8. [ ] Step 1: merge and deploy, then check the build tag.
+9. [ ] Step 3: turn on Auth sign-ups.
+10. [ ] Step 4: open for the test accounts.
+11. [ ] Step 5: check the storage limits, open photos to all members, turn Progression on and Advertising off.
+12. [ ] Step 6: run the smoke test, then remove A and B.
+13. [ ] Step 7: set the limits to registrations + 25, 10 a day, 2 per member link.
+14. [ ] Step 8: run the `check` workflow.
+15. [ ] Step 9: send one single-use link per invited person.
 
-**Smoke test:**
+### 2. Mandatory before the formal pilot
 
-* [ ] Section (c), steps 1 to 8.
-* [ ] Remove the test account.
+- [ ] **Set the formal pilot baseline timestamp** at the start of the pilot. The founder sets it, and the mechanism is in the M9 PR (pending). Activity before it doesn't count in the pilot's success metrics.
+- [ ] The waitlist login rehearsal (M5; answer 1).
+- [ ] The staging recovery exercise (O2) and a hosted restore drill (answer 2).
+- [ ] Uptime checks (O1 B4).
+- [ ] The T7 tester session, check 8 unlock (R5), real-device speed (T5) and advertising acceptance (R10).
+- [ ] Any decision to raise the 25 cap, open BL-009 or the waitlist (with counsel on question 50), or release 23 to 27 (answer 5, option B).
+- [ ] A copy of members' photos and videos, before the wider commercial launch (`docs/RECOVERY.md`).
+- [ ] External advertisers: counsel set B (questions 20, 21).
 
-**Then:**
+### 3. Non-blocking improvements
 
-* [ ] Step 6: caps set to registrations + 25, 10 a day, 2 per member link.
-* [ ] Step 7: the `check` run.
-* [ ] Step 8: one single-use link per invited person.
-* [ ] Step 9 (optional): previews, after M7.
+- [ ] Public previews. Turn them on any time after counsel answers question 27 (M7, step 10). Registration doesn't depend on them.
+- [ ] Acceptance decisions 2, 3 and 5 (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8).
 
-**Wider pilot, not needed now:** see table (f), class 3.
+## Answers to the founder's questions
+
+**1. Why the waitlist login rehearsal (M5)?**
+
+`docs/MEMBER-PRODUCTION.md`, "Waitlist logins: CONNECTION LIMIT 0":
+* The shared migration chain creates the `waitlist_writer` and `waitlist_admin` logins in member Production too, though it never uses them (`20261110000000_waitlist.sql:454-457`).
+* `members-lock-waitlist-roles.sql` sets their connection limit to 0. NOLOGIN isn't possible because check 003 needs LOGIN.
+* CI proves the limit directly and through PgBouncer. The hosted pooler is Supavisor, so the doc asks for a rehearsal "before any member signs up". The risk it guards against: if those roles ever gained a password, the pooler might not apply the limit.
+
+**It is deferrable.**
+* The roles were created **without a password**: an independent first lock. The limit is still 0 on every check (run 46196192058, check 001).
+* Members never use database logins: they use Supabase Auth through the API.
+* The roles can run only their own waitlist functions (check 003), and waitlist submissions are off.
+
+Admitting 25 members changes none of this. The doc itself deferred the rehearsal "until external access is considered" (`docs/MEMBER-PRODUCTION.md:24`). Record the deferral with M4, and do it before the wider pilot (10 minutes).
+
+**2. The minimum recovery validation.**
+* Member Production is on Pro, with daily backups kept 7 days (`docs/RECOVERY.md:29-30`).
+* Backups were in use as restore points on Nov 27, at 10:00:34 UTC, for both PB-2 and the video apply (evidence log in `docs/MEMBER-PRODUCTION.md`).
+* The approved objectives are 24 hours of data loss and 4 hours to restore (`docs/RECOVERY.md:282`).
+* A restore drill with reconciliation runs in every CI run.
+* The deletion register works on Production (run 46196192058, check 032), so deleted accounts don't come back after a restore.
+* No point-in-time recovery is proposed for the pilot.
+
+**Minimum before admitting anyone:** M10. Confirm that Database, Backups lists a daily backup from the last 24 hours for `brfdqkondnnzsguailcc`, and record its time.
+
+The staging restore exercise (O2) and a hosted restore drill come before the wider pilot. Record their deferral with M4, because O7 in the checklist lists O2.
+
+**3. Cumulative or concurrent?**
+
+**It counts registrations that currently exist, not cumulative admissions.**
+* `ops.registration_check` (20261130000000:338; not redefined later) refuses with `full` when `count(*) from ops.registrations >= total_cap`, or when today's count reaches `daily_cap`. Today means the Toronto date of `claimed_at`.
+* `ops.registrations.user_id` cascades on account deletion (20261130000000, `references auth.users on delete cascade`). So **deleting an account frees its place**, in the total and in that day's count. The smoke test accounts therefore stop counting once they're deleted.
+* The count is taken when the account is created (the hook) and again when membership is claimed (under a lock). An account that never confirms takes no place.
+* The founder's own account isn't in `ops.registrations`: it was activated by the workflow.
+
+**To admit exactly 25 people:**
+* set `total_cap = registered_total + 25` after the test accounts are removed (step 7);
+* send single-use links;
+* to keep 25 cumulative, lower **Total limit** by 1 in Control Center whenever an early-access member deletes their account.
+
+**4. Verifying the per-member limit.**
+
+Use smoke test step c4. It needs only test addresses, and their places are freed when they're deleted.
+1. Set the per-member limit to `1`.
+2. B registers through A's referral link and succeeds.
+3. C is refused with "used a lot today", and no account is created.
+4. Optional, read only: `select status from ops.registration_check('<code>')`, run as the owner (the function is STABLE), returns `referrer_limit`.
+
+The cap allows for A, B and C (`+3` at step 4), so the total cap can't produce the refusal instead: the referrer check comes after the total. Setting the limit to `2` afterwards changes only the number; the CI journey covers the logic.
+
+To clean up, delete A and B (step c7). C was never created.
+
+**5. Can the official account (20261225000000, refined by 20261227000000) be released on its own?**
+
+Not under the current rules.
+* **25 doesn't depend on 23 or 24.** It never references the waitlist or `ops.invitations`. But `scripts/db/members-subset.sh:65` requires held migrations to be the newest ("nothing that would be pushed may be newer than a held migration"). Pushing 25 while 23 and 24 are held fails the workflow.
+* **27 depends on 26.** Its `app_ad_for` is "its 20261226000000 definition" (`20261227000000_official_refinements.sql:9`), and it writes `ads.impressions.matched_category`, a column 26 adds (`20261226000000_ads_multi_category.sql:115`).
+* **Releasing 23 is not dormant schema only.** It creates a new login role in this project, `waitlist_handoff`, with connection limit 3 (`20261223000000_waitlist_handoff.sql:366`). The member check doesn't cover that role, and the role lock runs only in `apply-foundation`. Releasing 23 would need those extended first.
+
+The options:
+
+| Option | What it takes | Assessment |
+|---|---|---|
+| A. Keep 23 to 27 held during early access | Nothing | **Recommended.** New members join without the welcome post, auto-follow and badge. The regression check found only those expected gaps (R3). Not a dependency for early access. |
+| B. Then release 23 to 27 together, in order | One held-list PR removing all five. First, a code PR that locks `waitlist_handoff` to connection limit 0 and checks it. Then plan and apply. 24 stays inert: it doesn't redefine the hook, `registration_check` or the claim, and sending needs `waitlist-bridge`, which isn't approved. 26 stays inert with no external campaigns. | The cleanest release path: no out-of-order history. |
+| C. Release 25 now, and 26 and 27 later | A code PR relaxing the newest-held rule in `members-subset.sh`. 23 and 24 would later be older than applied migrations, so their release would need an out-of-order push (`db push --include-all`). | Not recommended: it permanently splits the migration order to bring forward a feature early access doesn't need. |
 
 ## (f) Everything else
 
-Classes: **2** can stay disabled during early access; **3** mandatory before the wider pilot; **4** after the pilot.
+**Classes:**
+* **2:** can stay disabled during early access.
+* **3:** mandatory before the wider pilot.
+* **4:** after the pilot.
 
 | Item | Class | Why, and what stays in place |
 |---|---|---|
-| Public previews (project switch) | 2 | Off until counsel answers question 27 (M7). Registration doesn't depend on it.<br>While previews are off, a shared `/p/<post>?r=<code>` link shows "This post isn't available". It still offers "Join with this invitation" through the sharer's referral code once `POLICIES_PUBLISHED` is true.<br>When previews are on, the eligibility rules are in `20261222000000`. A post is eligible if it is live (not deleted or hidden), has text and has no open report, and its creator is a visible active member who hasn't switched previews off. There is no per-post private audience.<br>A visitor sees the text, time, topic and creator name. For photo or video posts with a caption, the page says "This post includes a photo or video. Members can see it on Splitpost". Media is never shown. Photo or video posts without a caption aren't previewed.<br>Rate limits: 600 a minute overall, 60 a minute per post. Tested in `e2e/preview-journey.e2e.cjs`. |
-| BL-009 waitlist invitations (20261223000000, 20261224000000; `waitlist-bridge` not approved) | 2 | Stays held. The public waitlist stays closed. Counsel question 50 belongs here. |
-| Official account and multi-category ads (20261225000000 to 20261227000000) | 2 | Stays held. The only gaps are the expected ones (R3). |
-| Photo posting by members (`photos_audience` founder) | 2 | Members can view photos and post text and video (`ops.videos_open` has no audience). Widening needs `ops.set_photo_audience` with its phrase: a founder decision, not a safety blocker. |
-| Advertising with external advertisers | 2 | Counsel set B (questions 20 and 21) gates external campaigns. Advertising acceptance (R10) is pending. Create no campaign, or turn **Advertising** off in **Operational switches**. |
-| Real payments and withdrawals | 2 | Nothing in the product moves money (checklist L3). |
-| Staging recovery exercise and a hosted restore drill (O2; `docs/RECOVERY.md`) | 3 | These are a dependency of O7 in the checklist. Deferring them for 25 invited members is a founder decision to record with M4.<br>What is in place meanwhile: daily Pro backups, approved recovery objectives (24 h data loss, 4 h restore), and a restore drill in every CI run. |
-| Uptime checks (O1 item B4) | 3 | Deferred to external pilot readiness by the founder. The health workflows and the member `check` stay available. |
-| Staging tester session (T7), check 8 qualification unlock (R5), advertising acceptance (R10), real-device speed (T5) | 3 | The smoke test covers a second account on Production. No member's locked amount unlocks without the founder's per-member approval. |
-| Raising the 25 cap, the waitlist, BL-009 | 3 | Separate approvals (`docs/WAITLIST-PRODUCTION-READINESS.md`). |
-| Profile filters, the "Published content" count, campaign category limits (acceptance decisions 2, 3 and 5) | 4 | Improvements (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8). |
+| Public previews | 2 | Stay off until counsel answers question 27 (M7). While off, a shared `/p/<post>?r=<code>` link shows "This post isn't available" and still offers "Join with this invitation" once `POLICIES_PUBLISHED` is true. When on (eligibility in 20261222000000):<br>* Eligible: a live post with text, no open report and no switch-off by its creator, from a visible, active creator. There is no per-post private audience.<br>* Shown: the text, time, topic and creator's name. A photo or video post with a caption says "This post includes a photo or video. Members can see it on Splitpost". Posts without text aren't previewed.<br>* Rate limited: 600 a minute overall, 60 per post.<br>Tested in `e2e/preview-journey.e2e.cjs`. |
+| BL-009 and the public waitlist (23, 24; `waitlist-bridge` not approved) | 2 | Held; the waitlist stays closed. Counsel question 50 applies. |
+| Official account and multi-category ads (25 to 27) | 2 | Answer 5, option A. |
+| External advertising | 2 | Advertising is off at step 5d. Counsel set B (questions 20, 21) and advertising acceptance (R10) come first. |
+| Real payments and withdrawals | 2 | None exist (L3). |
+| Waitlist login rehearsal (M5) | 3 | Answer 1. |
+| Staging recovery exercise (O2) and a hosted restore drill | 3 | Answer 2. |
+| Uptime checks (O1 B4) | 3 | Deferred by the founder to external pilot readiness. The health workflows and `check` stay available. |
+| T7 tester session, check 8 unlock (R5), real-device speed (T5), advertising acceptance (R10) | 3 | The smoke test covers two non-founder accounts. Nothing locked unlocks without the founder's approval for each member. |
+| Raising the 25 cap; BL-009 | 3 | Separate approvals. |
+| Formal pilot baseline timestamp | 3 | The founder sets it at the start of the pilot (mechanism in the M9 PR, pending). Activity before it isn't counted in the pilot's success metrics. Early-access members carry into the pilot with nothing reset. |
+| A copy of members' photos and videos | 3 | `docs/RECOVERY.md`: accepted for the controlled pilot, with the composer's disclosure. Required before the wider commercial launch. |
+| Acceptance decisions 2, 3 and 5 | 4 | Improvements (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md`, section 8). |
 
-**Already in place, not an issue:**
-* the deletion and privacy request flows (Control Center **Privacy requests**, the deletion register, check 032 passing);
-* 18+ self-attestation, recorded (`ops.age_attestations`, required by `social.current_access`);
+**Already in place:**
+* privacy requests and deletion (the deletion register, check 032);
+* 18+ recorded (`ops.age_attestations`, wording `adult-v1`);
 * blocked disposable email domains;
-* the claim lock, so caps hold under simultaneous claims;
-* moderation (moderator granted, O5).
+* the claim lock, so the caps hold under simultaneous claims;
+* moderation (moderator granted, O5);
+* per-member storage and upload limits on photo and video (checks 012 and 029).
