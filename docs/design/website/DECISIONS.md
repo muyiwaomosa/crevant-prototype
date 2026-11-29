@@ -7,8 +7,9 @@ redesigned hero. No member app (`src/app/**`), database, migration, Edge
 Function, waitlist architecture, form field, consent, age check,
 verification mechanism, auth, economic rule or workflow change.
 
-**Merging publishes the public site.** PR #162 stays a draft until the founder
-has reviewed the whole website and explicitly authorizes the release.
+**Merging to `main` publishes the public site.** PR #162 was merged by the
+founder on Nov 29 (`085bab3`); the release preparation that follows it is on
+`claude/website-release-prep`, and merging that also updates the live site.
 Website publication, waitlist activation and external member access are
 separate release decisions. The claims register is
 `docs/design/website/CLAIMS-REGISTER.md`.
@@ -162,7 +163,7 @@ kept word for word, listed in `FOUNDER_LOCKED_EXCEPTIONS` (exact match only,
 | 5 | Keep the current-build app screenshots if they show the latest accepted member experience and no private data | Checked; section 9 |
 | 6 | Keep the status-aware waitlist button | Kept: "Waitlist Opens Soon" while the form is off, "Join the Waitlist" once it is on |
 | 7 | Defer a separate already-verified state | Deferred; BL-009 unchanged (section 4) |
-| 8 | Remove the preview images from the release changes, keep them for review | Removed from PR #162's commits (the branch's own commits rewritten, so the PR carries no preview image); kept on the records branch `claude/website-design-records` (not to be merged) under `docs/design/website/previews/` |
+| 8 | Remove the preview images from the release changes, keep them for review | Removed from `main` by a normal commit on `claude/website-release-prep` (PR #162 had merged them); kept on the records branch `claude/website-design-records` (not to be merged) under `docs/design/website/previews/` |
 
 Earlier decisions still open: final visual acceptance of the whole site and
 the release authorization; approval of the three use-case photos. The

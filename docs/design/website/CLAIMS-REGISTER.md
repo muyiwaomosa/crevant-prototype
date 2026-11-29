@@ -1,7 +1,7 @@
 # Website claims register (L1 to L7)
 
 Founder request of Nov 29 (website release preparation). One row per
-flagged claim on the PR #162 website. The wording is the founder-approved
+flagged claim on the website (PR #162, merged Nov 29). The wording is the founder-approved
 copy from `src/public/landing/copy.ts`, quoted exactly. **No copy was
 changed.** Kinds: **Existing** (the pilot app does this today), **Future**
 (designed, not live: real money is never paid during the pilot) and
