@@ -2,7 +2,7 @@
 
 # Splitpost Rewards Rules (Connection Points, simulated rewards and qualification)
 
-Version: 1.1-interim | Effective date: December 1, 2026 | Operator: 1000859123 ONTARIO INC.
+Version: 1.1-interim | Effective date: November 29, 2026 | Operator: 1000859123 ONTARIO INC.
 
 ## Read this first
 
