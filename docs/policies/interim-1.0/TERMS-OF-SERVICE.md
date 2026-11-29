@@ -23,7 +23,7 @@ If they conflict, these terms apply first, then the Rewards Rules, then the Comm
 Splitpost is an **experimental platform**. Controlled early access is a small, limited test, separate from any later pilot, to learn whether the product works.
 
 * **Small:** at most 25 member registrations exist at any time. A place is freed when an account is deleted.
-* **Adults only:** you must be 18 or older.
+* **Adults only:** you must be at least 18 years old and have reached the legal age of majority where you live.
 * **By invitation only:** you can join only through a personal invitation link from Splitpost or a member's personal referral link, within daily limits. A link can stop working at any time. It doesn't guarantee a place.
 * **Closed to the public:** there is no public sign-up and the public waitlist is closed.
 * We can pause registration, change these limits or end early access at any time.
@@ -43,7 +43,7 @@ The Rewards Rules explain this in full.
 
 ## 5. Who can join
 
-* You are 18 or older, and you confirm it when you register. We don't ask for your date of birth or ID, so we rely on your confirmation.
+* You are at least 18 years old and have reached the legal age of majority where you live, and you confirm it when you register. We don't ask for your date of birth or ID, so we rely on your confirmation.
 * You verify your email address.
 * You have one account only. It is personal: don't share, sell or transfer it.
 * If we learn that someone under 18 has registered, we close the account and delete its information, as the Member Privacy Notice describes.

@@ -70,7 +70,7 @@ function fill(accept: boolean | null) {
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
   fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'a-long-password-1' } })
-  fireEvent.click(screen.getByLabelText('I confirm that I am 18 or older.'))
+  fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
   if (accept) fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 }

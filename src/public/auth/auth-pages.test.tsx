@@ -257,7 +257,7 @@ describe('signed-in pages', () => {
     expect(await screen.findByRole('heading', { name: "Your pilot access isn't active" })).toBeTruthy()
     expect(client.rpc).toHaveBeenCalledWith('app_access_state')
     // Foundation v2: an account with no membership tries to claim it through its registration link.
-    expect(client.rpc).toHaveBeenCalledWith('app_claim_access', { p_code: null, p_adult_attested: false, p_wording_version: 'adult-v1' })
+    expect(client.rpc).toHaveBeenCalledWith('app_claim_access', { p_code: null, p_adult_attested: false, p_wording_version: 'adult-v2' })
     expect(client.from).not.toHaveBeenCalled()
   })
 
@@ -326,7 +326,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: email } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: password } })
-    if (adult) fireEvent.click(screen.getByLabelText('I confirm that I am 18 or older.'))
+    if (adult) fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
     fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
   }
@@ -359,7 +359,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     renderAt(`/register/${CODE}`, client)
     await screen.findByTestId('register-form')
     fill('new@example.test', 'a-long-password-1', false)
-    expect(await screen.findByText('The Splitpost pilot is for people aged 18 or older.')).toBeTruthy()
+    expect(await screen.findByText('Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.')).toBeTruthy()
     expect(client.auth.signUp).not.toHaveBeenCalled()
   })
 

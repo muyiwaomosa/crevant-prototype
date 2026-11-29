@@ -72,7 +72,7 @@ export function registrationProblem(message: string | undefined): string | null 
   if (m.includes('used a lot today')) return 'This link has been used a lot today. Please try again tomorrow.'
   if (m.includes('not valid')) return "This invitation or referral link isn't valid. Ask the person who shared it for a new one."
   if (m.includes('permanent email')) return 'Please use a permanent email address.'
-  if (m.includes('18 or older')) return 'The Splitpost pilot is for people aged 18 or older.'
+  if (m.includes('18 or older')) return 'Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.'
   if (m.includes('terms and policies')) return 'Please accept the current Splitpost terms and policies. Reload this page to see the latest versions.'
   return null
 }
@@ -165,7 +165,7 @@ export function RegisterPage({
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError('Enter your email address.')
     const problem = passwordProblem(password, confirm)
     if (problem) return setError(problem)
-    if (!adult) return setError('The Splitpost pilot is for people aged 18 or older.')
+    if (!adult) return setError('Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.')
     if (policies && !accepted) return setError('Please read and accept the Splitpost terms and policies to continue.')
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
     setBusy(true)
@@ -222,7 +222,7 @@ export function RegisterPage({
         <Field id="confirm" label="Confirm password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         <label className="flex items-start gap-3 text-sm text-ink-800">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
-          <span>I confirm that I am 18 or older.</span>
+          <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>
         </label>
         {policies ? (
           <div className="space-y-2 text-sm text-ink-800" data-testid="policies">

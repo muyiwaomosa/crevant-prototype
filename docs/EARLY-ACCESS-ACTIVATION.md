@@ -1,6 +1,6 @@
 # Controlled early access on member Production: activation
 
-Status: **preparation complete; nothing activated.** The code and migrations this path needs are on main and applied to member Production (Nov 29: 20261228000000 and 20261229000000, apply run 46222249115, check run 46223588554). External access is still closed. Every remaining step is the founder's, at the time. Legal governance follows the founder's proportionate approach for early access (`docs/LEGAL-GOVERNANCE.md`). Nothing unapproved is published, and nothing is activated.
+Status: **activation authorized by the founder (Nov 29, 2026); runbook in section e.** The code and migrations this path needs are on main and applied to member Production (Nov 29: 20261228000000 and 20261229000000, apply run 46222249115, check run 46223588554). External access is still closed. Every remaining step is the founder's, at the time. Legal governance follows the founder's proportionate approach for early access (`docs/LEGAL-GOVERNANCE.md`). Nothing unapproved is published, and nothing is activated.
 
 **Target:** member Production only, Supabase project `brfdqkondnnzsguailcc`, app `https://app.splitpost.ca`.
 
@@ -261,7 +261,7 @@ select ops.set_public_previews('founder', true, 'Controlled early access: counse
    * post a text post, and a photo post with a caption;
    * open Discover, follow yourself (the founder), and like and comment;
    * open **My Split**. Expect Connection Points, simulated amounts marked simulated, the goals, and a personal referral link (copy it).
-4. **Per-referrer limit (answer 4).** As yourself, in **Registration**, set **Per member's link per day** to `1` and save. Then:
+4. **Per-referrer limit (answer 4).** The activation block already set **Per member's link per day** to `1`. Then:
    * In a second private window, register **B** through A's referral link. It succeeds. Confirm B.
    * In a third private window, try **C** through the same link. Expect "This link has been used a lot today. Please try again tomorrow." No account is created.
    * Optional, read only: `select status from ops.registration_check('<A''s code>');` returns `referrer_limit`.
@@ -326,27 +326,56 @@ One list, in three categories, in the order to do them. [x] is done (don't repea
   * F10: Supabase CAPTCHA disabled and `VITE_AUTH_TURNSTILE_SITE_KEY` absent; kept so for early access. The Turnstile disclosure is removed.
   * Production Auth (M6): new sign-ups **off**, Confirm email on, anonymous sign-ins off, manual linking off, 30 emails an hour, 60 seconds between emails. Password settings reported done by the founder, not independently verified; the registration form also requires at least 10 characters (`src/public/auth/SetPasswordPage.tsx`).
 
-### 1. Mandatory before early-access activation
+### 1. Activation: the shortest safe sequence
 
-1. [ ] **Approve the four interim policies and the acceptance wording (M1).** Read the final texts (`docs/policies/interim-1.0/`, published by #173 and corrected by the final preparation PR: "Reward-eligible", and no claim of founder approval), then reply "I approve", and approve or decline the residual risks U1 to U8 one by one. I record the three dated rows in `docs/LEGAL-GOVERNANCE.md`, section 7 (approval; class (a) confirmation; U1 to U8, with the jurisdiction points, accepted as residual risk for early access only) in the same PR. The registration tick reads: "I have read and agree to the Terms of Service, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." (wording version `policies-v1`).
-2. [ ] **Name the cohort and approve the invitation text (M8).** Up to 25 adults you know; check each against the jurisdiction points (`docs/LEGAL-GOVERNANCE.md`, section 7). Proposed text, one to one, from your own email:
+Authorized by the founder on November 29, 2026 (`docs/LEGAL-GOVERNANCE.md`, section 7). Approvals recorded: the four policies and the acceptance wording (M1), the risk treatments, and the written authorization (M4). Invitations go out progressively and privately; the cohort isn't named in advance. **Don't run `ops.set_pilot_start`:** the pilot baseline stays unset.
+
+1. [ ] **Backup and state** (read only, M10). Open https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/database/backups/scheduled and note the newest backup's time; it must be within the last 24 hours. Then run the step 0 state query (section b) in https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new. Expected: `paused` true, `external_access` false, `launch_founder_set` true, `previews_on` false, `bl009_invitations` 0, `open_invitation_links` 0, `active_members` 1, `database` `splitpost-members-production`. Also run `select count(*) from ops.policy_acceptances;` and expect `0`: nobody has accepted the earlier wording, so the amended texts keep version 1.0-interim (founder condition, Nov 29). If it isn't 0, stop and tell engineering.
+2. [ ] **Activation block** (one paste, in https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new). It requires the policy versions, opens registration for the three smoke test accounts only (per member link 1, so step c4 needs no extra change), approves external access and opens photo posting to all members. It stops, changing nothing, unless this is member Production, the launch founder is set and the pilot baseline is unset.
+
+   ```sql
+   begin;
+   do $$
+   declare
+     s ops.registration_settings;
+     v_today date := (now() at time zone 'America/Toronto')::date;
+     v_total bigint; v_day bigint;
+   begin
+     if to_regclass('env_identity.marker') is null
+        or not exists (select 1 from env_identity.marker where label = 'splitpost-members-production') then
+       raise exception 'STOP: this is not member Production. Nothing was changed.';
+     end if;
+     if (select founder_user_id from ops.member_launch_settings where id) is null then
+       raise exception 'STOP: no launch founder is set. Nothing was changed.';
+     end if;
+     if (select starts_at from ops.pilot_baseline where id) is not null then
+       raise exception 'STOP: a pilot baseline is set; it must stay unset for early access. Nothing was changed.';
+     end if;
+     perform ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.0-interim',
+       'Interim Early Access Policies v1.0, approved by the founder on 2026-11-29');
+     select count(*) into v_total from ops.registrations;
+     select count(*) into v_day from ops.registrations r where (r.claimed_at at time zone 'America/Toronto')::date = v_today;
+     s := ops.set_registration_settings('founder', 'Early access smoke test: three test addresses only',
+            false, (v_total + 3)::int, (v_day + 3)::int, 1);
+     perform ops.set_external_access('founder', true, 'APPROVE EXTERNAL MEMBER ACCESS');
+     perform ops.set_photo_audience('founder', 'members', 'OPEN PHOTO POSTING TO ALL MEMBERS');
+     raise notice 'ACTIVATED for the smoke test: policies 1.0-interim required; total cap %, daily cap %, per member link %; external access approved; photos for all members.',
+       s.total_cap, s.daily_cap, s.per_referrer_daily_cap;
+   end $$;
+   commit;
+   ```
+
+   Expected: the ACTIVATED notice. If anything fails, nothing is changed.
+3. [ ] **Auth sign-ups on.** https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/providers, **Allow new users to sign up** on. Expected: `/register/0000000000000000` in a private window shows the form; submitting says the link isn't valid, and no account is created.
+4. [ ] **Switches** in Control Center, **Operations**, **Operational switches**, each with a reason: **Turn progression on** (expected "Progression: On") and **Turn advertising off** (expected "Advertising: Off"). Storage limits (step 5a) stay as they are unless the state query shows usage near them.
+5. [ ] **Production smoke test** (section c, steps 1 to 7; step 4's limit is already 1). This is the only new test: the Production sign-up, hook, confirmation email, claim, a non-founder photo, the per-link limit and policy acceptance. Everything else reuses existing evidence (section c, "Not repeated"). Expected: every check passes; two `ops.policy_acceptances` rows before deletion; counts back to their earlier values after deleting A and B.
+6. [ ] **Open for real members.** Control Center, **Operations**, **Registration**: tick **Accept new registrations**, **Total limit** = `registered_total` (from the state query, after the smoke test) **+ 25**, **Per day** `10`, **Per member's link per day** `2`, a reason, **Save**. Expected: "Registration is **open**; external access is **approved**".
+7. [ ] **Check workflow.** https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml, mode `check`, at the current `main` commit. Expected: invitations approved; external member access APPROVED; 033 switch ON; 044 pilot start not set; 045 versions required; "0 skipped, 5 held".
+8. [ ] **Invite, progressively.** For each person: check the jurisdiction points (`docs/LEGAL-GOVERNANCE.md`, section 7: Quebec, age of majority, outside Canada) before inviting; then Control Center, **Invitation links**, People who can join `1`, Days it lasts `14`, **Copy link**, and send it yourself with the approved text (below).
 
    > Hi [name], I'd like to invite you to Splitpost's early access. It's a small, free, experimental group of up to 25 people. Earnings and points in it are simulated: no real money is paid or charged. Here is your personal link, which works once and lasts 14 days: [link]. The terms and privacy notice are shown before you register. Questions: support@splitpost.ca. If you'd rather I didn't contact you about Splitpost again, just say so. [Your name], Splitpost (1000859123 ONTARIO INC.)
 
-3. [ ] **Merge the publication PR (M2)** after item 1. If you merge on a later day than November 29, 2026, tell me first and I change the effective date. Merging deploys `main` to app.splitpost.ca. Expected, in a private window:
-   * View Source shows the merged commit as `splitpost-commit`;
-   * `/terms`, `/member-privacy`, `/community-standards` and `/rewards-rules` show each document, version `1.0-interim`, effective November 29, 2026, with the "Not reviewed by legal counsel" label;
-   * `/register/0000000000000000` shows the form with the four documents and the acceptance tick. Creating an account is still refused, because Auth sign-ups are off.
-4. [ ] **Authorize external access in writing (M4).** Your message is the authorization; I record it in `docs/MEMBER-PRODUCTION.md` with the M5 and O2 deferrals. Nothing below runs until then.
-5. [ ] **Step 0** (section b): the state query in https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new, and https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/database/backups/scheduled. Expected: the values under step 0, and a backup from the last 24 hours (write down its time).
-6. [ ] **Step 1b:** require the policy versions (SQL in section b). Expected: the notice from `ops.set_policy_requirements`; from then on a sign-up without acceptance of all four is refused.
-7. [ ] **Step 3:** turn on **Allow new users to sign up** (https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/providers). Expected: `/register/0000000000000000` says the link isn't valid, and no account is created.
-8. [ ] **Step 4:** open for the three test accounts (SQL in section b). Expected: the "OPEN for the smoke test" notice.
-9. [ ] **Step 5:** storage limits (5a), photos for all members (5b), **Progression on** (5c), **Advertising off** (5d). Expected: as listed for each in section b.
-10. [ ] **Step 6:** smoke test (section c), then delete A and B. Expected: every check in section c passes, two `ops.policy_acceptances` rows before deletion, counts back to their earlier values after.
-11. [ ] **Step 7:** limits: current registrations + 25, 10 a day, 2 per member link. Expected: "Registration is open; external access is approved".
-12. [ ] **Step 8:** https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml, mode `check`, at the current `main` commit. Expected: invitations approved; external member access APPROVED; 033 switch ON; 045 versions required; "0 skipped, 5 held".
-13. [ ] **Step 9:** one link per person in Control Center, **Invitation links** (People who can join `1`, Days it lasts `14`), sent with the approved text.
+**If anything goes wrong:** section d (pause: untick Registration; hard stop: `select ops.set_external_access('founder', false);`).
 
 ### 2. Mandatory before the formal 60-day pilot
 
