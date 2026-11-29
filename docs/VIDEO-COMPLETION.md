@@ -85,14 +85,18 @@ player's time updates with `playing`, `visible` (`document.visibilityState`)
 and `seeking`. It records only small forward steps (at most 1.5 seconds)
 while the video plays visibly, and `take()` returns the intervals to report.
 
-Remaining UI work:
+The player wiring is in `src/app/videoSession.ts` (`useVideoCompletion`,
+used by `src/app/video.tsx`):
 
-* call `app_video_session_start` on the first play;
-* call `tracker.onTime` from `timeupdate`, and `take()` with
-  `app_video_session_report` every 5 to 10 seconds and on `ended`, `pause`
-  or `visibilitychange` (with `p_final` on `ended` or when leaving);
-* show the server's `status` (via `app_latest_award(post, 'video_completion')`)
-  and never a client-side guess.
+* `app_video_session_start` is called on the first play of someone else's
+  video;
+* the tracker's intervals go to `app_video_session_report` every 8 seconds
+  and on pause, when the page is hidden, and finally (`p_final`) when the
+  video ends or leaves the screen;
+* the member sees only the server's result (recognized, waiting for review
+  or limit reached), never a client-side guess;
+* before the functions exist (member Production while the migration is
+  held), nothing is tracked or sent.
 
 ## Parameters (`sim.connection_rules`, versioned)
 
