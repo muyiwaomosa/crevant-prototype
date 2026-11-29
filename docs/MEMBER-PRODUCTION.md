@@ -38,7 +38,7 @@ recorded, and invitations stay blocked until the privacy notice is published.
 | Shared, staging-safe gate check | `supabase/tests/014_member_launch_gate.sql` |
 | Member Production check | `supabase/tests-members/001_member_production.sql` |
 | Which shared check runs after which migration | `supabase/members-checks.txt` |
-| Approvals (both false) | `config/member-production.json` |
+| Approvals (all false when this was added) | `config/member-production.json` |
 | Database workflow (check, plan, apply-foundation, apply) | `.github/workflows/deploy-db-members-production.yml` |
 | Activation workflow (rehearse, activate, verify) | `.github/workflows/members-activate-member-access.yml` |
 | Target check (connects to nothing) | `scripts/db/verify-members-target.sh` |
@@ -105,6 +105,8 @@ fails if one does). On member Production, opening it needs, in order:
    evidence log below (date, reason, who approved);
 4. then, as the database owner, `select ops.set_external_access('<label>', true, 'APPROVE EXTERNAL MEMBER ACCESS')`
    (recorded in `ops.member_launch_events`), followed by the `check` workflow.
+
+The exact steps for controlled early access (the Production settings, the order, a smoke test and the emergency pause) are in `docs/EARLY-ACCESS-ACTIVATION.md`.
 
 On staging the same applies except step 2: opening it there is still a
 separately approved, recorded operation, never part of a migration or deploy.
@@ -203,7 +205,7 @@ PgBouncer, which is why this rehearsal is required as well as the CI test.
 ## Approvals: `config/member-production.json`
 
 ```json
-{ "photosApproved": false, "invitationsApproved": false }
+{ "photosApproved": true, "invitationsApproved": false, "postMediaFunctionApproved": true, "waitlistBridgeFunctionApproved": false }
 ```
 
 Changing either needs a reviewed PR, and only **allows** a separate, recorded
@@ -258,7 +260,7 @@ reviewer.
 | `check` (default) | Read only: identity, member check, shared checks for what is applied. |
 | `plan` | The same, then a dry run of what the next apply would push. |
 | `apply-foundation` | New, empty project only: pushes 20261106000000 to 20261121000000, locks the waitlist logins, runs the checks. Phrase `APPLY MEMBER PRODUCTION FOUNDATION`, backup confirmed. |
-| `apply` | Only after activation: pushes migrations after 20261129000000 (none yet); every migration must then be recorded and every check must run. Refuses membership recorded without the gate. Phrase `APPLY TO MEMBER PRODUCTION`, backup confirmed. |
+| `apply` | Only after activation: pushes migrations after 20261129000000, except the held ones; every migration must then be recorded and every check must run. Refuses membership recorded without the gate. Phrase `APPLY TO MEMBER PRODUCTION`, backup confirmed. |
 
 `members-activate-member-access.yml` applies 20261122000000, the founder's
 grant, then 20261123000000 to 20261129000000 with **the launch gate last, in
