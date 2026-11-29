@@ -4711,7 +4711,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(earn.getByTestId('entitlement-creator-count').textContent).toBe('0 of 2 of its goals met')
     expect(earn.getByTestId('entitlement-creator-needs').textContent).toMatch(/^Needs only its own goals, in Create and Connect: publish eligible original posts; build genuine followers\.$/)
     expect(earn.getByTestId('review-rule').textContent).toBe(
-      'Goals can be met in any order. Meeting all 5 goals starts an eligibility review. Nothing unlocks automatically: locked amounts unlock only if the review is approved.',
+      'Goals can be met in any order. Meeting all the required goals starts an eligibility review. Nothing unlocks automatically: locked amounts unlock only if the review is approved.',
     )
     expect(earn.getByTestId('earn-allocation').textContent).toMatch(/Creator earnings are your simulated share of the advertising shown with your own posts/)
     expect(earn.getByTestId('earn-allocation').textContent).toMatch(/in the pilot, only qualified referrals are reward eligible/)
@@ -4905,7 +4905,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Locked\$0\.00Unlocked\$5\.00/)
     expect(screen.getByTestId('entitlement-creator-status').textContent).toBe('Under review')
     expect(screen.getByTestId('entitlement-creator-line').textContent).toBe(
-      'You have met all 5 goals, so your eligibility is under review. Locked amounts unlock only if the review is approved.',
+      'You have met all the required goals, so your eligibility is under review. Locked earnings unlock only after your review is approved.',
     )
     const creator = within(screen.getByTestId('entitlement-creator'))
     expect(creator.getByTestId('progress-notice').textContent).toMatch(/One advertising entry is being checked\. Nothing is taken/)

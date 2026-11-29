@@ -32,7 +32,7 @@ export const WELCOME_FACES: Array<Omit<Face, 'art' | 'tint'>> = [
   },
   {
     title: 'Grow. Qualify. Earn.',
-    body: 'Simple goals show what to do next. Meet all five and we review your eligibility; once it’s approved, the split you have built unlocks, as a creator, a supporter, or both.',
+    body: 'Simple goals show what to do next. Meet all the required goals and we review your eligibility; once it’s approved, the split you have built unlocks, as a creator, a supporter, or both.',
     note: 'Pilot earnings are simulated. Points are not money.',
   },
   {
