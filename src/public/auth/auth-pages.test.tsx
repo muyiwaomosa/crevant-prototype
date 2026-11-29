@@ -327,6 +327,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: password } })
     if (adult) fireEvent.click(screen.getByLabelText('I confirm that I am 18 or older.'))
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
   }
 
@@ -342,13 +343,14 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
     renderAt(`/register/${CODE}`, client)
     await screen.findByTestId('register-form')
-    expect(screen.getByTestId('policies-pending')).toBeTruthy()
+    expect(screen.getByTestId('policies')).toBeTruthy()
     fill()
     await screen.findByTestId('register-sent')
+    const accepted = { wording: 'policies-v1', terms: '1.0-interim', privacy: '1.0-interim', standards: '1.0-interim', rewards: '1.0-interim' }
     expect(client.auth.signUp).toHaveBeenCalledWith({
       email: 'new@example.test',
       password: 'a-long-password-1',
-      options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, data: { registration_code: CODE, adult_attested: true } },
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, data: { registration_code: CODE, adult_attested: true, policies_accepted: accepted } },
     })
   })
 
