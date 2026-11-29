@@ -1,0 +1,76 @@
+> **Interim Early Access Policies v1.0. Not reviewed by legal counsel.** Prepared for founder review and approval. Not legal advice.
+
+# Interim Early Access Policies v1.0
+
+The member documents for **controlled early access** on member Production (`app.splitpost.ca`), under the founder's proportionate approach (`docs/LEGAL-GOVERNANCE.md`). They reuse the v0.1 drafts in `docs/policies/`, corrected to match what Production actually does. The v0.1 drafts and the counsel package stay unchanged for future professional review.
+
+**Founder approval doesn't make these documents legally compliant, and nobody has reviewed them as legal advice.** They must never be described as legally reviewed or professionally approved.
+
+## 1. Documents and version
+
+Version string for all four: **`1.0-interim`**.
+
+| Document | File | From draft |
+|---|---|---|
+| Terms of Service | `docs/policies/interim-1.0/TERMS-OF-SERVICE.md` | `TERMS-OF-USE-DRAFT.md` |
+| Member Privacy Notice | `docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md` | `PRIVACY-NOTICE-MEMBER-DRAFT.md` |
+| Community Standards | `docs/policies/interim-1.0/COMMUNITY-STANDARDS.md` | `COMMUNITY-STANDARDS-DRAFT.md` |
+| Rewards Rules | `docs/policies/interim-1.0/REWARDS-RULES.md` | `REWARDS-RULES-DRAFT.md` |
+
+Each file starts with the label line `> **Interim Early Access Policy v1.0. Not reviewed by legal counsel.**` and a `Version: 1.0-interim` line. The Constitution and the Advertising Policy aren't part of early access (advertising is off).
+
+Supporting records: `QUESTION-CLASSIFICATION.md` (the 50 counsel questions in three classes, and the residual uncertainties).
+
+## 2. Status
+
+| Step | State |
+|---|---|
+| Prepared | Yes, 1.0-interim |
+| FOUNDER TO CONFIRM fields filled | No |
+| Founder approved | No |
+| Legally reviewed | **No, and not claimed** |
+| Published at registration | No (publication code pending on branch `claude/policy-publication`) |
+
+## 3. Acceptance at registration (requirement)
+
+Registration must show all four documents and require an explicit tick to accept them. The server records the member, each document's version (`1.0-interim`) and the time, and registration can't be completed without that record. This is being built in the policy publication change; this folder only supplies the text. `POLICIES_PUBLISHED` (`src/public/auth/RegisterPage.tsx`) stays `false` until the founder has approved these texts and no `FOUNDER TO CONFIRM` field remains. A simple check before publishing: `grep -l "FOUNDER TO CONFIRM"` over the four policy files must find nothing.
+
+## 4. FOUNDER TO CONFIRM fields
+
+Only the founder knows these. Nothing was invented.
+
+| # | Field | Where | Note |
+|---|---|---|---|
+| F1 | Legal entity name | All four | The published waitlist notice (`src/public/privacy/NoticeBody.tsx`) already names an operator. Confirm the same entity operates the member app |
+| F2 | Address | Terms, Privacy Notice | The waitlist notice shows one. Confirm it for the member documents |
+| F3 | Governing law and courts | Terms 15 | The v0.1 draft proposed Ontario and the federal laws of Canada |
+| F4 | Support email (support, appeals, IP complaints) | Terms, Community Standards | |
+| F5 | Privacy email | Terms, Privacy Notice | `src/public/privacy/contact.ts` already publishes one for the waitlist |
+| F6 | Effective date | All four | |
+| F7 | Supabase Edge Functions region (photo, video and avatar processing) | Privacy Notice 6 | Database and files are `ca-central-1` (`docs/MEMBER-PRODUCTION.md`); functions may run elsewhere unless pinned |
+| F8 | Vercel processing locations | Privacy Notice 6 | Not recorded in the repository |
+| F9 | Resend processing location | Privacy Notice 6 | Not recorded in the repository |
+| F10 | Whether registration uses Cloudflare Turnstile | Privacy Notice 6 | Auth readiness checklist, CAPTCHA row, is unconfirmed. Remove the row if off |
+| F11 | Retention limit for accountability records (moderation outcomes, enforcement, appeals, audit) | Privacy Notice 10 | No limit exists in code today |
+
+## 5. Safeguards, stated the same way everywhere
+
+| Safeguard | Terms | Privacy | Standards | Rewards | How Production enforces it |
+|---|---|---|---|---|---|
+| At most 25 registrations at a time | 2 | | | 3 | `ops.registration_settings.total_cap` = registrations + 25; deletion frees a place |
+| Adults only (18+) | 2, 5 | 2, 9 | 1.6 | 3 | Attestation required at registration (`ops.age_attestations`, wording `adult-v1`); self-declared, no ID check |
+| Invitations and controlled referrals only | 2 | 2 | | 3 | Valid link required; 10 a day, 2 a day per member's link |
+| Free; no real payments, deposits, withdrawals or redemption | 3, 4 | 2 | 1.11 | Read first | No payment system exists; no payment details collected |
+| Simulated earnings; points have no monetary value; no entitlement | 4 | | 1.11 | Read first, 4, 6, 9 | Ledger in the `sim` schema; amounts labelled Simulated |
+| No external advertising campaigns | 6 | 4 | | Read first | Advertising switch off (activation step 5d); no advertiser approved |
+| No downstream referral commissions | | | | 3 | Only the direct referrer is credited, once per person |
+| Public waitlist closed | 2, 6 | | | | Waitlist closed; BL-009 migrations held |
+| Public previews off | 6, 9 | 5 | | | `ops.public_preview_settings.enabled` false |
+| Privacy, security, moderation, deletion controls | 11, 12 | 7, 8, 10 | 2 to 8 | 7 | Privacy requests and deletion (deletion register), blocking, reports, enforcement ladder, notices, appeals, audit trail, rate limits |
+
+## 6. Known differences between the app and these texts
+
+* The app labels referral points **"Redeemable"**. The Rewards Rules explain that nothing can be redeemed. Renaming the label in the app (for example to "Reward-eligible") would reduce the risk in class (a) item 13; that is an app change, not made here.
+* Video completion earns no points in Production, so the interim table shows 0 (the v0.1 draft proposed 3).
+* My Clique has no limit (v0.1 draft review note is resolved). Comments can be reported, authors get notices and appeals exist (the v0.1 review notes are resolved by the build).
+* Appeals are allowed within 30 days (the build), not the 14 days the v0.1 draft proposed.

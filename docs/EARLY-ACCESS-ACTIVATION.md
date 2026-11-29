@@ -1,6 +1,6 @@
 # Controlled early access on member Production: activation
 
-Status: **preparation only.** Nothing in this document has been carried out. Every step is the founder's, at the time. Technical preparation runs in parallel with counsel. Nothing unapproved is published, and nothing is activated.
+Status: **preparation only.** Nothing in this document has been carried out. Every step is the founder's, at the time. Legal governance follows the founder's proportionate approach for early access (`docs/LEGAL-GOVERNANCE.md`). Nothing unapproved is published, and nothing is activated.
 
 **Target:** member Production only, Supabase project `brfdqkondnnzsguailcc`, app `https://app.splitpost.ca`.
 
@@ -54,16 +54,16 @@ Run 46196192058 confirms it: "Not yet applied: none", "0 skipped, 4 held".
 
 ## (a) Mandatory before the first external member
 
-These depend on counsel: M1, M2, and M7 if previews go on. Everything else can be done now, in parallel.
+M1 and M2 follow the interim approach (`docs/LEGAL-GOVERNANCE.md`); only M7, if previews go on, needs counsel. Everything else can be done now, in parallel.
 
 | # | Requirement (source) | Exact action | Owner | Status |
 |---|---|---|---|---|
-| M1 | Counsel answers the set A blocking questions (`docs/policies/LEGAL-REVIEW-QUESTIONS.md`, summary; checklist L1) | Send `docs/policies/COUNSEL-PACKAGE.md`. The questions needed now are 1 to 5, 12 to 15, 49, 23 (CASL), 26, 31, 32, 35, 36 and 46. Question 27 gates M7 only; question 50 belongs to the held BL-009 path. | Founder and counsel | Not yet with counsel |
-| M2 | The member documents are approved, published and shown at registration (`docs/MEMBER-PRODUCTION.md`, opening step 1). All four are at v0.1 (`docs/policies/README.md`). | Policy publication infrastructure is **PR pending**. It records each member's acceptance on the server (the member, the document versions and the time), and registration can't go around it. After counsel's sign-off, a reviewed PR adds the final texts and sets `POLICIES_PUBLISHED = true`. Then deploy `main` and check the build tag. | Founder approves; engineering | PR pending |
+| M1 | The founder approves the Interim Early Access Policies v1.0 (`docs/policies/interim-1.0/`, version `1.0-interim`; not legally reviewed) | 1. Fill every FOUNDER TO CONFIRM field (`docs/policies/interim-1.0/README.md`, section 4). 2. Confirm the class (a) items are handled (`docs/policies/interim-1.0/QUESTION-CLASSIFICATION.md`). 3. Accept uncertainties U1 to U8 in writing as residual risk. Record all three, dated, in `docs/LEGAL-GOVERNANCE.md`, section 7. The counsel package stays unchanged for later; class (b) questions still gate their features (27 for M7, 50 for BL-009, set B for advertisers). | Founder | Not done |
+| M2 | The four interim documents (version `1.0-interim`) are published and accepted at registration (`docs/MEMBER-PRODUCTION.md`, opening step 1) | Policy publication infrastructure is **PR pending**. It renders the approved interim texts and records each member's explicit acceptance on the server (the member, the document versions and the time), and registration can't go around it. After M1, a reviewed PR sets `POLICIES_PUBLISHED = true`, with no FOUNDER TO CONFIRM field left. Then deploy `main` and check the build tag. | Founder approves; engineering | PR pending |
 | M3 | Invitations approved in config (`docs/MEMBER-PRODUCTION.md`, opening step 2) | The `"invitationsApproved": true` change is **PR pending**. It has no database effect. | Founder merges | PR pending |
 | M4 | The founder's written authorization (opening step 3; checklist O7) | Add an evidence log row in `docs/MEMBER-PRODUCTION.md`: the date, the reason and "founder". Record the M5 deferral and the O2 deferral in the same row (answers 1 and 2). | Founder | Not done |
 | M6 | Production Auth is ready for sign-ups | Work through the Auth readiness checklist (section e). Then turn on **Allow new users to sign up** at step 3. | Founder | Most of it is confirmed already (D1, B1) |
-| M8 | The first cohort is named and the invitation text approved, with the CASL elements from M1 (checklist O6, B5) | Make a list of up to 25 people, one single-use link each. | Founder | Not done |
+| M8 | The first cohort is named and the invitation text approved, with the elements in `docs/LEGAL-GOVERNANCE.md`, section 4 (checklist O6, B5) | Make a list of up to 25 people, one single-use link each. | Founder | Not done |
 | M9 | Early access is identifiable separately in intelligence and reporting (founder refinement 1) | The milestone tagging is **PR pending**. Merge and deploy it before step 4, so it records from the first registration. | Engineering; founder merges | PR pending |
 | M10 | Recovery: the minimum validation (answer 2) | At step 0, open Database, Backups for `brfdqkondnnzsguailcc`. Confirm a daily backup from the last 24 hours, and write down its time. | Founder | At activation |
 | M7 | Only if previews go on: counsel's answer to question 27 (`docs/PREVIEWS.md`) | Otherwise previews stay off (table f). | Founder and counsel | Not needed for registration |
@@ -313,12 +313,12 @@ Already done:
 - [x] Staging acceptance: SP-UX-004 18/18 and the official account 5/5 (Nov 29). Production regression check R3: 0 regressions.
 
 To do, in this order:
-1. [ ] Send the counsel package (M1). **This is the long pole: start it first.**
+1. [ ] M1: fill the FOUNDER TO CONFIRM fields, approve the interim policies and record the decision and accepted residual risks in `docs/LEGAL-GOVERNANCE.md`.
 2. [ ] Review and merge the pending PRs as they arrive. None of them changes the database.
    * M3: `invitationsApproved`.
    * M9: early-access milestone tagging. This keeps the acquisition cohort (`early_access` or `pilot`) separate from the reporting period. Early-access members carry into the pilot with nothing reset.
    * M2: the publication infrastructure. Policy acceptance is recorded on the server (the member, the document versions and the time), and registration can't go around it.
-3. [ ] Name the cohort and draft the invitation text (M8). Approval of the text is **counsel** (question 23).
+3. [ ] Name the cohort and draft the invitation text (M8), using `docs/LEGAL-GOVERNANCE.md`, section 4 (CASL stays uncertainty U7).
 4. [ ] Auth readiness check: read only, in the dashboard for `brfdqkondnnzsguailcc`. Rows already confirmed by O1 need only a glance.
 
   | Page | Must be | Already confirmed |
@@ -332,7 +332,7 @@ To do, in this order:
   | Authentication, Attack Protection, CAPTCHA | Either on with Turnstile, and the `splitpost-app` Vercel Production variable `VITE_AUTH_TURNSTILE_SITE_KEY` set (`src/auth/captcha.tsx`); or off, and that variable unset | **Not confirmed. Check both together.** |
   | Resend, Domains, `mail.splitpost.ca` | Click tracking and open tracking **off** | Confirmed for staging, on the same domain; glance once |
 
-5. [ ] **Counsel:** set A answers received and changes made (M1). Then publish the final texts by reviewed PR, with `POLICIES_PUBLISHED = true` (M2).
+5. [ ] Publish the approved interim texts by reviewed PR, with `POLICIES_PUBLISHED = true` (M2).
 6. [ ] Record the written authorization, together with the M5 and O2 deferrals (M4; answers 1 and 2).
 7. [ ] Step 0: run the state query and record the newest backup time (M10).
 8. [ ] Step 1: merge and deploy, then check the build tag.
@@ -354,6 +354,7 @@ To do, in this order:
 - [ ] Any decision to raise the 25 cap, open BL-009 or the waitlist (with counsel on question 50), or release 23 to 27 (answer 5, option B).
 - [ ] A copy of members' photos and videos, before the wider commercial launch (`docs/RECOVERY.md`).
 - [ ] External advertisers: counsel set B (questions 20, 21).
+- [ ] Professional legal review at the triggers in `docs/LEGAL-GOVERNANCE.md`, section 3 (including before raising the cap and before the formal pilot).
 
 ### 3. Non-blocking improvements
 
