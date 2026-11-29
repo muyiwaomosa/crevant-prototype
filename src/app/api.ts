@@ -73,6 +73,42 @@ export type PointsEntry = {
   creator: { username: string; displayName: string } | null
   postId: string | null
 }
+/**
+ * Unified Connection and Rewards Progression (SP-GAM-002). One Connection
+ * Score, six levels and one points schedule, all read from the server. Points
+ * are recognition only: never money, and no value per point is shown.
+ */
+export type ConnectionLevel = { level: number; name: string; threshold: number }
+export type ConnectionProgress = {
+  score: number
+  /** Points the server recorded today. */
+  today: number
+  level: number
+  levelName: string
+  /** Null at the top level. */
+  nextLevel: number | null
+  nextName: string | null
+  nextThreshold: number | null
+  remaining: number | null
+  progressPct: number
+  qualificationTarget: number
+  cliqueMultiplier: number
+  levels: ConnectionLevel[]
+}
+export type AwardAction = 'like' | 'save' | 'meaningful_comment' | 'repost' | 'external_share'
+export type PointsScheduleItem = { action: string; label: string; general: number; clique: number | null; dailyLimit: number | null }
+export type LatestAward = { status: 'recognized' | 'pending_review' | 'none'; points: number; clique: boolean }
+/** Another member's public progression: score and level only, never earnings or eligibility. */
+export type MemberConnection = { score: number; level: number; levelName: string; nextThreshold: number | null; progressPct: number }
+export type ReferralJourney = {
+  registered: number
+  emailVerified: number
+  pendingQualification: number
+  qualifiedPendingReview: number
+  pointsAwarded: number
+  rejected: number
+}
+
 export type ReferralReview = { awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string }
 export type RewardsOverview = {
   recognized: number
@@ -1050,6 +1086,14 @@ export interface AppApi {
   /** Rewards (20261205000000), all simulated; null before the migration. */
   myPoints(): Promise<MyPoints | null>
   myPointsHistory(before?: number): Promise<PointsEntry[]>
+  /** SP-GAM-002: null wherever the function is not deployed yet (nothing new is shown). */
+  connectionProgress(): Promise<ConnectionProgress | null>
+  pointsSchedule(): Promise<PointsScheduleItem[] | null>
+  /** The server's award for the member's latest action on a post; null before the function exists. */
+  latestAward(postId: string, action: AwardAction): Promise<LatestAward | null>
+  /** Null when profile scores are switched off, for anyone not authorized, or before the function exists. */
+  memberConnection(memberId: string): Promise<MemberConnection | null>
+  myReferralJourney(): Promise<ReferralJourney | null>
   mySimulatedEarnings(): Promise<Array<{ month: string; creatorCents: number }> | null>
   founderReferralQueue(): Promise<ReferralReview[]>
   founderReviewReferral(awardId: number, approve: boolean): Promise<void>
@@ -1549,6 +1593,64 @@ export function toMyProgress(r: Record<string, unknown>): MyProgress {
       audience: n.audience === 'creator' || n.audience === 'consumer' ? n.audience : null,
     })),
     earnings: { creator: money(e.creator), consumer: money(e.consumer) },
+  }
+}
+
+/** A json object, or the first row of a set-returning function. */
+function oneRow(data: unknown): Record<string, unknown> | null {
+  const r = Array.isArray(data) ? data[0] : data
+  return r && typeof r === 'object' ? (r as Record<string, unknown>) : null
+}
+const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+const pct = (v: unknown) => Math.max(0, Math.min(100, Number(v ?? 0) || 0))
+
+export function toConnectionProgress(data: unknown): ConnectionProgress | null {
+  const r = oneRow(data)
+  if (!r) return null
+  const levels = (Array.isArray(r.levels) ? (r.levels as Array<Record<string, unknown>>) : [])
+    .map((l) => ({ level: num(l.level as number), name: String(l.name ?? ''), threshold: num(l.threshold as number) }))
+    .sort((a, b) => a.level - b.level)
+  return {
+    score: num(r.score as number),
+    today: num(r.today as number),
+    level: num(r.level as number),
+    levelName: String(r.level_name ?? ''),
+    nextLevel: numOrNull(r.next_level),
+    nextName: (r.next_name as string | null) ?? null,
+    nextThreshold: numOrNull(r.next_threshold),
+    remaining: numOrNull(r.remaining),
+    progressPct: pct(r.progress_pct),
+    qualificationTarget: num(r.qualification_target as number),
+    cliqueMultiplier: num(r.clique_multiplier as number),
+    levels,
+  }
+}
+
+export function toPointsSchedule(data: unknown): PointsScheduleItem[] {
+  return (Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []).map((r) => ({
+    action: String(r.action),
+    label: String(r.label ?? r.action),
+    general: num(r.general as number),
+    clique: numOrNull(r.clique),
+    dailyLimit: numOrNull(r.daily_limit),
+  }))
+}
+
+export function toLatestAward(data: unknown): LatestAward {
+  const r = oneRow(data)
+  const status = r?.status === 'recognized' || r?.status === 'pending_review' ? r.status : 'none'
+  return { status, points: num((r?.points as number) ?? 0), clique: r?.clique === true }
+}
+
+export function toMemberConnection(data: unknown): MemberConnection | null {
+  const r = oneRow(data)
+  if (!r) return null
+  return {
+    score: num(r.score as number),
+    level: num(r.level as number),
+    levelName: String(r.level_name ?? ''),
+    nextThreshold: numOrNull(r.next_threshold),
+    progressPct: pct(r.progress_pct),
   }
 }
 
@@ -2670,6 +2772,55 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         settled: num(r.settled as number),
         simulatedPointValueCents: num(r.simulated_point_value_cents as number),
         simulatedValueCents: num(r.simulated_value_cents as number),
+      }
+    },
+    async connectionProgress() {
+      const { data, error } = await client.rpc('app_connection_progress')
+      if (error) {
+        if (isMissingFunction(error, 'app_connection_progress')) return null
+        throw toAppError(error)
+      }
+      return toConnectionProgress(data)
+    },
+    async pointsSchedule() {
+      const { data, error } = await client.rpc('app_points_schedule')
+      if (error) {
+        if (isMissingFunction(error, 'app_points_schedule')) return null
+        throw toAppError(error)
+      }
+      return toPointsSchedule(data)
+    },
+    async latestAward(postId, action) {
+      const { data, error } = await client.rpc('app_latest_award', { p_post: postId, p_action: action })
+      if (error) {
+        if (isMissingFunction(error, 'app_latest_award')) return null
+        throw toAppError(error)
+      }
+      return toLatestAward(data)
+    },
+    async memberConnection(memberId) {
+      const { data, error } = await client.rpc('app_member_connection', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_connection')) return null
+        throw toAppError(error)
+      }
+      return toMemberConnection(data)
+    },
+    async myReferralJourney() {
+      const { data, error } = await client.rpc('app_my_referral_journey')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_referral_journey')) return null
+        throw toAppError(error)
+      }
+      const r = oneRow(data)
+      if (!r) return null
+      return {
+        registered: num(r.registered as number),
+        emailVerified: num(r.email_verified as number),
+        pendingQualification: num(r.pending_qualification as number),
+        qualifiedPendingReview: num(r.qualified_pending_review as number),
+        pointsAwarded: num(r.points_awarded as number),
+        rejected: num(r.rejected as number),
       }
     },
     async myPointsHistory(before) {
