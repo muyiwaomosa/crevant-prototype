@@ -4612,7 +4612,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(within(page).getByRole('heading', { name: 'Recommended next actions' })).toBeTruthy()
     expect(within(page).getByRole('heading', { name: 'How My Split works' })).toBeTruthy()
     expect(within(page).getByRole('heading', { name: 'Recent achievements and activity' })).toBeTruthy()
-    expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized970Counts your contribution\. Not redeemable\.Redeemable270/)
+    expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized970Counts your contribution\. Not reward-eligible\.Reward-eligible270/)
     // Each entitlement's locked and unlocked amounts, apart, in Earn.
     expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Simulated.*Accumulated\$12\.40Locked\$12\.40Unlocked\$0\.00Settled\$0\.00/)
     expect(screen.getByTestId('earnings-consumer').textContent).toMatch(/Estimated for your reward-eligible points this month: \$3\.15/)
@@ -4776,7 +4776,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
       // Every topic has content: it never opens onto nothing.
       for (const t of topics) expect((t.textContent ?? '').length).toBeGreaterThan(80)
       expect(topics[0].textContent).toMatch(/Likes, follows, adding someone to your Clique, viewing ads and activity on your own posts earn no points/)
-      expect(topics[1].textContent).toMatch(/Reward-eligible \(redeemable\) points come only from qualified referrals in the pilot, after a review/)
+      expect(topics[1].textContent).toMatch(/Reward-eligible points come only from qualified referrals in the pilot, after a review\. They are used only to calculate a simulated estimate, and nothing can be redeemed/)
       expect(topics[2].textContent).toMatch(/simulated fan rewards pool is shared across approved reward-eligible points/)
       expect(topics[3].textContent).toMatch(/supporter earnings need only the supporter goals, and creator earnings need only the creator goals/)
       expect(topics[3].textContent).toMatch(/Nothing unlocks automatically: locked amounts unlock only if the review is approved/)
@@ -5274,7 +5274,7 @@ describe('rewards (20261205000000): simulated Connection Points', () => {
       expect.stringMatching(/Reposted.*Recognized.*Creator 1.*\+5/),
     ])
     // Not every Connection Point has value: recognition points are said to have none.
-    expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized3Counts your contribution\. Not redeemable\.Redeemable0From qualified referrals\./)
+    expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized3Counts your contribution\. Not reward-eligible\.Reward-eligible0From qualified referrals\./)
   })
 
   it('recent activity shows the latest five, and the full history (paged) on request', async () => {

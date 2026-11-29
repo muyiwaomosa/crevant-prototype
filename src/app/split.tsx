@@ -322,7 +322,7 @@ export const HOW_IT_WORKS: Array<{ key: string; title: string; body: string[] }>
     key: 'points',
     title: 'What Connection Points are',
     body: [
-      'Connection Points recognize how you help creators grow. Recognized points count your contribution and are never redeemable. Reward-eligible (redeemable) points come only from qualified referrals in the pilot, after a review.',
+      'Connection Points recognize how you help creators grow. Recognized points count your contribution and are never reward-eligible. Reward-eligible points come only from qualified referrals in the pilot, after a review. They are used only to calculate a simulated estimate, and nothing can be redeemed.',
       'Points are not money and have no cash value.',
     ],
   },
@@ -489,10 +489,10 @@ function PointsSummary({ points }: { points: MyPoints | null | undefined }) {
           <div className="rounded-2xl bg-paper p-3">
             <dt className="text-[13px] text-ink-600">Recognized</dt>
             <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{points.recognized}</dd>
-            <dd className="text-[12px] text-ink-600">Counts your contribution. Not redeemable.</dd>
+            <dd className="text-[12px] text-ink-600">Counts your contribution. Not reward-eligible.</dd>
           </div>
           <div className="rounded-2xl bg-paper p-3">
-            <dt className="text-[13px] text-ink-600">Redeemable</dt>
+            <dt className="text-[13px] text-ink-600">Reward-eligible</dt>
             <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{points.redeemableApproved}</dd>
             <dd className="text-[12px] text-ink-600">
               From qualified referrals.{points.redeemablePending > 0 ? ` ${points.redeemablePending} waiting for review.` : ''}
@@ -525,7 +525,7 @@ const ACTION_LABEL: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = {
   recognized: 'Recognized',
   pending_review: 'Waiting for review',
-  approved: 'Redeemable',
+  approved: 'Reward-eligible',
   rejected: 'Not approved',
   reversal: 'Reversed',
   settled: 'Allocated (simulated)',
@@ -650,7 +650,7 @@ export function RewardsReviewPage() {
               ['Fan rewards pool', simulatedDollars(overview.poolCents)],
               ['Splitpost (incl. feed ads)', simulatedDollars(overview.splitpostCents)],
               ['Open pool', simulatedDollars(overview.openPoolCents)],
-              ['Redeemable, approved', overview.redeemableApproved],
+              ['Reward-eligible, approved', overview.redeemableApproved],
               ['Waiting for review', overview.redeemablePending],
               ['Recognized', overview.recognized],
             ].map(([k, v]) => (

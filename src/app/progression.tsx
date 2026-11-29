@@ -157,7 +157,7 @@ export function PointsBar({ recognized, redeemable }: { recognized: number; rede
         </div>
         <div className="mt-1.5 flex justify-between text-[12px] text-ink-600">
           <span>Recognition {recognized.toLocaleString('en-US')}</span>
-          <span>Reward eligible {redeemable.toLocaleString('en-US')}</span>
+          <span>Reward-eligible {redeemable.toLocaleString('en-US')}</span>
         </div>
       </Card>
     </div>
