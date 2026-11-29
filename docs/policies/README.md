@@ -1,5 +1,7 @@
 > **DRAFT v0.1, prepared for review by qualified Canadian legal counsel. Not legally reviewed. Not approved. Not in force.**
 
+> **Pointer (added Nov 29, 2026):** for controlled early access only, the founder's proposed proportionate approach uses the **Interim Early Access Policies v1.0** in [`interim-1.0/`](interim-1.0/README.md) (not reviewed by legal counsel), with the decision recorded in `docs/LEGAL-GOVERNANCE.md`. Everything below, including the gating rule in section 3, is the full legal review package, kept unchanged for future professional review.
+
 # Splitpost policy drafts
 
 This folder holds the first drafts of the documents that will govern the Splitpost pilot: a controlled, adult-only (18+) pilot of a connection-driven social media platform, operated from Ontario, Canada.
