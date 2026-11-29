@@ -12,8 +12,10 @@
 //     follow, with its reason; Creators by interest finds that creator; he follows.
 //  4. His Clique: he adds the second creator from Following.
 //  5. He consumes: Home puts his Clique first; he opens a post.
-//  6. He contributes: a thoughtful comment, a save, a repost and a share earn
-//     Connection Points (a like earns nothing), checked against the ledger.
+//  6. He contributes: a thoughtful comment, a save and a repost earn
+//     Connection Points (gam2-v1); a like earns nothing, and a share earns
+//     only once another member opens it and engages, so copying the link
+//     alone earns nothing. Checked against the ledger.
 //  7. He refers Lu with his personal link; Lu joins, and her own first follow
 //     makes it a qualified referral waiting for review.
 //  8. My Split: recognized versus waiting for review, "How My Split works",
@@ -171,10 +173,11 @@ J.run(async (browser) => {
   await kai.page.goto(`${APP}/app/post/${bo.posts[0]}`)
   await kai.page.getByRole('button', { name: 'Repost, 0 reposts' }).click()
   await kai.page.getByRole('button', { name: 'Undo repost, 1 repost' }).waitFor()
-  check('comment 2 + save 2 + share 5 + repost 5 = 14 recognized points in the ledger', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '14')) === '14', pts())
+  check('comment 3 + save 2 + repost 5 = 10 recognized points in the ledger (gam2-v1)', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '10')) === '10', pts())
+  check('copying a share link alone earns nothing: a share counts only once verified', sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'external_share'`) === '0')
   check('each contribution is credited to the creator it helped',
     sql(`select string_agg(l.action || ':' || p.username, ',' order by l.action) from sim.points_ledger l join public.profiles p on p.id = l.creator_id where l.member_id = '${k}'`)
-      === `external_share:${ola.username},meaningful_comment:${ola.username},repost:${bo.username},save:${ola.username}`)
+      === `meaningful_comment:${ola.username},repost:${bo.username},save:${ola.username}`)
   check('his contributions are recognized, not redeemable', sql(`select bool_and(not redeemable and status = 'recognized') from sim.points_ledger where member_id = '${k}'`) === 't')
 
   // ---------------------------------------------------------------------------
@@ -214,7 +217,7 @@ J.run(async (browser) => {
   const box = kai.page.getByTestId('split-points')
   await box.waitFor()
   const t8 = flat(await box.innerText())
-  check('Recognized 14, marked not reward-eligible', /Recognized 14 Counts your contribution\. Not reward-eligible\./.test(t8), t8)
+  check('Recognized 10, marked not reward-eligible', /Recognized 10 Counts your contribution\. Not reward-eligible\./.test(t8), t8)
   check('Reward-eligible 0, with 100 waiting for review', /Reward-eligible 0 From qualified referrals\. 100 waiting for review\./.test(t8), t8)
   check('the estimated value is labelled Simulated and is $0.00 until review', /Estimated value of your redeemable points Simulated \$0\.00/.test(t8), t8)
   check('the disclosure: simulated, no cash value, nothing paid out', /simulated.*no cash value.*nothing is paid out/i.test(await kai.page.getByTestId('split-disclosure').innerText()))
@@ -236,7 +239,7 @@ J.run(async (browser) => {
   const hist = kai.page.getByTestId('points-history')
   await hist.waitFor()
   const h = flat(await hist.innerText())
-  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Reposted', 'Shared outside Splitpost', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
+  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Reposted', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
   check('History shows the referral waiting for review', /Qualified referral/.test(h), h)
   await screenChecks(kai.page, 'My Split, recent activity')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')
