@@ -156,6 +156,10 @@ async function confirmAndSetUp(page, email, username, displayName) {
     {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
+      // P1 (Nov 29): this browser first opens a link that isn't valid, which first touch remembers.
+      await page.goto(`${APP}/register/0000000000000000`)
+      await page.getByTestId('register-form').waitFor()
+      check('first touch remembers the first link opened, even an invalid one', (await page.evaluate(() => JSON.parse(localStorage.getItem('splitpost.registration') ?? 'null')?.code)) === '0000000000000000')
       await page.goto(`${APP}/register/${invite}`)
       await page.getByTestId('register-form').waitFor()
       const v = await axe(page)
@@ -164,6 +168,8 @@ async function confirmAndSetUp(page, email, username, displayName) {
       await register(page, `${APP}/register/${invite}`, emailA)
       await page.getByTestId('register-sent').waitFor()
       check('registration through a valid link asks to confirm the email', true)
+      check('the refused first-touch code gave way to the valid link without resubmitting', (await page.evaluate(() => JSON.parse(localStorage.getItem('splitpost.registration') ?? 'null')?.code)) === invite)
+      check('the account carries the valid link\'s code', sql(`select raw_user_meta_data ->> 'registration_code' from auth.users where email = '${emailA}'`) === invite)
       const a = idOf(emailA)
       check('the account exists but has no membership before confirmation', a !== '' && sql(`select count(*) from ops.member_access where user_id = '${a}'`) === '0')
       await confirmAndSetUp(page, emailA, `rega${String(RUN).slice(-6)}`, 'Reg A')
