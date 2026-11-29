@@ -231,6 +231,7 @@ drop function sim.connection_level(bigint);
 drop function sim.connection_qualification(uuid);
 drop function sim.check_connection_qualification(uuid);
 drop function sim.member_accounting(uuid);
+drop function sim.qualifying_score(uuid);
 drop function sim.connection_score(uuid);
 drop function sim.in_pool(bigint);
 drop function sim.award_held(bigint);

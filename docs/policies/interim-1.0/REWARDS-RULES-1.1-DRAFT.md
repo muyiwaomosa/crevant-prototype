@@ -34,14 +34,13 @@ community. There is no second kind of point.
 
 | Activity | CP | In your Clique (x5) | Rewarded a day |
 |---|---|---|---|
-| Like a post | 1 | 5 | 10 |
 | Save a post | 2 | 10 | 5 |
 | Meaningful comment (at least 20 visible characters) | 3 | 15 | 5 |
 | Watch a video through (section 3) | 3 | 15 | 5 |
 | Repost | 5 | 25 | 3 |
 | Share a post outside Splitpost that someone opens and engages with | 5 | 25 | 3 |
 | Qualified referral (section 4) | 20 | | 2 |
-| Following, joining a Clique, opening a post, ads | 0 | | |
+| Liking a post, following, joining a Clique, opening a post, ads | 0 | | |
 
 * **Clique: five times the CP.** The multiplier applies when the creator has
   been in your Clique **continuously for at least 24 hours**. Removing and
@@ -57,6 +56,9 @@ community. There is no second kind of point.
   * Each post earns once per action: undoing and redoing never earns again.
   * Repeating the same comment text earns once.
   * Publishing a post earns no CP at the moment [PROPOSED].
+* **CP under integrity review.** CP that Splitpost holds for an integrity
+  review stays in your lifetime score, but counts toward neither
+  qualification nor monthly rewards until the review ends.
 * **Removed content.** Content you delete, or content removed under the
   Community Standards, loses its CP. CP restored after a successful appeal
   comes back.
@@ -116,7 +118,8 @@ follow, and Splitpost approves it after a review.
   reward percentages. Only verified integrity corrections change your score
   or level.
 * **Qualification.** You can qualify once your lifetime score reaches
-  **2,500 CP** and you are in good standing, after Splitpost's integrity
+  **2,500 CP**, not counting CP under integrity review, and you are in good
+  standing, after Splitpost's integrity
   review (manual during early access).
   * There are no content or referral quotas.
   * Qualification is one-time. After it, integrity and eligibility controls

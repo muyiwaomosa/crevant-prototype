@@ -32,11 +32,17 @@ begin
   -- The SP-GAM-003 schedule: general / Clique / rewarded a day.
   if (select string_agg(action || ':' || points || ':' || coalesce(clique_points::text, '-') || ':' || coalesce(daily_cap::text, '-'), ',' order by action)
       from sim.point_rules where version = 'gam2-v1' and label is not null)
-     is distinct from 'external_share:5:25:3,like:1:5:10,meaningful_comment:3:15:5,original_post:0:-:2,qualified_referral_recognition:20:-:2,repost:5:25:3,save:2:10:5,video_completion:3:15:5' then
+     is distinct from 'external_share:5:25:3,like:0:-:10,meaningful_comment:3:15:5,original_post:0:-:2,qualified_referral_recognition:20:-:2,repost:5:25:3,save:2:10:5,video_completion:3:15:5' then
     bad := bad || 'the gam2-v1 schedule is not the approved one'::text;
   end if;
-  if exists (select 1 from sim.point_rules where version = 'gam2-v1' and action in ('follow', 'clique', 'post_open', 'ad_view') and points <> 0) then
-    bad := bad || 'following, the Clique, opening a post or ads earn points'::text;
+  if exists (select 1 from sim.point_rules where version = 'gam2-v1' and action in ('follow', 'clique', 'post_open', 'ad_view', 'like') and (points <> 0 or clique_points is not null)) then
+    bad := bad || 'likes, following, the Clique, opening a post or ads earn points'::text;
+  end if;
+  -- Points on hold never count toward qualification (sim.qualifying_score) in eligibility, approval or display.
+  if position('sim.qualifying_score' in coalesce((select prosrc from pg_proc where oid = 'sim.check_connection_qualification(uuid)'::regprocedure), '')) = 0
+     or position('below_target_without_held_points' in coalesce((select prosrc from pg_proc where oid = 'public.app_founder_decide_connection_qualification(uuid, boolean, text, text, text)'::regprocedure), '')) = 0
+     or position('sim.award_held' in coalesce((select prosrc from pg_proc where oid = 'sim.qualifying_score(uuid)'::regprocedure), '')) = 0 then
+    bad := bad || 'points on integrity hold can count toward qualification'::text;
   end if;
   if exists (select 1 from sim.point_rules p join sim.connection_rules c on c.version = p.version
              where p.clique_points is not null and p.clique_points <> p.points * c.clique_multiplier) then
@@ -125,7 +131,7 @@ begin
   end loop;
   for r in select p.oid::regprocedure::text as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'sim' and p.proname in ('award', 'capture_connection', 'referral_recognition', 'share_verification',
-             'connection_score', 'connection_level', 'connection_settings', 'connection_qualification', 'check_connection_qualification',
+             'connection_score', 'qualifying_score', 'connection_level', 'connection_settings', 'connection_qualification', 'check_connection_qualification',
              'member_accounting', 'in_pool', 'award_held', 'integrity_scan', 'merge_intervals', 'normalized_text', 'day_start', 'outstanding') loop
     if has_function_privilege('anon', r.f, 'EXECUTE') or has_function_privilege('authenticated', r.f, 'EXECUTE') then
       bad := bad || (r.f || ' is callable by members or visitors');
@@ -134,7 +140,7 @@ begin
   -- Nothing ranks by the score: no feed, discovery, search or advertising function reads it.
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where p.prosrc ~ 'sim\.connection_(score|level)\M'
-               and (n.nspname || '.' || p.proname) not in ('sim.connection_level', 'sim.check_connection_qualification', 'sim.points_reconciliation',
+               and (n.nspname || '.' || p.proname) not in ('sim.connection_level', 'sim.check_connection_qualification', 'sim.qualifying_score',
                      'public.app_connection_progress', 'public.app_member_connection', 'public.app_founder_connection_overview',
                      'public.app_founder_points_reconciliation')) then
     bad := bad || 'something other than the connection functions reads the Connection Score'::text;
