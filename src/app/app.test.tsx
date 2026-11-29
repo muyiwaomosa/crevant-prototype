@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { PublicPostPage } from '../public/PublicPostPage'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../auth/AuthProvider'
 import {
@@ -56,6 +57,8 @@ import {
   type LatestAward,
   type MemberConnection,
   type ReferralJourney,
+  type VideoReport,
+  type VideoSession,
   type CreatorInsights,
   type FounderOverview,
   type FounderProgram,
@@ -230,6 +233,16 @@ function fakeApi(
     memberCalls: [] as string[],
     referrals: null as ReferralJourney | null,
     progressCalls: 0,
+    // SP-GAM-003: null means "not deployed".
+    videoStart: null as VideoSession | null,
+    videoStarts: [] as string[],
+    /** Answers to app_video_session_report, in order (the last one repeats). */
+    videoAnswers: null as VideoReport[] | null,
+    videoReports: [] as Array<{ session: string; intervals: Array<[number, number]>; final: boolean }>,
+    shareToken: null as string | null,
+    shareLinkCalls: [] as Array<{ postId: string; channel: string }>,
+    openShared: null as { post: string | null } | null,
+    openCalls: [] as string[],
   }
   const likes = new Set<string>()
   const comments: Array<{ id: string; post: string; author: string; body: string; at: number; deleted: boolean }> = []
@@ -1691,6 +1704,23 @@ function fakeApi(
     },
     async myReferralJourney() {
       return gam.referrals
+    },
+    async videoSessionStart(postId) {
+      gam.videoStarts.push(postId)
+      return gam.videoStart
+    },
+    async videoSessionReport(session, intervals, final) {
+      gam.videoReports.push({ session, intervals, final })
+      if (!gam.videoAnswers) return null
+      return gam.videoAnswers.length > 1 ? gam.videoAnswers.shift()! : gam.videoAnswers[0]
+    },
+    async shareLink(postId, channel) {
+      gam.shareLinkCalls.push({ postId, channel })
+      return gam.shareToken
+    },
+    async openShared(token) {
+      gam.openCalls.push(token)
+      return gam.openShared
     },
     async mySimulatedEarnings() {
       return rewards.earnings
@@ -4279,9 +4309,17 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
   it('For you has loading, empty, error (with Try again) and not-available states', async () => {
     const fake = fakeApi()
     fake.setDetails('me', { topics: ['money'] })
+    // The gate exists before the page asks: "loading" can be on screen before
+    // For you's effect has called discoverPosts (React runs it after the
+    // commit), so releasing a promise captured inside the call raced the effect
+    // under load and could leave the call pending for good.
     let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
     const real = fake.api.discoverPosts
-    fake.api.discoverPosts = (t) => new Promise((r) => (release = () => r(real(t))))
+    fake.api.discoverPosts = async (t) => {
+      await gate
+      return real(t)
+    }
     renderApp('/app/discover', fake.api)
     expect((await screen.findByTestId('discover-loading')).textContent).toBe('Finding posts for you…')
     await act(async () => release())
@@ -7035,16 +7073,31 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       qualificationTarget: 2500,
       cliqueMultiplier: 5,
       levels: LEVELS,
+      thisMonth: 0,
+      dailyLimit: 0,
+      meetsQualificationTarget: score >= 2500,
+      unifiedEconomy: false,
+      unsettled: 0,
+      settled: 0,
+      onHold: 0,
+      qualified: false,
+      qualificationState: null,
+      eligibilityPaused: false,
+      settledLockedCents: 0,
+      settledUnlockedCents: 0,
+      onHoldCents: 0,
     }
   }
   const SCHEDULE: PointsScheduleItem[] = [
-    { action: 'like', label: 'Like a post', general: 1, clique: 5, dailyLimit: 50 },
-    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 30 },
-    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 20 },
-    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 10 },
-    { action: 'external_share', label: 'Share outside Splitpost', general: 5, clique: 25, dailyLimit: 10 },
-    { action: 'original_post', label: 'Original post', general: 10, clique: null, dailyLimit: 3 },
-    { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: null },
+    // The final schedule (gam2-v1 with the founder's correction): likes and original posts earn 0.
+    { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'video_completion', label: 'Qualified video completion', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'original_post', label: 'Original post', general: 0, clique: null, dailyLimit: 2 },
+    { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
   ]
   const live = (f: ReturnType<typeof fakeApi>, score = 1234) => {
     f.gam.progress = progressAt(score)
@@ -7127,10 +7180,10 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const byText = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
     await waitFor(() => expect(within(byText('General post')).getByTestId('potential-points')).toBeTruthy())
     expect(within(byText('General post')).getByTestId('potential-points').textContent).toBe(
-      'Connection Points you can earn on this post: Like +1 · Save +2 · Comment +3 · Repost +5 · Share +5',
+      'Connection Points you can earn on this post: Save +2 · Comment +3 · Repost +5 · Share +5',
     )
     expect(within(byText('Clique post')).getByTestId('potential-points').textContent).toBe(
-      'Connection Points you can earn on this post: Like +5 Clique · Save +10 Clique · Comment +15 Clique · Repost +25 Clique · Share +25 Clique',
+      'Connection Points you can earn on this post: Save +10 Clique · Comment +15 Clique · Repost +25 Clique · Share +25 Clique',
     )
   })
 
@@ -7140,25 +7193,32 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     f.follows.add(f.key('me', 'c1'))
     f.clique.add(f.key('me', 'c1'))
     const id = f.seedPost('c1', 'Worth keeping')
-    // A like the server did not save asks for no award and says nothing.
-    f.failures.like = new AppApiError('rate_limited')
+    // Likes earn nothing (founder, Nov 29): no award is asked for and nothing is said.
+    f.gam.award = { status: 'recognized', points: 5, clique: true }
     renderApp('/app', f.api)
     const card = within(await screen.findByTestId('post'))
     fireEvent.click(card.getByRole('button', { name: 'Like, 0 likes' }))
-    await card.findByRole('button', { name: 'Like, 0 likes' })
+    await card.findByRole('button', { name: 'Unlike, 1 like' })
     await settle()
     expect(f.gam.awardCalls).toEqual([])
     expect(screen.queryByTestId('recognition')).toBeNull()
-    delete f.failures.like
+    // A save the server did not record asks for no award and says nothing.
+    f.failures.save = new AppApiError('rate_limited')
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Save' })
+    await settle()
+    expect(f.gam.awardCalls).toEqual([])
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    delete f.failures.save
     // A recognized Clique award.
-    f.gam.award = { status: 'recognized', points: 5, clique: true }
+    f.gam.award = { status: 'recognized', points: 10, clique: true }
     const before = f.gam.progressCalls
     f.gam.progress = progressAt(1239)
-    fireEvent.click(card.getByRole('button', { name: 'Like, 0 likes' }))
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
     const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+5 Connection PointsThanks for supporting someone in your Clique!/)
+    expect(msg.textContent).toMatch(/^\+10 Connection PointsThanks for supporting someone in your Clique!/)
     expect(msg.closest('[aria-live="polite"]')).toBeTruthy()
-    expect(f.gam.awardCalls).toEqual([{ postId: id, action: 'like' }])
+    expect(f.gam.awardCalls).toEqual([{ postId: id, action: 'save' }])
     await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'))
     expect(f.gam.progressCalls).toBeGreaterThan(before)
     expect(screen.getAllByTestId('recognition')).toHaveLength(1)
@@ -7240,9 +7300,13 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(levels[2].getAttribute('aria-current')).toBe('step')
     // (4) The server's schedule; a qualified referral is 20 Connection Points.
     const rows = within(screen.getByTestId('split-ways-to-earn')).getAllByTestId('earn-row').map((r) => r.textContent)
-    expect(rows[0]).toBe('Like a post+1 · +5 in your CliqueUp to 50 a day')
-    expect(rows[5]).toBe('Original post+10Up to 3 a day')
-    expect(rows[6]).toBe('Qualified referral+20')
+    // Only actions that earn something: likes and original posts (0) are not ways to earn.
+    expect(rows).toHaveLength(6)
+    expect(rows.join(' ')).not.toMatch(/Like a post|Original post/)
+    expect(rows[0]).toBe('Save a post+2 · +10 in your CliqueRewarded up to 5 times a day')
+    expect(rows[2]).toMatch(/^Qualified video completion\+3 · \+15 in your CliqueRewarded up to 5 times a dayOnce per video, when at least nine tenths of it has played/)
+    expect(rows[4]).toMatch(/^Verified share\+5 · \+25 in your CliqueRewarded up to 3 times a daySharing a link earns nothing by itself/)
+    expect(rows[5]).toBe('Qualified referral+20Rewarded up to 2 times a dayReviewed by Splitpost before the points are awarded.')
     // The rules text follows the schedule instead of the old list of what earns nothing.
     expect(screen.getByTestId('explain-recognized').textContent).toMatch(/listed under Ways to Earn above/)
     expect(screen.getByTestId('explain-recognized').textContent).not.toMatch(/Likes, follows/)
@@ -7335,5 +7399,340 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     await screen.findByRole('heading', { name: 'Creator 1' })
     await settle()
     expect(screen.queryByTestId('profile-level-badge')).toBeNull()
+  })
+})
+
+describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () => {
+  const LEVELS = [
+    { level: 1, name: 'Member', threshold: 0 },
+    { level: 2, name: 'Connector', threshold: 100 },
+    { level: 3, name: 'Contributor', threshold: 500 },
+    { level: 4, name: 'Influencer', threshold: 2500 },
+    { level: 5, name: 'Ambassador', threshold: 10000 },
+    { level: 6, name: 'Champion', threshold: 25000 },
+  ]
+  const economy = (over: Partial<ConnectionProgress> = {}): ConnectionProgress => ({
+    score: 1234,
+    today: 12,
+    level: 3,
+    levelName: 'Contributor',
+    nextLevel: 4,
+    nextName: 'Influencer',
+    nextThreshold: 2500,
+    remaining: 1266,
+    progressPct: 36,
+    qualificationTarget: 2500,
+    cliqueMultiplier: 5,
+    levels: LEVELS,
+    thisMonth: 340,
+    dailyLimit: 200,
+    meetsQualificationTarget: false,
+    unifiedEconomy: true,
+    unsettled: 340,
+    settled: 894,
+    onHold: 0,
+    qualified: false,
+    qualificationState: 'not_eligible',
+    eligibilityPaused: false,
+    settledLockedCents: 1240,
+    settledUnlockedCents: 0,
+    onHoldCents: 0,
+    ...over,
+  })
+  const SCHEDULE: PointsScheduleItem[] = [
+    { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'video_completion', label: 'Qualified video completion', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
+  ]
+  const TOKEN = '6f1c2b8a-4d3e-4f5a-9b7c-1d2e3f4a5b6c'
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+  /** jsdom reports the page as "prerender"; the tracker only counts playback while it is visible. */
+  function visible(state: 'visible' | 'hidden' = 'visible') {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+  }
+  afterEach(() => {
+    delete (document as unknown as Record<string, unknown>).visibilityState
+  })
+
+  it('Home shows today against the daily limit, this month, and the way to qualification, with points on hold said plainly', async () => {
+    const f = fakeApi()
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    renderApp('/app', f.api)
+    const card = within(await screen.findByTestId('connection-card'))
+    expect(card.getByTestId('connection-today').textContent).toBe('+12 of 200 today')
+    expect(card.getByTestId('connection-month').textContent).toBe('+340 this month')
+    expect(card.getByRole('progressbar', { name: "Today's Connection Points" }).getAttribute('aria-valuenow')).toBe('6')
+    expect(card.getByTestId('connection-next').textContent).toBe('1,266 points to 2,500, when Splitpost reviews your account to unlock your settled rewards')
+    expect(card.getByRole('progressbar', { name: 'Progress to qualification' }).getAttribute('aria-valuenow')).toBe('49')
+    expect(card.queryByTestId('connection-on-hold')).toBeNull()
+    expect(card.queryByTestId('connection-limit')).toBeNull()
+    cleanup()
+    // Points on integrity hold don't count toward the 2,500 until the review clears them.
+    f.gam.progress = economy({ onHold: 100 })
+    renderApp('/app', f.api)
+    const held = within(await screen.findByTestId('connection-card'))
+    expect(held.getByTestId('connection-next').textContent).toMatch(/^1,366 points to 2,500/)
+    expect(held.getByTestId('connection-on-hold').textContent).toBe("100 points are on hold for review. They don't count toward the 2,500 until the review clears them.")
+    cleanup()
+    // Once qualified (or without the one-currency economy), the next level instead.
+    f.gam.progress = economy({ score: 3100, qualified: true, qualificationState: 'qualified', meetsQualificationTarget: true, level: 4, levelName: 'Influencer', nextLevel: 5, nextName: 'Ambassador', nextThreshold: 10000, remaining: 6900 })
+    renderApp('/app', f.api)
+    expect((await screen.findByTestId('connection-next')).textContent).toBe('6,900 points to Level 5, Ambassador')
+    cleanup()
+    f.gam.progress = economy({ unifiedEconomy: false, onHold: 100 })
+    renderApp('/app', f.api)
+    expect((await screen.findByTestId('connection-next')).textContent).toBe('1,266 points to Level 4, Influencer')
+    expect(screen.queryByTestId('connection-on-hold')).toBeNull()
+  })
+
+  it('Home says plainly when today’s limit is reached', async () => {
+    const f = fakeApi()
+    f.gam.progress = economy({ today: 200 })
+    renderApp('/app', f.api)
+    expect((await screen.findByTestId('connection-limit')).textContent).toBe("You've reached today's points limit. You can keep engaging; points start again tomorrow.")
+    expect(screen.getByRole('progressbar', { name: "Today's Connection Points" }).getAttribute('aria-valuenow')).toBe('100')
+  })
+
+  it('feedback says when an award is on hold for review, or when a daily limit was reached', async () => {
+    const f = fakeApi()
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'A post')
+    renderApp('/app', f.api)
+    const card = within(await screen.findByTestId('post'))
+    f.gam.award = { status: 'held', points: 2, clique: false }
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    expect((await screen.findByTestId('recognition')).textContent).toMatch(/^\+2 Connection Points on hold for review/)
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    f.gam.award = { status: 'limit_reached', points: 0, clique: false }
+    fireEvent.click(card.getByRole('button', { name: /^Repost/ }))
+    expect((await screen.findByTestId('recognition')).textContent).toBe(
+      "Daily points limit reachedYou've reached today's points limit for this. You can keep engaging; points start again tomorrow.",
+    )
+  })
+
+  it('a video reports only visible, forward playback to its server session, and only the server’s award is said', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    f.follows.add(f.key('me', 'c1'))
+    f.clique.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Morning routine')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+    f.gam.videoStart = { eligible: true, session: 'sess-1', durationMs: 20000, requiredMs: 18000, minSeconds: 10 }
+    f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+    renderApp('/app', f.api)
+    const post = within(await screen.findByTestId('post'))
+    // The potential points include the video completion, for a video post only.
+    await waitFor(() => expect(post.getByTestId('potential-points').textContent).toMatch(/Watch \+15 Clique/))
+    const player = (await post.findByTestId('post-video-player')) as HTMLVideoElement
+    const state = { currentTime: 0, paused: true, ended: false, seeking: false }
+    for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+    const at = (s: number) => {
+      state.currentTime = s
+      fireEvent.timeUpdate(player)
+    }
+    state.paused = false
+    fireEvent.play(player)
+    expect(f.gam.videoStarts).toEqual([id])
+    await settle()
+    for (let s = 0; s <= 4; s += 0.5) at(s)
+    // A seek is never playback.
+    state.seeking = true
+    at(15)
+    state.seeking = false
+    at(15)
+    // Hidden: nothing counts, and what played so far is sent.
+    visible('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    at(16)
+    visible()
+    at(16)
+    at(17)
+    await settle()
+    expect(f.gam.videoReports[0]).toEqual({ session: 'sess-1', intervals: [[0, 4000]], final: false })
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    // The end: a final report; the server recognizes the completion, and only then is it said.
+    f.gam.videoAnswers = [{ status: 'recognized', coveragePct: 92, points: 15, clique: true }]
+    at(18)
+    state.paused = true
+    state.ended = true
+    fireEvent.ended(player)
+    const msg = await screen.findByTestId('recognition')
+    expect(msg.textContent).toMatch(/^\+15 Connection PointsThanks for supporting someone in your Clique!/)
+    const last = f.gam.videoReports[f.gam.videoReports.length - 1]
+    expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000]], final: true })
+    // Done for this video: playing again opens no new session.
+    state.paused = false
+    state.ended = false
+    fireEvent.play(player)
+    await settle()
+    expect(f.gam.videoStarts).toEqual([id])
+    expect(document.body.textContent).not.toMatch(/attention|proves? you watched/i)
+  })
+
+  it('your own video, an ineligible one, or a database without sessions: nothing is tracked or said', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Short clip')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 8000, poster: true }
+    // app_video_session_start not deployed.
+    renderApp('/app', f.api)
+    let player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
+    fireEvent.play(player)
+    fireEvent.ended(player)
+    await settle()
+    expect(f.gam.videoStarts).toEqual([id])
+    expect(f.gam.videoReports).toEqual([])
+    cleanup()
+    // Too short: no session, no reports.
+    f.gam.videoStart = { eligible: false, reason: 'too_short' }
+    renderApp('/app', f.api)
+    player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
+    fireEvent.play(player)
+    await settle()
+    fireEvent.ended(player)
+    await settle()
+    expect(f.gam.videoReports).toEqual([])
+    expect(screen.queryByTestId('recognition')).toBeNull()
+  })
+
+  it('sharing someone’s post puts the member’s share token in the link, and says the points come from engagement, not the click', async () => {
+    const f = fakeApi()
+    f.gam.progress = economy()
+    f.gam.shareToken = TOKEN
+    const id = f.seedPost('c1', 'Pass this on')
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderApp(`/app/post/${id}`, f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef&s=${TOKEN}`))
+    expect(f.gam.shareLinkCalls).toEqual([{ postId: id, channel: 'copy_link' }])
+    expect((await screen.findByTestId('recognition')).textContent).toBe(
+      'Link sharedSharing earns no points by itself. You earn Connection Points when someone you shared with opens it on Splitpost and engages with the post.',
+    )
+    // app_share_link records the share itself: it is not recorded twice.
+    await settle()
+    expect(f.shares).toEqual([])
+    expect(f.gam.awardCalls).toEqual([])
+    cleanup()
+    // Before the function exists: the earlier link and recording.
+    f.gam.shareToken = null
+    writeText.mockClear()
+    renderApp(`/app/post/${id}`, f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef`))
+    await waitFor(() => expect(f.shares).toEqual([{ id, channel: 'copy_link' }]))
+  })
+
+  it('a signed-in member opening a shared link tells the server once, and the token leaves the address', async () => {
+    const f = fakeApi()
+    f.gam.openShared = { post: 'p001' }
+    const id = f.seedPost('c1', 'Shared with you')
+    renderApp(`/app/post/${id}?s=${TOKEN}`, f.api)
+    expect(await screen.findByText('Shared with you')).toBeTruthy()
+    await settle()
+    expect(f.gam.openCalls).toEqual([TOKEN])
+    cleanup()
+    // Not a token: nothing is sent.
+    renderApp(`/app/post/${id}?s=not-a-token`, f.api)
+    expect(await screen.findByText('Shared with you')).toBeTruthy()
+    await settle()
+    expect(f.gam.openCalls).toEqual([TOKEN])
+  })
+
+  it('the public preview sends a signed-in member with a share token to the post in the members area; a visitor signs in to it', async () => {
+    const post = '1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d'
+    const Where = () => {
+      const l = useLocation()
+      return <p data-testid="where">{l.pathname + l.search}</p>
+    }
+    render(
+      <AuthProvider client={fakeAuthClient()}>
+        <MemoryRouter initialEntries={[`/p/${post}?s=${TOKEN}`]}>
+          <Routes>
+            <Route path="p/:id" element={<PublicPostPage />} />
+            <Route path="app/post/:id" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    expect((await screen.findByTestId('where')).textContent).toBe(`/app/post/${post}?s=${TOKEN}`)
+    cleanup()
+    render(
+      <AuthProvider client={null}>
+        <MemoryRouter initialEntries={[`/p/${post}?s=${TOKEN}`]}>
+          <Routes>
+            <Route path="p/:id" element={<PublicPostPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    const signIn = await screen.findByRole('link', { name: "I'm a member: sign in" })
+    expect(signIn.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
+  })
+
+  it('My Split in the one-currency economy: one currency, locked until you qualify, then unlocked; no separate reward-eligible figure', async () => {
+    const f = fakeApi()
+    f.rewards.points = { recognized: 970, redeemablePending: 0, redeemableApproved: 270, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 315 }
+    f.gam.schedule = SCHEDULE
+    f.gam.progress = economy({ onHold: 40, onHoldCents: 55 })
+    renderApp('/app/split', f.api)
+    const unified = await screen.findByTestId('split-unified')
+    expect(within(unified).getByTestId('unified-locked').textContent).toBe('Locked, until you qualify$12.40until you qualify')
+    expect(within(unified).getByTestId('unified-unlocked').textContent).toBe('Unlocked$0.00')
+    expect(within(unified).getByTestId('unified-on-hold').textContent).toBe('On hold, for review$0.55for review')
+    expect(within(unified).getByTestId('unified-points').textContent).toBe('Connection Score1,234This month340Not yet settled340')
+    expect(within(unified).getByTestId('unified-qualification-state').textContent).toBe('Not qualified yet')
+    expect(within(unified).getByTestId('unified-qualification-line').textContent).toBe(
+      'Reach 2,500 Connection Points; then Splitpost reviews your account, and your settled rewards unlock. 1,306 to go.',
+    )
+    expect(within(unified).getByTestId('connection-on-hold').textContent).toMatch(/^40 points are on hold for review/)
+    const first = screen.getByTestId('split-earnings-section')
+    expect(first.textContent).not.toMatch(/Reward-eligible/)
+    expect(screen.queryByTestId('split-points')).toBeNull()
+    expect(unified.textContent).toMatch(/Simulated/)
+    expect(screen.getByTestId('split-disclosure').textContent).toMatch(/simulated.*no cash value.*nothing is paid out/i)
+    expect(screen.getByTestId('explain-qualification').textContent).toMatch(/Reach 2,500 Connection Points in good standing/)
+    expect(screen.getByTestId('explain-unlock').textContent).toMatch(/all your settled rewards unlock at once, and later months unlock as they settle/)
+    expect(document.body.textContent).not.toMatch(/\d\s*%\s*(of|redemption)|per point/i)
+    cleanup()
+    // Under review, then qualified: unlocked.
+    f.gam.progress = economy({ score: 2600, meetsQualificationTarget: true, qualificationState: 'eligible_awaiting_review' })
+    renderApp('/app/split', f.api)
+    expect((await screen.findByTestId('unified-qualification-line')).textContent).toMatch(/^You've reached 2,500 Connection Points\. Splitpost is reviewing your account/)
+    cleanup()
+    f.gam.progress = economy({ score: 2600, meetsQualificationTarget: true, qualified: true, qualificationState: 'qualified', settledLockedCents: 0, settledUnlockedCents: 1240 })
+    renderApp('/app/split', f.api)
+    expect((await screen.findByTestId('unified-unlocked')).textContent).toBe('Unlocked$12.40')
+    expect(screen.getByTestId('unified-locked').textContent).toMatch(/\$0\.00/)
+    expect(screen.getByTestId('unified-qualification-line').textContent).toBe('Qualified. Your settled rewards are unlocked, and later months unlock as they settle.')
+    expect(screen.queryByTestId('connection-on-hold')).toBeNull()
+    cleanup()
+    f.gam.progress = economy({ score: 2600, qualificationState: 'not_approved' })
+    renderApp('/app/split', f.api)
+    expect((await screen.findByTestId('unified-qualification-line')).textContent).toMatch(/wasn’t approved after review, so your settled rewards stay locked/)
+  })
+
+  it('without the one-currency economy, My Split is unchanged: the Reward-eligible figure stays', async () => {
+    const f = fakeApi()
+    f.rewards.points = { recognized: 970, redeemablePending: 0, redeemableApproved: 270, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 315 }
+    f.gam.progress = economy({ unifiedEconomy: false })
+    renderApp('/app/split', f.api)
+    expect((await screen.findByTestId('split-points')).textContent).toMatch(/Reward-eligible270/)
+    expect(screen.queryByTestId('split-unified')).toBeNull()
+    expect(screen.getByTestId('explain-qualification').textContent).toMatch(/two independent qualifications/)
   })
 })

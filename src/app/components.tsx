@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, Heart, MessageCircle, MoreHorizontal, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
-import { useProgressFeedback, useRecognize } from './recognition'
+import { useProgressFeedback } from './recognition'
 import { PotentialPoints } from './connection'
 import { useProgressContext } from './journey'
 import { Card, buttonClass } from '../components/ui'
@@ -108,7 +108,6 @@ export function ErrorNote({ error }: { error: unknown }) {
 /** One post, with like, comment and (for your own posts) delete. Likes update straight away and roll back on failure. */
 export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; onDeleted?: (id: string) => void; linkToPost?: boolean }) {
   const api = useAppApi()
-  const recognize = useRecognize()
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
   const trackView = useTrackView(post.id, !post.isMine)
   const [liked, setLiked] = useState(post.likedByMe)
@@ -140,8 +139,6 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
     setLikes((n) => n + (next ? 1 : -1))
     try {
       await (next ? api.like(post.id) : api.unlike(post.id))
-      // Only the server's award is announced (SP-GAM-002), after the like is saved.
-      if (next && !post.isMine) recognize({ postId: post.id, action: 'like' })
     } catch (e) {
       setLiked(!next)
       setLikes((n) => n + (next ? -1 : 1))

@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { LIMITS, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
@@ -762,6 +762,29 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
 // ---------------------------------------------------------------------------
 // One post and its comments.
 
+/**
+ * A post opened from someone's shared link (?s=<token>, SP-GAM-003): the
+ * server is told once that this member opened it (app_open_shared). The share
+ * is verified only if the member then engages with the post. The token is
+ * taken out of the address afterwards, so a reload never sends it again.
+ */
+function useOpenShared() {
+  const api = useAppApi()
+  const [params, setParams] = useSearchParams()
+  const token = params.get('s')
+  const sent = useRef<string | null>(null)
+  useEffect(() => {
+    if (!token) return
+    if (SHARE_TOKEN.test(token) && sent.current !== token) {
+      sent.current = token
+      void api.openShared(token).catch(() => undefined)
+    }
+    const rest = new URLSearchParams(params)
+    rest.delete('s')
+    setParams(rest, { replace: true })
+  }, [api, token, params, setParams])
+}
+
 export function PostPage() {
   const api = useAppApi()
   const recognize = useRecognize()
@@ -773,6 +796,7 @@ export function PostPage() {
   useEffect(() => {
     if (id) void api.noteOpen(id).catch(() => undefined)
   }, [api, id])
+  useOpenShared()
 
   if (post.loading && post.data === undefined) return <Loading label="Loading post…" />
   if (post.error !== null) return <ErrorNote error={post.error} />

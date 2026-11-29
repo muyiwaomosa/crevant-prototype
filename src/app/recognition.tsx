@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { useAppApi, useMyProfile } from './AppApiContext'
-import type { AwardAction, GoalAudience, GoalStep, MyProgress, PointsEntry } from './api'
+import type { AwardAction, GoalAudience, GoalStep, LatestAward, MyProgress, PointsEntry } from './api'
 import { awardText, useConnection } from './connection'
 import { useProgressContext } from './journey'
 import { goalText, journeyProgress } from './progression'
@@ -41,8 +41,26 @@ const ACTION_GOAL: Record<string, string> = {
 
 type Shown = { id: number; title: string; detail: string; bar?: { value: number; target: number } }
 export type AwardTarget = { postId: string; action: AwardAction }
-type Api = { recognize: (target?: AwardTarget) => void; published: () => void; progressed: (metric: string, title: string) => Promise<void> }
-const Ctx = createContext<Api>({ recognize: () => {}, published: () => {}, progressed: async () => {} })
+type Api = {
+  recognize: (target?: AwardTarget) => void
+  published: () => void
+  progressed: (metric: string, title: string) => Promise<void>
+  /** An award the server already returned (a video completion report): said, then the score is refreshed. */
+  announce: (award: LatestAward) => void
+  /** A plain message with no points (a shared link). */
+  say: (title: string, detail: string) => void
+}
+const Ctx = createContext<Api>({ recognize: () => {}, published: () => {}, progressed: async () => {}, announce: () => {}, say: () => {} })
+
+/** Says an award the server returned elsewhere (the video completion report). */
+export function useAnnounceAward() {
+  return useContext(Ctx).announce
+}
+
+/** One plain message in the same polite place (no points). */
+export function useSay() {
+  return useContext(Ctx).say
+}
 
 /** Call after a contribution succeeds; it checks with the server and says something only if it was recorded. */
 export function useRecognize() {
@@ -178,6 +196,17 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
     if (text && Date.now() - lastShown.current > 1500) show(text)
   }, [current, profile.id, show])
 
+  const announce = useCallback(
+    (award: LatestAward) => {
+      const text = awardText(award)
+      if (!text) return
+      show({ id: -5, ...text })
+      void Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
+    },
+    [connection, progressCtx, show],
+  )
+  const say = useCallback((title: string, detail: string) => show({ id: -6, title, detail }), [show])
+
   const recognize = useCallback((target?: AwardTarget) => {
     const asked = Date.now()
     void (async () => {
@@ -244,7 +273,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
   )
 
   return (
-    <Ctx.Provider value={{ recognize, published, progressed }}>
+    <Ctx.Provider value={{ recognize, published, progressed, announce, say }}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
         {shown && (

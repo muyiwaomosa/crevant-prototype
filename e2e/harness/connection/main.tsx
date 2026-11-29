@@ -7,7 +7,9 @@
 // app_my_referral_journey) with sample values, so the Home card, the post
 // feedback, My Split and the profile level can be photographed and checked
 // for accessibility. Sample people and numbers only; nothing is sent anywhere.
-// ?gam=off answers every new function as "not deployed" (null).
+// ?gam=off answers every new function as "not deployed" (null). SP-GAM-003
+// states: ?limit=1 (today's limit reached), ?qualified=1 (qualified, rewards
+// unlocked), ?unified=0 (member Production: the one-currency economy off).
 import '@fontsource-variable/inter'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
@@ -20,7 +22,11 @@ import { FeedPage, MemberPage } from '../../../src/app/pages'
 import { MySplitPage } from '../../../src/app/split'
 import type { AppApi, ConnectionProgress, Member, MyProgress, Post } from '../../../src/app/api'
 
-const off = new URLSearchParams(window.location.search).get('gam') === 'off'
+const q = new URLSearchParams(window.location.search)
+const off = q.get('gam') === 'off'
+const limit = q.get('limit') === '1'
+const qualifiedNow = q.get('qualified') === '1'
+const unified = q.get('unified') !== '0'
 const ME = { id: '00000000-0000-4000-8000-00000000a001', username: 'maya_cooks', displayName: 'Maya Chen' }
 const CREATOR = { id: '00000000-0000-4000-8000-00000000c001', username: 'daniel_trains', displayName: 'Daniel Okafor' }
 const CREATOR2 = { id: '00000000-0000-4000-8000-00000000c002', username: 'priya_reads', displayName: 'Priya Natarajan' }
@@ -31,8 +37,15 @@ const post = (id: string, author: typeof ME, body: string, h: number, extra: Par
 })
 const feedPosts: Post[] = [
   post('20000000-0000-4000-8000-000000000001', CREATOR, 'Three 20-minute strength sessions you can do in a small flat, no equipment. Which one should I film first?', 3, { authorInMyClique: true }),
+  post('20000000-0000-4000-8000-000000000003', CREATOR, 'The 12-minute flat-friendly warm-up, start to finish.', 5, {
+    authorInMyClique: true,
+    media: { kind: 'video', width: 1280, height: 720, description: 'A 12-minute warm-up in a small flat', durationMs: 42000, poster: true },
+  }),
   post('20000000-0000-4000-8000-000000000002', CREATOR2, 'Finished “The Overstory” this weekend. The chapter about the fig tree has stayed with me all day.', 7),
 ]
+const POSTER =
+  'data:image/svg+xml,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#2a3b5c"/><circle cx="640" cy="360" r="90" fill="#a8d9cf"/></svg>')
 const LEVELS = [
   { level: 1, name: 'Member', threshold: 0 },
   { level: 2, name: 'Connector', threshold: 100 },
@@ -41,11 +54,30 @@ const LEVELS = [
   { level: 5, name: 'Ambassador', threshold: 10000 },
   { level: 6, name: 'Champion', threshold: 25000 },
 ]
-let score = 1234
-let today = 12
+let score = qualifiedNow ? 3180 : 1234
+let today = limit ? 200 : 12
 const progress = (): ConnectionProgress => ({
-  score, today, level: 3, levelName: 'Contributor', nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 2500 - score,
-  progressPct: Math.floor(((score - 500) / 2000) * 100), qualificationTarget: 2500, cliqueMultiplier: 5, levels: LEVELS,
+  score,
+  today,
+  ...(qualifiedNow
+    ? { level: 4, levelName: 'Influencer', nextLevel: 5, nextName: 'Ambassador', nextThreshold: 10000, remaining: 10000 - score, progressPct: Math.floor(((score - 2500) / 7500) * 100) }
+    : { level: 3, levelName: 'Contributor', nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 2500 - score, progressPct: Math.floor(((score - 500) / 2000) * 100) }),
+  qualificationTarget: 2500,
+  cliqueMultiplier: 5,
+  levels: LEVELS,
+  thisMonth: 340 + (today - 12),
+  dailyLimit: 200,
+  meetsQualificationTarget: qualifiedNow,
+  unifiedEconomy: unified,
+  unsettled: 340,
+  settled: score - 340,
+  onHold: qualifiedNow ? 0 : 40,
+  qualified: qualifiedNow,
+  qualificationState: qualifiedNow ? 'qualified' : 'not_eligible',
+  eligibilityPaused: false,
+  settledLockedCents: qualifiedNow ? 0 : 1240,
+  settledUnlockedCents: qualifiedNow ? 1240 : 0,
+  onHoldCents: qualifiedNow ? 0 : 55,
 })
 const money = (a: number, l: number) => ({ accumulatedCents: a, lockedCents: l, eligibleCents: 0, settledCents: 0, pausedCents: 0 })
 const myProgress: MyProgress = {
@@ -78,12 +110,10 @@ const known: Partial<AppApi> = {
   like: async () => undefined,
   save: async () => undefined,
   photoLinks: async () => ({}),
-  videoLinks: async () => ({}),
   topics: async () => [],
   myStanding: async () => null,
   myNotices: async () => [],
   photoStatus: async () => false,
-  videoStatus: async () => null,
   features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: false, rewards: true }),
   adFor: async () => null,
   myProgress: async () => myProgress,
@@ -102,21 +132,35 @@ const known: Partial<AppApi> = {
     off
       ? null
       : [
-          { action: 'like', label: 'Like a post', general: 1, clique: 5, dailyLimit: 50 },
-          { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 30 },
-          { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 20 },
-          { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 10 },
-          { action: 'external_share', label: 'Share outside Splitpost', general: 5, clique: 25, dailyLimit: 10 },
-          { action: 'original_post', label: 'Original post', general: 10, clique: null, dailyLimit: 3 },
-          { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: null },
+          { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+          { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+          { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+          { action: 'video_completion', label: 'Qualified video completion', general: 3, clique: 15, dailyLimit: 5 },
+          { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+          { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+          { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
         ],
-  latestAward: async (postId: string) => {
+  latestAward: async (postId: string, action: string) => {
     if (off) return null
+    if (limit) return { status: 'limit_reached', points: 0, clique: false }
     const clique = feedPosts.find((p) => p.id === postId)?.authorInMyClique ?? false
-    score += clique ? 5 : 1
-    today += clique ? 5 : 1
-    return { status: 'recognized', points: clique ? 5 : 1, clique }
+    const pts = action === 'save' ? (clique ? 10 : 2) : 0
+    score += pts
+    today += pts
+    return { status: pts > 0 ? 'recognized' : 'none', points: pts, clique }
   },
+  videoSessionStart: async () => (off ? null : { eligible: true, session: 'harness-session', durationMs: 42000, requiredMs: 37800, minSeconds: 10 }),
+  videoSessionReport: async (_s: string, _i: Array<[number, number]>, final: boolean) => {
+    if (off) return null
+    if (!final) return { status: 'recorded', coveragePct: 50, points: 0, clique: false }
+    score += 15
+    today += 15
+    return { status: 'recognized', coveragePct: 95, points: 15, clique: true }
+  },
+  shareLink: async () => (off ? null : '6f1c2b8a-4d3e-4f5a-9b7c-1d2e3f4a5b6c'),
+  openShared: async () => (off ? null : { post: null }),
+  videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { src: '/harness-video.webm', poster: POSTER }])),
+  videoStatus: async () => null,
   memberConnection: async (id: string) => (off || id !== CREATOR.id ? null : { score: 3180, level: 4, levelName: 'Influencer', nextThreshold: 10000, progressPct: 9 }),
   myReferralJourney: async () => (off ? null : { registered: 5, emailVerified: 4, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 1 }),
 }

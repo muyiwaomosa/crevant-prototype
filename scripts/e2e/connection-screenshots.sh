@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# TEST ONLY: builds the Connection progression (SP-GAM-002) screenshot harness (e2e/harness/connection,
-# never deployed) into e2e-dist/, serves it locally, photographs the Home card,
-# the post feedback, My Split and the profile level, and runs axe at 390 and 320 px
-# (docs/design/sp-gam-002/). Sample data only; no Supabase, no network.
+# TEST ONLY: builds the Connection progression (SP-GAM-002/003) screenshot
+# harness (e2e/harness/connection, never deployed) into e2e-dist/, serves it
+# locally, photographs the Home card, the post feedback (including video
+# completion), My Split (one-currency and member Production) and the profile
+# level, and runs axe at 390 and 320 px. Sample data only; no Supabase.
+# SCREENSHOT_DIR: where the PNGs go (default e2e-dist/connection-screens, not
+# committed). VIDEO_FILE: a local WebM for the video completion shot.
 # Needs Playwright with Chromium (NODE_PATH may point at a global install).
 set -euo pipefail
 cd "$(dirname "$0")/../.."

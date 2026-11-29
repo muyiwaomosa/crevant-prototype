@@ -85,15 +85,20 @@ function useRead<T>(read: () => Promise<T | null>, deps: unknown[]): T | null | 
 
 export const fmt = (n: number) => n.toLocaleString('en-US')
 
+export const LIMIT_REACHED = "You've reached today's points limit for this. You can keep engaging; points start again tomorrow."
+
 /** The message after a server-confirmed award; null when there is nothing to say. */
 export function awardText(a: LatestAward | null): { title: string; detail: string } | null {
-  if (!a || a.status === 'none' || a.points <= 0) return null
+  if (!a || a.status === 'none') return null
+  if (a.status === 'limit_reached') return { title: 'Daily points limit reached', detail: LIMIT_REACHED }
+  if (a.points <= 0) return null
+  if (a.status === 'held') return { title: `+${fmt(a.points)} Connection Points on hold for review`, detail: 'They count if the review clears them.' }
   if (a.status === 'pending_review')
     return { title: `+${fmt(a.points)} Connection Points pending review`, detail: 'They count once the review is done.' }
   return { title: `+${fmt(a.points)} Connection Points`, detail: a.clique ? 'Thanks for supporting someone in your Clique!' : '' }
 }
 
-function ProgressBar({ pct, label, tone = 'brand' }: { pct: number; label: string; tone?: 'brand' | 'light' }) {
+function ProgressBar({ pct, label, tone = 'brand', size = 'normal' }: { pct: number; label: string; tone?: 'brand' | 'light'; size?: 'normal' | 'thin' }) {
   const v = Math.round(Math.max(0, Math.min(100, pct)))
   return (
     <div
@@ -102,11 +107,32 @@ function ProgressBar({ pct, label, tone = 'brand' }: { pct: number; label: strin
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={v}
-      className={clsx('h-2 overflow-hidden rounded-full', tone === 'light' ? 'bg-white/25' : 'bg-ink-100')}
+      className={clsx(size === 'thin' ? 'h-1' : 'h-2', 'overflow-hidden rounded-full', tone === 'light' ? 'bg-white/25' : 'bg-ink-100')}
       data-testid="connection-bar"
     >
-      <div className={clsx('h-full rounded-full', tone === 'light' ? 'bg-[#a8d9cf]' : 'bg-brand-600')} style={{ width: `${v}%` }} />
+      <div className={clsx('h-full rounded-full', tone === 'light' ? 'bg-[#a8d9cf]' : size === 'thin' ? 'bg-[#0f7a64]' : 'bg-brand-600')} style={{ width: `${v}%` }} />
     </div>
+  )
+}
+
+/** The score that counts toward qualification: points on integrity hold don't, until the review clears them. */
+export const qualifyingScore = (p: ConnectionProgress) => Math.max(0, p.score - p.onHold)
+
+/** Under the one-currency economy, before qualifying: how far to the qualification target. Otherwise null. */
+export function toQualification(p: ConnectionProgress): number | null {
+  if (!p.unifiedEconomy || p.qualified || p.qualificationTarget <= 0 || p.meetsQualificationTarget) return null
+  const left = p.qualificationTarget - qualifyingScore(p)
+  return left > 0 ? left : null
+}
+
+/** Points on hold, said plainly before qualifying (they don't count toward the target yet). */
+export function OnHoldNote({ p, className }: { p: ConnectionProgress; className?: string }) {
+  if (!p.unifiedEconomy || p.qualified || p.onHold <= 0) return null
+  return (
+    <p className={clsx('text-[13px] text-ink-700', className)} data-testid="connection-on-hold">
+      {fmt(p.onHold)} {p.onHold === 1 ? 'point is' : 'points are'} on hold for review. They don't count toward the {fmt(p.qualificationTarget)} until the review clears
+      them.
+    </p>
   )
 }
 
@@ -137,6 +163,8 @@ export function ConnectionCard() {
   const p = ctx?.progress
   if (!p) return null
   const top = p.nextLevel === null
+  const toQualify = toQualification(p)
+  const limitReached = p.dailyLimit > 0 && p.today >= p.dailyLimit
   function toggle() {
     const next = !collapsed
     setCollapsed(next)
@@ -172,13 +200,39 @@ export function ConnectionCard() {
         </h2>
         {!collapsed && (
           <div id={bodyId} className="space-y-2 px-4 pb-4" data-testid="connection-card-body">
-            <p className="text-[13px] text-ink-700" data-testid="connection-today">
-              <strong className="tabular-nums text-ink-900">+{fmt(p.today)}</strong> earned today
-            </p>
-            <ProgressBar pct={top ? 100 : p.progressPct} label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
-            <p className="text-[13px] text-ink-700" data-testid="connection-next">
-              {nextLine(p)}
-            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px] text-ink-700">
+              <p data-testid="connection-today">
+                <strong className="tabular-nums text-ink-900">+{fmt(p.today)}</strong>
+                {p.dailyLimit > 0 ? ` of ${fmt(p.dailyLimit)} today` : ' earned today'}
+              </p>
+              {p.dailyLimit > 0 && (
+                <p data-testid="connection-month">
+                  <strong className="tabular-nums text-ink-900">+{fmt(p.thisMonth)}</strong> this month
+                </p>
+              )}
+            </div>
+            {p.dailyLimit > 0 && <ProgressBar pct={(p.today / p.dailyLimit) * 100} label="Today's Connection Points" size="thin" />}
+            {limitReached && (
+              <p className="rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="connection-limit">
+                You've reached today's points limit. You can keep engaging; points start again tomorrow.
+              </p>
+            )}
+            {toQualify !== null ? (
+              <>
+                <ProgressBar pct={(qualifyingScore(p) / p.qualificationTarget) * 100} label="Progress to qualification" />
+                <p className="text-[13px] text-ink-700" data-testid="connection-next">
+                  {fmt(toQualify)} points to {fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards
+                </p>
+                <OnHoldNote p={p} />
+              </>
+            ) : (
+              <>
+                <ProgressBar pct={top ? 100 : p.progressPct} label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
+                <p className="text-[13px] text-ink-700" data-testid="connection-next">
+                  {nextLine(p)}
+                </p>
+              </>
+            )}
             {p.cliqueMultiplier > 1 && (
               <p className="text-[13px] font-semibold text-brand-800" data-testid="connection-clique-tip">
                 Earn {p.cliqueMultiplier}× Connection Points when you engage with your Clique.
@@ -200,6 +254,12 @@ const ENGAGE_LABEL: Record<string, string> = {
   meaningful_comment: 'Comment',
   repost: 'Repost',
   external_share: 'Share',
+  video_completion: 'Watch',
+}
+
+/** The schedule's actions that earn something (an action worth 0 is never shown as a way to earn). */
+export function earning(schedule: PointsScheduleItem[]): PointsScheduleItem[] {
+  return schedule.filter((s) => s.general > 0 || (s.clique ?? 0) > 0)
 }
 
 /**
@@ -211,8 +271,9 @@ export function PotentialPoints({ post }: { post: Post }) {
   const schedule = useConnection()?.schedule
   if (!schedule || post.isMine) return null
   const clique = post.authorInMyClique
-  const items = schedule
-    .filter((s) => ENGAGE_LABEL[s.action])
+  const video = post.media?.kind === 'video'
+  const items = earning(schedule)
+    .filter((s) => ENGAGE_LABEL[s.action] && (s.action !== 'video_completion' || video))
     .map((s) => {
       const n = clique && s.clique !== null ? s.clique : s.general
       return { key: s.action, text: `${ENGAGE_LABEL[s.action]} +${fmt(n)}${clique && s.clique !== null ? ' Clique' : ''}` }
@@ -309,6 +370,13 @@ export function ConnectionJourneySection() {
   )
 }
 
+/** How an action is verified, where it isn't obvious. */
+export const EARN_NOTE: Record<string, string> = {
+  external_share: 'Sharing a link earns nothing by itself. The points come when someone you shared with opens it on Splitpost and engages with the post.',
+  video_completion: 'Once per video, when at least nine tenths of it has played on Splitpost while the page was open. Videos under 10 seconds and your own videos don’t count.',
+  qualified_referral: 'Reviewed by Splitpost before the points are awarded.',
+}
+
 /** My Split (4): the server's points schedule. Points only: no value per point. */
 export function WaysToEarnSection() {
   const ctx = useConnection()
@@ -327,7 +395,7 @@ export function WaysToEarnSection() {
           </p>
         )}
         <ul className="divide-y divide-ink-100">
-          {schedule.map((s) => (
+          {earning(schedule).map((s) => (
             <li key={s.action} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-5 py-3 text-[14px]" data-testid="earn-row">
               <span className="min-w-0 font-semibold text-ink-900">{s.label}</span>
               <span className="text-right text-[13px] text-ink-700">
@@ -338,12 +406,18 @@ export function WaysToEarnSection() {
                     <strong className="tabular-nums text-ink-900">+{fmt(s.clique)}</strong> in your Clique
                   </>
                 )}
-                {s.dailyLimit !== null && <span className="block text-[12px] text-ink-600">Up to {fmt(s.dailyLimit)} a day</span>}
+                {s.dailyLimit !== null && <span className="block text-[12px] text-ink-600">Rewarded up to {fmt(s.dailyLimit)} {s.dailyLimit === 1 ? 'time' : 'times'} a day</span>}
               </span>
+              {EARN_NOTE[s.action] && (
+                <span className="basis-full text-[12.5px] text-ink-600" data-testid="earn-note">
+                  {EARN_NOTE[s.action]}
+                </span>
+              )}
             </li>
           ))}
         </ul>
         <p className="border-t border-ink-100 px-5 py-3 text-[12.5px] text-ink-600">
+          {(ctx?.progress?.dailyLimit ?? 0) > 0 && `At most ${fmt(ctx!.progress!.dailyLimit)} Connection Points a day in all. `}
           Only what Splitpost's servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.
         </p>
       </Card>

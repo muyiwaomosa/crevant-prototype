@@ -15,6 +15,8 @@ import {
   type VideoStatus,
 } from './api'
 import { useAppApi } from './AppApiContext'
+import { useVideoCompletion } from './videoSession'
+import { useAnnounceAward } from './recognition'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 
 /**
@@ -149,7 +151,10 @@ export function clampRatio(r: number): number {
 export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean }) {
   const media = post.media as VideoMedia
   const ctx = useContext(Ctx)
+  const api = useAppApi()
   const ref = useRef<HTMLVideoElement>(null)
+  // SP-GAM-003: qualified video completion; only the server's result is ever said.
+  const completion = useVideoCompletion(api, post, ref, useAnnounceAward())
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -238,6 +243,11 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
             aria-label={label}
             className="absolute inset-0 h-full w-full bg-ink-900 object-contain"
             onError={failed}
+            onPlay={completion.onPlay}
+            onTimeUpdate={completion.onTimeUpdate}
+            onPause={completion.onPause}
+            onSeeking={completion.onSeeking}
+            onEnded={completion.onEnded}
             onLoadedMetadata={(e) => {
               const v = e.currentTarget
               if (v.videoWidth > 0 && v.videoHeight > 0) setShown(v.videoWidth / v.videoHeight)

@@ -94,10 +94,35 @@ export type ConnectionProgress = {
   qualificationTarget: number
   cliqueMultiplier: number
   levels: ConnectionLevel[]
+  /** SP-GAM-003 (20261230000000). Absent fields read as 0, false or null. */
+  thisMonth: number
+  /** The most Connection Points a member can earn in a day (200). 0 when unknown. */
+  dailyLimit: number
+  meetsQualificationTarget: boolean
+  /** The one-currency economy (founder setting; off in member Production). */
+  unifiedEconomy: boolean
+  /** Connection Points not yet settled, settled, and on hold. */
+  unsettled: number
+  settled: number
+  onHold: number
+  qualified: boolean
+  qualificationState: QualificationState | null
+  eligibilityPaused: boolean
+  /** Simulated settled rewards, in cents. */
+  settledLockedCents: number
+  settledUnlockedCents: number
+  onHoldCents: number
 }
-export type AwardAction = 'like' | 'save' | 'meaningful_comment' | 'repost' | 'external_share'
+export type QualificationState = 'not_eligible' | 'eligible_awaiting_review' | 'qualified' | 'not_approved'
+export type AwardAction = 'like' | 'save' | 'meaningful_comment' | 'repost' | 'external_share' | 'video_completion'
 export type PointsScheduleItem = { action: string; label: string; general: number; clique: number | null; dailyLimit: number | null }
-export type LatestAward = { status: 'recognized' | 'pending_review' | 'none'; points: number; clique: boolean }
+export type LatestAward = { status: 'recognized' | 'pending_review' | 'held' | 'limit_reached' | 'none'; points: number; clique: boolean }
+/** A qualified video completion session (docs/VIDEO-COMPLETION.md). */
+export type VideoSession =
+  | { eligible: true; session: string; durationMs: number; requiredMs: number; minSeconds: number }
+  | { eligible: false; reason: string }
+export type VideoReportStatus = 'recorded' | 'recognized' | 'pending_review' | 'limit_reached' | 'not_qualified' | 'artificial' | 'expired'
+export type VideoReport = { status: VideoReportStatus; coveragePct: number; points: number; clique: boolean }
 /** Another member's public progression: score and level only, never earnings or eligibility. */
 export type MemberConnection = { score: number; level: number; levelName: string; nextThreshold: number | null; progressPct: number }
 export type ReferralJourney = {
@@ -1094,6 +1119,13 @@ export interface AppApi {
   /** Null when profile scores are switched off, for anyone not authorized, or before the function exists. */
   memberConnection(memberId: string): Promise<MemberConnection | null>
   myReferralJourney(): Promise<ReferralJourney | null>
+  /** SP-GAM-003: null wherever the function is not deployed yet. */
+  videoSessionStart(postId: string): Promise<VideoSession | null>
+  videoSessionReport(session: string, intervals: Array<[number, number]>, final: boolean): Promise<VideoReport | null>
+  /** The member's share token for a post (records the share; the click itself earns nothing). Null before the function exists. */
+  shareLink(postId: string, channel: 'copy_link' | 'share_sheet'): Promise<string | null>
+  /** A signed-in member opened someone's shared link. Null before the function exists. */
+  openShared(token: string): Promise<{ post: string | null } | null>
   mySimulatedEarnings(): Promise<Array<{ month: string; creatorCents: number }> | null>
   founderReferralQueue(): Promise<ReferralReview[]>
   founderReviewReferral(awardId: number, approve: boolean): Promise<void>
@@ -1623,7 +1655,31 @@ export function toConnectionProgress(data: unknown): ConnectionProgress | null {
     qualificationTarget: num(r.qualification_target as number),
     cliqueMultiplier: num(r.clique_multiplier as number),
     levels,
+    thisMonth: num(r.this_month as number),
+    dailyLimit: num(r.daily_limit as number),
+    meetsQualificationTarget: r.meets_qualification_target === true,
+    unifiedEconomy: r.unified_economy === true,
+    unsettled: num(r.unsettled as number),
+    settled: num(r.settled as number),
+    onHold: num(r.on_hold as number),
+    qualified: r.qualified === true,
+    qualificationState: QUALIFICATION_STATES.includes(r.qualification_state as QualificationState) ? (r.qualification_state as QualificationState) : null,
+    eligibilityPaused: r.eligibility_paused === true,
+    settledLockedCents: num(r.settled_locked_cents as number),
+    settledUnlockedCents: num(r.settled_unlocked_cents as number),
+    onHoldCents: num(r.on_hold_cents as number),
   }
+}
+
+const QUALIFICATION_STATES: QualificationState[] = ['not_eligible', 'eligible_awaiting_review', 'qualified', 'not_approved']
+/** A share token, as app_share_link returns it and as it travels in a shared link (?s=). */
+export const SHARE_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+const VIDEO_STATUSES: VideoReportStatus[] = ['recorded', 'recognized', 'pending_review', 'limit_reached', 'not_qualified', 'artificial', 'expired']
+export function toVideoReport(data: unknown): VideoReport {
+  const r = oneRow(data)
+  const status = VIDEO_STATUSES.includes(r?.status as VideoReportStatus) ? (r!.status as VideoReportStatus) : 'recorded'
+  return { status, coveragePct: pct(r?.coverage_pct), points: num((r?.points as number) ?? 0), clique: r?.clique === true }
 }
 
 export function toPointsSchedule(data: unknown): PointsScheduleItem[] {
@@ -1636,9 +1692,10 @@ export function toPointsSchedule(data: unknown): PointsScheduleItem[] {
   }))
 }
 
+const AWARD_STATUSES: Array<LatestAward['status']> = ['recognized', 'pending_review', 'held', 'limit_reached', 'none']
 export function toLatestAward(data: unknown): LatestAward {
   const r = oneRow(data)
-  const status = r?.status === 'recognized' || r?.status === 'pending_review' ? r.status : 'none'
+  const status = AWARD_STATUSES.includes(r?.status as LatestAward['status']) ? (r!.status as LatestAward['status']) : 'none'
   return { status, points: num((r?.points as number) ?? 0), clique: r?.clique === true }
 }
 
@@ -2789,6 +2846,42 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toPointsSchedule(data)
+    },
+    async videoSessionStart(postId) {
+      const { data, error } = await client.rpc('app_video_session_start', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_video_session_start')) return null
+        throw toAppError(error)
+      }
+      const r = oneRow(data)
+      if (r && r.eligible === true && typeof r.session === 'string')
+        return { eligible: true, session: r.session, durationMs: num(r.duration_ms as number), requiredMs: num(r.required_ms as number), minSeconds: num(r.min_seconds as number) }
+      return { eligible: false, reason: String(r?.reason ?? 'unavailable') }
+    },
+    async videoSessionReport(session, intervals, final) {
+      const { data, error } = await client.rpc('app_video_session_report', { p_session: session, p_intervals: intervals, p_final: final })
+      if (error) {
+        if (isMissingFunction(error, 'app_video_session_report')) return null
+        throw toAppError(error)
+      }
+      return toVideoReport(data)
+    },
+    async shareLink(postId, channel) {
+      const { data, error } = await client.rpc('app_share_link', { p_post: postId, p_channel: channel })
+      if (error) {
+        if (isMissingFunction(error, 'app_share_link')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'string' && SHARE_TOKEN.test(data) ? data : null
+    },
+    async openShared(token) {
+      const { data, error } = await client.rpc('app_open_shared', { p_token: token })
+      if (error) {
+        if (isMissingFunction(error, 'app_open_shared')) return null
+        throw toAppError(error)
+      }
+      const r = oneRow(data)
+      return { post: typeof r?.post === 'string' ? r.post : null }
     },
     async latestAward(postId, action) {
       const { data, error } = await client.rpc('app_latest_award', { p_post: postId, p_action: action })
