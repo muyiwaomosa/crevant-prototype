@@ -9,6 +9,9 @@ verification mechanism, auth, economic rule or workflow change.
 
 **Merging publishes the public site.** PR #162 stays a draft until the founder
 has reviewed the whole website and explicitly authorizes the release.
+Website publication, waitlist activation and external member access are
+separate release decisions. The claims register is
+`docs/design/website/CLAIMS-REGISTER.md`.
 
 **Apostrophes.** The approved copy uses straight apostrophes (`'`), exactly as
 written in the brief, everywhere on the site. Labels the brief writes in
@@ -62,6 +65,7 @@ page is checked by `src/public/public-site.test.tsx`.
 | 8 ONE ACCOUNT | Visual: one member, five principles | `account.principles` | `sections/OneAccount.tsx` | `ONE ACCOUNT` (no creator, supporter or qualification words in the drawing) |
 | 9 INVITATION | Label, headline, three paragraphs, CTA, line under the CTA | `invitation.eyebrow`, `invitation.headline`, `invitation.body`, `invitation.cta`, `invitation.tagline` | `sections/Invitation.tsx` | `THE INVITATION and the pilot disclosures` |
 | 9 INVITATION | Pilot disclosures (retained, BRD-10) | `pilot.details`, `invitation.disclosure` | `sections/Invitation.tsx` (`#pilot`) | same |
+| 9 INVITATION | Founder sign-off and photo (restored, earlier approved wording) | `invitation.signOff` | `sections/Invitation.tsx` | same |
 | 10 /join | Headline, three paragraphs | `join.headline`, `join.body` | `src/public/JoinPage.tsx` | `the waitlist page` |
 | 10 /join | CTA "Join the Waitlist" | `join.cta`; the form button | `waitlist/WaitlistForm.tsx` (unchanged) | `waitlist.test.tsx` |
 | 10 /join | "What happens next?" and its text, disclosure | `join.nextTitle`, `join.next`, `join.disclosure` | `src/public/JoinPage.tsx` | `the waitlist page` |
@@ -104,8 +108,8 @@ and post pictures are the licensed photos above. Re-capture: start
 `vite --config e2e/harness/website.vite.config.ts`, run
 `node e2e/harness/website/shoot.cjs <dir>`, then
 `python3 -I scripts/design/website-screens.py <dir> public/media/landing/screens`.
-They come from the current app build, not from the accepted staging build;
-see open items.
+They come from the current app build (checked against `main` at `280d63d`;
+section 9).
 
 ## 4. Waitlist confirmations: dependencies (BL-009 unchanged)
 
@@ -126,7 +130,9 @@ see open items.
   (its text already says the link may have been used). The invalid, expired,
   unsuccessful (`error`) and closed states keep their existing wording. A
   distinct already-verified message would need a BL-009 contract change,
-  which is not made here.
+  which is not made here. **Deferred** by the founder (Nov 29, decision 7).
+* The Production readiness of the waitlist (email sending, origins, notice,
+  external access) is in `docs/WAITLIST-PRODUCTION-READINESS.md`.
 
 ## 5. Legal and claims review items
 
@@ -145,43 +151,83 @@ kept word for word, listed in `FOUNDER_LOCKED_EXCEPTIONS` (exact match only,
 | L7 | "Splitpost makes eligible posts available in followers' Home feeds…" | HOW 02 Connect | Distribution coverage, not consumption: consistent with the app ("Being available doesn't mean being seen") and the "No guaranteed reach" disclosure, but worth a check |
 | L8 | "One more step." asks to check the inbox | /join confirmation | See section 4: true only once verification email sending is configured |
 
-## 6. Remaining founder decisions
+## 6. Founder decisions of Nov 29 (release preparation), as implemented
 
-1. **Final visual acceptance** of the whole website, including the hero (D11)
-   and the new section designs. Then explicit authorization for the release.
-2. **Earlier approved copy that the brief no longer includes, now off the
-   page.** Confirm its retirement: the old WHO cards; WHAT ("Imagine a better
-   kind of social media.", the three commitments); the old HOW titles,
-   bodies and the five screen callouts; the PILOT band intro ("Help shape the
-   future of Splitpost." and its three paragraphs); the old INVITATION
-   ("Let's build a better kind of social media.", the three "Better for…"
-   lines, "Everyone deserves a split.", "Be part of the beginning."); **the
-   founder sign-off with photo** (recommend bringing it back under the
-   invitation if you want a personal close); the /join "See how Splitpost
-   works" draft card and the old /join intro.
-3. **Earlier approved disclosures kept beside the new copy:** the vision
-   disclosure under WHERE, the short disclosure under the invitation CTA and
-   the full "What you should know" list (in the invitation and on /join).
-   Recommend keeping all three.
-4. **Call-to-action label while registration is closed.** Every waitlist
-   button keeps reading "Waitlist Opens Soon" until the form is switched on
-   (the existing safeguard), then "Join the Waitlist" as approved. On /join
-   the approved headline now leads, and "The Waitlist Opens Soon" moves into
-   the not-open notice.
-5. **Use-case photography:** approve the three photos (or supply your own).
-6. **HOW screens:** they come from the current app build with sample data.
-   If you want them from the accepted staging build specifically, they need
-   to be captured there (with test data only).
+| # | Decision | Implemented |
+|---|---|---|
+| 1 | Retire the previous WHO cards, old HOW callouts and old waitlist introduction | Retired (none are on the page) |
+| 2 | Retire the standalone WHAT section, with a traceability check | Retired; check in section 8 |
+| 3 | Restore the founder sign-off and photo beneath the final invitation, with the existing approved wording | Restored: "Muyiwa Omosa, Founder of Splitpost" with `/media/landing/founder.jpg`, after the call to action and its disclosure, before the pilot list (tested) |
+| 4 | Preserve all existing pilot disclosures | All kept: the hero small print, the vision disclosure under WHERE, the Earn disclosure, the invitation disclosure, the full "What you should know" list (homepage and /join), /join's disclosure, the form's own notes |
+| 5 | Keep the current-build app screenshots if they show the latest accepted member experience and no private data | Checked; section 9 |
+| 6 | Keep the status-aware waitlist button | Kept: "Waitlist Opens Soon" while the form is off, "Join the Waitlist" once it is on |
+| 7 | Defer a separate already-verified state | Deferred; BL-009 unchanged (section 4) |
+| 8 | Remove the preview images from the release changes, keep them for review | Removed from PR #162's commits (the branch's own commits rewritten, so the PR carries no preview image); kept on the records branch `claude/website-design-records` (not to be merged) under `docs/design/website/previews/` |
 
-## 7. Previews
+Earlier decisions still open: final visual acceptance of the whole site and
+the release authorization; approval of the three use-case photos. The
+earlier approved copy that the brief no longer includes (old PILOT intro, old
+invitation copy, the WHAT section, the /join "See how Splitpost works" draft
+card) is retired with decisions 1 and 2.
 
-Desktop 1440 px and mobile 390 x 844, device scale factor 2, from a local
-production site build (`npm run build:site`, `vite preview`); /join and the
+## 7. Previews (design records)
+
+Not part of the release changes. On the branch
+[`claude/website-design-records`](https://github.com/muyiwaomosa/crevant-prototype/tree/claude/website-design-records/docs/design/website/previews)
+(based on this PR's branch, previews only, never merged), in
+`docs/design/website/previews/`: desktop 1440 px and mobile 390 x 844 at
+device scale factor 2, from a local production site build; /join and the
 confirmations from the test harness with the form switched on (test values,
-nothing sent). In `previews/`:
+nothing sent).
 
 * `hero-desktop.png`, `hero-mobile.png` (first screen)
 * `who-*`, `where-*`, `use-cases-*`, `how-*`, `account-*`, `invitation-*` (`.jpg`)
 * `full-desktop.jpg`, `full-mobile.jpg`, and their `-partN.jpg` splits (at most 7,500 px tall each); `how-*-partN.jpg` likewise
 * `join-desktop.png`, `join-mobile.png` (full page)
 * `confirm-submitted-*.png` ("One more step."), `confirm-verified-*.png` ("You're on the list!")
+
+## 8. WHAT traceability check (decision 2)
+
+Each substantive commitment of the retired WHAT section (SP-BRAND-002), and
+where the new approved copy or a retained disclosure still carries it. No
+copy was added.
+
+| Retired WHAT wording | Carried by (approved copy, verbatim) | Result |
+|---|---|---|
+| "A place where creators can spend less time chasing algorithms and more time creating something valuable." | WHO: "Your value shouldn't be determined by an algorithm."; WHERE: "…instead of depending on the hope that your next post goes viral." | Carried |
+| "Where the people who choose to follow you can easily find your content." | HOW 02: "Following someone should mean something. Splitpost makes eligible posts available in followers' Home feeds…" | Carried |
+| "Where building an audience can become the foundation for building a sustainable business." | WHERE: "Work towards building a sustainable business around what you love…"; HOW 03 title "Build something more than a following." | Carried |
+| "Where supporting your favourite creators means more than giving them another view." | HOW 04: "Your support is worth more than a like." | Carried |
+| "A place where your time, your talent and your contributions matter." | WHERE: "Make your time online more meaningful."; HOW 04: "…helping you see the difference you're making…" | Carried in substance |
+| "That's the future we're building at Splitpost." / "A social network where success is something we can share." | WHERE: "That's the future we're building with Splitpost."; "Grow together. Benefit together."; "…the more value we create for one another, the more opportunities we have to grow together." | Carried |
+| Commitment "Meaningful connections: People before algorithms." | WHO headline (algorithm); HOW 02; ONE ACCOUNT body | Carried in substance; the line "People before algorithms." is **not carried** |
+| Commitment "Sustainable growth: Relationships before virality." | WHERE: "Build a community, not just a following." and "…instead of depending on the hope that your next post goes viral." | Carried in substance; the line "Relationships before virality." is **not carried** |
+| Commitment "Shared success: Recognize those who contribute." | HOW 04: "Splitpost recognizes eligible contributions through Connection Points…"; WHERE: "Grow together. Benefit together." | Carried in substance; the line "Recognize those who contribute." is **not carried** |
+| The heading "Our three commitments" (the three as a named set) | Nothing | **Not carried**: there is no named list of platform commitments on the page |
+| Disclosure "This is our long-term vision, not a promise of income during the pilot." | Retained verbatim under WHERE | Carried |
+
+**Result:** every substantive commitment is still on the page in the
+approved WHO, WHERE and HOW copy, and the vision disclosure is kept
+verbatim. What is gone is the named "three commitments" set and its three
+short lines. The founder may decide whether that set should return.
+Nothing was added.
+
+## 9. App screenshot check (decision 5)
+
+* **Build.** The five screens were captured from this branch's code. After
+  rebasing on `main` at `280d63d` (which includes #159, #161 and #163), they
+  were captured again with the same harness and compared pixel by pixel with
+  the committed ones: **identical on all five**. So they show the current
+  member app, including the latest goal wording. #163 changed only the
+  under-review and welcome sentences, which none of the five screens show.
+* **Official account.** None of the five screens shows the official
+  `@splitpost` account or its welcome post. The Home screen shows a member's
+  feed with the welcome post already dismissed, which the app allows. The
+  badge, visual welcome and Follow-only actions (#159, #161) are therefore
+  not pictured, and nothing pictured contradicts them.
+* **Data.** Only fictional sample people (Clara Bennett, Amira Haddad, Daniel
+  Mensah, Leah Park, George Adams; the viewer "Maya Chen") with the licensed
+  stock photos of the asset register. Amounts are simulated and marked
+  "Simulated" in the app, and each screen is captioned "illustrative sample
+  people and data. Amounts are simulated." No member, pilot, staging or
+  Production data, email address or account identifier appears.
