@@ -402,3 +402,6 @@ connection strings.
 | 2026-11-27 | Video release decision dry run | run 46063637097 | `7c0411a` | Exactly 20261220000000 |
 | 2026-11-27 | Video release decision apply (founder approved; daily backup 10:00:34 UTC, within the approved 24 hour objective; the migration changes no data) | run 46064254403 | `7c0411a` | Applied and recorded; member checks passed, 0 skipped; check 036 passed (cap not yet set, uploads off, playback on, 0 device test records) |
 | 2026-11-27 | Video switched on (founder: 50 GB cap, New video uploads on with a reason); PROD-VID-1 fixed (`media-src` for the member project) and accepted | PR #138 | `787c465` | First video shows a preview, plays with sound, plays after a refresh |
+| 2026-11-29 | Apply 20261228000000 and 20261229000000, independent of the held migrations (founder approved; backup confirmed) | run 46222249115 | `9fab3bd` | Exactly these two pushed; held 20261223000000 to 20261227000000 not pushed; member checks passed |
+| 2026-11-29 | Second apply at the same commit | run 46223159781 | `9fab3bd` | "Remote database is up to date"; nothing changed |
+| 2026-11-29 | Check after the apply | run 46223588554 | `9fab3bd` | Nothing pending; 044 and 045 passed (pilot start not set; policies not required); invitations approved; external access closed (founder only); 0 skipped, 5 held |
