@@ -2,8 +2,8 @@
 # Tests the staging rollback of 20261227000000 (SP-UX-004 acceptance
 # refinements to the official Splitpost account),
 # scripts/db/staging-rollback-official-refinements.sql, against a LOCAL
-# Supabase database. Local only. Called by scripts/db/rollback-test.sh first
-# (it is the newest migration).
+# Supabase database. Local only. Called by scripts/db/rollback-test.sh once
+# the early access cohort and pilot baseline (20261228000000) is rolled back.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"

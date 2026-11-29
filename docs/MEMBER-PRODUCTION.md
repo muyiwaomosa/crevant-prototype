@@ -317,6 +317,33 @@ to member Production.
 * **Releasing a migration is a reviewed change.** A pull request removes its
   line. The next member Production plan then lists it as pending.
 
+### Independent migrations: `supabase/members-independent-migrations.txt`
+
+Held migrations must normally be the newest. One reviewed exception: a
+migration newer than the held ones that doesn't depend on them can be listed
+here, and member Production then receives it while the held ones stay held.
+The first is 20261228000000 (the early access cohort and pilot baseline,
+`docs/INTELLIGENCE.md`), needed before controlled early access opens, then
+20261229000000 (member policy acceptance, `docs/policies/PUBLISHING.md`),
+needed before the published policies are required.
+
+* **What makes a migration independent.** It creates new objects, and
+  replaces only functions that no held migration defines or replaces
+  (20261229000000 replaces the account creation hook). It redefines no
+  function, view, table or trigger that a held migration defines or replaces,
+  and uses nothing that only a held migration creates.
+  `scripts/members-workflows.test.mjs` reads the files and checks this.
+* **Proved on the real sequence.** `scripts/db/members-workflow-test.sh` (run
+  in CI and before every member Production apply) applies exactly the folder
+  `members-subset.sh prepare ... all` builds, with the held migrations left
+  out, and runs every member check with `--require-all`, including the
+  independent migration's own check.
+* **The list fails closed.** The workflow fails if a line is malformed, a
+  version is listed twice, unknown, held, or not newer than every held one.
+* **Releasing a held migration afterwards** means pushing it older than a
+  migration already applied (`supabase db push --include-all`). That release
+  is its own reviewed change.
+
 ## Sequence (each step separately approved; none is done by this PR)
 
 1. Provision `splitpost-members-production` (Pro org, `ca-central-1`, Micro).

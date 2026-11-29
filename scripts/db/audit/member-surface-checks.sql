@@ -317,6 +317,10 @@ begin
   if to_regclass('social.official_account') is not null then
     expected := expected || official;
   end if;
+  -- Early access cohort and pilot baseline (20261228000000): the founder's split.
+  if to_regclass('ops.pilot_baseline') is not null then
+    expected := expected || array['public.app_founder_program()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

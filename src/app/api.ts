@@ -652,6 +652,34 @@ export interface FounderOverview {
   governance: Record<string, number | string | null> & { kind: MetricKind }
   operations: Record<string, number | string | boolean> & { kind: MetricKind }
 }
+/** Early access apart from the formal pilot (20261228000000): acquisition cohorts and reporting periods. */
+export type AcquisitionCohort = 'early_access' | 'pilot'
+export interface ProgramCohortFigures {
+  active_members: number
+  registrations: number
+  by_referral: number
+  activation_eligible: number
+  activated: number
+}
+export interface ProgramPeriod {
+  from: string | null
+  to: string
+  connections: { kind: 'actual'; definition: string; total: number; founder_dependent: number; early_access_consumers: number; pilot_consumers: number; test: number }
+  registrations: number
+  posts: number
+  meaningful_comments: number
+  follows: number
+  recognized_points: { kind: 'simulated'; points: number }
+}
+export interface FounderProgram {
+  generated_at: string
+  pilot_starts_at: string | null
+  pilot_started: boolean
+  joining_now: AcquisitionCohort
+  cohorts: Record<AcquisitionCohort, ProgramCohortFigures>
+  periods: { early_access: ProgramPeriod; pilot: ProgramPeriod | null }
+  pilot_weeks: Array<{ week_start: string; from: string; connections: number; founder_dependent: number; early_access_consumers: number; pilot_consumers: number; test: number }>
+}
 
 /** Governance (20261206000000). */
 export type EnforcementLevel = 'warning' | 'restriction' | 'suspension'
@@ -1049,6 +1077,8 @@ export interface AppApi {
   creatorInsights(days: number): Promise<CreatorInsights | null>
   myContributionInsights(): Promise<ContributionInsights | null>
   founderOverview(): Promise<FounderOverview | null>
+  /** Early access and the pilot (20261228000000). Null before the migration. */
+  founderProgram(): Promise<FounderProgram | null>
   /** Records that the member opened someone else's post (qualifying consumption). Best effort. */
   noteOpen(postId: string): Promise<void>
   founderAttributeCampaignRevenue(id: string, month: string, netCents: number): Promise<{ contentCents: number; feedCents: number }>
@@ -2810,6 +2840,14 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return data as FounderOverview
+    },
+    async founderProgram() {
+      const { data, error } = await client.rpc('app_founder_program')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_program')) return null
+        throw toAppError(error)
+      }
+      return data as FounderProgram
     },
     async noteOpen(postId) {
       const { error } = await client.rpc('app_note_open', { p_post: postId })

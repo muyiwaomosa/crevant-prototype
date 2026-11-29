@@ -75,7 +75,9 @@ begin
                               'app_founder_waitlist_decide', 'app_founder_waitlist_forget', 'app_founder_waitlist_overview',
                               -- 20261225000000 adds publishing as the official account; checked in 041.
                               'app_founder_official_audience_count', 'app_founder_official_edit', 'app_founder_official_publish',
-                              'app_founder_official_status', 'app_founder_official_withdraw'))
+                              'app_founder_official_status', 'app_founder_official_withdraw',
+                              -- 20261228000000 adds the early access and pilot split; checked in 044.
+                              'app_founder_program'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

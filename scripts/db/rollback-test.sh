@@ -16,9 +16,12 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the official account's acceptance
-# refinements (20261227000000, scripts/db/rollback-official-refinements-test.sh,
-# the newest, so it goes first), sponsored distribution to several
+# Later migrations follow the waitlist: member policy acceptance
+# (20261229000000, scripts/db/rollback-policy-acceptance-test.sh, the newest,
+# so it goes first), the early access cohort and pilot baseline
+# (20261228000000, scripts/db/rollback-acquisition-cohort-test.sh), the official account's acceptance
+# refinements (20261227000000, scripts/db/rollback-official-refinements-test.sh),
+# sponsored distribution to several
 # categories (20261226000000, scripts/db/rollback-ads-multi-category-test.sh),
 # the official account (20261225000000,
 # scripts/db/rollback-official-account-test.sh), waitlist review and invitations
@@ -140,8 +143,38 @@ refuses() {
 REFINE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261227000000')")
 ADSMULTI=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261226000000')")
 OFFICIAL=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261225000000')")
+COHORT=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261228000000')")
+POLICIES=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261229000000')")
+if [ "$POLICIES" = t ]; then
+  # The newest migration (member policy acceptance) goes first.
+  if [ "$COHORT" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-acquisition-cohort.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the acquisition cohort rollback refuses while policy acceptance is recorded" \
+      || bad "the acquisition cohort rollback did not refuse while policy acceptance is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-policy-acceptance-test.sh; then
+    ok "policy acceptance: the rollback refuses while a later migration exists or versions were required, and otherwise restores the account creation hook and removes the requirement and records exactly"
+  else
+    bad "the policy acceptance rollback tests failed"
+  fi
+fi
+if [ "$COHORT" = t ]; then
+  # Then the early access cohort and pilot baseline.
+  if [ "$REFINE" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-official-refinements.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the official refinements rollback refuses while the acquisition cohort is recorded" \
+      || bad "the official refinements rollback did not refuse while the acquisition cohort is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-acquisition-cohort-test.sh; then
+    ok "acquisition cohort: the rollback refuses while a later migration exists or a pilot start was set, and otherwise removes the cohort, the baseline and the report exactly"
+  else
+    bad "the acquisition cohort rollback tests failed"
+  fi
+fi
 if [ "$REFINE" = t ]; then
-  # The newest migration (the official account's acceptance refinements) goes first.
+  # Then the official account's acceptance refinements.
   out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ads-multi-category.sql 2>&1); code=$?
   [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
     && ok "the ads multi category rollback refuses while the official refinements are recorded" \
@@ -946,9 +979,33 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$REFINE" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-official-refinements.sql 2>&1); code=$?
+                                                          if [ "$COHORT" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the official refinements rollback refuses while the acquisition cohort is recorded" \
+                                                              || bad "the official refinements rollback did not refuse after reapply while the acquisition cohort is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the official refinements rollback check passes again" \
+                                                              || bad "official refinements rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$COHORT" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-acquisition-cohort.sql 2>&1); code=$?
+                                                          if [ "$POLICIES" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the acquisition cohort rollback refuses while policy acceptance is recorded" \
+                                                              || bad "the acquisition cohort rollback did not refuse after reapply while policy acceptance is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the acquisition cohort rollback check passes again" \
+                                                              || bad "acquisition cohort rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$POLICIES" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the official refinements rollback check passes again" \
-                                                            || bad "official refinements rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the policy acceptance rollback check passes again" \
+                                                            || bad "policy acceptance rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
