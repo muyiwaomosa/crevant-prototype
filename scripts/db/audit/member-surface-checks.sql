@@ -333,6 +333,10 @@ begin
                                   'public.app_founder_release_award(bigint,text)',
                                   'public.app_founder_decide_connection_qualification(uuid,boolean,text,text,text)'];
   end if;
+  -- Policy re-acceptance (20261231200000): the member's own document status and acceptance.
+  if to_regprocedure('public.app_my_policy_status()') is not null then
+    expected := expected || array['public.app_my_policy_status()', 'public.app_accept_current_policies(text,jsonb)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

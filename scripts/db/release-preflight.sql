@@ -1,10 +1,10 @@
--- READ ONLY. SP-GAM-003 Production release preflight (docs/SP-GAM-003-RELEASE.md,
--- step 3). Run in the SQL Editor of member Production before anything is
+-- READ ONLY. SP-GAM-003 Production release preflight (docs/SP-GAM-003-RELEASE.md).
+-- Run in the SQL Editor of member Production before anything is
 -- applied. In every row, value must equal expected, except "members to
 -- notify", which lists the members who joined under Rewards Rules 1.0 (see the
 -- release guide).
-select 'migrations: 20261230000000, 20261231000000, 20261231100000 not yet applied' as check_name,
-       (select count(*)::text from supabase_migrations.schema_migrations where version in ('20261230000000', '20261231000000', '20261231100000')) as value,
+select 'migrations: 20261230000000, 20261231000000, 20261231100000, 20261231200000 not yet applied' as check_name,
+       (select count(*)::text from supabase_migrations.schema_migrations where version in ('20261230000000', '20261231000000', '20261231100000', '20261231200000')) as value,
        '0' as expected
 union all
 select 'migrations: the latest applied is 20261229000000 (policy acceptance)',
@@ -19,8 +19,8 @@ union all
 select 'qualification: no supporter (consumer) qualification exists under the earlier goals framework',
        (select count(*)::text from sim.qualifications where audience = 'consumer'), '0'
 union all
-select 'switches: progression is off',
-       coalesce((select enabled::text from ops.feature_switches where feature = 'progression'), 'missing'), 'false'
+select 'switches: progression (legacy goals) may be on now; the release turns it off',
+       coalesce((select enabled::text from ops.feature_switches where feature = 'progression'), 'missing'), 'true or false (either is fine here)'
 union all
 select 'ledger: no award has been settled twice (the release adds a unique index)',
        (select count(*)::text from (select reverses from sim.points_ledger where status = 'settled' group by reverses having count(*) > 1) d), '0'
@@ -34,7 +34,8 @@ select 'members to notify: active members other than the founder and testers, wi
                  from ops.member_access a
                  join public.profiles p on p.id = a.user_id
                  left join ops.policy_acceptances pa on pa.user_id = a.user_id and pa.document = 'rewards'
-                 where a.status = 'active' and a.cohort not in ('founder', 'tester')
-                   and not exists (select 1 from social.official_account o where o.user_id = a.user_id)), 'none'),
+                 -- No reference to social.official_account: that table comes with
+                 -- 20261225000000, held from member Production.
+                 where a.status = 'active' and a.cohort not in ('founder', 'tester')), 'none'),
        'none, or only accounts you recognise as your own test accounts'
 ;

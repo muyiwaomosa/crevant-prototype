@@ -295,7 +295,8 @@ to member Production.
 
 20261230000000 (the SP-GAM-003 Connection Economy, `docs/REWARDS.md`),
 20261231000000 (the Discover corrections, `docs/DISCOVERY.md`) and
-20261231100000 (the qualification basis guard) were held too, and are
+20261231100000 (the qualification basis guard) were held too, and with
+20261231200000 (existing members accept a later policy version in the app), and are
 released together as independent migrations by the SP-GAM-003 Production
 release (`docs/SP-GAM-003-RELEASE.md`). They are newer than every held one,
 so nothing pushed can depend on a held migration, and
@@ -337,7 +338,7 @@ The first is 20261228000000 (the early access cohort and pilot baseline,
 `docs/INTELLIGENCE.md`), needed before controlled early access opens, then
 20261229000000 (member policy acceptance, `docs/policies/PUBLISHING.md`),
 needed before the published policies are required, then the SP-GAM-003
-release: 20261230000000, 20261231000000 and 20261231100000
+release: 20261230000000, 20261231000000, 20261231100000 and 20261231200000
 (`docs/SP-GAM-003-RELEASE.md`).
 
 * **What makes a migration independent.** It creates new objects, and
@@ -355,7 +356,7 @@ release: 20261230000000, 20261231000000 and 20261231100000
   version is listed twice, unknown, held, or not newer than the oldest held
   one.
 * **Independent migrations newer than the held ones.** 20261230000000,
-  20261231000000 and 20261231100000 define and use nothing that only
+  20261231000000, 20261231100000 and 20261231200000 define and use nothing that only
   20261223000000 to 20261227000000 create (`scripts/members-workflows.test.mjs`),
   so member Production receives them on top of what it has, while the held
   ones stay held.
