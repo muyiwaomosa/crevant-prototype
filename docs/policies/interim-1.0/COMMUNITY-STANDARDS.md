@@ -2,7 +2,7 @@
 
 # Splitpost Community Standards
 
-Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Contact: [FOUNDER TO CONFIRM: support email]
+Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Contact: support@splitpost.ca
 
 These standards apply to every member during controlled early access, in posts, comments, profiles, reposts, shares and referrals. They govern harmful behaviour, not opinions: disagreement, criticism and debate are allowed.
 

@@ -2,7 +2,7 @@
 
 # Splitpost Rewards Rules (Connection Points, simulated earnings and goals)
 
-Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: [FOUNDER TO CONFIRM: legal entity name]
+Version: 1.0-interim | Effective date: [FOUNDER TO CONFIRM: effective date] | Operator: 1000859123 ONTARIO INC.
 
 ## Read this first
 
