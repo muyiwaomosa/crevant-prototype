@@ -6,8 +6,15 @@ import type { ReactNode } from 'react'
  * lists, tables, quotes, rules, bold, italics and links. Nothing is inserted
  * as HTML, so the text can't add markup or scripts. Links are kept only for
  * https, mailto and this site's own paths; anything else stays plain text.
- * A leading "# Title" line is left out: the page shows the title itself.
+ * The first "# Title" line is left out: the page shows it as its title
+ * (policyTitle). Everything else, including any label such as "not legally
+ * reviewed", is shown as written.
  */
+
+/** The text's own title (its first "# " heading), if it has one. */
+export function policyTitle(markdown: string): string | null {
+  return /^#\s+(.+)$/m.exec(markdown)?.[1].trim() ?? null
+}
 
 type Block =
   | { kind: 'heading'; level: 2 | 3 | 4; text: string }
@@ -29,7 +36,7 @@ export function parsePolicy(markdown: string): Block[] {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
   const blocks: Block[] = []
   let i = 0
-  let first = true
+  let titleSkipped = false
   while (i < lines.length) {
     const line = lines[i]
     const t = line.trim()
@@ -39,12 +46,11 @@ export function parsePolicy(markdown: string): Block[] {
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(t)
     if (h) {
-      if (!(first && h[1].length === 1)) blocks.push({ kind: 'heading', level: Math.min(4, Math.max(2, h[1].length)) as 2 | 3 | 4, text: h[2] })
-      first = false
+      if (h[1].length === 1 && !titleSkipped) titleSkipped = true
+      else blocks.push({ kind: 'heading', level: Math.min(4, Math.max(2, h[1].length)) as 2 | 3 | 4, text: h[2] })
       i++
       continue
     }
-    first = false
     if (/^(-{3,}|\*{3,})$/.test(t)) {
       blocks.push({ kind: 'rule' })
       i++

@@ -14,10 +14,10 @@ import { PublicNotFound } from './PublicNotFound'
 import { PrivacyPage } from './PrivacyPage'
 import { PilotAccessPage } from './PilotAccessPage'
 import { PolicyPage } from './policies/PolicyPage'
-import { APPROVED_MEMBER_POLICIES, type ApprovedPolicy } from './policies/approved'
+import type { ApprovedPolicy } from './policies/approved'
 import { SignInPage } from './auth/SignInPage'
 import { PublicPostPage } from './PublicPostPage'
-import { RegisterPage } from './auth/RegisterPage'
+import { RegisterPage, registrationPolicies } from './auth/RegisterPage'
 import { ForgotPasswordPage } from './auth/ForgotPasswordPage'
 import { ConfirmPage } from './auth/ConfirmPage'
 import { SetPasswordPage } from './auth/SetPasswordPage'
@@ -92,12 +92,12 @@ function memberAreaRoute() {
 }
 
 /**
- * The approved member documents (src/public/policies), each at its own path.
- * Only approved ones exist: today there are none, so these paths are served
- * as before (not found, or /app on the member app address).
+ * The member documents (src/public/policies), each at its own path, only
+ * once published: today there are none, so these paths are served as before
+ * (not found, or /app on the member app address).
  */
-function policyRoutes(backTo: string, policies: ApprovedPolicy[] = APPROVED_MEMBER_POLICIES) {
-  return policies.map((p) => <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage policy={p} backTo={backTo} />} />)
+function policyRoutes(backTo: string, policies: ApprovedPolicy[] | null = registrationPolicies()) {
+  return (policies ?? []).map((p) => <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage policy={p} backTo={backTo} />} />)
 }
 
 /** Previews and local builds: the public site pages, the account pages and the members area. */

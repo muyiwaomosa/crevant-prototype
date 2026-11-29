@@ -1,33 +1,39 @@
-import { MEMBER_POLICY_DOCUMENTS, looksLikeDraft, policyApproval, type Approvals, type PolicyDocument } from './registry'
-import approvals from './approved-policies.json'
+import { MEMBER_POLICY_DOCUMENTS, hasPlaceholders, policyHeader, type PolicyDocument } from './registry'
+import { POLICIES_PUBLISHED } from './published'
 
 /**
- * The approved texts, exactly as approved (Markdown, rendered by PolicyText).
- * None exists yet: the drafts live in docs/policies and are never bundled.
+ * The texts, read from docs/policies exactly as written, and only once
+ * POLICIES_PUBLISHED is true: while it is false the branch is dead code, so no
+ * policy text (draft or otherwise) is in the app's bundle.
  */
-const TEXTS = import.meta.glob('./text/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const TEXTS: Record<string, string> = POLICIES_PUBLISHED
+  ? (import.meta.glob(
+      ['/docs/policies/TERMS-OF-USE-DRAFT.md', '/docs/policies/PRIVACY-NOTICE-MEMBER-DRAFT.md', '/docs/policies/COMMUNITY-STANDARDS-DRAFT.md', '/docs/policies/REWARDS-RULES-DRAFT.md'],
+      { query: '?raw', import: 'default', eager: true },
+    ) as Record<string, string>)
+  : {}
 
 export type ApprovedPolicy = PolicyDocument & { version: string; effectiveDate: string; text: string }
 
-/** A document that is approved and whose text is present and free of draft markers; otherwise null. */
-export function approvedPolicy(doc: PolicyDocument, from: Approvals = approvals as Approvals, texts: Record<string, string> = TEXTS): ApprovedPolicy | null {
-  const approval = policyApproval(doc.key, from)
-  const text = texts[`./text/${doc.key}.md`]
-  if (!approval || typeof text !== 'string' || !text.trim() || looksLikeDraft(text)) return null
-  return { ...doc, ...approval, text }
+/** A document whose text is present and publishable (see registry.ts); otherwise null. */
+export function approvedPolicy(doc: PolicyDocument, texts: Record<string, string> = TEXTS): ApprovedPolicy | null {
+  const text = texts[`/${doc.file}`]
+  if (typeof text !== 'string' || !text.trim() || hasPlaceholders(text)) return null
+  const header = policyHeader(text)
+  return header ? { ...doc, ...header, text } : null
 }
 
-/** Every approved document, in order. Empty today. */
-export function approvedPolicies(from: Approvals = approvals as Approvals, texts: Record<string, string> = TEXTS): ApprovedPolicy[] {
-  return MEMBER_POLICY_DOCUMENTS.map((d) => approvedPolicy(d, from, texts)).filter((p): p is ApprovedPolicy => p !== null)
+/** Every publishable document, in order. Empty while unpublished. */
+export function approvedPolicies(texts: Record<string, string> = TEXTS): ApprovedPolicy[] {
+  return MEMBER_POLICY_DOCUMENTS.map((d) => approvedPolicy(d, texts)).filter((p): p is ApprovedPolicy => p !== null)
 }
 
 export const APPROVED_MEMBER_POLICIES: ApprovedPolicy[] = approvedPolicies()
 
-/** All four documents when every one is approved, in order; otherwise null, so registration can't show them. */
+/** All four documents when every one is publishable, in order; otherwise null, so nothing is shown. */
 export function completePolicySet(policies: ApprovedPolicy[] = APPROVED_MEMBER_POLICIES): ApprovedPolicy[] | null {
   return policies.length === MEMBER_POLICY_DOCUMENTS.length ? policies : null
 }
 
-/** The bundled text files, for the tests. */
+/** The texts in the bundle (none while unpublished), for the tests. */
 export const POLICY_TEXT_FILES: readonly string[] = Object.keys(TEXTS)

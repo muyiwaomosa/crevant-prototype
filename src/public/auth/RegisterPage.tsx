@@ -9,6 +9,7 @@ import { passwordProblem } from './SetPasswordPage'
 import { REGISTRATION_CODE, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
+import { POLICIES_PUBLISHED } from '../policies/published'
 
 /**
  * Controlled registration through an invitation or referral link
@@ -25,20 +26,21 @@ import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
  * seven days and used even if another link is opened later.
  *
  * On the production member app address the page stays closed until the
- * reviewed member documents are published (POLICIES_PUBLISHED, changed only
- * in a reviewed pull request; docs/policies/PUBLISHING.md). Previews and local
- * builds show the form for testing; the database still decides who may
- * register.
+ * member documents are published (POLICIES_PUBLISHED in
+ * src/public/policies/published.ts, changed only in a reviewed pull request;
+ * docs/policies/PUBLISHING.md). Previews and local builds show the form for
+ * testing; the database still decides who may register.
  *
- * Once published, the form links the four approved documents (Terms of Use,
- * Member Privacy Notice, Community Standards, Rewards Rules) with their
- * versions and requires the member to accept them. The versions accepted and
- * the wording shown travel with the sign-up (policies_accepted), and the
- * database enforces and records them once the founder requires those
- * versions (20261229000000). Publishing needs all four approved texts
- * (src/public/policies); with any missing, registration stays closed.
+ * Once published, the form links the four documents in docs/policies (Terms
+ * of Use, Member Privacy Notice, Community Standards, Rewards Rules) with the
+ * version each text states, and requires the member to accept them. The
+ * versions accepted and the wording shown travel with the sign-up
+ * (policies_accepted), and the database enforces and records them once the
+ * founder requires those versions (20261229000000). Publishing needs all four
+ * texts publishable (1.0 or later, not draft, no unfilled placeholder); with
+ * any missing, registration stays closed.
  */
-export const POLICIES_PUBLISHED = false
+export { POLICIES_PUBLISHED }
 
 /** The acceptance wording shown at registration. A new wording needs a new version. */
 export const POLICY_ACCEPTANCE_WORDING = 'policies-v1'

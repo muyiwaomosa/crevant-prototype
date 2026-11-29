@@ -7,9 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { PublicRoutes } from '../PublicApp'
 import { resolveEntry } from '../../entry'
-import approvals from './approved-policies.json'
-import { MEMBER_POLICY_DOCUMENTS, approvedPolicyPaths, looksLikeDraft, policyApproval } from './registry'
-import { APPROVED_MEMBER_POLICIES, POLICY_TEXT_FILES, approvedPolicies, completePolicySet, type ApprovedPolicy } from './approved'
+import { MEMBER_POLICY_DOCUMENTS, policyHeader, publishable } from './registry'
+import { APPROVED_MEMBER_POLICIES, POLICY_TEXT_FILES, approvedPolicies, approvedPolicy, completePolicySet, type ApprovedPolicy } from './approved'
 import { PolicyPage } from './PolicyPage'
 import { PolicyText } from './PolicyText'
 import {
@@ -23,10 +22,16 @@ import {
 } from '../auth/RegisterPage'
 
 const CODE = '0123456789abcdef'
-const APPROVED_TEXT = '# Title\n\nThese are the approved terms.\n\n## 1. Your account\n\n* One account per person.\n* You are 18 or older.\n'
-const FIXTURE_APPROVALS = Object.fromEntries(MEMBER_POLICY_DOCUMENTS.map((d) => [d.key, { version: '1.0', effectiveDate: '2027-01-15' }]))
-const FIXTURE_TEXTS = Object.fromEntries(MEMBER_POLICY_DOCUMENTS.map((d) => [`./text/${d.key}.md`, `${APPROVED_TEXT}\nThis is the ${d.title}.\n`]))
-const fixturePolicies = () => approvedPolicies(FIXTURE_APPROVALS, FIXTURE_TEXTS)
+// An interim text as the docs/policies files will carry it, label included.
+const text = (title: string, version = '1.0-interim', date = '2026-12-01') =>
+  `> **Interim Early Access Policy. Not legally reviewed.**\n\n# Splitpost ${title}\n\nVersion: ${version} | Effective date: ${date}\n\n## 1. Your account\n\n* One account per person.\n* You are 18 or older.\n`
+const FIXTURE_TEXTS = Object.fromEntries(MEMBER_POLICY_DOCUMENTS.map((d) => [`/${d.file}`, text(d.title)]))
+const fixturePolicies = () => approvedPolicies(FIXTURE_TEXTS)
+// The real files, read the way the app reads them once published.
+const REAL_TEXTS = import.meta.glob(
+  ['/docs/policies/TERMS-OF-USE-DRAFT.md', '/docs/policies/PRIVACY-NOTICE-MEMBER-DRAFT.md', '/docs/policies/COMMUNITY-STANDARDS-DRAFT.md', '/docs/policies/REWARDS-RULES-DRAFT.md'],
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>
 
 beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
@@ -72,36 +77,42 @@ function fill(accept: boolean | null) {
 }
 
 describe('member policies: off until counsel approves and a reviewed PR publishes them', () => {
-  it('nothing is published or approved in this build', () => {
+  it('nothing is published in this build, and no policy text is in the app', () => {
     expect(POLICIES_PUBLISHED).toBe(false)
     expect(registrationPolicies()).toBeNull()
     expect(APPROVED_MEMBER_POLICIES).toEqual([])
     expect(POLICY_TEXT_FILES).toEqual([])
-    expect(approvedPolicyPaths()).toEqual([])
-    for (const d of MEMBER_POLICY_DOCUMENTS) expect((approvals as Record<string, unknown>)[d.key], d.key).toBeNull()
   })
 
-  it('publishing needs all four approved texts: the flag alone never opens registration', () => {
-    if (POLICIES_PUBLISHED) expect(completePolicySet(), 'POLICIES_PUBLISHED is true but not every document is approved').not.toBeNull()
-    expect(registrationPolicies(true, completePolicySet())).toBeNull()
+  it('the app reads the four files in docs/policies, which exist', () => {
+    expect(Object.keys(REAL_TEXTS).sort()).toEqual(MEMBER_POLICY_DOCUMENTS.map((d) => `/${d.file}`).sort())
+    for (const d of MEMBER_POLICY_DOCUMENTS) expect(readFileSync(d.file, 'utf8'), d.file).toBe(REAL_TEXTS[`/${d.file}`])
+  })
+
+  it('publishing needs all four texts publishable: the flag alone never opens registration', () => {
+    // Whatever the files hold now, each is shown only if publishable, and all four are needed.
+    const real = approvedPolicies(REAL_TEXTS)
+    for (const d of MEMBER_POLICY_DOCUMENTS) expect(approvedPolicy(d, REAL_TEXTS) !== null, d.file).toBe(publishable(REAL_TEXTS[`/${d.file}`]))
+    if (POLICIES_PUBLISHED) expect(completePolicySet(real), 'POLICIES_PUBLISHED is true but not every document in docs/policies is publishable').not.toBeNull()
     expect(registrationPolicies(true, completePolicySet(fixturePolicies().slice(0, 3)))).toBeNull()
     expect(registrationPolicies(false, fixturePolicies())).toBeNull()
     expect(registrationPolicies(true, fixturePolicies())?.map((p) => p.key)).toEqual(['terms', 'privacy', 'standards', 'rewards'])
   })
 
-  it('a draft is never treated as approved: the v0.1 drafts, 0.x versions, missing texts and placeholders are refused', () => {
-    for (const d of MEMBER_POLICY_DOCUMENTS) {
-      const draft = readFileSync(d.draft, 'utf8')
-      expect(looksLikeDraft(draft), d.draft).toBe(true)
-      expect(approvedPolicies({ [d.key]: { version: '1.0', effectiveDate: '2027-01-15' } }, { [`./text/${d.key}.md`]: draft }), d.draft).toEqual([])
-    }
-    expect(policyApproval('terms', { terms: { version: '0.1', effectiveDate: '2027-01-15' } })).toBeNull()
-    expect(policyApproval('terms', { terms: { version: '1.0' } })).toBeNull()
-    expect(policyApproval('terms', { terms: { version: '1.0', effectiveDate: '2027-01-15' } })).toEqual({ version: '1.0', effectiveDate: '2027-01-15' })
-    expect(approvedPolicies(FIXTURE_APPROVALS, {})).toEqual([])
-    for (const marker of ['[Legal entity name]', '[parameter: pool share]', 'Review note: check this', 'DRAFT v0.2', 'Not in force.'])
-      expect(looksLikeDraft(`${APPROVED_TEXT}${marker}`), marker).toBe(true)
-    expect(looksLikeDraft(APPROVED_TEXT)).toBe(false)
+  it('takes the version and date from the text itself (1.0-interim included); a draft, a 0.x version or a placeholder is never publishable', () => {
+    expect(policyHeader(text('Terms'))).toEqual({ version: '1.0-interim', effectiveDate: '2026-12-01' })
+    expect(policyHeader(text('Terms', '1.0', 'January 15, 2027'))).toEqual({ version: '1.0', effectiveDate: 'January 15, 2027' })
+    expect(policyHeader('**Version:** 1.1 | **Effective date:** 2027-03-01')).toEqual({ version: '1.1', effectiveDate: '2027-03-01' })
+    // The v0.1 drafts' own header.
+    expect(publishable('Version: 0.1 (draft) | Effective date: [Effective date] | Operator: [Legal entity name]')).toBe(false)
+    expect(publishable(text('Terms', '0.2'))).toBe(false)
+    expect(publishable(text('Terms').replace('1.0-interim', '1.0 (draft)'))).toBe(false)
+    expect(publishable(text('Terms').replace('| Effective date: 2026-12-01', ''))).toBe(false)
+    for (const marker of ['[Legal entity name]', '[Registered address]', '[parameter: pool share]', '[Retention period: logs]'])
+      expect(publishable(`${text('Terms')}\nOperator: ${marker}\n`), marker).toBe(false)
+    // A label such as "Not legally reviewed" is part of the text, shown as written.
+    expect(publishable(text('Terms'))).toBe(true)
+    expect(approvedPolicies({})).toEqual([])
   })
 })
 
@@ -160,7 +171,7 @@ describe('once published (with approved texts supplied in the test)', () => {
     for (const d of MEMBER_POLICY_DOCUMENTS) {
       const link = box.getByRole('link', { name: d.title })
       expect(link.getAttribute('href')).toBe(d.path)
-      expect(link.closest('li')?.textContent).toBe(`${d.title} (version 1.0)`)
+      expect(link.closest('li')?.textContent).toBe(`${d.title} (version 1.0-interim)`)
     }
     expect(screen.queryByTestId('policies-pending')).toBeNull()
     fill(false)
@@ -178,7 +189,7 @@ describe('once published (with approved texts supplied in the test)', () => {
     expect(data).toEqual({
       registration_code: CODE,
       adult_attested: true,
-      policies_accepted: { wording: POLICY_ACCEPTANCE_WORDING, terms: '1.0', privacy: '1.0', standards: '1.0', rewards: '1.0' },
+      policies_accepted: { wording: POLICY_ACCEPTANCE_WORDING, terms: '1.0-interim', privacy: '1.0-interim', standards: '1.0-interim', rewards: '1.0-interim' },
     })
     expect(policyAcceptance(fixturePolicies())).toEqual(data.policies_accepted)
   })
@@ -187,7 +198,7 @@ describe('once published (with approved texts supplied in the test)', () => {
     expect(registrationProblem('Registration needs your acceptance of the current Splitpost terms and policies.')).toMatch(/accept the current Splitpost terms and policies/)
   })
 
-  it('an approved document gets its page with its version, and its address is served on the member app', () => {
+  it('a published document gets its page: its own title, its version and date, and its text as written, label included', () => {
     const p = fixturePolicies()[0] as ApprovedPolicy
     render(
       <MemoryRouter>
@@ -195,11 +206,11 @@ describe('once published (with approved texts supplied in the test)', () => {
       </MemoryRouter>,
     )
     const page = screen.getByTestId('policy-terms')
-    expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe('Terms of Use')
-    expect(page.textContent).toContain('Version 1.0, effective 2027-01-15')
+    expect(within(page).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Splitpost Terms of Use'])
+    expect(page.textContent).toContain('Version 1.0-interim, effective 2026-12-01')
+    expect(page.querySelector('blockquote')?.textContent).toBe('Interim Early Access Policy. Not legally reviewed.')
     expect(within(page).getByRole('heading', { level: 2 }).textContent).toBe('1. Your account')
     expect(within(page).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['One account per person.', 'You are 18 or older.'])
-    expect(approvedPolicyPaths(FIXTURE_APPROVALS)).toEqual(['/terms', '/member-privacy', '/community-standards', '/rewards-rules'])
   })
 })
 

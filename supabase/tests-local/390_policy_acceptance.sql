@@ -43,7 +43,7 @@ grant select on pa_link to supabase_auth_admin;
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data)
 select pg_temp.g(n), 'pa-' || n || '@example.test', now(), now() - interval '1 hour',
-       case n when 'a001' then jsonb_build_object('registration_code', (select code from pa_link), 'adult_attested', true, 'policies_accepted', pg_temp.accepted('1.0'))
+       case n when 'a001' then jsonb_build_object('registration_code', (select code from pa_link), 'adult_attested', true, 'policies_accepted', pg_temp.accepted('1.0-interim'))
               when 'd001' then jsonb_build_object('registration_code', (select code from pa_link), 'adult_attested', true, 'policies_accepted', pg_temp.accepted('0.9'))
               else jsonb_build_object('registration_code', (select code from pa_link), 'adult_attested', true) end
 from unnest(array['1001', 'a001', 'b001', 'c001', 'd001']) n;
@@ -72,18 +72,18 @@ end $$;
 -- 2. Requiring versions: all four, labelled, with a reason, recorded.
 do $$
 begin
-  if not pg_temp.refused('select ops.set_policy_requirements(''founder'', ''1.0'', ''1.0'', null, ''1.0'', ''partial'')', 'all_four_required')
-     or not pg_temp.refused('select ops.set_policy_requirements('''', ''1.0'', ''1.0'', ''1.0'', ''1.0'', ''x'')', 'actor_required')
-     or not pg_temp.refused('select ops.set_policy_requirements(''me@example.test'', ''1.0'', ''1.0'', ''1.0'', ''1.0'', ''x'')', 'actor_required')
-     or not pg_temp.refused('select ops.set_policy_requirements(''founder'', ''1.0'', ''1.0'', ''1.0'', ''1.0'', '''')', 'reason_required')
-     or not pg_temp.refused('select ops.set_policy_requirements(''founder'', ''0.1'', ''1.0'', ''1.0'', ''1.0'', ''draft'')', 'check')
+  if not pg_temp.refused('select ops.set_policy_requirements(''founder'', ''1.0-interim'', ''1.0-interim'', null, ''1.0-interim'', ''partial'')', 'all_four_required')
+     or not pg_temp.refused('select ops.set_policy_requirements('''', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', ''x'')', 'actor_required')
+     or not pg_temp.refused('select ops.set_policy_requirements(''me@example.test'', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', ''x'')', 'actor_required')
+     or not pg_temp.refused('select ops.set_policy_requirements(''founder'', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', '''')', 'reason_required')
+     or not pg_temp.refused('select ops.set_policy_requirements(''founder'', ''0.1'', ''1.0-interim'', ''1.0-interim'', ''1.0-interim'', ''draft'')', 'check')
      or ops.required_policies() is not null then
     raise exception 'FAIL: policy acceptance: a partial, unlabelled, unexplained or draft requirement was accepted';
   end if;
-  perform ops.set_policy_requirements('founder', '1.0', '1.0', '1.0', '1.0', 'Counsel approved; published in the app');
-  if ops.required_policies() <> '{"terms": "1.0", "privacy": "1.0", "standards": "1.0", "rewards": "1.0"}'::jsonb
+  perform ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.0-interim', 'Counsel approved; published in the app');
+  if ops.required_policies() <> '{"terms": "1.0-interim", "privacy": "1.0-interim", "standards": "1.0-interim", "rewards": "1.0-interim"}'::jsonb
      or (select count(*) from ops.policy_requirement_events) <> 1
-     or (select after_versions ->> 'terms' from ops.policy_requirement_events) <> '1.0'
+     or (select after_versions ->> 'terms' from ops.policy_requirement_events) <> '1.0-interim'
      or not pg_temp.refused('update ops.policy_requirement_events set reason = ''x''', '') then
     raise exception 'FAIL: policy acceptance: the requirement was not set or not recorded append-only';
   end if;
@@ -100,16 +100,16 @@ begin
     raise exception 'FAIL: policy acceptance: a sign-up without acceptance was allowed: %', pg_temp.hook(base);
   end if;
   if pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('0.9'))) #>> '{error,message}' !~ 'terms and policies'
-     or pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0') - 'rewards')) #>> '{error,message}' !~ 'terms and policies'
-     or pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0') - 'wording')) #>> '{error,message}' !~ 'terms and policies'
+     or pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0-interim') - 'rewards')) #>> '{error,message}' !~ 'terms and policies'
+     or pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0-interim') - 'wording')) #>> '{error,message}' !~ 'terms and policies'
      or pg_temp.hook(base || jsonb_build_object('policies_accepted', '"yes"'::jsonb)) #>> '{error,message}' !~ 'terms and policies' then
     raise exception 'FAIL: policy acceptance: a sign-up with an old version, a missing document, no wording or a bare yes was allowed';
   end if;
-  if pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0'))) <> ok then
-    raise exception 'FAIL: policy acceptance: a sign-up accepting the required versions was refused: %', pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0')));
+  if pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0-interim'))) <> ok then
+    raise exception 'FAIL: policy acceptance: a sign-up accepting the required versions was refused: %', pg_temp.hook(base || jsonb_build_object('policies_accepted', pg_temp.accepted('1.0-interim')));
   end if;
-  if pg_temp.hook(jsonb_build_object('registration_code', '0123456789abcdef', 'adult_attested', 'true', 'policies_accepted', pg_temp.accepted('1.0'))) #>> '{error,message}' !~ 'not valid'
-     or pg_temp.hook(jsonb_build_object('policies_accepted', pg_temp.accepted('1.0'))) #>> '{error,message}' !~ '18 or older' then
+  if pg_temp.hook(jsonb_build_object('registration_code', '0123456789abcdef', 'adult_attested', 'true', 'policies_accepted', pg_temp.accepted('1.0-interim'))) #>> '{error,message}' !~ 'not valid'
+     or pg_temp.hook(jsonb_build_object('policies_accepted', pg_temp.accepted('1.0-interim'))) #>> '{error,message}' !~ '18 or older' then
     raise exception 'FAIL: policy acceptance: accepting the policies skipped another check';
   end if;
   raise notice 'PASS: policy acceptance: the account creation hook refuses a sign-up without acceptance of exactly the required versions and the wording, and every earlier check still applies';
@@ -126,7 +126,7 @@ begin
   if r <> 'active' then raise exception 'FAIL: policy acceptance: an account that accepted could not claim: %', r; end if;
   if (select count(*) from ops.policy_acceptances where user_id = pg_temp.g('a001')) <> 4
      or exists (select 1 from ops.policy_acceptances a where a.user_id = pg_temp.g('a001')
-                and (a.version <> '1.0' or a.wording_version <> 'policies-v1' or a.source <> 'registration'
+                and (a.version <> '1.0-interim' or a.wording_version <> 'policies-v1' or a.source <> 'registration'
                      or a.accepted_at <> (select created_at from auth.users where id = pg_temp.g('a001'))))
      or (select array_agg(document order by document) from ops.policy_acceptances where user_id = pg_temp.g('a001')) <> array['privacy', 'rewards', 'standards', 'terms'] then
     raise exception 'FAIL: policy acceptance: the acceptance was not recorded with each document, version, wording and sign-up time';

@@ -36,7 +36,7 @@
 
 create table ops.policy_requirements (
   document  text primary key check (document in ('terms', 'privacy', 'standards', 'rewards')),
-  version   text not null check (version ~ '^[1-9][0-9]{0,3}\.[0-9]{1,4}$'),
+  version   text not null check (version ~ '^[1-9][0-9]{0,3}\.[0-9]{1,4}(-[a-z0-9]{1,16})?$'),
   set_at    timestamptz not null default pg_catalog.now(),
   set_by    text not null
 );

@@ -1,62 +1,74 @@
 # Publishing the member documents
 
-Status: **prepared, not active.** Nothing here publishes a document or changes registration. `POLICIES_PUBLISHED` is `false`, no document is approved, and no version is required by the database.
+Status: **prepared, not active.** Nothing here publishes a document or changes registration. `POLICIES_PUBLISHED` is `false`, and the database requires no version.
 
-The four member documents are the Terms of Use, the Member Privacy Notice, the Community Standards and the Rewards Rules. They are drafts at v0.1 (`README.md`), and they are published only after counsel's answers (`LEGAL-REVIEW-QUESTIONS.md`) and the founder's approval.
+The four member documents are the Terms of Use, the Member Privacy Notice, the Community Standards and the Rewards Rules. Their texts are the files in this folder:
+* `TERMS-OF-USE-DRAFT.md`;
+* `PRIVACY-NOTICE-MEMBER-DRAFT.md`;
+* `COMMUNITY-STANDARDS-DRAFT.md`;
+* `REWARDS-RULES-DRAFT.md`.
+
+Today they are v0.1 drafts. They are published only after the founder's approval, informed by counsel (`LEGAL-REVIEW-QUESTIONS.md`).
 
 ## What is in place
 
 **In the app** (`src/public/policies`):
 
-* `approved-policies.json` gives each document's approved version and effective date. Today every entry is `null`.
-* `text/<key>.md` holds each approved text, exactly as approved. Today there are none. The drafts in this folder are never bundled.
-* A document counts as approved only when it has a version of 1.0 or later, a date and a text. Its text must also carry no draft marker: the draft banner, "Review note", "PROPOSED", or any placeholder such as `[Legal entity name]` or `[parameter: ...]`. Otherwise it is treated as not approved and gets no page.
-* Each approved document is served at its own address on the member app: `/terms`, `/member-privacy`, `/community-standards` and `/rewards-rules`. A page shows the version and effective date, and is never indexed. Until a document is approved, its address goes to `/app` on `app.splitpost.ca`, as today.
-* **Registration** (`src/public/auth/RegisterPage.tsx`) opens on `app.splitpost.ca` only when `POLICIES_PUBLISHED` is `true` *and* all four documents are approved. Once open, it does three things:
-  * it links each document with its version;
-  * it requires the box "I have read and agree to the Terms of Use, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." That wording is a placeholder for counsel (version `policies-v1`, `POLICY_ACCEPTANCE_WORDING`); new wording needs a new version;
-  * it sends `policies_accepted: {wording, terms, privacy, standards, rewards}` with the sign-up, beside `adult_attested`, as the 18+ confirmation does.
-* The member app footer links the documents once they are published.
+* **One switch.** `POLICIES_PUBLISHED` in `src/public/policies/published.ts`, re-exported by `src/public/auth/RegisterPage.tsx`. While it is `false`:
+  * no policy page exists;
+  * registration on `app.splitpost.ca` stays closed;
+  * no policy text is in the app's bundle (checked by a production build with the switch off and on).
+* **The text is the file, as written.** Once published, each page renders its file from this folder exactly as written: its title, any label such as "Interim" or "Not legally reviewed", and every section.
+* **The version and date come from the text.** They are read from the file's own header line, for example `Version: 1.0-interim | Effective date: 2026-12-01`. Nothing is hard-coded.
+* **What makes a file publishable:**
+  * a version of 1.0 or later, optionally labelled (`1.0-interim`), and not marked draft. The v0.1 drafts never qualify;
+  * an effective date;
+  * no unfilled placeholder: `[Legal entity name]`, `[Registered address]`, the contact emails, `[Effective date]`, `[Processing locations]`, `[parameter: ...]` or `[Retention period: ...]`.
+
+  All four must be publishable, or nothing is shown and registration stays closed, even with the switch on. The tests fail if the switch is on and any of the four isn't publishable.
+* **Pages**, on the member app (and Previews): `/terms`, `/member-privacy`, `/community-standards` and `/rewards-rules`, each with its version and effective date. They are never indexed, and are linked from registration and the member app footer. Until publication these addresses go to `/app` on `app.splitpost.ca`, as today.
+* **Registration** (`RegisterPage.tsx`), once published:
+  * links each document with its version;
+  * requires the box "I have read and agree to the Terms of Use, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." The wording is a placeholder until it is approved (version `policies-v1`, `POLICY_ACCEPTANCE_WORDING`); new wording needs a new version;
+  * sends `policies_accepted: {wording, terms, privacy, standards, rewards}`, with each version as its file states it, beside `adult_attested`, as the 18+ confirmation does.
 
 **In the database** (migration 20261229000000, inactive until the founder sets the versions):
 
-* `ops.policy_requirements` holds the versions a new member must accept: all four, or none. Today there are none. The founder sets them in the SQL Editor with `ops.set_policy_requirements`, and every change is recorded in `ops.policy_requirement_events` (append-only).
-* **Sign-up.** While versions are required, the account creation hook refuses a sign-up without acceptance of exactly those versions and a wording version. The app shows "Please accept the current Splitpost terms and policies."
-* **Membership.** While versions are required, a trigger on `ops.member_access` refuses every new membership, whatever path grants it, unless the account accepted them. Only the launch founder is exempt. The acceptance is recorded first in `ops.policy_acceptances`:
-  * the member, each document and version, and the wording shown;
+* `ops.policy_requirements` holds the versions a new member must accept: all four, or none. Today there are none. The versions take the same form as the files' (`1.0`, `1.0-interim`), never 0.x. The founder sets them in the SQL Editor with `ops.set_policy_requirements`, and every change is recorded in `ops.policy_requirement_events` (append-only).
+* **Sign-up.** While versions are required, the account creation hook refuses a sign-up without acceptance of exactly those versions and a wording version. The app then shows "Please accept the current Splitpost terms and policies."
+* **Membership.** While versions are required, a trigger on `ops.member_access` refuses every new membership, whatever path grants it, unless the account accepted them. Only the launch founder is exempt.
+* **The record.** Before the membership is granted, the acceptance is recorded in `ops.policy_acceptances`:
+  * the member;
+  * each document and its version;
+  * the wording shown;
   * `accepted_at`, the time of the sign-up the hook accepted;
   * `recorded_at`.
 
-  The records are never edited, and are removed only with the account.
+  The records are never edited, and are removed only with the account. The user metadata only carries the acceptance from the form to the server. A refused claim leaves nothing behind.
 * Nothing changes while no versions are required. Existing members aren't affected. Asking them to accept a later version is a separate decision.
 
-The user metadata only carries the acceptance from the form to the server. The record is the server's, written when membership is granted, and a refused claim leaves nothing behind.
+## Publishing, in order
 
-## Publishing, in order (after counsel and the founder approve)
-
-1. **Merge and apply 20261229000000** on member Production, with the normal reviewed apply. It is independent of the held migrations (`docs/MEMBER-PRODUCTION.md`, independent migrations). It changes nothing until step 3. Staging receives it as usual.
-2. **The publication PR, reviewed.** It must:
-   * add the four approved texts as `src/public/policies/text/terms.md`, `privacy.md`, `standards.md` and `rewards.md`, exactly as approved, with the placeholders filled in and no reviewer notes;
-   * set each entry in `approved-policies.json` to `{"version": "1.0", "effectiveDate": "YYYY-MM-DD"}`;
-   * set the acceptance wording counsel approved (`RegisterPage.tsx`; a new wording also needs a new `POLICY_ACCEPTANCE_WORDING`);
-   * set `POLICIES_PUBLISHED = true`;
-   * update the status table in `README.md`.
-
-   The tests fail if the flag is on without all four approved texts, or if a text still looks like a draft.
-3. **Require the same versions in the database**, in the SQL Editor for `brfdqkondnnzsguailcc`, right after the deploy:
+1. **Merge and apply 20261229000000** on member Production, with the normal reviewed apply. It is independent of the held migrations (`docs/MEMBER-PRODUCTION.md`, independent migrations), and it changes nothing until step 4. Staging receives it as usual.
+2. **Merge the approved texts into these four files**, for example Interim Early Access Policies v1.0 (`1.0-interim`), with their header lines and every placeholder filled in. On its own this publishes nothing.
+3. **The one-line flip, reviewed:** `export const POLICIES_PUBLISHED = true` in `src/public/policies/published.ts`. If approved acceptance wording differs from the placeholder, change it in the same PR with a new `POLICY_ACCEPTANCE_WORDING`. Update the status table in `README.md`. Then deploy `main` to `app.splitpost.ca`.
+4. **Require the same versions in the database**, in the SQL Editor for `brfdqkondnnzsguailcc`, right after the deploy. Use the versions exactly as the four files state them:
 
    ```sql
-   select ops.set_policy_requirements('founder', '1.0', '1.0', '1.0', '1.0', 'Member documents v1.0 published (counsel approved <date>)');
+   select ops.set_policy_requirements('founder', '1.0-interim', '1.0-interim', '1.0-interim', '1.0-interim', 'Interim Early Access Policies v1.0 published');
    ```
 
-   The versions must match `approved-policies.json`, otherwise every sign-up is refused. That is safe, but registration stays shut until they match.
-4. **Check.** Run the member `check` workflow; check 045 reports "required {...}". In a private window, `/register/<code>` shows the four links with their versions. The smoke test (`docs/EARLY-ACCESS-ACTIVATION.md`, section c) then shows four rows in `ops.policy_acceptances` for the test account.
+   The arguments are Terms, Privacy, Standards, Rewards. If they don't match the files, every sign-up is refused. That is safe, but registration stays shut until they match.
+5. **Check.**
+   * The member `check` workflow's check 045 reports "required {...}".
+   * In a private window, `/register/<code>` shows the four links with their versions, and each page shows its text.
+   * The smoke test (`docs/EARLY-ACCESS-ACTIVATION.md`, section c) shows four rows in `ops.policy_acceptances` for the test account.
 
-**A later version:** publish the new text and version (step 2), then set the new versions (step 3). New sign-ups accept the new versions. Earlier acceptances stay tied to the versions they saw.
+**A later version:** update the file, with its new version line, and deploy. Then set the new versions (step 4). New sign-ups accept the new versions, and earlier acceptances stay tied to the versions they saw.
 
-**To stop requiring them** (for example, to roll back the publication): `select ops.set_policy_requirements('founder', null, null, null, null, '<reason>');` It is recorded, and every recorded acceptance is kept.
+**To stop requiring them** (for example, to roll back the publication), run `select ops.set_policy_requirements('founder', null, null, null, null, '<reason>');`. The change is recorded, and every acceptance is kept.
 
 ## Known limits (for the founder and counsel)
 
-* Founder email invitations (`ops.invitations`, and BL-009 when it is released) skip the hook's link checks. While versions are required, such an invitee gets an account but is refused membership. On member Production that path has no invitations, and BL-009 is held. Releasing BL-009 needs an acceptance step for invitees.
-* A record is deleted with its account, like the 18+ record (`ops.age_attestations`). If counsel wants acceptance kept after deletion, that is a retention decision to add to the deletion register.
+* **Email invitations.** Founder email invitations (`ops.invitations`, and BL-009 when it is released) skip the hook's link checks. While versions are required, such an invitee gets an account but is refused membership. On member Production that path has no invitations, and BL-009 is held. Releasing BL-009 needs an acceptance step for invitees.
+* **Deletion.** An acceptance record is deleted with its account, like the 18+ record (`ops.age_attestations`). If counsel wants acceptance kept after deletion, that is a retention decision to add to the deletion register.

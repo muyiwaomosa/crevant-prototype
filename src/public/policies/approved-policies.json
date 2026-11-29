@@ -1,7 +1,0 @@
-{
-  "_comment": "The member documents approved for publication. Each stays null until qualified counsel and the founder approve its final text. To publish one, a reviewed pull request (1) adds its approved text as text/<key>.md, exactly as approved, with no draft banner, reviewer notes or [placeholders]; (2) replaces null here with {\"version\": \"1.0\", \"effectiveDate\": \"YYYY-MM-DD\"}; and (3) updates the status table in docs/policies/README.md. Registration shows them only when all four are approved AND POLICIES_PUBLISHED is true (src/public/auth/RegisterPage.tsx). A new version later needs a new version string, so earlier acceptances stay tied to the version each member saw.",
-  "terms": null,
-  "privacy": null,
-  "standards": null,
-  "rewards": null
-}
