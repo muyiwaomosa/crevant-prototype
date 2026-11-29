@@ -49,6 +49,9 @@ const stock = (source: PhotoSource, p: Omit<StockPhoto, 'source' | 'licence' | '
 })
 
 const FOUNDER_CHECK = 'Confirmed by the founder on the Pexels listing (Nov 24).'
+const UNSPLASH_CHECK_WEBSITE =
+  'Listing read Nov 29 (final website brief, use cases): photographer as credited, licence as shown on the listing (not Unsplash+), no "Sponsored" line, not marked AI-generated. Downloaded from the listing\'s images.unsplash.com file; cropped to 4:5, resized, converted to WebP and stripped of metadata; checked for logos and legible text at the size shown (the workshop photo is cropped to leave out the logo on the flip chart).'
+
 const UNSPLASH_CHECK =
   'Listing read Nov 27: photographer as credited, "Free to use under the Unsplash License" (not Unsplash+), no sponsor or brand. Downloaded from the listing\'s images.unsplash.com file.'
 
@@ -61,17 +64,6 @@ export const PHOTOS = {
     alt: 'A creator editing photos on a laptop at a bright desk at home, a camera on the table beside it.',
     sourceUrl: 'https://www.pexels.com/photo/focused-female-freelancer-editing-photos-on-laptop-7014401/',
     photographer: 'George Milton',
-    verified: true,
-    verification: FOUNDER_CHECK,
-  }),
-  teacherRecording: stock('Pexels', {
-    id: 'teacher-recording',
-    base: '/media/landing/photos/teacher-recording',
-    widths: [640, 1200],
-    ratio: '4/3',
-    alt: 'A teacher recording a lesson to a camera on a tripod, notebook in hand.',
-    sourceUrl: 'https://www.pexels.com/photo/teacher-recording-herself-teaching-9040544/',
-    photographer: 'Alena Darmel',
     verified: true,
     verification: FOUNDER_CHECK,
   }),
@@ -101,6 +93,47 @@ export const PHOTOS = {
     verified: true,
     verification: UNSPLASH_CHECK,
   }),
+  /**
+   * Practical use cases (BR-004, final website brief Nov 29), one per launch
+   * category. Illustrative only: models from stock photos, never members,
+   * testimonials or member outcomes.
+   */
+  useCaseFaith: stock('Unsplash', {
+    id: 'usecase-faith',
+    base: '/media/landing/photos/usecase-faith',
+    widths: [480, 800],
+    ratio: '4/5',
+    alt: 'Two friends sitting on the grass with open books, reading and talking together in a small group.',
+    sourceUrl: 'https://unsplash.com/photos/a-group-of-people-sitting-on-the-ground-looking-at-a-book-KXtTWJZgw8g',
+    photographer: 'Meredith Spencer',
+    photographerUrl: 'https://unsplash.com/@meredithspencer22',
+    verified: true,
+    verification: `${UNSPLASH_CHECK_WEBSITE} Listing: "Free to use under the Unsplash License"; tagged bible study and small group.`,
+  }),
+  useCaseGrowth: stock('Unsplash', {
+    id: 'usecase-growth',
+    base: '/media/landing/photos/usecase-growth',
+    widths: [480, 800],
+    ratio: '4/5',
+    alt: 'A woman leading a small workshop, explaining an idea to the people gathered around her.',
+    sourceUrl: 'https://unsplash.com/photos/a-woman-explaining-something-to-a-group-of-people-XH8chLuj02g',
+    photographer: 'Centre for Ageing Better',
+    photographerUrl: 'https://unsplash.com/@ageing_better',
+    verified: true,
+    verification: `${UNSPLASH_CHECK_WEBSITE} Listing: "Dual License: Public Domain & Unsplash License".`,
+  }),
+  useCaseBusiness: stock('Unsplash', {
+    id: 'usecase-business',
+    base: '/media/landing/photos/usecase-business',
+    widths: [480, 800],
+    ratio: '4/5',
+    alt: 'A phone on a tripod recording a woman as she films a short talk to camera in a bright office.',
+    sourceUrl: 'https://unsplash.com/photos/woman-recording-herself-on-smartphone-in-office-MyQuDbteFsg',
+    photographer: 'Afffect',
+    photographerUrl: 'https://unsplash.com/@afffect',
+    verified: true,
+    verification: `${UNSPLASH_CHECK_WEBSITE} Listing: "Free to use under the Unsplash License".`,
+  }),
 } as const
 
 /** Photos not yet verified on their listing: must be empty before the public site is published. */
@@ -108,8 +141,15 @@ export const PHOTOS_TO_VERIFY = Object.values(PHOTOS).filter((p) => !p.verified)
 
 export type PhotoKey = keyof typeof PHOTOS
 
-/** The photo for each group in WHO WE'RE BUILDING FOR, in order: creators, supporters. */
-export const WHO_PHOTOS: readonly PhotoKey[] = ['teacherRecording', 'supporterPhone']
+/** The photo in WHO WE'RE BUILDING FOR (one unified audience). */
+export const WHO_PHOTO: PhotoKey = 'supporterPhone'
+
+/** The photo for each practical use case, in the order of HOMEPAGE_COPY.useCases.cases. */
+export const USE_CASE_PHOTOS: Readonly<Record<'faith' | 'growth' | 'business', PhotoKey>> = {
+  faith: 'useCaseFaith',
+  growth: 'useCaseGrowth',
+  business: 'useCaseBusiness',
+}
 
 const UNSPLASH_CHECK_BRAND3 =
   'Listing read Nov 27 (SP-BRAND-003): photographer as credited, "Free to use under the Unsplash License" (not Unsplash+), no "Sponsored by" line. Downloaded from the listing\'s images.unsplash.com file; checked for logos and text at the size shown.'

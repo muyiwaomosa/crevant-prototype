@@ -218,7 +218,7 @@ async function newContext(browser, options = {}) {
       await page.goto(`${BASE}/`)
 
       const ids = await page.locator('main section[id]').evaluateAll((els) => els.map((e) => e.id).join(','))
-      check(`${label}: the eight sections in order (SP-BRAND-002)`, ids === 'hero,why,who,what,how,account,pilot,invitation', ids)
+      check(`${label}: the eight sections in order (final website brief)`, ids === 'hero,why,who,where,use-cases,how,account,invitation', ids)
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       check(`${label}: no sideways scrolling on the landing page`, extra <= 0, `${extra}px`)
       {
@@ -228,9 +228,12 @@ async function newContext(browser, options = {}) {
       }
       check(`${label}: no Crevant left on the landing page`, !/Crevant/i.test(await page.locator('body').innerText()))
 
-      const rows = await page.$$eval('#who article', (els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size)
-      const expectedRows = width < 768 ? 2 : 1
-      check(`${label}: creators and supporters show in ${expectedRows} row(s)`, rows === expectedRows, `rows=${rows}`)
+      // WHO is one unified audience: six pain points, no separate creator and supporter cards.
+      const who = await page.evaluate(() => ({ items: document.querySelectorAll('#who [data-testid="who-pain-points"] > li').length, cards: document.querySelectorAll('#who article').length }))
+      check(`${label}: WHO shows the six pain points as one audience`, who.items === 6 && who.cards === 0, JSON.stringify(who))
+      // The use cases: one row of three from 768px, stacked below.
+      const ucRows = await page.$$eval('#use-cases [data-testid="use-cases"] > li', (els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size)
+      check(`${label}: the three use cases show ${width < 768 ? 'stacked' : 'side by side'}`, width < 768 ? ucRows === 1 : ucRows === 3, `columns=${ucRows}`)
 
       // The hero headline is exactly two lines, one sentence each, below 1024px.
       if (width < 1024) {
@@ -255,16 +258,16 @@ async function newContext(browser, options = {}) {
       check(`${label}: every image loads (the founder photo; no stock photos until approved)`, imgs.length >= 1 && imgs.every((w) => w > 0), imgs.join(','))
 
       const disclosures = await Promise.all(
-        ['hero-small-print', 'what-disclosure', 'how-contribute-note', 'how-earn-note', 'pilot-details', 'invitation-disclosure'].map((t) => page.getByTestId(t).isVisible()),
+        ['hero-small-print', 'where-disclosure', 'how-earn-note', 'pilot-details', 'invitation-disclosure'].map((t) => page.getByTestId(t).isVisible()),
       )
       check(`${label}: each limitation is visible beside its claim, and the full pilot details near signup`, disclosures.every(Boolean))
 
-      // HOW: five different screens from the app, each fully on screen with its callout, and labelled as sample data.
+      // HOW: five different screens from the app, each fully on screen, and labelled as sample data.
       const screens = await page.$$eval('#how li[data-testid^="how-"]', (lis) =>
         lis.map((li) => {
           const vw = document.documentElement.clientWidth
           const fig = li.querySelector('figure')
-          const parts = [fig.querySelector('img'), fig.querySelector('span[aria-hidden="true"]')].map((e) => e.getBoundingClientRect())
+          const parts = [fig.querySelector('img')].map((e) => e.getBoundingClientRect())
           return {
             id: li.getAttribute('data-testid'),
             src: fig.querySelector('img').getAttribute('src'),
@@ -274,7 +277,7 @@ async function newContext(browser, options = {}) {
         }),
       )
       check(`${label}: the five app screens are on the page, all different`, screens.map((x) => x.id).join() === 'how-discover,how-connect,how-create,how-contribute,how-earn' && new Set(screens.map((x) => x.src)).size === 5, screens.map((x) => x.id).join())
-      check(`${label}: each screen and its callout fit the screen, and each is labelled as sample data`, screens.every((x) => x.fits && x.labelled), JSON.stringify(screens))
+      check(`${label}: each screen fits the screen, and each is labelled as sample data`, screens.every((x) => x.fits && x.labelled), JSON.stringify(screens))
 
       // The official logo, the same file everywhere: header, footer, the seven seams and the vision line.
       const logos = await page.$$eval('img[data-testid="splitpost-logo"]', (els) => els.map((e) => ({ src: e.getAttribute('src'), w: e.naturalWidth, box: Math.round(e.getBoundingClientRect().width), ratio: e.getBoundingClientRect().width / e.getBoundingClientRect().height })))
@@ -427,7 +430,7 @@ async function newContext(browser, options = {}) {
         await link.click()
         await page.waitForURL(`${BASE}/join`, { timeout: 5000 }).catch(() => {})
         const here = page.url()
-        const heading = await shows(page.getByRole('heading', { level: 1, name: 'The Waitlist Opens Soon' }), 3000)
+        const heading = await shows(page.getByRole('heading', { level: 1, name: 'Be part of the beginning.' }), 3000)
         if (here !== `${BASE}/join` || !heading) failed.push(`link ${i + 1} went to ${here}`)
       }
       check(`${label}: clicking each of the ${clicked} visible waitlist buttons opens this site's /join page`, clicked >= 4 && failed.length === 0, failed.join(' | '))
@@ -437,6 +440,8 @@ async function newContext(browser, options = {}) {
     // 5c3. Every "Discover Splitpost" button, on desktop and on a phone, from
     //      the homepage and from /join, opens the homepage introduction
     //      ("Why Splitpost exists") on this site, never the old sample tour.
+    //      (Since the final website brief, /join has no "See how Splitpost
+    //      works" card, so a phone has just the hero button.)
     for (const [label, options] of [
       ['desktop', { viewport: { width: 1280, height: 900 } }],
       ['phone', { ...devices['iPhone 13'] }],
@@ -467,7 +472,7 @@ async function newContext(browser, options = {}) {
           if (page.url() !== `${BASE}/#why` || !inView || tour) failed.push(`${start} link ${i + 1}: ${page.url()}${inView ? '' : ', introduction not on screen'}${tour ? ', showed the sample tour' : ''}`)
         }
       }
-      check(`${label}: each of the ${clicked} visible Discover Splitpost buttons (homepage and /join) opens the introduction on this site`, clicked >= (label === 'phone' ? 2 : 3) && failed.length === 0, failed.join(' | '))
+      check(`${label}: each of the ${clicked} visible Discover Splitpost buttons (homepage and /join) opens the introduction on this site`, clicked >= (label === 'phone' ? 1 : 3) && failed.length === 0, failed.join(' | '))
       await ctx.close()
     }
 

@@ -31,7 +31,13 @@ describe('waitlist email verification page (BL-009)', () => {
     await waitFor(() => expect(state()).toBe('verified'))
     expect(f).toHaveBeenCalledWith(config.endpoint, expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'verify_email', token: TOKEN }) }))
     expect(window.location.hash).toBe('')
-    expect(screen.getByRole('heading').textContent).toBe('Your email is confirmed')
+    // Only a server-confirmed verification shows the approved "You're on the list!" message (final website brief, Nov 29).
+    expect(screen.getByRole('heading').textContent).toBe("You're on the list!")
+    expect([...screen.getByTestId('waitlist-verified-body').querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      "You're now part of the growing community of people who believe social media can work differently.",
+      "We'll be in touch if you're selected for early access.",
+      "Don't just post. Get your split.",
+    ])
   })
   it('explains used, replaced or expired links', async () => {
     show(answer({ status: 'expired' }))

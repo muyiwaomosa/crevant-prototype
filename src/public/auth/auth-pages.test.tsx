@@ -304,7 +304,8 @@ describe('there is no open registration', () => {
   it('/join is the waitlist information page: no form, no password, no account creation', async () => {
     const client = makeClient()
     const { container } = renderAt('/join', client)
-    expect(await screen.findByRole('heading', { level: 1, name: 'The Waitlist Opens Soon' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Be part of the beginning.' })).toBeTruthy()
+    expect(screen.getByTestId('not-open').textContent).toContain('The Waitlist Opens Soon')
     expect(container.querySelector('form, input, textarea, select, [type="password"]')).toBeNull()
     expect(client.auth.signUp).not.toHaveBeenCalled()
     cleanup()

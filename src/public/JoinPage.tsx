@@ -2,15 +2,15 @@ import { useLayoutEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import type { PublicLayoutContext } from './PublicLayout'
 import { ArrowLeft, Info } from 'lucide-react'
-import { buttonClass } from '../components/ui'
-import { DISCOVER_PATH } from '../entry'
 import { BUILD_WAITLIST_ENV, readWaitlistConfig } from './waitlist/config'
-import { WAITLIST_CLOSED_COPY, waitlistCta } from './waitlist/status'
+import { WAITLIST_CLOSED_COPY } from './waitlist/status'
 import { WaitlistForm } from './waitlist/WaitlistForm'
 import { JoinSuccess } from './waitlist/JoinSuccess'
 import type { MountTurnstile } from './waitlist/turnstile'
 import { InviteBanner } from './waitlist/InviteBanner'
 import { HOMEPAGE_COPY } from './landing/copy'
+
+const join = HOMEPAGE_COPY.join
 
 /**
  * /join: the one Splitpost sign up (JOIN_PATH), where every call to action
@@ -60,14 +60,16 @@ export function JoinPage({
         <Link to="/#invitation" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-600 hover:text-ink-900">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Splitpost
         </Link>
-        <h1 id="join-title" className="mt-6 font-display text-[2rem] font-extrabold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[2.5rem]">
-          {waitlist ? waitlistCta(true) : WAITLIST_CLOSED_COPY.joinTitle}
+        <h1 id="join-title" className="mt-6 font-sp-display text-[2.1rem] font-black leading-[1.02] tracking-[-0.02em] text-ink-900 sm:text-[2.75rem]">
+          {join.headline}
         </h1>
-        {/* The founder-approved introduction, with its first line updated to the Splitpost message. */}
+        {/* The founder-approved introduction (final website brief, Nov 29), verbatim. */}
         <div data-testid="join-intro" className="mt-4 space-y-4 text-lg leading-relaxed text-ink-600">
-          <p>Be among the first to try Splitpost, where creators make the content, fans help it grow, and both deserve to benefit from its success.</p>
-          <p>Whether you create content or support the people who do, there's a place for you on Splitpost.</p>
-          <p>We're inviting people in small groups as we build and test the platform. Joining the waitlist doesn't guarantee an invitation to the pilot.</p>
+          {join.body.map((p, i) => (
+            <p key={p} className={i === join.body.length - 1 ? 'font-semibold text-ink-900' : undefined}>
+              {p}
+            </p>
+          ))}
         </div>
 
         {waitlist ? (
@@ -79,6 +81,7 @@ export function JoinPage({
           <div data-testid="not-open" className="mt-8 flex gap-3 rounded-3xl bg-spark-50 p-5 text-ink-700 ring-1 ring-spark-200">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-spark-700" aria-hidden="true" />
             <div className="space-y-1.5 leading-relaxed">
+              <p className="font-semibold text-ink-900">{WAITLIST_CLOSED_COPY.joinTitle}</p>
               <p className="font-semibold text-ink-900">{WAITLIST_CLOSED_COPY.notOpenTitle}</p>
               <p>{WAITLIST_CLOSED_COPY.notOpenBody}</p>
               <p>{WAITLIST_CLOSED_COPY.collectsNothing}</p>
@@ -86,29 +89,21 @@ export function JoinPage({
           </div>
         )}
 
-        {/* The same pilot disclosures as the homepage's pilot details band, word for word. */}
+        <div data-testid="join-next" className="mt-10 rounded-3xl bg-white p-6 ring-1 ring-ink-100">
+          <h2 className="font-display text-xl font-bold text-ink-900">{join.nextTitle}</h2>
+          <p className="mt-2 leading-relaxed text-ink-600">{join.next}</p>
+          <p data-testid="join-disclosure" className="mt-4 rounded-2xl bg-[#e7f4f1] px-4 py-3 text-[14px] font-semibold leading-snug text-[#1f5e52]">
+            {join.disclosure}
+          </p>
+        </div>
+
+        {/* The same pilot disclosures as the homepage's invitation, word for word. */}
         <h2 className="mt-10 font-display text-xl font-bold text-ink-900">{HOMEPAGE_COPY.pilot.listTitle}</h2>
         <ul data-testid="join-pilot-details" className="mt-3 space-y-1.5 leading-relaxed text-ink-600">
           {HOMEPAGE_COPY.pilot.details.map((d) => (
             <li key={d}>{d}</li>
           ))}
         </ul>
-
-        <div className="mt-10 rounded-3xl bg-white p-6 ring-1 ring-ink-100">
-          {/* Draft copy, pending founder approval. */}
-          <h2 className="font-display text-xl font-bold text-ink-900">See how Splitpost works</h2>
-          <p className="mt-2 leading-relaxed text-ink-600">
-            How your followers find your posts, how you understand the community you're building, and how your supporters can help you grow.
-          </p>
-          <div className="mt-5 flex flex-col gap-3 min-[420px]:flex-row">
-            <Link to={DISCOVER_PATH} className={buttonClass('primary')}>
-              Discover Splitpost
-            </Link>
-            <Link to="/#invitation" className={buttonClass('secondary')}>
-              Back to Splitpost
-            </Link>
-          </div>
-        </div>
       </div>
     </section>
   )

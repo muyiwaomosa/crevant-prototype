@@ -38,16 +38,17 @@ afterEach(() => {
 const norm = (el: Element | null) => (el?.textContent || '').replace(/\s+/g, ' ')
 const landing = () => renderAt('/').container
 const section = (id: string) => landing().querySelector(`#${id}`)!
-const SECTION_ORDER = ['hero', 'why', 'who', 'what', 'how', 'account', 'pilot', 'invitation']
+// The final website brief (Nov 29): Hook, Why, Who, Where, the use cases, How, One account, the Invitation.
+const SECTION_ORDER = ['hero', 'why', 'who', 'where', 'use-cases', 'how', 'account', 'invitation']
 const HEADINGS = [
   "Don't just post. Get your split.",
   'You do the work. Who gets the reward?',
-  'Built for people like you.',
-  'Imagine a better kind of social media.',
-  'A better split starts with a better connection.',
+  "Your value shouldn't be determined by an algorithm.",
+  'Imagine what you could build if social media worked for you.',
+  "Whatever your passion, there's value in sharing it.",
+  'A better experience. By design.',
   "You don't have to choose a side.",
-  'Help shape the future of Splitpost.',
-  "Let's build a better kind of social media.",
+  'The future of social media should benefit all of us.',
 ]
 // The only allowed uses of "guarantee": these exact disclaimers.
 const APPROVED_GUARANTEE_SENTENCES = [
@@ -57,18 +58,16 @@ const APPROVED_GUARANTEE_SENTENCES = [
   'Earnings are not guaranteed.',
   'Future earnings are not guaranteed.',
   'No cash is paid during the pilot, and future earnings are not guaranteed.',
-  // The founder-approved wording on /join, unchanged.
-  "Joining the waitlist doesn't guarantee an invitation to the pilot.",
   'Participation does not guarantee earnings or rewards.',
 ]
 // Founder-approved problem lines that use a word the copy rules otherwise ban, exact sentence only.
-// SP-BRAND-003 (Nov 27): the HOW Discover problem. It says discovery isn't guaranteed; it promises nothing.
-const APPROVED_PROBLEM_SENTENCES: string[] = ["Creating valuable content doesn't guarantee that the people who need it will ever discover it."]
+// (None since the final website brief of Nov 29: its HOW problem lines use no banned word.)
+const APPROVED_PROBLEM_SENTENCES: string[] = []
 /** Every block of visible text in an element, for the claims checker. */
 const blocks = (el: Element) => [...el.querySelectorAll('h1, h2, h3, p, li, span, a, figcaption')].map((e) => norm(e).trim()).filter(Boolean)
 
 describe('one Splitpost story, top to bottom (SP-BRAND-002)', () => {
-  it('has the eight sections, in order', () => {
+  it('has the eight sections, in order (Hook, Why, Who, Where, use cases, How, One account, Invitation)', () => {
     expect([...landing().querySelectorAll('main section[id]')].map((s) => s.id)).toEqual(SECTION_ORDER)
   })
   it('uses the approved headlines, with exactly one main heading', () => {
@@ -78,8 +77,11 @@ describe('one Splitpost story, top to bottom (SP-BRAND-002)', () => {
   })
   it('leaves nothing of Crevant or the retired sections on the page', () => {
     const c = landing()
-    expect(norm(c)).not.toMatch(/Crevant|the right 1,000|Founding community|SOCIAL MEDIA NEEDS A BETTER SPLIT|first 10K|Where's your split|You Create The Post|Following feed/i)
-    expect(c.querySelectorAll('#problem, #building, #paths, #creators, #split, #vision, [data-status]')).toHaveLength(0)
+    // ("Founding community" left this list on Nov 29: the final brief's invitation says "Join our founding community".)
+    expect(norm(c)).not.toMatch(/Crevant|the right 1,000|SOCIAL MEDIA NEEDS A BETTER SPLIT|first 10K|Where's your split|You Create The Post|Following feed/i)
+    expect(c.querySelectorAll('#problem, #building, #paths, #creators, #split, #vision, #what, [data-status]')).toHaveLength(0)
+    // The retired separate creator and supporter cards (G2) and the earlier closing are gone.
+    expect(norm(c)).not.toMatch(/For creators|For supporters|Built for people like you|Let's build a better kind of social media/)
   })
   it('shows no external research, percentages or statistics', () => {
     // The founder-locked BR-001 sentence ("billions in advertising revenue") is the only exception, by exact match.
@@ -94,11 +96,13 @@ describe('one Splitpost story, top to bottom (SP-BRAND-002)', () => {
     // Nowhere is advertising offered to visitors.
     expect(norm(c)).not.toMatch(/for advertisers|for businesses|advertise with|advertise on|reach the right people|customers, not just clicks|run (an? )?ads?/i)
     // WHY's founder-locked sentence names platforms' advertising revenue (not a proposition); it is the only exception.
-    for (const id of ['hero', 'why', 'who', 'what', 'account', 'invitation']) expect(withoutLockedExceptions(norm(c.querySelector(`#${id}`))), id).not.toMatch(/advertis/i)
-    // HOW names advertising once, as the source of eligible revenue (decision 4: transparency, not a proposition).
+    for (const id of ['hero', 'why', 'who', 'where', 'use-cases', 'account']) expect(withoutLockedExceptions(norm(c.querySelector(`#${id}`))), id).not.toMatch(/advertis/i)
+    // The invitation names advertising only inside the retained pilot disclosure (DISCLOSURES.adsAndRevenueTested).
+    expect(norm(c.querySelector('#invitation')).split(DISCLOSURES.adsAndRevenueTested).join(' ')).not.toMatch(/advertis/i)
+    // HOW names advertising once, as the source of eligible revenue (transparency, not a proposition).
     const how = c.querySelector('#how')!
     const lines = [...how.querySelectorAll('p')].map((p) => norm(p)).filter((t) => /advertis/i.test(t))
-    expect(lines).toEqual([HOMEPAGE_COPY.how.steps[4].source])
+    expect(lines).toEqual([HOMEPAGE_COPY.how.steps[4].body[0]])
   })
 })
 
@@ -264,26 +268,43 @@ describe('WHY', () => {
 
 describe('WHO', () => {
   const sec = () => section('who')
-  it('shows creators and supporters, each with a licensed photo and the approved words', () => {
-    for (const [i, id] of ['creators', 'supporters'].entries()) {
-      const card = sec().querySelector(`[data-testid="who-${id}"]`)!
-      const g = HOMEPAGE_COPY.who.groups[i]
-      expect(norm(card.querySelector('h3'))).toBe(g.title)
-      expect([...card.querySelectorAll('p')].map((p) => norm(p))).toEqual([g.tag, ...g.body])
-    }
-    expect([...sec().querySelectorAll('img[data-photo]')].map((i) => i.getAttribute('data-photo'))).toEqual(['teacher-recording', 'supporter-phone'])
-    expect(sec().querySelectorAll('article')).toHaveLength(2)
+  it('is one unified audience: the approved intro, the six pain points in order and the closing statement, no separate cards (G2, G4)', () => {
+    const c = HOMEPAGE_COPY.who
+    expect(norm(sec().querySelector('[data-testid="who-intro"]'))).toBe(c.intro)
+    const items = [...sec().querySelectorAll('[data-testid="who-pain-points"] > li')]
+    expect(items).toHaveLength(6)
+    items.forEach((li, i) => {
+      expect(norm(li.querySelector('h3'))).toBe(c.painPoints[i].title)
+      expect(norm(li.querySelector('p'))).toBe(c.painPoints[i].body)
+    })
+    expect([...sec().querySelectorAll('[data-testid="who-closing"] p')].map((p) => norm(p).trim())).toEqual([...c.closing])
+    expect(sec().querySelectorAll('article')).toHaveLength(0)
+    expect([...sec().querySelectorAll('img[data-photo]')].map((i) => i.getAttribute('data-photo'))).toEqual(['supporter-phone'])
   })
 })
 
-describe('WHAT', () => {
-  const sec = () => section('what')
-  it('uses the approved vision, three commitments, and says it is a long-term vision, not income in the pilot', () => {
-    const c = HOMEPAGE_COPY.what
-    expect([...sec().querySelectorAll('[data-testid="what-copy"] p')].map((p) => norm(p).trim())).toEqual([...c.body, ...c.closing])
-    expect([...sec().querySelectorAll('[data-testid="what-commitments"] li')].map((li) => norm(li))).toEqual(c.commitments.map((x) => `${x.title}${x.line}`))
-    expect(norm(sec().querySelector('[data-testid="what-disclosure"]'))).toBe('This is our long-term vision, not a promise of income during the pilot.')
+describe('WHERE (A BETTER FUTURE)', () => {
+  const sec = () => section('where')
+  it('uses the approved transformation copy, four aspirations and closing, and keeps the vision disclosure', () => {
+    const c = HOMEPAGE_COPY.where
+    expect(norm(sec().querySelector('[data-testid="where-intro"]'))).toBe(c.intro)
+    expect([...sec().querySelectorAll('[data-testid="where-aspirations"] > li')].map((li) => norm(li))).toEqual(c.aspirations.map((a) => `${a.title}${a.body}`))
+    expect([...sec().querySelectorAll('[data-testid="where-closing"] p')].map((p) => norm(p).trim())).toEqual([...c.closing, c.disclosure])
     expect(sec().querySelector('img[data-photo="community-table"]')).toBeTruthy()
+  })
+})
+
+describe('USE CASES (BR-004)', () => {
+  const sec = () => section('use-cases')
+  it('shows the three launch categories in order, each with its licensed photo and the approved words, then the closing (G5)', () => {
+    const c = HOMEPAGE_COPY.useCases
+    expect(norm(sec().querySelector('[data-testid="use-cases-intro"]'))).toBe(c.intro)
+    const items = [...sec().querySelectorAll('[data-testid="use-cases"] > li')]
+    expect(items.map((li) => [norm(li.querySelector('h3')), norm(li.querySelector('p'))])).toEqual(c.cases.map((u) => [u.category, u.body]))
+    expect(items.map((li) => li.querySelector('img[data-photo]')!.getAttribute('data-photo'))).toEqual(['usecase-faith', 'usecase-growth', 'usecase-business'])
+    expect([...sec().querySelectorAll('[data-testid="use-cases-closing"] p')].map((p) => norm(p).trim())).toEqual([...c.closing])
+    // Illustrative use cases, never testimonials or member outcomes.
+    expect(norm(sec())).not.toMatch(/testimonial|member since|\bearned\b|[“”]/i)
   })
 })
 
@@ -302,42 +323,35 @@ describe('HOW (the product demonstration)', () => {
     }
     expect(new Set([...sec().querySelectorAll('img')].map((i) => i.getAttribute('src'))).size).toBe(5)
   })
-  it('opens each step with its hook, then a recognizable problem, then how Splitpost answers it (SP-BRAND-003)', () => {
+  it('reads each step as its title, The problem, How Splitpost helps, then its promise, before the screen (D10, resolves BR-005)', () => {
+    const how = sec()
     for (const s of HOMEPAGE_COPY.how.steps) {
-      const li = sec().querySelector(`[data-testid="how-${s.id}"]`)!
-      const order = [...li.querySelectorAll(`h3, [data-testid="how-${s.id}-problem"], [data-testid="how-${s.id}-solution"], img`)].map(
+      const li = how.querySelector(`[data-testid="how-${s.id}"]`)!
+      const order = [...li.querySelectorAll(`h3, [data-testid="how-${s.id}-problem"], [data-testid="how-${s.id}-solution"], [data-testid="how-${s.id}-tagline"], img`)].map(
         (el) => el.getAttribute('data-testid') ?? el.tagName,
       )
-      expect(order, s.id).toEqual(['H3', `how-${s.id}-problem`, `how-${s.id}-solution`, 'IMG'])
+      expect(order, s.id).toEqual(['H3', `how-${s.id}-problem`, `how-${s.id}-solution`, `how-${s.id}-tagline`, 'IMG'])
       expect(norm(li.querySelector(`[data-testid="how-${s.id}-problem"]`))).toBe(s.problem)
+      expect(norm(li.querySelector(`[data-testid="how-${s.id}-solution"]`))).toBe(s.body.join(''))
+      expect(norm(li.querySelector(`[data-testid="how-${s.id}-tagline"]`))).toBe(s.tagline)
+      expect(norm(li).startsWith(`${s.number} — ${s.label}${s.title}`)).toBe(true)
     }
+    // BR-005 is resolved here: no separate problem-to-solution list anywhere on the page.
+    expect(landing().querySelector('[data-testid="problem-solution"]')).toBeNull()
   })
-  it("uses the founder's approved problem lines, word for word (SP-BRAND-003)", () => {
-    expect(HOMEPAGE_COPY.how.problemStatus).toBe('final')
-    expect(HOMEPAGE_COPY.how.steps.map((s) => s.problem)).toEqual([
-      "Creating valuable content doesn't guarantee that the people who need it will ever discover it.",
-      "You've built an audience, yet you still have to compete for the attention of people who already chose to follow you.",
-      'You invest your time, knowledge and creativity into content, but turning that effort into a sustainable income remains unpredictable.',
-      'You help your favourite creators grow by engaging with their content, sharing it and introducing them to others, yet your contributions often go unrecognized.',
-      'Creators and their communities work together to make content successful, but the opportunity to benefit financially is rarely shared between them.',
-    ])
-  })
-  it('says beside Contribute that Connection Points are not money, and beside Earn that every amount is simulated', () => {
-    expect(norm(sec().querySelector('[data-testid="how-contribute-note"]'))).toBe('Connection Points recognize your contributions. They are not money and have no cash value.')
-    expect(norm(sec().querySelector('[data-testid="how-earn-source"]'))).toBe(
-      'Splitpost is designed to share future eligible revenue from advertising shown with content with the creators and qualifying supporters who help that content succeed.',
-    )
+  it('says under Earn that every earning is simulated and Connection Points have no cash value', () => {
     expect(norm(sec().querySelector('[data-testid="how-earn-note"]'))).toBe(
-      'All pilot earnings are simulated. No cash is paid during the pilot. Eligibility, verification and qualification review requirements apply. Future earnings are not guaranteed.',
+      'During the pilot, all earnings are simulated. Connection Points are not money and have no cash value. Future financial rewards are subject to eligibility, qualification and applicable programme rules.',
     )
+    expect(sec().querySelectorAll('[data-testid$="-note"]')).toHaveLength(1)
   })
-  it('shows the five stages at a glance with the approved welcome-post principle lines, each linking to its step (website redesign)', () => {
+  it('shows the five principles at a glance with the approved welcome-post lines, each linking to its step (D9)', () => {
     expect(HOMEPAGE_COPY.how.steps.map((s) => `${s.label}: ${s.principle}`)).toEqual([
-      'Discover: Find valuable content and people who share your interests.',
-      'Connect: Build meaningful relationships through following and your Clique.',
-      'Create: Share your knowledge, creativity and experiences.',
-      'Contribute: Help others grow through meaningful engagement, sharing and genuine referrals.',
-      'Earn: Understand how eligible contributions, qualification, review and rewards allocation work together.',
+      'DISCOVER: Find valuable content and people who share your interests.',
+      'CONNECT: Build meaningful relationships through following and your Clique.',
+      'CREATE: Share your knowledge, creativity and experiences.',
+      'CONTRIBUTE: Help others grow through meaningful engagement, sharing and genuine referrals.',
+      'EARN: Understand how eligible contributions, qualification, review and rewards allocation work together.',
     ])
     const how = sec()
     const links = [...how.querySelectorAll('[data-testid="how-overview"] a')]
@@ -347,35 +361,47 @@ describe('HOW (the product demonstration)', () => {
       expect(how.querySelector(`#how-${s.id}`)).toBe(how.querySelector(`[data-testid="how-${s.id}"]`))
     })
   })
-  it('names the problem each step solves and how Splitpost helps (proposed labels, website redesign)', () => {
-    expect(HOMEPAGE_COPY.how.labelsStatus).toBe('proposed')
+  it('names the problem each step solves and how Splitpost helps (D10, approved)', () => {
     const how = sec()
     for (const s of HOMEPAGE_COPY.how.steps) {
       const li = how.querySelector(`[data-testid="how-${s.id}"]`)!
-      const problem = li.querySelector(`[data-testid="how-${s.id}-problem"]`)!
-      const solution = li.querySelector(`[data-testid="how-${s.id}-solution"]`)!
-      expect(norm(problem.previousElementSibling)).toBe(HOMEPAGE_COPY.how.problemLabel)
-      expect(norm(solution.previousElementSibling)).toBe(HOMEPAGE_COPY.how.answerLabel)
+      expect(norm(li.querySelector(`[data-testid="how-${s.id}-problem"]`)!.previousElementSibling)).toBe('The problem')
+      expect(norm(li.querySelector(`[data-testid="how-${s.id}-solution"]`)!.previousElementSibling)).toBe('How Splitpost helps')
     }
   })
-  it('shows no retired feed tabs and no video publishing', () => {
-    expect(norm(sec())).not.toMatch(/Following tab|My Clique tab|\bvideo\b/i)
+  it('shows no retired feed tabs', () => {
+    expect(norm(sec())).not.toMatch(/Following tab|My Clique tab/i)
   })
 })
 
 describe('ONE ACCOUNT', () => {
-  it('uses the amended copy, with no separate sign up or business proposition', () => {
+  it('uses the approved copy and shows one member at the centre of the five principles, with no separate sign up (G3)', () => {
     const s = section('account')
-    expect([...s.querySelectorAll('[data-testid="account-lines"] li')].map((li) => norm(li))).toEqual([...HOMEPAGE_COPY.account.lines])
-    expect(norm(s.querySelector('[data-testid="account-closing"]'))).toBe('One account. Every opportunity.')
+    const c = HOMEPAGE_COPY.account
+    expect([...s.querySelectorAll('[data-testid="account-body"] p')].map((p) => norm(p))).toEqual([...c.body])
+    expect([...s.querySelectorAll('[data-testid="account-closing"] p')].map((p) => norm(p))).toEqual([...c.closing])
+    const visual = s.querySelector('[data-testid="account-visual"]')!
+    expect(visual.getAttribute('aria-hidden')).toBe('true')
+    expect([...visual.querySelectorAll('[data-testid="account-principle"]')].map((p) => norm(p))).toEqual(['Discover', 'Connect', 'Create', 'Contribute', 'Earn'])
+    // One member, never two account types, and nothing about qualification in the picture.
+    expect(norm(visual)).not.toMatch(/creator|supporter|qualif/i)
     expect(s.querySelectorAll('a')).toHaveLength(0)
   })
 })
 
-describe('THE PILOT (the one disclosure band)', () => {
-  const sec = () => section('pilot')
-  it('lists every pilot limit in one place, always visible, just before the invitation', () => {
-    const band = sec()
+describe('THE INVITATION and the pilot disclosures', () => {
+  const inv = () => section('invitation')
+  it('uses the approved invitation copy, the one sign up and the approved line under it (section 9)', () => {
+    const c = HOMEPAGE_COPY.invitation
+    expect(norm(inv().querySelector('h2'))).toBe(c.headline)
+    expect([...inv().querySelectorAll('[data-testid="invitation-body"] p')].map((p) => norm(p))).toEqual([...c.body])
+    expect(norm(inv().querySelector('[data-testid="invitation-tagline"]'))).toBe(c.tagline)
+    expect(norm(inv().querySelector('[data-testid="invitation-disclosure"]'))).toBe(c.disclosure)
+    const links = [...inv().querySelectorAll('a')].map((a) => [norm(a).trim(), a.getAttribute('href')])
+    expect(links).toEqual([['Waitlist Opens Soon', '/join']])
+  })
+  it('lists every pilot limit in one place, always visible, right under the call to action', () => {
+    const band = inv().querySelector('#pilot')!
     const d = band.querySelector('[data-testid="pilot-details"]')!
     expect(d.closest('details')).toBeNull()
     expect([...d.querySelectorAll('li')].map((li) => norm(li).trim())).toEqual([...HOMEPAGE_COPY.pilot.details])
@@ -384,28 +410,7 @@ describe('THE PILOT (the one disclosure band)', () => {
     expect(t).toContain('Connection Points are not money')
     expect(t).toContain('All pilot earnings and financial rewards are simulated.')
     expect(t).toContain(DISCLOSURES.noGuarantee)
-    expect(band.nextElementSibling?.getAttribute('data-testid')).toBe('seam')
-    expect(band.nextElementSibling?.nextElementSibling?.id).toBe('invitation')
-  })
-  it('is the only place on the page with the full list', () => {
     expect(landing().querySelectorAll('[data-testid="pilot-details"]')).toHaveLength(1)
-  })
-})
-
-describe('THE INVITATION', () => {
-  const inv = () => section('invitation')
-  it('uses the amended copy and disclosure, and keeps the one sign up', () => {
-    expect([...inv().querySelectorAll('[data-testid="invitation-body"] p')].map((p) => norm(p))).toEqual([...HOMEPAGE_COPY.invitation.body])
-    expect(norm(inv().querySelector('[data-testid="invitation-belief"]'))).toBe('Everyone deserves a split.')
-    expect(norm(inv().querySelector('[data-testid="invitation-close"]'))).toBe('Be part of the beginning.')
-    expect(norm(inv().querySelector('[data-testid="invitation-disclosure"]'))).toBe(HOMEPAGE_COPY.invitation.disclosure)
-    const links = [...inv().querySelectorAll('a')].map((a) => [norm(a).trim(), a.getAttribute('href')])
-    expect(links).toEqual([['Waitlist Opens Soon', '/join']])
-  })
-  it('is signed by the founder, with the founder photo', () => {
-    const sign = inv().querySelector('[data-testid="founder-signoff"]')!
-    expect(norm(sign).trim()).toBe('Muyiwa Omosa, Founder of Splitpost')
-    expect(sign.querySelector('img')!.getAttribute('src')).toBe('/media/landing/founder.jpg')
   })
   it('has a phone-only waitlist bar that starts hidden', () => {
     const bar = landing().querySelector('[data-testid="mobile-waitlist-bar"]')!
@@ -416,14 +421,16 @@ describe('THE INVITATION', () => {
 })
 
 describe('photos', () => {
-  it('shows the four licensed photos, lazy-loaded at responsive sizes, with no placeholders left', () => {
+  it('shows the six licensed photos, lazy-loaded at responsive sizes, with no placeholders left', () => {
     // The hero's picture reuses the creator photo as Priya's sample post (decorative, loaded eagerly): checked in HOOK.
     const imgs = [...landing().querySelectorAll('img[data-photo]')].filter((i) => !i.closest('[data-testid="hero-scene"]'))
     expect(imgs.map((i) => i.getAttribute('data-photo')).filter((id) => id !== 'priya-avatar')).toEqual([
       'creator-editing',
-      'teacher-recording',
       'supporter-phone',
       'community-table',
+      'usecase-faith',
+      'usecase-growth',
+      'usecase-business',
     ])
     for (const i of imgs.filter((i) => i.getAttribute('data-photo') !== 'priya-avatar')) {
       expect(i.getAttribute('srcset')).toMatch(/\.webp \d+w, .+\.webp \d+w/)
@@ -443,9 +450,12 @@ describe('claims safeguards across the whole page', () => {
   it('makes no misleading financial claim anywhere (an extra safeguard, not a substitute for review)', () => {
     const b = blocks(landing())
     expect(b.length).toBeGreaterThan(80)
-    // Only the founder-locked sentence (copy.ts, FOUNDER_LOCKED_EXCEPTIONS) is excepted, by exact match.
+    // Only the founder-locked sentences (copy.ts, FOUNDER_LOCKED_EXCEPTIONS) are excepted, by exact match.
     expect(b.flatMap((x) => findMisleadingClaims(withoutLockedExceptions(x)))).toEqual([])
-    expect(b.flatMap((x) => findMisleadingClaims(x)).map((f) => f.sentence)).toEqual([FOUNDER_LOCKED_EXCEPTIONS[0].sentence])
+    // Every sentence the checker flags is one of the locked sentences (a block can run it into the next line), and each locked sentence is on the page.
+    const flagged = b.flatMap((x) => findMisleadingClaims(x)).map((f) => f.sentence)
+    for (const f of flagged) expect(FOUNDER_LOCKED_EXCEPTIONS.some((e) => f.includes(e.sentence)), f).toBe(true)
+    for (const e of FOUNDER_LOCKED_EXCEPTIONS) expect(flagged.some((f) => f.includes(e.sentence)), e.sentence).toBe(true)
   })
   it('never publishes the provisional allocation', () => {
     expect(mentionsProvisionalAllocation(norm(landing()))).toBe(false)
@@ -568,27 +578,28 @@ describe('copy rules', () => {
 })
 
 describe('the waitlist page', () => {
-  const INTRO = [
-    'Be among the first to try Splitpost, where creators make the content, fans help it grow, and both deserve to benefit from its success.',
-    "Whether you create content or support the people who do, there's a place for you on Splitpost.",
-    "We're inviting people in small groups as we build and test the platform. Joining the waitlist doesn't guarantee an invitation to the pilot.",
-  ]
+  const J = HOMEPAGE_COPY.join
   it.each(['/join', '/join/creator', '/join/supporter'])(
-    '%s shows the one waitlist, says it is not open, and links back and to how Splitpost works',
+    '%s shows the approved introduction, what happens next and the disclosure, says it is not open, and links back',
     (path) => {
       const { container } = renderAt(path)
-      expect(norm(container.querySelector('h1'))).toBe('The Waitlist Opens Soon')
-      expect([...container.querySelectorAll('[data-testid="join-intro"] p')].map((p) => norm(p))).toEqual(INTRO)
+      expect(norm(container.querySelector('h1'))).toBe('Be part of the beginning.')
+      expect([...container.querySelectorAll('[data-testid="join-intro"] p')].map((p) => norm(p))).toEqual([...J.body])
+      expect(norm(container.querySelector('[data-testid="join-next"] h2'))).toBe(J.nextTitle)
+      expect(norm(container.querySelector('[data-testid="join-next"] p'))).toBe(J.next)
+      expect(norm(container.querySelector('[data-testid="join-disclosure"]'))).toBe(J.disclosure)
+      expect(norm(container.querySelector('[data-testid="not-open"]'))).toContain('The Waitlist Opens Soon')
       expect(norm(container.querySelector('[data-testid="not-open"]'))).toContain("You can't sign up just yet.")
       expect(norm(container.querySelector('[data-testid="not-open"]'))).toContain('as soon as our privacy notice is published')
-      expect(norm(container)).not.toMatch(/as a creator|as a supporter/i)
+      expect(norm(container)).not.toMatch(/as a creator|as a supporter|creators make the content, fans help it grow/i)
       expect(container.querySelector('form, input, textarea, select')).toBeNull()
       expect(norm(container.querySelector('[data-testid="not-open"]'))).toContain("Until then, this page doesn't collect anything.")
+      // Every pilot disclosure, word for word, as on the homepage.
+      expect([...container.querySelectorAll('[data-testid="join-pilot-details"] li')].map((li) => norm(li))).toEqual([...HOMEPAGE_COPY.pilot.details])
       const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
       expect(hrefs).toContain('/#why')
       expect(hrefs).not.toContain('/tour')
       expect(hrefs).toContain('/#invitation')
-      expect(norm(container)).toContain('See how Splitpost works')
     },
   )
 })
