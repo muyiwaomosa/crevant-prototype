@@ -92,7 +92,7 @@ describe('the progression journey', () => {
   it('states the review rule: meeting every goal starts a review and never unlocks by itself', () => {
     expect(REVIEW_RULE).toMatch(/starts an eligibility review/)
     expect(REVIEW_RULE).toMatch(/Nothing unlocks automatically/)
-    expect(statusLine(journey('under_review', steps([])), true, undefined)).toMatch(/under review\. Locked amounts unlock only if the review is approved/)
+    expect(statusLine(journey('under_review', steps([])), true, undefined)).toMatch(/under review\. Locked earnings unlock only after your review is approved/)
     expect(statusLine(journey('in_progress', steps([['clique_creators', 10, 10]])), true, undefined)).toMatch(/review starts next; nothing unlocks until it is approved/)
   })
 })
@@ -222,5 +222,14 @@ describe('the app tour (UX-004-07): the five principles', () => {
     expect(earn).toMatch(/contributions are recognized.*goals.*founder review.*locked simulated amounts unlock/)
     // At most one plain sentence added to each approved message.
     for (const s of TOUR_STOPS) expect((s.detail.match(/[.!?](\s|$)/g) ?? []).length).toBe(1)
+  })
+})
+
+describe('no goal count in member copy (founder decision, Nov 29)', () => {
+  it('never says "5 goals" or "all five": supporters have six measures, creators five', () => {
+    expect(statusLine({ status: 'under_review' } as Parameters<typeof statusLine>[0], true, undefined)).toBe(
+      'You have met all the required goals, so your eligibility is under review. Locked earnings unlock only after your review is approved.',
+    )
+    expect(REVIEW_RULE).not.toMatch(/\b5\b|five/i)
   })
 })

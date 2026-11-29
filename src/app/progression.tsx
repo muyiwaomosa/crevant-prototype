@@ -196,13 +196,13 @@ export function EarningsRow({ e, testId, estimatedCents }: { e: EarningsByState;
 }
 
 /** The approved rule, in one sentence: meeting every goal starts a review; it never unlocks by itself. */
-export const REVIEW_RULE = 'Meeting all 5 goals starts an eligibility review. Nothing unlocks automatically: locked amounts unlock only if the review is approved.'
+export const REVIEW_RULE = 'Meeting all the required goals starts an eligibility review. Nothing unlocks automatically: locked amounts unlock only if the review is approved.'
 
 /** One plain sentence for where the member stands, and what happens next. */
 export function statusLine(j: ProgressJourney, goalsSet: boolean, next: GoalStep | undefined): string {
   switch (j.status) {
     case 'under_review':
-      return 'You have met all 5 goals, so your eligibility is under review. Locked amounts unlock only if the review is approved.'
+      return 'You have met all the required goals, so your eligibility is under review. Locked earnings unlock only after your review is approved.'
     case 'qualified':
       return 'Qualified after review. These simulated earnings are unlocked. Nothing is paid during the pilot.'
     case 'eligibility_paused':
