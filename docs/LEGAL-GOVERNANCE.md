@@ -63,4 +63,14 @@ The founder owns these decisions, the conditions and the residual risks. Record 
 | | I approve the Interim Early Access Policies v1.0 (version `1.0-interim`) with the FOUNDER TO CONFIRM fields filled as recorded. | |
 | | I confirm the class (a) items are handled as `QUESTION-CLASSIFICATION.md` describes. | |
 | | I accept uncertainties U1 to U8 as residual risk for controlled early access only. I understand the interim policies are not legally reviewed and that my approval does not establish legal compliance. | |
-| | Decisions on the class (a) options (for example, Ontario residents only for Q2; renaming the "Redeemable" label for Q13): | |
+| | Decisions on the class (a) options (for example, renaming the "Redeemable" label for Q13; Q2: no geographic restriction, founder decision Nov 29): | |
+| 2026-11-29 | Early access is not limited to Ontario; no residency restriction is introduced. The approved safeguards stay. The interim policies don't override applicable law. | Founder (written instruction) |
+
+**Jurisdiction points that affect who is invited** (Nov 29). The interim texts were written for Canadian federal law and Ontario. They don't override the law where a member lives. None of these needs code: they affect who is invited and when.
+
+1. **Quebec.** The Charter of the French Language requires contracts of adhesion, such as the Terms, to be given in French first. The interim texts are English only. Quebec's private sector privacy law (Law 25) also requires the name or title and contact of the person in charge of personal information to be published, and an assessment before personal information is communicated outside Quebec (Vercel, Resend and possibly Edge Functions, F7 to F9). Until French versions exist and these are handled, inviting Quebec residents carries a known gap.
+2. **Age of majority.** It is 19 in British Columbia, New Brunswick, Nova Scotia, Newfoundland and Labrador, Yukon, the Northwest Territories and Nunavut. The 18+ safeguard (`adult-v1`) stays. An 18-year-old there is a minor, so the agreement may not bind them as intended. Choosing invitees who have reached the age of majority where they live avoids this without a code change.
+3. **Outside Canada.** Offering the service to people in the EU or the UK brings in the GDPR or UK GDPR (lawful bases, a representative, transfer rules), which the interim notice doesn't address. Other countries can have similar rules. Inviting people in Canada for the first cohort avoids this.
+4. **Invitations by email (CASL, U7).** A personal invitation sent by the founder to someone with a personal or family relationship is generally exempt; otherwise consent is needed. Send invitations personally, and only to people you know.
+
+Not admission-blocking: Alberta's and British Columbia's private sector privacy laws are close to the federal law. Alberta also requires a breach with a real risk of significant harm to be reported to its commissioner; follow that if a breach involves an Alberta member.

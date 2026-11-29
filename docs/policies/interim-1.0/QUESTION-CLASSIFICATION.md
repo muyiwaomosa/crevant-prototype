@@ -18,7 +18,7 @@ Handled by: **W** interim policy wording, **R** a feature restriction, **C** an 
 | Q | Risk | How it is handled for early access | Residual |
 |---|---|---|---|
 | 1 | Meaningful consent (activity records, referral attribution, integrity checks, commercial preferences) | W: Privacy Notice 2, 3 and 5 describe each use. C: explicit acceptance recorded on the server. R: ad matching not used (advertising off) | U1 |
-| 2 | Privacy laws other than federal law (Ontario, and members in other provinces) | Not resolvable by wording. Option for the founder: invite only people resident in Ontario | U1 |
+| 2 | Privacy laws other than federal law (Ontario, and members in other provinces) | Not resolvable by wording. No geographic restriction: the founder decided on Nov 29 that early access isn't limited to Ontario. Jurisdiction points that affect who is invited are listed in `docs/LEGAL-GOVERNANCE.md`, section 7 | U1 |
 | 3 | Cross-border processing and provider agreements | W: Privacy Notice 6 lists providers and locations, with F7 to F10 to confirm. Founder confirms each provider's standard data processing terms are accepted | U2 |
 | 4 | 18+ self-attestation; what to do on learning of a minor | C: required attestation recorded. W: Terms 5, Privacy 9 (close and delete). R: personal invitations only | U4 |
 | 5 | What is kept after deletion, and for how long | W: Privacy Notice 10 states the forms and periods the build implements (ids removed from ledger and activity records, 90-day reports, 30/7-day deletion register, 7-day backups); one limit to confirm (F11) | Resolved by wording, once F11 is set |
