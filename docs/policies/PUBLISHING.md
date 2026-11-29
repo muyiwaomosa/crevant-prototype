@@ -2,13 +2,13 @@
 
 Status: **prepared, not active.** Nothing here publishes a document or changes registration. `POLICIES_PUBLISHED` is `false`, and the database requires no version.
 
-The four member documents are the Terms of Use, the Member Privacy Notice, the Community Standards and the Rewards Rules. Their texts are the files in this folder:
-* `TERMS-OF-USE-DRAFT.md`;
-* `PRIVACY-NOTICE-MEMBER-DRAFT.md`;
-* `COMMUNITY-STANDARDS-DRAFT.md`;
-* `REWARDS-RULES-DRAFT.md`.
+The four member documents are the Terms of Service, the Member Privacy Notice, the Community Standards and the Rewards Rules. The app publishes the Interim Early Access Policies v1.0 (`1.0-interim`, PR #167), from these files:
+* `interim-1.0/TERMS-OF-SERVICE.md`;
+* `interim-1.0/MEMBER-PRIVACY-NOTICE.md`;
+* `interim-1.0/COMMUNITY-STANDARDS.md`;
+* `interim-1.0/REWARDS-RULES.md`.
 
-Today they are v0.1 drafts. They are published only after the founder's approval, informed by counsel (`LEGAL-REVIEW-QUESTIONS.md`).
+Each is named in `src/public/policies/registry.ts` and `approved.ts`. A later set means changing those paths in a reviewed PR. Until #167 is merged, the files don't exist here and nothing can be published. The v0.1 drafts in this folder are never published.
 
 ## What is in place
 
@@ -23,13 +23,13 @@ Today they are v0.1 drafts. They are published only after the founder's approval
 * **What makes a file publishable:**
   * a version of 1.0 or later, optionally labelled (`1.0-interim`), and not marked draft. The v0.1 drafts never qualify;
   * an effective date;
-  * no unfilled placeholder: `[Legal entity name]`, `[Registered address]`, the contact emails, `[Effective date]`, `[Processing locations]`, `[parameter: ...]` or `[Retention period: ...]`.
+  * no unfilled placeholder: any `[FOUNDER TO CONFIRM: ...]`, `[Legal entity name]`, `[Registered address]`, the contact emails, `[Effective date]`, `[Processing locations]`, `[parameter: ...]` or `[Retention period: ...]`.
 
   All four must be publishable, or nothing is shown and registration stays closed, even with the switch on. The tests fail if the switch is on and any of the four isn't publishable.
 * **Pages**, on the member app (and Previews): `/terms`, `/member-privacy`, `/community-standards` and `/rewards-rules`, each with its version and effective date. They are never indexed, and are linked from registration and the member app footer. Until publication these addresses go to `/app` on `app.splitpost.ca`, as today.
 * **Registration** (`RegisterPage.tsx`), once published:
   * links each document with its version;
-  * requires the box "I have read and agree to the Terms of Use, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." The wording is a placeholder until it is approved (version `policies-v1`, `POLICY_ACCEPTANCE_WORDING`); new wording needs a new version;
+  * requires the box "I have read and agree to the Terms of Service, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice." The wording is a placeholder until it is approved (version `policies-v1`, `POLICY_ACCEPTANCE_WORDING`); new wording needs a new version;
   * sends `policies_accepted: {wording, terms, privacy, standards, rewards}`, with each version as its file states it, beside `adult_attested`, as the 18+ confirmation does.
 
 **In the database** (migration 20261229000000, inactive until the founder sets the versions):
@@ -50,7 +50,7 @@ Today they are v0.1 drafts. They are published only after the founder's approval
 ## Publishing, in order
 
 1. **Merge and apply 20261229000000** on member Production, with the normal reviewed apply. It is independent of the held migrations (`docs/MEMBER-PRODUCTION.md`, independent migrations), and it changes nothing until step 4. Staging receives it as usual.
-2. **Merge the approved texts into these four files**, for example Interim Early Access Policies v1.0 (`1.0-interim`), with their header lines and every placeholder filled in. On its own this publishes nothing.
+2. **Merge PR #167, then fill every `[FOUNDER TO CONFIRM: ...]`** in the four interim files, including the effective date, in a reviewed PR. While any file still says FOUNDER TO CONFIRM, nothing is shown and a test fails if the switch is on. On its own this publishes nothing.
 3. **The one-line flip, reviewed:** `export const POLICIES_PUBLISHED = true` in `src/public/policies/published.ts`. If approved acceptance wording differs from the placeholder, change it in the same PR with a new `POLICY_ACCEPTANCE_WORDING`. Update the status table in `README.md`. Then deploy `main` to `app.splitpost.ca`.
 4. **Require the same versions in the database**, in the SQL Editor for `brfdqkondnnzsguailcc`, right after the deploy. Use the versions exactly as the four files state them:
 

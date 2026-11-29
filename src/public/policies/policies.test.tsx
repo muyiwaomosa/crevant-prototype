@@ -29,7 +29,7 @@ const FIXTURE_TEXTS = Object.fromEntries(MEMBER_POLICY_DOCUMENTS.map((d) => [`/$
 const fixturePolicies = () => approvedPolicies(FIXTURE_TEXTS)
 // The real files, read the way the app reads them once published.
 const REAL_TEXTS = import.meta.glob(
-  ['/docs/policies/TERMS-OF-USE-DRAFT.md', '/docs/policies/PRIVACY-NOTICE-MEMBER-DRAFT.md', '/docs/policies/COMMUNITY-STANDARDS-DRAFT.md', '/docs/policies/REWARDS-RULES-DRAFT.md'],
+  ['/docs/policies/interim-1.0/TERMS-OF-SERVICE.md', '/docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md', '/docs/policies/interim-1.0/COMMUNITY-STANDARDS.md', '/docs/policies/interim-1.0/REWARDS-RULES.md'],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>
 
@@ -72,7 +72,7 @@ function fill(accept: boolean | null) {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
   fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'a-long-password-1' } })
   fireEvent.click(screen.getByLabelText('I confirm that I am 18 or older.'))
-  if (accept) fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Use/))
+  if (accept) fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 }
 
@@ -84,9 +84,29 @@ describe('member policies: off until counsel approves and a reviewed PR publishe
     expect(POLICY_TEXT_FILES).toEqual([])
   })
 
-  it('the app reads the four files in docs/policies, which exist', () => {
-    expect(Object.keys(REAL_TEXTS).sort()).toEqual(MEMBER_POLICY_DOCUMENTS.map((d) => `/${d.file}`).sort())
-    for (const d of MEMBER_POLICY_DOCUMENTS) expect(readFileSync(d.file, 'utf8'), d.file).toBe(REAL_TEXTS[`/${d.file}`])
+  it('the app reads the four interim files in docs/policies/interim-1.0 (once they are merged)', () => {
+    for (const k of Object.keys(REAL_TEXTS)) expect(MEMBER_POLICY_DOCUMENTS.map((d) => `/${d.file}`), k).toContain(k)
+    for (const d of MEMBER_POLICY_DOCUMENTS)
+      if (REAL_TEXTS[`/${d.file}`] !== undefined) expect(readFileSync(d.file, 'utf8'), d.file).toBe(REAL_TEXTS[`/${d.file}`])
+  })
+
+  it('GUARD: publishing is refused while any of the four files is missing or still says FOUNDER TO CONFIRM', () => {
+    const unconfirmed = MEMBER_POLICY_DOCUMENTS.filter((d) => /FOUNDER TO CONFIRM/i.test(REAL_TEXTS[`/${d.file}`] ?? ''))
+    const missing = MEMBER_POLICY_DOCUMENTS.filter((d) => REAL_TEXTS[`/${d.file}`] === undefined)
+    if (POLICIES_PUBLISHED) {
+      expect(missing.map((d) => d.file), 'POLICIES_PUBLISHED is true but a policy file is missing').toEqual([])
+      expect(unconfirmed.map((d) => d.file), 'POLICIES_PUBLISHED is true but a file still says FOUNDER TO CONFIRM').toEqual([])
+    }
+    // Once the founder fills them, each interim file is publishable as written, with the version it states.
+    const filled = Object.fromEntries(
+      Object.entries(REAL_TEXTS).map(([k, t]) => [k, t.replace(/\[FOUNDER TO CONFIRM: effective date\]/gi, '2026-12-15').replace(/\[FOUNDER TO CONFIRM:[^\]]*\]/gi, 'Confirmed')]),
+    )
+    for (const d of MEMBER_POLICY_DOCUMENTS)
+      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(/^1\.0/)
+    // And the app itself never shows a text with one, even with the switch on.
+    for (const d of unconfirmed) expect(approvedPolicy(d, REAL_TEXTS), d.file).toBeNull()
+    expect(publishable(`${text('Terms')}\nOperator: [FOUNDER TO CONFIRM: legal entity name]\n`)).toBe(false)
+    expect(publishable(text('Terms', '1.0-interim', '[FOUNDER TO CONFIRM: effective date]'))).toBe(false)
   })
 
   it('publishing needs all four texts publishable: the flag alone never opens registration', () => {
@@ -206,7 +226,7 @@ describe('once published (with approved texts supplied in the test)', () => {
       </MemoryRouter>,
     )
     const page = screen.getByTestId('policy-terms')
-    expect(within(page).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Splitpost Terms of Use'])
+    expect(within(page).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Splitpost Terms of Service'])
     expect(page.textContent).toContain('Version 1.0-interim, effective 2026-12-01')
     expect(page.querySelector('blockquote')?.textContent).toBe('Interim Early Access Policy. Not legally reviewed.')
     expect(within(page).getByRole('heading', { level: 2 }).textContent).toBe('1. Your account')

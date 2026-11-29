@@ -239,7 +239,7 @@ export function RegisterPage({
             </ul>
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 h-4 w-4" />
-              <span>I have read and agree to the Terms of Use, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice.</span>
+              <span>I have read and agree to the Terms of Service, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice.</span>
             </label>
           </div>
         ) : (

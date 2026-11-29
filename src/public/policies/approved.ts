@@ -8,7 +8,7 @@ import { POLICIES_PUBLISHED } from './published'
  */
 const TEXTS: Record<string, string> = POLICIES_PUBLISHED
   ? (import.meta.glob(
-      ['/docs/policies/TERMS-OF-USE-DRAFT.md', '/docs/policies/PRIVACY-NOTICE-MEMBER-DRAFT.md', '/docs/policies/COMMUNITY-STANDARDS-DRAFT.md', '/docs/policies/REWARDS-RULES-DRAFT.md'],
+      ['/docs/policies/interim-1.0/TERMS-OF-SERVICE.md', '/docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md', '/docs/policies/interim-1.0/COMMUNITY-STANDARDS.md', '/docs/policies/interim-1.0/REWARDS-RULES.md'],
       { query: '?raw', import: 'default', eager: true },
     ) as Record<string, string>)
   : {}

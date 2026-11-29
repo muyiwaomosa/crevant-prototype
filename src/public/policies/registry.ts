@@ -15,10 +15,10 @@ export type PolicyKey = 'terms' | 'privacy' | 'standards' | 'rewards'
 export type PolicyDocument = { key: PolicyKey; title: string; path: string; file: string }
 
 export const MEMBER_POLICY_DOCUMENTS: readonly PolicyDocument[] = [
-  { key: 'terms', title: 'Terms of Use', path: '/terms', file: 'docs/policies/TERMS-OF-USE-DRAFT.md' },
-  { key: 'privacy', title: 'Member Privacy Notice', path: '/member-privacy', file: 'docs/policies/PRIVACY-NOTICE-MEMBER-DRAFT.md' },
-  { key: 'standards', title: 'Community Standards', path: '/community-standards', file: 'docs/policies/COMMUNITY-STANDARDS-DRAFT.md' },
-  { key: 'rewards', title: 'Rewards Rules', path: '/rewards-rules', file: 'docs/policies/REWARDS-RULES-DRAFT.md' },
+  { key: 'terms', title: 'Terms of Service', path: '/terms', file: 'docs/policies/interim-1.0/TERMS-OF-SERVICE.md' },
+  { key: 'privacy', title: 'Member Privacy Notice', path: '/member-privacy', file: 'docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md' },
+  { key: 'standards', title: 'Community Standards', path: '/community-standards', file: 'docs/policies/interim-1.0/COMMUNITY-STANDARDS.md' },
+  { key: 'rewards', title: 'Rewards Rules', path: '/rewards-rules', file: 'docs/policies/interim-1.0/REWARDS-RULES.md' },
 ]
 
 /**
@@ -47,6 +47,8 @@ export function policyHeader(text: string): PolicyHeader | null {
 export const UNFILLED_PLACEHOLDERS: readonly RegExp[] = [
   /\[(Legal entity name|Registered address|Privacy contact email|Support contact email|Effective date|Processing locations)\]/i,
   /\[(parameter|Retention period):/i,
+  // The interim policies' own placeholders (docs/policies/interim-1.0): the founder fills each one before publishing.
+  /FOUNDER TO CONFIRM/i,
 ]
 
 export function hasPlaceholders(text: string): boolean {
