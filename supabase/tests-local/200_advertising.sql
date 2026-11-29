@@ -215,7 +215,8 @@ begin
     raise exception 'FAIL: the observations are not recorded once, in order';
   end if;
   perform pg_temp.expect_error(format('update ads.impressions set feedback = %L where id = %L', 'hidden', i.id), 'recorded once', 'rewriting an observation');
-  if exists (select 1 from sim.points_ledger where member_id in (pg_temp.g('7503'), pg_temp.g('7504'))) then
+  -- Publishing a post earns recognition from 20261230000000; ads never earn anything.
+  if exists (select 1 from sim.points_ledger where member_id in (pg_temp.g('7503'), pg_temp.g('7504')) and action <> 'original_post') then
     raise exception 'FAIL: seeing or clicking ads earned points';
   end if;
   raise notice 'PASS: each view, click and piece of feedback counts once, a click only after a view, and ads earn no points';

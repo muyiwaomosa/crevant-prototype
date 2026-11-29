@@ -6,6 +6,12 @@
 --   A = ...cd03 consumer  C1..C3 = ...cd04..cd06 creators   R = ...cd07 reporter
 \set ON_ERROR_STOP on
 
+-- PIN-D6: this file tests the d6-v1 point table, so it runs under d6-v1 and puts
+-- back the version in force afterwards (20261230000000 made gam2-v1 active; its
+-- own behaviour is tested in 400_connection_progression.sql).
+create temporary table pinned_rule_version as select rule_version from sim.reward_settings where id;
+update sim.reward_settings set rule_version = 'd6-v1' where id;
+
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
 select ('00000000-0000-4000-8000-b2b2b2b2' || n)::uuid, 'cat-' || n || '@example.test', now(), '{}'
@@ -161,3 +167,7 @@ begin
   if cardinality(bad) > 0 then raise exception 'FAIL: review triage: %', bad; end if;
   raise notice 'PASS: review triage: a case with an open report is flagged with its plain reason and time waiting; once resolved it is routine; approval stays manual; volume, turnaround and revocation metrics are reported';
 end $$;
+
+-- PIN-D6: the version in force again.
+update sim.reward_settings set rule_version = (select rule_version from pinned_rule_version) where id;
+drop table pinned_rule_version;

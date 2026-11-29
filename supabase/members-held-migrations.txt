@@ -11,7 +11,8 @@
 #   * the version is an existing, approved migration after the launch gate
 #     (20261129000000)
 #   * held migrations are the newest ones: nothing that would be pushed may be
-#     newer than a held migration (it could depend on it)
+#     newer than a held migration (it could depend on it), except the reviewed
+#     exceptions in supabase/members-independent-migrations.txt
 #   * a held migration must not already be recorded on member Production
 #
 # Format: <14-digit version> <reason>
@@ -20,4 +21,5 @@
 20261225000000 UX-004-05 official account and official distribution: held until the founder approves it for member Production (Production deployment is separately governed)
 20261226000000 UX-004-05 sponsored distribution to several categories: held until UX-004 is approved for member Production (founder decision pending)
 20261227000000 SP-UX-004 official account safeguards, bio and link: held until the founder approves SP-UX-004 for member Production
+20261230000000 SP-GAM-002 unified connection and rewards progression (new point rule version, Clique multiplier, Connection Score and levels): held until the founder approves it for member Production (founder, Nov 29, 2026)
 20261231000000 SP-GAM-002 section 10 Discover corrections (people search by public profile words and posting topics): held until the founder approves it for member Production; the app works without it

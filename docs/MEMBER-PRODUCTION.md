@@ -289,10 +289,12 @@ member journey), held by the founder on Nov 28, 2026, then 20261225000000
 (UX-004-05, the official account and official distribution), held until the
 founder approves it for member Production, with 20261226000000 (sponsored
 distribution to several categories) and 20261227000000 (the official
-account's SP-UX-004 acceptance refinements) held with it, and 20261231000000
-(SP-GAM-002 section 10, the Discover corrections: people search by public
-profile words and posting topics, `docs/DISCOVERY.md`), held until the
-founder approves it for member Production. A held migration is never pushed
+account's SP-UX-004 acceptance refinements) held with it, and 20261230000000
+(SP-GAM-002 connection and rewards progression: the gam2-v1 point rule version,
+the Clique multiplier, the Connection Score and levels, `docs/REWARDS.md`) and
+20261231000000 (SP-GAM-002 section 10, the Discover corrections: people search
+by public profile words and posting topics, `docs/DISCOVERY.md`), each held
+until the founder approves it for member Production. A held migration is never pushed
 to member Production.
 
 20261231000000 is newer than the independent migrations (20261228000000 and
@@ -354,7 +356,16 @@ needed before the published policies are required.
   independent migration's own check.
 * **The list fails closed.** The workflow fails if a line is malformed, a
   version is listed twice, unknown, held, or not newer than the oldest held
-  one. A held migration may be newer than an independent one (20261231000000).
+  one.
+* **A held migration may be newer than an independent one.** 20261230000000
+  and 20261231000000 are held although 20261228000000 and 20261229000000 (independent, already on
+  member Production) are older: a later migration can't be a dependency of an
+  earlier one, so "held migrations are the newest" still holds for everything
+  that is pushed. Before this, the rule was "newer than every held one", which
+  would have refused the new hold. 20261230000000 also uses nothing that only
+  20261223000000 to 20261227000000 create (`scripts/members-workflows.test.mjs`),
+  so the founder can release it on its own, applied on top of what member
+  Production has.
 * **Releasing a held migration afterwards** means pushing it older than a
   migration already applied (`supabase db push --include-all`). That release
   is its own reviewed change.

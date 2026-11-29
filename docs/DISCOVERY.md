@@ -71,7 +71,7 @@ when the migration is released.
 
 ### Evidence (local)
 
-`supabase/tests-local/400_discovery_corrections.sql` (bio and why follow,
+`supabase/tests-local/410_discovery_corrections.sql` (bio and why follow,
 posting topics, live-post topics, never interests, hidden details, name
 search, browse by interest and privileges unchanged), staging check
 `supabase/tests/047_discovery_corrections.sql`, rollback

@@ -49,4 +49,5 @@
 043_official_refinements.sql 20261227000000
 044_acquisition_cohort.sql 20261228000000
 045_policy_acceptance.sql 20261229000000
+046_connection_progression.sql 20261230000000
 047_discovery_corrections.sql 20261231000000

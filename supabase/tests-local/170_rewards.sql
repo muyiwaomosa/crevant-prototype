@@ -7,6 +7,12 @@
 --   R = ...6104 a referrer      N = ...6105 joined through R's referral link
 \set ON_ERROR_STOP on
 
+-- PIN-D6: this file tests the d6-v1 point table, so it runs under d6-v1 and puts
+-- back the version in force afterwards (20261230000000 made gam2-v1 active; its
+-- own behaviour is tested in 400_connection_progression.sql).
+create temporary table pinned_rule_version as select rule_version from sim.reward_settings where id;
+update sim.reward_settings set rule_version = 'd6-v1' where id;
+
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-4000-8000-fdfdfd006101', 'rw-f@example.test', now(), '{}'),
@@ -217,3 +223,7 @@ begin
   end if;
   raise notice 'PASS: every simulated settlement reconciles';
 end $$;
+
+-- PIN-D6: the version in force again.
+update sim.reward_settings set rule_version = (select rule_version from pinned_rule_version) where id;
+drop table pinned_rule_version;

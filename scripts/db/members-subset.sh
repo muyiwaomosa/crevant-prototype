@@ -41,11 +41,12 @@
 # (scripts/members-workflows.test.mjs), and the unheld set applies and passes
 # every member check without the held ones (scripts/db/members-workflow-test.sh).
 # Each listed version must be an approved migration, not held, and newer than
-# the oldest held one (otherwise it needs no exception). A held migration may
-# also be newer than an independent one (20261231000000, the Discover
-# corrections, is held while 20261228000000 and 20261229000000 are pushed):
-# nothing pushed can depend on a later migration, so that needs no exception.
-# Releasing a held migration older than an applied independent one means
+# the oldest held one (otherwise it is no exception and is simply pushed). A
+# held migration may be newer than an independent one (20261230000000 and
+# 20261231000000, held after 20261228000000 and 20261229000000 were made
+# independent): a later migration can't be a dependency of an earlier one,
+# and it stays out of the pushed set like every held migration. Releasing a
+# held migration once one of these is applied on member Production means
 # pushing out of order (supabase db push --include-all): that release is its
 # own reviewed change.
 set -euo pipefail
