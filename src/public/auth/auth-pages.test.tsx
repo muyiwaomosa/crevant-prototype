@@ -399,6 +399,81 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     expect((client.auth.signUp as ReturnType<typeof vi.fn>).mock.calls[0][0].options.data.registration_code).toBe(CODE)
   })
 
+  describe('first-touch recovery (P1, Nov 29): a stored code the server refuses gives way to the link opened now', () => {
+    const NEW = 'fedcba9876543210'
+    const INVALID = { data: {}, error: { status: 403, message: 'This invitation or referral link is not valid.' } }
+    const OK = { data: {}, error: null }
+    const signUp = (client: Fake) => client.auth.signUp as ReturnType<typeof vi.fn>
+    const codesSent = (client: Fake) => signUp(client).mock.calls.map((c) => c[0].options.data.registration_code)
+    const stored = () => JSON.parse(window.localStorage.getItem('splitpost.registration') ?? 'null')?.code
+    async function openFirstThen(client: Fake, first: string, second: string) {
+      renderAt(`/register/${first}`, client)
+      await screen.findByTestId('register-form')
+      cleanup()
+      renderAt(`/register/${second}`, client)
+      await screen.findByTestId('register-form')
+    }
+
+    it('a valid original keeps first-touch attribution: one sign-up, with the original code', async () => {
+      const client = makeClient()
+      signUp(client).mockResolvedValue(OK)
+      await openFirstThen(client, CODE, NEW)
+      fill()
+      await screen.findByTestId('register-sent')
+      expect(codesSent(client)).toEqual([CODE])
+      expect(stored()).toBe(CODE)
+    })
+
+    it('an invalid, expired, revoked or used-up original gives way to the valid link, with no resubmission', async () => {
+      const client = makeClient()
+      signUp(client).mockResolvedValueOnce(INVALID).mockResolvedValueOnce(OK)
+      await openFirstThen(client, '0000000000000000', NEW)
+      fill()
+      await screen.findByTestId('register-sent')
+      expect(codesSent(client)).toEqual(['0000000000000000', NEW])
+      expect(stored()).toBe(NEW)
+      // The retry carries everything the first attempt did.
+      const [first, second] = signUp(client).mock.calls.map((c) => c[0])
+      expect(second.options.data).toEqual({ ...first.options.data, registration_code: NEW })
+    })
+
+    it('when neither link is valid, registration is refused', async () => {
+      const client = makeClient()
+      signUp(client).mockResolvedValue(INVALID)
+      await openFirstThen(client, '0000000000000000', NEW)
+      fill()
+      expect(await screen.findByText("This invitation or referral link isn't valid. Ask the person who shared it for a new one.")).toBeTruthy()
+      expect(codesSent(client)).toEqual(['0000000000000000', NEW])
+      expect(screen.queryByTestId('register-sent')).toBeNull()
+    })
+
+    it('a refused code with no different link in the address bar is not retried', async () => {
+      const client = makeClient()
+      signUp(client).mockResolvedValue(INVALID)
+      renderAt(`/register/${CODE}`, client)
+      await screen.findByTestId('register-form')
+      fill()
+      await screen.findByText("This invitation or referral link isn't valid. Ask the person who shared it for a new one.")
+      expect(codesSent(client)).toEqual([CODE])
+    })
+
+    it.each([
+      ['Registration is paused right now. Please join the waitlist.', 'Registration is paused right now. Please try again later, or join the waitlist.'],
+      ['The pilot is full for now. Please join the waitlist.', 'The pilot is full for now. Please try again later, or join the waitlist.'],
+      ['This invitation link has been used a lot today. Please try again tomorrow.', 'This link has been used a lot today. Please try again tomorrow.'],
+      ['The pilot is not open to new members yet. Please join the waitlist.', "The Splitpost pilot isn't open to new members yet. Please check back soon."],
+      ['Registration needs your acceptance of the current Splitpost terms and policies.', 'Please accept the current Splitpost terms and policies. Reload this page to see the latest versions.'],
+    ])('never falls back on a pause, capacity, per-link limit, closed access or policy refusal: %s', async (hookMessage, shown) => {
+      const client = makeClient()
+      signUp(client).mockResolvedValue({ data: {}, error: { status: 403, message: hookMessage } })
+      await openFirstThen(client, CODE, NEW)
+      fill()
+      expect(await screen.findByText(shown)).toBeTruthy()
+      expect(codesSent(client)).toEqual([CODE])
+      expect(stored()).toBe(CODE)
+    })
+  })
+
   it('accepts sign-up confirmation links (type email) as well as invitations and resets', () => {
     expect(readEmailLink(`#token_hash=${TOKEN}&type=email`)?.type).toBe('email')
   })

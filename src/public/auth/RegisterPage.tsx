@@ -6,7 +6,7 @@ import { CAPTCHA_NEEDED, CaptchaBox, useCaptcha } from '../../auth/captcha'
 import { preloadMemberArea } from '../memberAreaChunk'
 import { AuthCard, Field, Message, Unavailable } from './AuthUi'
 import { passwordProblem } from './SetPasswordPage'
-import { REGISTRATION_CODE, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
+import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
 import { POLICIES_PUBLISHED } from '../policies/published'
@@ -58,6 +58,27 @@ export function registrationOpenHere(): boolean {
 /** What the sign-up records: the wording shown and the version of each document accepted. */
 export function policyAcceptance(policies: ApprovedPolicy[]): Record<string, string> {
   return { wording: POLICY_ACCEPTANCE_WORDING, ...Object.fromEntries(policies.map((p) => [p.key, p.version])) }
+}
+
+/** The hook refused the link itself (unknown, revoked, expired or used up), not the registration state. */
+export function linkRefused(message: string | undefined): boolean {
+  return (message ?? '').toLowerCase().includes('link is not valid')
+}
+
+/**
+ * First-touch recovery (P1, Nov 29). The first code this browser opened is
+ * kept for attribution, so a later link doesn't replace it. When the server
+ * refuses that stored code as not valid, and the link in the address bar
+ * carries a different code, that link's code is the one to use: it becomes
+ * the remembered code and the sign-up is retried once with it. Only a refused
+ * link triggers this; a paused, closed or full registration and the
+ * per-link limit are shown as they are, and the server checks the new code
+ * like any other.
+ */
+export function replacementCode(usedCode: string, linkCode: string | undefined, message: string | undefined): string | null {
+  const c = (linkCode ?? '').trim().toLowerCase()
+  if (!linkRefused(message) || !REGISTRATION_CODE.test(c) || c === usedCode) return null
+  return c
 }
 
 export const REGISTER_SENT_MESSAGE =
@@ -170,18 +191,29 @@ export function RegisterPage({
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
     setBusy(true)
     setError(null)
-    const { error: err } = await client.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: confirmRedirect(),
-        data: { registration_code: code, adult_attested: true, ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}) },
-        ...(captcha.token ? { captchaToken: captcha.token } : {}),
-      },
-    })
+    const signUpWith = (registrationCode: string) =>
+      client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: confirmRedirect(),
+          data: { registration_code: registrationCode, adult_attested: true, ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}) },
+          ...(captcha.token ? { captchaToken: captcha.token } : {}),
+        },
+      })
+    let { error: err } = await signUpWith(code)
+    const replacement = err ? replacementCode(code, fromLink, err.message) : null
+    if (replacement) {
+      forgetRegistrationCode()
+      rememberRegistrationCode(replacement)
+      setCode(replacement)
+      // A CAPTCHA token works once, so with CAPTCHA on the member submits again with the new code.
+      if (!captcha.enabled) ({ error: err } = await signUpWith(replacement))
+    }
     setBusy(false)
     captcha.reset()
     if (!err) return setSent(true)
+    if (replacement && captcha.enabled) return setError('We updated your invitation to the link you opened. Complete the check and choose Create account again.')
     const errCode = (err as { code?: string }).code
     const refusal = registrationProblem(err.message)
     if (refusal) setError(refusal)
