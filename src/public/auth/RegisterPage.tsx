@@ -8,6 +8,7 @@ import { AuthCard, Field, Message, Unavailable } from './AuthUi'
 import { passwordProblem } from './SetPasswordPage'
 import { REGISTRATION_CODE, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
 import { MEMBER_APP_HOSTS } from '../../entry'
+import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
 
 /**
  * Controlled registration through an invitation or referral link
@@ -24,11 +25,38 @@ import { MEMBER_APP_HOSTS } from '../../entry'
  * seven days and used even if another link is opened later.
  *
  * On the production member app address the page stays closed until the
- * reviewed pilot terms and privacy notice are published (POLICIES_PUBLISHED,
- * changed only in a reviewed pull request). Previews and local builds show the
- * form for testing; the database still decides who may register.
+ * reviewed member documents are published (POLICIES_PUBLISHED, changed only
+ * in a reviewed pull request; docs/policies/PUBLISHING.md). Previews and local
+ * builds show the form for testing; the database still decides who may
+ * register.
+ *
+ * Once published, the form links the four approved documents (Terms of Use,
+ * Member Privacy Notice, Community Standards, Rewards Rules) with their
+ * versions and requires the member to accept them. The versions accepted and
+ * the wording shown travel with the sign-up (policies_accepted), and the
+ * database enforces and records them once the founder requires those
+ * versions (20261229000000). Publishing needs all four approved texts
+ * (src/public/policies); with any missing, registration stays closed.
  */
 export const POLICIES_PUBLISHED = false
+
+/** The acceptance wording shown at registration. A new wording needs a new version. */
+export const POLICY_ACCEPTANCE_WORDING = 'policies-v1'
+
+/** The four documents registration shows and requires, or null while they aren't published (today). */
+export function registrationPolicies(published: boolean = POLICIES_PUBLISHED, policies: ApprovedPolicy[] | null = completePolicySet()): ApprovedPolicy[] | null {
+  return published ? policies : null
+}
+
+/** Whether joining is open on this address: the documents are published, or this isn't the production address. */
+export function registrationOpenHere(): boolean {
+  return registrationPolicies() !== null || !onProductionHost()
+}
+
+/** What the sign-up records: the wording shown and the version of each document accepted. */
+export function policyAcceptance(policies: ApprovedPolicy[]): Record<string, string> {
+  return { wording: POLICY_ACCEPTANCE_WORDING, ...Object.fromEntries(policies.map((p) => [p.key, p.version])) }
+}
 
 export const REGISTER_SENT_MESSAGE =
   "Check your email. If this address can be used for Splitpost, we've sent a link to confirm it. The link works once and expires in one hour."
@@ -43,6 +71,7 @@ export function registrationProblem(message: string | undefined): string | null 
   if (m.includes('not valid')) return "This invitation or referral link isn't valid. Ask the person who shared it for a new one."
   if (m.includes('permanent email')) return 'Please use a permanent email address.'
   if (m.includes('18 or older')) return 'The Splitpost pilot is for people aged 18 or older.'
+  if (m.includes('terms and policies')) return 'Please accept the current Splitpost terms and policies. Reload this page to see the latest versions.'
   return null
 }
 
@@ -58,7 +87,10 @@ export function onProductionHost(): boolean {
   }
 }
 
-export function RegisterPage({ open = POLICIES_PUBLISHED || !onProductionHost() }: { open?: boolean } = {}) {
+export function RegisterPage({
+  open = registrationOpenHere(),
+  policies = registrationPolicies(),
+}: { open?: boolean; policies?: ApprovedPolicy[] | null } = {}) {
   useEffect(() => preloadMemberArea(), [])
   const { status, client } = useAuth()
   const { code: fromLink } = useParams()
@@ -68,6 +100,7 @@ export function RegisterPage({ open = POLICIES_PUBLISHED || !onProductionHost() 
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [adult, setAdult] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
@@ -131,6 +164,7 @@ export function RegisterPage({ open = POLICIES_PUBLISHED || !onProductionHost() 
     const problem = passwordProblem(password, confirm)
     if (problem) return setError(problem)
     if (!adult) return setError('The Splitpost pilot is for people aged 18 or older.')
+    if (policies && !accepted) return setError('Please read and accept the Splitpost terms and policies to continue.')
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
     setBusy(true)
     setError(null)
@@ -139,7 +173,7 @@ export function RegisterPage({ open = POLICIES_PUBLISHED || !onProductionHost() 
       password,
       options: {
         emailRedirectTo: confirmRedirect(),
-        data: { registration_code: code, adult_attested: true },
+        data: { registration_code: code, adult_attested: true, ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}) },
         ...(captcha.token ? { captchaToken: captcha.token } : {}),
       },
     })
@@ -188,7 +222,25 @@ export function RegisterPage({ open = POLICIES_PUBLISHED || !onProductionHost() 
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am 18 or older.</span>
         </label>
-        {!POLICIES_PUBLISHED && (
+        {policies ? (
+          <div className="space-y-2 text-sm text-ink-800" data-testid="policies">
+            <p>Please read these before you join:</p>
+            <ul className="list-disc space-y-1 pl-6">
+              {policies.map((p) => (
+                <li key={p.key}>
+                  <a href={p.path} target="_blank" rel="noopener" className="font-semibold text-brand-700 underline underline-offset-2">
+                    {p.title}
+                  </a>{' '}
+                  <span className="text-ink-600">(version {p.version})</span>
+                </li>
+              ))}
+            </ul>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 h-4 w-4" />
+              <span>I have read and agree to the Terms of Use, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice.</span>
+            </label>
+          </div>
+        ) : (
           <p className="rounded-xl bg-paper px-3 py-2 text-[12.5px] text-ink-700" data-testid="policies-pending">
             Preview: the pilot terms and member privacy notice are being reviewed and will be shown here before registration opens.
           </p>

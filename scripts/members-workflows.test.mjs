@@ -228,8 +228,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
   const held = run('held').trim().split('\n').filter(Boolean)
   const independent = run('independent').trim().split('\n').filter(Boolean)
-  // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline reach member Production without the held migrations.
-  assert.deepEqual(independent, ['20261228000000'])
+  // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline, and member
+  // policy acceptance, reach member Production without the held migrations.
+  assert.deepEqual(independent, ['20261228000000', '20261229000000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -244,9 +245,10 @@ test('an independent migration redefines nothing and uses nothing that only a he
     const mine = definedObjects(sql)
     assert.ok(mine.length > 0, `${v}: no objects found`)
     for (const o of mine) {
-      assert.ok(!o.replace, `${v} replaces ${o.name}: an independent migration only creates new objects`)
+      // It may replace a function only if no held migration defines or replaces it (20261229000000: the account creation hook).
+      assert.ok(!o.replace || o.kind === 'function', `${v} replaces the ${o.kind} ${o.name}: only a function may be replaced`)
       assert.ok(!heldNames.has(o.name), `${v} defines ${o.name}, which a held migration defines or replaces`)
-      assert.ok(!unheldCreated.has(o.name) || o.kind === 'trigger', `${v} creates ${o.name}, which already exists`)
+      assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger', `${v} creates ${o.name}, which already exists`)
     }
     const code = sql.replace(/--.*$/gm, '').toLowerCase()
     for (const n of heldOnly) if (n.includes('.')) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)

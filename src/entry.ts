@@ -1,4 +1,5 @@
 import { MEMBER_APP_BUILD } from './build-flags'
+import { approvedPolicyPaths } from './public/policies/registry'
 /**
  * Decides which app a page load gets. Kept free of React so it can be tested
  * directly.
@@ -41,6 +42,8 @@ const MEMBER_APP_PATHS = [
   /^\/auth\/confirm\/?$/,
   /^\/auth\/set-password\/?$/,
   /^\/privacy\/?$/,
+  // The approved member documents (src/public/policies/approved-policies.json). None yet.
+  ...approvedPolicyPaths().map((p) => new RegExp(`^${p}/?$`)),
 ]
 
 /** Where everything else on the member app address goes. */

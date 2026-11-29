@@ -23,3 +23,4 @@
 #
 # Format: <14-digit version> <reason>
 20261228000000 Early access cohort and pilot baseline: needed on member Production before controlled early access opens; adds only new objects and one column, independent of the held migrations (founder, Nov 29, 2026)
+20261229000000 Member policy acceptance enforced and recorded on the server: needed on member Production before the published policies are required; inactive until the founder sets the versions; replaces only the account creation hook, which no held migration defines (founder, Nov 29, 2026)

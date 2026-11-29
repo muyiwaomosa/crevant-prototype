@@ -39,6 +39,8 @@ Status columns mean:
 
 Update this table in the same change that moves a document forward. Record the date and the version in the document itself.
 
+How an approved document is published in the app, shown at registration and recorded when a member accepts it: [PUBLISHING.md](PUBLISHING.md). Nothing is published until counsel and the founder approve.
+
 ## 3. The gating rule
 
 **External participants stay closed until the applicable items are legally reviewed.**

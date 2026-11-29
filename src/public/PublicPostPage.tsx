@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getSupabase } from '../auth/client'
 import { relativeTime } from '../lib/time'
 import { LinkedText } from '../lib/linkify'
-import { POLICIES_PUBLISHED, onProductionHost } from './auth/RegisterPage'
+import { registrationOpenHere } from './auth/RegisterPage'
 import { REGISTRATION_CODE, rememberRegistrationCode } from '../app/registration'
 
 /**
@@ -125,7 +125,7 @@ export function PublicPostPage() {
  * their invitation is kept on this device, and they can sign in, read about
  * Splitpost or open the waitlist page (which says whether it is open).
  */
-export function JoinActions({ ref_, username, registrationOpen = POLICIES_PUBLISHED || !onProductionHost() }: { ref_: string | null; username?: string; registrationOpen?: boolean }) {
+export function JoinActions({ ref_, username, registrationOpen = registrationOpenHere() }: { ref_: string | null; username?: string; registrationOpen?: boolean }) {
   const next = username ? `/app/u/${username}` : '/app'
   const signIn = (
     <Link

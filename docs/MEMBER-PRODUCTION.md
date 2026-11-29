@@ -321,11 +321,15 @@ Held migrations must normally be the newest. One reviewed exception: a
 migration newer than the held ones that doesn't depend on them can be listed
 here, and member Production then receives it while the held ones stay held.
 The first is 20261228000000 (the early access cohort and pilot baseline,
-`docs/INTELLIGENCE.md`), needed before controlled early access opens.
+`docs/INTELLIGENCE.md`), needed before controlled early access opens, then
+20261229000000 (member policy acceptance, `docs/policies/PUBLISHING.md`),
+needed before the published policies are required.
 
-* **What makes a migration independent.** It only creates new objects. It
-  redefines no function, view, table or trigger that a held migration defines
-  or replaces, and uses nothing that only a held migration creates.
+* **What makes a migration independent.** It creates new objects, and
+  replaces only functions that no held migration defines or replaces
+  (20261229000000 replaces the account creation hook). It redefines no
+  function, view, table or trigger that a held migration defines or replaces,
+  and uses nothing that only a held migration creates.
   `scripts/members-workflows.test.mjs` reads the files and checks this.
 * **Proved on the real sequence.** `scripts/db/members-workflow-test.sh` (run
   in CI and before every member Production apply) applies exactly the folder
