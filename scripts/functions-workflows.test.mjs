@@ -86,7 +86,7 @@ test('member Production is recorded (one valid project, not staging or the waitl
   const a = JSON.parse(read('config/member-production.json'))
   assert.equal(a.postMediaFunctionApproved, true, 'founder-only photos: post-media may be deployed')
   assert.equal(a.photosApproved, true, 'founder-only photos: the switch may be turned on after its gate')
-  assert.equal(a.invitationsApproved, false)
+  assert.equal(a.invitationsApproved, true, 'controlled early access')
   const ledger = JSON.parse(read('config/function-deployments.json'))
   assert.deepEqual(ledgerProblems(ledger), [])
   // Member Production: avatar v1 at d2784151, and post-media v3 at 1fa2e7a (PB-2, approved with postMediaFunctionApproved), on this project.

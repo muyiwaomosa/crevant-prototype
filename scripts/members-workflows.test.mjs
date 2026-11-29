@@ -161,12 +161,14 @@ for (const [file, ruleName, breakIt] of BREAKS) {
   })
 }
 
-test('founder-only photos are approved, invitations stay off, and the member Production project reference is recorded', () => {
+test('founder-only photos are approved, invitations are approved for controlled early access, and the member Production project reference is recorded', () => {
   const approvals = JSON.parse(read('config/member-production.json'))
   // Approving allows the recorded steps only: photo posting stays off in the
   // database until the founder's gate, and limited to the founder (docs/PHOTOS.md).
   assert.equal(approvals.photosApproved, true)
-  assert.equal(approvals.invitationsApproved, false, 'external members stay out')
+  // Controlled early access (founder): external members may be admitted, but the database still keeps
+  // external access closed until ops.set_external_access is run with its phrase.
+  assert.equal(approvals.invitationsApproved, true, 'controlled early access is approved')
   assert.equal(approvals.postMediaFunctionApproved, true, 'post-media may be deployed to member Production (founder-only photos)')
   // BL-009: the waitlist bridge stays off member Production until separately approved.
   assert.equal(approvals.waitlistBridgeFunctionApproved, false, 'waitlist-bridge is not deployed to member Production yet')
