@@ -1340,6 +1340,7 @@ export class AppApiError extends Error {
 }
 
 const MESSAGES: Record<string, string> = {
+  policies_not_accepted: 'Please accept the updated Splitpost terms and policies to continue.',
   versions_changed: "Splitpost's documents were just updated. Reload the page to see the current versions.",
   not_required: 'There is nothing to accept right now.',
   not_signed_in: 'Please sign in again.',

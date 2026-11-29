@@ -6,8 +6,8 @@ with s as (select * from sim.reward_settings where id),
      c as (select * from sim.connection_rules where version = 'gam2-v1')
 select 'migrations: the release is recorded' as check_name,
        (select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations
-        where version in ('20261230000000', '20261231000000', '20261231100000', '20261231200000')) as value,
-       '20261230000000 20261231000000 20261231100000 20261231200000' as expected
+        where version in ('20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000')) as value,
+       '20261230000000 20261231000000 20261231100000 20261231200000 20261231300000' as expected
 union all
 select 'migrations: the held ones are not applied',
        (select count(*)::text from supabase_migrations.schema_migrations where version between '20261223000000' and '20261227999999'), '0'
@@ -47,4 +47,7 @@ select 'qualification: under the unified economy only the 2,500 CP basis qualifi
 union all
 select 'policies: members can accept a later version in the app',
        (to_regprocedure('public.app_accept_current_policies(text, jsonb)') is not null)::text, 'true'
+union all
+select 'policies: the server waits for acceptance (member access and Connection Points)',
+       (to_regprocedure('ops.policies_outstanding(uuid)') is not null and to_regprocedure('sim.award_core(uuid, text, text, uuid, uuid)') is not null)::text, 'true'
 ;

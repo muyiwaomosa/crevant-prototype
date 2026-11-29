@@ -13,7 +13,7 @@ select to_regprocedure('ads.creative_ready(uuid)') is not null
 do $$
 declare
   bad text[] := '{}';
-  award text := (select prosrc from pg_proc where oid = 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure);
+  award text := (select prosrc from pg_proc where oid = coalesce(to_regprocedure('sim.award_core(uuid, text, text, uuid, uuid)'), 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure)); -- the award rules (sim.award_core from 20261231300000)
 begin
   if award !~ $r$source_key not like 'restored:%'$r$ or award !~ 'daily_cap' or award !~ 'monthly_redeemable_cap' then
     bad := bad || 'the daily cap does not exclude restorations, or a cap was lost'::text;

@@ -33,7 +33,7 @@ begin
     bad := bad || 'the advertiser report shows counts under 10'::text;
   end if;
   if position('ads.serve:' in (select prosrc from pg_proc where oid = 'public.app_ad_for(text, uuid)'::regprocedure)) = 0
-     or position('sim.award:redeemable' in (select prosrc from pg_proc where oid = 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure)) = 0 then
+     or position('sim.award:redeemable' in (select prosrc from pg_proc where oid = coalesce(to_regprocedure('sim.award_core(uuid, text, text, uuid, uuid)'), 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure))) = 0 then -- the award rules (sim.award_core from 20261231300000)
     bad := bad || 'ad serving or redeemable awards lost their lock'::text;
   end if;
   if position('revenue_cents' in (select prosrc from pg_proc where oid = 'public.app_creator_insights(integer)'::regprocedure)) > 0 then

@@ -16,9 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: policy re-acceptance
-# (20261231200000, scripts/db/rollback-policy-reacceptance-test.sh, the newest,
-# first), the qualification basis guard
+# Later migrations follow the waitlist: policy acceptance enforcement
+# (20261231300000, scripts/db/rollback-policy-acceptance-enforcement-test.sh, the
+# newest, first), policy re-acceptance
+# (20261231200000, scripts/db/rollback-policy-reacceptance-test.sh), the qualification basis guard
 # (20261231100000, scripts/db/rollback-qualification-basis-guard-test.sh), the Discover corrections
 # (20261231000000, scripts/db/rollback-discovery-corrections-test.sh), then connection and rewards progression
 # (20261230000000, scripts/db/rollback-connection-progression-test.sh, the
@@ -154,8 +155,23 @@ CORRECTIONS=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.
 CONNECTION=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261230000000')")
 GUARD=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231100000')")
 REACCEPT=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231200000')")
+ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231300000')")
+if [ "$ENFORCE" = t ]; then
+  # The newest migration (policy acceptance enforcement) goes first.
+  if [ "$REACCEPT" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-reacceptance.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the policy re-acceptance rollback refuses while policy acceptance enforcement is recorded" \
+      || bad "the policy re-acceptance rollback did not refuse while policy acceptance enforcement is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-policy-acceptance-enforcement-test.sh; then
+    ok "policy acceptance enforcement: the rollback refuses while a later migration exists or a contribution was recorded as policies_not_accepted, and otherwise restores member access and sim.award exactly, keeping every record"
+  else
+    bad "the policy acceptance enforcement rollback tests failed"
+  fi
+fi
 if [ "$REACCEPT" = t ]; then
-  # The newest migration (policy re-acceptance) goes first.
+  # Then policy re-acceptance.
   if [ "$GUARD" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-qualification-basis-guard.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1116,9 +1132,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$REACCEPT" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-reacceptance.sql 2>&1); code=$?
+                                                          if [ "$ENFORCE" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the policy re-acceptance rollback refuses while policy acceptance enforcement is recorded" \
+                                                              || bad "the policy re-acceptance rollback did not refuse after reapply while policy acceptance enforcement is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the policy re-acceptance rollback check passes again" \
+                                                              || bad "policy re-acceptance rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$ENFORCE" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance-enforcement.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the policy re-acceptance rollback check passes again" \
-                                                            || bad "policy re-acceptance rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the policy acceptance enforcement rollback check passes again" \
+                                                            || bad "policy acceptance enforcement rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \

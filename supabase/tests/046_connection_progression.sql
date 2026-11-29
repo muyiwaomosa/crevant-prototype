@@ -10,7 +10,9 @@ declare
   bad text[] := '{}';
   t text;
   r record;
-  award text := (select prosrc from pg_proc where oid = 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure);
+  -- The award rules (20261231300000 keeps them as sim.award_core, behind the policy check in sim.award).
+  award text := (select prosrc from pg_proc where oid = coalesce(to_regprocedure('sim.award_core(uuid, text, text, uuid, uuid)'),
+                                                                 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure));
   score text := (select prosrc from pg_proc where oid = 'sim.connection_score(uuid)'::regprocedure);
   member text := (select prosrc from pg_proc where oid = 'public.app_member_connection(uuid)'::regprocedure);
   close text := (select prosrc from pg_proc where oid = 'public.app_founder_close_month(date)'::regprocedure);

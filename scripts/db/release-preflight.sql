@@ -3,8 +3,8 @@
 -- applied. In every row, value must equal expected, except "members to
 -- notify", which lists the members who joined under Rewards Rules 1.0 (see the
 -- release guide).
-select 'migrations: 20261230000000, 20261231000000, 20261231100000, 20261231200000 not yet applied' as check_name,
-       (select count(*)::text from supabase_migrations.schema_migrations where version in ('20261230000000', '20261231000000', '20261231100000', '20261231200000')) as value,
+select 'migrations: 20261230000000, 20261231000000, 20261231100000, 20261231200000, 20261231300000 not yet applied' as check_name,
+       (select count(*)::text from supabase_migrations.schema_migrations where version in ('20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000')) as value,
        '0' as expected
 union all
 select 'migrations: the latest applied is 20261229000000 (policy acceptance)',
@@ -38,4 +38,15 @@ select 'members to notify: active members other than the founder and testers, wi
                  -- 20261225000000, held from member Production.
                  where a.status = 'active' and a.cohort not in ('founder', 'tester')), 'none'),
        'none, or only accounts you recognise as your own test accounts'
+union all
+select 'acceptance step at the apply: active accounts (any cohort, the founder included) missing a version required now',
+       coalesce((select string_agg(p.username || ' (' || a.cohort || ': ' || m.missing || ')', '; ' order by a.granted_at)
+                 from ops.member_access a
+                 join public.profiles p on p.id = a.user_id
+                 cross join lateral (select string_agg(r.document, ', ' order by r.document) as missing
+                                     from ops.policy_requirements r
+                                     where not exists (select 1 from ops.policy_acceptances pa
+                                                       where pa.user_id = a.user_id and pa.document = r.document and pa.version = r.version)) m
+                 where a.status = 'active' and m.missing is not null), 'none'),
+       'none (otherwise, each listed account sees the acceptance step, and nothing else of the app, from the apply until it accepts)'
 ;

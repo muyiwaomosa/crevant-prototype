@@ -460,6 +460,14 @@ begin
       if position('auth.uid()' in r.prosrc) = 0 or position('ops.member_access a on a.user_id = v_uid' in r.prosrc) = 0 then
         bad := bad || (r.proname || ': does not read only the caller''s own membership');
       end if;
+    elsif r.proname in ('app_my_policy_status', 'app_accept_current_policies', 'app_submit_member_request', 'app_my_member_requests',
+                        'app_withdraw_member_request', 'app_my_deletion_consequences')
+          and pg_catalog.to_regprocedure('social.current_member_policy_exempt()') is not null then
+      -- Acceptance enforcement (20261231300000): accepting the documents and privacy
+      -- requests need membership, but not the acceptance itself.
+      if position('social.current_member_policy_exempt()' in r.prosrc) = 0 then
+        bad := bad || (r.proname || ': does not check social.current_member_policy_exempt()');
+      end if;
     elsif position('social.current_member()' in r.prosrc) = 0 then
       bad := bad || (r.proname || ': does not check social.current_member()');
     end if;
@@ -477,7 +485,11 @@ begin
     bad := bad || 'social.current_founder: does not require membership and the founder cohort'::text;
   end if;
   -- The membership chain.
-  if position('social.current_access()' in coalesce((select prosrc from pg_catalog.pg_proc where oid = to_regprocedure('social.current_member()')), '')) = 0 then
+  -- (From 20261231300000 the identity checks are in social.current_member_policy_exempt(), which current_member calls.)
+  if position('social.current_access()' in coalesce((select prosrc from pg_catalog.pg_proc
+        where oid = coalesce(pg_catalog.to_regprocedure('social.current_member_policy_exempt()'), pg_catalog.to_regprocedure('social.current_member()'))), '')) = 0
+     or (pg_catalog.to_regprocedure('social.current_member_policy_exempt()') is not null
+         and position('social.current_member_policy_exempt()' in coalesce((select prosrc from pg_catalog.pg_proc where oid = pg_catalog.to_regprocedure('social.current_member()')), '')) = 0) then
     bad := bad || 'social.current_member: does not go through social.current_access()'::text;
   end if;
   if position('ops.member_access_active(v_uid)' in coalesce((select prosrc from pg_catalog.pg_proc where oid = to_regprocedure('social.current_access()')), '')) = 0 then
