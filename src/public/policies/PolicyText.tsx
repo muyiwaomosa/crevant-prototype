@@ -151,7 +151,7 @@ export function PolicyText({ markdown }: { markdown: string }) {
           }
           case 'table':
             return (
-              <div key={n} className="mt-4 overflow-x-auto">
+              <div key={n} className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
                 <table className="w-full text-left text-[14px]">
                   <thead>
                     <tr>
