@@ -329,6 +329,8 @@ export const HOMEPAGE_COPY = {
     tagline: 'Early access. One account. A new way to grow together.',
     /** The earlier approved short disclosure beside the call to action, retained. */
     disclosure: 'Invitation-only pilot for adults 18+. All earnings are simulated. No cash is paid during the pilot, and future earnings are not guaranteed.',
+    /** The founder sign-off beneath the invitation, restored with its earlier approved wording (founder decision, Nov 29, release preparation 3). */
+    signOff: 'Muyiwa Omosa, Founder of Splitpost',
   },
 
   /** The /join page (final website brief, Nov 29). Founder-approved wording, verbatim. */
