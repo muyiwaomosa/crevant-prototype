@@ -315,9 +315,14 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     {
       // UX-004-03: the row's picture, name and username each link to A's profile, and nothing interactive is nested.
       const row = pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first()
-      // evaluateAll does not wait, so wait for the row's third profile link first.
-      await row.locator(`a[href="/app/u/${userA}"]`).nth(2).waitFor()
-      const links = await row.locator(`a[href="/app/u/${userA}"]`).evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove()); return c.textContent.trim() }))
+      // evaluateAll reads once, without waiting, and the row can redraw while the
+      // results settle. Read again until all three profile links are there (5 s at most).
+      const readLinks = () => row.locator(`a[href="/app/u/${userA}"]`).evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove()); return c.textContent.trim() }))
+      let links = await readLinks()
+      for (let tries = 0; links.length < 3 && tries < 25; tries++) {
+        await pageB.waitForTimeout(200)
+        links = await readLinks()
+      }
       check('a People row links the picture, name and username to the profile', JSON.stringify(links) === JSON.stringify(["Aye Teacher's profile", 'Aye Teacher', `@${userA}`]), links.join(' | '))
       check('a People row nests no link or button inside another', (await row.locator('a a, a button, button a, button button').count()) === 0)
     }
