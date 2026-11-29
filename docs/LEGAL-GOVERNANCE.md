@@ -1,6 +1,6 @@
 # Legal governance for controlled early access
 
-Status: **proposed, awaiting the founder's dated decision (section 7).** This is a governance record, not legal advice. Nobody qualified has reviewed the interim policies, and founder approval doesn't establish legal compliance.
+Status: **decided by the founder on November 29, 2026 (section 7).** Controlled early access is authorized under the conditions recorded there. This is a governance record, not legal advice. Nobody qualified has reviewed the interim policies, and founder approval doesn't establish legal compliance.
 
 ## 1. The approach
 
@@ -85,11 +85,12 @@ The founder owns these decisions, the conditions and the residual risks. Record 
 
 | Date | Decision | Founder |
 |---|---|---|
-| | I approve the Interim Early Access Policies v1.0 (version `1.0-interim`) with the FOUNDER TO CONFIRM fields filled as recorded. | |
-| | I confirm the class (a) items are handled as `QUESTION-CLASSIFICATION.md` describes. | |
-| | I accept uncertainties U1 to U8 as residual risk for controlled early access only. I understand the interim policies are not legally reviewed and that my approval does not establish legal compliance. | |
+| 2026-11-29 | I approve the four Interim Early Access Policies, version 1.0-interim, and their associated member acceptance wording (`policies-v1`: "I have read and agree to the Terms of Service, the Community Standards and the Rewards Rules, and I have read the Member Privacy Notice."). | Founder (written, Nov 29) |
+| 2026-11-29 | I approve the recommended risk treatments for U1 to U8, the jurisdiction-specific obligations, and the CAPTCHA and password configuration, subject to verification of outstanding applicable legal and technical requirements before admitting affected members. | Founder (written, Nov 29) |
+| 2026-11-29 | I accept the residual risks of conducting a limited, invitation-only product validation exercise using interim policies that have not been professionally reviewed. This approval does not waive applicable legal obligations. | Founder (written, Nov 29) |
 | | Decisions on the class (a) options (Q13: the label is "Reward-eligible", founder decision Nov 29; Q2: no geographic restriction, founder decision Nov 29): | |
 | 2026-11-29 | Early access is not limited to Ontario; no residency restriction is introduced. The approved safeguards stay. The interim policies don't override applicable law. | Founder (written instruction) |
+| 2026-11-29 | **I authorize controlled early-access activation** on these conditions: at most 25 new members; at most 10 registrations a day; at most 2 registrations per member referral link a day; adults only, meeting applicable age-of-majority requirements; invitation and referral access only; the full approved core member experience; simulated earnings only, with no monetary entitlement; real payments, external advertising, public previews, the public waitlist and unrestricted registration stay disabled; no blanket geographical restriction, with applicable jurisdiction requirements assessed before admitting affected members. Invitations are sent progressively and privately; the cohort need not be named before technical activation. The formal pilot stays separate, and its measurement baseline (`ops.set_pilot_start`) stays unset. No feature development, scope expansion or paid professional services are authorized. | Founder (written, Nov 29) |
 
 **Jurisdiction points that affect who is invited** (Nov 29). No geographic restriction applies, and none is introduced without the founder's approval. The interim texts were written for Canadian federal law and Ontario; they don't override the law where a member lives. None of these needs code. Check each invitee against them when naming the cohort (M8).
 

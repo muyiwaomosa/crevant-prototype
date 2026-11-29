@@ -27,7 +27,7 @@ Supporting records: `QUESTION-CLASSIFICATION.md` (the 50 counsel questions in th
 |---|---|
 | Prepared | Yes, 1.0-interim |
 | FOUNDER TO CONFIRM fields filled | Yes (section 4) |
-| Founder approved | **No.** The texts are published on app.splitpost.ca (#173), but the founder's written approval is outstanding (`docs/LEGAL-GOVERNANCE.md`, section 7). No member has accepted them: Auth sign-ups are off and no version is required. Approval must be recorded before step 1b |
+| Founder approved | **Yes**, in writing on November 29, 2026, with the acceptance wording (`docs/LEGAL-GOVERNANCE.md`, section 7). Not legally reviewed |
 | Legally reviewed | **No, and not claimed** |
 | Published at registration | Yes: `POLICIES_PUBLISHED = true` since #173, effective November 29, 2026. Shown on the registration form; registration itself is closed |
 
