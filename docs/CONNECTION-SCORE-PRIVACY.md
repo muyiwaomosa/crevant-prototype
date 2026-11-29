@@ -29,7 +29,8 @@ Nothing else.
 
 ## What stays private, always
 
-* Simulated earnings, creator shares and allocations.
+* Simulated earnings, creator shares and allocations, locked or unlocked.
+* Unsettled, settled or held CP, and qualification state or review.
 * Reward-eligible (redeemable) points and their review state.
 * The ledger itself: which actions, on which posts, when, and for whom.
 * Integrity information: reversals, holds, caps reached, Clique or per-pair

@@ -325,7 +325,13 @@ begin
   -- member's score (behind profile_scores), referral counts, and the founder's overview.
   if to_regclass('sim.connection_rules') is not null then
     expected := expected || array['public.app_connection_progress()', 'public.app_points_schedule()', 'public.app_latest_award(uuid,text)',
-                                  'public.app_member_connection(uuid)', 'public.app_my_referral_journey()', 'public.app_founder_connection_overview()'];
+                                  'public.app_member_connection(uuid)', 'public.app_my_referral_journey()', 'public.app_founder_connection_overview()',
+                                  'public.app_video_session_start(uuid)', 'public.app_video_session_report(uuid,jsonb,boolean)',
+                                  'public.app_share_link(uuid,text)', 'public.app_open_shared(uuid)',
+                                  'public.app_founder_points_reconciliation()', 'public.app_founder_integrity_scan()',
+                                  'public.app_founder_integrity_flags(integer)', 'public.app_founder_hold_award(bigint,text)',
+                                  'public.app_founder_release_award(bigint,text)',
+                                  'public.app_founder_decide_connection_qualification(uuid,boolean,text,text,text)'];
   end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;

@@ -39,7 +39,8 @@ begin
   -- Approval stays manual: nothing outside the founder's decision function writes decisions.
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where n.nspname in ('public', 'sim', 'ops') and p.prosrc ~ 'insert into sim\.qualification_decisions'
-               and p.proname <> 'app_founder_decide_qualification') then
+               -- 20261230000000: the founder's review of a connection-score qualification is also a manual founder decision (check 046).
+               and p.proname not in ('app_founder_decide_qualification', 'app_founder_decide_connection_qualification')) then
     bad := bad || 'a function other than the founder''s decision writes qualification decisions'::text;
   end if;
   if cardinality(bad) > 0 then

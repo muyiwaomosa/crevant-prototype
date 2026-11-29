@@ -1,4 +1,4 @@
--- Staging-safe, read-only: Connection progression (20261230000000, SP-GAM-002).
+-- Staging-safe, read-only: the connection economy (20261230000000, SP-GAM-002/003).
 -- Catalog reads and the rule tables only, plus aggregate counts reported, never failed. Skipped until applied.
 
 \set ON_ERROR_STOP on
@@ -13,7 +13,12 @@ declare
   award text := (select prosrc from pg_proc where oid = 'sim.award(uuid, text, text, uuid, uuid)'::regprocedure);
   score text := (select prosrc from pg_proc where oid = 'sim.connection_score(uuid)'::regprocedure);
   member text := (select prosrc from pg_proc where oid = 'public.app_member_connection(uuid)'::regprocedure);
-  overview text := (select prosrc from pg_proc where oid = 'public.app_founder_connection_overview()'::regprocedure);
+  close text := (select prosrc from pg_proc where oid = 'public.app_founder_close_month(date)'::regprocedure);
+  setter text := (select prosrc from pg_proc where oid = 'ops.set_economy_setting(text, text, boolean, text)'::regprocedure);
+  founder_fns text[] := array['public.app_founder_connection_overview()', 'public.app_founder_points_reconciliation()',
+                              'public.app_founder_integrity_scan()', 'public.app_founder_integrity_flags(integer)',
+                              'public.app_founder_hold_award(bigint, text)', 'public.app_founder_release_award(bigint, text)',
+                              'public.app_founder_decide_connection_qualification(uuid, boolean, text, text, text)'];
 begin
   -- The earlier rule version is kept as it was (no repricing).
   if (select string_agg(action || ':' || points || ':' || redeemable || ':' || coalesce(daily_cap::text, '-'), ',' order by action)
@@ -24,28 +29,35 @@ begin
   if exists (select 1 from sim.point_rules where version = 'd6-v1' and (clique_points is not null or label is not null)) then
     bad := bad || 'the d6-v1 rules gained Clique points or labels'::text;
   end if;
-  -- The SP-GAM-002 schedule: general and Clique (exactly the multiplier), recognition only.
-  if (select string_agg(action || ':' || points || ':' || coalesce(clique_points::text, '-') || ':' || redeemable, ',' order by action)
+  -- The SP-GAM-003 schedule: general / Clique / rewarded a day.
+  if (select string_agg(action || ':' || points || ':' || coalesce(clique_points::text, '-') || ':' || coalesce(daily_cap::text, '-'), ',' order by action)
       from sim.point_rules where version = 'gam2-v1' and label is not null)
-     is distinct from 'external_share:5:25:false,like:1:5:false,meaningful_comment:3:15:false,original_post:10:-:false,qualified_referral_recognition:20:-:false,repost:5:25:false,save:2:10:false' then
-    bad := bad || 'the gam2-v1 recognition schedule is not the approved one'::text;
+     is distinct from 'external_share:5:25:3,like:1:5:10,meaningful_comment:3:15:5,original_post:0:-:2,qualified_referral_recognition:20:-:2,repost:5:25:3,save:2:10:5,video_completion:3:15:5' then
+    bad := bad || 'the gam2-v1 schedule is not the approved one'::text;
+  end if;
+  if exists (select 1 from sim.point_rules where version = 'gam2-v1' and action in ('follow', 'clique', 'post_open', 'ad_view') and points <> 0) then
+    bad := bad || 'following, the Clique, opening a post or ads earn points'::text;
   end if;
   if exists (select 1 from sim.point_rules p join sim.connection_rules c on c.version = p.version
              where p.clique_points is not null and p.clique_points <> p.points * c.clique_multiplier) then
     bad := bad || 'a Clique rate is not exactly the multiplier'::text;
   end if;
-  if exists (select 1 from sim.point_rules p where p.version = 'gam2-v1' and p.points > 0 and p.daily_cap is null
-             and p.action <> 'qualified_referral_recognition') then
+  if exists (select 1 from sim.point_rules p where p.version = 'gam2-v1' and p.points > 0 and p.daily_cap is null) then
     bad := bad || 'an action that earns points has no daily limit'::text;
   end if;
-  if exists (select 1 from sim.point_rules p where p.version = 'gam2-v1' and p.redeemable and p.action <> 'qualified_referral') then
-    bad := bad || 'a new action is reward-eligible'::text;
+  if (select daily_issuance_cap from sim.connection_rules where version = 'gam2-v1') <> 200
+     or (select clique_multiplier from sim.connection_rules where version = 'gam2-v1') <> 5
+     or (select clique_min_age from sim.connection_rules where version = 'gam2-v1') < interval '24 hours'
+     or not (select share_requires_verification from sim.connection_rules where version = 'gam2-v1') then
+    bad := bad || 'the gam2-v1 limits, Clique rule or share verification are not the approved ones'::text;
   end if;
-  -- Levels start at zero; the settings and levels are private and append-only.
   if exists (select 1 from sim.connection_rules c where not exists (select 1 from sim.connection_levels l where l.version = c.version and l.level = 1 and l.threshold = 0)) then
     bad := bad || 'a rule version has no first level from zero'::text;
   end if;
-  foreach t in array array['sim.connection_rules', 'sim.connection_levels', 'sim.point_rules', 'sim.points_ledger'] loop
+  -- Private, append-only records.
+  foreach t in array array['sim.connection_rules', 'sim.connection_levels', 'sim.point_rules', 'sim.points_ledger', 'sim.unrewarded',
+                           'sim.award_holds', 'sim.award_hold_releases', 'sim.integrity_flags', 'sim.economy_events',
+                           'sim.video_sessions', 'sim.share_links', 'sim.share_opens'] loop
     if not (select relrowsecurity from pg_class where oid = t::regclass)
        or has_table_privilege('anon', t, 'SELECT,INSERT,UPDATE,DELETE')
        or has_table_privilege('authenticated', t, 'SELECT,INSERT,UPDATE,DELETE') then
@@ -53,37 +65,56 @@ begin
     end if;
   end loop;
   foreach t in array array['connection_rules_append_only:sim.connection_rules', 'connection_levels_append_only:sim.connection_levels',
-                           'points_ledger_append_only:sim.points_ledger'] loop
+                           'points_ledger_append_only:sim.points_ledger', 'unrewarded_append_only:sim.unrewarded',
+                           'award_holds_append_only:sim.award_holds', 'award_hold_releases_append_only:sim.award_hold_releases',
+                           'integrity_flags_append_only:sim.integrity_flags', 'economy_events_append_only:sim.economy_events',
+                           'rewards_likes:social.likes', 'rewards_posts:social.posts', 'rewards_comment_duplicates:social.comments',
+                           'rewards_referral_recognition:sim.points_ledger', 'rewards_share_verification:sim.points_ledger',
+                           'rewards_share_verification:sim.unrewarded', 'rewards_connection_qualification:sim.points_ledger'] loop
     if not exists (select 1 from pg_trigger where tgrelid = split_part(t, ':', 2)::regclass and tgname = split_part(t, ':', 1) and tgenabled <> 'D') then
-      bad := bad || (split_part(t, ':', 2) || ' is not append-only');
+      bad := bad || (split_part(t, ':', 1) || ' on ' || split_part(t, ':', 2) || ' is missing or disabled');
     end if;
   end loop;
-  -- Award sources: likes, posts and the referral recognition.
-  foreach t in array array['rewards_likes:social.likes', 'rewards_posts:social.posts', 'rewards_referral_recognition:sim.points_ledger'] loop
-    if not exists (select 1 from pg_trigger where tgrelid = split_part(t, ':', 2)::regclass and tgname = split_part(t, ':', 1) and tgenabled <> 'D') then
-      bad := bad || (split_part(t, ':', 1) || ' is missing or disabled');
-    end if;
-  end loop;
-  -- The award keeps its safeguards and adds the Clique age and the per-pair limit.
+  -- Each award settles at most once.
+  if not exists (select 1 from pg_indexes where schemaname = 'sim' and indexname = 'points_ledger_settled_once') then
+    bad := bad || 'an award can settle twice'::text;
+  end if;
+  -- The award keeps its safeguards and adds the Clique age, the limits and share verification.
   if position('p_creator = p_member' in coalesce(award, '')) = 0 or position('sim.award:redeemable' in coalesce(award, '')) = 0
      or position('restored:%' in coalesce(award, '')) = 0 or position('clique_min_age' in coalesce(award, '')) = 0
-     or position('pair_daily_cap' in coalesce(award, '')) = 0 then
-    bad := bad || 'sim.award lost a safeguard (self, redeemable lock, restorations, Clique age, per-pair limit)'::text;
+     or position('daily_issuance_cap' in coalesce(award, '')) = 0 or position('creator_daily_cap' in coalesce(award, '')) = 0
+     or position('share_requires_verification' in coalesce(award, '')) = 0 or position('sim.unrewarded' in coalesce(award, '')) = 0 then
+    bad := bad || 'sim.award lost a safeguard (self, referral lock, restorations, Clique age, limits, share verification)'::text;
   end if;
-  -- The score is recognition only.
-  if position('not l.redeemable' in coalesce(score, '')) = 0 then
-    bad := bad || 'the Connection Score can include reward-eligible points'::text;
+  -- The score: standing awards only, never settlement rows, each contribution once.
+  if position('l.reverses is null' in coalesce(score, '')) = 0 or position('not l.redeemable or l.economy' in coalesce(score, '')) = 0 then
+    bad := bad || 'the Connection Score can count settlements or legacy reward-eligible points'::text;
   end if;
-  -- Scores on other profiles: behind the switch, members only; the founder's overview founder only.
+  -- The month close never allocates more than the pool and settles only what it allocates.
+  if position('v_allocated > v_pool' in coalesce(close, '')) = 0 or position('sim.in_pool' in coalesce(close, '')) = 0
+     or position('v_pool > 0' in coalesce(close, '')) = 0 then
+    bad := bad || 'the month close can settle without funds or allocate more than the pool'::text;
+  end if;
+  -- The economy switch: owner only, recorded.
+  if has_function_privilege('authenticated', 'ops.set_economy_setting(text, text, boolean, text)', 'EXECUTE')
+     or has_function_privilege('anon', 'ops.set_economy_setting(text, text, boolean, text)', 'EXECUTE')
+     or position('sim.economy_events' in coalesce(setter, '')) = 0 or position('reason_required' in coalesce(setter, '')) = 0 then
+    bad := bad || 'the economy setting can be changed by members, or unrecorded'::text;
+  end if;
+  -- Scores on other profiles: behind the switch.
   if not exists (select 1 from ops.feature_switches where feature = 'profile_scores')
      or position('ops.feature_on(''profile_scores'')' in coalesce(member, '')) = 0 then
     bad := bad || 'another member''s score is not behind the profile_scores switch'::text;
   end if;
-  if position('social.current_founder()' in coalesce(overview, '')) = 0 then
-    bad := bad || 'the connection overview is not founder only'::text;
-  end if;
+  foreach t in array founder_fns loop
+    if position('social.current_founder()' in coalesce((select prosrc from pg_proc where oid = t::regprocedure), '')) = 0 then
+      bad := bad || (t || ' is not founder only');
+    end if;
+  end loop;
   foreach t in array array['public.app_connection_progress()', 'public.app_points_schedule()', 'public.app_latest_award(uuid, text)',
-                           'public.app_member_connection(uuid)', 'public.app_my_referral_journey()', 'public.app_founder_connection_overview()'] loop
+                           'public.app_member_connection(uuid)', 'public.app_my_referral_journey()', 'public.app_video_session_start(uuid)',
+                           'public.app_video_session_report(uuid, jsonb, boolean)', 'public.app_share_link(uuid, text)',
+                           'public.app_open_shared(uuid)'] || founder_fns loop
     if has_function_privilege('anon', t, 'EXECUTE') or not has_function_privilege('authenticated', t, 'EXECUTE') then
       bad := bad || (t || ' is callable by visitors or not by members');
     end if;
@@ -92,36 +123,42 @@ begin
       bad := bad || (t || ' is not security definer with an empty search path');
     end if;
   end loop;
-  foreach t in array array['sim.award(uuid, text, text, uuid, uuid)', 'sim.capture_connection()', 'sim.referral_recognition()',
-                           'sim.connection_score(uuid)', 'sim.connection_level(bigint)', 'sim.connection_settings()', 'sim.day_start(text)'] loop
-    if has_function_privilege('anon', t, 'EXECUTE') or has_function_privilege('authenticated', t, 'EXECUTE') then
-      bad := bad || (t || ' is callable by members or visitors');
+  for r in select p.oid::regprocedure::text as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'sim' and p.proname in ('award', 'capture_connection', 'referral_recognition', 'share_verification',
+             'connection_score', 'connection_level', 'connection_settings', 'connection_qualification', 'check_connection_qualification',
+             'member_accounting', 'in_pool', 'award_held', 'integrity_scan', 'merge_intervals', 'normalized_text', 'day_start', 'outstanding') loop
+    if has_function_privilege('anon', r.f, 'EXECUTE') or has_function_privilege('authenticated', r.f, 'EXECUTE') then
+      bad := bad || (r.f || ' is callable by members or visitors');
     end if;
   end loop;
-  -- Nothing else reads the score: never feeds, discovery, ranking, advertising, qualification or money.
+  -- Nothing ranks by the score: no feed, discovery, search or advertising function reads it.
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where p.prosrc ~ 'sim\.connection_(score|level|levels|rules|settings)'
-               and (n.nspname || '.' || p.proname) not in ('sim.connection_level', 'sim.connection_settings', 'sim.award',
-                     'public.app_connection_progress', 'public.app_member_connection', 'public.app_founder_connection_overview')) then
-    bad := bad || 'something other than the connection functions reads the Connection Score or its rules'::text;
+             where p.prosrc ~ 'sim\.connection_(score|level)\M'
+               and (n.nspname || '.' || p.proname) not in ('sim.connection_level', 'sim.check_connection_qualification', 'sim.points_reconciliation',
+                     'public.app_connection_progress', 'public.app_member_connection', 'public.app_founder_connection_overview',
+                     'public.app_founder_points_reconciliation')) then
+    bad := bad || 'something other than the connection functions reads the Connection Score'::text;
   end if;
-  if exists (select 1 from pg_proc p where p.prosrc ~ 'qualification_target' and p.proname not in ('app_connection_progress', 'app_founder_connection_overview')) then
-    bad := bad || 'the qualification target is used by something other than display'::text;
+  if exists (select 1 from pg_proc p where (p.proname ~ '(feed|discover|search|ad_for|home|catch_up|suggested)') and p.prosrc ~ 'sim\.connection_') then
+    bad := bad || 'a feed, discovery, search or advertising function reads the connection economy'::text;
   end if;
   if cardinality(bad) > 0 then
     raise exception 'FAIL: connection progression: %', bad;
   end if;
-  raise notice 'PASS: connection progression: d6-v1 is kept as it was; gam2-v1 is the approved recognition schedule with Clique exactly 5x, daily limits and the safeguards; the score is recognition only and read by nothing else; another member''s score is behind profile_scores; members only, never visitors';
+  raise notice 'PASS: connection progression: d6-v1 kept; gam2-v1 is the approved schedule with Clique exactly 5x after 24 hours, daily, issuance and per-creator limits and verified shares; each award settles once; the close never settles without funds or beyond the pool; the economy switch is owner only and recorded; the score ranks nothing; members only, never visitors';
 end $$;
 
 do $$
 begin
-  raise notice 'INFO: connection progression: rule version %, Clique minimum age %, per-pair limit %, profile scores %; % recognition awards under gam2-v1 (% with the Clique multiplier)',
+  raise notice 'INFO: connection economy: rule version %, unified economy %, original posts in the pool %, profile scores %; % gam2-v1 awards (% Clique, % in the economy), % unrewarded, % open flags, % held',
     (select rule_version from sim.reward_settings where id),
-    (sim.connection_settings()).clique_min_age, (sim.connection_settings()).pair_daily_cap,
+    (select unified_economy from sim.reward_settings where id),
+    (select original_posts_in_pool from sim.reward_settings where id),
     case when ops.feature_on('profile_scores') then 'on' else 'off' end,
-    (select count(*) from sim.points_ledger where rule_version = 'gam2-v1' and not redeemable and reverses is null),
-    (select count(*) from sim.points_ledger where rule_version = 'gam2-v1' and clique and reverses is null);
+    (select count(*) from sim.points_ledger where rule_version = 'gam2-v1' and reverses is null and points > 0),
+    (select count(*) from sim.points_ledger where rule_version = 'gam2-v1' and clique and reverses is null),
+    (select count(*) from sim.points_ledger where economy and reverses is null and points > 0),
+    (select count(*) from sim.unrewarded), (select count(*) from sim.integrity_flags), (select count(*) from sim.award_holds);
 end $$;
 
 \else

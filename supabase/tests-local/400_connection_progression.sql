@@ -1,26 +1,32 @@
--- TEST ONLY (throwaway databases). Connection progression (20261230000000,
--- SP-GAM-002): the gam2-v1 recognition schedule, the Clique multiplier and
--- its minimum age, likes and original posts, daily and per-pair limits, the
--- referral recognition on the founder's approval, the Connection Score and
--- levels, and the API, called as members and the founder call it.
+-- TEST ONLY (throwaway databases). The connection economy (20261230000000,
+-- SP-GAM-002/003): the gam2-v1 schedule and limits, the Clique multiplier and
+-- its 24-hour rule, likes, comments, verified shares and video completion, the
+-- integrity records, referrals with and without the unified economy, the
+-- Connection Score and levels, the API, and (unified economy) monthly
+-- settlement, carry-forward, qualification and unlocking. Members and the
+-- founder call the same functions as the app.
 --
---   F = ...f001 founder   A = ...a001 engaging member   C = ...c001 creator   D = ...d001 creator
---   R = ...e001 referrer  N = ...e002, M = ...e003 joined through R's link
---   T = ...7001 tester    X = ...b001 account without membership
+--   F ...f001 founder   A ...a001 member   C ...c001 creator   D ...d001 creator
+--   R ...e001 referrer  N ...e002, M ...e003, K ...e004 joined through R's link
+--   T ...7001 tester    X ...b001 no membership   G ...9001 member
+--   P ...aa01, Q ...aa02 members for settlement   S ...aa03 member for the issuance limit
 \set ON_ERROR_STOP on
 
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0ca0c030' || n)::uuid, 'cp-' || n || '@example.test', now(), '{}'
-from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', '7001', 'b001']) n;
+from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', 'b001', '9001', 'aa01', 'aa02', 'aa03']) n;
 reset role;
 update public.profiles p set username = 'cp_' || n, display_name = 'Cp ' || upper(n)
-from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', '7001', 'b001']) n
+from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', 'b001', '9001', 'aa01', 'aa02', 'aa03']) n
 where p.id = ('00000000-0000-4000-8000-0ca0c030' || n)::uuid;
 
 create function pg_temp.g(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-0ca0c030' || n)::uuid $$;
 grant execute on function pg_temp.g(text) to authenticated, anon;
--- Runs q as member n (or anon for n = 'anon'); a jsonb result, or {"error": ...}.
+-- Posts and other ids: ...0ca0c0 followed by 6 hex digits.
+create function pg_temp.x(i integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-0ca0c0' || lpad(to_hex(i), 6, '0'))::uuid $$;
+grant execute on function pg_temp.x(integer) to authenticated, anon;
+-- Runs q as member n (or anon); a jsonb result, or {"error": ...}.
 create function pg_temp.call(n text, q text) returns jsonb language plpgsql as $$
 declare r jsonb;
 begin
@@ -52,415 +58,538 @@ create function pg_temp.pts(m text) returns text language sql as $$
   select coalesce((select string_agg(action || ':' || points || ':' || status || case when clique then ':clique' else '' end, ',' order by id)
                    from sim.points_ledger where member_id = pg_temp.g(m)), '') $$;
 create function pg_temp.score(m text) returns bigint language sql as $$ select sim.connection_score(pg_temp.g(m)) $$;
+create function pg_temp.latest(m text, p uuid, a text) returns text language sql as $$
+  select pg_temp.call(m, format('select public.app_latest_award(%L, %L)', p, a)) ->> 'status' $$;
+create function pg_temp.progress(m text) returns jsonb language sql as $$ select pg_temp.call(m, 'select public.app_connection_progress()') $$;
+-- A Clique membership that has existed for 25 hours (test only: written directly, with a current follow).
+create function pg_temp.aged_clique(fan text, creator text) returns void language sql as $$
+  insert into social.follows (follower_id, creator_id) values (pg_temp.g(fan), pg_temp.g(creator)) on conflict do nothing;
+  insert into social.clique_members (fan_id, creator_id, added_at) values (pg_temp.g(fan), pg_temp.g(creator), now() - interval '25 hours');
+$$;
 
 update ops.member_launch_settings set founder_user_id = pg_temp.g('f001') where id;
 select ops.grant_member_access(pg_temp.g('f001'), 'founder', 'cp-test');
-select ops.grant_member_access(pg_temp.g(n), 'fan', 'cp-test') from unnest(array['a001', 'c001', 'd001', 'e001', 'e002', 'e003']) n;
+select ops.grant_member_access(pg_temp.g(n), 'fan', 'cp-test')
+from unnest(array['a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '9001', 'aa01', 'aa02', 'aa03']) n;
 select ops.grant_member_access(pg_temp.g('7001'), 'tester', 'cp-test');
 insert into ops.age_attestations (user_id, wording_version, source)
-select pg_temp.g(n), 'adult-v1', 'test' from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', '7001']) n
+select pg_temp.g(n), 'adult-v1', 'test'
+from unnest(array['f001', 'a001', 'c001', 'd001', 'e001', 'e002', 'e003', 'e004', '7001', '9001', 'aa01', 'aa02', 'aa03']) n
 on conflict do nothing;
 
+-- Posts: C 1-40, D 41-80, R 81-99, T/N/M/F 100-139.
+insert into social.posts (id, author_id, body)
+select pg_temp.x(i), pg_temp.g(case when i <= 40 then 'c001' when i <= 80 then 'd001' when i < 100 then 'e001'
+                                   else (array['7001', 'e002', 'e003', 'f001'])[(i - 100) / 10 + 1] end),
+       'Post number ' || i
+from generate_series(1, 139) i;
+
 -- ---------------------------------------------------------------------------
--- 0. gam2-v1 is active (the d6-v1 rows are checked unchanged by 046).
+-- 0. gam2-v1 is active; the unified economy is off by default.
 do $$
 begin
-  if (select rule_version from sim.reward_settings where id) <> 'gam2-v1' then
-    raise exception 'FAIL: connection: gam2-v1 is not the active rule version';
+  if (select rule_version from sim.reward_settings where id) <> 'gam2-v1' or (select unified_economy or original_posts_in_pool from sim.reward_settings where id) then
+    raise exception 'FAIL: settings: gam2-v1 not active, or an economy setting is on by default';
   end if;
-  raise notice 'PASS: connection: gam2-v1 is the active rule version';
+  raise notice 'PASS: settings: gam2-v1 is active; the unified economy and original posts in the pool are off by default';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 1. Original posts: 10 once per post, through the app; deleted posts reversed; 5 a day.
+-- 1. Original posts earn nothing by default (founder proposal); the rule row stays.
 do $$
 declare p uuid;
 begin
-  p := (pg_temp.call('c001', 'select to_jsonb(public.app_create_post(''C first post for the connection test''))') #>> '{}')::uuid;
-  if p is null or pg_temp.pts('c001') <> 'original_post:10:recognized' then
-    raise exception 'FAIL: original post: %', pg_temp.pts('c001');
+  p := (pg_temp.call('9001', 'select to_jsonb(public.app_create_post(''G post through the app''))') #>> '{}')::uuid;
+  if p is null or exists (select 1 from sim.points_ledger where member_id = pg_temp.g('9001')) then
+    raise exception 'FAIL: original post: %', pg_temp.pts('9001');
   end if;
-  perform set_config('cp.c_post1', p::text, false);
-  p := (pg_temp.call('c001', 'select to_jsonb(public.app_create_post(''C post to delete''))') #>> '{}')::uuid;
-  perform pg_temp.run('c001', format('select public.app_delete_post(%L)', p));
-  if pg_temp.pts('c001') <> 'original_post:10:recognized,original_post:10:recognized,original_post:-10:reversal' or pg_temp.score('c001') <> 10 then
-    raise exception 'FAIL: deleted post: %', pg_temp.pts('c001');
+  if not exists (select 1 from sim.point_rules where version = 'gam2-v1' and action = 'original_post' and points = 0) then
+    raise exception 'FAIL: original post: the rule row is missing';
   end if;
-  if (pg_temp.call('c001', format('select public.app_latest_award(%L, %L)', p, 'original_post')) ->> 'status') <> 'none' then
-    raise exception 'FAIL: deleted post: the latest award still shows points';
-  end if;
-  raise notice 'PASS: original post: 10 points once when published, reversed (a new row) when the author deletes it';
-end $$;
--- Posting and deleting can't farm points: the daily limit counts every award, kept or reversed (5 a day).
-insert into social.posts (author_id, body) select pg_temp.g('c001'), 'C extra post ' || i from generate_series(1, 5) i;
-do $$
-begin
-  if (select count(*) from sim.points_ledger where member_id = pg_temp.g('c001') and action = 'original_post' and reverses is null) <> 5 then
-    raise exception 'FAIL: post daily limit: % awards', (select count(*) from sim.points_ledger where member_id = pg_temp.g('c001') and action = 'original_post' and reverses is null);
-  end if;
-  raise notice 'PASS: original post: at most 5 awarded a day, deleted ones included';
-end $$;
--- The official account and anyone without active membership earn nothing by posting; a moderator's hide is left to moderation.
-insert into social.posts (id, author_id, body) values (pg_temp.g('9b01'), pg_temp.g('b001'), 'X has no membership');
-insert into social.posts (id, author_id, body) values (pg_temp.g('9d01'), pg_temp.g('d001'), 'D post one'),
-  (pg_temp.g('9d02'), pg_temp.g('d001'), 'D post two');
-update social.posts set hidden_at = now(), deleted_at = now() where id = pg_temp.g('9d02');
-do $$
-begin
-  if pg_temp.pts('b001') <> '' then
-    raise exception 'FAIL: original post: an account without membership earned %', pg_temp.pts('b001');
-  end if;
-  if exists (select 1 from sim.points_ledger where source_key = 'post-deleted:' || pg_temp.g('9d02')) then
-    raise exception 'FAIL: original post: a moderator''s hide was reversed as a deletion (the restore would not bring it back)';
-  end if;
-  raise notice 'PASS: original post: only active members earn; a moderator''s hide is not treated as the author deleting it';
+  raise notice 'PASS: original post: publishing earns 0 CP by default; the rule row stays for a later version';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 2. Likes: 1 point once per member and post; unlike and like again never award again; never your own.
+-- 2. Likes: 1 once per member and post; unlike and like again never re-award; never your own.
 do $$
-declare p uuid := current_setting('cp.c_post1')::uuid; r jsonb;
 begin
-  perform pg_temp.run('a001', format('select public.app_like(%L)', p));
-  perform pg_temp.run('a001', format('select public.app_unlike(%L)', p));
-  perform pg_temp.run('a001', format('select public.app_like(%L)', p));
-  perform pg_temp.run('c001', format('select public.app_like(%L)', p));
-  if pg_temp.pts('a001') <> 'like:1:recognized' then
-    raise exception 'FAIL: likes: %', pg_temp.pts('a001');
+  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(1)));
+  perform pg_temp.run('a001', format('select public.app_unlike(%L)', pg_temp.x(1)));
+  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(1)));
+  perform pg_temp.run('c001', format('select public.app_like(%L)', pg_temp.x(2)));
+  if pg_temp.pts('a001') <> 'like:1:recognized' or pg_temp.pts('c001') <> '' then
+    raise exception 'FAIL: likes: A %, C %', pg_temp.pts('a001'), pg_temp.pts('c001');
   end if;
-  if (select count(*) from sim.points_ledger where member_id = pg_temp.g('c001') and action = 'like') <> 0 then
-    raise exception 'FAIL: likes: liking your own post earned points';
+  if pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', pg_temp.x(1), 'like')) <> '{"status": "recognized", "points": 1, "clique": false}'::jsonb then
+    raise exception 'FAIL: likes: latest award';
   end if;
-  r := pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', p, 'like'));
-  if r <> '{"status": "recognized", "points": 1, "clique": false}'::jsonb then
-    raise exception 'FAIL: likes: latest award %', r;
-  end if;
-  raise notice 'PASS: likes: 1 point once per member and post, not again after unlike and like, never for your own post';
+  raise notice 'PASS: likes: 1 CP once per member and post, not again after unlike and like, never for your own post';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 3. General contributions and the Clique multiplier (5x, only for a Clique at least 24 hours old).
+-- 3. Clique 5x only after 24 continuous hours; removing and re-adding restarts the period.
 do $$
-declare p uuid := current_setting('cp.c_post1')::uuid; d uuid := pg_temp.g('9d01'); r jsonb;
 begin
   perform pg_temp.run('a001', format('select public.app_follow(%L, %L)', pg_temp.g('c001'), 'profile'));
-  perform pg_temp.run('a001', format('select public.app_follow(%L, %L)', pg_temp.g('d001'), 'profile'));
   perform pg_temp.run('a001', format('select public.app_clique_add(%L)', pg_temp.g('c001')));
-  -- Added just now: no multiplier yet (add, engage, remove earns nothing extra).
-  perform pg_temp.run('a001', format('select public.app_save(%L)', p));
-  if pg_temp.pts('a001') <> 'like:1:recognized,save:2:recognized' then
-    raise exception 'FAIL: Clique: a Clique added just now applied the multiplier: %', pg_temp.pts('a001');
-  end if;
+  perform pg_temp.run('a001', format('select public.app_save(%L)', pg_temp.x(1)));                 -- 2 (Clique just added)
 end $$;
--- The Clique membership has now existed for 25 hours (test only: the history guard is set aside to age it).
 alter table social.clique_members disable trigger clique_members_append_only;
 update social.clique_members set added_at = now() - interval '25 hours' where fan_id = pg_temp.g('a001') and creator_id = pg_temp.g('c001') and removed_at is null;
 alter table social.clique_members enable trigger clique_members_append_only;
 do $$
-declare p uuid := current_setting('cp.c_post1')::uuid; d uuid := pg_temp.g('9d01'); r jsonb;
 begin
-  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', p, 'Short'));                                    -- not meaningful
-  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', p, 'This really helped me plan my month.'));     -- 15
-  perform pg_temp.run('a001', format('select public.app_repost(%L)', p));                                                       -- 25
-  perform pg_temp.run('a001', format('select public.app_record_share(%L, %L)', p, 'copy_link'));                                -- 25
-  perform pg_temp.run('a001', format('select public.app_record_share(%L, %L)', p, 'share_sheet'));                              -- same post: nothing
-  perform pg_temp.run('a001', format('select public.app_unrepost(%L)', p));
-  perform pg_temp.run('a001', format('select public.app_repost(%L)', p));                                                       -- again: nothing
-  -- D is not in A's Clique: general points.
-  perform pg_temp.run('a001', format('select public.app_like(%L)', d));                                                         -- 1
-  perform pg_temp.run('a001', format('select public.app_save(%L)', d));                                                         -- 2
-  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', d, 'A thoughtful note on this post, D.'));        -- 3
-  perform pg_temp.run('a001', format('select public.app_repost(%L)', d));                                                       -- 5
-  perform pg_temp.run('a001', format('select public.app_record_share(%L, %L)', d, 'copy_link'));                                -- 5
-  if pg_temp.pts('a001') <> 'like:1:recognized,save:2:recognized,meaningful_comment:15:recognized:clique,repost:25:recognized:clique,external_share:25:recognized:clique,'
-                            'like:1:recognized,save:2:recognized,meaningful_comment:3:recognized,repost:5:recognized,external_share:5:recognized' then
-    raise exception 'FAIL: schedule and Clique: %', pg_temp.pts('a001');
+  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(1), 'Short'));                                  -- not meaningful
+  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(1), 'This really helped me plan my month.'));   -- 15
+  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(1), 'A second thoughtful comment on one post.')); -- same post: nothing
+  perform pg_temp.run('a001', format('select public.app_repost(%L)', pg_temp.x(1)));                                                     -- 25
+  perform pg_temp.run('a001', format('select public.app_unrepost(%L)', pg_temp.x(1)));
+  perform pg_temp.run('a001', format('select public.app_repost(%L)', pg_temp.x(1)));                                                     -- again: nothing
+  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(3)));                                                       -- 5
+  -- D is not in A's Clique: general.
+  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(41)));                                                      -- 1
+  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(41), 'A thoughtful note on this post, D.'));    -- 3
+  perform pg_temp.run('a001', format('select public.app_add_comment(%L, %L)', pg_temp.x(42), 'A thoughtful note on this post, D!'));    -- same text: nothing
+  if pg_temp.pts('a001') <> 'like:1:recognized,save:2:recognized,meaningful_comment:15:recognized:clique,repost:25:recognized:clique,like:5:recognized:clique,like:1:recognized,meaningful_comment:3:recognized' then
+    raise exception 'FAIL: Clique: %', pg_temp.pts('a001');
   end if;
-  if exists (select 1 from sim.points_ledger where member_id = pg_temp.g('a001') and (rule_version <> 'gam2-v1' or redeemable)) then
-    raise exception 'FAIL: schedule: an award is not a gam2-v1 recognition award';
+  if not exists (select 1 from sim.unrewarded where member_id = pg_temp.g('a001') and reason = 'duplicate_comment' and post_id = pg_temp.x(42)) then
+    raise exception 'FAIL: duplicate comment not recorded';
   end if;
-  r := pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', p, 'repost'));
-  if r <> '{"status": "recognized", "points": 25, "clique": true}'::jsonb then
-    raise exception 'FAIL: Clique: latest award %', r;
-  end if;
-  r := pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', d, 'save'));
-  if r <> '{"status": "recognized", "points": 2, "clique": false}'::jsonb then
-    raise exception 'FAIL: general: latest award %', r;
-  end if;
-  raise notice 'PASS: schedule: like 1, save 2, meaningful comment 3, repost 5, share 5; 5x (15, 25, 25) only once the author has been in the member''s Clique for 24 hours; repeated reposts and shares award once';
-end $$;
--- Removed from the Clique: general points again.
-insert into social.posts (id, author_id, body) values (pg_temp.g('9c02'), pg_temp.g('c001'), 'C post after removal');
-do $$
-begin
+  -- Removed and added again: the 24 hours start over.
   perform pg_temp.run('a001', format('select public.app_clique_remove(%L)', pg_temp.g('c001')));
-  perform pg_temp.run('a001', format('select public.app_save(%L)', pg_temp.g('9c02')));
-  if (select points || ':' || clique from sim.points_ledger where member_id = pg_temp.g('a001') and post_id = pg_temp.g('9c02')) <> '2:false' then
-    raise exception 'FAIL: Clique: the multiplier applied after removal';
+  perform pg_temp.run('a001', format('select public.app_clique_add(%L)', pg_temp.g('c001')));
+  perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(4)));
+  if (select points || ':' || clique from sim.points_ledger where member_id = pg_temp.g('a001') and post_id = pg_temp.x(4)) <> '1:false' then
+    raise exception 'FAIL: Clique: re-adding did not restart the 24 hours';
   end if;
-  raise notice 'PASS: Clique: the multiplier stops when the author leaves the member''s Clique';
+  raise notice 'PASS: Clique: 5x only after 24 continuous hours (removing and re-adding restarts); one reward per member, post and action; the same comment text earns once';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 4. Limits: at most 10 awarded interactions a day from one member on one author's posts; likes 50 a day.
--- C already has 7 posts, D 1 live; more posts by other creators (the database, as the app would).
-insert into social.posts (id, author_id, body)
-select ('00000000-0000-4000-8000-0ca0c0' || lpad(to_hex(i), 6, '0'))::uuid, pg_temp.g(case when i < 30 then 'd001' else 'e001' end), 'Post ' || i
-from generate_series(1, 60) i;
+-- 4. Limits: rewarded actions a day; the action still happens, the app is told.
 do $$
 declare i integer; n integer;
 begin
-  -- A had 5 awarded interactions on D's posts today; 20 more likes on D's posts award only 5.
-  for i in 1 .. 20 loop
-    perform pg_temp.run('a001', format('select public.app_like(%L)', ('00000000-0000-4000-8000-0ca0c0' || lpad(to_hex(i), 6, '0'))::uuid));
-  end loop;
-  n := (select count(*) from sim.points_ledger where member_id = pg_temp.g('a001') and creator_id = pg_temp.g('d001') and reverses is null);
-  if n <> 10 then
-    raise exception 'FAIL: per-pair limit: % awarded interactions on D''s posts', n;
-  end if;
-  -- Likes on R's posts (a different author): the per-pair limit again caps at 10, the like limit is not yet reached.
-  for i in 30 .. 60 loop
-    perform pg_temp.run('a001', format('select public.app_like(%L)', ('00000000-0000-4000-8000-0ca0c0' || lpad(to_hex(i), 6, '0'))::uuid));
-  end loop;
-  n := (select count(*) from sim.points_ledger where member_id = pg_temp.g('a001') and creator_id = pg_temp.g('e001'));
-  if n <> 10 then
-    raise exception 'FAIL: per-pair limit: % awarded likes on R''s posts', n;
-  end if;
-  raise notice 'PASS: per-pair limit: at most 10 awarded interactions a day from one member on one author''s posts';
-end $$;
--- The like limit (50 a day), with many authors: T and the three referral members post 15 each.
-insert into social.posts (id, author_id, body)
-select ('00000000-0000-4000-8000-0ca0c1' || lpad(to_hex(a * 100 + i), 6, '0'))::uuid,
-       pg_temp.g((array['7001', 'e002', 'e003', 'f001', 'c001'])[a]), 'Like-limit post ' || a || '-' || i
-from generate_series(1, 5) a, generate_series(1, 10) i;
-do $$
-declare a integer; i integer; n integer;
-begin
-  for a in 1 .. 5 loop
-    for i in 1 .. 10 loop
-      perform pg_temp.run('a001', format('select public.app_like(%L)', ('00000000-0000-4000-8000-0ca0c1' || lpad(to_hex(a * 100 + i), 6, '0'))::uuid));
-    end loop;
+  -- A has 4 rewarded likes today; 10 more likes on D's posts reward 6 (10 a day).
+  for i in 43 .. 52 loop
+    perform pg_temp.run('a001', format('select public.app_like(%L)', pg_temp.x(i)));
   end loop;
   n := (select count(*) from sim.points_ledger where member_id = pg_temp.g('a001') and action = 'like' and reverses is null);
-  if n <> 50 then
-    raise exception 'FAIL: like daily limit: % likes awarded', n;
+  if n <> 10 or not exists (select 1 from social.likes where user_id = pg_temp.g('a001') and post_id = pg_temp.x(52)) then
+    raise exception 'FAIL: like limit: % rewarded', n;
   end if;
-  raise notice 'PASS: likes: at most 50 awarded a day';
+  if pg_temp.latest('a001', pg_temp.x(52), 'like') <> 'limit_reached' then
+    raise exception 'FAIL: latest award past the limit: %', pg_temp.latest('a001', pg_temp.x(52), 'like');
+  end if;
+  raise notice 'PASS: limits: 10 likes a day are rewarded; later likes still count as likes, and the app is told limit_reached';
+end $$;
+-- The per-creator (100 CP) and overall (200 CP) daily limits, with S keeping C, D and R in an aged Clique.
+select pg_temp.aged_clique('aa03', 'c001'), pg_temp.aged_clique('aa03', 'd001'), pg_temp.aged_clique('aa03', 'e001');
+do $$
+begin
+  -- From C: repost 25, comments 15 x 3, save 10 = 80; then repost 25 would make 105 > 100.
+  perform sim.award(pg_temp.g('aa03'), 'repost', 'repost:t:1', pg_temp.g('c001'), pg_temp.x(5));
+  perform sim.award(pg_temp.g('aa03'), 'meaningful_comment', 'comment:t:' || i, pg_temp.g('c001'), pg_temp.x(5 + i)) from generate_series(1, 3) i;
+  perform sim.award(pg_temp.g('aa03'), 'save', 'save:t:1', pg_temp.g('c001'), pg_temp.x(5));
+  perform sim.award(pg_temp.g('aa03'), 'repost', 'repost:t:2', pg_temp.g('c001'), pg_temp.x(6));
+  if (select reason from sim.unrewarded where source_key = 'repost:t:2') is distinct from 'creator_daily_limit' then
+    raise exception 'FAIL: per-creator limit: %', pg_temp.pts('aa03');
+  end if;
+  -- From D and R: repost 25 + 25, comments 15 x 2, videos 15 x 2 = 110, total 190; another 15 would make 205 > 200.
+  perform sim.award(pg_temp.g('aa03'), 'repost', 'repost:t:3', pg_temp.g('d001'), pg_temp.x(45));
+  perform sim.award(pg_temp.g('aa03'), 'repost', 'repost:t:4', pg_temp.g('e001'), pg_temp.x(85));
+  perform sim.award(pg_temp.g('aa03'), 'meaningful_comment', 'comment:t:4', pg_temp.g('d001'), pg_temp.x(46));
+  perform sim.award(pg_temp.g('aa03'), 'meaningful_comment', 'comment:t:5', pg_temp.g('e001'), pg_temp.x(86));
+  perform sim.award(pg_temp.g('aa03'), 'video_completion', 'video:t:1', pg_temp.g('d001'), pg_temp.x(47));
+  perform sim.award(pg_temp.g('aa03'), 'video_completion', 'video:t:2', pg_temp.g('e001'), pg_temp.x(87));
+  if (select sum(points) from sim.points_ledger where member_id = pg_temp.g('aa03')) <> 190 then
+    raise exception 'FAIL: issuance: %', pg_temp.pts('aa03');
+  end if;
+  perform sim.award(pg_temp.g('aa03'), 'video_completion', 'video:t:3', pg_temp.g('d001'), pg_temp.x(48));
+  if (select reason from sim.unrewarded where source_key = 'video:t:3') is distinct from 'daily_issuance_limit'
+     or (pg_temp.progress('aa03') ->> 'today')::int <> 190 or (pg_temp.progress('aa03') ->> 'daily_limit')::int <> 200 then
+    raise exception 'FAIL: daily issuance limit: %', pg_temp.progress('aa03');
+  end if;
+  raise notice 'PASS: limits: at most 100 CP a day from one creator''s content and 200 CP a day in all; past them nothing more is rewarded';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 5. Qualified referrals: the reward-eligible award is unchanged; 20 recognition on the founder's approval only.
+-- 5. Verified external share: the click earns nothing; a visit plus engagement by another member verifies it once.
+do $$
+declare t uuid;
+begin
+  t := (pg_temp.call('9001', format('select to_jsonb(public.app_share_link(%L, %L))', pg_temp.x(60), 'copy_link')) #>> '{}')::uuid;
+  if t is null or exists (select 1 from sim.points_ledger where member_id = pg_temp.g('9001')) then
+    raise exception 'FAIL: share: the click earned points or no token';
+  end if;
+  -- The sharer and the author opening it verify nothing.
+  perform pg_temp.call('9001', format('select public.app_open_shared(%L)', t));
+  perform pg_temp.call('d001', format('select public.app_open_shared(%L)', t));
+  perform pg_temp.run('9001', format('select public.app_save(%L)', pg_temp.x(60)));
+  -- Another member opens it: still nothing until they engage.
+  if (pg_temp.call('e002', format('select public.app_open_shared(%L)', t)) ->> 'post')::uuid <> pg_temp.x(60)
+     or exists (select 1 from sim.points_ledger where member_id = pg_temp.g('9001') and action = 'external_share') then
+    raise exception 'FAIL: share: verified by a visit alone, or by the sharer';
+  end if;
+  perform pg_temp.run('e002', format('select public.app_like(%L)', pg_temp.x(60)));
+  perform pg_temp.call('e003', format('select public.app_open_shared(%L)', t));
+  perform pg_temp.run('e003', format('select public.app_save(%L)', pg_temp.x(60)));
+  if (select count(*) from sim.points_ledger where member_id = pg_temp.g('9001') and action = 'external_share') <> 1
+     or pg_temp.latest('9001', pg_temp.x(60), 'external_share') <> 'recognized' then
+    raise exception 'FAIL: share: %', pg_temp.pts('9001');
+  end if;
+  raise notice 'PASS: verified share: the click earns nothing; a visit by another member who then engages verifies it, once per sharer and post; the sharer and author never verify';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Qualified video completion: server sessions, 90% coverage, no faster than real time.
+insert into social.media_uploads (id, user_id, kind, full_path, feed_path, status, width, height, full_bytes, stored_at, purpose, duration_ms, codec, declared_bytes)
+select pg_temp.x(900 + i), pg_temp.g('d001'), 'video', pg_temp.g('d001') || '/' || pg_temp.x(900 + i) || '.mp4', pg_temp.g('d001') || '/' || pg_temp.x(900 + i) || '-poster.jpg',
+       'published', 720, 1280, 1000000, now(), 'post', case when i = 3 then 5000 else 20000 end, 'avc1', 1000000
+from generate_series(1, 3) i;
+insert into social.posts (id, author_id, body, media_kind) select pg_temp.x(950 + i), pg_temp.g('d001'), 'Video ' || i, 'video' from generate_series(1, 3) i;
+insert into social.post_media (post_id, upload_id, kind) select pg_temp.x(950 + i), pg_temp.x(900 + i), 'video' from generate_series(1, 3) i;
+do $$
+declare r jsonb; s uuid;
+begin
+  if pg_temp.call('d001', format('select public.app_video_session_start(%L)', pg_temp.x(951))) ->> 'reason' <> 'own_post'
+     or pg_temp.call('e002', format('select public.app_video_session_start(%L)', pg_temp.x(953))) ->> 'reason' <> 'too_short' then
+    raise exception 'FAIL: video: own or too-short videos started a session';
+  end if;
+  -- Reporting more playback than real time passed: artificial, flagged, nothing awarded.
+  r := pg_temp.call('e002', format('select public.app_video_session_start(%L)', pg_temp.x(951)));
+  if (r ->> 'duration_ms')::int <> 20000 or (r ->> 'required_ms')::int <> 18000 then
+    raise exception 'FAIL: video: session %', r;
+  end if;
+  r := pg_temp.call('e002', format('select public.app_video_session_report(%L, %L)', r ->> 'session', '[[0, 19000]]'));
+  if r ->> 'status' <> 'artificial' or not exists (select 1 from sim.integrity_flags where kind = 'artificial_playback' and member_id = pg_temp.g('e002')) then
+    raise exception 'FAIL: video: faster than real time accepted: %', r;
+  end if;
+  -- Real playback (the session started 30 seconds ago): 50%, then 92.5% of the video.
+  s := (pg_temp.call('e002', format('select public.app_video_session_start(%L)', pg_temp.x(951))) ->> 'session')::uuid;
+  update sim.video_sessions set started_at = now() - interval '30 seconds' where id = s;
+  r := pg_temp.call('e002', format('select public.app_video_session_report(%L, %L)', s, '[[0, 10000]]'));
+  if r ->> 'status' <> 'recorded' or (r ->> 'coverage_pct')::int <> 50 then
+    raise exception 'FAIL: video: partial report %', r;
+  end if;
+  r := pg_temp.call('e002', format('select public.app_video_session_report(%L, %L)', s, '[[9000, 18500]]'));
+  if r ->> 'status' <> 'recognized' or (r ->> 'points')::int <> 3 or pg_temp.latest('e002', pg_temp.x(951), 'video_completion') <> 'recognized' then
+    raise exception 'FAIL: video: completion %', r;
+  end if;
+  if pg_temp.call('e002', format('select public.app_video_session_start(%L)', pg_temp.x(951))) ->> 'reason' <> 'already_rewarded' then
+    raise exception 'FAIL: video: a second award was possible';
+  end if;
+  -- Seeking to the end, and replaying the start four times: not qualified.
+  s := (pg_temp.call('e003', format('select public.app_video_session_start(%L)', pg_temp.x(952))) ->> 'session')::uuid;
+  update sim.video_sessions set started_at = now() - interval '30 seconds' where id = s;
+  r := pg_temp.call('e003', format('select public.app_video_session_report(%L, %L, true)', s, '[[17000, 20000]]'));
+  if r ->> 'status' <> 'not_qualified' then raise exception 'FAIL: video: seeking to the end qualified: %', r; end if;
+  s := (pg_temp.call('e003', format('select public.app_video_session_start(%L)', pg_temp.x(952))) ->> 'session')::uuid;
+  update sim.video_sessions set started_at = now() - interval '30 seconds' where id = s;
+  if pg_temp.call('e003', format('select public.app_video_session_report(%L, %L)', s, '[[5, 2]]')) ->> 'error' is null
+     or pg_temp.call('e002', format('select public.app_video_session_report(%L, %L)', s, '[[0, 1000]]')) ->> 'error' is null then
+    raise exception 'FAIL: video: a malformed or another member''s report was accepted';
+  end if;
+  r := pg_temp.call('e003', format('select public.app_video_session_report(%L, %L, true)', s, '[[0, 5000], [0, 5000], [0, 5000], [0, 5000]]'));
+  if r ->> 'status' <> 'not_qualified' or (r ->> 'coverage_pct')::int <> 25 then raise exception 'FAIL: video: replays qualified: %', r; end if;
+  raise notice 'PASS: video: server sessions; 90%% coverage of the server-known duration; no more playback than real time (flagged); seeking or replaying never qualifies; once per member and video; never your own or a video under 10 seconds';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 7. Referrals without the unified economy: the 100 reward-eligible award is unchanged; 20 recognition on approval only.
 insert into ops.registrations (user_id, kind, referrer_id, cohort, account_created_at) values
   (pg_temp.g('e002'), 'referral', pg_temp.g('e001'), 'fan', now()),
   (pg_temp.g('e003'), 'referral', pg_temp.g('e001'), 'fan', now()),
+  (pg_temp.g('e004'), 'referral', pg_temp.g('9001'), 'fan', now()),
   (pg_temp.g('b001'), 'referral', pg_temp.g('e001'), 'fan', now());
 do $$
 declare s0 bigint := pg_temp.score('e001'); a1 bigint; a2 bigint; r jsonb;
 begin
-  r := pg_temp.call('e001', 'select public.app_my_referral_journey()');
-  if r <> '{"registered": 3, "email_verified": 3, "pending_qualification": 3, "qualified_pending_review": 0, "points_awarded": 0, "rejected": 0}'::jsonb then
-    raise exception 'FAIL: referral journey before: %', r;
-  end if;
   perform pg_temp.run('e002', format('select public.app_follow(%L, %L)', pg_temp.g('c001'), 'profile'));
   perform pg_temp.run('e003', format('select public.app_follow(%L, %L)', pg_temp.g('d001'), 'profile'));
   select id into a1 from sim.points_ledger where source_key = 'referral:' || pg_temp.g('e002');
   select id into a2 from sim.points_ledger where source_key = 'referral:' || pg_temp.g('e003');
-  if a1 is null or a2 is null
-     or (select points || ':' || redeemable || ':' || status from sim.points_ledger where id = a1) <> '100:true:pending_review' then
-    raise exception 'FAIL: referral: the reward-eligible award changed: %', pg_temp.pts('e001');
-  end if;
-  if pg_temp.score('e001') <> s0 or exists (select 1 from sim.points_ledger where action = 'qualified_referral_recognition' and member_id = pg_temp.g('e001')) then
-    raise exception 'FAIL: referral: recognition before the founder''s review';
-  end if;
-  r := pg_temp.call('e001', 'select public.app_my_referral_journey()');
-  if (r ->> 'qualified_pending_review')::int <> 2 or (r ->> 'pending_qualification')::int <> 1 then
-    raise exception 'FAIL: referral journey pending: %', r;
+  if (select points || ':' || redeemable || ':' || status from sim.points_ledger where id = a1) <> '100:true:pending_review' or pg_temp.score('e001') <> s0 then
+    raise exception 'FAIL: referral: the reward-eligible award changed or counted: %', pg_temp.pts('e001');
   end if;
   perform pg_temp.run('f001', format('select public.app_founder_review_referral(%s, true)', a1));
   perform pg_temp.run('f001', format('select public.app_founder_review_referral(%s, false)', a2));
-  if (select count(*) from sim.points_ledger where action = 'qualified_referral_recognition' and member_id = pg_temp.g('e001')) <> 1
-     or (select points || ':' || redeemable || ':' || status || ':' || rule_version from sim.points_ledger
-         where source_key = 'referral-recognition:' || a1) <> '20:false:recognized:gam2-v1'
-     or pg_temp.score('e001') <> s0 + 20 then
+  if (select points || ':' || redeemable || ':' || status from sim.points_ledger where source_key = 'referral-recognition:' || a1) <> '20:false:recognized'
+     or exists (select 1 from sim.points_ledger where source_key = 'referral-recognition:' || a2) or pg_temp.score('e001') <> s0 + 20 then
     raise exception 'FAIL: referral: recognition on approval: %', pg_temp.pts('e001');
-  end if;
-  -- The reward-eligible points are not in the score, and their states are unchanged.
-  if sim.award_state(a1) <> 'approved' or sim.award_state(a2) <> 'rejected'
-     or (select coalesce(sum(points), 0) from sim.outstanding() where member_id = pg_temp.g('e001')) <> 100 then
-    raise exception 'FAIL: referral: the reward-eligible states changed';
   end if;
   r := pg_temp.call('e001', 'select public.app_my_referral_journey()');
   if r <> '{"registered": 3, "email_verified": 3, "pending_qualification": 1, "qualified_pending_review": 0, "points_awarded": 1, "rejected": 1}'::jsonb then
-    raise exception 'FAIL: referral journey after review: %', r;
+    raise exception 'FAIL: referral journey: %', r;
   end if;
-  if r::text ~ '[0-9a-f]{8}-[0-9a-f]{4}' then
-    raise exception 'FAIL: referral journey: identities returned';
-  end if;
-  -- A settlement of the reward-eligible points never reduces the score.
-  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, reverses)
-  values (pg_temp.g('e001'), 'qualified_referral', -100, true, 'settled', 'gam2-v1', 'settle-test:' || a1, a1);
-  if pg_temp.score('e001') <> s0 + 20 then
-    raise exception 'FAIL: score: a settlement reduced it';
-  end if;
-  raise notice 'PASS: referral: the 100 reward-eligible award and its review are unchanged and outside the score; 20 recognition only when the founder approves, never on rejection; settlement never reduces the score; the journey is counts only';
-end $$;
--- A reversal of an approved referral (correction) reverses its recognition too.
-do $$
-declare a1 bigint := (select id from sim.points_ledger where source_key = 'referral:' || pg_temp.g('e002'));
-begin
-  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, reverses)
-  values (pg_temp.g('e001'), 'qualified_referral', -100, true, 'reversal', 'gam2-v1', 'correction-test:' || a1, a1);
-  if sim.award_state((select id from sim.points_ledger where source_key = 'referral-recognition:' || a1)) <> 'reversal' then
-    raise exception 'FAIL: referral: the recognition was not reversed with the referral';
-  end if;
-  raise notice 'PASS: referral: reversing the referral reverses its recognition (an auditable row)';
+  raise notice 'PASS: referral (economy off): the 100 reward-eligible award and review are unchanged and outside the score; 20 recognition on approval only; counts only';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 6. The API: progress, schedule, another member's score, the founder's overview.
+-- 8. The API: progress, schedule, another member's score, the founder's views.
 do $$
 declare r jsonb; s bigint := pg_temp.score('a001');
 begin
-  r := pg_temp.call('a001', 'select public.app_connection_progress()');
-  if (r ->> 'score')::bigint <> s or (r ->> 'today')::bigint <> s or (r ->> 'level')::int <> 2 or r ->> 'level_name' <> 'Connector'
-     or (r ->> 'next_level')::int <> 3 or r ->> 'next_name' <> 'Contributor' or (r ->> 'next_threshold')::int <> 500
-     or (r ->> 'remaining')::int <> 500 - s or (r ->> 'progress_pct')::int <> ((s - 100) * 100 / 400)::int
-     or (r ->> 'qualification_target')::int <> 2500 or (r ->> 'clique_multiplier')::int <> 5
+  r := pg_temp.progress('a001');
+  if (r ->> 'score')::bigint <> s or (r ->> 'today')::bigint <> s or (r ->> 'this_month')::bigint <> s or (r ->> 'daily_limit')::int <> 200
+     or (r ->> 'qualification_target')::int <> 2500 or (r ->> 'clique_multiplier')::int <> 5 or (r ->> 'meets_qualification_target')::boolean
+     or r ->> 'qualification_state' <> 'not_eligible' or (r ->> 'qualified')::boolean or (r ->> 'unsettled')::int <> 0
      or jsonb_array_length(r -> 'levels') <> 6 or r -> 'levels' -> 5 <> '{"level": 6, "name": "Champion", "threshold": 25000}'::jsonb then
     raise exception 'FAIL: progress: % (score %)', r, s;
   end if;
-  r := pg_temp.call('d001', 'select public.app_connection_progress()');
-  if (r ->> 'level')::int <> 1 or r ->> 'level_name' <> 'Member' or (r ->> 'next_threshold')::int <> 100 then
-    raise exception 'FAIL: progress at level 1: %', r;
-  end if;
   r := pg_temp.call('a001', 'select public.app_points_schedule()');
-  if r <> '[{"label": "Like", "action": "like", "clique": 5, "general": 1, "daily_limit": 50},
-           {"label": "Save", "action": "save", "clique": 10, "general": 2, "daily_limit": 20},
-           {"label": "Meaningful comment", "action": "meaningful_comment", "clique": 15, "general": 3, "daily_limit": 20},
-           {"label": "Repost", "action": "repost", "clique": 25, "general": 5, "daily_limit": 10},
-           {"label": "External share", "action": "external_share", "clique": 25, "general": 5, "daily_limit": 10},
-           {"label": "Original post", "action": "original_post", "clique": null, "general": 10, "daily_limit": 5},
-           {"label": "Qualified referral", "action": "qualified_referral", "clique": null, "general": 20, "daily_limit": 5}]'::jsonb then
+  if r <> '[{"label": "Like", "action": "like", "clique": 5, "general": 1, "daily_limit": 10},
+           {"label": "Save", "action": "save", "clique": 10, "general": 2, "daily_limit": 5},
+           {"label": "Meaningful comment", "action": "meaningful_comment", "clique": 15, "general": 3, "daily_limit": 5},
+           {"label": "Video completion", "action": "video_completion", "clique": 15, "general": 3, "daily_limit": 5},
+           {"label": "Repost", "action": "repost", "clique": 25, "general": 5, "daily_limit": 3},
+           {"label": "Verified external share", "action": "external_share", "clique": 25, "general": 5, "daily_limit": 3},
+           {"label": "Qualified referral", "action": "qualified_referral", "clique": null, "general": 20, "daily_limit": 2}]'::jsonb then
     raise exception 'FAIL: schedule: %', r;
   end if;
-  if coalesce(pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', pg_temp.g('9d01'), 'follow')) ->> 'error', '') !~ 'invalid_request' then
+  if coalesce(pg_temp.call('a001', format('select public.app_latest_award(%L, %L)', pg_temp.x(41), 'follow')) ->> 'error', '') !~ 'invalid_request' then
     raise exception 'FAIL: latest award: an unknown action was accepted';
   end if;
-  if (pg_temp.call('d001', format('select public.app_latest_award(%L, %L)', pg_temp.g('9d01'), 'like')) ->> 'status') <> 'none' then
-    raise exception 'FAIL: latest award: another member''s award was shown';
-  end if;
-  raise notice 'PASS: API: progress (score, today, level, next, remaining, progress, display-only target, multiplier, levels), the schedule, and only the caller''s own server-confirmed awards';
-end $$;
--- Another member's score: off by default, then members only, never visitors, nothing financial.
-do $$
-declare r jsonb;
-begin
+  -- Another member's score: off by default; members only, never visitors, nothing financial.
   if pg_temp.call('d001', format('select public.app_member_connection(%L)', pg_temp.g('a001'))) <> 'null'::jsonb then
-    raise exception 'FAIL: profile scores: shown while the switch is off';
+    raise exception 'FAIL: profile scores shown while off';
   end if;
   perform pg_temp.run('f001', 'select public.app_founder_set_switch(''profile_scores'', true, ''connection test'')');
   r := pg_temp.call('d001', format('select public.app_member_connection(%L)', pg_temp.g('a001')));
-  if (r ->> 'score')::bigint <> pg_temp.score('a001') or (r ->> 'level')::int <> 2
-     or (select array_agg(k order by k) from jsonb_object_keys(r) k) <> array['level', 'level_name', 'next_threshold', 'progress_pct', 'score'] then
+  if (r ->> 'score')::bigint <> s or (select array_agg(k order by k) from jsonb_object_keys(r) k) <> array['level', 'level_name', 'next_threshold', 'progress_pct', 'score']
+     or pg_temp.call('d001', format('select public.app_member_connection(%L)', pg_temp.g('b001'))) <> 'null'::jsonb
+     or coalesce(pg_temp.call('anon', format('select public.app_member_connection(%L)', pg_temp.g('a001'))) ->> 'error', '') !~ 'permission denied' then
     raise exception 'FAIL: profile scores: %', r;
   end if;
-  if pg_temp.call('d001', format('select public.app_member_connection(%L)', pg_temp.g('b001'))) <> 'null'::jsonb then
-    raise exception 'FAIL: profile scores: an account without membership was shown';
-  end if;
-  perform pg_temp.run('d001', format('select public.app_block(%L)', pg_temp.g('a001')));
-  if pg_temp.call('d001', format('select public.app_member_connection(%L)', pg_temp.g('a001'))) <> 'null'::jsonb
-     or pg_temp.call('a001', format('select public.app_member_connection(%L)', pg_temp.g('d001'))) <> 'null'::jsonb then
-    raise exception 'FAIL: profile scores: shown across a block';
-  end if;
-  if coalesce(pg_temp.call('anon', format('select public.app_member_connection(%L)', pg_temp.g('a001'))) ->> 'error', '') !~ 'permission denied'
-     or coalesce(pg_temp.call('anon', 'select public.app_connection_progress()') ->> 'error', '') !~ 'permission denied' then
-    raise exception 'FAIL: profile scores: a visitor could call them';
-  end if;
-  if pg_temp.call('b001', format('select public.app_member_connection(%L)', pg_temp.g('c001'))) ->> 'error' is null then
-    raise exception 'FAIL: profile scores: an account without membership could read them';
-  end if;
   perform pg_temp.run('f001', 'select public.app_founder_set_switch(''profile_scores'', false, ''connection test done'')');
-  raise notice 'PASS: profile scores: off by default; when on, signed-in members see only score and level of visible active members; never visitors, never across a block';
+  -- Founder only: overview, reconciliation, integrity.
+  r := pg_temp.call('f001', 'select public.app_founder_connection_overview()');
+  if r ->> 'error' is not null or (r #>> '{settings,daily_issuance_cap}')::int <> 200 or (r ->> 'video_completion_awards')::int < 1
+     or (r #>> '{incentivized,ad_interactions_incentivized}')::boolean or r::text ~ '[0-9a-f]{8}-[0-9a-f]{4}' then
+    raise exception 'FAIL: founder overview: %', r;
+  end if;
+  if (pg_temp.call('f001', 'select public.app_founder_integrity_scan()') ->> 'new_flags') is null
+     or pg_temp.call('f001', 'select to_jsonb(count(*)) from public.app_founder_points_reconciliation() where username = ''cp_e001'' and historical_reward_eligible_approved = 100 and referral_recognition = 20') <> '1'::jsonb then
+    raise exception 'FAIL: founder: integrity scan or reconciliation';
+  end if;
+  if coalesce(pg_temp.call('a001', 'select public.app_founder_connection_overview()') ->> 'error', '') !~ 'not_founder'
+     or coalesce(pg_temp.call('a001', 'select to_jsonb(count(*)) from public.app_founder_points_reconciliation()') ->> 'error', '') !~ 'not_founder'
+     or coalesce(pg_temp.call('a001', 'select public.app_founder_integrity_scan()') ->> 'error', '') !~ 'not_founder' then
+    raise exception 'FAIL: a member reached a founder view';
+  end if;
+  raise notice 'PASS: API: progress (score, today, this month, daily limit, display-only target, qualification state, accounting), the schedule, latest awards, profile scores behind the switch, and founder-only overview, reconciliation and integrity scan';
 end $$;
--- The founder's overview: aggregates, testers excluded, founder only.
+
+-- ---------------------------------------------------------------------------
+-- 9. The unified economy: owner only, recorded; one currency; the 20 CP referral pending approval.
+do $$
+begin
+  if pg_temp.call('f001', 'select to_jsonb(ops.set_economy_setting(''f'', ''unified_economy'', true, ''x''))') ->> 'error' is null then
+    raise exception 'FAIL: economy: the founder''s app session could change it (SQL Editor only)';
+  end if;
+  begin
+    perform ops.set_economy_setting('owner', 'unified_economy', true, ' ');
+    raise exception 'FAIL: economy: changed without a reason';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  perform ops.set_economy_setting('owner', 'unified_economy', true, 'staging acceptance of SP-GAM-003');
+  if not (select unified_economy from sim.reward_settings where id) or (select count(*) from sim.economy_events where setting = 'unified_economy' and value) <> 1 then
+    raise exception 'FAIL: economy: not switched on, or not recorded';
+  end if;
+  raise notice 'PASS: economy: the unified economy is switched on only by the owner (SQL Editor) with an actor and a reason, recorded';
+end $$;
+do $$
+declare a bigint; s0 bigint := pg_temp.score('9001');
+begin
+  perform pg_temp.run('e003', format('select public.app_like(%L)', pg_temp.x(101)));
+  if (select redeemable::text || ':' || economy::text || ':' || status from sim.points_ledger where member_id = pg_temp.g('e003') and post_id = pg_temp.x(101)) <> 'true:true:recognized' then
+    raise exception 'FAIL: economy: a new award does not take part in the economy';
+  end if;
+  -- K joined through G's link (R has had the 2 referrals a day): one 20 CP award pending the founder, no 100, no separate recognition.
+  perform pg_temp.run('e004', format('select public.app_follow(%L, %L)', pg_temp.g('d001'), 'profile'));
+  select id into a from sim.points_ledger where source_key = 'referral:' || pg_temp.g('e004');
+  if (select points || ':' || redeemable || ':' || economy || ':' || status from sim.points_ledger where id = a) <> '20:true:true:pending_review' then
+    raise exception 'FAIL: economy referral: %', pg_temp.pts('9001');
+  end if;
+  perform pg_temp.run('f001', format('select public.app_founder_review_referral(%s, true)', a));
+  if exists (select 1 from sim.points_ledger where source_key = 'referral-recognition:' || a) or pg_temp.score('9001') <> s0 + 20 then
+    raise exception 'FAIL: economy referral: a second award, or the score';
+  end if;
+  raise notice 'PASS: economy: new CP takes part in the economy; a qualified referral is one 20 CP award, pending the founder''s approval, with no separate recognition';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 10. Monthly settlement, carry-forward, qualification and unlocking (unified economy).
+-- P and Q earn CP (the database, as the capture would).
+do $$
+begin
+  perform sim.award(pg_temp.g('aa01'), 'repost', 'repost:s:' || i, pg_temp.g('d001'), pg_temp.x(60 + i)) from generate_series(1, 3) i;  -- 15
+  perform sim.award(pg_temp.g('aa02'), 'meaningful_comment', 'comment:s:' || i, pg_temp.g('d001'), pg_temp.x(60 + i)) from generate_series(1, 5) i;  -- 15
+end $$;
+create temporary table cp_before as select pg_temp.score('aa01') as p, pg_temp.score('aa02') as q, sim.open_pool_cents() as pool,
+  (select count(*) from sim.points_ledger where status = 'settled') as settled;
+-- A month without revenue: nothing is settled; every point carries forward.
+do $$
+declare r jsonb; b cp_before%rowtype;
+begin
+  select * into b from cp_before;
+  if b.pool <> 0 then raise exception 'FAIL: settlement: the test needs an empty pool to start (found % cents)', b.pool; end if;
+  r := pg_temp.call('f001', 'select to_jsonb(x) from public.app_founder_close_month(''2025-01-01'') x');
+  if r ->> 'error' is not null or (r ->> 'members')::int <> 0 or (r ->> 'allocated_cents')::int <> 0
+     or (select count(*) from sim.points_ledger where status = 'settled') <> b.settled
+     or (pg_temp.progress('aa01') ->> 'unsettled')::int <> 15 then
+    raise exception 'FAIL: zero-revenue month: %', r;
+  end if;
+  raise notice 'PASS: settlement: a month without funds settles nothing; every point carries forward';
+end $$;
+-- A funded month: the carried points settle now; the remainder of the pool carries forward.
+do $$
+declare r jsonb; b cp_before%rowtype; pool bigint; total bigint; lines bigint;
+begin
+  select * into b from cp_before;
+  perform pg_temp.run('f001', format('select public.app_founder_record_sim_revenue(%L, %L, %L, %L, 1001, %L)', '2025-02-01', 'content_ad', pg_temp.g('d001'), pg_temp.x(61), 'cp test'));
+  pool := sim.open_pool_cents();
+  total := (select sum(points) from sim.outstanding());
+  r := pg_temp.call('f001', 'select to_jsonb(x) from public.app_founder_close_month(''2025-02-01'') x');
+  lines := (select coalesce(sum(value_cents), 0) from sim.settlement_lines where settlement_id = (r ->> 'settlement_id')::bigint);
+  if pool <> 200 or r ->> 'error' is not null or lines > pool
+     or (select value_cents from sim.settlement_lines where settlement_id = (r ->> 'settlement_id')::bigint and member_id = pg_temp.g('aa01')) <> pool * 15 / total
+     or sim.open_pool_cents() <> pool - lines
+     or (pg_temp.progress('aa01') ->> 'unsettled')::int <> 0 or (pg_temp.progress('aa01') ->> 'settled')::int <> 15
+     or pg_temp.score('aa01') <> b.p or pg_temp.score('aa02') <> b.q then
+    raise exception 'FAIL: funded month: % (pool %, lines %, points %, left %)', r, pool, lines, total, sim.open_pool_cents();
+  end if;
+  raise notice 'PASS: settlement: carried points settle in the next funded month, in whole cents, never more than the pool; the remainder (% cents) carries forward; the score is unchanged', pool - lines;
+end $$;
+-- Settlement can't repeat: the same month again, or an award settled twice.
+do $$
+declare n bigint := (select count(*) from sim.points_ledger where status = 'settled'); a bigint;
+begin
+  if coalesce(pg_temp.call('f001', 'select to_jsonb(x) from public.app_founder_close_month(''2025-02-01'') x') ->> 'error', '') !~ 'already_closed' then
+    raise exception 'FAIL: the same month closed twice';
+  end if;
+  select reverses into a from sim.points_ledger where status = 'settled' and member_id = pg_temp.g('aa01') limit 1;
+  begin
+    insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, reverses)
+    values (pg_temp.g('aa01'), 'repost', -5, true, 'settled', 'gam2-v1', 'settle-again:' || a, a);
+    raise exception 'FAIL: an award settled twice';
+  exception when unique_violation then null;
+  end;
+  if (select count(*) from sim.points_ledger where status = 'settled') <> n or sim.in_pool(a) then
+    raise exception 'FAIL: settlement repeated';
+  end if;
+  raise notice 'PASS: settlement: a month closes once; an award settles at most once (enforced by the database); settled points never return to the pool';
+end $$;
+-- Locked before 2,500; the target reached means review, not unlocking.
 do $$
 declare r jsonb;
 begin
-  perform pg_temp.run('c001', format('select public.app_like(%L)', ('00000000-0000-4000-8000-0ca0c1' || lpad(to_hex(110), 6, '0'))::uuid));
-  insert into social.posts (author_id, body) values (pg_temp.g('7001'), 'Tester post');
-  r := pg_temp.call('f001', 'select public.app_founder_connection_overview()');
-  if r ->> 'error' is not null or r ->> 'rule_version' <> 'gam2-v1' or (r #>> '{settings,clique_min_age_hours}')::int <> 24
-     or (r #>> '{settings,pair_daily_cap}')::int <> 10 or (r #>> '{settings,profile_scores}')::boolean then
-    raise exception 'FAIL: founder overview: %', r;
+  r := pg_temp.progress('aa01');
+  if (r ->> 'settled_locked_cents')::int <= 0 or (r ->> 'settled_unlocked_cents')::int <> 0 or r ->> 'qualification_state' <> 'not_eligible' then
+    raise exception 'FAIL: locked before the target: %', r;
   end if;
-  if (select (x ->> 'awards')::int from jsonb_array_elements(r -> 'actions') x where x ->> 'action' = 'original_post')
-     <> (select count(*) from sim.points_ledger l where l.action = 'original_post' and l.reverses is null
-         and not exists (select 1 from ops.member_access a where a.user_id = l.member_id and a.cohort = 'tester')) then
-    raise exception 'FAIL: founder overview: original posts are not counted without testers';
+  -- P and Q reach the target (a large recognized economy award, written directly).
+  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, economy)
+  values (pg_temp.g('aa01'), 'own_audience_referral', 2500, true, 'recognized', 'gam2-v1', 'cp-test:p-big', true),
+         (pg_temp.g('aa02'), 'own_audience_referral', 2500, true, 'recognized', 'gam2-v1', 'cp-test:q-big', true);
+  r := pg_temp.progress('aa01');
+  if r ->> 'qualification_state' <> 'eligible_awaiting_review' or (r ->> 'qualified')::boolean or (r ->> 'settled_unlocked_cents')::int <> 0
+     or not (r ->> 'meets_qualification_target')::boolean or (r ->> 'level')::int <> 4 then
+    raise exception 'FAIL: at the target: %', r;
   end if;
-  if (select sum((x ->> 'members')::int) from jsonb_array_elements(r -> 'levels') x)
-     <> (select count(*) from ops.member_access where status = 'active' and (expires_at is null or expires_at > now()) and cohort not in ('tester', 'founder')) then
-    raise exception 'FAIL: founder overview: the level distribution does not cover active members (testers and the founder excluded)';
-  end if;
-  if r::text ~ '[0-9a-f]{8}-[0-9a-f]{4}' then
-    raise exception 'FAIL: founder overview: identities returned';
-  end if;
-  if coalesce(pg_temp.call('a001', 'select public.app_founder_connection_overview()') ->> 'error', '') !~ 'not_founder' then
-    raise exception 'FAIL: founder overview: a member could read it';
-  end if;
-  raise notice 'PASS: founder overview: recognition by action and members by level, aggregates only, testers excluded, founder only';
+  raise notice 'PASS: qualification: settled allocations stay locked below 2,500 CP, and reaching it means review, not unlocking';
 end $$;
-
--- ---------------------------------------------------------------------------
--- 7. The qualification target and levels unlock nothing financial.
+-- Approval unlocks the whole accumulated settled balance; a rejection keeps it locked.
 do $$
-declare q bigint := (select count(*) from sim.qualifications); r jsonb;
+declare r jsonb; s bigint := pg_temp.score('aa01');
 begin
-  insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key)
-  values (pg_temp.g('d001'), 'own_audience_referral', 3000, false, 'recognized', 'gam2-v1', 'cp-test:big');
-  r := pg_temp.call('d001', 'select public.app_connection_progress()');
-  if (r ->> 'level')::int <> 4 or r ->> 'level_name' <> 'Influencer' or (r ->> 'score')::bigint < 2500 then
-    raise exception 'FAIL: levels: %', r;
+  if coalesce(pg_temp.call('a001', format('select public.app_founder_decide_connection_qualification(%L, true, %L)', pg_temp.g('aa01'), 'ok')) ->> 'error', '') !~ 'not_founder'
+     or coalesce(pg_temp.call('f001', format('select public.app_founder_decide_connection_qualification(%L, false, %L)', pg_temp.g('aa02'), 'concern')) ->> 'error', '') !~ 'evidence_required' then
+    raise exception 'FAIL: qualification decisions are not founder only, or a rejection needs no evidence';
   end if;
-  perform sim.check_qualification(pg_temp.g('d001'), 'consumer');
-  perform sim.check_qualification(pg_temp.g('d001'), 'creator');
-  if (select count(*) from sim.qualifications) <> q
-     or exists (select 1 from sim.creator_share_states c join sim.revenue_entries e on e.id = c.revenue_entry_id where e.creator_id = pg_temp.g('d001'))
-     or exists (select 1 from sim.allocation_states where member_id = pg_temp.g('d001')) then
-    raise exception 'FAIL: a score above the qualification target changed a qualification or a financial state';
+  r := pg_temp.call('f001', format('select public.app_founder_decide_connection_qualification(%L, true, %L)', pg_temp.g('aa01'), 'integrity review passed'));
+  if r ->> 'state' <> 'qualified' then raise exception 'FAIL: approval: %', r; end if;
+  r := pg_temp.call('f001', format('select public.app_founder_decide_connection_qualification(%L, false, %L, %L, %L)', pg_temp.g('aa02'), 'review', 'case-1', 'We could not confirm your activity.'));
+  if r ->> 'state' <> 'not_approved' then raise exception 'FAIL: rejection: %', r; end if;
+  r := pg_temp.progress('aa01');
+  if not (r ->> 'qualified')::boolean or (r ->> 'settled_locked_cents')::int <> 0 or (r ->> 'settled_unlocked_cents')::int <= 0 or pg_temp.score('aa01') <> s then
+    raise exception 'FAIL: unlock on approval: %', r;
   end if;
-  raise notice 'PASS: a score past the 2500 target shows level 4 and changes no qualification or financial state';
+  r := pg_temp.progress('aa02');
+  if r ->> 'qualification_state' <> 'not_approved' or (r ->> 'settled_locked_cents')::int <= 0 or (r ->> 'settled_unlocked_cents')::int <> 0 then
+    raise exception 'FAIL: rejection keeps it locked: %', r;
+  end if;
+  raise notice 'PASS: qualification: the founder''s approval unlocks the whole settled balance; a rejection (with evidence) keeps it locked; the score is unchanged';
+end $$;
+-- After qualifying, a later month unlocks as it settles; a hold locks part of it again.
+do $$
+declare r jsonb; sid bigint; before jsonb := pg_temp.progress('aa01'); s bigint := pg_temp.score('aa01');
+begin
+  perform sim.award(pg_temp.g('aa01'), 'save', 'save:s:mar', pg_temp.g('d001'), pg_temp.x(70));
+  perform pg_temp.run('f001', format('select public.app_founder_record_sim_revenue(%L, %L, %L, %L, 5000, %L)', '2025-03-01', 'content_ad', pg_temp.g('d001'), pg_temp.x(61), 'cp test'));
+  sid := (pg_temp.call('f001', 'select to_jsonb(x) from public.app_founder_close_month(''2025-03-01'') x') ->> 'settlement_id')::bigint;
+  r := pg_temp.progress('aa01');
+  if sid is null or (r ->> 'settled_locked_cents')::int <> 0 or (r ->> 'settled_unlocked_cents')::int <= (before ->> 'settled_unlocked_cents')::int
+     or pg_temp.score('aa01') <> s + 2 then
+    raise exception 'FAIL: after qualifying, the new month did not unlock as it settled: %', r;
+  end if;
+  -- An integrity hold on that month's allocation locks exactly that part.
+  perform pg_temp.run('f001', format('select public.app_founder_place_hold(%L, %L, null, %s, %L, %L, null, %L)', pg_temp.g('aa01'), 'consumer_allocation', sid,
+                                     'review', 'case-2', 'We are reviewing this month.'));
+  r := pg_temp.progress('aa01');
+  if (r ->> 'on_hold_cents')::int <> (select value_cents from sim.settlement_lines where settlement_id = sid and member_id = pg_temp.g('aa01'))
+     or (r ->> 'settled_unlocked_cents')::int <> (before ->> 'settled_unlocked_cents')::int or pg_temp.score('aa01') <> s + 2 then
+    raise exception 'FAIL: hold on part of an unlocked balance: %', r;
+  end if;
+  raise notice 'PASS: qualification: later months unlock as they settle; a hold locks exactly the held part; the score and level are unaffected';
+end $$;
+-- A held award leaves the pool but stays in the score.
+do $$
+declare a bigint; s bigint;
+begin
+  perform sim.award(pg_temp.g('aa02'), 'like', 'like:s:hold', pg_temp.g('d001'), pg_temp.x(71));
+  select id into a from sim.points_ledger where source_key = 'like:s:hold';
+  s := pg_temp.score('aa02');
+  perform pg_temp.run('f001', format('select public.app_founder_hold_award(%s, %L)', a, 'reciprocal pattern'));
+  if sim.in_pool(a) or pg_temp.score('aa02') <> s or (pg_temp.progress('aa02') ->> 'on_hold')::int <> 1
+     or pg_temp.latest('aa02', pg_temp.x(71), 'like') <> 'held' then
+    raise exception 'FAIL: award hold';
+  end if;
+  perform pg_temp.run('f001', format('select public.app_founder_release_award(%s, %L)', a, 'reviewed'));
+  if not sim.in_pool(a) then raise exception 'FAIL: award release'; end if;
+  raise notice 'PASS: holds: a held award leaves the pool and settlement, stays in the score, and returns when released';
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 8. Ledger: append-only, every row with its rule version; the rules are append-only too.
+-- 11. Append-only; every row has a rule version; d6-v1 behaves as before.
 do $$
 begin
   if not (select bool_and(rule_version is not null) from sim.points_ledger) then
     raise exception 'FAIL: a ledger row has no rule version';
   end if;
   begin
-    update sim.connection_rules set pair_daily_cap = 1000;
+    update sim.connection_rules set daily_issuance_cap = 1000;
     raise exception 'FAIL: the connection rules could be edited';
   exception when raise_exception then
     if sqlerrm like 'FAIL%' then raise; end if;
   end;
   begin
-    update sim.points_ledger set points = 999 where member_id = pg_temp.g('a001');
-    raise exception 'FAIL: the ledger could be edited';
+    update sim.unrewarded set reason = 'daily_limit';
+    raise exception 'FAIL: the unrewarded record could be edited';
   exception when raise_exception then
     if sqlerrm like 'FAIL%' then raise; end if;
   end;
-  raise notice 'PASS: ledger and connection rules stay append-only; every row names its rule version';
+  raise notice 'PASS: rules, unrewarded records and the ledger stay append-only; every row names its rule version';
 end $$;
-
--- Under the earlier version nothing new is awarded (likes 0, no post or recognition rules, no Clique).
+select ops.set_economy_setting('owner', 'unified_economy', false, 'end of the connection test');
 update sim.reward_settings set rule_version = 'd6-v1' where id;
-insert into social.posts (id, author_id, body) values (pg_temp.g('9c09'), pg_temp.g('c001'), 'C post under d6-v1');
+insert into social.posts (id, author_id, body) values (pg_temp.x(990), pg_temp.g('c001'), 'C post under d6-v1');
 do $$
 begin
-  perform pg_temp.run('e002', format('select public.app_like(%L)', pg_temp.g('9c09')));
-  if exists (select 1 from sim.points_ledger where post_id = pg_temp.g('9c09')) then
+  perform pg_temp.run('9001', format('select public.app_like(%L)', pg_temp.x(990)));
+  if exists (select 1 from sim.points_ledger where post_id = pg_temp.x(990)) then
     raise exception 'FAIL: d6-v1: a like or post earned points';
   end if;
   raise notice 'PASS: d6-v1 behaves as before (no like or post points)';

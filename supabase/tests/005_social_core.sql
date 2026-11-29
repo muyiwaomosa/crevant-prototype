@@ -150,8 +150,10 @@ declare
   program text[] := array['app_founder_program'];
   -- Connection progression (20261230000000, SP-GAM-002): the member's own score, the schedule, their own
   -- awards, another member's score (switch off), their referral counts, and the founder's overview.
-  connection text[] := array['app_connection_progress', 'app_founder_connection_overview', 'app_latest_award',
-                             'app_member_connection', 'app_my_referral_journey', 'app_points_schedule'];
+  connection text[] := array['app_connection_progress', 'app_founder_connection_overview', 'app_founder_decide_connection_qualification', 'app_founder_hold_award',
+                             'app_founder_integrity_flags', 'app_founder_integrity_scan', 'app_founder_points_reconciliation',
+                             'app_founder_release_award', 'app_latest_award', 'app_member_connection', 'app_my_referral_journey',
+                             'app_open_shared', 'app_points_schedule', 'app_share_link', 'app_video_session_report', 'app_video_session_start'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -424,7 +426,7 @@ begin
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
-                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start)\M)') then
+                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification)\M)') then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
   if exists (
