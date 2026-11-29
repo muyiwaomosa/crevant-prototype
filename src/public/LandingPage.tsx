@@ -3,26 +3,25 @@ import { useLocation } from 'react-router-dom'
 import { Hero } from './landing/sections/Hero'
 import { Why } from './landing/sections/Why'
 import { Who } from './landing/sections/Who'
-import { What } from './landing/sections/What'
+import { Where } from './landing/sections/Where'
+import { UseCases } from './landing/sections/UseCases'
 import { How } from './landing/sections/How'
 import { OneAccount } from './landing/sections/OneAccount'
-import { PilotDetails } from './landing/sections/PilotDetails'
 import { Invitation } from './landing/sections/Invitation'
 import { MobileWaitlistBar } from './landing/sections/MobileWaitlistBar'
 import { Seam } from './landing/ui/Story'
 
-// The Splitpost homepage (SP-BRAND-002, with the positioning amendment):
-// eight sections, one story, for creators and supporters. The destination
-// before the journey.
+// The Splitpost homepage (final website brief, founder-approved Nov 29),
+// following the influence framework Hook, Why, Who, Where, How, Invitation:
 //
 //  HOOK         Don't just post. Get your split.
-//  WHY          You do the work. Who gets the reward?
-//  WHO          Built for people like you. (creators, supporters)
-//  WHAT         Imagine a better kind of social media.
-//  HOW          A better split starts with a better connection. (the app, step by step)
+//  WHY          You do the work. Who gets the reward? (BR-001, locked)
+//  WHO          Your value shouldn't be determined by an algorithm. (one audience)
+//  WHERE        Imagine what you could build if social media worked for you.
+//  USE CASES    Whatever your passion, there's value in sharing it. (BR-004)
+//  HOW          A better experience. By design. (the app, principle by principle)
 //  ONE ACCOUNT  You don't have to choose a side.
-//  PILOT        Help shape the future of Splitpost. (the one disclosure band)
-//  INVITATION   Let's build a better kind of social media.
+//  INVITATION   The future of social media should benefit all of us. (with the pilot disclosures)
 //
 // Every call to action goes to the same place (JOIN_PATH): one account and
 // one sign up for everyone. Every word comes from landing/copy.ts and
@@ -51,13 +50,13 @@ export function LandingPage() {
       <Seam />
       <Who />
       <Seam />
-      <What />
+      <Where />
+      <Seam />
+      <UseCases />
       <Seam />
       <How />
       <Seam />
       <OneAccount />
-      <Seam />
-      <PilotDetails />
       <Seam />
       <Invitation />
       <MobileWaitlistBar />

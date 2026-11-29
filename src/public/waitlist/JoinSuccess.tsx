@@ -3,10 +3,17 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { buttonClass } from '../../components/ui'
 import { PRIVACY_CONTACT } from '../privacy/contact'
+import { HOMEPAGE_COPY } from '../landing/copy'
+
+const copy = HOMEPAGE_COPY.confirmation.submitted
 
 /**
- * The screen shown once the server has confirmed a signup ('ok', which is
+ * The screen shown once the server has accepted a signup ('ok', which is
  * also the answer to a repeat signup, so nobody can tell who has joined).
+ * The email address is not verified yet, so this is the approved
+ * "One more step." message (final website brief, Nov 29); "You're on the
+ * list!" appears only on /waitlist/verify after the server confirms the
+ * verification (VerifyEmailPage).
  * It replaces the whole /join page content, so its single action is the
  * only one on the page.
  *
@@ -34,12 +41,13 @@ export function JoinSuccess() {
         id="join-success-title"
         className="mt-6 font-display text-[2rem] font-extrabold leading-tight tracking-[-0.02em] text-ink-900 outline-none sm:text-[2.5rem]"
       >
-        You're on the list!
+        {copy.title}
       </h1>
-      <p className="mt-4 text-lg leading-relaxed text-ink-600">
-        Thanks for joining Splitpost! We're inviting people to try the platform in small groups. If you're selected for the pilot, we'll send you
-        an invitation by email.
-      </p>
+      <div data-testid="waitlist-success-body" className="mt-4 space-y-3 text-lg leading-relaxed text-ink-600">
+        <p>{copy.body[0]}</p>
+        <p className="font-semibold text-ink-900">{copy.body[1]}</p>
+        <p>{copy.body[2]}</p>
+      </div>
       <p data-testid="waitlist-success-disclosure" className="mt-3 text-sm text-ink-500">
         Joining the waitlist doesn't guarantee an invitation.
       </p>

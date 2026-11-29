@@ -176,7 +176,7 @@ describe('waitlist form', () => {
       turnstileToken: 'turnstile-token',
       website: '',
     })
-    expect(screen.getByRole('heading', { level: 1, name: "You're on the list!" })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'One more step.' })).toBeTruthy()
   })
 
   describe('the success screen on /join', () => {
@@ -191,19 +191,22 @@ describe('waitlist form', () => {
 
     it('replaces the heading, introduction, form and pilot details once the server confirms', async () => {
       renderJoin()
-      expect(screen.getByRole('heading', { level: 1, name: 'Join the Waitlist' })).toBeTruthy()
+      expect(screen.getByRole('heading', { level: 1, name: 'Be part of the beginning.' })).toBeTruthy()
       fillRequired()
       await tokenReady()
       submit()
       await waitFor(() => expect(screen.getByTestId('waitlist-success')).toBeTruthy())
-      expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(["You're on the list!"])
+      expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['One more step.'])
       for (const id of ['join-intro', 'join-pilot-details']) expect(screen.queryByTestId(id)).toBeNull()
       expect(document.querySelector('form, input, select, textarea')).toBeNull()
-      expect(
-        screen.getByText(
-          /Thanks for joining Splitpost! We're inviting people to try the platform in small groups\. If you're selected for the pilot, we'll send you an invitation by email\./,
-        ),
-      ).toBeTruthy()
+      // The approved pre-verification message (final website brief, Nov 29): the address is not verified yet,
+      // so "You're on the list!" is kept for /waitlist/verify after the server confirms.
+      expect([...screen.getByTestId('waitlist-success-body').querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+        'Thank you for taking the first step towards a different kind of social media experience.',
+        'Check your inbox and verify your email address to complete your waitlist registration.',
+        'We look forward to building something meaningful together.',
+      ])
+      expect(document.body.textContent).not.toContain("You're on the list!")
       expect(screen.getByTestId('waitlist-success-disclosure').textContent).toBe("Joining the waitlist doesn't guarantee an invitation.")
       // One action: Explore Splitpost, to the homepage. The other links are the privacy ones.
       const links = [...document.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
@@ -222,7 +225,7 @@ describe('waitlist form', () => {
       fillRequired()
       await tokenReady()
       submit()
-      const h = await screen.findByRole('heading', { level: 1, name: "You're on the list!" })
+      const h = await screen.findByRole('heading', { level: 1, name: 'One more step.' })
       // Focus moves just after the success screen renders; wait for it rather than racing it.
       await waitFor(() => expect(document.activeElement).toBe(h))
       expect(h.getAttribute('tabindex')).toBe('-1')
@@ -249,13 +252,13 @@ describe('waitlist form', () => {
       fillRequired()
       await tokenReady()
       submit()
-      await screen.findByRole('heading', { level: 1, name: "You're on the list!" })
+      await screen.findByRole('heading', { level: 1, name: 'One more step.' })
       // Already gone when the heading appears: no frame shows both.
       expect(screen.queryByTestId('header-waitlist-cta')).toBeNull()
       expect(screen.getByRole('link', { name: 'Splitpost home' })).toBeTruthy()
       expect(screen.getByRole('navigation', { name: 'Site' })).toBeTruthy()
       expect(footerJoin()).toBeTruthy()
-      expect(document.activeElement?.textContent).toBe("You're on the list!")
+      expect(document.activeElement?.textContent).toBe('One more step.')
       // Leaving the success screen brings it back.
       fireEvent.click(screen.getByRole('link', { name: 'Explore Splitpost' }))
       await screen.findByText('Home page')
@@ -305,7 +308,7 @@ describe('waitlist form', () => {
         submit()
         await waitFor(() => expect(document.querySelector('[aria-live="polite"]')?.textContent).not.toBe(''))
         expect(screen.queryByTestId('waitlist-success')).toBeNull()
-        expect(screen.getByRole('heading', { level: 1, name: 'Join the Waitlist' })).toBeTruthy()
+        expect(screen.getByRole('heading', { level: 1, name: 'Be part of the beginning.' })).toBeTruthy()
         cleanup()
       }
       const broken = vi.fn(async () => {

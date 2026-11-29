@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { WHO_PHOTOS, PHOTOS, PHOTOS_TO_VERIFY, HERO_POST, HERO_PICTURES } from './photos'
+import { WHO_PHOTO, USE_CASE_PHOTOS, PHOTOS, PHOTOS_TO_VERIFY, HERO_POST, HERO_PICTURES } from './photos'
 import { HOMEPAGE_COPY } from './copy'
 
 const PUBLIC = join(__dirname, '../../../public')
@@ -23,9 +23,10 @@ function webpSize(buf: Buffer): { width: number; height: number } {
 describe('homepage photos', () => {
   const photos = Object.values(PHOTOS)
 
-  it('has exactly the four slots of SP-BRAND-002: why, creators, supporters and the vision', () => {
-    expect(photos.map((p) => p.id)).toEqual(['creator-editing', 'teacher-recording', 'supporter-phone', 'community-table'])
-    expect(WHO_PHOTOS).toHaveLength(HOMEPAGE_COPY.who.groups.length)
+  it('has exactly the slots of the final website brief: why, who, where and one per use case', () => {
+    expect(photos.map((p) => p.id)).toEqual(['creator-editing', 'supporter-phone', 'community-table', 'usecase-faith', 'usecase-growth', 'usecase-business'])
+    expect(PHOTOS[WHO_PHOTO].id).toBe('supporter-phone')
+    expect(HOMEPAGE_COPY.useCases.cases.map((u) => PHOTOS[USE_CASE_PHOTOS[u.id]].id)).toEqual(['usecase-faith', 'usecase-growth', 'usecase-business'])
   })
 
   /** The register's source, listing and licence, checked together for each source. */
@@ -64,10 +65,13 @@ describe('homepage photos', () => {
   it('credits the verified photographer for each photo', () => {
     expect(photos.map((p) => [p.sourceUrl, p.photographer])).toEqual([
       ['https://www.pexels.com/photo/focused-female-freelancer-editing-photos-on-laptop-7014401/', 'George Milton'],
-      ['https://www.pexels.com/photo/teacher-recording-herself-teaching-9040544/', 'Alena Darmel'],
       // SP-BRAND-002 decision 6 (Nov 27): the two unverifiable Pexels photos were replaced.
       ['https://unsplash.com/photos/a-woman-sitting-on-a-couch-looking-at-her-cell-phone-TRkyQgyb4c0', 'Ninthgrid'],
       ['https://unsplash.com/photos/outdoor-dinner-party-with-oud-UrzN-8K1PCE', 'Considerate Agency'],
+      // Final website brief (Nov 29): the three use cases (BR-004), listings read Nov 29.
+      ['https://unsplash.com/photos/a-group-of-people-sitting-on-the-ground-looking-at-a-book-KXtTWJZgw8g', 'Meredith Spencer'],
+      ['https://unsplash.com/photos/a-woman-explaining-something-to-a-group-of-people-XH8chLuj02g', 'Centre for Ageing Better'],
+      ['https://unsplash.com/photos/woman-recording-herself-on-smartphone-in-office-MyQuDbteFsg', 'Afffect'],
     ])
   })
 
