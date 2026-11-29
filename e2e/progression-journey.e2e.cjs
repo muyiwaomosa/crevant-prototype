@@ -159,10 +159,10 @@ async function signIn(page, email) {
   await home.waitFor()
 }
 
-/** My Split's creator earnings, locked and unlocked, under Earn in Your Splitpost Journey (UX-004-06). */
+/** My Split's creator earnings, locked and unlocked, in the Eligibility card (SP-GAM-002). */
 async function splitBreakdown(page, APP) {
   await page.goto(`${APP}/app/split`)
-  await page.getByTestId('journey-earn').waitFor()
+  await page.getByTestId('split-eligibility').waitFor()
   return (await page.getByTestId('earnings-creator').innerText()).replace(/\s+/g, ' ')
 }
 
@@ -244,19 +244,20 @@ async function splitBreakdown(page, APP) {
       const e = await splitBreakdown(page, APP)
       const hero = (await page.getByTestId('split-hero').innerText()).replace(/\s+/g, ' ')
       check('My Split opens on her split: $40.00 in creator earnings, locked, Simulated', /Simulated/.test(hero) && /\$40\.00/.test(hero) && /Locked \$40\.00/.test(hero) && /Creator earnings \$40\.00/.test(hero), hero)
-      // UX-004-06: the first recommended next action names her nearest goal, its entitlement and one action.
-      const suggested = page.getByTestId('split-next-actions').getByTestId('next-action').first()
-      const st = (await suggested.innerText()).replace(/\s+/g, ' ')
-      check('the first next action names her nearest goal and one action', /Be added to other members’ Cliques/.test(st) && /Creator earnings/.test(st) && /1 of 2/.test(st) && (await suggested.getByRole('link', { name: 'Post something your supporters will value' }).count()) === 1, st)
-      // The goal sits in Connect, tagged with the earnings it counts toward.
-      const goal = page.getByTestId('journey-connect').locator('[data-testid="journey-goal"][data-metric="clique_connections"]')
-      check('the goal is in Connect, tagged Creator earnings, In progress', /Creator earnings/.test(await goal.innerText()) && (await goal.getAttribute('data-state')) === 'in_progress')
+      // SP-GAM-002: My Split no longer lists the task goals; the goals and their server records are unchanged.
+      check('My Split lists no task goals (SP-GAM-002)', (await page.getByTestId('journey-goal').count()) === 0 && (await page.getByTestId('split-next-actions').count()) === 0)
+      const mine = await rpc(await tokenFor(email('c')), 'app_my_progress')
+      const steps = (mine.body && mine.body.creator && mine.body.creator.steps) || []
+      const met = steps.filter((x) => x.target !== null && Number(x.value) >= Number(x.target)).length
+      const cc = steps.find((x) => x.metric === 'clique_connections') || {}
+      check('the server still tracks her goals: 4 of 5 creator goals met, Clique connections 1 of 2',
+        mine.status === 200 && steps.length === 5 && met === 4 && Number(cc.value) === 1 && Number(cc.target) === 2, JSON.stringify(steps))
       check('no allocation or combined percentage is shown', !/\d+\s*%/.test(await page.getByTestId('split-progression').innerText()))
       await page.goto(`${APP}/app/split#goals`)
       const card = page.getByTestId('entitlement-creator')
       await card.waitFor()
       const t = (await card.innerText()).replace(/\s+/g, ' ')
-      check('Cleo sees 4 of 5 creator earnings goals, In progress', /4 of 5 of its goals met/.test(t) && /In progress/.test(t), t)
+      check('Cleo sees creator earnings In progress, locked until review', /In progress/.test(t) && /stay locked until your eligibility review is approved/.test(t), t)
       check('Earn says meeting all 5 starts a review', /starts an eligibility review/.test(await page.getByTestId('review-rule').innerText()))
       check('her simulated share is accumulated and locked, marked Simulated', /Simulated/i.test(e) && /Accumulated \$40\.00 Locked \$40\.00 Unlocked \$0\.00/.test(e), e)
       // Optional, for a person to look at (SHOTS=<directory>); never in CI.
@@ -318,7 +319,6 @@ async function splitBreakdown(page, APP) {
       await signIn(page, email('c'))
       await page.goto(`${APP}/app/split#goals`)
       await page.getByTestId('entitlement-creator-status').getByText('Qualified').waitFor()
-      check('optional growth guidance is shown once qualified', /Keep growing \(optional\)/.test(await page.getByTestId('growth-creator').innerText()))
       const e3 = await splitBreakdown(page, APP)
       check('Cleo sees Qualified and her share Settled (simulated)', /Locked \$0\.00 Unlocked \$0\.00 Settled \$40\.00/.test(e3), e3)
       await screenChecks(page, 'My Split when qualified')
