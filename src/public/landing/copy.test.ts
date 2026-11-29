@@ -199,6 +199,7 @@ describe('Splitpost homepage copy (SP-BRAND-002)', () => {
       'Join the Waitlist',
       'Early access. One account. A new way to grow together.',
     ])
+    expect(c.invitation.signOff).toBe('Muyiwa Omosa, Founder of Splitpost')
     expect(c.invitation.disclosure).toBe(
       'Invitation-only pilot for adults 18+. All earnings are simulated. No cash is paid during the pilot, and future earnings are not guaranteed.',
     )
