@@ -86,12 +86,12 @@ export function AvatarEditor({ open, onClose }: { open: boolean; onClose: () => 
         </Button>
 
         {error && (
-          <p id={errorId} role="alert" className="mt-3 rounded-xl bg-[#fdeceb] px-3 py-2 text-sm font-medium text-[#8f2a21]">
+          <p id={errorId} role="alert" className="mt-3 rounded-xl bg-danger-tint px-3 py-2 text-sm font-medium text-danger">
             {error}
           </p>
         )}
 
-        <p className="mt-4 text-[12px] leading-relaxed text-ink-600">
+        <p className="mt-4 text-caption leading-relaxed text-ink-600">
           JPEG, PNG, WebP, or GIF up to 8 MB. It is cropped to a square and shrunk to 256 pixels. The picture is stored only in this browser: it is not
           uploaded to a server or shared across devices.
         </p>
@@ -110,7 +110,7 @@ export function AvatarEditor({ open, onClose }: { open: boolean; onClose: () => 
             <Button variant="secondary" onClick={onClose}>
               Close
             </Button>
-            <Button variant="secondary" onClick={remove} disabled={!current} className="text-[#b2342a]">
+            <Button variant="secondary" onClick={remove} disabled={!current} className="text-danger">
               <Trash2 className="h-4 w-4" /> Remove
             </Button>
           </>

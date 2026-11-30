@@ -172,7 +172,7 @@ function HomeFeed({
       {filter === 'all' && <HomeOnboarding />}
       {filter === 'clique' && (
         <div className="mb-3 flex justify-end">
-          <Link to="/app/clique" className="text-[13px] font-semibold text-brand-700 underline underline-offset-2">
+          <Link to="/app/clique" className="text-meta font-semibold text-brand-700 underline underline-offset-2">
             Manage Clique
           </Link>
         </div>
@@ -334,13 +334,13 @@ function CliqueRow() {
                   {fresh && (
                     <span
                       data-testid="unseen-badge"
-                      className="absolute -right-1 -top-1 min-w-[22px] rounded-full bg-brand-600 px-1.5 text-center text-[12px] font-bold leading-[22px] text-white ring-2 ring-paper"
+                      className="absolute -right-1 -top-1 min-w-[22px] rounded-full bg-brand-600 px-1.5 text-center text-caption font-bold leading-[22px] text-white ring-2 ring-paper"
                     >
                       {unseenBadge(c.unseenCount)}
                     </span>
                   )}
                 </span>
-                <span className="w-full truncate text-center text-[12px] text-ink-700">
+                <span className="w-full truncate text-center text-caption text-ink-700">
                   {c.displayName}
                   <span className="sr-only">{fresh ? ` has ${count} new ${c.unseenCount === 1 ? 'post' : 'posts'}` : ' has nothing new'}</span>
                 </span>
@@ -356,7 +356,7 @@ function CliqueRow() {
             <span aria-hidden="true" className="flex h-[60px] w-[60px] items-center justify-center rounded-full border-2 border-dashed border-ink-200 text-ink-500">
               {clique.length === 0 ? <UserPlus className="h-6 w-6" /> : <Users className="h-6 w-6" />}
             </span>
-            <span className="w-full text-center text-[12px] leading-tight text-ink-700">{clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}</span>
+            <span className="w-full text-center text-caption leading-tight text-ink-700">{clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}</span>
           </Link>
         </li>
       </ul>
@@ -477,7 +477,7 @@ export function CatchUpPage() {
 function EarlierPosts({ member, posts }: { member: Member; posts: Post[] }) {
   return (
     <section aria-labelledby="earlier-title" className="mt-5">
-      <h2 id="earlier-title" className="mb-2 font-display text-[15px] font-bold text-ink-900">
+      <h2 id="earlier-title" className="mb-2 font-display text-body font-bold text-ink-900">
         Earlier from {member.displayName}
       </h2>
       {posts.length === 0 ? (
@@ -557,7 +557,7 @@ export function ComposePage() {
           }}
         />
       </Card>
-      <p className="mt-3 px-1 text-[13px] text-ink-600">
+      <p className="mt-3 px-1 text-meta text-ink-600">
         {photos || videos ? 'Text, or one photo or video with an optional caption.' : 'Text posts for now.'} It goes into the Home feed of everyone who follows you. Pick a topic so
         people who care about it can find it in Discover.
       </p>
@@ -617,17 +617,17 @@ function MemberProfile({ username }: { username: string }) {
         {posts.loading && !posts.data && <Loading label="Loading posts…" />}
         {posts.error !== null && <ErrorNote error={posts.error} />}
         {posts.data && posts.data.length === 0 && (
-          <div className="rounded-[22px] bg-[#fde6d3] p-5 text-[#5a2a0b]" data-testid="profile-posts-empty">
+          <div className="rounded-[22px] bg-spark-100 p-5 text-spark-700" data-testid="profile-posts-empty">
             {m.isMe ? (
               <>
-                <p className="font-display text-[20px] font-extrabold leading-snug">Your posts will live here.</p>
-                <p className="mt-1 text-[14px]">Share what you know. It goes into the Home feed of everyone who follows you.</p>
+                <p className="font-display text-title font-extrabold leading-snug">Your posts will live here.</p>
+                <p className="mt-1 text-body">Share what you know. It goes into the Home feed of everyone who follows you.</p>
                 <Link to="/app/new" className={clsx(buttonClass('primary', 'sm'), 'mt-3 h-11 px-5')}>
                   Create your first post
                 </Link>
               </>
             ) : (
-              <p className="text-[15px] font-semibold leading-snug">
+              <p className="text-body font-semibold leading-snug">
                 {m.followedByMe
                   ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
                   : `${m.displayName} hasn't posted yet. Follow them to see their posts on Home when they do.`}
@@ -637,7 +637,7 @@ function MemberProfile({ username }: { username: string }) {
         )}
         {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
         {posts.data && posts.data.length > 0 && <PostList grid posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} />}
-        {m.isMe && posts.data && posts.data.length > 0 && <p className="mt-3 text-[13px] text-ink-600">Open a post to edit or delete it.</p>}
+        {m.isMe && posts.data && posts.data.length > 0 && <p className="mt-3 text-meta text-ink-600">Open a post to edit or delete it.</p>}
       </section>
       {m.isMe && <OwnerEntries />}
     </div>
@@ -677,18 +677,18 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
           </div>
           <div className="mt-2 min-w-0 max-w-full" data-testid="profile-identity">
             <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate font-display text-[26px] font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
+              <h1 className="truncate font-display text-title-lg font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
               <OfficialBadge memberId={member.id} size="md" />
               <LevelBadge c={connection} />
             </div>
-            <p className="text-[15px] text-ink-500">@{member.username}</p>
+            <p className="text-body text-ink-500">@{member.username}</p>
             <MemberConnectionPanel c={connection} name={member.displayName} />
           </div>
           <div>{about}</div>
           <dl className={clsx('mt-4 grid gap-2 text-sm', counts.length === 4 ? 'grid-cols-4 sm:max-w-md' : 'max-w-xs grid-cols-2')} data-testid="profile-counts">
             {counts.map(([label, value]) => (
               <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
-                <dt className="text-[12px] leading-tight text-ink-500">{label}</dt>
+                <dt className="text-caption leading-tight text-ink-500">{label}</dt>
                 <dd className="font-display text-xl font-extrabold tabular-nums text-ink-900">{value}</dd>
               </div>
             ))}
@@ -863,8 +863,8 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
       <div className="flex items-start gap-3" data-testid="comment">
         <MemberAvatarLink member={comment.author} size={32} />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-tight text-ink-500">
-            <MemberLink member={comment.author} className="text-[14px]" />{' '}
+          <p className="text-meta leading-tight text-ink-500">
+            <MemberLink member={comment.author} className="text-body" />{' '}
             {profilePath(comment.author) && (
               <>
                 <MemberUsername member={comment.author} /> ·{' '}
@@ -873,7 +873,7 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
             {!profilePath(comment.author) && '· '}
             <When iso={comment.createdAt} />
           </p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-800">{comment.body}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800">{comment.body}</p>
           {error !== null && (
             <div className="mt-2">
               <ErrorNote error={error} />
@@ -953,7 +953,7 @@ export function ProfilePage() {
   if (editing)
     return (
       <>
-        <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-brand-700" data-testid="profile-back">
+        <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
         </Link>
         <PageHeader title="Edit your profile" subtitle="Your picture, name, bio and interests, and your settings." />
@@ -990,7 +990,7 @@ function OwnerEntries() {
       <h2 id="only-you-title" className="mb-1 font-display text-lg font-bold text-ink-900">
         Only you see this
       </h2>
-      <p className="mb-3 text-[13px] text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
+      <p className="mb-3 text-meta text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
       <Link
         to="/app/insights"
         className="relative block overflow-hidden rounded-[22px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-22px_rgba(23,47,112,0.9)] transition hover:bg-brand-700"
@@ -998,7 +998,7 @@ function OwnerEntries() {
       >
         <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_60%,rgb(255_255_255/0.06)_60%_100%)]" />
         <span className="relative flex items-center justify-between">
-          <span className="flex items-center gap-2 font-display text-[19px] font-extrabold">
+          <span className="flex items-center gap-2 font-display text-title font-extrabold">
             <BarChart3 className="h-5 w-5" aria-hidden="true" /> Your Insights
           </span>
           <ChevronRight className="h-5 w-5" aria-hidden="true" />
@@ -1010,12 +1010,12 @@ function OwnerEntries() {
             ['Connections', insight.data ? String(insight.data.retention.connections_this_week) : '–'],
           ].map(([label, value]) => (
             <span key={label} className="flex flex-col rounded-2xl bg-white/12 px-3 py-2.5">
-              <span className="text-[12px] text-[#d3def3]">{label}</span>
+              <span className="text-caption text-sp-muted-on-dark">{label}</span>
               <span className="font-display text-xl font-extrabold tabular-nums">{value}</span>
             </span>
           ))}
         </span>
-        <span className="relative mt-2 block text-[12px] text-[#d3def3]">
+        <span className="relative mt-2 block text-caption text-sp-muted-on-dark">
           How your posts and your support are doing, and what to try next. Only you see this. Last 7 days.
         </span>
       </Link>
@@ -1028,8 +1028,8 @@ function OwnerEntries() {
           <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-ink-900">Help & getting started</span>
-          <span className="block truncate text-[13px] text-ink-600">
+          <span className="block text-body font-semibold text-ink-900">Help & getting started</span>
+          <span className="block truncate text-meta text-ink-600">
             {guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'}
             {' · App tour · How Splitpost works'}
           </span>
@@ -1043,13 +1043,13 @@ function OwnerEntries() {
         <ul className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
           {settings.map(([to, label]) => (
             <li key={to}>
-              <Link to={to} className="flex min-h-12 items-center justify-between px-5 text-[15px] font-semibold text-ink-800 hover:bg-ink-50">
+              <Link to={to} className="flex min-h-12 items-center justify-between px-5 text-body font-semibold text-ink-800 hover:bg-ink-50">
                 {label} <span aria-hidden="true">›</span>
               </Link>
             </li>
           ))}
         </ul>
-        <p className="mt-2 px-1 text-[13px] text-ink-600">Your Clique, saved posts, notices, blocked members and privacy are all here.</p>
+        <p className="mt-2 px-1 text-meta text-ink-600">Your Clique, saved posts, notices, blocked members and privacy are all here.</p>
       </nav>
     </section>
   )
@@ -1072,7 +1072,7 @@ function ProfileFace() {
       <Card className="mt-4 p-5">
         <DetailsEditor />
       </Card>
-      <p className="mt-4 text-[14px] text-ink-600">
+      <p className="mt-4 text-body text-ink-600">
         Sharing outside Splitpost, ad preferences and blocked members are in{' '}
         <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline underline-offset-2">
           Privacy, sharing and ads

@@ -133,7 +133,7 @@ export function VideoThumb({ post }: { post: Post }) {
           data-testid="video-thumb-frame"
         />
       )}
-      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white" data-testid="video-thumb-badge">
+      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-caption font-semibold text-white" data-testid="video-thumb-badge">
         <Play className="h-3 w-3 fill-current" aria-hidden="true" />
         {formatDuration(media.durationMs)}
       </span>
@@ -260,7 +260,7 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
           />
         )}
       </div>
-      <p className="mt-1 text-[13px] text-ink-600">Video, {formatDuration(media.durationMs)}</p>
+      <p className="mt-1 text-meta text-ink-600">Video, {formatDuration(media.durationMs)}</p>
     </div>
   )
 }
@@ -359,7 +359,7 @@ export function VideoProgress({ job, onCancel, onRemove }: { job: VideoJob; onCa
               <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${pct}%` }} />
             </div>
           )}
-          {job.stage === 'converting' && <p className="text-[13px] text-ink-600">Please keep this page open until it's done.</p>}
+          {job.stage === 'converting' && <p className="text-meta text-ink-600">Please keep this page open until it's done.</p>}
           <button type="button" onClick={onCancel} className={buttonClass('secondary', 'sm') + ' h-11'}>
             <X className="h-4 w-4" aria-hidden="true" /> Cancel
           </button>
@@ -371,7 +371,7 @@ export function VideoProgress({ job, onCancel, onRemove }: { job: VideoJob; onCa
             Ready to post: {formatDuration(job.result.verified.durationMs)}, {job.result.verified.width} x {job.result.verified.height}.
           </p>
           {job.result.prepared.dropped.some((d) => d.startsWith('audio')) && (
-            <p className="text-[13px] text-ink-600">
+            <p className="text-meta text-ink-600">
               This browser couldn't keep the sound, so the video will play without it. Remove it if you'd rather try another device.
             </p>
           )}
@@ -496,7 +496,7 @@ export function VideoTestPage() {
         <div className="space-y-4">
           <Card className="space-y-3 p-5">
             <h2 className="font-display text-lg font-extrabold text-ink-900">1. Choose a video</h2>
-            <p className="text-[14px] text-ink-700">
+            <p className="text-body text-ink-700">
               Up to five minutes. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
               works.
             </p>
@@ -523,9 +523,9 @@ export function VideoTestPage() {
           <Card className="space-y-3 p-5">
             <h2 className="font-display text-lg font-extrabold text-ink-900">2. Check, Convert, Upload</h2>
             {runs.length === 0 ? (
-              <p className="text-[14px] text-ink-700">The times show here after your first video.</p>
+              <p className="text-body text-ink-700">The times show here after your first video.</p>
             ) : (
-              <ol className="space-y-3 text-[14px] text-ink-800" aria-label="Test runs">
+              <ol className="space-y-3 text-body text-ink-800" aria-label="Test runs">
                 {runs.map((r, i) => (
                   <li key={i} className="rounded-2xl bg-paper p-3">
                     <p className="font-semibold">
@@ -560,7 +560,7 @@ export function VideoTestPage() {
                   className="max-h-[70vh] w-full rounded-2xl bg-ink-900"
                   data-testid="video-test-player"
                 />
-                <p className="mt-1 text-[13px] text-ink-600">Press play. Did it play with sound?</p>
+                <p className="mt-1 text-meta text-ink-600">Press play. Did it play with sound?</p>
               </div>
             )}
             {playError !== null && <Message tone="error">{messageFor(playError)}</Message>}
@@ -575,7 +575,7 @@ export function VideoTestPage() {
               readOnly
               value={results}
               rows={8}
-              className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-3 py-2 font-mono text-[12px] leading-relaxed text-ink-900"
+              className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-3 py-2 font-mono text-caption leading-relaxed text-ink-900"
             />
             <button type="button" onClick={() => void copy()} className={buttonClass('primary', 'md') + ' min-h-11'}>
               <Copy className="h-4 w-4" aria-hidden="true" /> Copy results
@@ -680,7 +680,7 @@ export function VideoReadinessPanel() {
     <div data-testid="video-readiness-panel">
       <Card className="space-y-3 p-5">
         <h2 className="font-display text-lg font-extrabold text-ink-900">Video posts</h2>
-        <p className="text-[14px] text-ink-700">
+        <p className="text-body text-ink-700">
           Video posts can be switched on once the storage cap is set. Device tests are optional and kept for diagnosing problems members report. The test page is{' '}
           <Link to="/app/video-test" className="font-semibold text-brand-700 underline">
             Video device test
@@ -728,7 +728,7 @@ export function VideoReadinessPanel() {
             </dd>
           </div>
         </dl>
-        <p className="text-[13px] text-ink-600">
+        <p className="text-meta text-ink-600">
           Delivery is an upper estimate, not a play count: a link is issued when a video post is shown (and again after a refresh or a retry), and each counts the whole video, whether or not it is played. Exact bandwidth is on the Supabase project's Usage page. Turn uploads and playback on or
           off separately under Operational switches.
         </p>
@@ -757,7 +757,7 @@ export function VideoReadinessPanel() {
             <legend className="text-sm font-semibold text-ink-800">Result</legend>
             <div className="mt-1 flex flex-wrap gap-4">
               {(['yes', 'no'] as const).map((v) => (
-                <label key={v} className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ink-900">
+                <label key={v} className="inline-flex min-h-11 items-center gap-2 text-body text-ink-900">
                   <input type="radio" name="device-test-result" value={v} checked={passed === v} onChange={() => setPassed(v)} className="h-5 w-5" />
                   {v === 'yes' ? 'Passed' : 'Did not pass'}
                 </label>
@@ -787,11 +787,11 @@ export function VideoReadinessPanel() {
             Save cap
           </button>
         </form>
-        <form onSubmit={stop} className="space-y-2 rounded-2xl border border-[#f0c8c2] bg-[#fdf3f1] p-4" aria-labelledby="video-emergency-title">
+        <form onSubmit={stop} className="space-y-2 rounded-2xl border border-danger/30 bg-danger-tint p-4" aria-labelledby="video-emergency-title">
           <h3 id="video-emergency-title" className="font-semibold text-ink-900">
             Emergency stop
           </h3>
-          <p className="text-[14px] text-ink-700">Turns off new uploads and playback together, at once, for everyone. Turn each back on under Operational switches.</p>
+          <p className="text-body text-ink-700">Turns off new uploads and playback together, at once, for everyone. Turn each back on under Operational switches.</p>
           <label className="block text-sm font-semibold text-ink-800">
             Reason (recorded)
             <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={280} className={field} />
@@ -805,7 +805,7 @@ export function VideoReadinessPanel() {
         {s.recent.length > 0 && (
           <details>
             <summary className="cursor-pointer text-sm font-semibold text-brand-700">Recorded tests</summary>
-            <ul className="mt-2 space-y-1 text-[13px] text-ink-700">
+            <ul className="mt-2 space-y-1 text-meta text-ink-700">
               {s.recent.map((r, i) => (
                 <li key={i} className="break-words">
                   {new Date(r.at).toLocaleString()}: {DEVICES.find((d) => d.value === r.device)?.label ?? r.device}, {r.passed ? 'passed' : 'did not pass'}
@@ -846,7 +846,7 @@ export function ReportVideo({ reportId }: { reportId: string }) {
         aria-label="The reported video"
         className="max-h-96 w-full rounded-xl bg-ink-900"
       />
-      <figcaption className="text-[13px] text-ink-500">The reported video. Kept as evidence while this report is kept.</figcaption>
+      <figcaption className="text-meta text-ink-500">The reported video. Kept as evidence while this report is kept.</figcaption>
     </figure>
   )
 }

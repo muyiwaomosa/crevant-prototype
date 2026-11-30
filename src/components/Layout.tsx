@@ -63,7 +63,7 @@ export function Layout() {
               title={item.label}
               className={({ isActive }) =>
                 clsx(
-                  'flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition lg:justify-start',
+                  'flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-body font-semibold transition lg:justify-start',
                   item.primary
                     ? isActive
                       ? 'my-1 bg-brand-700 text-white shadow-sm'
@@ -105,9 +105,9 @@ export function Layout() {
                 })}
               </ul>
             )}
-            <p className="mt-2 text-[11px] leading-snug text-ink-300">Each balance only works for that person's rewards. No cash value.</p>
+            <p className="mt-2 text-caption leading-snug text-ink-300">Each balance only works for that person's rewards. No cash value.</p>
           </Link>
-          <p className="hidden text-[11px] leading-snug text-ink-500 lg:block">
+          <p className="hidden text-caption leading-snug text-ink-500 lg:block">
             Splitpost prototype. All people, posts, points, and rewards are simulated and stay in this browser.
           </p>
         </div>
@@ -122,7 +122,7 @@ export function Layout() {
             </Link>
             <Link
               to="/rewards?tab=cp"
-              className="flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-[13px] font-semibold text-ink-800 ring-1 ring-ink-100"
+              className="flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-meta font-semibold text-ink-800 ring-1 ring-ink-100"
               aria-label="Your Connection Points"
             >
               <SparkIcon className="h-4 w-4" />
@@ -145,7 +145,7 @@ export function Layout() {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                clsx('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive ? 'text-ink-900' : 'text-ink-600')
+                clsx('flex h-16 flex-col items-center justify-center gap-1 text-caption font-semibold', isActive ? 'text-ink-900' : 'text-ink-600')
               }
             >
               {({ isActive }) =>

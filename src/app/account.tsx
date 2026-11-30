@@ -141,7 +141,7 @@ function RequestForm({ categories, onSent }: { categories: AdCategory[]; onSent:
       <h2 id="ad-request-title" className="font-display text-lg font-extrabold text-ink-900">
         Tell us about your business
       </h2>
-      <p className="text-[14px] leading-relaxed text-ink-600">
+      <p className="text-body leading-relaxed text-ink-600">
         The Splitpost team reviews every request and sets up campaigns with you. Ads are shown only to members who chose your category or next to related posts,
         and always marked Sponsored.
       </p>
@@ -215,7 +215,7 @@ function RequestForm({ categories, onSent }: { categories: AdCategory[]; onSent:
 function Row({ label, value, kind }: { label: string; value: string | number; kind?: 'Actual' | 'Simulated' }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-ink-100 py-2 last:border-0">
-      <dt className="text-[14px] text-ink-700">
+      <dt className="text-body text-ink-700">
         {label} {kind && <Tag kind={kind} />}
       </dt>
       <dd className="font-semibold tabular-nums text-ink-900">{value}</dd>
@@ -278,7 +278,7 @@ function MyReport({ campaignId }: { campaignId: string }) {
         <Row label="Verified conversions" value={r.verifiedConversions} kind="Actual" />
         {r.selfReportedConversions !== null && <Row label="Conversions you reported (not verified)" value={r.selfReportedConversions} />}
       </dl>
-      <p className="text-[13px] text-ink-500">Totals only. Groups under 10 people are never shown, and nothing identifies a member.</p>
+      <p className="text-meta text-ink-500">Totals only. Groups under 10 people are never shown, and nothing identifies a member.</p>
     </div>
   )
 }
@@ -326,8 +326,8 @@ export function AdvertisePage() {
                 {data.requests.map((r) => (
                   <li key={r.id} className="rounded-2xl bg-paper px-4 py-3">
                     <p className="font-semibold text-ink-900">{r.name}</p>
-                    <p className="text-[14px] text-ink-700">{STATUS_TEXT[r.status] ?? r.status}</p>
-                    {r.reviewNote && <p className="mt-1 text-[14px] text-ink-600">{r.reviewNote}</p>}
+                    <p className="text-body text-ink-700">{STATUS_TEXT[r.status] ?? r.status}</p>
+                    {r.reviewNote && <p className="mt-1 text-body text-ink-600">{r.reviewNote}</p>}
                   </li>
                 ))}
               </ul>
@@ -342,7 +342,7 @@ export function AdvertisePage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="font-semibold text-ink-900">{c.name}</p>
-                        <p className="text-[13px] text-ink-600">
+                        <p className="text-meta text-ink-600">
                           {c.status} · {c.startsOn} to {c.endsOn}
                         </p>
                       </div>
@@ -367,7 +367,7 @@ export function AdvertisePage() {
             </Card>
           )}
           {!pending && !categories && <Spinner label="Loading categories…" />}
-          <p className="flex items-start gap-2 text-[13px] text-ink-500">
+          <p className="flex items-start gap-2 text-meta text-ink-500">
             <Megaphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> Advertising follows the Splitpost Advertising Policy. Members never see your
             ads because of their posts, searches or anything sensitive about them.
           </p>
@@ -402,7 +402,7 @@ function DeletionConsequencesNote() {
     }
   }, [api])
   return (
-    <div className="rounded-2xl bg-paper p-4 text-[14px] text-ink-800" data-testid="deletion-consequences">
+    <div className="rounded-2xl bg-paper p-4 text-body text-ink-800" data-testid="deletion-consequences">
       <p className="font-semibold text-ink-900">What deleting your account closes</p>
       {c && (
         <ul className="mt-1 list-disc space-y-0.5 pl-5">
@@ -413,7 +413,7 @@ function DeletionConsequencesNote() {
           </li>
         </ul>
       )}
-      <p className="mt-2 text-[13px] text-ink-600">
+      <p className="mt-2 text-meta text-ink-600">
         During the pilot every amount is simulated and nothing is paid. Closed amounts are recorded for audit and never become Splitpost revenue. This pilot
         rule is not how real earnings would be treated.
       </p>
@@ -512,7 +512,7 @@ export function PrivacyPage() {
               )}
               {kind === 'deletion' && <DeletionConsequencesNote />}
               {kind === 'deletion' && (
-                <label className="flex gap-3 text-[14px] text-ink-800">
+                <label className="flex gap-3 text-body text-ink-800">
                   <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-1" />I understand my account and
                   everything I posted will be deleted, and my simulated pilot balances closed.
                 </label>
@@ -534,7 +534,7 @@ export function PrivacyPage() {
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3">
                     <span>
                       <span className="block font-semibold text-ink-900">{KIND_TEXT[r.kind].title}</span>
-                      <span className="block text-[13px] text-ink-600">
+                      <span className="block text-meta text-ink-600">
                         {REQUEST_STATUS[r.status]} · {new Date(r.createdAt).toLocaleDateString()}
                       </span>
                     </span>

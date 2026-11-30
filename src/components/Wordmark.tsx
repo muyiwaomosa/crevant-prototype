@@ -10,7 +10,7 @@ import { SplitpostLogo } from '../logo/SplitpostLogo'
 export function Wordmark({ className, size = 'md', tone = 'ink' }: { className?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' | 'ivory' }) {
   const sizes = {
     sm: { mark: 'h-8 w-8', text: 'text-lg' },
-    md: { mark: 'h-10 w-10', text: 'text-[1.4rem]' },
+    md: { mark: 'h-10 w-10', text: 'text-title' },
     lg: { mark: 'h-14 w-14', text: 'text-4xl' },
   }[size]
   return (

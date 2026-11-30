@@ -122,7 +122,7 @@ export function Message({ tone, children }: { tone: 'error' | 'info' | 'success'
       role={tone === 'error' ? 'alert' : 'status'}
       className={clsx(
         'rounded-2xl px-4 py-3 text-sm leading-relaxed',
-        tone === 'error' && 'bg-danger-tint text-[#8a2018] ring-1 ring-[#f5c2bc]',
+        tone === 'error' && 'bg-danger-tint text-danger ring-1 ring-danger/30',
         tone === 'info' && 'bg-ink-100/70 text-ink-700',
         tone === 'success' && 'bg-brand-50 text-brand-800 ring-1 ring-brand-100',
       )}

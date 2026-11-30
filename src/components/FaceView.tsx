@@ -102,7 +102,7 @@ export function FaceView({ faces, label, param = 'face' }: { faces: Face[]; labe
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="mb-4 flex rounded-full bg-[#efe9de] p-1"
+        className="mb-4 flex rounded-full bg-ink-100 p-1"
       >
         {faces.map((f, i) => (
           <button
@@ -118,7 +118,7 @@ export function FaceView({ faces, label, param = 'face' }: { faces: Face[]; labe
             tabIndex={i === index ? 0 : -1}
             onClick={() => go(i)}
             className={clsx(
-              'min-h-[40px] flex-1 whitespace-nowrap rounded-full px-2 text-[13.5px] font-semibold transition-colors motion-reduce:transition-none',
+              'min-h-[40px] flex-1 whitespace-nowrap rounded-full px-2 text-meta font-semibold transition-colors motion-reduce:transition-none',
               i === index ? 'bg-brand-600 text-white shadow-[0_4px_12px_-4px_rgba(36,71,166,0.6)]' : 'text-ink-600 hover:text-ink-900',
             )}
           >

@@ -153,25 +153,25 @@ export function PostCard({ post, linkToDetail = true }: { post: Post; linkToDeta
           <CreatorAvatar creator={creator} size={42} />
         </Link>
         <div className="min-w-0 flex-1">
-          <CreatorName creator={creator} className="max-w-full text-[15px]" />
-          <p className="truncate text-[13px] text-ink-500">
+          <CreatorName creator={creator} className="max-w-full text-body" />
+          <p className="truncate text-meta text-ink-500">
             @{creator.handle} · {creator.category}
           </p>
         </div>
         <time
           dateTime={new Date(post.createdAt).toISOString()}
           title={fullDateTime(post.createdAt)}
-          className="shrink-0 text-right text-[13px] leading-tight text-ink-500"
+          className="shrink-0 text-right text-meta leading-tight text-ink-500"
         >
           <span className={clsx('block font-medium', isNew ? 'text-brand-600' : 'text-ink-700')}>
             {relativeTime(post.createdAt, now)}
           </span>
-          <span className="block text-[12px] text-ink-400">{clockTime(post.createdAt)}</span>
+          <span className="block text-caption text-ink-400">{clockTime(post.createdAt)}</span>
         </time>
       </header>
 
       {post.text && (
-        <p className="mb-3 whitespace-pre-line text-[15px] leading-relaxed text-ink-800">{post.text}</p>
+        <p className="mb-3 whitespace-pre-line text-body leading-relaxed text-ink-800">{post.text}</p>
       )}
 
       {post.media && <PostMedia media={post.media} postId={post.id} />}

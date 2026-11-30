@@ -69,13 +69,13 @@ export function RegistrationPanel() {
     setDraft((d) => (d ? { ...d, [k]: Math.max(0, Number(e.target.value) || 0) } : d))
   return (
     <Panel title="Registration" testId="registration-panel">
-      <p className="text-[14px] text-ink-700">
+      <p className="text-body text-ink-700">
         {s.registeredTotal} registered, {s.registeredToday} today. Registration is <strong>{s.paused ? 'paused' : 'open'}</strong>; external access is{' '}
         <strong>{s.externalAccessApproved ? 'approved' : 'closed'}</strong>
         {s.externalAccessApproved ? '' : ' (only the release approval opens it)'}.
       </p>
       <form onSubmit={save} className="space-y-3">
-        <label className="flex items-center gap-3 text-[15px] font-semibold text-ink-900">
+        <label className="flex items-center gap-3 text-body font-semibold text-ink-900">
           <input type="checkbox" checked={!draft.paused} onChange={(e) => setDraft({ ...draft, paused: !e.target.checked })} className="h-5 w-5" />
           Accept new registrations through invitation and personal links
         </label>
@@ -160,7 +160,7 @@ export function InvitationLinksPanel() {
   }
   return (
     <Panel title="Invitation links" testId="invitation-links-panel">
-      <p className="text-[14px] text-ink-700">
+      <p className="text-body text-ink-700">
         Everyone joins the same way. A link can name a creator, so the people they bring see who invited them and can follow them. Members also have their own
         personal link in My Split.
       </p>
@@ -183,7 +183,7 @@ export function InvitationLinksPanel() {
       </form>
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {links === undefined && <Spinner label="Loading links…" />}
-      {links && links.length === 0 && <p className="text-[14px] text-ink-600">No invitation links yet.</p>}
+      {links && links.length === 0 && <p className="text-body text-ink-600">No invitation links yet.</p>}
       {links && links.length > 0 && (
         <ul className="space-y-2">
           {links.map((l) => {
@@ -192,9 +192,9 @@ export function InvitationLinksPanel() {
               <li key={l.code} className="rounded-2xl bg-paper px-4 py-3">
                 <p className="font-semibold text-ink-900">
                   {l.creatorUsername ? `For @${l.creatorUsername}` : 'General invitation'}
-                  {ended && <span className="ml-2 text-[13px] font-semibold text-ink-500">{l.revokedAt ? 'Stopped' : 'Ended'}</span>}
+                  {ended && <span className="ml-2 text-meta font-semibold text-ink-500">{l.revokedAt ? 'Stopped' : 'Ended'}</span>}
                 </p>
-                <p className="text-[13px] text-ink-600">
+                <p className="text-meta text-ink-600">
                   {l.registered} joined · {l.uses}
                   {l.maxUses !== null ? ` of ${l.maxUses}` : ''} used{l.expiresAt ? ` · until ${new Date(l.expiresAt).toLocaleDateString()}` : ''}
                 </p>
@@ -265,7 +265,7 @@ export function SwitchesPanel() {
   }
   return (
     <Panel title="Operational switches" testId="switches-panel">
-      <p className="text-[14px] text-ink-700">Takes effect at once for everyone. Each change needs a reason and is recorded.</p>
+      <p className="text-body text-ink-700">Takes effect at once for everyone. Each change needs a reason and is recorded.</p>
       <label className="block text-sm font-semibold text-ink-800">
         Reason
         <input
@@ -283,7 +283,7 @@ export function SwitchesPanel() {
               <span className="block font-semibold text-ink-900">
                 {SWITCH_TEXT[x.feature]?.title ?? x.feature}: {x.enabled ? 'On' : 'Off'}
               </span>
-              <span className="block text-[13px] text-ink-600">{SWITCH_TEXT[x.feature]?.body}</span>
+              <span className="block text-meta text-ink-600">{SWITCH_TEXT[x.feature]?.body}</span>
             </span>
             <button
               type="button"
@@ -298,7 +298,7 @@ export function SwitchesPanel() {
           </li>
         ))}
       </ul>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         Also: registration {s.registrationPaused ? 'paused' : 'open'}, rewards {s.rewardsPaused ? 'paused' : 'on'}, photo posts {s.photosEnabled ? 'on' : 'off'}
         , external access {s.externalAccessApproved ? 'open' : 'closed'}.
       </p>
@@ -306,7 +306,7 @@ export function SwitchesPanel() {
       {s.recent.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm font-semibold text-brand-700">Recent changes</summary>
-          <ul className="mt-2 space-y-1 text-[13px] text-ink-700">
+          <ul className="mt-2 space-y-1 text-meta text-ink-700">
             {s.recent.map((r, i) => (
               <li key={i}>
                 {new Date(r.changedAt).toLocaleString()}: {r.feature} {r.enabled ? 'on' : 'off'}. {r.reason}
@@ -346,10 +346,10 @@ function RequestItem({ r, onChanged }: { r: FounderMemberRequest; onChanged: () 
       <p className="font-semibold text-ink-900">
         {REQUEST_KIND[r.kind]} · {r.username ? `@${r.username}` : 'account deleted'}
       </p>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         {r.status} · {new Date(r.createdAt).toLocaleDateString()}
       </p>
-      {r.details && <p className="mt-1 whitespace-pre-wrap text-[14px] text-ink-800">{r.details}</p>}
+      {r.details && <p className="mt-1 whitespace-pre-wrap text-body text-ink-800">{r.details}</p>}
       {r.status === 'open' && (
         <div className="mt-2 space-y-2">
           {r.kind !== 'deletion' ? (
@@ -379,7 +379,7 @@ function RequestItem({ r, onChanged }: { r: FounderMemberRequest; onChanged: () 
             </>
           ) : (
             <>
-              <p className="text-[14px] text-ink-700">
+              <p className="text-body text-ink-700">
                 Deleting removes the account, profile, posts, comments and follows, queues their files for removal and forfeits unsettled simulated points. The
                 ledger keeps anonymous rows so every month still reconciles. This cannot be undone.
               </p>
@@ -456,7 +456,7 @@ export function PrivacyRequestsPanel() {
     <Panel title={`Privacy requests${open ? ` (${open} open)` : ''}`} testId="privacy-requests-panel">
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {rows === undefined && <Spinner label="Loading requests…" />}
-      {rows && rows.length === 0 && <p className="text-[14px] text-ink-600">No requests.</p>}
+      {rows && rows.length === 0 && <p className="text-body text-ink-600">No requests.</p>}
       {rows && rows.length > 0 && (
         <ul className="space-y-2">
           {rows.map((r) => (
@@ -533,11 +533,11 @@ export function WaitlistPanel() {
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
     <Panel title="Waitlist and invitations" testId="waitlist-panel">
-      <p className="text-[14px] text-ink-700">
+      <p className="text-body text-ink-700">
         The waitlist stays the record of who applied. Import copies verified applicants who agreed to be contacted, for up to 30 days. Approve them into a cohort,
         then send: each one is checked with the waitlist again and gets a personal link that works once and lasts 14 days.
       </p>
-      <p className="text-[14px] font-semibold" data-testid="waitlist-may-send">
+      <p className="text-body font-semibold" data-testid="waitlist-may-send">
         {o.maySend ? 'Invitations can be sent.' : 'Invitations are closed: external access is not approved, or registration is paused. Nothing can be sent.'}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -550,7 +550,7 @@ export function WaitlistPanel() {
           </button>
         ) : (
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-[14px]">Send {approved} personal invitation{approved === 1 ? '' : 's'} now?</span>
+            <span className="text-body">Send {approved} personal invitation{approved === 1 ? '' : 's'} now?</span>
             <button type="button" disabled={busy !== null} onClick={() => void act('send', () => api.founderWaitlistSend())} className={buttonClass('primary', 'sm')}>
               {busy === 'send' ? 'Sending…' : 'Yes, send'}
             </button>
@@ -560,13 +560,13 @@ export function WaitlistPanel() {
           </span>
         )}
       </div>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         Last import: {o.lastImportAt ? new Date(o.lastImportAt).toLocaleString() : 'never'}
         {o.pendingDeletions > 0 ? ` · ${o.pendingDeletions} deletion request(s) waiting to reach the waitlist (carried on the next import or send)` : ''}
         {o.pendingOutcomes > 0 ? ` · ${o.pendingOutcomes} invited outcome(s) waiting to reach the waitlist (carried on the next import or send)` : ''}
       </p>
       {result && (
-        <p className="rounded-xl bg-paper px-3 py-2 text-[14px]" data-testid="waitlist-result">
+        <p className="rounded-xl bg-paper px-3 py-2 text-body" data-testid="waitlist-result">
           {String(result.status) === 'replaced'
             ? Number(result.sent ?? 0) > 0 ? 'A new invitation was accepted by the email provider. The old link no longer works.' : 'A new invitation was created, but its email failed. It is retried on the next send.'
             : String(result.status) === 'not_eligible'
@@ -587,7 +587,7 @@ export function WaitlistPanel() {
 
       <h3 className="pt-2 font-semibold text-ink-900">Applicants under review ({o.applicants.length})</h3>
       {o.applicants.length === 0 ? (
-        <p className="text-[14px] text-ink-600">No applicants to review. Import to copy newly verified ones.</p>
+        <p className="text-body text-ink-600">No applicants to review. Import to copy newly verified ones.</p>
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-2">
@@ -615,18 +615,18 @@ export function WaitlistPanel() {
                 <input type="checkbox" className="mt-1 h-5 w-5" aria-label={`Select ${a.email}`} checked={picked.includes(a.waitlistId)} onChange={() => toggle(a.waitlistId)} />
                 <div className="min-w-0 flex-1">
                   <p className="break-all font-semibold text-ink-900">{a.email}</p>
-                  <p className="text-[13px] text-ink-600">
+                  <p className="text-meta text-ink-600">
                     {[a.groups.map((g) => GROUP_LABEL[g] ?? g).join(', ') || 'No group answers', a.intent && `wants to ${a.intent === 'both' ? 'create and discover' : a.intent}`,
                       a.platform && `${a.platform}${a.audienceBand ? ` (${a.audienceBand.replace('_', ' ')})` : ''}`, a.fromCreatorLink && 'from a creator link',
                       a.introducedByCreator && 'says a creator introduced them', `joined ${new Date(a.joinedAt).toLocaleDateString()}`]
                       .filter(Boolean).join(' · ')}
                   </p>
-                  <p className="text-[13px] font-semibold text-ink-700">
+                  <p className="text-meta font-semibold text-ink-700">
                     {a.decision === 'approved' ? `Approved: ${a.cohort === 'fan' ? 'member' : a.cohort}` : a.decision === 'declined' ? 'Declined (recorded on the next import or send)' : 'Undecided'}
                     {` · copy removed ${new Date(a.expiresAt).toLocaleDateString()}`}
                   </p>
                   {forgetting === a.waitlistId ? (
-                    <span className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
+                    <span className="mt-1 flex flex-wrap items-center gap-2 text-meta">
                       Delete this applicant here and on the waitlist?
                       <button type="button" onClick={() => void act('forget', () => api.founderWaitlistForget(a.waitlistId))} className={buttonClass('secondary', 'sm')}>
                         Yes, delete
@@ -636,7 +636,7 @@ export function WaitlistPanel() {
                       </button>
                     </span>
                   ) : (
-                    <button type="button" onClick={() => setForgetting(a.waitlistId)} className="mt-1 text-[13px] underline">
+                    <button type="button" onClick={() => setForgetting(a.waitlistId)} className="mt-1 text-meta underline">
                       Delete on request
                     </button>
                   )}
@@ -664,7 +664,7 @@ export function WaitlistPanel() {
       </form>
 
       <h3 className="pt-2 font-semibold text-ink-900">Invitations from the waitlist</h3>
-      <dl className="grid grid-cols-2 gap-2 text-[14px] sm:grid-cols-4" data-testid="waitlist-counts">
+      <dl className="grid grid-cols-2 gap-2 text-body sm:grid-cols-4" data-testid="waitlist-counts">
         {[
           ['Accepted by the email provider', inv.providerAccepted],
           ['Delivery confirmed', inv.delivered],
@@ -679,15 +679,15 @@ export function WaitlistPanel() {
           ['Onboarded of accepted', pct(inv.onboarded, inv.accepted)],
         ].map(([k, v]) => (
           <div key={String(k)} className="rounded-xl bg-paper px-3 py-2">
-            <dt className="text-[12px] text-ink-600">{k}</dt>
+            <dt className="text-caption text-ink-600">{k}</dt>
             <dd className="font-semibold text-ink-900">{v}</dd>
           </div>
         ))}
       </dl>
-      {inv.complained > 0 && <p className="text-[13px] text-ink-600">{inv.complained} recipient(s) marked the email as spam.</p>}
-      {inv.fromCreatorLinks > 0 && <p className="text-[13px] text-ink-600">{inv.fromCreatorLinks} came through a creator's link.</p>}
+      {inv.complained > 0 && <p className="text-meta text-ink-600">{inv.complained} recipient(s) marked the email as spam.</p>}
+      {inv.fromCreatorLinks > 0 && <p className="text-meta text-ink-600">{inv.fromCreatorLinks} came through a creator's link.</p>}
       {o.recent.length > 0 && (
-        <ul className="space-y-1 text-[13px]" data-testid="waitlist-recent">
+        <ul className="space-y-1 text-meta" data-testid="waitlist-recent">
           {o.recent.map((r) => (
             <li key={r.id} className="break-all">
               {r.email} · {STATUS_LABEL[r.status] ?? r.status}
@@ -753,7 +753,7 @@ export function OfficialPanel() {
   const live = s.posts.filter((p) => !p.withdrawnAt)
   return (
     <Panel title="Official account and announcements" testId="official-panel">
-      <p className="text-[14px] text-ink-700">
+      <p className="text-body text-ink-700">
         Publish as Splitpost. Official posts reach members only in the labelled <strong>From Splitpost</strong> space at the top of Home, never in
         their chronological feed, and never earn points or count towards anyone's goals. Every action is recorded.
       </p>
@@ -769,13 +769,13 @@ export function OfficialPanel() {
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink-900">
                 {s.account.displayName}
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-px text-[11px] font-semibold text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-px text-caption font-semibold text-white">
                   <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Official
                 </span>
               </p>
-              <p className="text-[13px] text-ink-600">@{s.account.username}</p>
+              <p className="text-meta text-ink-600">@{s.account.username}</p>
             </div>
-            <dl className="grid grid-cols-3 gap-3 text-[13px]" data-testid="official-counts">
+            <dl className="grid grid-cols-3 gap-3 text-meta" data-testid="official-counts">
               {[
                 ['Followers', s.account.followers],
                 ['Followed at setup', s.account.automaticFollows],
@@ -791,7 +791,7 @@ export function OfficialPanel() {
           <OfficialComposer hasWelcome={live.some((p) => p.kind === 'welcome')} onPublished={load} />
           <h3 className="pt-2 font-display text-base font-bold text-ink-900">Official posts</h3>
           {s.posts.length === 0 ? (
-            <p className="text-[14px] text-ink-600">Nothing published yet.</p>
+            <p className="text-body text-ink-600">Nothing published yet.</p>
           ) : (
             <ul className="space-y-2" data-testid="official-posts">
               {s.posts.map((p) => (
@@ -802,7 +802,7 @@ export function OfficialPanel() {
           {s.actions.length > 0 && (
             <>
               <h3 className="pt-2 font-display text-base font-bold text-ink-900">Recorded actions</h3>
-              <ul className="space-y-1 text-[13px] text-ink-700" data-testid="official-actions">
+              <ul className="space-y-1 text-meta text-ink-700" data-testid="official-actions">
                 {s.actions.slice(0, 10).map((a) => (
                   <li key={a.id}>
                     {new Date(a.occurredAt).toLocaleString()} · {ACTION_LABEL[a.action] ?? a.action}
@@ -859,8 +859,8 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
     <div className="space-y-3 rounded-2xl border border-ink-100 p-4" data-testid="official-composer">
       <h3 className="font-display text-base font-bold text-ink-900">New official post</h3>
       <fieldset className="space-y-2">
-        <legend className="text-[14px] font-semibold text-ink-900">Who gets it in their From Splitpost space</legend>
-        <div className="flex flex-wrap gap-x-4 text-[14px]">
+        <legend className="text-body font-semibold text-ink-900">Who gets it in their From Splitpost space</legend>
+        <div className="flex flex-wrap gap-x-4 text-body">
           <label className="inline-flex min-h-11 items-center gap-2">
             <input type="radio" name={`${groupId}-mode`} checked={mode === 'all' && !welcome} disabled={welcome} onChange={() => setMode('all')} />
             Everyone who follows Splitpost
@@ -873,10 +873,10 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
         {mode === 'selected' && !welcome && (
           <div className="grid gap-3 rounded-xl bg-paper p-3 sm:grid-cols-2" data-testid="official-audience">
             <fieldset className="sm:col-span-2">
-              <legend className="text-[13px] font-semibold text-ink-800">Cohort (none chosen: every cohort)</legend>
+              <legend className="text-meta font-semibold text-ink-800">Cohort (none chosen: every cohort)</legend>
               <div className="mt-1 flex flex-wrap gap-x-4">
                 {COHORTS.map((c) => (
-                  <label key={c.value} className="inline-flex min-h-11 items-center gap-2 text-[14px]">
+                  <label key={c.value} className="inline-flex min-h-11 items-center gap-2 text-body">
                     <input
                       type="checkbox"
                       checked={cohorts.includes(c.value)}
@@ -887,15 +887,15 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
                 ))}
               </div>
             </fieldset>
-            <label className="text-[13px] font-semibold text-ink-800">
+            <label className="text-meta font-semibold text-ink-800">
               Member for at least (days)
               <input className={input} inputMode="numeric" value={minDays} onChange={(e) => setMinDays(e.target.value.replace(/\D/g, '').slice(0, 4))} />
             </label>
-            <label className="text-[13px] font-semibold text-ink-800">
+            <label className="text-meta font-semibold text-ink-800">
               Member for at most (days)
               <input className={input} inputMode="numeric" value={maxDays} onChange={(e) => setMaxDays(e.target.value.replace(/\D/g, '').slice(0, 4))} />
             </label>
-            <label className="text-[13px] font-semibold text-ink-800 sm:col-span-2">
+            <label className="text-meta font-semibold text-ink-800 sm:col-span-2">
               First-time setup
               <select className={input} value={onboarding} onChange={(e) => setOnboarding(e.target.value as '' | 'complete' | 'incomplete')}>
                 <option value="">Either</option>
@@ -903,18 +903,18 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
                 <option value="incomplete">Not complete</option>
               </select>
             </label>
-            <p className="text-[12px] text-ink-600 sm:col-span-2">
+            <p className="text-caption text-ink-600 sm:col-span-2">
               Only these approved criteria can be used. Interests, beliefs, activity and other personal attributes are never available.
             </p>
           </div>
         )}
         {!hasWelcome && (
-          <label className="inline-flex min-h-11 items-center gap-2 text-[14px]">
+          <label className="inline-flex min-h-11 items-center gap-2 text-body">
             <input type="checkbox" checked={welcome} onChange={(e) => setWelcome(e.target.checked)} />
             Make this the welcome post (shown to each new member when they finish setup)
           </label>
         )}
-        <p className="text-[14px] font-semibold text-ink-900" aria-live="polite" data-testid="official-reach">
+        <p className="text-body font-semibold text-ink-900" aria-live="polite" data-testid="official-reach">
           {welcome
             ? 'Delivered to each new member when they finish setup.'
             : countError !== null
@@ -943,7 +943,7 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
         }}
       />
       {done && (
-        <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#1f7a4d]" role="status">
+        <p className="flex items-center gap-1.5 text-body font-semibold text-success" role="status">
           <Check className="h-4 w-4" aria-hidden="true" /> {done}
         </p>
       )}
@@ -973,28 +973,28 @@ function OfficialPostRow({ post, onChanged }: { post: FounderOfficialPost; onCha
   }
   const excerpt = post.body.length > 160 ? `${post.body.slice(0, 160)}…` : post.body
   return (
-    <li className="rounded-xl bg-paper px-3 py-2 text-[14px]" data-testid="official-post">
-      <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-ink-600">
+    <li className="rounded-xl bg-paper px-3 py-2 text-body" data-testid="official-post">
+      <p className="flex flex-wrap items-center gap-1.5 text-caption font-semibold uppercase tracking-wide text-ink-600">
         {post.kind === 'welcome' ? 'Welcome post' : 'Announcement'}
         {post.mediaKind && <span>· {post.mediaKind}</span>}
-        {post.withdrawnAt && <span className="text-[#b4233a]">· Withdrawn</span>}
-        {post.hidden && <span className="text-[#b4233a]">· Hidden by moderation</span>}
+        {post.withdrawnAt && <span className="text-danger">· Withdrawn</span>}
+        {post.hidden && <span className="text-danger">· Hidden by moderation</span>}
       </p>
       {mode === 'edit' ? (
-        <label className="mt-1 block text-[13px] font-semibold text-ink-800">
+        <label className="mt-1 block text-meta font-semibold text-ink-800">
           Text
           <textarea className={`${input} min-h-28 py-2`} value={body} maxLength={2000} onChange={(e) => setBody(e.target.value)} />
         </label>
       ) : (
         <p className="mt-1 whitespace-pre-wrap break-words text-ink-900">{excerpt || '(photo or video only)'}</p>
       )}
-      <p className="mt-1 text-[13px] text-ink-600">
+      <p className="mt-1 text-meta text-ink-600">
         {post.kind === 'welcome' ? `Delivered to ${post.recipients} new members` : `${audienceSummary(post.audience)} · sent to ${post.recipients}`} · dismissed by{' '}
         {post.dismissed} · {new Date(post.publishedAt).toLocaleDateString()}
         {post.editedAt ? ' · edited' : ''}
       </p>
       {mode === 'withdraw' && (
-        <label className="mt-2 block text-[13px] font-semibold text-ink-800">
+        <label className="mt-2 block text-meta font-semibold text-ink-800">
           Why it's being withdrawn (recorded)
           <input className={input} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
         </label>

@@ -110,7 +110,7 @@ function ProgressBar({ pct, label, tone = 'brand', size = 'normal' }: { pct: num
       className={clsx(size === 'thin' ? 'h-1' : 'h-2', 'overflow-hidden rounded-full', tone === 'light' ? 'bg-white/25' : 'bg-ink-100')}
       data-testid="connection-bar"
     >
-      <div className={clsx('h-full rounded-full', tone === 'light' ? 'bg-[#a8d9cf]' : size === 'thin' ? 'bg-[#0f7a64]' : 'bg-brand-600')} style={{ width: `${v}%` }} />
+      <div className={clsx('h-full rounded-full', tone === 'light' ? 'bg-sp-secondary' : size === 'thin' ? 'bg-success' : 'bg-brand-600')} style={{ width: `${v}%` }} />
     </div>
   )
 }
@@ -139,7 +139,7 @@ export function toQualification(p: ConnectionProgress): number | null {
 export function OnHoldNote({ p, className }: { p: ConnectionProgress; className?: string }) {
   if (!p.unifiedEconomy || p.qualified || p.onHold <= 0) return null
   return (
-    <p className={clsx('text-[13px] text-ink-700', className)} data-testid="connection-on-hold">
+    <p className={clsx('text-meta text-ink-700', className)} data-testid="connection-on-hold">
       {fmt(p.onHold)} {p.onHold === 1 ? 'point is' : 'points are'} on hold for review. They don't count toward the {fmt(p.qualificationTarget)} until the review clears
       them.
     </p>
@@ -199,10 +199,10 @@ export function ConnectionCard() {
               <Sparkles className="h-4 w-4" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-semibold text-ink-600">Connection Score</span>
-              <span className="block truncate font-display text-[16px] font-extrabold text-ink-900">
+              <span className="block text-caption font-semibold text-ink-600">Connection Score</span>
+              <span className="block truncate font-display text-subhead font-extrabold text-ink-900">
                 <span className="tabular-nums" data-testid="connection-score">{fmt(p.score)}</span>
-                <span className="font-sans text-[13px] font-semibold text-ink-600"> · Level {p.level}, {p.levelName}</span>
+                <span className="font-sans text-meta font-semibold text-ink-600"> · Level {p.level}, {p.levelName}</span>
               </span>
             </span>
             <ChevronDown className={clsx('h-4 w-4 shrink-0 text-ink-500 transition motion-reduce:transition-none', !collapsed && 'rotate-180')} aria-hidden="true" />
@@ -229,7 +229,7 @@ export function ConnectionCard() {
               </p>
             )}
             {limitReached && (
-              <p className="rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="connection-limit">
+              <p className="rounded-xl bg-paper px-3 py-2 text-meta text-ink-800" data-testid="connection-limit">
                 You've reached today's points limit. You can keep engaging; points start again tomorrow.
               </p>
             )}
@@ -237,7 +237,7 @@ export function ConnectionCard() {
               <>
                 <BarLabel label="Progress to qualification" value={`${fmt(qualifyingScore(p))} of ${fmt(p.qualificationTarget)}`} />
                 <ProgressBar pct={(qualifyingScore(p) / p.qualificationTarget) * 100} label="Progress to qualification" />
-                <p className="text-[13px] text-ink-700" data-testid="connection-next">
+                <p className="text-meta text-ink-700" data-testid="connection-next">
                   {fmt(toQualify)} points to {fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards
                 </p>
                 <OnHoldNote p={p} />
@@ -246,17 +246,17 @@ export function ConnectionCard() {
               <>
                 <BarLabel label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
                 <ProgressBar pct={top ? 100 : p.progressPct} label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
-                <p className="text-[13px] text-ink-700" data-testid="connection-next">
+                <p className="text-meta text-ink-700" data-testid="connection-next">
                   {nextLine(p)}
                 </p>
               </>
             )}
             {p.cliqueMultiplier > 1 && (
-              <p className="text-[13px] font-semibold text-brand-800" data-testid="connection-clique-tip">
+              <p className="text-meta font-semibold text-brand-800" data-testid="connection-clique-tip">
                 Earn {p.cliqueMultiplier}× Connection Points when you engage with your Clique.
               </p>
             )}
-            <Link to="/app/split#connection" className="inline-flex min-h-6 items-center gap-1 text-[13px] font-semibold text-brand-700 underline underline-offset-2">
+            <Link to="/app/split#connection" className="inline-flex min-h-6 items-center gap-1 text-meta font-semibold text-brand-700 underline underline-offset-2">
               See it in My Split <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -298,7 +298,7 @@ export function PotentialPoints({ post }: { post: Post }) {
     })
   if (items.length === 0) return null
   return (
-    <p className="mt-1 text-[12px] leading-snug text-ink-600" data-testid="potential-points">
+    <p className="mt-1 text-caption leading-snug text-ink-600" data-testid="potential-points">
       <span className="sr-only">Connection Points you can earn on this post: </span>
       {/* Each figure stays on one line; the line wraps between them. */}
       {items.map((i, n) => (
@@ -323,19 +323,19 @@ export function ConnectionScoreSection() {
       </h2>
       <Card className="space-y-3 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="font-display text-[34px] font-extrabold leading-none tabular-nums text-ink-900" data-testid="split-connection-total">
+          <p className="font-display text-display font-extrabold leading-none tabular-nums text-ink-900" data-testid="split-connection-total">
             {fmt(p.score)}
           </p>
-          <p className="text-[14px] font-semibold text-ink-800" data-testid="split-connection-level">
+          <p className="text-body font-semibold text-ink-800" data-testid="split-connection-level">
             Level {p.level}, {p.levelName}
           </p>
         </div>
-        <p className="text-[13px] text-ink-700">+{fmt(p.today)} earned today</p>
+        <p className="text-meta text-ink-700">+{fmt(p.today)} earned today</p>
         <ProgressBar pct={p.nextLevel === null ? 100 : p.progressPct} label={p.nextLevel === null ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
-        <p className="text-[13.5px] text-ink-700" data-testid="split-connection-next">
+        <p className="text-meta text-ink-700" data-testid="split-connection-next">
           {p.nextLevel === null ? nextLine(p) : `Next milestone: ${nextLine(p)}.`}
         </p>
-        <p className="text-[12.5px] text-ink-600">Connection Points recognize how you help creators grow. They are not money and have no cash value.</p>
+        <p className="text-meta text-ink-600">Connection Points recognize how you help creators grow. They are not money and have no cash value.</p>
       </Card>
     </section>
   )
@@ -358,15 +358,15 @@ export function ConnectionJourneySection() {
             return (
               <li
                 key={l.level}
-                className={clsx('flex items-center gap-3 px-5 py-3 text-[14px]', current && 'bg-brand-50')}
+                className={clsx('flex items-center gap-3 px-5 py-3 text-body', current && 'bg-brand-50')}
                 data-testid="journey-level"
                 data-state={current ? 'current' : reached ? 'reached' : 'ahead'}
                 aria-current={current ? 'step' : undefined}
               >
                 <span
                   className={clsx(
-                    'grid h-7 w-7 shrink-0 place-items-center rounded-full text-[12px] font-bold',
-                    reached ? 'bg-[#0f7a64] text-white' : 'bg-ink-100 text-ink-700',
+                    'grid h-7 w-7 shrink-0 place-items-center rounded-full text-caption font-bold',
+                    reached ? 'bg-success text-white' : 'bg-ink-100 text-ink-700',
                   )}
                   aria-hidden="true"
                 >
@@ -375,9 +375,9 @@ export function ConnectionJourneySection() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink-900">
                     Level {l.level}, {l.name}
-                    {current && <span className="ml-1.5 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">You are here</span>}
+                    {current && <span className="ml-1.5 rounded-full bg-brand-600 px-2 py-0.5 text-caption font-bold text-white">You are here</span>}
                   </span>
-                  <span className="block text-[12.5px] text-ink-600">{l.threshold === 0 ? 'Where everyone starts' : `From ${fmt(l.threshold)} points`}</span>
+                  <span className="block text-meta text-ink-600">{l.threshold === 0 ? 'Where everyone starts' : `From ${fmt(l.threshold)} points`}</span>
                 </span>
               </li>
             )
@@ -408,15 +408,15 @@ export function WaysToEarnSection() {
       </h2>
       <Card className="p-0">
         {m > 1 && (
-          <p className="border-b border-ink-100 px-5 py-3 text-[13px] font-semibold text-brand-800">
+          <p className="border-b border-ink-100 px-5 py-3 text-meta font-semibold text-brand-800">
             Earn {m}× Connection Points when you engage with your Clique.
           </p>
         )}
         <ul className="divide-y divide-ink-100">
           {earning(schedule).map((s) => (
-            <li key={s.action} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-5 py-3 text-[14px]" data-testid="earn-row">
+            <li key={s.action} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-5 py-3 text-body" data-testid="earn-row">
               <span className="min-w-0 font-semibold text-ink-900">{s.label}</span>
-              <span className="text-right text-[13px] text-ink-700">
+              <span className="text-right text-meta text-ink-700">
                 <strong className="tabular-nums text-ink-900">+{fmt(s.general)}</strong>
                 {s.clique !== null && (
                   <>
@@ -424,17 +424,17 @@ export function WaysToEarnSection() {
                     <strong className="tabular-nums text-ink-900">+{fmt(s.clique)}</strong> in your Clique
                   </>
                 )}
-                {s.dailyLimit !== null && <span className="block text-[12px] text-ink-600">Rewarded up to {fmt(s.dailyLimit)} {s.dailyLimit === 1 ? 'time' : 'times'} a day</span>}
+                {s.dailyLimit !== null && <span className="block text-caption text-ink-600">Rewarded up to {fmt(s.dailyLimit)} {s.dailyLimit === 1 ? 'time' : 'times'} a day</span>}
               </span>
               {EARN_NOTE[s.action] && (
-                <span className="basis-full text-[12.5px] text-ink-600" data-testid="earn-note">
+                <span className="basis-full text-meta text-ink-600" data-testid="earn-note">
                   {EARN_NOTE[s.action]}
                 </span>
               )}
             </li>
           ))}
         </ul>
-        <p className="border-t border-ink-100 px-5 py-3 text-[12.5px] text-ink-600">
+        <p className="border-t border-ink-100 px-5 py-3 text-meta text-ink-600">
           {(ctx?.progress?.dailyLimit ?? 0) > 0 && `At most ${fmt(ctx!.progress!.dailyLimit)} Connection Points a day in all. `}
           Only what Splitpost's servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.
         </p>
@@ -460,17 +460,17 @@ export function ReferralStages() {
   return (
     <div data-testid="referral-journey">
       <Card className="p-5">
-        <h3 className="font-display text-[16px] font-extrabold text-ink-900">Your referrals</h3>
+        <h3 className="font-display text-subhead font-extrabold text-ink-900">Your referrals</h3>
         <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {stages.map((s) => (
             <li key={s.key} className="rounded-2xl bg-paper px-3 py-2.5" data-testid="referral-stage" data-stage={s.key}>
-              <span className="block text-[12.5px] text-ink-600">{s.label}</span>
-              <span className="block font-display text-[20px] font-extrabold tabular-nums text-ink-900">{fmt(s.count)}</span>
-              {s.note && <span className="block text-[11.5px] text-ink-600">{s.note}</span>}
+              <span className="block text-meta text-ink-600">{s.label}</span>
+              <span className="block font-display text-title font-extrabold tabular-nums text-ink-900">{fmt(s.count)}</span>
+              {s.note && <span className="block text-caption text-ink-600">{s.note}</span>}
             </li>
           ))}
         </ol>
-        <p className="mt-3 text-[13px] leading-relaxed text-ink-700" data-testid="referral-rule">
+        <p className="mt-3 text-meta leading-relaxed text-ink-700" data-testid="referral-rule">
           Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps, and every
           qualified referral is reviewed by Splitpost before its points are awarded{referral !== null ? ` (+${fmt(referral)} Connection Points)` : ''}.
         </p>
@@ -499,7 +499,7 @@ export function useMemberConnection(memberId: string | undefined): MemberConnect
 export function LevelBadge({ c }: { c: MemberConnection | null }) {
   if (!c) return null
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full bg-brand-50 px-2 py-0.5 text-[12px] font-bold text-brand-800" data-testid="profile-level-badge">
+    <span className="inline-flex shrink-0 items-center rounded-full bg-brand-50 px-2 py-0.5 text-caption font-bold text-brand-800" data-testid="profile-level-badge">
       Level {c.level}, {c.levelName}
     </span>
   )
@@ -509,7 +509,7 @@ export function MemberConnectionPanel({ c, name }: { c: MemberConnection | null;
   if (!c) return null
   return (
     <div className="mt-3 max-w-md rounded-2xl bg-paper px-3 py-2.5" data-testid="profile-connection">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-ink-700">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-meta text-ink-700">
         <span>
           Connection Score <strong className="tabular-nums text-ink-900">{fmt(c.score)}</strong>
         </span>

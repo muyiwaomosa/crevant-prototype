@@ -51,12 +51,12 @@ export function Steps({ story }: { story: Story }) {
       </li>
       <li>
         <StepLabel n={2} text="What it means" />
-        <Card className="mt-1 p-4 text-[15px] text-ink-800">{story.means}</Card>
+        <Card className="mt-1 p-4 text-body text-ink-800">{story.means}</Card>
       </li>
       <li>
         <StepLabel n={3} text="What to do next" />
-        <div className="mt-1 flex gap-3 rounded-3xl border border-[#f3c9a6] bg-spark-50 p-4 text-[15px] text-ink-900">
-          <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#7a3d12]" aria-hidden="true" />
+        <div className="mt-1 flex gap-3 rounded-3xl border border-spark-200 bg-spark-50 p-4 text-body text-ink-900">
+          <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-spark-700" aria-hidden="true" />
           <p>{story.next}</p>
         </div>
       </li>
@@ -66,8 +66,8 @@ export function Steps({ story }: { story: Story }) {
 
 function StepLabel({ n, text }: { n: number; text: string }) {
   return (
-    <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wide text-[#8a4a14]">
-      <span className="grid h-6 w-6 place-items-center rounded-full border border-[#f3c9a6] bg-spark-50 text-[12px]" aria-hidden="true">
+    <p className="flex items-center gap-2 text-caption font-bold uppercase tracking-wide text-spark-700">
+      <span className="grid h-6 w-6 place-items-center rounded-full border border-spark-200 bg-spark-50 text-caption" aria-hidden="true">
         {n}
       </span>
       {text}
@@ -80,11 +80,11 @@ export function Tag({ kind }: { kind: 'Actual' | 'Simulated' | 'Non-binding' | '
     kind === 'Actual'
       ? 'bg-brand-50 text-brand-800'
       : kind === 'Simulated'
-        ? 'bg-[#e7f4f1] text-[#1f5e52]'
+        ? 'bg-sp-secondary-tint text-sp-secondary-text'
         : kind === 'Hypothesis'
-          ? 'bg-[#fff6e6] text-[#6b4300]'
+          ? 'bg-warning-tint text-warning'
           : 'bg-ink-100 text-ink-700'
-  return <span className={`ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${tone}`}>{kind}</span>
+  return <span className={`ml-1.5 rounded-full px-2 py-0.5 text-caption font-bold ${tone}`}>{kind}</span>
 }
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((100 * n) / d) : 0)
@@ -251,7 +251,7 @@ function Period({ days, setDays }: { days: number; setDays: (d: number) => void 
           type="button"
           aria-pressed={days === d}
           onClick={() => setDays(d)}
-          className={`min-h-9 rounded-full px-3 text-[13px] font-semibold ${days === d ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'bg-white text-ink-700 ring-1 ring-ink-200'}`}
+          className={`min-h-9 rounded-full px-3 text-meta font-semibold ${days === d ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'bg-white text-ink-700 ring-1 ring-ink-200'}`}
         >
           Last {d} days
         </button>
@@ -281,7 +281,7 @@ function Stats({ rows }: { rows: Array<[string, ReactNode]> }) {
       {rows.map(([label, value]) => (
         <div key={label}>
           <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{value}</dd>
-          <dt className="text-[13px] leading-snug text-ink-600">{label}</dt>
+          <dt className="text-meta leading-snug text-ink-600">{label}</dt>
         </div>
       ))}
     </dl>
@@ -291,10 +291,10 @@ function Stats({ rows }: { rows: Array<[string, ReactNode]> }) {
 /** What to do next: the insight's third step, or how to start where nothing is measured yet. */
 function Next({ children }: { children: ReactNode }) {
   return (
-    <div className="flex gap-3 rounded-2xl border border-[#f3c9a6] bg-spark-50 px-3 py-2.5 text-[14px] text-ink-900" data-testid="insight-next">
-      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#7a3d12]" aria-hidden="true" />
+    <div className="flex gap-3 rounded-2xl border border-spark-200 bg-spark-50 px-3 py-2.5 text-body text-ink-900" data-testid="insight-next">
+      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-spark-700" aria-hidden="true" />
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-[#8a4a14]">What to do next</p>
+        <p className="text-caption font-bold uppercase tracking-wide text-spark-700">What to do next</p>
         <div>{children}</div>
       </div>
     </div>
@@ -306,12 +306,12 @@ function MiniSteps({ story }: { story: Story }) {
   return (
     <div className="space-y-2.5" data-testid="insight-steps">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-ink-600">What happened</p>
-        <div className="text-[14px] text-ink-900">{story.happened}</div>
+        <p className="text-caption font-bold uppercase tracking-wide text-ink-600">What happened</p>
+        <div className="text-body text-ink-900">{story.happened}</div>
       </div>
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-ink-600">What it means</p>
-        <p className="text-[14px] text-ink-800">{story.means}</p>
+        <p className="text-caption font-bold uppercase tracking-wide text-ink-600">What it means</p>
+        <p className="text-body text-ink-800">{story.means}</p>
       </div>
       <Next>{story.next}</Next>
     </div>
@@ -322,7 +322,7 @@ const UNAVAILABLE = 'This isn’t available yet in the pilot.'
 
 function NotYet({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-2xl bg-paper px-3 py-2 text-[13.5px] text-ink-700" data-testid="not-yet-measured">
+    <p className="rounded-2xl bg-paper px-3 py-2 text-meta text-ink-700" data-testid="not-yet-measured">
       <span className="font-semibold text-ink-900">Not yet measured. </span>
       {children}
     </p>
@@ -337,7 +337,7 @@ export function InsightsPage() {
   const contribution = useValue(() => api.myContributionInsights(), [api])
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-brand-700" data-testid="insights-back">
+      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700" data-testid="insights-back">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
       </Link>
       <PageHeader title="Your Insights" subtitle="How your posts and your support are doing, and what to try next. Only you see this." />
@@ -355,7 +355,7 @@ export function InsightsPage() {
           <MonetizationSection i={data} />
         </>
       )}
-      <p className="mt-5 text-[13px] text-ink-600">
+      <p className="mt-5 text-meta text-ink-600">
         Your simulated rewards, Connection Points and goals are in{' '}
         <Link to="/app/split" className="font-semibold text-brand-700 underline">
           My Split
@@ -385,7 +385,7 @@ function ReachSection({ i }: { i: CreatorInsights | null }) {
         ]}
       />
       {/* Distribution coverage and actual reach are different things, and are shown apart. */}
-      <dl className="space-y-2 rounded-2xl bg-paper px-3 py-2.5 text-[13.5px]" data-testid="coverage-vs-reach">
+      <dl className="space-y-2 rounded-2xl bg-paper px-3 py-2.5 text-meta" data-testid="coverage-vs-reach">
         <div>
           <dt className="inline font-semibold text-ink-900">Available: </dt>
           <dd className="inline text-ink-700">
@@ -437,13 +437,13 @@ function ContentSection({ i }: { i: CreatorInsights | null }) {
       ) : (
         <>
           <h3 className="font-semibold text-ink-900">Your posts that travelled furthest</h3>
-          <ul className="space-y-2 text-[14px]">
+          <ul className="space-y-2 text-body">
             {top.map((p) => (
               <li key={p.id}>
                 <Link to={`/app/post/${p.id}`} className="font-semibold text-ink-900 underline-offset-2 hover:underline">
                   {p.excerpt}
                 </Link>
-                <p className="text-[13px] text-ink-600">
+                <p className="text-meta text-ink-600">
                   {(
                     [
                       [p.views, 'view'],
@@ -459,7 +459,7 @@ function ContentSection({ i }: { i: CreatorInsights | null }) {
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-ink-600">Views count opened posts. Reading time in the feed isn’t measured yet.</p>
+          <p className="text-meta text-ink-600">Views count opened posts. Reading time in the feed isn’t measured yet.</p>
         </>
       )}
     </Section>
@@ -471,7 +471,7 @@ function Bars({ rows }: { rows: Array<[string, number]> }) {
   return (
     <ul className="space-y-2">
       {rows.map(([label, n]) => (
-        <li key={label} className="grid grid-cols-[7rem_1fr_2rem] items-center gap-2 text-[14px]">
+        <li key={label} className="grid grid-cols-[7rem_1fr_2rem] items-center gap-2 text-body">
           <span className="text-ink-800">{label}</span>
           <span className="h-2.5 rounded-full bg-ink-100" aria-hidden="true">
             <span className="block h-2.5 rounded-full bg-brand-600" style={{ width: `${(100 * n) / max}%` }} />
@@ -519,8 +519,8 @@ function AudienceSection({ i, a }: { i: CreatorInsights | null; a: Audience | nu
         <NotYet>Where new followers find you (Discover, search, a post, your profile) appears here once someone follows you.</NotYet>
       )}
       {a && a.supportIntentCount > 0 && (
-        <p className="rounded-2xl border border-dashed border-[#a8d9cf] px-3 py-2 text-[13px] text-ink-800">
-          <span className="mr-1.5 rounded-full bg-[#e7f4f1] px-2 py-0.5 text-[11px] font-bold text-[#1f5e52]">Non-binding</span>
+        <p className="rounded-2xl border border-dashed border-sp-secondary px-3 py-2 text-meta text-ink-800">
+          <span className="mr-1.5 rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Non-binding</span>
           {a.supportIntentCount} {a.supportIntentCount === 1 ? 'person says they' : 'people say they'} would support your work
           {support.length > 0 && `: ${support.map(([c, n]) => `${n} at ${SUPPORT_LABEL[c as SupportChoice] ?? c}`).join(', ')}`}. Nothing is charged.
         </p>
@@ -549,7 +549,7 @@ function ConnectionSection({ i }: { i: CreatorInsights | null }) {
           ['Came back on 2+ days', r.returning],
         ]}
       />
-      <p className="text-[12.5px] text-ink-600">
+      <p className="text-meta text-ink-600">
         A connection is a follower who commented, saved, reposted, shared or opened one of your posts. Reading time in the feed isn’t measured yet, so this can
         only be an undercount.
       </p>
@@ -577,7 +577,7 @@ function SupportSection({ c }: { c: ContributionInsights | null | undefined }) {
             ]}
           />
           {c.referrals.joined > 0 && (
-            <p className="text-[13px] text-ink-700">
+            <p className="text-meta text-ink-700">
               Referrals: {c.referrals.joined} joined · {c.referrals.waiting_review} waiting for review · {c.referrals.approved} qualified
               {c.referrals.not_approved > 0 ? ` · ${c.referrals.not_approved} not approved` : ''}
             </p>
@@ -587,7 +587,7 @@ function SupportSection({ c }: { c: ContributionInsights | null | undefined }) {
           )}
           <MiniSteps story={contributionStory(c)} />
           {c.opportunities.length > 0 && (
-            <ul className="space-y-1 text-[14px]">
+            <ul className="space-y-1 text-body">
               {c.opportunities.map((o) => (
                 <li key={o.post_id}>
                   <Link to={`/app/post/${o.post_id}`} className="font-semibold text-brand-700 underline underline-offset-2">
@@ -618,13 +618,13 @@ function MonetizationSection({ i }: { i: CreatorInsights | null }) {
       ) : (
         <div>
           <h3 className="mb-2 font-semibold text-ink-900">Ads shown with your posts</h3>
-          <ul className="space-y-2 text-[14px]">
+          <ul className="space-y-2 text-body">
             {m.ads_with_your_posts.map((x) => (
               <li key={x.campaign + x.advertiser}>
                 <p className="font-semibold">
                   {x.campaign} · {x.advertiser}
                 </p>
-                <p className="text-[13px] text-ink-600">
+                <p className="text-meta text-ink-600">
                   {x.posts} {x.posts === 1 ? 'post' : 'posts'} · {x.impressions} impressions · {x.clicks} clicks
                 </p>
               </li>
@@ -632,11 +632,11 @@ function MonetizationSection({ i }: { i: CreatorInsights | null }) {
           </ul>
         </div>
       )}
-      <p className="text-[14px]">
+      <p className="text-body">
         Actual income <span className="font-semibold">{simulatedDollars(m.actual_income_cents)}</span>{' '}
-        <span className="text-[13px] text-ink-600">Nothing is paid during the pilot.</span>
+        <span className="text-meta text-ink-600">Nothing is paid during the pilot.</span>
       </p>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         Ads placed with your posts are shared between you, the fan rewards pool and Splitpost. Your simulated share is in{' '}
         <Link to="/app/split" className="font-semibold text-brand-700 underline">
           My Split
@@ -703,11 +703,11 @@ function Spark({ values }: { values: number[] }) {
 function Stat({ label, value, kind, detail }: { label: string; value: ReactNode; kind: 'Actual' | 'Simulated' | 'Test data'; detail?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-[13px] font-semibold text-ink-700">
+      <p className="text-meta font-semibold text-ink-700">
         {label} <Tag kind={kind} />
       </p>
       <p className="mt-1 font-display text-2xl font-extrabold tabular-nums text-ink-900">{value}</p>
-      {detail && <p className="text-[13px] text-ink-600">{detail}</p>}
+      {detail && <p className="text-meta text-ink-600">{detail}</p>}
     </Card>
   )
 }
@@ -755,14 +755,14 @@ function EcosystemHealth() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2" data-testid="control-center">
         <div className="rounded-3xl bg-brand-700 p-5 text-white sm:col-span-2">
-          <p className="text-[13px] font-semibold">
+          <p className="text-meta font-semibold">
             Weekly Active Creator-Consumer Connections{' '}
-            <span className="ml-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold">North Star · Actual</span>
+            <span className="ml-1 rounded-full bg-white/15 px-2 py-0.5 text-caption font-bold">North Star · Actual</span>
           </p>
           <p className="mt-1 font-display text-4xl font-extrabold tabular-nums" data-testid="north-star">
             {now.connections}
           </p>
-          <p className="text-[13px] text-[#d3def3]">
+          <p className="text-meta text-sp-muted-on-dark">
             {now.founder_dependent} from founder-dependent activity · {now.test} test-data connections excluded
           </p>
           <Spark values={weeks.map((w) => w.connections)} />
@@ -819,8 +819,8 @@ function EcosystemHealth() {
         <h2 className="font-display text-lg font-bold text-ink-900">
           Business hypotheses <Tag kind="Hypothesis" />
         </h2>
-        <p className="text-[13px] text-ink-600">Not validated. Simulated money is never evidence of commercial success.</p>
-        <ul className="mt-3 space-y-3 text-[14px]">
+        <p className="text-meta text-ink-600">Not validated. Simulated money is never evidence of commercial success.</p>
+        <ul className="mt-3 space-y-3 text-body">
           {HYPOTHESES.map((h) => (
             <li key={h.text}>
               <p className="font-semibold text-ink-900">{h.text}</p>
@@ -829,7 +829,7 @@ function EcosystemHealth() {
           ))}
         </ul>
       </Card>
-      <p className="mt-4 text-[12px] text-ink-600">{o.north_star.definition}</p>
+      <p className="mt-4 text-caption text-ink-600">{o.north_star.definition}</p>
     </>
   )
 }
@@ -887,7 +887,7 @@ function EarlyAccessAndPilot() {
       <h2 className="font-display text-lg font-bold text-ink-900">
         Early access and the pilot <Tag kind="Actual" />
       </h2>
-      <p className="text-[13px] text-ink-600" data-testid="pilot-baseline">
+      <p className="text-meta text-ink-600" data-testid="pilot-baseline">
         {start
           ? p.pilot_started
             ? `Pilot started ${start}. Pilot figures count only activity from then; early access activity stays below.`
@@ -896,7 +896,7 @@ function EarlyAccessAndPilot() {
         Early-access members carry into the pilot unchanged. Test accounts excluded.
       </p>
       <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Members by how they joined">
-        <table className="w-full text-[13px] text-ink-800">
+        <table className="w-full text-meta text-ink-800">
           <caption className="sr-only">Members by how they joined</caption>
           <thead>
             <tr className="text-left text-ink-600">
@@ -928,7 +928,7 @@ function EarlyAccessAndPilot() {
         </table>
       </div>
       <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Activity by period">
-        <table className="w-full text-[13px] text-ink-800">
+        <table className="w-full text-meta text-ink-800">
           <caption className="sr-only">Activity by period</caption>
           <thead>
             <tr className="text-left text-ink-600">
@@ -947,7 +947,7 @@ function EarlyAccessAndPilot() {
         </table>
       </div>
       {p.pilot_weeks.length > 0 && (
-        <p className="mt-3 text-[13px] text-ink-700" data-testid="pilot-weeks">
+        <p className="mt-3 text-meta text-ink-700" data-testid="pilot-weeks">
           North Star, pilot weeks: {p.pilot_weeks.map((w) => w.connections).join(' · ')} (this week:{' '}
           {p.pilot_weeks[p.pilot_weeks.length - 1].early_access_consumers} from early-access members,{' '}
           {p.pilot_weeks[p.pilot_weeks.length - 1].pilot_consumers} from pilot members)
