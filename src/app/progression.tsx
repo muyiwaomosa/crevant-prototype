@@ -96,7 +96,7 @@ export function GoalRing({ done, total, tone = 'brand', size = 48 }: { done: num
           transform="rotate(-90 24 24)"
         />
       </svg>
-      <span className="absolute font-display text-[12px] font-extrabold tabular-nums text-ink-900">
+      <span className="absolute font-display text-caption font-extrabold tabular-nums text-ink-900">
         {done}/{total}
       </span>
     </span>
@@ -149,13 +149,13 @@ export function PointsBar({ recognized, redeemable }: { recognized: number; rede
       <Card className="p-5">
         <div className="flex items-baseline justify-between">
           <h2 className="font-bold text-ink-900">Connection Points</h2>
-          <span className="font-display text-[22px] font-extrabold tabular-nums text-ink-900">{total.toLocaleString('en-US')}</span>
+          <span className="font-display text-title font-extrabold tabular-nums text-ink-900">{total.toLocaleString('en-US')}</span>
         </div>
         <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
           <div className="bg-sp-secondary" style={{ width: `${share}%` }} />
           <div className="bg-sp-accent" style={{ width: `${total > 0 ? 100 - share : 0}%` }} />
         </div>
-        <div className="mt-1.5 flex justify-between text-[12px] text-ink-600">
+        <div className="mt-1.5 flex justify-between text-caption text-ink-600">
           <span>Recognition {recognized.toLocaleString('en-US')}</span>
           <span>Reward-eligible {redeemable.toLocaleString('en-US')}</span>
         </div>
@@ -172,22 +172,22 @@ export function EarningsRow({ e, testId, estimatedCents }: { e: EarningsByState;
     ['Settled', e.settledCents],
   ]
   return (
-    <div className="mt-4 rounded-2xl border-2 border-dashed border-[#a8d9cf] p-3" data-testid={testId}>
+    <div className="mt-4 rounded-2xl border-2 border-dashed border-sp-secondary p-3" data-testid={testId}>
       <div className="flex items-center justify-between">
-        <span className="text-[14px] font-bold text-ink-900">Earnings</span>
-        <span className="rounded-full bg-[#e7f4f1] px-2 py-0.5 text-[11px] font-bold text-[#1f5e52]">Simulated</span>
+        <span className="text-body font-bold text-ink-900">Earnings</span>
+        <span className="rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Simulated</span>
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cells.map(([label, cents]) => (
           <div key={label}>
-            <dt className="text-[12px] text-ink-600">{label}</dt>
-            <dd className="font-display text-[17px] font-extrabold tabular-nums text-ink-900">{dollars(cents)}</dd>
+            <dt className="text-caption text-ink-600">{label}</dt>
+            <dd className="font-display text-subhead font-extrabold tabular-nums text-ink-900">{dollars(cents)}</dd>
           </div>
         ))}
       </dl>
-      {e.pausedCents !== 0 && <p className="mt-2 text-[12px] text-ink-700">Paused while under review: {dollars(e.pausedCents)} (part of Accumulated).</p>}
+      {e.pausedCents !== 0 && <p className="mt-2 text-caption text-ink-700">Paused while under review: {dollars(e.pausedCents)} (part of Accumulated).</p>}
       {estimatedCents !== undefined && estimatedCents > 0 && (
-        <p className="mt-2 text-[12px] text-ink-700">
+        <p className="mt-2 text-caption text-ink-700">
           Estimated for your reward-eligible points this month: {dollars(estimatedCents)}. It is fixed when the month closes.
         </p>
       )}
@@ -219,15 +219,15 @@ export function statusLine(j: ProgressJourney, goalsSet: boolean, next: GoalStep
 
 export const STATUS_TONE: Record<QualificationStatus, string> = {
   in_progress: 'bg-brand-50 text-brand-800',
-  under_review: 'bg-[#fde6d3] text-[#7a3d12]',
-  qualified: 'bg-[#e7f4f1] text-[#1f5e52]',
+  under_review: 'bg-spark-100 text-spark-700',
+  qualified: 'bg-sp-secondary-tint text-sp-secondary-text',
   eligibility_paused: 'bg-ink-100 text-ink-800',
-  revoked: 'bg-[#fbe3e6] text-[#8a1c2c]',
+  revoked: 'bg-danger-tint text-danger',
 }
 
 export function StatusPill({ status, testId }: { status: QualificationStatus; testId?: string }) {
   return (
-    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold ${STATUS_TONE[status]}`} data-testid={testId}>
+    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-caption font-bold ${STATUS_TONE[status]}`} data-testid={testId}>
       {STATUS_TEXT[status]}
     </span>
   )
@@ -325,7 +325,7 @@ const GOAL_STATE_TEXT = { achieved: 'Achieved', in_progress: 'In progress', not_
 export function EntitlementTag({ audience }: { audience: GoalAudience }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${audience === 'creator' ? 'bg-brand-50 text-brand-800' : 'bg-[#e7f4f1] text-[#1f5e52]'}`}
+      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-caption font-bold ${audience === 'creator' ? 'bg-brand-50 text-brand-800' : 'bg-sp-secondary-tint text-sp-secondary-text'}`}
       data-testid="goal-entitlement"
     >
       <span className="sr-only">Counts toward </span>
@@ -344,32 +344,32 @@ function JourneyGoalRow({ goal }: { goal: JourneyGoal }) {
     <li className="py-3" data-testid="journey-goal" data-metric={goal.metric} data-audience={goal.audience} data-state={state}>
       <div className="flex items-start gap-2.5">
         <span
-          className={`mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${state === 'achieved' ? 'bg-[#0f7a64] text-white' : 'bg-ink-200'}`}
+          className={`mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${state === 'achieved' ? 'bg-success text-white' : 'bg-ink-200'}`}
           aria-hidden="true"
         >
           {state === 'achieved' && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h4 className="text-[14.5px] font-semibold text-ink-900">{t.label}</h4>
+            <h4 className="text-body font-semibold text-ink-900">{t.label}</h4>
             <EntitlementTag audience={goal.audience} />
           </div>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-600">{goalDescription(goal.metric)}</p>
+          <p className="mt-0.5 text-meta leading-relaxed text-ink-600">{goalDescription(goal.metric)}</p>
           <div className="mt-2 flex items-center gap-3">
-            <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#efe9de]" aria-hidden="true">
+            <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
               {goal.target !== null && (
                 <span
-                  className={`block h-full rounded-full ${state === 'achieved' ? 'bg-[#0f7a64]' : 'bg-brand-600'}`}
+                  className={`block h-full rounded-full ${state === 'achieved' ? 'bg-success' : 'bg-brand-600'}`}
                   style={{ width: `${Math.round((shown / Math.max(1, goal.target)) * 100)}%` }}
                 />
               )}
             </span>
-            <span className="shrink-0 text-[12.5px] tabular-nums text-ink-700" data-testid="goal-progress">
+            <span className="shrink-0 text-meta tabular-nums text-ink-700" data-testid="goal-progress">
               {goal.target === null ? `${goal.value} ${t.unit}` : `${shown} of ${goal.target} ${t.unit}`}
             </span>
           </div>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-            <span className={`font-semibold ${state === 'achieved' ? 'text-[#0f5b4c]' : 'text-ink-700'}`} data-testid="goal-status">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+            <span className={`font-semibold ${state === 'achieved' ? 'text-sp-secondary-text' : 'text-ink-700'}`} data-testid="goal-status">
               {GOAL_STATE_TEXT[state]}
             </span>
             {state === 'in_progress' && goal.target !== null && <span className="text-ink-600">{Math.max(0, goal.target - goal.value)} more to go</span>}
@@ -390,9 +390,9 @@ function CategoryCard({ category, goals, children }: { category: JourneyCategory
   return (
     <section aria-labelledby={id} data-testid={`journey-${category.key}`}>
       <Card className="p-4 sm:p-5">
-        <h3 id={id} className="font-display text-[18px] font-extrabold text-ink-900">
+        <h3 id={id} className="font-display text-subhead font-extrabold text-ink-900">
           {category.title}
-          <span className="font-sans text-[14px] font-semibold text-ink-600">, {category.tagline}</span>
+          <span className="font-sans text-body font-semibold text-ink-600">, {category.tagline}</span>
         </h3>
         {goals && goals.length > 0 && (
           <ul className="mt-1 divide-y divide-ink-100">
@@ -401,7 +401,7 @@ function CategoryCard({ category, goals, children }: { category: JourneyCategory
             ))}
           </ul>
         )}
-        {goals && goals.length === 0 && <p className="mt-2 text-[13px] text-ink-600">No goals here are set yet.</p>}
+        {goals && goals.length === 0 && <p className="mt-2 text-meta text-ink-600">No goals here are set yet.</p>}
         {children}
       </Card>
     </section>
@@ -434,47 +434,47 @@ function EntitlementPanel({
   return (
     <div className="rounded-2xl border border-ink-100 p-4" data-testid={`entitlement-${audience}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h4 className="font-display text-[16px] font-extrabold text-ink-900">{ENTITLEMENT[audience]}</h4>
+        <h4 className="font-display text-subhead font-extrabold text-ink-900">{ENTITLEMENT[audience]}</h4>
         <StatusPill status={journey.status} testId={`entitlement-${audience}-status`} />
       </div>
-      <p className="mt-0.5 text-[13px] text-ink-600" data-testid={`entitlement-${audience}-count`}>
+      <p className="mt-0.5 text-meta text-ink-600" data-testid={`entitlement-${audience}-count`}>
         {set ? `${done} of ${total} of its goals met` : 'Its goals are not set yet'}
       </p>
-      <p className="mt-1 text-[13px] text-ink-700" data-testid={`entitlement-${audience}-needs`}>
+      <p className="mt-1 text-meta text-ink-700" data-testid={`entitlement-${audience}-needs`}>
         Needs only its own goals{categories.length > 0 ? `, in ${categories.join(' and ')}` : ''}:{' '}
         {journey.steps.map((s) => goalText(s.metric).label.replace(/ \(last 28 days\)/, '').toLowerCase()).join('; ') || 'none reported yet'}.
       </p>
       {journeyNotices(progress, audience).map((n) => (
-        <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="progress-notice">
+        <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-meta text-ink-800" data-testid="progress-notice">
           {n.message}{' '}
           <span className="text-ink-600">
             {n.kind === 'hold' ? 'Nothing is taken: it is paused while we review it.' : 'To appeal, send us a message through Feedback.'}
           </span>
         </p>
       ))}
-      <p className="mt-2 text-[13px] leading-relaxed text-ink-700" data-testid={`entitlement-${audience}-line`}>
+      <p className="mt-2 text-meta leading-relaxed text-ink-700" data-testid={`entitlement-${audience}-line`}>
         {statusLine(journey, set, next)}
       </p>
       <EarningsRow e={earnings} testId={`earnings-${audience}`} estimatedCents={estimatedCents} />
       {journey.status === 'in_progress' && journey.goalsSince && set && (
-        <p className="mt-2 text-[12px] text-ink-600">
+        <p className="mt-2 text-caption text-ink-600">
           Goals in force since {new Date(journey.goalsSince).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.
         </p>
       )}
       {(journey.status === 'qualified' || journey.status === 'eligibility_paused') && (
         <div className="mt-3" data-testid={`growth-${audience}`}>
           {journey.qualifiedAt && (
-            <p className="text-[13px] text-ink-700">
+            <p className="text-meta text-ink-700">
               Qualified on {new Date(journey.qualifiedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.
             </p>
           )}
-          <h5 className="mt-2 text-[13px] font-bold text-ink-900">Keep growing (optional)</h5>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px] text-ink-700">
+          <h5 className="mt-2 text-meta font-bold text-ink-900">Keep growing (optional)</h5>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-meta text-ink-700">
             {GROWTH[audience].map((g) => (
               <li key={g}>{g}</li>
             ))}
           </ul>
-          <p className="mt-1 text-[12px] text-ink-600">Optional. Your qualification never depends on them.</p>
+          <p className="mt-1 text-caption text-ink-600">Optional. Your qualification never depends on them.</p>
         </div>
       )}
     </div>
@@ -499,17 +499,17 @@ export function SplitpostJourney({ progress, estimatedCents }: { progress: Extra
       <CategoryCard category={create} goals={categoryGoals(progress, 'create')} />
       <CategoryCard category={contribute} goals={categoryGoals(progress, 'contribute')} />
       <CategoryCard category={earn}>
-        <p className="mt-2 text-[13.5px] leading-relaxed text-ink-800" data-testid="earn-independence">
+        <p className="mt-2 text-meta leading-relaxed text-ink-800" data-testid="earn-independence">
           {INDEPENDENCE}
         </p>
         <div className="mt-3 space-y-3">
           <EntitlementPanel audience="consumer" progress={progress} estimatedCents={estimatedCents} />
           <EntitlementPanel audience="creator" progress={progress} />
         </div>
-        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12.5px] leading-relaxed text-ink-700" data-testid="review-rule">
+        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-meta leading-relaxed text-ink-700" data-testid="review-rule">
           Goals can be met in any order. {REVIEW_RULE}
         </p>
-        <div className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-ink-700" data-testid="earn-allocation">
+        <div className="mt-3 space-y-1.5 text-meta leading-relaxed text-ink-700" data-testid="earn-allocation">
           <p>
             <strong className="text-ink-900">How contributions relate to rewards.</strong> Creator earnings are your simulated share of the advertising shown
             with your own posts. Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible
@@ -521,7 +521,7 @@ export function SplitpostJourney({ progress, estimatedCents }: { progress: Extra
           </p>
         </div>
         {locked && (
-          <p className="mt-2 text-[12px] text-ink-600">
+          <p className="mt-2 text-caption text-ink-600">
             Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules. All pilot
             amounts are simulated.
           </p>
@@ -601,12 +601,12 @@ function GoalsForm({ audience, goals, onSaved }: { audience: GoalAudience; goals
   return (
     <form onSubmit={save} className="space-y-3 rounded-2xl bg-paper p-4" data-testid={`goal-form-${audience}`}>
       <h3 className="font-bold text-ink-900">{audience === 'creator' ? 'Creator goals' : 'Supporter goals'}</h3>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         {current
           ? `In force since ${new Date(current.setAt).toLocaleDateString('en-US')}: ${current.reason}. ${goals.qualified[audience]} met.`
           : 'Not set. Until every value is set, nobody on this journey qualifies.'}
       </p>
-      <p className="text-[12px] text-ink-600">
+      <p className="text-caption text-ink-600">
         Changing approved benchmarks needs your separate authorization (SP-PRG-001). Members who already met the goals keep their place.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -656,7 +656,7 @@ function ReviewSection({ queue, onChanged }: { queue: ProgressionQueue; onChange
   return (
     <div className="space-y-3 rounded-2xl bg-paper p-4" data-testid="progression-review">
       <h3 className="font-bold text-ink-900">Qualification review</h3>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         Every decision needs a reason and is recorded. A revocation also needs an evidence reference and a message the member will see.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -672,7 +672,7 @@ function ReviewSection({ queue, onChanged }: { queue: ProgressionQueue; onChange
       </div>
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {open.length === 0 ? (
-        <p className="text-[13px] text-ink-600">Nobody has met their goals yet.</p>
+        <p className="text-meta text-ink-600">Nobody has met their goals yet.</p>
       ) : (
         <ul className="space-y-2">
           {open.map((m) => (
@@ -681,18 +681,18 @@ function ReviewSection({ queue, onChanged }: { queue: ProgressionQueue; onChange
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2"
               data-testid="review-row"
             >
-              <span className="text-[14px] text-ink-800">
+              <span className="text-body text-ink-800">
                 @{m.username ?? 'member'} · {m.audience === 'creator' ? 'creator' : 'supporter'} · {STATUS_TEXT[m.status]}
                 {m.status === 'under_review' && m.routine !== undefined && (
                   <span
-                    className={`ml-2 rounded-full px-2 py-0.5 text-[12px] font-semibold ${m.routine ? 'bg-[#e7f4f1] text-[#1f5e52]' : 'bg-[#fde8ea] text-[#b4233a]'}`}
+                    className={`ml-2 rounded-full px-2 py-0.5 text-caption font-semibold ${m.routine ? 'bg-sp-secondary-tint text-sp-secondary-text' : 'bg-danger-tint text-danger'}`}
                     data-testid="review-triage"
                   >
                     {m.routine ? 'Routine' : 'Flagged'}
                   </span>
                 )}
                 {m.pendingReason && (
-                  <span className="block text-[12px] text-ink-600">
+                  <span className="block text-caption text-ink-600">
                     {m.pendingReason}
                     {m.waitingHours != null && ` · waiting ${m.waitingHours < 48 ? `${m.waitingHours} h` : `${Math.floor(m.waitingHours / 24)} days`}`}
                   </span>
@@ -769,7 +769,7 @@ function ReviewSection({ queue, onChanged }: { queue: ProgressionQueue; onChange
         </ul>
       )}
       {queue.metrics && (
-        <p className="text-[12px] text-ink-600" data-testid="review-metrics">
+        <p className="text-caption text-ink-600" data-testid="review-metrics">
           Waiting: {queue.metrics.routine_waiting ?? 0} routine, {queue.metrics.flagged_waiting ?? 0} flagged
           {queue.metrics.oldest_waiting_hours != null && ` (oldest ${queue.metrics.oldest_waiting_hours} h)`}. Decisions in 7 days: {queue.metrics.decisions_7d ?? 0}.
           Median time to approval: {queue.metrics.median_turnaround_hours != null ? `${queue.metrics.median_turnaround_hours} h` : 'not yet measured'}. Revocations:{' '}
@@ -778,12 +778,12 @@ function ReviewSection({ queue, onChanged }: { queue: ProgressionQueue; onChange
       )}
       <h3 className="pt-2 font-bold text-ink-900">Open holds</h3>
       {queue.holds.length === 0 ? (
-        <p className="text-[13px] text-ink-600">No open holds.</p>
+        <p className="text-meta text-ink-600">No open holds.</p>
       ) : (
         <ul className="space-y-2">
           {queue.holds.map((h) => (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2" data-testid="hold-row">
-              <span className="text-[14px] text-ink-800">
+              <span className="text-body text-ink-800">
                 @{h.username ?? 'member'} ·{' '}
                 {h.scope === 'account' ? 'whole account' : h.scope === 'creator_entry' ? `entry ${h.revenueEntryId}` : `allocation ${h.settlementId}`} ·{' '}
                 {h.reason}
@@ -915,7 +915,7 @@ function GovernanceForm({ onChanged }: { onChanged: (note: string) => void }) {
   return (
     <form onSubmit={review} className="space-y-3 rounded-2xl bg-paper p-4" data-testid="governance-form">
       <h3 className="font-bold text-ink-900">Holds and corrections</h3>
-      <p className="text-[13px] text-ink-600">Simulated amounts only. Every action is recorded with its reason and cannot be edited afterwards.</p>
+      <p className="text-meta text-ink-600">Simulated amounts only. Every action is recorded with its reason and cannot be edited afterwards.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Action">
           <select
@@ -987,7 +987,7 @@ function GovernanceForm({ onChanged }: { onChanged: (note: string) => void }) {
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {pending ? (
         <div className="space-y-2 rounded-xl border border-ink-200 bg-white p-3" data-testid="governance-confirm">
-          <p className="text-[14px] text-ink-800">{pending.summary}</p>
+          <p className="text-body text-ink-800">{pending.summary}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void confirm()} className={buttonClass('danger', 'sm')}>
               Confirm and record
@@ -1011,7 +1011,7 @@ function AuditList({ queue }: { queue: ProgressionQueue }) {
   return (
     <div className="space-y-2 rounded-2xl bg-paper p-4" data-testid="progression-audit">
       <h3 className="font-bold text-ink-900">Recent decisions</h3>
-      <ul className="space-y-1 text-[13px] text-ink-800">
+      <ul className="space-y-1 text-meta text-ink-800">
         {queue.decisions.slice(0, 20).map((d, i) => (
           <li key={`${d.decidedAt}-${i}`}>
             {new Date(d.decidedAt).toLocaleString('en-US')}: {d.decision} @{d.username ?? 'member'} ({d.audience === 'creator' ? 'creator' : 'supporter'}).{' '}
@@ -1028,11 +1028,11 @@ function Scorecard({ report }: { report: ProgressionReport }) {
   const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)}%` : 'not yet measured')
   const block = (title: string, part: ProgressionReport['creator'], def: string) => (
     <div>
-      <h4 className="text-[13px] font-bold text-ink-900">
+      <h4 className="text-meta font-bold text-ink-900">
         {title} ({part.denominator})
       </h4>
-      <p className="text-[12px] text-ink-600">{def}</p>
-      <ul className="mt-1 space-y-0.5 text-[13px] text-ink-800">
+      <p className="text-caption text-ink-600">{def}</p>
+      <ul className="mt-1 space-y-0.5 text-meta text-ink-800">
         {Object.entries(part.milestones).map(([m, n]) => (
           <li key={m}>
             {goalText(m).label}: {n} ({pct(n, part.denominator)})
@@ -1048,17 +1048,17 @@ function Scorecard({ report }: { report: ProgressionReport }) {
   return (
     <div className="space-y-3 rounded-2xl bg-paper p-4" data-testid="progression-scorecard">
       <h3 className="font-bold text-ink-900">Progression scorecard</h3>
-      <p className="text-[12px] text-ink-600">Actual counts measured now, testers excluded. Money is simulated.</p>
+      <p className="text-caption text-ink-600">Actual counts measured now, testers excluded. Money is simulated.</p>
       {block('Creators', report.creator, report.definitions.creator_denominator ?? '')}
       {block('Supporters', report.consumer, report.definitions.consumer_denominator ?? '')}
-      <p className="text-[13px] text-ink-800">
+      <p className="text-meta text-ink-800">
         Creator statuses: {statuses('creator')}. Supporter statuses: {statuses('consumer')}.
       </p>
-      <p className="text-[13px] text-ink-800">
+      <p className="text-meta text-ink-800">
         Qualified referrals: {report.referrals.qualifiedReferrals}; at most {report.referrals.theoreticalMaxQualifyingConsumers} supporters can reach the
         referral goal. {report.referrals.note}
       </p>
-      <p className="text-[13px] text-ink-800">
+      <p className="text-meta text-ink-800">
         Integrity: {report.integrity.open_holds ?? 0} open hold(s) ({report.integrity.account_holds ?? 0} account-wide), {report.integrity.revocations ?? 0}{' '}
         revocation(s), {report.integrity.restorations ?? 0} restoration(s), {report.integrity.revenue_corrections ?? 0} revenue and{' '}
         {report.integrity.allocation_corrections ?? 0} allocation correction(s). Held creator amounts (simulated): {dollars(report.money.heldCreatorCents)}.
@@ -1093,22 +1093,22 @@ export function ActivationPanel() {
     <div data-testid="activation-panel">
       <Card className="p-5">
         <h2 className="font-display text-lg font-extrabold text-ink-900">Activation</h2>
-        <p className="mt-1 text-[13px] text-ink-600">
+        <p className="mt-1 text-meta text-ink-600">
           SP-PRG-001 definitions, effective {a.effectiveFrom}. The previous consumer metric is shown until {a.transitionUntil}. Actual data.
         </p>
         <ul className="mt-3 space-y-3">
           {rows.map(([label, m]) => (
             <li key={label}>
-              <p className="text-[14px] font-semibold text-ink-900">
+              <p className="text-body font-semibold text-ink-900">
                 {label}: {m.activated} of {m.denominator} ({pct(m)})
               </p>
-              <p className="text-[12px] text-ink-600">
+              <p className="text-caption text-ink-600">
                 {m.definition}. Out of: {m.denominatorDefinition}.
               </p>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[12px] text-ink-600">{a.comparability}</p>
+        <p className="mt-3 text-caption text-ink-600">{a.comparability}</p>
       </Card>
     </div>
   )
@@ -1163,7 +1163,7 @@ export function GoalsPanel() {
       <Card className="p-5">
         <h2 className="font-display text-lg font-extrabold text-ink-900">Progression</h2>
         <div className="mt-3 space-y-3">
-          <p className="text-[14px] text-ink-700">
+          <p className="text-body text-ink-700">
             Goals, review and simulated earnings (SP-PRG-001). Members see them only while the progression switch is on. Every change is recorded with its
             reason.
           </p>
@@ -1181,7 +1181,7 @@ export function GoalsPanel() {
           {queue && <AuditList queue={queue} />}
           <div className="space-y-2 rounded-2xl bg-paper p-4">
             <h3 className="font-bold text-ink-900">Simulated settlement</h3>
-            <p className="text-[13px] text-ink-600">
+            <p className="text-meta text-ink-600">
               Marks every unlocked amount of members in good standing, with no hold, as settled. A statement only: nothing is paid.
             </p>
             <Field label="Reason">

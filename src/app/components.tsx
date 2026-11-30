@@ -6,7 +6,7 @@ import { Check, Heart, MessageCircle, MoreHorizontal, Repeat2, Sparkles, Trash2,
 import { useProgressFeedback } from './recognition'
 import { PotentialPoints } from './connection'
 import { useProgressContext } from './journey'
-import { Card, buttonClass } from '../components/ui'
+import { Card, buttonClass, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post } from './api'
@@ -21,8 +21,8 @@ import { tintFor } from './tiles'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
-export function MemberAvatar({ member, size = 40 }: { member: MemberSummary; size?: number }) {
-  return <PictureAvatar id={member.id} name={member.displayName} size={size} />
+export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
+  return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
 }
 
 /**
@@ -42,16 +42,16 @@ export function profilePath(member: { username?: string | null } | null | undefi
  * initials) is hidden from assistive technology, so the link's name is exactly that text and
  * never conflicts with initials shown on screen (WCAG 2.5.3, axe label-content-name-mismatch).
  */
-export function MemberAvatarLink({ member, size = 40 }: { member: MemberSummary; size?: number }) {
+export function MemberAvatarLink({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   const to = profilePath(member)
-  if (!to) return <MemberAvatar member={member} size={size} />
+  if (!to) return <MemberAvatar member={member} size={size} ring={ring} className={className} />
   return (
     <Link
       to={to}
       className="relative inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
       data-testid="member-avatar-link"
     >
-      <MemberAvatar member={member} size={size} />
+      <MemberAvatar member={member} size={size} ring={ring} className={className} />
       <span className="sr-only">{`${member.displayName}'s profile`}</span>
     </Link>
   )
@@ -175,12 +175,11 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
           'pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-black/55 to-transparent px-4 pb-8 pt-4 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_a]:inline-flex [&_a]:min-h-6 [&_a]:items-center [&_a]:text-white [&_p]:text-white/90',
       )}
     >
-      <span className={clsx(overlay && 'pointer-events-auto rounded-full ring-2 ring-white')}>
-        <MemberAvatarLink member={post.author} />
-      </span>
+      {/* UX-08: the ring is the avatar's own (seafoam for the Clique, white over a photo), never a wrapper. */}
+      <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : overlay ? 'surface' : 'none'} />
       <div className="min-w-0 flex-1 leading-tight">
         <MemberLink member={post.author} />
-        <p className="truncate text-[13px] text-ink-500">
+        <p className="truncate text-meta text-ink-500">
           {profilePath(post.author) && (
             <>
               <MemberUsername member={post.author} /> ·{' '}
@@ -193,7 +192,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
       {post.authorInMyClique && (
         <span
           className={clsx(
-            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold',
+            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold',
             overlay ? 'bg-sp-accent text-ink-900 [text-shadow:none]' : 'bg-brand-50 text-brand-700',
           )}
         >
@@ -226,8 +225,8 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
             className={clsx(
               'mt-3 whitespace-pre-wrap break-words',
               display
-                ? 'rounded-[20px] px-5 py-6 font-display text-[22px] font-extrabold leading-snug sm:px-6 sm:py-7 sm:text-[24px]'
-                : 'text-[15px] leading-relaxed text-ink-800',
+                ? 'rounded-[20px] px-5 py-6 font-display text-title font-extrabold leading-snug sm:px-6 sm:py-7 sm:text-title-lg'
+                : 'text-body leading-relaxed text-ink-800',
             )}
             // SP-UAT-001: a short text post is the content, so it gets the approved display face on its own brand tint.
             style={display ? { background: tintFor(post.id).bg, color: tintFor(post.id).fg } : undefined}
@@ -244,7 +243,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
             aria-pressed={liked}
             className={clsx(
               'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition',
-              liked ? 'bg-[#fde8ea] text-[#b4233a]' : 'text-ink-600 hover:bg-ink-100',
+              liked ? 'bg-danger-tint text-danger' : 'text-ink-600 hover:bg-ink-100',
             )}
           >
             <Heart className={clsx('h-[18px] w-[18px]', liked && 'fill-current')} aria-hidden="true" />
@@ -325,7 +324,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
 function RepostedBy({ by, media }: { by: MemberSummary; media: boolean }) {
   return (
     <p
-      className={clsx('mb-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold text-ink-600', media && 'px-4 pt-3 sm:px-5')}
+      className={clsx('mb-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta font-semibold text-ink-600', media && 'px-4 pt-3 sm:px-5')}
       data-testid="reposted-by"
     >
       <Repeat2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -333,7 +332,7 @@ function RepostedBy({ by, media }: { by: MemberSummary; media: boolean }) {
         <>
           <MemberAvatarLink member={by} size={20} />
           <span className="min-w-0">
-            Reposted by <MemberLink member={by} className="text-[13px]" /> <MemberUsername member={by} className="font-normal text-ink-500" />
+            Reposted by <MemberLink member={by} className="text-meta" /> <MemberUsername member={by} className="font-normal text-ink-500" />
           </span>
         </>
       ) : (
@@ -440,10 +439,10 @@ export function TextComposer({
         onChange={(e) => setText(e.target.value)}
         rows={rows}
         placeholder={placeholder}
-        className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+        className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
       <div className="flex items-center justify-between gap-3">
-        <span className={clsx('text-[13px] tabular-nums', over ? 'font-semibold text-[#b4233a]' : 'text-ink-500')} aria-live="polite">
+        <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')} aria-live="polite">
           {length}/{max}
         </span>
         <button type="submit" disabled={busy || length === 0 || over} className={buttonClass('primary', 'sm')}>
@@ -579,17 +578,17 @@ export function RelationshipButtons({
             type="button"
             disabled={busy}
             onClick={() => run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)}
-            className={clsx(buttonClass('secondary', 'sm'), 'bg-[#fde6d3] text-[#5a2a0b] ring-[#f6b888] hover:bg-[#fbd9bd]')}
+            className={clsx(buttonClass('secondary', 'sm'), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
           >
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
           </button>
         ) : (
-          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-[#f3a970]'))
+          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
         )}
         <p className="sr-only" aria-live="polite" data-testid="relationship-notice">
           {notice}
         </p>
-        {error !== null && <p className="mt-1 max-w-40 text-[12px] text-[#b4233a]">{messageFor(error)}</p>}
+        {error !== null && <p className="mt-1 max-w-40 text-caption text-danger">{messageFor(error)}</p>}
       </div>
     )
 
@@ -623,13 +622,13 @@ export function RelationshipButtons({
               onClick={() =>
                 run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)
               }
-              className={clsx(buttonClass('secondary', size), 'bg-[#fde6d3] text-[#5a2a0b] ring-[#f6b888] hover:bg-[#fbd9bd]')}
+              className={clsx(buttonClass('secondary', size), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
             >
               <Check className="h-4 w-4" aria-hidden="true" /> In your Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
             </button>
           ) : (
             // Approved design: Join Clique in the Clique's apricot.
-            !prompt && addToClique(clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-[#f3a970]'))
+            !prompt && addToClique(clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
           ))}
         {busy && (
           <span className="text-sm text-ink-500" aria-hidden="true">

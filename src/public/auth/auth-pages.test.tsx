@@ -216,6 +216,106 @@ describe('sign in', () => {
   })
 })
 
+describe('show/hide password (SP-UX-001 UX-14)', () => {
+  // Opening /register/<code> remembers the link (first touch); later tests expect none.
+  afterEach(() => {
+    try {
+      window.localStorage.clear()
+    } catch {
+      // ignore
+    }
+  })
+
+  /** The input and its toggle, found the way a person would: by the label, then the button beside it. */
+  function field(label: string) {
+    const input = screen.getByLabelText(label) as HTMLInputElement
+    const toggle = within(input.parentElement as HTMLElement).getByRole('button')
+    return { input, toggle }
+  }
+
+  function expectHidden(input: HTMLInputElement, toggle: HTMLElement) {
+    expect(input.type).toBe('password')
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    expect(toggle.getAttribute('aria-label')).toBe('Show password')
+  }
+
+  const PAGES = [
+    { path: '/sign-in', session: null, fields: [['Password', 'password', 'current-password']] },
+    { path: '/register/0123456789abcdef', session: null, fields: [['Password', 'password', 'new-password'], ['Confirm password', 'confirm', 'new-password']] },
+    { path: '/auth/set-password', session: SESSION, fields: [['New password', 'new-password', 'new-password'], ['Type it again', 'confirm-password', 'new-password']] },
+  ] as const
+
+  it('is on all five password inputs: hidden by default, a keyboard-reachable 44px toggle that shows and hides without touching the value', async () => {
+    let count = 0
+    for (const page of PAGES) {
+      const client = makeClient({ session: page.session })
+      renderAt(page.path, client)
+      await screen.findByLabelText(page.fields[0][0])
+      for (const [label, name, autoComplete] of page.fields) {
+        const { input, toggle } = field(label)
+        count++
+        expectHidden(input, toggle)
+        // A real button that never submits, with a 44px target, reachable with Tab.
+        expect(toggle.tagName).toBe('BUTTON')
+        expect(toggle.getAttribute('type')).toBe('button')
+        expect(toggle.tabIndex).toBe(0)
+        expect(toggle.className).toMatch(/\bh-11\b/)
+        expect(toggle.className).toMatch(/\bmin-w-11\b/)
+        expect(toggle.getAttribute('aria-controls')).toBe(input.id)
+        // Autofill and password managers: the same name and autocomplete.
+        expect(input.name).toBe(name)
+        expect(input.getAttribute('autocomplete')).toBe(autoComplete)
+        fireEvent.change(input, { target: { value: 'correct horse 42' } })
+        fireEvent.click(toggle)
+        expect(input.type).toBe('text')
+        expect(toggle.getAttribute('aria-pressed')).toBe('true')
+        expect(toggle.getAttribute('aria-label')).toBe('Hide password')
+        expect(input.value).toBe('correct horse 42')
+        expect(input.getAttribute('autocomplete')).toBe(autoComplete)
+        fireEvent.click(toggle)
+        expectHidden(input, toggle)
+        expect(input.value).toBe('correct horse 42')
+      }
+      // Showing a password never sends anything.
+      expect(client.auth.signInWithPassword).not.toHaveBeenCalled()
+      expect(client.auth.signUp).not.toHaveBeenCalled()
+      expect(client.auth.updateUser).not.toHaveBeenCalled()
+      cleanup()
+    }
+    expect(count).toBe(5)
+  })
+
+  it('hides the password again when the form is submitted', async () => {
+    const client = makeClient()
+    client.auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { code: 'invalid_credentials', status: 400 } } as never)
+    renderAt('/sign-in', client)
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'x@example.test' } })
+    const { input, toggle } = field('Password')
+    fireEvent.change(input, { target: { value: 'whatever-123' } })
+    fireEvent.click(toggle)
+    expect(input.type).toBe('text')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('alert')
+    expectHidden(input, toggle)
+    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'x@example.test', password: 'whatever-123' })
+
+    cleanup()
+    const signedIn = makeClient({ session: SESSION })
+    renderAt('/auth/set-password', signedIn)
+    const first = field(await screen.findByLabelText('New password').then(() => 'New password'))
+    const second = field('Type it again')
+    fireEvent.change(first.input, { target: { value: 'short' } })
+    fireEvent.change(second.input, { target: { value: 'short' } })
+    fireEvent.click(first.toggle)
+    fireEvent.click(second.toggle)
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    await screen.findByRole('alert')
+    expectHidden(first.input, first.toggle)
+    expectHidden(second.input, second.toggle)
+    expect(first.input.value).toBe('short')
+  })
+})
+
 describe('password reset', () => {
   it('shows the same message whatever happens, and links back to /auth/confirm', async () => {
     for (const outcome of [{ data: {}, error: null }, { data: {}, error: { code: 'over_email_send_rate_limit', status: 429 } }]) {

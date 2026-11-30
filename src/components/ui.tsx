@@ -1,12 +1,15 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Info, X } from 'lucide-react'
+import { BadgeCheck, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
 import type { Creator } from '../types'
 
 // ---------------------------------------------------------------------------
-// Avatar: a picture when there is one (a fictional tour portrait or the
-// visitor's own upload), otherwise initials on a colour generated from a hue.
+// Avatar (SP-UX-001 UX-08): the one avatar in the app. A fixed square box
+// (inline-flex, aspect-square, overflow-hidden, leading-none) holds either
+// the picture (object-cover) or initials, so it never takes the height of a
+// text line. The ring is drawn on the avatar itself as an outer box-shadow:
+// it is concentric by construction and never moves or resizes the picture.
 // If the picture fails to load, the initials show instead.
 
 /** Apricot, seafoam, cobalt and sand tints, each with ink that reads on it (WCAG AA). */
@@ -17,17 +20,47 @@ const INITIAL_TINTS = [
   ['#efe4cf', '#46391c'],
 ] as const
 
+/**
+ * none: no ring. surface: a gap in the surface colour and a warm hairline,
+ * to lift the avatar off photos and tints. cobalt: the active or own avatar.
+ * clique: the seafoam ring of the Clique (6.3).
+ */
+export type AvatarRing = 'none' | 'surface' | 'cobalt' | 'clique'
+
+const RING_COLOUR: Record<Exclude<AvatarRing, 'none'>, string> = {
+  surface: 'var(--color-hairline)',
+  cobalt: 'var(--color-brand-600)',
+  clique: 'var(--color-sp-secondary)',
+}
+
+/**
+ * The ring as an outer box-shadow, scaled with the avatar: a gap in the
+ * surface colour (--avatar-gap, white by default; set it to the background
+ * the avatar sits on), then the ring. Zero offsets and no blur: concentric.
+ */
+export function avatarRingShadow(ring: AvatarRing, size: number): string | undefined {
+  if (ring === 'none') return undefined
+  const gap = size >= 64 ? 4 : size >= 28 ? 2 : 1.5
+  const width = ring === 'surface' ? 1 : size >= 64 ? 3 : size >= 28 ? 2 : 1.5
+  return `0 0 0 ${gap}px var(--avatar-gap, var(--color-card)), 0 0 0 ${gap + width}px ${RING_COLOUR[ring]}`
+}
+
 export function Avatar({
   name,
   hue,
   src,
   size = 40,
+  ring = 'none',
+  shape = 'circle',
   className,
 }: {
   name: string
   hue: number
   src?: string
   size?: number
+  ring?: AvatarRing
+  /** circle everywhere; rounded (radius 28 at 88px, scaled) for the profile picture (6.2). */
+  shape?: 'circle' | 'rounded'
   className?: string
 }) {
   const initials = name
@@ -37,43 +70,50 @@ export function Avatar({
     .map((w) => w[0]?.toUpperCase())
     .join('')
   const [failed, setFailed] = useState<string | null>(null)
-  if (src && failed !== src) {
-    return (
-      <img
-        src={src}
-        onError={() => setFailed(src)}
-        loading="lazy"
-        decoding="async"
-        alt=""
-        aria-hidden="true"
-        width={size}
-        height={size}
-        className={clsx('inline-block shrink-0 rounded-full bg-ink-100 object-cover', className)}
-        style={{ width: size, height: size, boxShadow: 'inset 0 0 0 1.5px rgb(255 255 255 / 0.25)' }}
-      />
-    )
-  }
+  const picture = !!src && failed !== src
+  const tint = INITIAL_TINTS[hue % INITIAL_TINTS.length]
   return (
     <span
       aria-hidden="true"
-      data-avatar="initials"
-      className={clsx('inline-grid shrink-0 place-items-center rounded-full font-display font-extrabold', className)}
+      data-avatar={picture ? 'picture' : 'initials'}
+      data-ring={ring}
+      className={clsx(
+        'relative inline-flex aspect-square shrink-0 select-none items-center justify-center overflow-hidden align-middle font-display font-extrabold leading-none',
+        shape === 'circle' ? 'rounded-full' : undefined,
+        picture && 'bg-ink-100',
+        className,
+      )}
       style={{
         width: size,
         height: size,
-        fontSize: Math.max(11, size * 0.36),
+        borderRadius: shape === 'rounded' ? Math.round(size * 0.32) : undefined,
+        fontSize: Math.max(10, Math.round(size * 0.36)),
+        boxShadow: avatarRingShadow(ring, size),
         // SP-UAT-001: a member without a photo gets one of the brand tints with ink initials, not an arbitrary colour.
-        background: INITIAL_TINTS[hue % INITIAL_TINTS.length][0],
-        color: INITIAL_TINTS[hue % INITIAL_TINTS.length][1],
+        ...(picture ? null : { background: tint[0], color: tint[1] }),
       }}
     >
-      {initials}
+      {picture ? (
+        <img
+          src={src}
+          onError={() => setFailed(src)}
+          loading="lazy"
+          decoding="async"
+          alt=""
+          aria-hidden="true"
+          width={size}
+          height={size}
+          className="block h-full w-full object-cover"
+        />
+      ) : (
+        initials
+      )}
     </span>
   )
 }
 
-export function CreatorAvatar({ creator, size = 40, className }: { creator: Creator; size?: number; className?: string }) {
-  return <Avatar name={creator.name} hue={creator.hue} src={creator.avatar} size={size} className={className} />
+export function CreatorAvatar({ creator, size = 40, ring, className }: { creator: Creator; size?: number; ring?: AvatarRing; className?: string }) {
+  return <Avatar name={creator.name} hue={creator.hue} src={creator.avatar} size={size} ring={ring} className={className} />
 }
 
 export function CreatorName({ creator, className, linked = true }: { creator: Creator; className?: string; linked?: boolean }) {
@@ -82,7 +122,7 @@ export function CreatorName({ creator, className, linked = true }: { creator: Cr
       <span className="truncate">{creator.name}</span>
       {!creator.isSelf && <BadgeCheck className="h-4 w-4 shrink-0 text-brand-500" aria-label="Demo creator" />}
       {creator.isSelf && (
-        <span className="rounded-full bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-600">
+        <span className="rounded-full bg-ink-100 px-1.5 py-0.5 text-caption font-semibold uppercase leading-none tracking-wide text-ink-600">
           You
         </span>
       )}
@@ -99,21 +139,43 @@ export function CreatorName({ creator, className, linked = true }: { creator: Cr
 }
 
 // ---------------------------------------------------------------------------
-// Buttons
+// Icons (6.2): lucide, stroke 2, 20px for actions and 22px for navigation,
+// centred on a 40px (actions) or 48px (navigation) target.
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'spark' | 'danger'
+export const ICON_ACTION = 'size-5'
+export const ICON_NAV = 'size-5.5'
+
+/** A square icon-only button: 40px for actions, 48px for navigation. Give it an aria-label. */
+export function iconButtonClass(tone: 'plain' | 'tint' | 'on-primary' = 'plain', size: 40 | 48 = 40) {
+  return clsx(
+    'inline-grid shrink-0 place-items-center rounded-full transition-colors duration-150 ease-out disabled:opacity-50',
+    size === 40 ? 'size-10' : 'size-12',
+    tone === 'plain' && 'text-ink-700 hover:bg-ink-100 hover:text-ink-900',
+    tone === 'tint' && 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+    tone === 'on-primary' && 'text-white hover:bg-white/12 focus-visible:outline-white',
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Buttons. One hierarchy: primary (cobalt fill, one per view), secondary
+// (white with a hairline), tint (brand-50, the quiet cobalt action), ghost
+// (text only), plus spark and danger. Small buttons keep a 40px target.
+
+type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'ghost' | 'spark' | 'danger'
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: 'sm' | 'md' | 'lg' = 'md') {
   return clsx(
-    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100',
-    size === 'sm' && 'h-8 px-3.5 text-sm',
+    'relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition duration-150 ease-out motion-safe:active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100',
+    // A 32px button still has a 40px target.
+    size === 'sm' && "h-8 px-3.5 text-sm before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
     size === 'md' && 'h-10 px-4.5 text-sm',
     size === 'lg' && 'h-12 px-6 text-base',
-    variant === 'primary' && 'bg-brand-600 text-white hover:bg-brand-700',
-    variant === 'secondary' && 'border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50',
+    variant === 'primary' && 'bg-brand-600 text-white hover:bg-brand-500 active:bg-brand-700',
+    variant === 'secondary' && 'border border-ink-200 bg-card text-ink-800 hover:border-ink-300 hover:bg-ink-50',
+    variant === 'tint' && 'bg-brand-50 text-brand-700 hover:bg-brand-100',
     variant === 'ghost' && 'text-ink-700 hover:bg-ink-100',
     variant === 'spark' && 'bg-spark-400 text-ink-900 hover:bg-spark-300',
-    variant === 'danger' && 'bg-[#c2372b] text-white hover:bg-[#a52d23]',
+    variant === 'danger' && 'bg-danger text-white hover:bg-danger/90',
   )
 }
 
@@ -151,10 +213,36 @@ export function DemoTag({ children = 'Demo', className }: { children?: ReactNode
   return (
     <span
       className={clsx(
-        'inline-flex items-center rounded-full border border-dashed border-ink-300 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-500',
+        'inline-flex items-center rounded-full border border-dashed border-ink-300 px-2 py-0.5 text-caption font-semibold uppercase tracking-wide text-ink-500',
         className,
       )}
     >
+      {children}
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Chip (6.2: radius 10): a small label. clique is the seafoam chip of the
+// Clique (6.3); on-media sits on a photo.
+
+export type ChipTone = 'neutral' | 'cobalt' | 'clique' | 'accent' | 'on-media'
+
+export function Chip({ tone = 'neutral', icon, children, className }: { tone?: ChipTone; icon?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <span
+      data-chip={tone}
+      className={clsx(
+        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-input px-2 text-caption font-semibold leading-none [&_svg]:size-3.5 [&_svg]:shrink-0',
+        tone === 'neutral' && 'bg-ink-100 text-ink-700',
+        tone === 'cobalt' && 'bg-brand-50 text-brand-700',
+        tone === 'clique' && 'bg-sp-secondary-tint text-sp-secondary-text',
+        tone === 'accent' && 'bg-spark-100 text-spark-700',
+        tone === 'on-media' && 'bg-sp-accent text-ink-900',
+        className,
+      )}
+    >
+      {icon}
       {children}
     </span>
   )
@@ -177,16 +265,22 @@ export function Notice({ children, className, tone = 'neutral' }: { children: Re
   )
 }
 
+// ---------------------------------------------------------------------------
+// Card (6.2): radius 22, the one soft cobalt-tinted shadow and a warm 1px
+// hairline (a ring, so it never changes the card's size).
+
+export const cardClass = 'rounded-card bg-card shadow-card ring-1 ring-hairline'
+
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={clsx('rounded-3xl bg-card shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]', className)}>{children}</div>
+  return <div className={clsx(cardClass, className)}>{children}</div>
 }
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-5 flex items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-[15px] leading-snug text-ink-500">{subtitle}</p>}
+        <h1 className="font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.02em] text-ink-900">{title}</h1>
+        {subtitle && <p className="mt-1 text-body leading-snug text-ink-500">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -201,6 +295,41 @@ export function EmptyState({ icon, title, body, action }: { icon: ReactNode; tit
       <p className="mt-1 max-w-sm text-sm leading-relaxed text-ink-500">{body}</p>
       {action && <div className="mt-5">{action}</div>}
     </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Skeletons (6.5): loading never shifts the layout, so every placeholder has
+// a fixed height. Decorative; the region that loads says so once.
+
+export function Skeleton({ className, height = 12, width, round = false }: { className?: string; height?: number; width?: number | string; round?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-skeleton=""
+      className={clsx('block shrink-0 bg-ink-100 motion-safe:animate-pulse', round ? 'rounded-full' : 'rounded-input', className)}
+      style={{ height, width: round ? height : width }}
+    />
+  )
+}
+
+/** A post card while it loads: the same 22px card, a byline, two lines and a 4:3 media slot. */
+export function SkeletonCard({ media = true, label = 'Loading' }: { media?: boolean; label?: string }) {
+  return (
+    <div role="status" aria-label={label} className={clsx(cardClass, 'p-4')} data-testid="skeleton-card">
+      <div className="flex items-center gap-3">
+        <Skeleton round height={40} />
+        <div className="flex-1 space-y-2">
+          <Skeleton height={12} width="45%" />
+          <Skeleton height={10} width="30%" />
+        </div>
+      </div>
+      <div className="mt-4 space-y-2">
+        <Skeleton height={12} />
+        <Skeleton height={12} width="80%" />
+      </div>
+      {media && <span aria-hidden="true" className="mt-4 block aspect-[4/3] rounded-media bg-ink-100 motion-safe:animate-pulse" />}
+    </div>
   )
 }
 
@@ -225,12 +354,12 @@ export function Tabs<T extends string>({
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
           className={clsx(
-            'flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition',
+            'flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition',
             value === t.id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800',
           )}
         >
           {t.label}
-          {t.count !== undefined && <span className="text-xs font-medium text-ink-400">{t.count}</span>}
+          {t.count !== undefined && <span className="text-xs font-medium text-ink-500">{t.count}</span>}
         </button>
       ))}
     </div>
@@ -238,20 +367,30 @@ export function Tabs<T extends string>({
 }
 
 // ---------------------------------------------------------------------------
-// Modal / bottom sheet
+// Sheet (6.3): a bottom sheet on phones that rises (240ms, none with reduced
+// motion), a centred dialog from 640px. Focus moves in, stays in, and goes
+// back where it was; Escape and the scrim close it. Modal is the same sheet.
 
-export function Modal({
+export function Sheet({
   open,
   onClose,
   title,
+  description,
   children,
+  footer,
 }: {
   open: boolean
   onClose: () => void
   title: string
+  /** One line under the title, announced as the dialog's description. */
+  description?: ReactNode
   children: ReactNode
+  /** Actions pinned under the content (they stay visible while it scrolls). */
+  footer?: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const descriptionId = useId()
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
@@ -286,25 +425,141 @@ export function Modal({
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-ink-900/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
+      <div className="absolute inset-0 bg-ink-900/45 backdrop-blur-[2px] motion-safe:animate-fade" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="relative max-h-[90dvh] w-full max-w-md animate-rise overflow-y-auto rounded-t-[28px] bg-white p-6 pb-safe shadow-2xl outline-none sm:rounded-[28px]"
+        data-testid="sheet"
+        className="relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-card bg-card shadow-sheet outline-none motion-safe:animate-sheet sm:max-w-[440px] sm:rounded-card"
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="font-display text-xl font-bold text-ink-900">{title}</h2>
-          <button type="button" onClick={onClose} className="-m-2 rounded-full p-2 text-ink-500 hover:bg-ink-100" aria-label="Close">
-            <X className="h-5 w-5" />
+        <span aria-hidden="true" className="mx-auto mt-2.5 block h-1.5 w-10 shrink-0 rounded-full bg-ink-200 sm:hidden" />
+        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-4 sm:pt-6">
+          <div className="min-w-0">
+            <h2 id={titleId} className="font-display text-title font-bold leading-tight text-ink-900">
+              {title}
+            </h2>
+            {description && (
+              <p id={descriptionId} className="mt-1 text-sm leading-snug text-ink-600">
+                {description}
+              </p>
+            )}
+          </div>
+          <button type="button" onClick={onClose} className={clsx(iconButtonClass(), '-mr-2 -mt-1.5 text-ink-500')} aria-label="Close">
+            <X className={ICON_ACTION} aria-hidden="true" />
           </button>
         </div>
-        {children}
-        <div className="h-2" />
+        <div className={clsx('min-h-0 overflow-y-auto px-6', footer ? 'pb-4' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]')}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-hairline px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
     </div>
+  )
+}
+
+/** The dialog every screen already uses: now the signature Sheet. */
+export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      {children}
+    </Sheet>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Toast (6.5: success uses the toast). One look everywhere: ink, ivory text,
+// radius 16; above the floating navigation on phones, bottom right on
+// desktop. ToastRegion is the live region; ToastProvider and useToast give
+// the members area a way to show one. src/components/Toasts.tsx (the tour)
+// renders through the same pieces.
+
+export type ToastTone = 'success' | 'info' | 'warn' | 'danger' | 'earn'
+export type ToastInput = { tone?: ToastTone; title: string; body?: ReactNode; points?: number }
+
+export function ToastRegion({ children }: { children: ReactNode }) {
+  return (
+    <div
+      aria-live="polite"
+      data-testid="toast-region"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-[60] flex flex-col items-center gap-2 px-4 desk:inset-x-auto desk:bottom-6 desk:right-6 desk:items-end desk:px-0"
+    >
+      {children}
+    </div>
+  )
+}
+
+export function Toast({ tone = 'success', title, body, points, onDismiss }: ToastInput & { onDismiss?: () => void }) {
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : 'status'}
+      data-tone={tone}
+      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-media bg-ink-900 px-4 py-3 text-paper shadow-sheet motion-safe:animate-toast desk:w-[360px]"
+    >
+      {tone === 'earn' && (
+        <span className="relative mt-0.5 shrink-0">
+          <SparkIcon className="h-5 w-5 motion-safe:animate-pop" />
+          {points !== undefined && (
+            <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-xs font-bold text-spark-300 motion-safe:animate-float motion-reduce:hidden" aria-hidden="true">
+              +{points}
+            </span>
+          )}
+        </span>
+      )}
+      {tone === 'success' && <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-sp-secondary" aria-hidden="true" />}
+      {tone === 'info' && <Info className="mt-0.5 h-5 w-5 shrink-0 text-ink-300" aria-hidden="true" />}
+      {(tone === 'warn' || tone === 'danger') && <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-spark-300" aria-hidden="true" />}
+      <div className="min-w-0 flex-1">
+        <p className={clsx('text-sm font-semibold', tone === 'earn' && 'text-spark-300')}>{title}</p>
+        {body && <p className="mt-0.5 text-meta leading-snug text-ink-200">{body}</p>}
+      </div>
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-200 hover:bg-white/10" aria-label="Dismiss">
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+const ToastContext = createContext<(toast: ToastInput) => void>(() => {})
+
+/** Shows a toast in the members area. Outside a ToastProvider it does nothing. */
+export function useToast(): (toast: ToastInput) => void {
+  return useContext(ToastContext)
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Array<ToastInput & { id: number }>>([])
+  const next = useRef(0)
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), [])
+  const show = useCallback(
+    (toast: ToastInput) => {
+      const id = ++next.current
+      setToasts((ts) => [...ts.slice(-2), { ...toast, id }])
+      const timer = setTimeout(() => {
+        timers.current.delete(timer)
+        dismiss(id)
+      }, 4000)
+      timers.current.add(timer)
+    },
+    [dismiss],
+  )
+  useEffect(() => {
+    const all = timers.current
+    return () => all.forEach(clearTimeout)
+  }, [])
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      <ToastRegion>
+        {toasts.map(({ id, ...t }) => (
+          <Toast key={id} {...t} onDismiss={() => dismiss(id)} />
+        ))}
+      </ToastRegion>
+    </ToastContext.Provider>
   )
 }

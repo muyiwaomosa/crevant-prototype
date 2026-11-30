@@ -124,14 +124,14 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started', inline = false
         {!inline && (
         <div className="flex h-12 items-center justify-between">
           {i > 0 ? (
-            <button type="button" onClick={() => go(i - 1)} className="inline-flex items-center gap-1 rounded-full px-2 py-2 text-[15px] font-semibold text-ink-700 hover:text-ink-900">
+            <button type="button" onClick={() => go(i - 1)} className="inline-flex items-center gap-1 rounded-full px-2 py-2 text-body font-semibold text-ink-700 hover:text-ink-900">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
             </button>
           ) : (
             <span />
           )}
           {i < last && !inline && onDone && (
-            <button type="button" onClick={onDone} className="rounded-full px-2 py-2 text-[15px] font-semibold text-ink-600 hover:text-ink-900">
+            <button type="button" onClick={onDone} className="rounded-full px-2 py-2 text-body font-semibold text-ink-600 hover:text-ink-900">
               Skip
             </button>
           )}
@@ -140,12 +140,12 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started', inline = false
         <section key={i} aria-roledescription="slide" aria-label={`${i + 1} of ${WELCOME_FACES.length}`} className={clsx('mt-2 flex flex-1 flex-col', !inline && 'md:grid md:flex-none md:grid-cols-2 md:items-center md:gap-10', anim)}>
           <Art index={i} inline={inline} />
           <div className={clsx('mt-7', !inline && 'md:mt-0')}>
-            <Heading id={headingId} ref={heading} tabIndex={-1} className={clsx('font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-ink-900 outline-none', !inline && 'md:text-[40px]')}>
+            <Heading id={headingId} ref={heading} tabIndex={-1} className={clsx('font-display text-display font-extrabold leading-[1.05] tracking-tight text-ink-900 outline-none', !inline && 'md:text-hero')}>
               {face.title}
             </Heading>
-            <p className="mt-3 text-[17px] leading-relaxed text-ink-700">{face.body}</p>
+            <p className="mt-3 text-subhead leading-relaxed text-ink-700">{face.body}</p>
             {face.note && (
-              <p className="mt-3 inline-flex rounded-full bg-[#e7f4f1] px-3 py-1 text-[13px] font-semibold text-[#1f5e52]" data-testid="welcome-note">
+              <p className="mt-3 inline-flex rounded-full bg-sp-secondary-tint px-3 py-1 text-meta font-semibold text-sp-secondary-text" data-testid="welcome-note">
                 {face.note}
               </p>
             )}
@@ -162,7 +162,7 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started', inline = false
           </p>
           <div className={clsx(inline && 'flex items-center gap-2')}>
           {inline && i > 0 && (
-            <button type="button" onClick={() => go(i - 1)} className="inline-flex min-h-[52px] items-center gap-1 rounded-full px-4 text-[15px] font-semibold text-ink-700 hover:bg-ink-100">
+            <button type="button" onClick={() => go(i - 1)} className="inline-flex min-h-[52px] items-center gap-1 rounded-full px-4 text-body font-semibold text-ink-700 hover:bg-ink-100">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
             </button>
           )}
@@ -170,7 +170,7 @@ export function WelcomeIntro({ onDone, doneLabel = 'Get started', inline = false
           <button
             type="button"
             onClick={() => (i === last ? onDone?.() : go(i + 1))}
-            className={clsx('flex min-h-[52px] items-center justify-center rounded-full bg-brand-600 px-6 text-[16px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(36,71,166,0.8)] hover:bg-brand-700', inline ? 'flex-1' : 'w-full md:mx-auto md:max-w-sm')}
+            className={clsx('flex min-h-[52px] items-center justify-center rounded-full bg-brand-600 px-6 text-subhead font-bold text-white shadow-[0_8px_18px_-8px_rgba(36,71,166,0.8)] hover:bg-brand-700', inline ? 'flex-1' : 'w-full md:mx-auto md:max-w-sm')}
           >
             {i === last ? doneLabel : 'Continue'}
           </button>
@@ -194,19 +194,19 @@ function Art({ index, inline = false }: { index: number; inline?: boolean }) {
     return (
       <div className={clsx(frame, 'bg-brand-600')} aria-hidden="true">
         <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10" />
-        <div className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-[#a8d9cf]/20" />
+        <div className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-sp-secondary/20" />
         <div className="flex flex-col items-center gap-4">
           <SplitpostLogo className="h-24 w-24 drop-shadow-xl" />
-          <div className="flex items-center gap-2 rounded-full bg-[#1b3a8f] px-4 py-2 text-[14px] font-semibold text-white">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#f6b888]" /> Creators <span className="mx-1 opacity-60">+</span>
-            <span className="h-2.5 w-2.5 rounded-full bg-[#a8d9cf]" /> Supporters
+          <div className="flex items-center gap-2 rounded-full bg-brand-700 px-4 py-2 text-body font-semibold text-white">
+            <span className="h-2.5 w-2.5 rounded-full bg-sp-accent" /> Creators <span className="mx-1 opacity-60">+</span>
+            <span className="h-2.5 w-2.5 rounded-full bg-sp-secondary" /> Supporters
           </div>
         </div>
       </div>
     )
   if (index === 1)
     return (
-      <div className={clsx(frame, 'bg-[#e7f4f1]')} aria-hidden="true">
+      <div className={clsx(frame, 'bg-sp-secondary-tint')} aria-hidden="true">
         <div className="flex gap-3">
           {[
             ['AM', '#0f7a64'],
@@ -229,7 +229,7 @@ function Art({ index, inline = false }: { index: number; inline?: boolean }) {
     )
   if (index === 2)
     return (
-      <div className={clsx(frame, 'bg-[#fef4ec]')} aria-hidden="true">
+      <div className={clsx(frame, 'bg-spark-50')} aria-hidden="true">
         <div className="grid w-64 gap-2.5">
           {[
             [MessageCircle, 'Thoughtful comment'],
@@ -238,10 +238,10 @@ function Art({ index, inline = false }: { index: number; inline?: boolean }) {
           ].map(([Icon, t]) => {
             const I = Icon as typeof MessageCircle
             return (
-              <span key={t as string} className="flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 text-[14px] font-semibold text-ink-900 shadow-sm">
+              <span key={t as string} className="flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 text-body font-semibold text-ink-900 shadow-sm">
                 <I className="h-4 w-4 text-brand-600" />
                 <span className="flex-1">{t as string}</span>
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0f7a64] text-white">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-success text-white">
                   <Check className="h-3.5 w-3.5" strokeWidth={3} />
                 </span>
               </span>
@@ -252,30 +252,30 @@ function Art({ index, inline = false }: { index: number; inline?: boolean }) {
     )
   if (index === 3)
     return (
-      <div className={clsx(frame, 'bg-[#3156b5]')} aria-hidden="true">
+      <div className={clsx(frame, 'bg-brand-500')} aria-hidden="true">
         <div className="flex flex-col items-center text-white">
           <span className="relative grid h-[132px] w-[132px] place-items-center">
             <svg width="132" height="132" viewBox="0 0 48 48" className="absolute inset-0">
               <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="5" />
               <circle cx="24" cy="24" r="20" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="75.4 125.7" transform="rotate(-90 24 24)" />
             </svg>
-            <span className="font-display text-[26px] font-extrabold">Score</span>
+            <span className="font-display text-title-lg font-extrabold">Score</span>
           </span>
           <span className="mt-3" />
-          <span className="flex items-center gap-1.5 rounded-full bg-[#263f86] px-3 py-1.5 text-[13px] font-semibold">
+          <span className="flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1.5 text-meta font-semibold">
             <Lock className="h-3.5 w-3.5" /> Reviewed when you qualify
           </span>
         </div>
       </div>
     )
   return (
-    <div className={clsx(frame, 'bg-[#172f70]')} aria-hidden="true">
+    <div className={clsx(frame, 'bg-brand-800')} aria-hidden="true">
       <div className="flex flex-col items-center text-white">
-        <MySplitIcon className="h-16 w-16 text-[#a8d9cf]" strokeWidth={1.8} />
-        <div className="mt-4 flex gap-2 text-[14px] font-semibold">
-          <span className="rounded-full bg-[#2c4385] px-3 py-1.5">Post</span>
-          <span className="rounded-full bg-[#2c4385] px-3 py-1.5">Support</span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-[#172f70]">Both</span>
+        <MySplitIcon className="h-16 w-16 text-sp-secondary" strokeWidth={1.8} />
+        <div className="mt-4 flex gap-2 text-body font-semibold">
+          <span className="rounded-full bg-brand-700 px-3 py-1.5">Post</span>
+          <span className="rounded-full bg-brand-700 px-3 py-1.5">Support</span>
+          <span className="rounded-full bg-white px-3 py-1.5 text-brand-800">Both</span>
         </div>
       </div>
     </div>

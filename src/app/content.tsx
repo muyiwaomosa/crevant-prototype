@@ -130,7 +130,7 @@ export function SaveRepostButtons({ post }: { post: Post }) {
           }
           className={clsx(
             'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition',
-            reposted ? 'bg-[#e7f4f1] text-[#1f5e52]' : 'text-ink-600 hover:bg-ink-100',
+            reposted ? 'bg-sp-secondary-tint text-sp-secondary-text' : 'text-ink-600 hover:bg-ink-100',
           )}
         >
           <Repeat2 className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -186,7 +186,7 @@ export function TopicSelect({ value, onChange, topics, label = 'Topic (optional)
   const id = useId()
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-[13px] font-semibold text-ink-700">
+      <label htmlFor={id} className="text-meta font-semibold text-ink-700">
         {label}
       </label>
       <select
@@ -274,15 +274,15 @@ export function EditPost({ post, onEdited }: { post: Post; onEdited: (body: stri
         value={body}
         onChange={(e) => setBody(e.target.value)}
         rows={3}
-        className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] leading-relaxed text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+        className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         {topics && <TopicSelect value={topic} onChange={setTopic} topics={topics} label="Topic" />}
-        <span className={clsx('text-[13px] tabular-nums', over ? 'font-semibold text-[#b4233a]' : 'text-ink-500')}>
+        <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')}>
           {length}/{LIMITS.post}
         </span>
       </div>
-      <p className="text-[12.5px] text-ink-600">People will see that this post was edited. Photos can't be changed.</p>
+      <p className="text-meta text-ink-600">People will see that this post was edited. Photos can't be changed.</p>
       {error !== null && <ErrorNote error={error} />}
       <div className="flex gap-2">
         <button type="button" disabled={busy || over} onClick={save} className={buttonClass('primary', 'sm')}>
@@ -387,7 +387,7 @@ export function ShareButton({ post }: { post: Post }) {
       {copied ? <Check className="h-[18px] w-[18px] text-brand-700" aria-hidden="true" /> : <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />}
     </button>
     {notice && (
-      <p role="status" className="basis-full rounded-2xl bg-ink-100/70 px-3 py-2 text-[13px] text-ink-700" data-testid="share-notice">
+      <p role="status" className="basis-full rounded-2xl bg-ink-100/70 px-3 py-2 text-meta text-ink-700" data-testid="share-notice">
         {notice}{' '}
         <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline">
           Privacy, sharing and ads
@@ -440,17 +440,17 @@ export function PublicPreviewsSetting() {
     <section data-testid="public-previews-setting">
     <Card className="mt-4 p-5">
       <h2 className="font-display text-lg font-bold text-ink-900">Sharing outside Splitpost</h2>
-      <p className="mt-2 text-[14px] leading-relaxed text-ink-700">
+      <p className="mt-2 text-body leading-relaxed text-ink-700">
         Public previews are on unless you switch them off. When you or someone else shares one of your posts outside Splitpost, people who aren't members can open
         the link and see a public preview: the post's text, when it was posted, its topic and your name and username. They never see photos or videos, comments,
         likes or anything about other members, and posts that are deleted, hidden by moderation or under review are never shown. Switch previews off at any time
         and they stop straight away. Splitpost turns previews on for visitors only when the pilot opens to the public.
       </p>
-      <label htmlFor={id} className="mt-3 flex items-start gap-3 text-[15px] font-semibold text-ink-900">
+      <label htmlFor={id} className="mt-3 flex items-start gap-3 text-body font-semibold text-ink-900">
         <input id={id} type="checkbox" checked={allowed} disabled={busy} onChange={(e) => void change(e.target.checked)} className="mt-1 h-4 w-4 accent-brand-600" />
         <span>Allow public previews of my posts</span>
       </label>
-      <p className="mt-1 pl-7 text-[13px] text-ink-600">{allowed ? 'On: shared links to your posts show a public preview.' : 'Off: only members can open links to your posts.'}</p>
+      <p className="mt-1 pl-7 text-meta text-ink-600">{allowed ? 'On: shared links to your posts show a public preview.' : 'Off: only members can open links to your posts.'}</p>
       {error !== null && <ErrorNote error={error} />}
     </Card>
     </section>
@@ -482,7 +482,7 @@ export function JoinedForPrompt() {
   }
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-50 px-4 py-3 ring-1 ring-brand-100" data-testid="joined-for">
-      <p className="text-[14px] text-brand-900">
+      <p className="text-body text-brand-900">
         You came to Splitpost for <strong>{who.displayName}</strong>. Follow them to see their posts on Home.
       </p>
       <div className="flex gap-2">

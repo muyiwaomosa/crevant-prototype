@@ -531,7 +531,7 @@ function PhotoComposer({
     <button
       type="submit"
       disabled={cannotPost}
-      className={full ? clsx(buttonClass("primary", "sm"), "h-11 px-5 text-[15px]") : buttonClass("primary", "sm")}
+      className={full ? clsx(buttonClass("primary", "sm"), "h-11 px-5 text-body") : buttonClass("primary", "sm")}
     >
       {stage === "uploading"
         ? "Uploading photo…"
@@ -549,7 +549,7 @@ function PhotoComposer({
             <Link to="/app" aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
               <X className="h-5 w-5" aria-hidden="true" />
             </Link>
-            <h1 className="font-display text-[22px] font-extrabold text-ink-900">New post</h1>
+            <h1 className="font-display text-title font-extrabold text-ink-900">New post</h1>
             {/* Room for Post, which sits here visually but comes last in reading and Tab order. */}
             <span className="h-11 w-[84px]" aria-hidden="true" />
           </div>
@@ -557,7 +557,7 @@ function PhotoComposer({
             <PictureAvatar id={profile.id} name={profile.displayName} size={44} />
             <div className="min-w-0 leading-tight">
               <p className="truncate font-semibold text-ink-900">{profile.displayName}</p>
-              <p className="flex items-center gap-1 text-[13px] text-ink-600">
+              <p className="flex items-center gap-1 text-meta text-ink-600">
                 <Users className="h-3.5 w-3.5" aria-hidden="true" /> Available to all your followers
               </p>
             </div>
@@ -616,7 +616,7 @@ function PhotoComposer({
         </div>
       )}
       {(photo || withVideo) && (
-        <p className="text-[13px] leading-snug text-ink-500" data-testid="media-backup-note">
+        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
           Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
         </p>
       )}
@@ -633,8 +633,8 @@ function PhotoComposer({
         }
         className={
           full
-            ? "block w-full resize-y rounded-2xl border border-transparent bg-white px-4 py-3 text-[18px] leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
-            : "block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+            ? "block w-full resize-y rounded-2xl border border-transparent bg-white px-4 py-3 text-subhead leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
+            : "block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
         }
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -654,8 +654,8 @@ function PhotoComposer({
           )}
           <span
             className={clsx(
-              "text-[13px] tabular-nums",
-              over ? "font-semibold text-[#b4233a]" : "text-ink-500",
+              "text-meta tabular-nums",
+              over ? "font-semibold text-danger" : "text-ink-500",
             )}
             aria-live="polite"
           >
@@ -701,7 +701,7 @@ export function ReportPhoto({ reportId }: { reportId: string }) {
         alt={photo.description ?? "The reported photo"}
         className="max-h-96 w-full rounded-xl bg-ink-100 object-contain"
       />
-      <figcaption className="text-[13px] text-ink-500">
+      <figcaption className="text-meta text-ink-500">
         The reported photo{photo.description ? `: ${photo.description}` : ""}.
         Kept as evidence while this report is kept.
       </figcaption>
@@ -880,7 +880,7 @@ export function PhotoStoragePanel({ founder }: { founder: boolean }) {
       )}
       {done && <Message tone="success">{done}</Message>}
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
-      <p className="text-[13px] text-ink-500">
+      <p className="text-meta text-ink-500">
         Files are deleted by the server on a schedule, with retries. Reported
         photos are kept while their report is kept.
       </p>

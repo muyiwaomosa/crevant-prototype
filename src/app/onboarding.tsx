@@ -56,9 +56,9 @@ export function InviterCard() {
   return (
     <div data-testid="inviter-card">
       <Card className="p-4">
-        <p className="text-[13px] font-semibold text-brand-800">You're here because of</p>
+        <p className="text-meta font-semibold text-brand-800">You're here because of</p>
         <p className="mt-1 font-display text-lg font-extrabold text-ink-900">
-          {inviter.displayName} <span className="text-[14px] font-semibold text-ink-500">@{inviter.username}</span>
+          {inviter.displayName} <span className="text-body font-semibold text-ink-500">@{inviter.username}</span>
         </p>
         {inviter.postingTopics.length > 0 && (
           <div className="mt-2">
@@ -67,7 +67,7 @@ export function InviterCard() {
         )}
         {state === 'ask' && (
           <>
-            <p className="mt-2 text-[14px] leading-relaxed text-ink-700">
+            <p className="mt-2 text-body leading-relaxed text-ink-700">
               They invited you to Splitpost. Follow them if you'd like their posts in your Following feed.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -80,8 +80,8 @@ export function InviterCard() {
             </div>
           </>
         )}
-        {state === 'following' && <p className="mt-2 text-[14px] font-semibold text-brand-800">You're following {inviter.displayName}.</p>}
-        {state === 'later' && <p className="mt-2 text-[14px] text-ink-600">No problem. You can follow them from their profile any time.</p>}
+        {state === 'following' && <p className="mt-2 text-body font-semibold text-brand-800">You're following {inviter.displayName}.</p>}
+        {state === 'later' && <p className="mt-2 text-body text-ink-600">No problem. You can follow them from their profile any time.</p>}
         {error !== null && (
           <div className="mt-3">
             <Message tone="error">{messageFor(error)}</Message>
@@ -101,15 +101,15 @@ export function MySplitIntro({ heading = 'How My Split works', unified = false }
           <MySplitIcon className="h-6 w-6 text-brand-700" /> {heading}
         </h2>
       )}
-      <ol className="space-y-3 text-[15px] leading-relaxed text-ink-800">
+      <ol className="space-y-3 text-body leading-relaxed text-ink-800">
         <li className="flex gap-3">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-[13px] font-bold text-brand-800">1</span>
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-meta font-bold text-brand-800">1</span>
           <span>
             <strong>You add value.</strong> A thoughtful comment, a save, a share, or bringing a friend who follows a creator all count.
           </span>
         </li>
         <li className="flex gap-3">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-[13px] font-bold text-brand-800">2</span>
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-meta font-bold text-brand-800">2</span>
           <span>
             <strong>Splitpost recognizes it with Connection Points.</strong>{' '}
             {unified
@@ -118,7 +118,7 @@ export function MySplitIntro({ heading = 'How My Split works', unified = false }
           </span>
         </li>
         <li className="flex gap-3">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-[13px] font-bold text-brand-800">3</span>
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-meta font-bold text-brand-800">3</span>
           <span>
             <strong>My Split shows your share.</strong> During the pilot every value is simulated. Points are not money and nothing is paid.
           </span>
@@ -146,7 +146,7 @@ export function FirstPostGuide() {
     <div data-testid="first-post-guide">
       <Card className="p-4">
         <h2 className="font-display text-base font-extrabold text-ink-900">Your first post</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-relaxed text-ink-700">
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-body leading-relaxed text-ink-700">
           <li>Say hello and what people can expect from you.</li>
           <li>Pick a topic so people who care about it can find it.</li>
           <li>It goes into your followers’ Home feeds, newest first. Nothing is ranked or hidden, though who opens it is up to them.</li>

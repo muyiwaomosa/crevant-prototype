@@ -156,10 +156,10 @@ function JourneyRow({ audience, journey }: { audience: GoalAudience; journey: Pr
         <GoalRing done={set ? done : 0} total={total || 5} size={40} tone={audience === 'creator' ? 'brand' : 'green'} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-[14px] font-bold text-ink-900">{TITLE[audience]}</span>
+            <span className="text-body font-bold text-ink-900">{TITLE[audience]}</span>
             <StatusPill status={journey.status} />
           </span>
-          <span className="mt-0.5 block truncate text-[12.5px] text-ink-600">{journeyLine(journey)}</span>
+          <span className="mt-0.5 block truncate text-meta text-ink-600">{journeyLine(journey)}</span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
       </Link>
@@ -174,7 +174,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
       {steps.map((step, i) => (
         <li key={step.key} className="flex gap-3" data-done={step.done ? 'true' : 'false'} data-testid={`guide-step-${step.key}`}>
           <span
-            className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', step.done ? 'bg-[#0f7a64] text-white' : 'bg-brand-50 text-brand-700')}
+            className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', step.done ? 'bg-success text-white' : 'bg-brand-50 text-brand-700')}
             aria-hidden="true"
           >
             {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
@@ -182,7 +182,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
           <div className="min-w-0">
             <p className={clsx('font-semibold', step.done ? 'text-ink-500 line-through' : 'text-ink-900')}>
               {step.title}
-              {step.optional && !step.done && <span className="ml-1.5 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-bold text-ink-700 no-underline">Optional</span>}
+              {step.optional && !step.done && <span className="ml-1.5 rounded-full bg-ink-100 px-2 py-0.5 text-caption font-bold text-ink-700 no-underline">Optional</span>}
               {step.done && <span className="sr-only"> (done)</span>}
             </p>
             {!step.done && <p className="text-sm text-ink-600">{step.body}</p>}
@@ -200,7 +200,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
 
 function Bar({ done, total }: { done: number; total: number }) {
   return (
-    <span className="block h-1.5 overflow-hidden rounded-full bg-[#efe9de]" aria-hidden="true">
+    <span className="block h-1.5 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
       <span className="block h-full rounded-full bg-brand-600" style={{ width: `${total > 0 ? Math.round((100 * done) / total) : 0}%` }} />
     </span>
   )
@@ -240,7 +240,7 @@ export function HomeGuide() {
           aria-expanded={false}
           className="flex w-full items-center gap-3 rounded-full bg-white px-4 py-2.5 text-left shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]"
         >
-          <span className="line-clamp-2 min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-ink-900">
+          <span className="line-clamp-2 min-w-0 flex-1 text-meta font-semibold leading-snug text-ink-900">
             {!complete && `Getting started ${doneCount} of ${steps.length}`}
             {!complete && journeys.length > 0 && ' · '}
             {journeys
@@ -250,7 +250,7 @@ export function HomeGuide() {
               })
               .join(' · ')}
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-brand-700">
+          <span className="inline-flex shrink-0 items-center gap-1 text-meta font-semibold text-brand-700">
             Show <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </span>
         </button>
@@ -266,7 +266,7 @@ export function HomeGuide() {
             </h2>
             {!complete && (
               <>
-                <p className="mt-0.5 text-[13px] text-ink-600">
+                <p className="mt-0.5 text-meta text-ink-600">
                   {doneCount} of {steps.length} done. Ticked off from what you actually do.
                 </p>
                 <div className="mt-2">
@@ -275,7 +275,7 @@ export function HomeGuide() {
               </>
             )}
           </div>
-          <button type="button" onClick={() => set(true)} aria-expanded={true} className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold text-ink-600 hover:text-ink-900">
+          <button type="button" onClick={() => set(true)} aria-expanded={true} className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-meta font-semibold text-ink-600 hover:text-ink-900">
             Minimize <ChevronUp className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -286,13 +286,13 @@ export function HomeGuide() {
         )}
         {journeys.length > 0 && (
           <div className={complete ? 'mt-2' : 'mt-4 border-t border-ink-100 pt-3'}>
-            {!complete && <h3 className="mb-1 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-600">Your Splitpost Journey</h3>}
+            {!complete && <h3 className="mb-1 text-caption font-bold uppercase tracking-[0.1em] text-ink-600">Your Splitpost Journey</h3>}
             <ul className="space-y-1">
               {journeys.map(([a, j]) => (
                 <JourneyRow key={a} audience={a} journey={j} />
               ))}
             </ul>
-            <p className="mt-1 text-[12px] text-ink-600">Both apply to you automatically and are independent. Supporter earnings never need a post.</p>
+            <p className="mt-1 text-caption text-ink-600">Both apply to you automatically and are independent. Supporter earnings never need a post.</p>
           </div>
         )}
       </Card>
@@ -334,7 +334,7 @@ export function HelpPage() {
   const done = steps ? steps.filter((s) => s.done).length : 0
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-brand-700">
+      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700">
         <ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" /> Your profile
       </Link>
       <PageHeader title="Help & getting started" subtitle="Your first steps, a quick tour of the app, and how Splitpost works." />
@@ -347,7 +347,7 @@ export function HelpPage() {
             <p className="mt-2 text-sm text-ink-600">Loading your first steps…</p>
           ) : (
             <>
-              <p className="mt-0.5 text-[13px] text-ink-600">
+              <p className="mt-0.5 text-meta text-ink-600">
                 {checklistComplete(steps) ? 'All done. Well done.' : `${done} of ${steps.length} done.`}
               </p>
               <div className="mt-2">
@@ -367,8 +367,8 @@ export function HelpPage() {
               <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-ink-900">Take the app tour</span>
-              <span className="block text-[13px] text-ink-600">Five stops, about 30 seconds.</span>
+              <span className="block text-body font-semibold text-ink-900">Take the app tour</span>
+              <span className="block text-meta text-ink-600">Five stops, about 30 seconds.</span>
             </span>
             <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
           </button>
@@ -378,8 +378,8 @@ export function HelpPage() {
             <PlayCircle className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-ink-900">How Splitpost works</span>
-            <span className="block text-[13px] text-ink-600">The five welcome screens.</span>
+            <span className="block text-body font-semibold text-ink-900">How Splitpost works</span>
+            <span className="block text-meta text-ink-600">The five welcome screens.</span>
           </span>
           <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
         </Link>

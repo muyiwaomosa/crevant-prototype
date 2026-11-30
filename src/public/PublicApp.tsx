@@ -21,7 +21,6 @@ import { RegisterPage, registrationPolicies } from './auth/RegisterPage'
 import { ForgotPasswordPage } from './auth/ForgotPasswordPage'
 import { ConfirmPage } from './auth/ConfirmPage'
 import { SetPasswordPage } from './auth/SetPasswordPage'
-import { AccountPage } from './auth/AccountPage'
 import { RequireAuth } from './auth/AuthUi'
 import { MemberAreaBoundary, MemberAreaLoading } from './MemberAreaLoading'
 import { loadMemberRoutes, loadedMemberRoutes } from './memberAreaChunk'
@@ -29,7 +28,8 @@ import { loadMemberRoutes, loadedMemberRoutes } from './memberAreaChunk'
 const LazyMemberRoutes = lazy(loadMemberRoutes)
 
 /**
- * The members area: straight away when its code has already arrived (the
+ * The members area, /app/account included (SP-UX-001 UX-16: inside the
+ * members area's shell, not the public layout): straight away when its code has already arrived (the
  * usual case, since it starts downloading early), otherwise behind a short
  * loading state. Skipping Suspense when it isn't needed also skips React's
  * delay before revealing a suspended page.
@@ -128,14 +128,6 @@ function AllRoutes() {
             </RequireAuth>
           }
         />
-        <Route
-          path="app/account"
-          element={
-            <RequireAuth>
-              <AccountPage />
-            </RequireAuth>
-          }
-        />
         <Route path="*" element={<PublicNotFound />} />
       </Route>
       {memberAreaRoute()}
@@ -165,14 +157,6 @@ function MemberHostRoutes() {
           element={
             <RequireAuth>
               <SetPasswordPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="app/account"
-          element={
-            <RequireAuth>
-              <AccountPage />
             </RequireAuth>
           }
         />

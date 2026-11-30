@@ -4,7 +4,7 @@ import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { safeNext } from '../../auth/safeNext'
 import { preloadMemberArea } from '../memberAreaChunk'
-import { AuthCard, Field, Message, Spinner, Unavailable } from './AuthUi'
+import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable } from './AuthUi'
 
 /**
  * Email and password sign-in for invited members. There is no sign-up: the
@@ -56,7 +56,7 @@ export function SignInPage() {
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           {error && <Message tone="error">{error}</Message>}
           <Field id="email" label="Email address" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <Field id="password" label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <button type="submit" disabled={busy} className={`${buttonClass('primary', 'lg')} w-full`}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>

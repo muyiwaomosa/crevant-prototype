@@ -157,10 +157,10 @@ function UnifiedSplit({ p }: { p: ConnectionProgress }) {
   return (
     <section className="rounded-[26px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-20px_rgba(23,47,112,0.8)]" aria-labelledby="unified-title" data-testid="split-unified">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="unified-title" className="flex items-center gap-2 text-[14px] font-semibold text-[#e7edf9]">
+        <h2 id="unified-title" className="flex items-center gap-2 text-body font-semibold text-sp-muted-on-dark">
           <MySplitIcon className="h-5 w-5" strokeWidth={2.2} /> Your simulated rewards
         </h2>
-        <span className="rounded-full bg-[#e7f4f1] px-2.5 py-0.5 text-[11px] font-bold text-[#1f5e52]">Simulated</span>
+        <span className="rounded-full bg-sp-secondary-tint px-2.5 py-0.5 text-caption font-bold text-sp-secondary-text">Simulated</span>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="unified-rewards">
         {(
@@ -171,21 +171,21 @@ function UnifiedSplit({ p }: { p: ConnectionProgress }) {
           ] as const
         ).map(([key, label, note, cents, Icon]) => (
           <div key={key} className="rounded-2xl bg-white/10 px-3 py-2.5" data-testid={`unified-${key}`}>
-            <dt className="flex items-center gap-1 text-[12px] text-[#e7edf9]">
+            <dt className="flex items-center gap-1 text-caption text-sp-muted-on-dark">
               {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
               {label}
               {note && <span className="sr-only">, {note}</span>}
             </dt>
-            <dd className="font-display text-[21px] font-extrabold tabular-nums">{simulatedDollars(cents)}</dd>
+            <dd className="font-display text-title font-extrabold tabular-nums">{simulatedDollars(cents)}</dd>
             {note && (
-              <dd className="text-[11.5px] text-[#e7edf9]" aria-hidden="true">
+              <dd className="text-caption text-sp-muted-on-dark" aria-hidden="true">
                 {note}
               </dd>
             )}
           </div>
         ))}
       </dl>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-[12px] text-[#e7edf9]" data-testid="unified-points">
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-caption text-sp-muted-on-dark" data-testid="unified-points">
         {(
           [
             ['Connection Score', p.score],
@@ -195,20 +195,20 @@ function UnifiedSplit({ p }: { p: ConnectionProgress }) {
         ).map(([label, n]) => (
           <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
             <dt className="leading-tight">{label}</dt>
-            <dd className="font-display text-[17px] font-extrabold tabular-nums text-white">{fmt(n)}</dd>
+            <dd className="font-display text-subhead font-extrabold tabular-nums text-white">{fmt(n)}</dd>
           </div>
         ))}
       </dl>
       <div className="mt-4 rounded-2xl bg-white p-3 text-ink-800" data-testid="unified-qualification">
-        <p className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-ink-900">
-          Qualification <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[12px] text-brand-800" data-testid="unified-qualification-state">{QUALIFICATION_PILL[state]}</span>
+        <p className="flex flex-wrap items-center gap-2 text-meta font-bold text-ink-900">
+          Qualification <span className="rounded-full bg-brand-50 px-2 py-0.5 text-caption text-brand-800" data-testid="unified-qualification-state">{QUALIFICATION_PILL[state]}</span>
         </p>
-        <p className="mt-1 text-[13px] leading-relaxed" data-testid="unified-qualification-line">
+        <p className="mt-1 text-meta leading-relaxed" data-testid="unified-qualification-line">
           {qualificationLine(p)}
         </p>
         <OnHoldNote p={p} className="mt-1" />
       </div>
-      <p className="mt-3 text-[12.5px] leading-relaxed text-[#e7edf9]">
+      <p className="mt-3 text-meta leading-relaxed text-sp-muted-on-dark">
         Each month, your Connection Points share in the simulated fan rewards pool. Settled rewards stay locked until you qualify. Nothing is paid during the
         pilot, and points have no cash value.
       </p>
@@ -230,25 +230,25 @@ function EligibilityStatus({ progress, estimatedCents }: { progress: Enabled; es
     <div data-testid="split-eligibility">
       <Card className="p-5">
         <h2 className="font-display text-lg font-bold text-ink-900">Eligibility</h2>
-        <p className="mt-0.5 text-[13px] text-ink-600">{INDEPENDENCE}</p>
+        <p className="mt-0.5 text-meta text-ink-600">{INDEPENDENCE}</p>
         <div className="mt-3 space-y-3">
           {(['consumer', 'creator'] as const).map((a) => {
             const j = progress[a]
             return (
               <div key={a} className="rounded-2xl border border-ink-100 p-4" data-testid={`entitlement-${a}`}>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h3 className="font-display text-[16px] font-extrabold text-ink-900">{ENTITLEMENT[a]}</h3>
+                  <h3 className="font-display text-subhead font-extrabold text-ink-900">{ENTITLEMENT[a]}</h3>
                   <StatusPill status={j.status} testId={`entitlement-${a}-status`} />
                 </div>
                 {journeyNotices(progress, a).map((n) => (
-                  <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="progress-notice">
+                  <p key={`${n.kind}-${n.since}`} className="mt-2 rounded-xl bg-paper px-3 py-2 text-meta text-ink-800" data-testid="progress-notice">
                     {n.message}{' '}
                     <span className="text-ink-600">
                       {n.kind === 'hold' ? 'Nothing is taken: it is paused while we review it.' : 'To appeal, send us a message through Feedback.'}
                     </span>
                   </p>
                 ))}
-                <p className="mt-2 text-[13px] leading-relaxed text-ink-700" data-testid={`entitlement-${a}-line`}>
+                <p className="mt-2 text-meta leading-relaxed text-ink-700" data-testid={`entitlement-${a}-line`}>
                   {j.status === 'in_progress'
                     ? 'Not qualified yet. Your simulated earnings build up and stay locked until your eligibility review is approved.'
                     : statusLine(j, true, undefined)}
@@ -259,21 +259,21 @@ function EligibilityStatus({ progress, estimatedCents }: { progress: Enabled; es
           })}
         </div>
         {c && c.qualificationTarget > 0 && (
-          <p className="mt-3 text-[13px] text-ink-700" data-testid="split-qualification-target">
+          <p className="mt-3 text-meta text-ink-700" data-testid="split-qualification-target">
             Connection Score toward qualification: <strong className="tabular-nums text-ink-900">{fmt(Math.min(c.score, c.qualificationTarget))}</strong> of{' '}
             {fmt(c.qualificationTarget)}.
           </p>
         )}
-        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12.5px] leading-relaxed text-ink-700" data-testid="review-rule">
+        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-meta leading-relaxed text-ink-700" data-testid="review-rule">
           {REVIEW_RULE}
         </p>
-        <p className="mt-3 text-[13px] leading-relaxed text-ink-700" data-testid="earn-allocation">
+        <p className="mt-3 text-meta leading-relaxed text-ink-700" data-testid="earn-allocation">
           <strong className="text-ink-900">How contributions relate to rewards.</strong> Creator earnings are your simulated share of the advertising shown with
           your own posts. Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible Connection
           Points; in the pilot, only qualified referrals are reward eligible.
         </p>
         {locked && (
-          <p className="mt-2 text-[12px] text-ink-600" data-testid="split-attributed">
+          <p className="mt-2 text-caption text-ink-600" data-testid="split-attributed">
             Your legitimate allocated rewards remain attributed to you until you qualify, subject to applicable integrity and adjustment rules. All pilot
             amounts are simulated.
           </p>
@@ -289,7 +289,7 @@ export function simulatedDollars(cents: number) {
 }
 
 function SimulatedTag() {
-  return <span className="ml-1.5 rounded-full bg-[#e7f4f1] px-2 py-0.5 text-[11px] font-bold text-[#1f5e52]">Simulated</span>
+  return <span className="ml-1.5 rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Simulated</span>
 }
 
 function useMyPoints() {
@@ -320,7 +320,7 @@ function FounderReviewLink() {
 
 function Disclosure() {
   return (
-    <p className="rounded-xl bg-[#e7f4f1] px-3 py-2 text-[13px] text-[#1f5e52]" data-testid="split-disclosure">
+    <p className="rounded-xl bg-sp-secondary-tint px-3 py-2 text-meta text-sp-secondary-text" data-testid="split-disclosure">
       During the pilot all rewards and values are simulated. Connection Points have no cash value and nothing is paid out.
     </p>
   )
@@ -339,8 +339,8 @@ export function FirstUseTip({ id, children }: { id: string; children: React.Reac
   if (!open) return null
   return (
     <div className="rounded-2xl border-2 border-brand-100 bg-white p-4" data-testid={`tip-${id}`}>
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-700">New here</p>
-      <p className="mt-1 text-[14px] leading-relaxed text-ink-800">{children}</p>
+      <p className="text-caption font-extrabold uppercase tracking-wider text-brand-700">New here</p>
+      <p className="mt-1 text-body leading-relaxed text-ink-800">{children}</p>
       <div className="mt-2 flex justify-end">
         <button
           type="button"
@@ -368,36 +368,36 @@ function SplitHero({ creator, supporter }: { creator: EarningsByState; supporter
   return (
     <section className="rounded-[26px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-20px_rgba(23,47,112,0.8)]" aria-labelledby="split-total-label" data-testid="split-hero">
       <div className="flex items-center justify-between gap-3">
-        <span id="split-total-label" className="flex items-center gap-2 text-[13px] font-semibold text-[#d3def3]">
+        <span id="split-total-label" className="flex items-center gap-2 text-meta font-semibold text-sp-muted-on-dark">
           <MySplitIcon className="h-5 w-5" strokeWidth={2.2} /> Your split so far
         </span>
-        <span className="rounded-full bg-[#e7f4f1] px-2.5 py-0.5 text-[11px] font-bold text-[#1f5e52]">Simulated</span>
+        <span className="rounded-full bg-sp-secondary-tint px-2.5 py-0.5 text-caption font-bold text-sp-secondary-text">Simulated</span>
       </div>
-      <p className="mt-1 font-display text-[44px] font-extrabold leading-none tracking-tight tabular-nums" data-testid="split-total">
+      <p className="mt-1 font-display text-hero font-extrabold leading-none tracking-tight tabular-nums" data-testid="split-total">
         {simulatedDollars(total)}
       </p>
       <dl className="mt-4 grid grid-cols-2 gap-2" data-testid="split-amounts" aria-label="Locked and unlocked">
         <div className="rounded-2xl bg-white/10 px-3 py-2.5">
-          <dt className="flex items-center gap-1 text-[12px] text-[#d3def3]">
+          <dt className="flex items-center gap-1 text-caption text-sp-muted-on-dark">
             <Unlock className="h-3.5 w-3.5" aria-hidden="true" /> Unlocked
           </dt>
-          <dd className="font-display text-[21px] font-extrabold tabular-nums" data-testid="split-unlocked">
+          <dd className="font-display text-title font-extrabold tabular-nums" data-testid="split-unlocked">
             {simulatedDollars(unlocked)}
           </dd>
         </div>
         <div className="rounded-2xl bg-white/10 px-3 py-2.5">
-          <dt className="flex items-center gap-1 text-[12px] text-[#d3def3]">
+          <dt className="flex items-center gap-1 text-caption text-sp-muted-on-dark">
             <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Locked
           </dt>
-          <dd className="font-display text-[21px] font-extrabold tabular-nums" data-testid="split-locked">
+          <dd className="font-display text-title font-extrabold tabular-nums" data-testid="split-locked">
             {simulatedDollars(locked)}
           </dd>
         </div>
       </dl>
-      <p className="mt-2 text-[12.5px] text-[#d3def3]" data-testid="split-by-entitlement">
+      <p className="mt-2 text-meta text-sp-muted-on-dark" data-testid="split-by-entitlement">
         {ENTITLEMENT.consumer} {simulatedDollars(supporter.accumulatedCents)} · {ENTITLEMENT.creator} {simulatedDollars(creator.accumulatedCents)}
       </p>
-      <p className="mt-3 text-[13px] leading-relaxed text-[#e7edf9]">
+      <p className="mt-3 text-meta leading-relaxed text-sp-muted-on-dark">
         {total === 0
           ? 'Nothing yet. Your split grows as you post and as you support the creators you value. Your goals below show where to start.'
           : 'Locked amounts are held until all the goals for those earnings are met and the eligibility review is approved. Nothing unlocks automatically, and nothing is paid during the pilot.'}
@@ -427,13 +427,13 @@ export function NextActions({ progress }: { progress: Enabled | null }) {
               return (
                 <li key={`${s.audience}-${s.step.metric}`} className="px-5 py-3.5" data-testid="next-action">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-[14.5px] font-semibold text-ink-900">{goalText(s.step.metric).label}</span>
+                    <span className="text-body font-semibold text-ink-900">{goalText(s.step.metric).label}</span>
                     <EntitlementTag audience={s.audience} />
                   </div>
-                  <p className="mt-0.5 text-[13px] text-ink-600">
+                  <p className="mt-0.5 text-meta text-ink-600">
                     {Math.min(s.step.value, s.step.target)} of {s.step.target}. {remainingText(s.step)}.
                   </p>
-                  {i === 0 && <p className="mt-1 text-[13px] leading-relaxed text-ink-700">{whyItMatters(s)}</p>}
+                  {i === 0 && <p className="mt-1 text-meta leading-relaxed text-ink-700">{whyItMatters(s)}</p>}
                   {action && (
                     <Link to={action.to} className={`${buttonClass(i === 0 ? 'primary' : 'secondary', 'sm')} mt-2 h-auto! min-h-8 max-w-full whitespace-normal! py-1.5 text-center`} data-testid="next-action-link">
                       {action.label}
@@ -444,7 +444,7 @@ export function NextActions({ progress }: { progress: Enabled | null }) {
             })}
           </ol>
         ) : progress ? (
-          <p className="px-5 py-4 text-[14px] text-ink-700">
+          <p className="px-5 py-4 text-body text-ink-700">
             No goal is waiting on you right now. Your earnings’ status is shown under Earn above. You can keep supporting the creators you value.
           </p>
         ) : (
@@ -457,8 +457,8 @@ export function NextActions({ progress }: { progress: Enabled | null }) {
               <li key={a.label} data-testid="next-action">
                 <Link to={a.to} className="flex items-center gap-3 px-5 py-3.5 hover:bg-ink-50">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14.5px] font-semibold text-ink-900">{a.label}</span>
-                    <span className="block text-[13px] text-ink-600">{a.body}</span>
+                    <span className="block text-body font-semibold text-ink-900">{a.label}</span>
+                    <span className="block text-meta text-ink-600">{a.body}</span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
                 </Link>
@@ -476,15 +476,15 @@ export function Achievements({ progress }: { progress: Enabled }) {
   const items = journeyAchievements(progress)
   return (
     <div data-testid="split-achievements">
-      <h3 className="mb-2 text-[14px] font-bold text-ink-900">Achievements</h3>
+      <h3 className="mb-2 text-body font-bold text-ink-900">Achievements</h3>
       {items.length === 0 ? (
-        <p className="text-[13.5px] text-ink-600">Each goal you meet is listed here, and stays.</p>
+        <p className="text-meta text-ink-600">Each goal you meet is listed here, and stays.</p>
       ) : (
         <Card className="p-0">
           <ul className="divide-y divide-ink-100">
             {items.map((a) => (
-              <li key={a.key} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-3 text-[14px]" data-testid="achievement">
-                <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0f7a64] text-white" aria-hidden="true">
+              <li key={a.key} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-3 text-body" data-testid="achievement">
+                <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-success text-white" aria-hidden="true">
                   <Check className="h-3.5 w-3.5" strokeWidth={3} />
                 </span>
                 <span className="min-w-0 flex-1 font-semibold text-ink-900">{a.title}</span>
@@ -582,11 +582,11 @@ function HowMySplitWorks({ rulesFromSchedule = false, unified = false }: { rules
         <div className="mt-4 divide-y divide-ink-100 border-t border-ink-100">
           {HOW_IT_WORKS.map((t) => (
             <details key={t.key} className="group py-1" data-testid={`explain-${t.key}`}>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[14.5px] font-semibold text-ink-900">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-body font-semibold text-ink-900">
                 <span>{t.title}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
-              <div className="space-y-2 pb-3 text-[13.5px] leading-relaxed text-ink-700">
+              <div className="space-y-2 pb-3 text-meta leading-relaxed text-ink-700">
                 {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : unified && UNIFIED_HOW[t.key] ? UNIFIED_HOW[t.key] : t.body).map((p) => (
                   <p key={p}>{p}</p>
                 ))}
@@ -594,8 +594,8 @@ function HowMySplitWorks({ rulesFromSchedule = false, unified = false }: { rules
             </details>
           ))}
         </div>
-        <h3 className="mt-4 text-[13px] font-bold text-ink-900">The words on this page</h3>
-        <dl className="mt-2 space-y-2 text-[13.5px] leading-relaxed text-ink-700" data-testid="split-terms">
+        <h3 className="mt-4 text-meta font-bold text-ink-900">The words on this page</h3>
+        <dl className="mt-2 space-y-2 text-meta leading-relaxed text-ink-700" data-testid="split-terms">
           <div>
             <dt className="inline font-semibold text-ink-900">Your split </dt>
             <dd className="inline">is everything you have accumulated: creator earnings from ads shown with your posts, and supporter earnings for helping creators grow.</dd>
@@ -658,15 +658,15 @@ function CreatorShare() {
         <h2 className="font-display text-lg font-bold text-ink-900">
           Your simulated creator share <SimulatedTag />
         </h2>
-        <div className="mt-2 grid h-9 grid-cols-3 overflow-hidden rounded-xl text-[13px] font-semibold" aria-label="Shared between you, the fan rewards pool and Splitpost">
+        <div className="mt-2 grid h-9 grid-cols-3 overflow-hidden rounded-xl text-meta font-semibold" aria-label="Shared between you, the fan rewards pool and Splitpost">
           <span className="grid place-items-center bg-brand-700 text-white">You</span>
-          <span className="grid place-items-center bg-[#a8d9cf] text-ink-900">Fans</span>
+          <span className="grid place-items-center bg-sp-secondary text-ink-900">Fans</span>
           <span className="grid place-items-center bg-ink-100 text-ink-800">Splitpost</span>
         </div>
-        <p className="mt-2 text-[13px] text-ink-600">
+        <p className="mt-2 text-meta text-ink-600">
           Ads placed with your posts are shared between you, the fan rewards pool and Splitpost. Ads elsewhere in the app aren't part of creator shares.
         </p>
-        <ul className="mt-3 space-y-1 text-[14px]">
+        <ul className="mt-3 space-y-1 text-body">
           {months.map((e) => (
             <li key={e.month} className="flex justify-between">
               <span>{new Date(e.month.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</span>
@@ -674,7 +674,7 @@ function CreatorShare() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[13px] text-ink-700">Nothing is paid during the pilot.</p>
+        <p className="mt-2 text-meta text-ink-700">Nothing is paid during the pilot.</p>
       </Card>
     </div>
   )
@@ -686,37 +686,37 @@ function PointsSummary({ points }: { points: MyPoints | null | undefined }) {
     <Card className="p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-lg font-bold text-ink-900">Connection Points</h2>
-        <span className="text-[12px] text-ink-500">No cash value</span>
+        <span className="text-caption text-ink-500">No cash value</span>
       </div>
-      <p className="mt-1 text-[13.5px] text-ink-600">
+      <p className="mt-1 text-meta text-ink-600">
         Recognition for how you help creators grow: thoughtful comments, saves, reposts, shares, and inviting people who go on to follow a creator.
       </p>
       {points === undefined && <p className="mt-3 text-sm text-ink-600">Loading your points…</p>}
       {points === null && (
-        <p className="mt-3 text-[14px] text-ink-700">
+        <p className="mt-3 text-body text-ink-700">
           <strong className="text-ink-900">Coming in the pilot:</strong> your points, which ones are redemption eligible, and an estimate of what eligible points would be worth from the simulated fan pool.
         </p>
       )}
       {points && (
         <dl className="mt-3 grid grid-cols-2 gap-3" data-testid="split-points">
           <div className="rounded-2xl bg-paper p-3">
-            <dt className="text-[13px] text-ink-600">Recognized</dt>
+            <dt className="text-meta text-ink-600">Recognized</dt>
             <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{points.recognized}</dd>
-            <dd className="text-[12px] text-ink-600">Counts your contribution. Not reward-eligible.</dd>
+            <dd className="text-caption text-ink-600">Counts your contribution. Not reward-eligible.</dd>
           </div>
           <div className="rounded-2xl bg-paper p-3">
-            <dt className="text-[13px] text-ink-600">Reward-eligible</dt>
+            <dt className="text-meta text-ink-600">Reward-eligible</dt>
             <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{points.redeemableApproved}</dd>
-            <dd className="text-[12px] text-ink-600">
+            <dd className="text-caption text-ink-600">
               From qualified referrals.{points.redeemablePending > 0 ? ` ${points.redeemablePending} waiting for review.` : ''}
             </dd>
           </div>
-          <div className="col-span-2 rounded-2xl border border-dashed border-[#a8d9cf] p-3">
-            <dt className="text-[13px] text-ink-600">
+          <div className="col-span-2 rounded-2xl border border-dashed border-sp-secondary p-3">
+            <dt className="text-meta text-ink-600">
               Estimated value of your redeemable points <SimulatedTag />
             </dt>
             <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{simulatedDollars(points.simulatedValueCents)}</dd>
-            <dd className="text-[12px] text-ink-600">
+            <dd className="text-caption text-ink-600">
               From the simulated fan rewards pool, shared across all approved redeemable points.
               {points.settled > 0 ? ` ${points.settled} points already allocated in simulated month closes.` : ''}
             </dd>
@@ -780,8 +780,8 @@ function History() {
     return (
       <Card className="p-6 text-center">
         <h3 className="font-display text-lg font-extrabold">Nothing here yet</h3>
-        <p className="mt-2 text-[14px] text-ink-700">Your contributions will be listed here, newest first: thoughtful comments, saves, reposts, shares and qualified referrals.</p>
-        {error !== null && <p className="mt-2 text-[13px] text-ink-600">{messageFor(error)}</p>}
+        <p className="mt-2 text-body text-ink-700">Your contributions will be listed here, newest first: thoughtful comments, saves, reposts, shares and qualified referrals.</p>
+        {error !== null && <p className="mt-2 text-meta text-ink-600">{messageFor(error)}</p>}
       </Card>
     )
   const shown = full ? rows : rows.slice(0, 5)
@@ -790,16 +790,16 @@ function History() {
       <Card className="p-0">
         <ul className="divide-y divide-ink-100" data-testid="points-history">
           {shown.map((r) => (
-            <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-[14px]">
+            <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-body">
               <div className="min-w-0">
                 <p className="font-semibold text-ink-900">{ACTION_LABEL[r.action] ?? r.action}</p>
-                <p className="truncate text-[13px] text-ink-600">
+                <p className="truncate text-meta text-ink-600">
                   {STATUS_LABEL[r.status] ?? r.status}
                   {r.creator ? ` · ${r.creator.displayName}` : ''}
                   {` · ${new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
                 </p>
               </div>
-              <span className={`shrink-0 font-display font-extrabold tabular-nums ${r.points < 0 ? 'text-[#b4233a]' : 'text-ink-900'}`}>
+              <span className={`shrink-0 font-display font-extrabold tabular-nums ${r.points < 0 ? 'text-danger' : 'text-ink-900'}`}>
                 {r.points > 0 ? `+${r.points}` : r.points}
               </span>
             </li>
@@ -856,7 +856,7 @@ export function RewardsReviewPage() {
           <h2 className="font-display text-lg font-bold text-ink-900">
             Reconciliation <SimulatedTag />
           </h2>
-          <dl className="mt-3 grid grid-cols-2 gap-3 text-[14px] sm:grid-cols-4" data-testid="rewards-overview">
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-body sm:grid-cols-4" data-testid="rewards-overview">
             {[
               ['Revenue (net)', simulatedDollars(overview.revenueCents)],
               ['Creators (content ads)', simulatedDollars(overview.creatorCents)],
@@ -868,12 +868,12 @@ export function RewardsReviewPage() {
               ['Recognized', overview.recognized],
             ].map(([k, v]) => (
               <div key={k as string}>
-                <dt className="text-[12px] text-ink-600">{k}</dt>
+                <dt className="text-caption text-ink-600">{k}</dt>
                 <dd className="font-semibold tabular-nums text-ink-900">{v}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-[12.5px] text-ink-600">
+          <p className="mt-3 text-meta text-ink-600">
             Rules {overview.ruleVersion}. Awards {overview.paused ? 'paused' : 'on'}. Creators plus pool plus Splitpost always equal revenue.
           </p>
         </Card>
@@ -886,7 +886,7 @@ export function RewardsReviewPage() {
         {queue && queue.length > 0 && (
           <ul className="mt-3 space-y-2" data-testid="referral-queue">
             {queue.map((q) => (
-              <li key={q.awardId} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3 text-[14px]">
+              <li key={q.awardId} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3 text-body">
                 <span>
                   <strong>@{q.referrer ?? 'deleted'}</strong> referred <strong>@{q.referred ?? 'deleted'}</strong>, whose first follow was @{q.firstFollow ?? 'deleted'}
                 </span>
@@ -969,7 +969,7 @@ function SimulatedMonthTools({ onChange }: { onChange: () => Promise<void> }) {
       <h2 className="font-display text-lg font-bold text-ink-900">
         Simulated revenue and month close <SimulatedTag />
       </h2>
-      <p className="text-[13px] text-ink-600">For the pilot model only, until advertising records revenue from campaigns. Nothing is collected or paid.</p>
+      <p className="text-meta text-ink-600">For the pilot model only, until advertising records revenue from campaigns. Nothing is collected or paid.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold text-ink-800">
           Month
@@ -1049,7 +1049,7 @@ function Opportunities() {
     <div className="space-y-4">
       <Card className="p-5">
         <h2 className="font-display text-lg font-extrabold">Invite someone who'd value it</h2>
-        <p className="mt-2 text-[14px] leading-relaxed text-ink-700">
+        <p className="mt-2 text-body leading-relaxed text-ink-700">
           Share your personal link with an adult who would enjoy the creators you follow. When they join through it and follow a creator, that's a direct contribution to that creator's growth.
         </p>
         {error !== null && <div className="mt-3"><Message tone="error">{messageFor(error)}</Message></div>}
@@ -1057,7 +1057,7 @@ function Opportunities() {
         {code === null && error === null && <p className="mt-3 text-sm text-ink-600">Personal links aren't available yet.</p>}
         {link && (
           <div className="mt-4 space-y-3">
-            <div className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-[13px] text-ink-900" data-testid="referral-link">
+            <div className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-meta text-ink-900" data-testid="referral-link">
               {link}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1074,7 +1074,7 @@ function Opportunities() {
             </div>
           </div>
         )}
-        <p className="mt-4 text-[12.5px] text-ink-600">
+        <p className="mt-4 text-meta text-ink-600">
           Places in the pilot are limited and registration can be paused. People can only join through a valid link. Rewards for referrals are simulated and not yet switched on.
         </p>
       </Card>

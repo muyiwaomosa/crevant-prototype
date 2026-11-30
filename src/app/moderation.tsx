@@ -64,7 +64,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
 /** Shown before every report: what reporting is, and what it isn't. */
 export function SafetyNotice() {
   return (
-    <div role="note" className="flex gap-3 rounded-2xl bg-[#fff6e6] px-4 py-3 text-sm leading-relaxed text-[#6b4300] ring-1 ring-[#f3d79c]">
+    <div role="note" className="flex gap-3 rounded-2xl bg-warning-tint px-4 py-3 text-sm leading-relaxed text-warning ring-1 ring-warning/30">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
       <div>
         <p className="font-semibold">Reporting isn't an emergency service.</p>
@@ -165,7 +165,7 @@ export function ReportDialog({ target, targetId, name, onClose }: { target: Repo
                 <label
                   key={r.value}
                   className={clsx(
-                    'flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 text-[15px] focus-within:ring-2 focus-within:ring-brand-300',
+                    'flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 text-body focus-within:ring-2 focus-within:ring-brand-300',
                     reason === r.value ? 'border-brand-500 bg-brand-50' : 'border-ink-200 bg-white',
                   )}
                 >
@@ -187,7 +187,7 @@ export function ReportDialog({ target, targetId, name, onClose }: { target: Repo
               aria-describedby={`${detailsId}-count`}
               className="mt-1.5 block w-full resize-none rounded-2xl border border-ink-200 bg-white px-4 py-3 text-base text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
             />
-            <p id={`${detailsId}-count`} className={clsx('mt-1 text-right text-sm tabular-nums', used > LIMITS.reportDetails ? 'font-semibold text-[#8a2018]' : 'text-ink-500')}>
+            <p id={`${detailsId}-count`} className={clsx('mt-1 text-right text-sm tabular-nums', used > LIMITS.reportDetails ? 'font-semibold text-danger' : 'text-ink-500')}>
               {used}/{LIMITS.reportDetails}
             </p>
           </div>
@@ -230,7 +230,7 @@ const TARGET_LABEL: Record<ReportTarget, string> = { post: 'Post', comment: 'Com
 
 function PriorityBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#fde8ea] px-2.5 py-0.5 text-[13px] font-semibold text-[#8a2018]">
+    <span className="inline-flex items-center gap-1 rounded-full bg-danger-tint px-2.5 py-0.5 text-meta font-semibold text-danger">
       <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Priority: safety
     </span>
   )
@@ -292,13 +292,13 @@ export function ModerationQueuePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {r.priority && <PriorityBadge />}
                     <span className="font-semibold text-ink-900">{reasonLabel(r.reason)}</span>
-                    <span className="text-[13px] text-ink-500">
+                    <span className="text-meta text-ink-500">
                       {TARGET_LABEL[r.targetType]}
                       {r.targetUsername ? ` by @${r.targetUsername}` : ''} · <When iso={r.createdAt} />
                     </span>
                   </div>
-                  {r.excerpt && <p className="mt-2 line-clamp-2 text-[15px] text-ink-800">{r.excerpt}</p>}
-                  <p className="mt-2 text-[13px] text-ink-500">
+                  {r.excerpt && <p className="mt-2 line-clamp-2 text-body text-ink-800">{r.excerpt}</p>}
+                  <p className="mt-2 text-meta text-ink-500">
                     {tab === 'open'
                       ? `${r.openReportsForTarget} open ${r.openReportsForTarget === 1 ? 'report' : 'reports'} on this ${r.targetType}`
                       : STATUS_TEXT[r.status]}
@@ -408,14 +408,14 @@ export function ModerationReportPage() {
             <p className="mt-1 text-sm text-ink-600">The copy was erased 90 days after the report was resolved.</p>
           ) : r.targetType !== 'profile' ? (
             <>
-              <p className="mt-1 text-[13px] text-ink-500">
+              <p className="mt-1 text-meta text-ink-500">
                 By {snap.author_display_name} (@{snap.author_username})
               </p>
-              {snap.body && <p className="mt-1 whitespace-pre-wrap break-words text-[15px] text-ink-900">{snap.body}</p>}
+              {snap.body && <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink-900">{snap.body}</p>}
               {snap.media_full_path && (snap.media_kind === 'video' ? <ReportVideo reportId={r.id} /> : <ReportPhoto reportId={r.id} />)}
             </>
           ) : (
-            <dl className="mt-1 grid gap-1 text-[15px] text-ink-900">
+            <dl className="mt-1 grid gap-1 text-body text-ink-900">
               <div>
                 <dt className="sr-only">Name</dt>
                 <dd>
@@ -424,13 +424,13 @@ export function ModerationReportPage() {
               </div>
               {snap.bio && (
                 <div>
-                  <dt className="text-[13px] text-ink-500">Bio</dt>
+                  <dt className="text-meta text-ink-500">Bio</dt>
                   <dd>{snap.bio}</dd>
                 </div>
               )}
               {snap.follow_reason && (
                 <div>
-                  <dt className="text-[13px] text-ink-500">Why follow</dt>
+                  <dt className="text-meta text-ink-500">Why follow</dt>
                   <dd>{snap.follow_reason}</dd>
                 </div>
               )}
@@ -477,7 +477,7 @@ export function ModerationReportPage() {
             </button>
           )}
         </div>
-        <p className="text-[13px] text-ink-500">
+        <p className="text-meta text-ink-500">
           Hide removes it for every member until restored. Dismiss closes the reports and changes nothing. Every action is recorded.
         </p>
       </Card>
@@ -603,7 +603,7 @@ export function MemberActionsPanel({ memberId, reportId, defaultReason }: { memb
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[13px] text-ink-500">
+        <p className="mt-2 text-meta text-ink-500">
           One step at a time: a warning before a restriction, a restriction before a suspension. Threats, self-harm and hate can go straight to any step.
         </p>
         {level !== 'warning' && (
@@ -740,22 +740,22 @@ export function ModerationAppealsPage() {
           {items.map((a) => (
             <li key={a.id}>
               <Card className="space-y-2 p-4">
-                <p className="flex flex-wrap items-center gap-2 text-[13px] text-ink-500">
+                <p className="flex flex-wrap items-center gap-2 text-meta text-ink-500">
                   <span className="font-semibold text-ink-900">{APPEAL_KIND[a.kind] ?? a.kind}</span>
                   {a.reason && <span>{reasonLabel(a.reason)}</span>}
                   <span>
                     @{a.memberUsername ?? 'deleted account'} · <When iso={a.createdAt} />
                   </span>
                 </p>
-                {a.excerpt && <blockquote className="border-l-4 border-ink-200 pl-3 text-[14px] text-ink-600">{a.excerpt}</blockquote>}
-                <p className="whitespace-pre-wrap text-[15px] text-ink-900">{a.body}</p>
+                {a.excerpt && <blockquote className="border-l-4 border-ink-200 pl-3 text-body text-ink-600">{a.excerpt}</blockquote>}
+                <p className="whitespace-pre-wrap text-body text-ink-900">{a.body}</p>
                 {a.status === 'open' ? (
                   <>
                     {a.decidedOriginal && a.anotherModeratorAvailable && (
-                      <p className="text-sm font-semibold text-[#6b4300]">You took the original action. Another moderator should decide this one.</p>
+                      <p className="text-sm font-semibold text-warning">You took the original action. Another moderator should decide this one.</p>
                     )}
                     {a.decidedOriginal && !a.anotherModeratorAvailable && (
-                      <p className="text-sm font-semibold text-[#6b4300]" data-testid="sole-moderator">
+                      <p className="text-sm font-semibold text-warning" data-testid="sole-moderator">
                         You took the original action and no other moderator is available, so you may decide it. This is recorded as a conflict of interest: write
                         your reason, and the member is told the same moderator reviewed it.
                       </p>

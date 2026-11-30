@@ -26,6 +26,19 @@ export function tintFor(id: string) {
 }
 
 /**
+ * The start of a text post for a tile (UX-17): at most `max` characters, cut
+ * at a word boundary and ended with an ellipsis, so a tile never shows half
+ * a word or half a line. The tile's line clamp then trims it to what fits.
+ */
+export function excerpt(body: string, max = 140): string {
+  const text = body.replace(/\s+/g, ' ').trim()
+  if (text.length <= max) return text
+  const cut = text.slice(0, max + 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max * 0.5 ? cut.slice(0, space) : text.slice(0, max)).replace(/[\s.,;:!?'"“”‘’-]+$/u, '')}…`
+}
+
+/**
  * One post as a square grid tile (Discover's "Posts you might value", a
  * profile's posts). A photo fills the tile; a video shows its poster or first
  * frame with a small video mark (cobalt until it loads); a text post is set in the display face on its tint. The link names
@@ -36,29 +49,40 @@ export function PostTile({ post, className }: { post: Post; className?: string }
   const t = tintFor(post.id)
   // The official welcome post: the first face of "How Splitpost works" (welcome.tsx), not its raw text.
   const welcome = useIsOfficial(post.author.id) && !kind && isWelcomeText(post.body)
+  const text = !kind && !welcome ? excerpt(post.body) : ''
+  // A text tile's name holds exactly the words it shows (WCAG 2.5.3).
   const label = welcome
     ? `How Splitpost works, the welcome post by ${post.author.displayName}`
-    : `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${post.author.displayName}${post.body ? `: ${post.body.slice(0, 80)}` : ''}`
+    : text
+      ? `Post by ${post.author.displayName}: ${text}`
+      : `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${post.author.displayName}${post.body ? `: ${excerpt(post.body, 80)}` : ''}`
   return (
     <Link
       to={`/app/post/${post.id}`}
       aria-label={label}
       data-testid="post-tile"
       data-kind={kind ?? 'text'}
-      className={clsx('relative block aspect-square overflow-hidden focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300', className)}
+      className={clsx('@container relative block aspect-square overflow-hidden focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300', className)}
       style={kind || welcome ? undefined : { background: t.bg, color: t.fg }}
     >
       {welcome && (
         <span aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-brand-600 p-3 text-center text-white">
           <SplitpostLogo className="h-12 w-12" />
-          <span className="font-display text-[14px] font-extrabold leading-snug">How Splitpost works</span>
+          <span className="font-display text-meta font-extrabold leading-snug">How Splitpost works</span>
         </span>
       )}
       {kind === 'photo' && <PhotoThumb post={post} />}
       {kind === 'video' && <VideoThumb post={post} />}
       {!kind && !welcome && (
-        <span aria-hidden="true" className="absolute inset-0 p-3 font-display text-[14px] font-extrabold leading-snug [display:-webkit-box] [-webkit-line-clamp:5] [-webkit-box-orient:vertical] overflow-hidden">
-          {post.body}
+        // UX-17: the padding sits outside the clamped text, so no part of a further line shows; the
+        // number of lines follows the tile's size (a third of a phone, or of the 600px column).
+        <span aria-hidden="true" className="absolute inset-0 overflow-hidden p-3">
+          <span
+            data-testid="tile-text"
+            className="line-clamp-3 font-display text-body font-extrabold leading-snug break-words @[7rem]:line-clamp-4 @[8.5rem]:line-clamp-5 @[10rem]:line-clamp-6 @[11.5rem]:line-clamp-7"
+          >
+            {text}
+          </span>
         </span>
       )}
     </Link>

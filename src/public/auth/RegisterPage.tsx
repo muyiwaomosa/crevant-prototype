@@ -4,7 +4,7 @@ import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { CAPTCHA_NEEDED, CaptchaBox, useCaptcha } from '../../auth/captcha'
 import { preloadMemberArea } from '../memberAreaChunk'
-import { AuthCard, Field, Message, Unavailable } from './AuthUi'
+import { AuthCard, Field, Message, PasswordField, Unavailable } from './AuthUi'
 import { passwordProblem } from './SetPasswordPage'
 import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
 import { MEMBER_APP_HOSTS } from '../../entry'
@@ -250,8 +250,8 @@ export function RegisterPage({
       <form onSubmit={onSubmit} className="space-y-4" noValidate data-testid="register-form">
         {error && <Message tone="error">{error}</Message>}
         <Field id="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Field id="password" label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        <Field id="confirm" label="Confirm password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <PasswordField id="confirm" label="Confirm password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         <label className="flex items-start gap-3 text-sm text-ink-800">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>
