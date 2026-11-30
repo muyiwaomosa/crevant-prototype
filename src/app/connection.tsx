@@ -115,6 +115,16 @@ function ProgressBar({ pct, label, tone = 'brand', size = 'normal' }: { pct: num
   )
 }
 
+/** The visible name of the bar under it (UX-17), so the two bars can't be confused. */
+function BarLabel({ label, value }: { label: string; value?: string }) {
+  return (
+    <p className="flex items-baseline justify-between gap-3 pt-1 text-caption font-semibold text-ink-600" data-testid="connection-bar-label">
+      <span>{label}</span>
+      {value && <span className="tabular-nums text-ink-700">{value}</span>}
+    </p>
+  )
+}
+
 /** The score that counts toward qualification: points on integrity hold don't, until the review clears them. */
 export const qualifyingScore = (p: ConnectionProgress) => Math.max(0, p.score - p.onHold)
 
@@ -200,18 +210,24 @@ export function ConnectionCard() {
         </h2>
         {!collapsed && (
           <div id={bodyId} className="space-y-2 px-4 pb-4" data-testid="connection-card-body">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px] text-ink-700">
+            {/* UX-17 (stopgap until UX-09 replaces this card): each bar says what it measures. */}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-meta text-ink-700">
+              {p.dailyLimit > 0 && (
+                <p className="text-caption font-semibold text-ink-600" data-testid="connection-bar-label">
+                  Today's points
+                </p>
+              )}
               <p data-testid="connection-today">
                 <strong className="tabular-nums text-ink-900">+{fmt(p.today)}</strong>
                 {p.dailyLimit > 0 ? ` of ${fmt(p.dailyLimit)} today` : ' earned today'}
               </p>
-              {p.dailyLimit > 0 && (
-                <p data-testid="connection-month">
-                  <strong className="tabular-nums text-ink-900">+{fmt(p.thisMonth)}</strong> this month
-                </p>
-              )}
             </div>
             {p.dailyLimit > 0 && <ProgressBar pct={(p.today / p.dailyLimit) * 100} label="Today's Connection Points" size="thin" />}
+            {p.dailyLimit > 0 && (
+              <p className="text-meta text-ink-700" data-testid="connection-month">
+                <strong className="tabular-nums text-ink-900">+{fmt(p.thisMonth)}</strong> this month
+              </p>
+            )}
             {limitReached && (
               <p className="rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-800" data-testid="connection-limit">
                 You've reached today's points limit. You can keep engaging; points start again tomorrow.
@@ -219,6 +235,7 @@ export function ConnectionCard() {
             )}
             {toQualify !== null ? (
               <>
+                <BarLabel label="Progress to qualification" value={`${fmt(qualifyingScore(p))} of ${fmt(p.qualificationTarget)}`} />
                 <ProgressBar pct={(qualifyingScore(p) / p.qualificationTarget) * 100} label="Progress to qualification" />
                 <p className="text-[13px] text-ink-700" data-testid="connection-next">
                   {fmt(toQualify)} points to {fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards
@@ -227,6 +244,7 @@ export function ConnectionCard() {
               </>
             ) : (
               <>
+                <BarLabel label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
                 <ProgressBar pct={top ? 100 : p.progressPct} label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
                 <p className="text-[13px] text-ink-700" data-testid="connection-next">
                   {nextLine(p)}
