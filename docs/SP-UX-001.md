@@ -43,6 +43,8 @@ Production context that shapes this assessment:
 | UX-13 | Case-preserving usernames | New capability | No | M | P3 |
 | UX-14 | Show/hide password | Usability refinement | Yes | S | P1 |
 | UX-15 | Design system, signature components, states, microinteractions | Refinement across the app | Yes | L (phased) | P1 foundation |
+| UX-16 | "Your account" opens outside the app, in the public site layout | Defect (navigation) | Yes | S | P1 |
+| UX-17 | Setup shows a raw timestamp ("Created 11/30/2026, 5:20:37 PM"); the Score card has two unlabelled bars; own-profile text tiles cut off mid-word | Defects (polish) | Yes | S | P1 |
 
 Effort: S under a day, M one to three days, L more than three days.
 
@@ -505,6 +507,27 @@ criteria.
 
 See section 3.
 
+### UX-16. "Your account" leaves the app (found in the screenshots)
+
+* **Current behaviour.** `/app/account` renders in the public marketing
+  layout. It has the site header with an "Opens Soon" button and the waitlist
+  footer, and no member navigation (screenshot `10-account-mobile`).
+* **Proposed solution.** Render the account page inside the member shell. The
+  page content itself stays as it is.
+* **Acceptance.** The member navigation is present on the account page, and
+  no waitlist or marketing elements show while signed in.
+
+### UX-17. Small polish defects (found in the screenshots)
+
+* **Setup step 1.** It shows "Your profile is ready. Created 11/30/2026,
+  5:20:37 PM". Show a friendly date, or no date (`02-onboard-06-mobile`).
+* **Connection Score card.** It shows two progress bars without labels: today
+  out of 200, and progress to the next level (`03-home-top-mobile`). UX-09
+  replaces the card.
+* **Own-profile grid.** Text tiles are cut off mid-word
+  (`08-profile-own-mobile`). Clamp at a word boundary, ending with an
+  ellipsis.
+
 ## 3. Visual audit and design system (WP7)
 
 ### 3.1 Audit of the current app
@@ -673,6 +696,25 @@ Every proposal above keeps to the founder's principles:
 
 ## 7. Screenshots of the current app
 
-Captured on a local Supabase stack with seeded demo data. The local stack has
-every migration, like staging. Files are in the session scratchpad and are
-attached to the review message; this section lists them.
+Captured at commit 167ef56 on a local Supabase stack with demo data (five
+members, 21 posts, follows, a Clique and real point awards). The local stack
+has every migration, like staging. A curated set is in `docs/sp-ux-001/current/`;
+the full set of about 160 is kept outside the repository.
+
+| Screenshot | Shows | Register |
+|---|---|---|
+| ![](sp-ux-001/current/02-onboard-01-mobile.png) | The current five-card welcome, before setup | UX-01, UX-02 |
+| ![](sp-ux-001/current/02-onboard-06-mobile.png) | Straight after it, setup headed "Welcome to Splitpost" again, with a raw timestamp | UX-01, UX-17 |
+| ![](sp-ux-001/current/02-onboard-10-mobile.png) | Setup's last step, "How My Split works": a third explainer | UX-00, UX-01 |
+| ![](sp-ux-001/current/03-home-tour-offer-mobile.png) | A new member's Home: score card, tour offer and checklist before any post | UX-03, UX-09 |
+| ![](sp-ux-001/current/03-home-top-mobile.png) | Home after the tour: the permanent "Take the tour", the large score card with two unlabelled bars, and the oval avatar ring | UX-03, UX-08, UX-09 |
+| ![](sp-ux-001/current/04-avatar-zoom4x-1-mobile.png) | The avatar ring defect at 4×: a 40×46 pill around a round photo | UX-08 |
+| ![](sp-ux-001/current/04-postcard-mobile.png) | A post card today | UX-05, UX-07, UX-15 |
+| ![](sp-ux-001/current/05-repost-feedback-1.5s-mobile.png) | After tapping repost: a toast with "+5 Connection Points" only, covering the next card; nothing says it was shared | UX-04 |
+| ![](sp-ux-001/current/05-reposter-profile-mobile.png) | The reposter's own profile: the repost isn't there | UX-04 |
+| ![](sp-ux-001/current/06-discover-default-mobile.png) | Discover For you: only creators not followed, as designed | UX-11 |
+| ![](sp-ux-001/current/08-profile-own-mobile.png) | Own profile: tinted band, no cover; text tiles cut mid-word | UX-10, UX-17 |
+| ![](sp-ux-001/current/09-mysplit-top-mobile.png) | My Split's first screen | UX-12 |
+| ![](sp-ux-001/current/10-account-mobile.png) | "Your account" in the public site layout | UX-16 |
+| ![](sp-ux-001/current/12-empty-home-mobile.png) | Empty Home for a member with no follows | UX-15 |
+| ![](sp-ux-001/current/03-home-top-desktop.png) | Desktop Home: a stretched phone column | UX-15 |
