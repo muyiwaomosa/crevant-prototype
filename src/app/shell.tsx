@@ -13,8 +13,17 @@ import { ICON_NAV, cardClass } from '../components/ui'
  * context rail.
  */
 
-/** The three desktop columns: the rails hug the 600px column, whatever the width. */
-export const DESK_COLUMNS = 'desk:grid desk:grid-cols-[minmax(232px,1fr)_minmax(0,600px)_minmax(272px,1fr)] desk:gap-x-8'
+/**
+ * The three desktop columns: the rails hug the content column, whatever the
+ * width. From 900px compact rails (200 and 220px) keep the column wider than
+ * a phone; from 1180px the rails are 232 and 272px and the column 600px.
+ */
+export const DESK_COLUMNS =
+  'desk:grid desk:grid-cols-[minmax(200px,1fr)_minmax(0,600px)_minmax(220px,1fr)] desk:gap-x-5 desk:px-5 wide:grid-cols-[minmax(232px,1fr)_minmax(0,600px)_minmax(272px,1fr)] wide:gap-x-8'
+
+/** The rails' own widths, matching DESK_COLUMNS. */
+export const LEFT_RAIL_WIDTH = 'desk:w-[200px] wide:w-[232px]'
+export const RIGHT_RAIL_WIDTH = 'desk:w-[220px] wide:w-[272px]'
 
 /** A left-rail destination: cobalt on the brand-50 capsule when it is the current page. */
 export function railItemClass(active: boolean) {
@@ -52,7 +61,10 @@ export function ContextRail({ slotRef }: { slotRef: (el: HTMLDivElement | null) 
     <aside
       aria-label="Context"
       data-testid="context-rail"
-      className="hidden desk:sticky desk:top-16 desk:flex desk:h-[calc(100dvh-4rem)] desk:w-[272px] desk:flex-col desk:gap-3 desk:self-start desk:overflow-y-auto desk:py-6"
+      className={clsx(
+        'hidden desk:sticky desk:top-16 desk:flex desk:h-[calc(100dvh-4rem)] desk:flex-col desk:gap-3 desk:self-start desk:overflow-y-auto desk:py-6',
+        RIGHT_RAIL_WIDTH,
+      )}
     >
       <div ref={slotRef} data-testid="context-rail-slot" className="flex flex-col gap-3 empty:hidden" />
       <RailCard icon={<Users className="size-5" aria-hidden="true" />} title="Your Clique" to="/app/clique" link="Open your Clique">

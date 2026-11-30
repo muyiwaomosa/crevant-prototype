@@ -51,6 +51,14 @@ const WIDTHS = [
       await page.waitForLoadState('networkidle').catch(() => {})
       await page.waitForTimeout(700)
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+      // UX-08: every rendered avatar box is square (within 0.5px).
+      const crooked = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-avatar]')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 0 && Math.abs(r.width - r.height) > 0.5)
+          .map((r) => `${r.width.toFixed(1)}x${r.height.toFixed(1)}`),
+      )
+      if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
       await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}.png`) })
       await page.addScriptTag({ content: AXE })
       const violations = await page.evaluate(async () => {

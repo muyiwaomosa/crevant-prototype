@@ -6,6 +6,8 @@
 
   /* The desktop layout (6.2): left rail, 600px column, right context rail. */
   --breakpoint-desk: 900px;
+  /* From here the rails take their full width and the column its full 600px. */
+  --breakpoint-wide: 1180px;
 
   --color-paper: #faf7f1;
   --color-card: #ffffff;

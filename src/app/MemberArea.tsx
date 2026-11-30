@@ -26,7 +26,7 @@ import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
-import { ContextRail, ContextRailProvider, DESK_COLUMNS, barItemClass, navIconClass, railItemClass } from './shell'
+import { ContextRail, ContextRailProvider, DESK_COLUMNS, LEFT_RAIL_WIDTH, barItemClass, navIconClass, railItemClass } from './shell'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -449,11 +449,11 @@ function MemberLayout() {
 
           {/* The cobalt band: one of the five cobalt fills (6.2). */}
           <header data-testid="member-header" className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
-            <div className={clsx('flex h-14 items-center justify-between gap-3 px-4 desk:h-16 desk:px-0', DESK_COLUMNS)}>
+            <div className={clsx('flex h-14 items-center justify-between gap-3 px-4 desk:h-16', DESK_COLUMNS)}>
               <Link
                 to="/app"
                 aria-label="Splitpost home"
-                className="-mx-1 inline-flex h-11 items-center rounded-xl px-1 focus-visible:outline-white desk:w-[232px] desk:justify-self-end desk:px-3"
+                className={clsx('-mx-1 inline-flex h-11 items-center rounded-xl px-1 focus-visible:outline-white desk:mx-0 desk:justify-self-end desk:px-3', LEFT_RAIL_WIDTH)}
               >
                 <Wordmark size="sm" tone="ivory" />
               </Link>
@@ -466,7 +466,10 @@ function MemberLayout() {
           <div className={clsx('desk:min-h-[calc(100dvh-4rem)]', DESK_COLUMNS)}>
             <nav
               aria-label="Main"
-              className="hidden desk:sticky desk:top-16 desk:flex desk:h-[calc(100dvh-4rem)] desk:w-[232px] desk:flex-col desk:gap-1 desk:justify-self-end desk:self-start desk:py-6"
+              className={clsx(
+                'hidden desk:sticky desk:top-16 desk:flex desk:h-[calc(100dvh-4rem)] desk:flex-col desk:gap-1 desk:justify-self-end desk:self-start desk:py-6',
+                LEFT_RAIL_WIDTH,
+              )}
             >
               {NAV.map((item) => (
                 <NavLink
