@@ -5251,7 +5251,7 @@ describe('the app tour (Nov 28; UX-004-07): five principles, optional, replayabl
     // Earn says how members work toward a split: recognized, goals met, founder review, then locked amounts unlock.
     const earn = within(screen.getByRole('dialog'))
     expect(earn.getByTestId('tour-earn-steps').textContent).toMatch(
-      /Your contributions are recognized\..*You meet all the goals for supporter earnings, creator earnings, or both: each is independent\..*A founder review checks your eligibility\..*Once it is approved, your locked simulated amounts unlock\./,
+      /Your eligible contributions earn Connection Points, which add up to your Connection Score\..*Supporters qualify when their score reaches the target shown in My Split; creators qualify through their creator goals\..*A Splitpost review checks your eligibility\..*Once it is approved, your locked simulated amounts unlock\./,
     )
     expect(earn.getByText(/Take this tour again any time from Home, or from Profile, Help & getting started/)).toBeTruthy()
     fireEvent.click(earn.getByRole('button', { name: 'Back' }))

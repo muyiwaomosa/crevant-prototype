@@ -223,6 +223,18 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
   const [problem, setProblem] = useState<string | null>(null)
   const set = (patch: Partial<ProfileDetails>) => setDraft((d) => ({ ...d, ...patch }))
   const headingId = useId()
+  // Step 6 describes points as the rules in force describe them (Rules 1.1 under the unified economy).
+  const [unified, setUnified] = useState(false)
+  useEffect(() => {
+    let live = true
+    api.connectionProgress().then(
+      (p) => live && setUnified(!!p?.unifiedEconomy),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
 
   // Bring the new step into view and move focus to its heading, for keyboards and screen readers.
   useEffect(() => {
@@ -323,7 +335,7 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
   } else {
     body = (
       <>
-        <MySplitIntro heading={null} />
+        <MySplitIntro heading={null} unified={unified} />
         <p className="rounded-2xl bg-brand-50 px-4 py-3 text-[14px] leading-relaxed text-ink-800 ring-1 ring-brand-100">
           Every Splitpost account can post, discover, build a Clique, support creators and work towards earning, under the same rules.
         </p>

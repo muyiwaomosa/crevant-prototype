@@ -219,7 +219,9 @@ describe('the app tour (UX-004-07): the five principles', () => {
     ])
     expect(TOUR_STOPS.map((s) => s.spot)).toEqual(['discover', 'home', 'create', 'home', 'split'])
     const earn = TOUR_STOPS[4].how!.join(' ')
-    expect(earn).toMatch(/contributions are recognized.*goals.*founder review.*locked simulated amounts unlock/)
+    // Rules 1.1: supporters qualify by Connection Score; creators keep their goals.
+    expect(earn).toMatch(/earn Connection Points.*Connection Score.*Supporters qualify when their score reaches the target.*creators qualify through their creator goals.*review.*locked simulated amounts unlock/)
+    expect(earn).not.toMatch(/goals for supporter/)
     // At most one plain sentence added to each approved message.
     for (const s of TOUR_STOPS) expect((s.detail.match(/[.!?](\s|$)/g) ?? []).length).toBe(1)
   })
