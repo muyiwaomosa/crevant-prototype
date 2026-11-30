@@ -1,700 +1,763 @@
 # SP-UX-001 — Founder Experience Refinement
 
-Change register and assessment, prepared for founder review on November 30,
-2026. **Nothing here is implemented.** Development starts only after the
-founder approves the assessment, the decisions in section 4 and a visual
-direction.
+Change register, decision register and implementation baseline. **Revision 2,
+November 30, 2026**, after the founder's decisions D1 to D9.
 
-* **Interactive design preview** (mock data, two visual directions, phone and
-  desktop): https://claude.ai/artifact/CB38Fvnens7ok17UPQ5XFb
-* **Screenshots of the current app** (local stack, seeded demo data):
-  section 7.
-* **Separation from the economy release.** SP-GAM-003 finishes under its own
-  authorization sequence (`docs/SP-GAM-003-RELEASE.md`). No SP-UX-001 change
-  ships inside it. Item UX-00 is the one exception the founder is asked to
-  consider, because it corrects member copy that contradicts the newly
-  approved Rules 1.1.
-* External pilot onboarding stays controlled until SP-UX-001 is implemented,
-  tested and accepted.
+**Nothing here is implemented.** Implementation starts only after the founder
+approves this revision. The visual direction is approved: **Direction B,
+Cobalt Signature**.
 
-Production context that shapes this assessment:
-* Member Production holds 20261223000000 to 20261227000000, so the official
-  @splitpost account and its welcome post do **not** exist there. Staging has
+* **Design preview, Cobalt Signature** (mock data, phone and desktop):
+  https://claude.ai/artifact/CB38Fvnens7ok17UPQ5XFb
+* **Screenshots of the current app:** section 9.
+
+**Separation.** SP-GAM-003 finishes under its own authorization sequence
+(`docs/SP-GAM-003-RELEASE.md`). No SP-UX-001 change ships inside it. UX-00,
+the Rules 1.1 copy correction (D9), is a separate PR released immediately
+after SP-GAM-003 step 11.
+
+**Production context:**
+* Member Production holds 20261223000000 to 20261227000000. The official
+  @splitpost account and its welcome post do not exist there; staging has
   them.
 * Production has three members.
 
-## 1. Summary
+## 1. Decision register
 
-| ID | Requirement | Classification | Frontend only? | Effort | Priority |
-|---|---|---|---|---|---|
-| UX-00 | Member copy still describes supporter goals and redeemable referrals | **Defect (rules accuracy)** | Yes | S | **P0, with the release** |
-| UX-01 | Welcome appears twice | Usability refinement | Yes | S | P1 |
-| UX-02 | Five new welcome cards | Usability refinement | Yes | S–M | P1 |
-| UX-03 | Tour appears twice; tour content | Refinement + content | Yes | M | P1 |
-| UX-04 | Repost "does nothing" | Defect (feedback) + refinement | Partly | M | P1 |
-| UX-05 | One Share action (followers, outside, copy link) | Usability refinement | Yes | S–M | P1 |
-| UX-06 | Post views and viewer intelligence | New capability | No | M | P2 |
-| UX-07 | Inline commenting | Usability refinement | Yes | S–M | P1 |
-| UX-08 | Display picture ring renders incorrectly | **Defect (visual)** | Yes | S–M | P1 |
-| UX-09 | Compact branded Connection Score | Usability refinement | Yes | S–M | P1 |
-| UX-10 | Profile cover + display picture | New capability | No (default cover: yes) | L (default: S) | P2 |
-| UX-11 | Discover shows no unfollowed creators | Not a defect: approved rule + tiny content | Partly | S–M | P1 (empty state) |
-| UX-12 | Unified My Split | Refinement + new read data | Partly | M + M–L | P1 (structure), P2 (data) |
-| UX-13 | Case-preserving usernames | New capability | No | M | P3 |
-| UX-14 | Show/hide password | Usability refinement | Yes | S | P1 |
-| UX-15 | Design system, signature components, states, microinteractions | Refinement across the app | Yes | L (phased) | P1 foundation |
-| UX-16 | "Your account" opens outside the app, in the public site layout | Defect (navigation) | Yes | S | P1 |
-| UX-17 | Setup shows a raw timestamp ("Created 11/30/2026, 5:20:37 PM"); the Score card has two unlabelled bars; own-profile text tiles cut off mid-word | Defects (polish) | Yes | S | P1 |
+| # | Decision | Founder outcome (Nov 30) | Where it lands |
+|---|---|---|---|
+| D1 | Visual direction | **Approved: Direction B, Cobalt Signature.** No further directions to be explored | Section 6, every work package |
+| D2 | Supersede the Nov 28/29 welcome, tour, My Split and Connection Score acceptances | **Approved.** The welcome shows once per account, across devices and interrupted onboarding | UX-01, UX-03, UX-09, UX-12 |
+| D3 | Shared content resurfaces once, with attribution, including for members who already follow the creator | **Approved in principle.** Keep the original post identity, engagement and attribution. No duplicates or excessive resurfacing. Speak of eligibility, never of guaranteed views | UX-04 |
+| D4 | Reversing share points when a share is removed | **Not approved yet.** Assess a contribution-integrity policy first | UX-18 (recommendation for decision) |
+| D5 | Post intelligence | **Aggregate insights approved first.** Viewer identities are a separate, later capability with privacy controls; they stay in the long-term direction | UX-06 |
+| D6 | Discovery | **Revise.** A progressive experience: interest-matched content, then clearly labelled content outside interests, then creator and people discovery. Empty states give the real reason. No popularity ranking | UX-11 |
+| D7 | Profile covers | **Approved for MVP scope.** Branded default first, then custom covers in the backend phase | UX-10 |
+| D8 | Case-preserving usernames | **Approved.** Keep case-insensitive uniqueness, existing URLs, reserved names and impersonation safeguards | UX-13 |
+| D9 | Rules 1.1 copy correction | **Approved.** A separate PR, released right after SP-GAM-003 step 11, under the normal testing and release controls | UX-00 |
+| D10 | MVP baseline scope and external pilot readiness (new, section 8) | **For decision** | Sections 7 and 8 |
+| D11 | Contribution-integrity policy for shares (new, from D4) | **For decision** | UX-18 |
 
-Effort: S under a day, M one to three days, L more than three days.
+## 2. Summary of the register
 
-**What can ship as frontend only:** UX-00, 01, 02, 03, 05, 07, 08, 09, 14, the
-structure of 12, the empty state of 11, the default cover of 10, and the
-design system. That covers most of what the founder will see.
+Effort: S under a day, M one to three days, L more than three days. "Lane"
+refers to the delivery plan in section 7: F for frontend, B for backend
+migration.
 
-**What needs backend work and founder approval:**
-* UX-04: a profile "Shared" list.
-* UX-06: post insights.
-* UX-10: custom covers.
-* UX-11: Discover fallbacks.
-* UX-12: category totals and settlement history.
-* UX-13: usernames.
+| ID | Requirement | Classification | Needs a migration? | Effort | Lane | Phase |
+|---|---|---|---|---|---|---|
+| UX-00 | Copy that contradicts Rules 1.1 | Defect (rules accuracy) | No | S | — | 0 |
+| UX-01 | One welcome per account | Refinement | **Yes, small** (account milestone) | S + S | F4, B1 | 1 |
+| UX-02 | Five new welcome cards | Refinement | No | S–M | F4 | 1 |
+| UX-03 | One tour, account-level, server numbers | Refinement + content | **Yes, small** (shares B1) | M | F4, B1 | 1 |
+| UX-04 | Sharing that distributes, resurfaces once and shows on the profile | Defect (feedback) + new capability | **Yes** | M + M | F5, B2 | 1 |
+| UX-05 | One Share action | Refinement | No | S–M | F5 | 1 |
+| UX-06 | Aggregate post intelligence | New capability | **Yes** | M (+ S instrumentation) | B4, B8, F9 | 2 |
+| UX-07 | Inline commenting | Refinement | No | S–M | F5 | 1 |
+| UX-08 | Avatar ring defect, one Avatar | Defect (visual) | No | S–M | F2 | 1 |
+| UX-09 | Compact Connection Score | Refinement | No | S–M | F5 | 1 |
+| UX-10 | Profile identity: default cover, then custom covers | New capability | Step 1 no; step 2 **yes** | S, then L | F6, B6 | 1, then 3 |
+| UX-11 | Progressive Discovery | Refinement + new capability | **Yes** | M | B3, F7 | 1 |
+| UX-12 | Unified My Split | Refinement + new read data | Structure no; data **yes** | M + M–L | F8, B7 | 2 |
+| UX-13 | Case-preserving usernames | New capability | **Yes** | M | B5 | 3 |
+| UX-14 | Show/hide password | Refinement | No | S | F3 | 1 |
+| UX-15 | Cobalt Signature design system, states, microinteractions, desktop | Refinement across the app | No | L (phased) | F1, F10 | 1–2 |
+| UX-16 | "Your account" opens outside the app | Defect (navigation) | No | S | F3 | **1** |
+| UX-17 | Raw timestamp, unlabelled bars, cut-off profile tiles | Defects (polish) | No | S | F3 | **1** |
+| UX-18 | Contribution integrity for shares (D4) | Policy assessment | Yes, if adopted | S | B9 | 3, after D11 |
 
-## 2. Register
+**Corrections from revision 1:**
+* UX-01 and UX-03 were classed as frontend only. A per-account, cross-device
+  "shown once" needs a small server record, so each now needs a small
+  migration.
+* UX-05's acceptance criteria said no option earns on the click. That
+  contradicted the approved internal-share award, which earns 5 CP when the
+  member shares with followers. Corrected.
+* UX-07 proposed a character-count prompt. It's removed, so the composer
+  never invites comments written for points.
+* UX-16 and UX-17 are now explicitly in Phase 1.
+* The two pilot-readiness statements are reconciled into one (section 8).
 
-Each entry gives the current behaviour, the implementation, the root cause,
-the proposed solution, what can be reused, dependencies and risks, the impact
-on business and economic rules, privacy and governance, and acceptance
-criteria.
+## 3. Register
 
-### UX-00. Member copy contradicts Rules 1.1 (found during this assessment)
+### UX-00. Copy that contradicts Rules 1.1 (D9 approved)
 
-* **Current behaviour.** Three places still describe the goals model:
-  * The app tour's "Earn" step: "You meet all the goals for supporter
-    earnings…" (`src/app/tour.tsx:65-70`).
-  * Welcome card 4: "Meet all the required goals…", with art showing
-    "Reviewed at 5 of 5" (`src/app/welcome.tsx:34-36, 262-266`).
-  * Setup step 6, "How My Split works": "Some, like a referral, become
-    redeemable after a quick review". It calls `MySplitIntro` without
-    `unified`, so it always shows the legacy wording
+* **Current behaviour.** Three places describe the goals model:
+  * the tour's Earn step: "You meet all the goals for supporter earnings…"
+    (`src/app/tour.tsx:65-70`);
+  * welcome card 4: "Meet all the required goals…", with "Reviewed at 5 of 5"
+    (`src/app/welcome.tsx:34-36, 262-266`);
+  * setup step 6: "Some, like a referral, become redeemable after a quick
+    review". `MySplitIntro` is called there without `unified`
     (`src/app/profileDetails.tsx:326`, `src/app/onboarding.tsx:117`).
 
-  Also stale: `src/app/guide.tsx:54-55, 141` and the legacy `HOW_IT_WORKS`
-  text in `src/app/split.tsx`.
-* **Root cause.** The copy was written for the goals framework and d6-v1.
-  Rules 1.1 (approved Nov 29) qualifies supporters at 2,500 CP after a review
-  and has one kind of point.
-* **Proposed solution.** Copy-only changes:
-  * the tour's Earn step points to 2,500 CP and review, using numbers from
-    `useConnection()`, not hard-coded ones;
-  * welcome card 4 drops goal counts (UX-02 replaces it anyway);
+  Also stale: `src/app/guide.tsx:54-55, 141` and the legacy `HOW_IT_WORKS` in
+  `src/app/split.tsx`.
+* **Change.** Copy only:
+  * the Earn step describes 2,500 Connection Points and a review, with
+    numbers read from `useConnection()`;
+  * card 4 drops goal counts;
   * setup step 6 passes `unified`;
-  * the stale guide lines are corrected.
-* **Rules impact.** Brings the copy into line with Rules 1.1; no rule changes.
-* **Acceptance.** No member-facing text describes supporter goals or
-  redeemable referrals while `unified_economy` is true. Every number in the
-  tour equals the server's schedule.
-* **Recommendation.** Approve this as a small separate PR, merged right after
-  step 11 of the release session. It deploys to the app only, with no
-  database change.
+  * the guide lines are corrected.
 
-### UX-01. The welcome appears twice
+  Nothing is shown as a goal while `unified_economy` is true.
+* **Release.** A separate PR, merged right after SP-GAM-003 step 11. Normal
+  CI, the browser journeys, and a staging check of the tour and setup step.
+  It deploys only to the app; there's no database change.
+* **Acceptance.**
+  * No member-facing text describes supporter goals or redeemable referrals
+    while the unified economy is on.
+  * Every number in the tour equals the server's schedule.
 
-* **Current behaviour.** `WelcomeIntro` (five faces) shows full screen after
-  email confirmation, before profile setup (`src/app/MemberArea.tsx:79-91`).
-  Then setup itself is titled "Welcome to Splitpost", and its last step is
-  another explainer, "How My Split works" (`MemberArea.tsx:300`,
-  `profileDetails.tsx:214, 323-339`). On staging (not Production), the
-  official welcome post on Home shows the same five faces a second time
-  (`src/app/officialWelcome.tsx:18-35`).
+### UX-01. One welcome per account (D2)
 
-  "Seen" is stored in the browser only (`welcome.tsx:285-301`), so a second
-  device shows the welcome again while setup is unfinished.
-* **Root cause.** Two accepted decisions both reuse `WelcomeIntro`: SP-UX-002
-  before setup, and the Nov 28 founder acceptance for the welcome post
-  (`docs/FOUNDER-ACCEPTANCE-2026-11-28.md` rows Home and 1). The setup card
-  and step 6 add a third welcome-like moment.
-* **Proposed solution.**
-  * One welcome: the five new cards (UX-02) right after registration, before
-    setup.
-  * Setup gets a plain title ("Set up your profile"). Step 6 becomes a short
-    "how points work" summary or is removed, since the tour now teaches this.
-  * The official welcome post shows its own text, not the carousel.
-  * Store "welcomed" on the account so it never repeats on another device.
-    That's one column, or reuse `profile_details.onboarded_at` as the marker:
-    once set, never show it again.
-* **Reuse.** `WelcomeIntro` swipe and keyboard handling, `welcomeParts`.
-* **Risks.** It supersedes the Nov 28/29 acceptances, which needs explicit
-  founder approval.
-* **Rules, privacy.** None if `onboarded_at` is reused. A new column would be
-  a minor data point.
-* **Acceptance.** A new member sees the welcome exactly once, on any device,
-  and Home never shows it.
+* **Current behaviour.** Three welcome-like moments in a row:
+  * the five-card `WelcomeIntro` before setup (`src/app/MemberArea.tsx:79-91`);
+  * setup headed "Welcome to Splitpost" (`MemberArea.tsx:300`);
+  * setup's last step, "How My Split works" (`profileDetails.tsx:214, 323-339`).
+
+  On staging the official welcome post repeats the cards on Home
+  (`src/app/officialWelcome.tsx:18-35`). "Seen" is stored only in the browser
+  (`welcome.tsx:285-301`). So a second device, cleared storage or an
+  abandoned setup all show the cards again.
+* **Change.**
+  * One welcome: the five new cards (UX-02), right after registration and
+    before setup.
+  * Setup is retitled "Set up your profile". Step 6 is removed, because the
+    tour teaches this now.
+  * The official welcome post shows its own text, not the cards.
+* **Persistence (corrected).** An account-level record, `social.member_milestones`
+  (member, `welcome_completed_at`, `tour_completed_at`, `tour_dismissed_at`),
+  with two own-data functions:
+  * `app_my_milestones`;
+  * `app_mark_milestone(kind)`, which is idempotent and records only the
+    first time.
+
+  The welcome records completion when the last card is finished or skipped,
+  before setup starts. An interrupted setup therefore never shows the
+  welcome again, on any device. Browser storage remains only as an offline
+  fallback. Existing members are backfilled as welcomed, because every
+  account with `profile_details.onboarded_at` has seen it.
+* **Privacy.** Two timestamps about your own use of the app. This is covered
+  by the notice's "how you use Splitpost" category; no notice change is
+  needed.
+* **Acceptance.**
+  * A new member sees the cards exactly once, whether setup is finished or
+    abandoned, and on a second device.
+  * Existing members never see them again.
+  * Home never shows them.
+  * A replay from Help doesn't reset the record.
 
 ### UX-02. Five new welcome cards
 
-* **Proposed solution.**
-  * Replace the five faces with the founder's copy (screens 1 to 5) and the
-    final button "Welcome to Splitpost".
-  * Full-screen on cobalt (direction B) or ivory (direction A), using the
-    split icon and simple brand geometry drawn in SVG, with no new images.
-  * Swipe, Back/Next, arrow keys, a progress bar, Skip, a live region
-    ("Card 2 of 5"), and reduced-motion support.
-* **See it.** Preview → Welcome. Also Preview → Join → Continue.
-* **Rules.** The copy promises no income, payouts, reach or ownership.
-  "Opportunities to share in the value" is the furthest it goes, and the
-  final card reads alongside the existing early-access disclosure.
-* **Acceptance.** All five cards are reachable by swipe, button and keyboard.
-  axe passes. With reduced motion there's no smooth scroll. Completion is
-  stored (UX-01).
-
-### UX-03. The tour appears twice; tour content
-
-* **Current behaviour.** There's one tour implementation (`src/app/tour.tsx`).
-  On Production, Home shows the "New here? Take the tour" offer. Once it's
-  dismissed or finished, a compact "Take the tour" button stays on Home
-  permanently, by design (`tour.tsx:124-160`). On staging, the welcome post
-  adds a second "Take the app tour" button. "Seen" is stored in the browser
-  only.
-* **Root cause.** Two entry points and a permanent compact entry, both
-  accepted on Nov 28/29.
-* **Proposed solution.**
-  * One offer, once. After Start, Not now or Done, Home shows no tour UI.
-    Replay from Help (already there) and from Settings.
-  * Remove the tour button from the welcome post.
-  * Rewrite the stops: Home (predictable feed), Discover, Following and
-    Clique, Creating and engaging, How points are earned, Clique ×5, Score
-    and 2,500 qualification, My Split (points vs simulated money).
-  * Every number comes from `useConnection()` (`app_points_schedule`,
-    `app_connection_progress`), so there's nothing to drift from gam2-v1.
-* **See it.** Preview → Home: the inline tour card after the welcome.
+* **Change.**
+  * The founder's copy for screens 1 to 5, ending with the button "Welcome to
+    Splitpost".
+  * Full-screen cobalt with ivory type, using the split geometry drawn in
+    SVG, with no new image files.
+  * Swipe, Back/Next, arrow keys, a progress bar, Skip, a live region ("Card 2
+    of 5") and reduced-motion support.
+* **Rules.** No promise of income, payouts, reach or ownership.
 * **Acceptance.**
-  * Home never shows more than one tour entry, and none after completion.
-  * Every number in the tour matches the server's schedule.
-  * The tour degrades gracefully where the schedule RPC is missing.
+  * Every card is reachable by swipe, button and keyboard.
+  * axe passes.
+  * No animation with reduced motion.
+  * Completion is recorded (UX-01).
 
-### UX-04. Repost "does nothing"
+### UX-03. One tour, remembered per account (D2)
 
-* **Current behaviour.** A repost is recorded (`app_repost`,
-  `20261202000000_content.sql:426-454`) and earns 5 CP (25 in a Clique),
-  within the daily limits. But:
-  * **No confirmation.** A toast appears only if points were awarded, so on
-    a capped, paused or limited day nothing at all happens visibly.
-  * **Rarely distributed.** It reaches a follower's Home only if that
-    follower does not already follow the creator, and only in "All", not "My
-    Clique" (`content.sql:548-557`). In a small cohort where everyone follows
-    everyone, it reaches almost nobody.
-  * **Not on the profile.** It doesn't appear on the reposter's profile
-    (`app_member_posts_page` returns own posts only).
-  * **Attribution and undo** are fine.
-  * **Undo keeps the points.** Unreposting doesn't reverse the award.
-* **Root cause.** The deliberate Home rule (no duplicate posts for people who
-  already follow the creator), plus no feedback and no profile surface.
-* **Proposed solution.**
-  * Always confirm where the share went: "Shared with your followers. N of
-    them will see it in Home." That's frontend.
-  * Add a "Shared" tab on the profile. This needs a new read function,
-    `app_member_reposts_page`.
-  * Founder option: let a share resurface an already-followed post once,
-    labelled "David shared", within 7 days. This changes Home ordering
-    (decision D3).
-* **Rules.** Unchanged: 5 CP once per member and post. Whether undo should
-  reverse the award is decision D4.
-* **Privacy.** A public "Shared" tab makes reposts visible on the profile. The
-  notice's "Who can see what" section should say so.
+* **Current behaviour.**
+  * On Production, the "New here?" offer is followed by a compact "Take the
+    tour" link that stays on Home permanently (`src/app/tour.tsx:124-160`).
+  * On staging the welcome post adds a second tour button.
+  * "Seen" is stored per browser.
+* **Change.**
+  * The offer shows once per account, using the same milestone record as
+    UX-01. After Start, Not now or Done, Home shows no tour UI.
+  * Replay from Help and Settings.
+  * The tour button is removed from the welcome post.
+  * New stops:
+    1. Home (posts from people you follow, newest first);
+    2. Discover;
+    3. Following and Clique;
+    4. Creating and engaging;
+    5. How points are earned;
+    6. Clique ×5 after 24 hours;
+    7. Connection Score and 2,500 qualification;
+    8. My Split (points, eligibility, simulated rewards).
+
+    Every figure comes from `app_points_schedule` and
+    `app_connection_progress`. Where those aren't available, the stop
+    describes the idea without numbers.
 * **Acceptance.**
-  * A confirmation appears within 1 second every time.
-  * The share appears on the reposter's profile.
-  * A follower who doesn't follow the creator sees it labelled.
-  * Undo removes it everywhere.
-  * Points are exactly per gam2-v1.
+  * At most one tour entry, once per account, across devices.
+  * No tour UI after completion or dismissal.
+  * Every number matches the server.
 
-### UX-05. One Share action
+### UX-04. Sharing that distributes (D3)
 
-* **Proposed solution.** Repost and share merge into one Share button that
-  opens a sheet:
-  * **Share with my followers:** `app_repost`. The sheet becomes "Undo share"
-    when already shared.
-  * **Share outside Splitpost:** the existing tokenized link and
-    `navigator.share`.
-  * **Copy link:** the same token, with channel `copy_link`.
-
-  Each option states its points honestly: 5 once (25 in a Clique) for
-  followers; 5 only when someone you shared with engages; copying earns
-  nothing by itself.
-* **Reuse.** `ShareButton.share()`, `Modal`, `RepostedBy`, `useRecognize`.
-* **Rules.** None changed. Copy link keeps the share token, so it earns only
-  through verified engagement.
-* **See it.** Preview → Home → Share.
+* **Current behaviour.**
+  * A repost is recorded and earns 5 CP (25 in a Clique) once per member and
+    post (`app_repost`, `20261202000000_content.sql:426-454`).
+  * It reaches a follower's Home only if the follower doesn't already follow
+    the creator (`content.sql:548-557`). That's almost nobody in a small
+    group.
+  * It never appears on the sharer's profile.
+  * The only feedback is a points toast, and only when points were awarded.
+* **Approved behaviour.**
+  * **One card per post.** A share never creates a new post. The card keeps
+    the original id, creator, time, comments, saves and counts.
+  * **Resurfacing, once.** When someone a member follows shares a post, it
+    moves to the top of that member's Home once, labelled "[Name] shared".
+    This applies even if they already follow the creator.
+  * **Limits on resurfacing:**
+    * once per member per post, ever: a second share by someone else adds a
+      name ("Marcus and 2 others shared"), but doesn't move the card again;
+    * only within 7 days of the original post;
+    * not if the member has already engaged with the post;
+    * never in "My Clique" (unchanged);
+    * mutes and blocks apply as today.
+  * **Profile.** A "Shared" tab lists the member's shares, newest first, each
+    attributed to its creator. Undoing a share removes it from the tab and
+    stops further resurfacing.
+  * **Feedback** speaks only of eligibility: "Shared with your followers. It
+    now appears in their Home feeds." It never gives a count of people who
+    will see it.
+* **Backend (lane B2).**
+  * A redefinition of `app_feed_items_page`, built on the Production version
+    (20261202000000) and reconciled with the held 20261225000000 version.
+    The latter excludes official posts, so both must carry the change.
+  * A resurfacing record per member and post, `social.feed_resurfaced`, so
+    "once" holds across sessions.
+  * A new `app_member_shares_page`.
+* **Privacy.** The "Shared" tab makes shares visible on the profile. Add one
+  line to the notice's "Who can see what" in its next version; until then,
+  the tab shows only on your own profile.
 * **Acceptance.**
-  * Three options.
-  * Copy link produces a URL with the share token.
-  * No option earns on the click itself.
-  * The existing repost and share tests pass.
+  * A share by someone you follow moves the post to the top of your Home
+    once, labelled, even if you follow the creator.
+  * A second share doesn't move it again.
+  * There's never a duplicate card.
+  * Counts and comments are the original post's.
+  * The "Shared" tab lists it.
+  * Undo removes it from the tab.
+  * The confirmation never states a number of viewers.
 
-### UX-06. Post views and viewer intelligence
+### UX-05. One Share action (criteria corrected)
 
-* **Current behaviour.** Splitpost records the first view per member per post
-  (`social.post_views`; a view counts when at least half the post is on
-  screen for two seconds, or a video plays for three seconds). It also
-  records the first open (`social.post_opens`). Creators see aggregates in
-  Insights: followers reached, returning viewers, and views per top post,
-  where views means unique viewers. No viewer identities are shown anywhere.
-* **What can be derived now, and what needs new counting:**
+* **Change.** One Share button opens a sheet with three options:
 
-  | Metric | Now? |
-  |---|---|
-  | Unique viewers | Yes (views ∪ opens) |
-  | Unique engaged viewers | Yes (comments, saves, reposts, shares, video completions) |
-  | Passive viewers = unique − engaged | Yes |
-  | Engagement rate = engaged ÷ unique | Yes |
-  | Total views | **No.** Only first views are stored. Needs a per-member, per-post, per-day counter, so re-renders and repeat visits can't inflate it |
-* **Proposed solution.**
-  * A new `app_post_insights(post)`, author only and aggregate only, opened
-    from a small eye count on the creator's own post card. It appears on own
-    posts only, keeping cards simple.
-  * Suppress figures until at least 5 people have viewed, because a
-    25-member pilot makes small numbers identifying.
-  * Add total views as a per-day counter.
-* **Privacy.** Aggregates are covered by the notice ("which posts you've
-  seen… to show insights", and creators see totals, "never who"). **Viewer
-  identities are not covered.** They would need a documented privacy review
-  like `docs/CONNECTION-SCORE-PRIVACY.md`, a new notice version with member
-  re-acceptance (the mechanism now exists), and preferably a "hide my views"
-  setting (decision D5).
-* **Rules.** None. Views never earn.
-* **See it.** Preview → Home → the eye count.
+  | Option | What it does | Points (gam2-v1, unchanged) |
+  |---|---|---|
+  | Share with my followers | `app_repost`; becomes "Undo share" when shared | **5 CP when you share, once per post** (25 in your Clique after 24 hours), within 3 a day and the daily limits |
+  | Share outside Splitpost | The existing tokenized link, `navigator.share` | 5 CP only when another signed-in member opens it and engages; nothing for the share itself |
+  | Copy link | The same tokenized link, channel `copy_link` | As above: nothing for copying |
+
+  The sheet says exactly this, in plain words.
+* **Acceptance (corrected).**
+  * The sheet has three options.
+  * "Share with my followers" earns exactly per gam2-v1, once per member and
+    post.
+  * "Share outside Splitpost" and "Copy link" earn nothing at the moment of
+    sharing or copying, and earn only through verified downstream
+    engagement.
+  * Copy link produces a URL carrying the share token.
+  * Points feedback appears only after the server confirms an award.
+
+### UX-06. Aggregate post intelligence (D5)
+
+* **Change.**
+  * A creator-only, aggregate-only `app_post_insights(post)`, opened from a
+    small view count on the creator's own post cards. Cards stay simple.
+  * Figures are suppressed below 5 viewers, because a 25-member pilot makes
+    small numbers identifying.
+* **Data support:**
+
+  | Insight | Supported by existing data? | How |
+  |---|---|---|
+  | Unique viewers | **Yes** | `social.post_views` ∪ `social.post_opens` (first view or open per member) |
+  | Unique engaged viewers | **Yes** | Distinct members across comments, saves, shares (`social.reposts`, `social.shares`) and video completions; engagers who never logged a view are added to the viewers |
+  | Passive viewers | **Yes** | Unique viewers minus unique engaged viewers, never negative |
+  | Engagement rate | **Yes** | Engaged ÷ unique viewers |
+  | Follower vs non-follower reach | **Yes, exactly** | Follower status at the time of the view, from `social.follow_events` (append-only follow and unfollow history) |
+  | Clique vs general reach | **Yes, exactly** | Clique status at the time of the view, from `social.clique_members` (`added_at`, `removed_at` history) |
+  | Returning viewers (per post) | **No** | Only the first view per member and post is stored. Needs instrumentation (lane B8) |
+  | Returning viewers (across a creator's posts) | **Yes** | Already in `app_creator_insights` |
+  | Total views | **No** | Needs the same instrumentation: one row per member, post and day, so re-renders and repeat visits can't inflate it (B8) |
+* **Viewer identities.** These stay in the product direction as a separately
+  assessed capability. It needs:
+  * a documented privacy review like `docs/CONNECTION-SCORE-PRIVACY.md`;
+  * a notice version with member re-acceptance (the mechanism now exists);
+  * a "hide my views" setting;
+  * exclusion of blocked pairs;
+  * founder approval.
+
+  It isn't in this baseline.
 * **Acceptance.**
-  * Exact counts for a known fixture.
+  * Exact figures for a known fixture.
   * Passive is never negative.
+  * Follower and Clique splits use status at view time.
   * Non-authors are refused.
-  * Nothing shows under the threshold.
+  * Nothing shows below 5 viewers.
   * No member id appears in any response.
 
-### UX-07. Inline commenting
+### UX-07. Inline commenting (prompt removed)
 
-* **Current behaviour.** The comment control on feed cards links to the post
-  page. The composer lives only there (`src/app/components.tsx:254-265`,
-  `pages.tsx:813-826`).
-* **Proposed solution.**
-  * Expand `TextComposer` under the card, one card at a time, showing the
-    latest comments with "View all".
-  * Add a live hint: "N more characters to count as meaningful". This only
-    mirrors the server's 20-character rule; the server stays the authority.
-  * Show "+3 confirmed" only after the server confirms the award.
-* **Rules.** Unchanged: validation, moderation, the 7-day duplicate check and
-  points all stay server-side.
-* **See it.** Preview → Home → Comment (type 20 or more characters).
+* **Change.**
+  * The comment control expands `TextComposer` under the card, one card at a
+    time, with the latest comments and "View all".
+  * There's no character counter or points hint. The placeholder invites a
+    real reply ("Reply to Ada…").
+  * After the server confirms a meaningful-comment award, a small "+3
+    Connection Points" confirmation appears. Nothing appears for comments
+    that don't earn, so there's nothing to chase.
+  * The 20-character meaningful rule, the 7-day duplicate check, moderation
+    and limits all stay server-side and unchanged.
 * **Acceptance.**
   * Comment from Home and Discover without navigating.
   * The count updates.
   * A retry doesn't duplicate.
-  * A comment under 20 characters earns 0.
+  * No visible counter or points prompt before posting.
+  * Points feedback only after confirmation.
   * A restricted member sees the restriction message.
   * axe passes.
 
-### UX-08. Display picture ring renders incorrectly
+### UX-08. One Avatar (visual defect)
 
-* **Current behaviour.** There are 8 or more avatar renderings at about 12
-  sizes. Rings are drawn on wrapper spans around an inline-level avatar
-  (`components.tsx:178`, `pages.tsx:332-336, 678`, `MemberArea.tsx:500`).
-* **Root cause.** The inline avatar sits on the text baseline, so the wrapper
-  gains 4 to 7px of descender space. It becomes taller than wide (for example
-  40×46), and the `rounded-full` ring draws an off-centre oval with a thick
-  bottom edge. One raw image in the Control Center lacks `object-cover`
-  (`control.tsx:768`).
-* **Proposed solution.** One `Avatar`:
-  * a fixed square box, `inline-flex`, `aspect-square`, `overflow-hidden`,
-    `leading-none`;
-  * the image set to `object-cover`;
-  * the ring drawn on the avatar itself as an outer box-shadow, so it never
-    shifts or clips the image;
-  * a ring prop: `none`, `white`, `brand`, or `clique` (seafoam).
+* **Root cause, confirmed in screenshots.** Rings are drawn on wrapper spans
+  around an inline avatar. The text line adds about 6px, so the ring becomes
+  a 40×46 pill around a round 40px photo (`components.tsx:178`,
+  `pages.tsx:332-336, 678`, `MemberArea.tsx:500`). One raw image lacks
+  `object-cover` (`control.tsx:768`).
+* **Change.**
+  * One `Avatar`: a fixed square, `inline-flex`, `aspect-square`,
+    `overflow-hidden`, `leading-none`, with the image `object-cover`.
+  * The ring is drawn on the avatar itself as an outer shadow.
+  * Ring variants: `none`, `surface`, `cobalt`, and `clique` (seafoam).
+  * All wrapper rings and raw images are replaced.
+* **Acceptance.** At every size from 20 to 128px the box is square (±0.5px)
+  and the ring is concentric, confirmed by snapshot tests.
 
-  Replace the wrapper rings and the raw images.
-* **Acceptance.**
-  * At every size from 20 to 128px the box is square (±0.5px) and the ring
-    is concentric.
-  * Visual snapshots of text, photo and video cards, the profile, the Clique
-    strip and the nav.
+### UX-09. Compact Connection Score (D2)
 
-### UX-09. Compact, branded Connection Score
-
-* **Current behaviour.** The Connection card sits on Home, expanded by
-  default, at about 200 to 240px. Above it sit the welcome post (on staging),
-  the Clique row, the tour entry and the getting-started guide, so the first
-  post is far below the fold. The collapse setting isn't per member.
-* **Important distinction.**
-  * The **Connection Score** is the net lifetime sum of settled, approved or
-    recognized awards. It excludes pending and reversed awards.
-  * "**+today**" and "**this month**" are gross sums of awards created in
-    that period, including pending ones.
-
-  They can legitimately differ, so they must be labelled as different things.
-* **Proposed solution.**
-  * One compact, tappable row:
+* **Change.**
+  * One tappable row on Home:
     * the split mark;
-    * "Connection Score" with the score;
+    * "Connection Score" with the lifetime score;
     * the level;
-    * a thin bar to the next milestone (2,500 before qualifying, the next
-      level after);
-    * "+N today", labelled as points.
-  * Tapping opens a detail sheet that links to My Split.
+    * one labelled bar to the next milestone (2,500 before qualifying, then
+      the next level);
+    * "+N points today".
+
+    Under Cobalt Signature it's a cobalt chip, the one coloured component at
+    the top of Home.
+  * Tapping opens a sheet that links to My Split.
+  * Score and points are labelled as different things. The score is net and
+    lifetime; "today" is the gross points earned today.
   * The Clique tip and the limits move to the tour and My Split.
-  * Home keeps one progress element only.
-* **See it.** Preview → Home → the score row (about 80px, in both
-  directions).
 * **Acceptance.**
   * At most 80px tall at 375px wide.
   * The score equals `app_connection_progress.score`.
-  * On a fresh account, the first post is visible above the fold on a
-    375×667 screen.
+  * On a fresh account, the first post is visible above the fold at 375×667.
 
-### UX-10. Profile cover and display picture
+### UX-10. Profile identity (D7)
 
-* **Current behaviour.** There's no cover. The profile has a 96px tinted band
-  "designed without a cover photo", with the 88px avatar overlapping it
-  (`pages.tsx:661-712`).
-* **Proposed solution, in two steps.**
-  * **Step 1 (frontend, S).** Make the band and display picture one identity
-    block:
-    * branded default covers (the split seam over a brand tint chosen by
-      member id);
-    * the display picture overlapping;
-    * a clean hierarchy: picture and actions, name and handle, bio, counts.
-  * **Step 2 (backend, L).** Custom covers built on the avatar pipeline:
-    * a private `covers` bucket, JPEG, about 300 KB, 1500×500;
-    * a `social.profile_covers` table;
-    * begin, commit, remove and list functions;
-    * a cover action in the avatar Edge Function, which strips EXIF;
-    * reposition as a re-crop (reusing the `AvatarEditor` crop maths at
-      3:1).
+* **Step 1 (frontend, Phase 1).**
+  * One identity block: a branded default cover (the split seam over a cobalt
+    field, varied by member id) with the display picture overlapping it.
+  * Hierarchy: picture and actions, name and @username, bio, relationship
+    counts.
+* **Step 2 (backend, Phase 3).** Custom covers on the avatar pipeline:
+  * a private `covers` bucket (JPEG, about 300 KB, 1500×500);
+  * `social.profile_covers`;
+  * begin, commit, remove and list functions;
+  * a cover action in the avatar Edge Function that strips EXIF;
+  * reposition as a 3:1 re-crop, reusing the `AvatarEditor` maths.
 
-    Removals and account deletion go through the `ops.media_deletions`
-    queue, not the manual cleanup that avatars use today. That's an existing
-    gap worth closing for avatars too. A moderator Hide must also hide the
-    cover.
-* **Privacy.** Add "cover image" to the notice's list and retention row
-  before release.
-* **Dependencies.** An Edge Function deploy to staging and Production, which
-  is a founder-approved step.
-* **See it.** Preview → Profile (phone and desktop).
+  Removals and account deletion go through `ops.media_deletions`. A
+  moderator Hide hides the cover too. The notice gains "cover image" in its
+  list and retention row before release. The Edge Function deploy is a
+  founder-approved step.
 * **Acceptance.**
+  * The default cover shows when none is set.
   * Upload, reposition, replace and remove work on iOS Safari and Android
     Chrome.
   * Output ≤300 KB with no EXIF.
-  * The default cover shows when none is set.
-  * There's no horizontal scroll at 360, 768 or 1280px.
-  * A moderator Hide removes both images.
+  * No horizontal scroll at 360, 768 or 1280px.
+  * A Hide removes both images.
   * A removed file is gone within 15 minutes.
 
-### UX-11. Discover shows no unfollowed creators
+### UX-11. Progressive Discovery (D6)
 
-* **Current behaviour, which is correct under the approved rules**
-  (`app_discover_content`, `20261204000000_previews_and_search.sql:34-96`).
-  For you shows posts that are:
-  * from creators the member does **not** follow;
-  * **tagged with a topic** (topics are optional, and the composer defaults
-    to "No topic");
-  * under **30 days** old;
-  * matching the member's interests;
-  * limited to 2 per creator, in a daily fair rotation, with no engagement
-    ranking.
+* **Current behaviour, which follows the approved rule.** For you shows posts
+  from creators the member doesn't follow, with a topic, under 30 days old,
+  matching their interests, at most 2 per creator, in a daily fair rotation
+  (`20261204000000_previews_and_search.sql:34-96`). With three members who
+  follow each other, it's correctly empty, but the empty state doesn't say
+  why.
+* **Change: three tiers, each labelled, in this order.**
+  1. **In your interests.** Unchanged eligibility.
+  2. **Outside your interests.** When tier 1 has fewer than 6 posts, the same
+     rules without the interest match, under a labelled divider: "New on
+     Splitpost, outside your interests".
+  3. **Creators to discover.** When tiers 1 and 2 together have fewer than 6
+     posts, a people section of creators the member doesn't follow. Those
+     matching the member's interests come first, then everyone else. Each
+     shows a reason ("Posts about Food", "New to Splitpost") and Follow.
 
-  With three Production members who mostly follow each other, For you is
-  empty, and that's expected.
-* **Classification.** Not a defect. It's the approved Discovery rule (DSC-06:
-  Home is relationships, Discover is new relationships) meeting very little
-  content.
-* **Proposed solution.**
-  * (a) **Empty-state diagnosis (frontend):** "You already follow everyone on
-    Splitpost so far. Their posts are in Home." It links to People.
-  * (b) **A topic nudge in the composer (frontend):** "Add a topic so new
-    people can find this".
-  * (c) **Founder option (migration):** when your interests yield nothing,
-    widen once to all topics, labelled "Outside your interests".
-  * (d) **Founder option (migration):** a 90-day window while the network is
-    small.
-
-  None of these adds popularity ranking.
+  Ordering in every tier stays recency plus the daily fair rotation. There's
+  no popularity, engagement or score ranking. Home and Discover stay
+  separate: followed creators never appear in For you.
+* **Empty states give the real reason.** The server returns a reason code
+  alongside the results:
+  * `follows_everyone`: "You follow everyone on Splitpost so far. Their posts
+    are in Home." Links to Home.
+  * `no_recent_posts`: "Nobody you don't follow has posted in the last 30
+    days."
+  * `no_topics`: "New posts haven't been given a topic yet." The composer
+    gains a gentle topic prompt.
+  * `outside_interests_only`: shown through the tier 2 label.
+* **Backend (lane B3).** `app_discover_content` gains a `tier` and a `reason`
+  per row, plus an empty-reason function, all built on the Production
+  definition. It keeps every exclusion: own posts, muted, blocked, hidden,
+  suspended.
 * **Acceptance.**
-  * In a seeded three-member set, a member following nobody sees every
-    eligible post.
-  * A member following everyone sees the explanation.
+  * In a seeded three-member set, a member following nobody sees tier 1 then
+    tier 2, labelled.
+  * A member following everyone sees `follows_everyone` and tier 3 people.
+  * Ordering never reads engagement.
   * Hidden, muted, blocked and own posts never appear.
 
-### UX-12. Unified My Split
+### UX-12. Unified My Split (D2)
 
-* **Current behaviour.** One long page. Under the unified economy it opens
-  with a dollars-first hero, then score, levels, ways to earn, history,
-  referrals and help. The score appears up to three times. Creator and
-  supporter earnings are separate blocks. History lacks the Clique, economy
-  and held flags, and shows `video_completion` as a raw key (a defect).
-* **Proposed solution.**
-  * **Frontend, M.** A single narrative page: **Activity → Contribution →
-    Connection Points → Reward eligibility → Earnings**.
-    * A points-first hero: score, today, this month, % to 2,500.
-    * Three swipeable insight panels:
-      * where points came from;
-      * eligibility;
-      * simulated rewards: locked, unlocked and on hold, with creator and
-        supporter kept apart.
-    * Activity history with plain labels and tags: Clique ×5, Reviewed, and
-      Recognition only for points earned before Rules 1.1.
-    * Fix the history labels.
-  * **Backend, M–L.** Three new read functions, all additive, all own-data
-    and security definer:
-    * `app_my_points_breakdown`, which gives category totals including Clique
-      support;
-    * `clique`, `economy` and `held` columns on the points history;
-    * `app_my_settlements`, a monthly statement of CP settled and simulated
-      cents.
+* **Frontend (F8).** One narrative page: **Activity → Contribution →
+  Connection Points → Reward eligibility → Earnings.**
+  * A points-first hero.
+  * Three swipeable insight panels: where points came from, eligibility, and
+    simulated rewards (locked, unlocked and on hold, with creator and
+    supporter kept apart).
+  * Activity history with plain labels and tags: Clique ×5, Reviewed, and
+    "Recognition only" for points earned before Rules 1.1.
+  * Fixes the `video_completion` label defect.
+* **Backend (B7).** Additive, own-data, security definer:
+  * `app_my_points_breakdown`, category totals including Clique support;
+  * history columns `clique`, `economy`, `held`;
+  * `app_my_settlements`, a monthly statement of CP settled and simulated
+    cents.
+
+  Until B7 ships, the "where points came from" panel uses the history the
+  app already loads and is labelled "Recent".
 * **Rules.**
-  * No conversion rate is ever shown.
-  * Estimated, simulated, settled and locked figures stay labelled
+  * No conversion rate.
+  * Estimated, simulated, settled and locked figures are labelled
     separately.
   * Every dollar figure is marked Simulated.
-  * The ledger and settlement rules are unchanged.
-* **See it.** Preview → My Split.
+  * Ledger and settlement rules are unchanged.
 * **Acceptance.**
-  * The first screen shows points and eligibility before any dollar amount.
+  * Points and eligibility appear before any dollar amount.
   * Category totals reconcile with the score for fixture accounts.
   * Every gam2-v1 action has a label.
   * Both economy settings still work.
 
-### UX-13. Case-preserving usernames
+### UX-13. Case-preserving usernames (D8)
 
-* **Current behaviour.** Usernames must be lowercase `[a-z0-9_]{3,30}`
-  (`20261107000000_profiles_and_ops.sql:93-95`), and the form forces
-  lowercase (`registration.ts`, `api.ts:1303`). Lookups already lowercase
-  their input, so `/app/u/Alice` resolves.
-* **Proposed solution.**
-  * Keep `username` as the lowercase key, so links, uniqueness, reserved
-    names and impersonation checks are untouched.
-  * Add a `username_display` column (same characters plus capitals, with
-    `lower(username_display) = username`).
-  * The save stores both.
-  * Reads show the display form, while links keep the key.
-* **Risks.** About 30 read functions return `username`. Exposing the display
-  form through `visible_members` limits the change. Extend the official
-  look-alike check for case tricks (`I` vs `l`).
+* **Change.**
+  * `username` stays the lowercase key, so links, uniqueness, reserved names
+    and the impersonation check are untouched.
+  * A new `username_display` column (letters, digits and underscores,
+    capitals allowed, with `lower(username_display) = username`).
+  * The save stores both. `visible_members` exposes the display form, so most
+    read functions change in one place. Links keep the key.
+  * The official look-alike check is extended for case tricks (`I` and `l`).
 * **Acceptance.**
   * "DavidJames" displays as @DavidJames.
   * "davidjames" is then refused.
-  * Both URLs open the same profile.
+  * `/app/u/davidjames` and `/app/u/DavidJames` open the same profile.
   * Every existing link works.
-  * Reserved names are refused in any case.
+  * Reserved and official names are refused in any case.
 
 ### UX-14. Show/hide password
 
-* **Current behaviour.** No toggle on any of the five password inputs: sign
-  in, register (password and confirm), and set password (new and confirm),
-  all using `Field` in `src/public/auth/AuthUi.tsx`.
-* **Proposed solution.** A `PasswordField` with a button inside the input:
-  * Show/Hide, using lucide eye icons, which are already a dependency;
-  * `aria-pressed` and an accessible name;
-  * `type="button"` so it never submits;
+* **Change.** A `PasswordField` on all five password inputs (sign in,
+  register and confirm, set password and confirm):
+  * an inside button with an eye icon, labelled Show/Hide;
+  * `aria-pressed`;
+  * `type="button"`;
   * a 44px target;
-  * the same `autoComplete` values;
-  * hidden by default, and hidden again on submit.
-* **See it.** Preview → Join.
+  * the same `autoComplete`;
+  * hidden by default and again after submit.
 * **Acceptance.**
   * Keyboard reachable, with a correct name and state.
   * Never submits or clears the value.
   * Autofill still works in Safari and Chrome.
 
-### UX-15. Design system and UI refinement (WP7)
+### UX-15. Cobalt Signature across the app
 
-See section 3.
+See section 6.
 
-### UX-16. "Your account" leaves the app (found in the screenshots)
+### UX-16. "Your account" inside the app (Phase 1)
 
-* **Current behaviour.** `/app/account` renders in the public marketing
-  layout. It has the site header with an "Opens Soon" button and the waitlist
-  footer, and no member navigation (screenshot `10-account-mobile`).
-* **Proposed solution.** Render the account page inside the member shell. The
-  page content itself stays as it is.
-* **Acceptance.** The member navigation is present on the account page, and
-  no waitlist or marketing elements show while signed in.
+* **Change.** Render `/app/account` in the member shell, with no marketing
+  header or waitlist footer.
+* **Acceptance.** Member navigation is present on the page.
 
-### UX-17. Small polish defects (found in the screenshots)
+### UX-17. Polish defects (Phase 1)
 
-* **Setup step 1.** It shows "Your profile is ready. Created 11/30/2026,
-  5:20:37 PM". Show a friendly date, or no date (`02-onboard-06-mobile`).
-* **Connection Score card.** It shows two progress bars without labels: today
-  out of 200, and progress to the next level (`03-home-top-mobile`). UX-09
-  replaces the card.
-* **Own-profile grid.** Text tiles are cut off mid-word
-  (`08-profile-own-mobile`). Clamp at a word boundary, ending with an
-  ellipsis.
+* Replace "Created 11/30/2026, 5:20:37 PM" in setup with no date.
+* Label the Score card's bars (UX-09 replaces the card).
+* Clamp own-profile text tiles at a word boundary.
 
-## 3. Visual audit and design system (WP7)
+### UX-18. Contribution integrity for shares (D4 → D11)
 
-### 3.1 Audit of the current app
+**Facts today:**
+* "Share with my followers" earns once per member and post, ever, on a unique
+  source key. Re-sharing after undo never earns again.
+* Undo doesn't reverse the award.
+* The existing reversal path (used for deleted comments and hidden posts)
+  writes a compensating entry and never touches a settled award
+  (`20261205000000_rewards.sql:176`).
+* External shares earn only on verified downstream engagement, and can't be
+  "removed".
+* Caps already limit exposure: 3 shares a day, 100 CP per creator a day, 200
+  CP a day.
 
-These findings come from the code and the screenshots in section 7.
+**The gap.** Sharing and immediately undoing keeps 5 CP (25 in a Clique) for
+content that was barely distributed. That's at most 3 a day.
 
-| Area | Finding |
-|---|---|
-| Tokens | Two parallel token sets exist in `src/index.css`. The app uses the older one: `ink-*` 1,021 times and `brand-*` 273 times. The founder-approved `sp-*` role tokens are used only 9 times. Both define nearly the same ivory and ink with slightly different values (`ink-900 #13191b` vs `sp-ink #1b2430`) |
-| Type scale | Ad hoc. Text sizes include 11, 12, 12.5, 13, 13.5, 14, 15 and 16px as arbitrary values (`text-[13px]` 209 times, `text-[12.5px]` 20 times) alongside Tailwind's `text-sm`/`text-base`. There's no defined hierarchy |
-| Semantic colour | No success, warning or error tokens. Tone is carried by spark (apricot) and heart red |
-| Shape | `rounded-2xl` and `rounded-full` dominate. Cards, chips and inputs share radii, so nothing signals hierarchy |
-| Icons | Lucide throughout (good), with stroke widths from 1.8 to 3 and sizes from 18 to 22px |
-| Avatars | 8 or more renderings, plus the ring defect (UX-08) |
-| Home | Up to seven stacked blocks before the first post (UX-09) |
-| My Split | A cash-first hero, repeated score, and a long scroll (UX-12) |
-| Signature components | Points, score, Clique and rewards each use generic cards. Apart from the logo, nothing reads as Splitpost |
-| Motion | `pop`, `rise` and `float` keyframes with a global reduced-motion override (good). No consistent feedback on save, share or follow |
-| Desktop | Mostly a stretched phone column |
+| Option | How it works | Economics | Complexity |
+|---|---|---|---|
+| A. Status quo | Undo keeps the points | Small, bounded leak; rewards non-distribution | None |
+| **B. A share earns while it stands** (recommended) | Undoing a share before its points settle writes a compensating reversal, through the existing path. Settled awards are never reversed (the settlement boundary). Re-sharing never earns again (the existing once-only key). Verified downstream awards for external shares are separate and unaffected. Repeated share and undo by one member shows in the existing review triage and holds | Closes the leak without clawing back settled value; consistent with "removed content loses its points" | One trigger on undo, reusing the comment-deletion pattern |
+| C. Delayed award | Award a share only after it has stood for 24 hours | Closes the leak; delays feedback | Needs a scheduled job and a pending state |
+| D. Award only on downstream engagement | Internal shares earn like external ones | Most rigorous | Changes the approved rules and the Rules text |
 
-### 3.2 Proposed unified design system
+**Recommendation: B.** It's the simplest economically sustainable rule. It
+reuses the reversal mechanism and the settlement boundary that are already
+audited, and needs no new rule values. Before it applies, add one sentence
+to the next Rules version (1.2): "Undoing a share before its points are
+settled removes those points." Apply it only to shares made after that
+version takes effect. That makes it a founder decision (D11) plus a Rules
+change with member acceptance; until then, option A stays.
 
-Build on the approved brand and introduce no new brand. Retire the parallel
-`brand-*`/`ink-*` scale by mapping it onto role tokens in one pass.
+## 4. Acceptance criteria common to every work package
 
-* **Colour (roles).**
-  * primary cobalt `#2447A6` (raised `#3156B5`, deep `#172F70`);
-  * surface ivory `#FAF7F1`, card white;
-  * ink `#1B2430`, muted `#4E5A68`;
-  * seafoam `#A8D9CF` / tint `#E7F4F1` for Clique and relationships;
-  * apricot `#F6B888` (text `#94481A`) for the split seam and Connection
-    Points only;
-  * semantic: success `#24704F`, warning `#8A5A00`, danger `#B3261E`.
+* axe WCAG 2.2 AA is clean on every changed screen, in both themes the app
+  supports.
+* Every target is at least 40px (48px for navigation).
+* There's no layout shift while content loads.
+* Reduced motion removes transform animation.
+* Points feedback appears only after server confirmation.
+* No copy promises reach, income, ownership or payouts, and every dollar
+  figure is marked Simulated.
+* The existing unit, browser, database and rollback suites pass, and each
+  new migration has a staging check, a local behaviour test and a tested
+  rollback.
 
-  All text pairs at least 4.5:1, which is already checked by
-  `src/public/landing/tokens.test.ts`.
-* **Type.** Archivo for display (direction A uses its condensed width),
-  Inter for text. Scale: 12 caption, 13 meta, 15 body, 17 subhead, 20 and 26
-  titles, 34 to 40 hero. Line height 1.5 for text and 1.05 to 1.15 for
-  display. Weights 400, 600 and 700 to 800.
-* **Space.** A 4px base: 4, 8, 12, 16, 20, 24, 32. A 16px page gutter.
-* **Radius.** 10 inputs and chips, 14 media, 18 to 22 cards and sheets
-  (direction B), pill for actions.
-* **Elevation.** None (A), or one soft card shadow and one sheet shadow (B).
-* **Icons.** Lucide at 20px (actions) and 22px (navigation), stroke 2.
-* **Touch.** At least 40px for inline actions and 48px for navigation.
-* **Breakpoints.** Phone; 900px and up for desktop (navigation rail, feed,
-  context rail).
-* **Motion.** 150 to 250ms ease-out, one "pop" for confirmed actions, none
-  for unconfirmed, and nothing with reduced motion.
-* **States.** Branded empty, loading (skeletons with fixed heights, so the
-  layout doesn't jump), error and success patterns, each with a next action.
+## 5. Implementation impact
 
-### 3.3 Two visual directions (founder choice, decision D1)
+* **Frontend.**
+  * `src/index.css` tokens.
+  * `src/components/ui.tsx`, which gains Avatar, Sheet, Chip, Toast,
+    ScoreRow, InsightPanel, LedgerItem and PasswordField.
+  * `MemberArea.tsx` (shell, header, navigation).
+  * `pages.tsx` (Home, profile, post).
+  * `discover.tsx`, `split.tsx`, `connection.tsx`, `welcome.tsx`,
+    `tour.tsx`, `guide.tsx`, `content.tsx`, `components.tsx`.
+  * `src/public/auth/*` (password field).
 
-| | A · Ivory Editorial | B · Cobalt Signature |
+  Tests to update: `app.test.tsx`, `auth-pages.test.tsx`,
+  `official.test.tsx`, `tour.test.tsx`, plus the browser journeys.
+* **Backend.** Seven independent migrations: B1, B2, B3, B4, B5, B6 and B7.
+  B8 and B9 are optional.
+  * Each one is independent of the held migrations. Where it redefines a
+    function that the held 20261225000000 also redefines, both versions are
+    reconciled.
+  * Each goes to staging first, then member Production under the existing
+    workflow with founder approval.
+* **Edge Function.** Only B6, the cover action in the avatar function.
+* **Privacy notice.** Two one-line additions in the next version: shares on
+  the profile, and cover image.
+* **No change** to points values, caps, qualification, settlement, the
+  ledger or the allocation rules.
+
+## 6. Cobalt Signature design system (D1 approved)
+
+### 6.1 Every colour comes from the approved brand
+
+No parallel palette. Every signature component maps to an existing token in
+`src/index.css`.
+
+| Role | Token (existing) | Value | Used for |
+|---|---|---|---|
+| Primary | `sp-primary` / `brand-600` | #2447A6 | Header band, primary buttons, active navigation, the Score chip, My Split hero |
+| Primary raised | `sp-primary-raised` / `brand-500` | #3156B5 | Pressed and hover states, focus ring |
+| Primary deep | `brand-800` | #172F70 | Text on tints, shadows tinted cobalt |
+| Primary tint | `brand-50` | #EEF2FB | Active navigation capsule, ghost buttons, icon wells |
+| Surface | `sp-bg` / `paper` | #FAF7F1 | Page background (ivory) |
+| Card | `card` | #FFFFFF | Content surfaces |
+| Ink | `sp-ink` | #1B2430 | Text |
+| Muted | `sp-muted` | #4E5A68 | Secondary text |
+| Relationship | `sp-secondary` / `sp-secondary-tint` | #A8D9CF / #E7F4F1 | Clique ring and chip, relationship indicators |
+| Split accent | `sp-accent` / `sp-accent-text` | #F6B888 / #94481A | The split seam, progress fill on cobalt, Connection Points |
+
+**Additions** (semantic, not brand): success #24704F, warning #8A5A00 and
+danger #B3261E. These are new tokens for status messages only. They pass
+4.5:1 on ivory and white.
+
+**Corrections in the preview** to match the tokens:
+* Direction B's background was #F4F1EA; it's now ivory #FAF7F1.
+* The active navigation tint is now `brand-50`.
+
+The retired `ink-*` and `brand-*` duplicates are mapped onto these roles in
+one pass, so the app ends with one token set.
+
+### 6.2 System
+
+* **Type.** Archivo 800 for display and numbers, Inter for text. Scale: 12
+  caption, 13 meta, 15 body, 17 subhead, 20 and 26 titles, 34 to 40 hero.
+  Line height 1.5 for text and 1.05 for display. No arbitrary sizes.
+* **Space.** A 4px base (4, 8, 12, 16, 20, 24, 32) and a 16px page gutter.
+  Cards have 12px between them on phone and 16px on desktop.
+* **Radius.** 10 inputs and chips, 16 media, 22 cards and sheets, 28 the
+  profile picture, pill for actions and navigation.
+* **Elevation.** One card shadow, tinted cobalt and very soft; one sheet
+  shadow; one floating navigation shadow. Borders are 1px warm hairlines.
+* **Icons.** Lucide, stroke 2, 20px for actions and 22px for navigation,
+  centred on a 40px target with label baselines aligned.
+* **Navigation.**
+  * Phone: the floating pill bar, with a cobalt icon and label on a
+    `brand-50` capsule for the active item. Create is the centre action.
+  * Desktop (900px and up): a left rail with labels, a 600px content column
+    and a right context rail (Clique, how points work). It's designed for the
+    width, not a stretched phone.
+* **Cobalt used selectively.** Cobalt fills only the header band, primary
+  actions, the Score chip, the My Split hero and the active navigation
+  capsule. Everything else is ivory and white, with cobalt for text and
+  icons.
+
+### 6.3 Signature components
+
+* **Connection Score chip:** cobalt, the split mark, the score in Archivo and
+  an apricot progress seam.
+* **My Split hero:** cobalt, with the diagonal apricot split seam behind the
+  number.
+* **Points flow:** "Activity → … → Earnings" as a step rail.
+* **Clique identity:** a seafoam ring on avatars and a seafoam chip.
+* **Contribution recognition:** "+3 Connection Points" with a check, after
+  server confirmation.
+* **Share sheet**, **Profile identity** (cover with an overlapping
+  rounded-square picture) and the **Simulated** label.
+
+### 6.4 Microinteractions
+
+All are 150 to 250ms ease-out, CSS only, with no animation library, and none
+with reduced motion:
+* **Save:** icon fill plus one pop, on confirmation.
+* **Share:** the sheet rises; then the confirmation toast.
+* **Follow:** the button morphs to "Following".
+* **Join Clique:** the seafoam ring draws in.
+* **Points confirmed:** the chip fades in with a check.
+* **Qualification milestone:** a one-time banner in My Split.
+* **Upload:** a progress ring on the avatar or cover.
+* **Insight panels:** scroll-snap with dots.
+
+### 6.5 States
+
+Every list has a branded empty state with a reason and a next action. Loading
+uses fixed-height skeletons. Errors say what failed and how to retry.
+Success uses the toast.
+
+### 6.6 Visual acceptance
+
+* Only role tokens in `src/app` and `src/components`, with no arbitrary
+  `text-[…px]`.
+* Cobalt fills appear only in the five places in 6.2.
+* The bundle grows by no more than 15 KB gzip.
+* Avatar boxes are square at every size.
+* The first post is above the fold at 375×667.
+* Desktop uses the three-column layout from 900px.
+
+## 7. Delivery plan and estimate
+
+Two lanes run in parallel: F (frontend) and B (backend migrations). Estimates
+are in engineering days and include tests. Founder reviews and approvals
+(D7 checksum approval, staging apply, Production apply) are calendar time on
+top.
+
+**Lane F:**
+
+| Item | Work | Days | Depends on |
+|---|---|---|---|
+| F1 | Cobalt Signature foundation: token consolidation, type scale, header band, floating navigation, card, sheet, toast, icon sizing | 3 | — |
+| F2 | One Avatar (UX-08) | 1 | F1 |
+| F3 | Password field, account in the shell, polish (UX-14, 16, 17) | 1.5 | F1 |
+| F4 | Welcome cards and once-per-account welcome and tour; tour rewrite (UX-01, 02, 03) | 2.5 | F1, B1 |
+| F5 | Home: Score chip, Share sheet and confirmation, inline comments, post card (UX-04 UI, 05, 07, 09) | 3.5 | F1, F2; B2 for resurfacing and the Shared tab |
+| F6 | Profile identity and default cover (UX-10 step 1) | 1.5 | F1, F2 |
+| F7 | Progressive Discovery UI and empty states (UX-11) | 1.5 | B3 |
+| F8 | My Split narrative (UX-12 frontend) | 2.5 | F1 |
+| F9 | Post insights UI (UX-06) | 1 | B4 |
+| F10 | Microinteractions, states, desktop layout (UX-15) | 3 | F1 to F8 |
+
+**Lane B:**
+
+| Item | Work | Days |
 |---|---|---|
-| Idea | Content on paper. Calm, premium and quiet | Confident brand presence. Expressive and recognizable |
-| Surfaces | Ivory throughout; hairline dividers instead of cards | Cobalt header band; white cards on warm ivory |
-| Type | Condensed Archivo headlines | Heavy Archivo at normal width |
-| Brand accents | Cobalt for actions; apricot only for the split seam | Cobalt score chip; seafoam Clique; apricot progress |
-| Navigation | Flat bar with an apricot seam marking the active item | Floating pill bar with a tinted active capsule |
-| Risk | Can feel understated if overused | Busier; needs discipline to keep content first |
+| B1 | Member milestones (welcome and tour) | 1 |
+| B2 | Share resurfacing and the Shared list | 3 |
+| B3 | Progressive Discovery (tiers, reasons) | 2.5 |
+| B4 | Aggregate post insights from existing data | 2 |
+| B5 | Case-preserving usernames | 2.5 |
+| B6 | Custom covers (bucket, table, functions, Edge Function, deletion queue) | 4 |
+| B7 | My Split data (breakdown, history flags, settlements) | 2.5 |
+| B8 | View instrumentation (total and per-post returning) | 1.5 |
+| B9 | Share-integrity rule (after D11 and Rules 1.2) | 1 |
 
-Both directions are fully interactive in the preview. Recommendation:
-direction B's signature components (score chip, split hero, Share sheet) on
-direction A's content surfaces. That gives a recognizable Splitpost with a
-calm feed. The choice is the founder's.
+Phase 0 (UX-00) is half a day, right after SP-GAM-003 step 11.
 
-### 3.4 Signature components and reusable inventory
+**Totals:**
+* Lane F about 21 days.
+* Lane B about 20 days.
+* In parallel, the full scope is about 21 to 23 working days plus approval
+  time.
 
-* **Signature components:**
-  * the Connection Score row;
-  * the My Split hero with the split seam;
-  * the points flow ("Activity → … → Earnings");
-  * the Clique ring (seafoam) and chip;
-  * contribution confirmations ("+3 confirmed", only after the server
-    confirms);
-  * the Share sheet;
-  * the profile identity block;
-  * the simulated-money label.
-* **Reusable inventory:**
-  * `Avatar` (one, with ring variants);
-  * `PostCard` (byline, text, media, actions, inline comments);
-  * `ActionButton`;
-  * `Sheet` (built from the existing `Modal`);
-  * `Chip`;
-  * `ScoreRow`;
-  * `InsightPanel` and its carousel;
-  * `LedgerItem`;
-  * `EmptyState`, `Skeleton` and `Toast` (consolidating `Toasts.tsx`);
-  * `PasswordField`;
-  * `CoverIdentity`.
+**Critical path:** F1 → F5 → F10, with B1 → F4 and B3 → F7 feeding in. B2,
+B3 and B4 each need a staging apply and a Production apply. Those approval
+cycles, not engineering, are the main schedule risk.
 
-  Built on the existing `src/components/ui.tsx`, with no new dependencies or
-  animation libraries.
+**Effect on the 30-day MVP timeline.** The external-access gate (PB-4) is
+December 23. That's 16 working days from December 1.
+* **Full scope (everything above)** doesn't fit. Its realistic finish is
+  about January 8, with two lanes and timely approvals.
+* **The MVP baseline** fits December 23, with about a day of contingency:
+  * Phase 0;
+  * F1 to F8 and the essential states from F10;
+  * B1, B2 and B3.
+* **After the baseline**, by about January 8, without blocking external
+  access:
+  * B4 and F9 (aggregate insights);
+  * B5 (usernames);
+  * B6 (custom covers);
+  * B7 (My Split data);
+  * B8 (view instrumentation);
+  * B9 (if D11 is approved);
+  * the remaining desktop polish from F10.
 
-### 3.5 Measurable visual acceptance criteria
+## 8. External pilot readiness (reconciled)
 
-* Only role tokens remain in `src/app` and `src/components`, with no
-  arbitrary `text-[…px]` sizes.
-* axe WCAG 2.2 AA is clean on every main screen.
-* Every interactive target is at least 40px (48px for navigation).
-* There's no layout shift while the feed loads (skeleton heights match).
-* Reduced motion removes all transform animation.
-* The JS bundle grows by no more than 15 KB gzip.
-* Avatar boxes are square at every size (UX-08).
-* Home shows the first post above the fold at 375×667 (UX-09).
+Revision 1 said two different things: "until SP-UX-001 is implemented,
+tested and accepted", and "until phases 1 and 2 are accepted". The proposal
+is one criterion:
 
-## 4. Founder decisions needed before development
+**External pilot onboarding stays controlled until the SP-UX-001 MVP
+baseline (section 7) is accepted on staging by the founder and released to
+member Production.** Items after the baseline are listed, scheduled, and
+don't gate onboarding.
 
-| # | Decision | Recommendation |
-|---|---|---|
-| D1 | Visual direction A, B or the hybrid | The hybrid: B's signature components on A's surfaces |
-| D2 | Supersede the Nov 28/29 acceptances (welcome post carousel, permanent tour entry, My Split order, Connection card on Home) | Supersede |
-| D3 | Should a share resurface a post for followers who already follow the creator (labelled, once, within 7 days)? | Yes, labelled and once only |
-| D4 | Should undoing a share reverse its 5 CP? (Today it doesn't.) | Yes, reverse on undo within the same day |
-| D5 | Viewer identities on post insights | Not now. Aggregates only, with a threshold of 5 |
-| D6 | Discover fallbacks (wider topics, a 90-day window) | Ship the empty state and topic nudge now; decide fallbacks after a week of content |
-| D7 | Custom cover images (bucket, Edge Function, notice update) | Branded default now; custom covers in phase 3 |
-| D8 | Case-preserving usernames (display column) | Approve, phase 3 |
-| D9 | UX-00 copy fix immediately after activation | Approve |
+This is decision D10. The alternative is to gate on the full scope and move
+external access to about January 8.
 
-## 5. Recommended delivery sequence
-
-Each phase is a reviewed PR set, staging-verified before Production. All are
-separate from the SP-GAM-003 release.
-
-1. **Phase 0, with the release (after approval of D9).** UX-00 copy fix.
-2. **Phase 1, foundation and defects (frontend only, about 1 week).**
-   * the design tokens consolidated;
-   * `Avatar` (UX-08);
-   * `PasswordField` (UX-14);
-   * a single welcome (UX-01, UX-02);
-   * a single tour with server numbers (UX-03);
-   * the compact score row (UX-09);
-   * share confirmation and the Share sheet (UX-04 feedback, UX-05);
-   * inline comments (UX-07);
-   * the Discover empty state and topic nudge (UX-11 a, b);
-   * the profile identity block with a default cover (UX-10 step 1).
-3. **Phase 2, My Split and Home polish (frontend, about 1 week).**
-   * the My Split narrative (UX-12 frontend);
-   * microinteractions;
-   * empty, loading and error states;
-   * the desktop three-column layout.
-4. **Phase 3, backend additions (migrations, each with checks, rollback and
-   staging first).**
-   * the profile "Shared" tab (UX-04);
-   * post insights (UX-06);
-   * My Split data (UX-12);
-   * custom covers (UX-10 step 2);
-   * usernames (UX-13);
-   * Discover fallbacks if approved (UX-11 c, d).
-
-External pilot onboarding stays controlled until phases 1 and 2 are accepted.
-
-## 6. Principles check
-
-Every proposal above keeps to the founder's principles:
-* **Feed order.** Chronological Home, interest-based Discover with visible
-  reasons, and no engagement ranking.
-* **Economic claims.** No promise of reach, income, ownership or payouts.
-* **Points.** Shown only once confirmed by the server.
-* **Accounting.** One account identity, and one My Split that unifies the
-  presentation without changing the accounting.
-
-## 7. Screenshots of the current app
+## 9. Screenshots of the current app
 
 Captured at commit 167ef56 on a local Supabase stack with demo data (five
 members, 21 posts, follows, a Clique and real point awards). The local stack
