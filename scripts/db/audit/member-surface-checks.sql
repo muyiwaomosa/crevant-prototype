@@ -337,6 +337,13 @@ begin
   if to_regprocedure('public.app_my_policy_status()') is not null then
     expected := expected || array['public.app_my_policy_status()', 'public.app_accept_current_policies(text,jsonb)'];
   end if;
+  -- SP-UX-001 baseline (20261231400000): milestones, the member's own Shared list, progressive Discovery, aggregate insights.
+  if to_regclass('social.member_milestones') is not null then
+    expected := expected || array['public.app_my_milestones()', 'public.app_mark_milestone(text)',
+                                  'public.app_member_shares_page(uuid,timestamp with time zone,integer)', 'public.app_feed_resurfaced(integer)',
+                                  'public.app_discover_feed(text,integer)', 'public.app_discover_empty_reason()',
+                                  'public.app_post_insights(uuid)', 'public.app_my_audience_summary(integer)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
@@ -467,6 +474,12 @@ begin
       -- requests need membership, but not the acceptance itself.
       if position('social.current_member_policy_exempt()' in r.prosrc) = 0 then
         bad := bad || (r.proname || ': does not check social.current_member_policy_exempt()');
+      end if;
+    elsif r.proname in ('app_my_milestones', 'app_mark_milestone') then
+      -- SP-UX-001 baseline (20261231400000): before setup (profile may be incomplete), but never before
+      -- the required documents are accepted.
+      if position('social.current_access()' in r.prosrc) = 0 or position('ops.policies_outstanding(v_uid)' in r.prosrc) = 0 then
+        bad := bad || (r.proname || ': does not check social.current_access() and document acceptance');
       end if;
     elsif position('social.current_member()' in r.prosrc) = 0 then
       bad := bad || (r.proname || ': does not check social.current_member()');

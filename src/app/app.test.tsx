@@ -1718,6 +1718,31 @@ function fakeApi(
       policy.status = { required: policy.status?.required ?? null, outstanding: [] }
       return policy.status
     },
+    // SP-UX-001 baseline (20261231400000): not deployed in this fake.
+    async myMilestones() {
+      return null
+    },
+    async markMilestone() {
+      throw new AppApiError('invalid_request')
+    },
+    async memberShares() {
+      return null
+    },
+    async feedResurfaced() {
+      return null
+    },
+    async discoverFeed() {
+      return null
+    },
+    async discoverEmptyReason() {
+      return null
+    },
+    async postInsights() {
+      return null
+    },
+    async myAudienceSummary() {
+      return null
+    },
     async videoSessionStart(postId) {
       gam.videoStarts.push(postId)
       return gam.videoStart

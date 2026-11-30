@@ -65,7 +65,9 @@ begin
                             -- public previews on by default (20261222000000), once applied
                             'preview_optouts',
                             -- the official account (20261225000000), once applied
-                            'official_account', 'official_posts', 'official_deliveries', 'official_auto_follows')
+                            'official_account', 'official_posts', 'official_deliveries', 'official_auto_follows',
+                            -- the SP-UX-001 baseline (20261231400000), once applied
+                            'member_milestones')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -156,6 +158,9 @@ declare
                              'app_open_shared', 'app_points_schedule', 'app_share_link', 'app_video_session_report', 'app_video_session_start'];
   -- Policy re-acceptance (20261231200000): the member's own document status and acceptance.
   reacceptance text[] := array['app_accept_current_policies', 'app_my_policy_status'];
+  -- SP-UX-001 baseline (20261231400000): milestones, the Shared list, progressive Discovery, aggregate insights.
+  ux_baseline text[] := array['app_discover_empty_reason', 'app_discover_feed', 'app_feed_resurfaced', 'app_mark_milestone', 'app_member_shares_page',
+                              'app_my_audience_summary', 'app_my_milestones', 'app_post_insights'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -236,6 +241,9 @@ begin
   if to_regprocedure('public.app_my_policy_status()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || reacceptance) x);
   end if;
+  if to_regclass('social.member_milestones') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_baseline) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -291,7 +299,12 @@ begin
   if (to_regprocedure('social.current_member_policy_exempt()') is null) <> (to_regprocedure('ops.policies_outstanding(uuid)') is null) then
     raise exception 'FAIL: social.current_member_policy_exempt() must exist exactly when 20261231300000 is applied';
   end if;
-  if ((select array_remove(array_agg(p.proname::text order by p.proname), 'current_member_policy_exempt') from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
+  -- The SP-UX-001 baseline (20261231400000) adds social.audience_figures() (caller's privileges, like the rest),
+  -- whichever held migrations are applied.
+  if (to_regprocedure('social.audience_figures(uuid, uuid[])') is null) <> (to_regclass('social.member_milestones') is null) then
+    raise exception 'FAIL: social.audience_figures() must exist exactly when 20261231400000 is applied';
+  end if;
+  if ((select array_remove(array_remove(array_agg(p.proname::text order by p.proname), 'current_member_policy_exempt'), 'audience_figures') from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
           -- Moderation (20261124000000) adds social.current_moderator().

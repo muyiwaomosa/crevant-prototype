@@ -204,6 +204,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
+  // SP-UX-001 baseline (work package M): independent of the held ones, and pushed.
+  assert.ok(unheld.includes('20261231400000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -236,7 +238,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline, and member
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000'])
+  // The SP-UX-001 baseline (20261231400000, work package M) joins them.
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -269,6 +272,15 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The release replaces only what it should: people search, and the two qualification functions from 20261218000000.
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231000000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function public.app_discover_people'])
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231100000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function sim.qualification_status', 'replace function sim.check_qualification'])
+  // The SP-UX-001 baseline only creates: one table, the aggregate helper and eight member functions. It does not
+  // redefine app_feed_items_page (the held 20261225000000 replaces it): share resurfacing is its own new function.
+  assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231400000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'table social.member_milestones', 'function public.app_my_milestones', 'function public.app_mark_milestone', 'function public.app_member_shares_page', 'function public.app_feed_resurfaced',
+    'function public.app_discover_feed', 'function public.app_discover_empty_reason', 'function social.audience_figures', 'function public.app_post_insights',
+    'function public.app_my_audience_summary',
+  ])
+  assert.ok(heldNames.has('public.app_feed_items_page') && !/app_feed_items_page/.test(read(`supabase/migrations/${file('20261231400000')}`).replace(/--.*$/gm, '')))
+  assert.ok(!heldNames.has('public.app_feed_resurfaced'))
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

@@ -780,6 +780,60 @@ Everything else proceeds without a separate approval: frontend work on the
 integration branch, local and CI testing, and staging app deployments of the
 integration branch.
 
+### Migration M release
+
+Migration `20261231400000_ux_baseline.sql` (branch `claude/sp-ux-001-m`) holds
+all of work package M. It is independent of the migrations held from member
+Production: it only creates objects (`social.member_milestones`,
+`social.audience_figures` and eight member functions) and replaces nothing.
+Share resurfacing is a new function, `app_feed_resurfaced`, so
+`app_feed_items_page` (which the held 20261225000000 replaces) is untouched.
+The held official account is read only where its table exists (staging), so
+official posts never resurface. Both applies use the existing workflows; no
+new script is needed.
+
+**Staging** ([Deploy database to staging](../.github/workflows/deploy-db-staging.yml)):
+1. Mode `plan`: the pending list is exactly `20261231400000`.
+2. Mode `apply`: the staging checks run after it, including `051_ux_baseline.sql`
+   (PASS, twice) and the member surface audit (213 member functions, none for
+   visitors).
+3. Run the verify query below.
+
+**Member Production** ([Deploy database to member Production](../.github/workflows/deploy-db-members-production.yml)),
+at the founder's gate, after a backup:
+1. Mode `plan` with the reviewed commit: the pending list is exactly
+   `20261231400000`. The log names the five held migrations (20261223000000 to
+   20261227000000) as held, and they stay held.
+2. Mode `apply` (`APPLY TO MEMBER PRODUCTION`): every member check runs after
+   it, including `051_ux_baseline.sql` (listed in `supabase/members-checks.txt`).
+3. Run the verify query below.
+
+**Verify (read only).** Run it in the SQL Editor; it changes nothing.
+
+```sql
+begin read only;
+select
+  (select count(*) from supabase_migrations.schema_migrations where version = '20261231400000') as recorded,        -- 1
+  to_regclass('social.member_milestones') is not null as milestones_table,                                          -- true
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('app_my_milestones', 'app_mark_milestone', 'app_member_shares_page',
+     'app_feed_resurfaced', 'app_discover_feed', 'app_discover_empty_reason', 'app_post_insights', 'app_my_audience_summary')
+     and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+     and not has_function_privilege('anon', p.oid, 'EXECUTE')) as member_functions,                                 -- 8
+  (select count(*) from social.member_milestones where welcome_completed_at is not null) as welcomed,
+  (select count(*) from social.profile_details where onboarded_at is not null) as onboarded,                       -- welcomed = onboarded just after the apply
+  has_table_privilege('anon', 'social.member_milestones', 'SELECT') or has_table_privilege('authenticated', 'social.member_milestones', 'SELECT') as table_open; -- false
+rollback;
+```
+
+**Rollback (staging only, never Production).**
+`scripts/db/staging-rollback-ux-baseline.sql` runs in mode `check` first, then
+in mode `apply` with the phrase `REMOVE STAGING UX BASELINE`. It refuses if a
+later migration is recorded, or if a member has recorded a welcome or tour
+milestone (records are kept). Otherwise it removes only the migration's own
+objects and record. It is tested by `scripts/db/rollback-ux-baseline-test.sh`
+in `scripts/db/rollback-test.sh`.
+
 ## 8. External pilot readiness (reconciled)
 
 Revision 1 said two different things: "until SP-UX-001 is implemented,
