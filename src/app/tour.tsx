@@ -63,9 +63,9 @@ export const TOUR_STOPS: TourStopDef[] = [
     message: 'Understand how eligible contributions, qualification, review and rewards allocation work together.',
     detail: 'My Split shows each step, and every pilot amount is simulated: nothing is paid.',
     how: [
-      'Your contributions are recognized.',
-      'You meet all the goals for supporter earnings, creator earnings, or both: each is independent.',
-      'A founder review checks your eligibility.',
+      'Your eligible contributions earn Connection Points, which add up to your Connection Score.',
+      'Supporters qualify when their score reaches the target shown in My Split; creators qualify through their creator goals.',
+      'A Splitpost review checks your eligibility.',
       'Once it is approved, your locked simulated amounts unlock.',
     ],
   },

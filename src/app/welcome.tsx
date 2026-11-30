@@ -32,7 +32,7 @@ export const WELCOME_FACES: Array<Omit<Face, 'art' | 'tint'>> = [
   },
   {
     title: 'Grow. Qualify. Earn.',
-    body: 'Simple goals show what to do next. Meet all the required goals and we review your eligibility; once it’s approved, the split you have built unlocks, as a creator, a supporter, or both.',
+    body: 'Your Connection Points add up to your Connection Score. Reach the qualification target and we review your eligibility; once it’s approved, the split you have built unlocks, as a creator, a supporter, or both.',
     note: 'Pilot earnings are simulated. Points are not money.',
   },
   {
@@ -259,11 +259,11 @@ function Art({ index, inline = false }: { index: number; inline?: boolean }) {
               <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="5" />
               <circle cx="24" cy="24" r="20" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="75.4 125.7" transform="rotate(-90 24 24)" />
             </svg>
-            <span className="font-display text-[30px] font-extrabold">3/5</span>
+            <span className="font-display text-[26px] font-extrabold">Score</span>
           </span>
           <span className="mt-3" />
           <span className="flex items-center gap-1.5 rounded-full bg-[#263f86] px-3 py-1.5 text-[13px] font-semibold">
-            <Lock className="h-3.5 w-3.5" /> Reviewed at 5 of 5
+            <Lock className="h-3.5 w-3.5" /> Reviewed when you qualify
           </span>
         </div>
       </div>
