@@ -714,6 +714,16 @@ Success uses the toast.
 * The baseline database changes are consolidated into **one migration**, to
   avoid four approval cycles. It gets one behaviour test, one staging check
   and one tested rollback.
+* **Progressive acceptance (founder instruction, Nov 30).**
+  * As each work package passes its tests, it's merged into the integration
+    branch, and the `staging` branch is moved to it. The founder can review
+    it on the staging app the same day.
+  * Each package is reported with what to look at and its acceptance list.
+    Findings are fixed in the next package or straight away.
+  * Packages that need migration M fall back to the current behaviour on
+    staging until M is applied there (Dec 8).
+  * December 17 to 19 are reserved for integrated end-to-end acceptance and
+    regression.
 
 ### Work packages (December 23 baseline)
 
