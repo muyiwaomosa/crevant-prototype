@@ -11,16 +11,18 @@ import { ModerationQueuePage, ModerationAppealsPage, ModerationReportPage } from
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, WelcomePage } from './pages'
+import type { AppApi } from './api'
 
 /**
  * Every page of the members area under /app. Loaded on demand by
  * src/public/PublicApp.tsx, so visitors to the landing page, sign in and
- * public previews never download it.
+ * public previews never download it. `api` replaces the data layer, for
+ * tests and the screenshot harnesses only.
  */
-export default function MemberRoutes() {
+export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
   return (
     <Routes>
-      <Route element={<MemberArea />}>
+      <Route element={<MemberArea api={api} />}>
           <Route index element={<FeedPage />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="new" element={<ComposePage />} />
