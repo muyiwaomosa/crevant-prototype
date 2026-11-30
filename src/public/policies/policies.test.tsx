@@ -83,7 +83,7 @@ describe('member policies: published by a reviewed PR once the founder approved 
       ['terms', '1.0-interim', 'November 29, 2026'],
       ['privacy', '1.0-interim', 'November 29, 2026'],
       ['standards', '1.0-interim', 'November 29, 2026'],
-      ['rewards', '1.1-interim', 'December 1, 2026'],
+      ['rewards', '1.1-interim', 'November 29, 2026'],
     ])
     expect(POLICY_TEXT_FILES).toHaveLength(4)
     // Each keeps its interim label, shown as written.

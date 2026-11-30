@@ -10,9 +10,9 @@ import { Button, CPAmount, CreatorAvatar, DemoTag, Modal, buttonClass } from './
 
 export const KIND_META: Record<RewardKind, { label: string; icon: typeof Award; tint: string }> = {
   digital: { label: 'Digital download', icon: Download, tint: 'bg-brand-50 text-brand-700' },
-  access: { label: 'Exclusive access', icon: KeyRound, tint: 'bg-[#efeafd] text-[#5b3fb0]' },
+  access: { label: 'Exclusive access', icon: KeyRound, tint: 'bg-brand-50 text-brand-700' },
   recognition: { label: 'Recognition', icon: Award, tint: 'bg-spark-50 text-spark-700' },
-  experience: { label: 'Experience', icon: Ticket, tint: 'bg-[#fdeceb] text-[#a8352b]' },
+  experience: { label: 'Experience', icon: Ticket, tint: 'bg-danger-tint text-danger' },
 }
 
 export function RewardCard({ reward, showCreator = true }: { reward: Reward; showCreator?: boolean }) {
@@ -78,7 +78,7 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
     cta = <span className="text-sm font-semibold text-ink-500">Your reward</span>
   } else {
     cta = (
-      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-600">
+      <span className="inline-flex items-center gap-1 text-meta font-semibold text-ink-600">
         <Lock className="h-3.5 w-3.5" /> {needed.toLocaleString()} CP to go
       </span>
     )
@@ -93,13 +93,13 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold leading-snug text-ink-900">{reward.title}</h3>
           {showCreator && (
-            <Link to={`/creator/${creator.id}`} className="mt-0.5 inline-flex items-center gap-1.5 text-[13px] text-ink-600 hover:text-ink-900">
+            <Link to={`/creator/${creator.id}`} className="mt-0.5 inline-flex items-center gap-1.5 text-meta text-ink-600 hover:text-ink-900">
               <CreatorAvatar creator={creator} size={18} />
               {creator.name}
             </Link>
           )}
           <p className="mt-2 text-sm leading-relaxed text-ink-600">{reward.description}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-ink-600">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-600">
             <span>{meta.label}</span>
             <span aria-hidden="true">·</span>
             <span>{left === null ? 'Unlimited' : left === 0 ? 'None left' : `${left} of ${reward.stock} left`}</span>
@@ -112,14 +112,14 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <CPAmount value={reward.cost} className="text-ink-900" />
-            <span className="ml-1 text-[12px] text-ink-600">with {first}</span>
+            <span className="ml-1 text-caption text-ink-600">with {first}</span>
           </div>
           {cta}
         </div>
 
         {showProgress && (
           <div className="mt-3">
-            <div className="flex justify-between text-[12px] text-ink-600">
+            <div className="flex justify-between text-caption text-ink-600">
               <span>
                 Your {first} balance: <strong className="font-semibold tabular-nums text-ink-900">{balance} CP</strong>
               </span>
@@ -137,7 +137,7 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
               <div className="h-full rounded-full bg-spark-400 transition-[width]" style={{ width: `${progress * 100}%` }} />
             </div>
             {!status.ok && (
-              <p className="mt-2 text-[12px] leading-snug text-ink-600">
+              <p className="mt-2 text-caption leading-snug text-ink-600">
                 {status.reason === 'follow'
                   ? `Follow ${first} to start earning CP for this reward.`
                   : `Only CP earned with ${first} counts here. Points from other creators cannot be used.`}{' '}
@@ -149,7 +149,7 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
           </div>
         )}
         {redeemed && (
-          <p className="mt-2 text-[12px] text-ink-600">
+          <p className="mt-2 text-caption text-ink-600">
             Demo code <span className="font-mono font-semibold text-ink-800">{redeemed.code}</span>
             {redeemed.legacy && ' · redeemed with the old universal balance'}
           </p>
@@ -165,10 +165,10 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
             <p className="font-semibold text-ink-900">{reward.title}</p>
             <p className="text-sm text-ink-600">from {creator.name}</p>
             <div className="my-5 rounded-2xl border-2 border-dashed border-ink-200 bg-ink-50 px-4 py-4">
-              <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-600">Demo confirmation code</p>
+              <p className="text-caption font-semibold uppercase tracking-wider text-ink-600">Demo confirmation code</p>
               <p className="mt-1 font-mono text-xl font-bold tracking-wider text-ink-900">{done.code}</p>
             </div>
-            <p className="text-[13px] leading-relaxed text-ink-600">
+            <p className="text-meta leading-relaxed text-ink-600">
               This is a simulation. Nothing will be delivered, {first} is not contacted, and the code cannot be used anywhere. Your {first} balance is
               now {status.balance} CP.
             </p>
@@ -191,7 +191,7 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-ink-600">Reward cost</dt>
-                  <dd className="font-semibold tabular-nums text-[#b2342a]">−{reward.cost} CP</dd>
+                  <dd className="font-semibold tabular-nums text-danger">−{reward.cost} CP</dd>
                 </div>
                 <div className="flex justify-between gap-3 border-t border-ink-200 pt-1.5">
                   <dt className="font-semibold">{first} balance after</dt>
@@ -199,7 +199,7 @@ export function RewardCard({ reward, showCreator = true }: { reward: Reward; sho
                 </div>
               </dl>
             </div>
-            <p className="mt-4 text-[13px] leading-relaxed text-ink-600">
+            <p className="mt-4 text-meta leading-relaxed text-ink-600">
               Only your CP with {first} is used. Your balances with other creators stay the same. This is a simulated reward: no money changes hands
               and nothing is delivered.
             </p>

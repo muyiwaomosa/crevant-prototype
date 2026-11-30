@@ -278,22 +278,22 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
         {shown && (
           <div
-            className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-[#13203f] px-4 py-3 text-white shadow-lg motion-safe:animate-[rise_.25s_ease-out]"
+            className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg motion-safe:animate-[rise_.25s_ease-out]"
             data-testid="recognition"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0f7a64]" aria-hidden="true">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-success" aria-hidden="true">
               <Check className="h-4 w-4" strokeWidth={3} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold">{shown.title}</span>
-              {shown.detail && <span className="block text-[12.5px] text-[#c9d4ea]">{shown.detail}</span>}
+              <span className="block text-body font-semibold">{shown.title}</span>
+              {shown.detail && <span className="block text-meta text-sp-muted-on-dark">{shown.detail}</span>}
               {shown.bar && (
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true" data-testid="recognition-bar">
-                  <span className="block h-full rounded-full bg-[#a8d9cf]" style={{ width: `${Math.round((shown.bar.value / shown.bar.target) * 100)}%` }} />
+                  <span className="block h-full rounded-full bg-sp-secondary" style={{ width: `${Math.round((shown.bar.value / shown.bar.target) * 100)}%` }} />
                 </span>
               )}
             </span>
-            <button type="button" onClick={() => setShown(null)} className="rounded-full p-1 text-[#c9d4ea] hover:text-white" aria-label="Dismiss">
+            <button type="button" onClick={() => setShown(null)} className="rounded-full p-1 text-sp-muted-on-dark hover:text-white" aria-label="Dismiss">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

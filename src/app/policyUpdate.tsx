@@ -106,8 +106,8 @@ function PolicyUpdate({ status, policies, onAccepted }: { status: PolicyStatus; 
                     </a>
                     {changes.length > 0 && (
                       <>
-                        <p className="mt-2 text-[13px] font-semibold text-ink-800">What changed</p>
-                        <ul className="mt-1 list-disc space-y-1 pl-5 text-[13.5px] leading-relaxed text-ink-700">
+                        <p className="mt-2 text-meta font-semibold text-ink-800">What changed</p>
+                        <ul className="mt-1 list-disc space-y-1 pl-5 text-meta leading-relaxed text-ink-700">
                           {changes.map((c) => (
                             <li key={c}>{c}</li>
                           ))}
@@ -131,7 +131,7 @@ function PolicyUpdate({ status, policies, onAccepted }: { status: PolicyStatus; 
               </button>
             </form>
           )}
-          <p className="text-[13px] leading-relaxed text-ink-600">
+          <p className="text-meta leading-relaxed text-ink-600">
             If you don't agree, you can{' '}
             <button type="button" onClick={signOut} className="font-semibold text-brand-700 underline underline-offset-2">
               sign out

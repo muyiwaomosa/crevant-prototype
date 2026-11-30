@@ -116,7 +116,59 @@ staging).
 | Text post, text post with a topic, sign-in | Pass | Pass | Deployed | **Accepted** Nov 26 | Done |
 | Video readiness | Video journey passes | Pass | Bucket private, 110 MB, MP4 and JPEG; device-test page `/app/video-test` for the founder and testers only; video posts off and refused until both phone results and the cap are recorded; playback on. Staging post-media runs 74d41d7 (v3, deployed by the founder and verified Nov 26, run 45862869246: 454 checks). Staging moved to Pro and the global upload limit is 110 MB (Nov 26): **ready for the real-device test** | Founder: action 5 (device test, in progress), then 6 (switch on, staging only). Video storage cap of 50 GB approved for the pilot (Nov 26), with storage and bandwidth monitored in Control Center. **Not accepted** until both phone results are recorded as passed |
 
-## Critical path to December 23 (updated Nov 26)
+## Critical path to December 23 (updated Nov 30)
+
+External onboarding (PB-4) stays at **December 23**, subject to every gate
+below. This section supersedes the Nov 26 path that follows it.
+
+**Product.**
+* SP-GAM-003, the Connection Economy: steps 1 to 8 are done. Steps 9 to 12
+  are with the founder (progress record in `docs/SP-GAM-003-RELEASE.md`
+  section 9). Target Dec 1. Its end-to-end Connection Points check is the
+  **economic validation** gate.
+* SP-UX-001 baseline (`docs/SP-UX-001.md` section 7):
+  * work packages A to G, Dec 1 to 16;
+  * each one deployed to the staging app for progressive founder
+    acceptance as it lands;
+  * integrated acceptance and regression Dec 17 to 19;
+  * fixes Dec 21;
+  * Production release Dec 22.
+
+**Production batches**, kept with their own approvals:
+* **PB-1** operations: SMTP, drain key, health checks, ledger. Founder
+  approval is outstanding. It must land before Dec 22, because the release
+  depends on working email.
+* **PB-2** migrations and functions: the SP-UX-001 baseline migration
+  `20261231400000`. Staging apply Dec 8, member Production Dec 10 (moved
+  forward from Dec 16).
+* **PB-3** release candidate fixes, Dec 21 to 22.
+* **PB-4** open external access, Dec 23. Separate authorization.
+
+**Readiness gates that must all be green before PB-4**
+
+| Gate | Item | Owner | Status | Due |
+|---|---|---|---|---|
+| Legal | M1: founder approval of the interim policies, with the FOUNDER TO CONFIRM fields and residual risks recorded in `docs/LEGAL-GOVERNANCE.md` §7 | Founder | Open | Dec 12 |
+| Legal | Rewards Rules 1.1 published and required, with member re-acceptance | Founder, engineering | **Done** (Nov 29 to 30) | — |
+| Legal | Privacy notice: no change needed for the baseline. The Shared tab stays on your own profile, there are no custom covers, and insights are aggregate. The notice revision is bundled with Rules 1.2 in January (D11) | Engineering | Planned | Jan |
+| Operational | PB-1 operations; the Auth email templates (confirm signup and reset password); the backup confirmation at activation (M10) | Founder | PB-1 open; templates open | Dec 12 |
+| Operational | Video: device test and switch (photos and text can open first if video slips) | Founder | In progress | Dec 16 |
+| Operational | Staging recovery exercise; the member photo and video backup is accepted as absent for the controlled pilot | Founder authorizes | Open | Dec 16 |
+| Security | Release-hardening suite, axe on every changed screen, and the SP-UX-001 migration's security checks (all new functions definer-only, never anon) | Engineering | Ongoing per package | Dec 19 |
+| Governance | M4: the founder's written authorization row in `docs/MEMBER-PRODUCTION.md`; the release record in `docs/LEGAL-GOVERNANCE.md` | Founder, engineering | Open | Dec 22 |
+| Stakeholder acquisition | M8: name the first cohort (up to 25) and approve the invitation text; single-use links | Founder | Open | Dec 19 |
+| Economic validation | The SP-GAM-003 end-to-end Connection Points check, and the first settlement dry run on staging | Founder, engineering | Open | Dec 5 |
+| Investor intelligence | The founder North Star and intelligence overview, with early-access cohorts identifiable (M9, done). The SP-UX-001 creator insights add the creator view. Confirm the overview reads correctly with real early-access activity | Engineering, founder review | Partly done | Dec 19 |
+| Acceptance | Integrated end-to-end and regression testing on staging | Founder | Planned | Dec 17 to 19 |
+
+**Schedule risks:**
+1. The two migration gates (Dec 8 and Dec 10). A slip of more than two days
+   moves acceptance.
+2. The founder-owned legal and operational items: M1, PB-1 and M8 all fall
+   in the same weeks as progressive acceptance.
+3. Video, which can follow without blocking PB-4.
+
+## Critical path to December 23 (superseded, Nov 26)
 
 1. **Working staging:** done (founder signed in, media accepted Nov 26).
 2. **PR #120** (deletion register) merged and applied to staging (Claude),

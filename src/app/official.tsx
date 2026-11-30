@@ -68,19 +68,19 @@ export function OfficialSlot() {
 
   return (
     <section aria-labelledby={headingId} className="mb-4 space-y-3" data-testid="official-slot">
-      <h2 id={headingId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold text-ink-700">
+      <h2 id={headingId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta font-semibold text-ink-700">
         <BadgeCheck className="h-4 w-4 text-brand-600" aria-hidden="true" />
         From Splitpost
         <span className="font-normal text-ink-500">Official updates, shown apart from the people you follow</span>
       </h2>
-      {error !== null && <p className="text-[13px] text-[#b4233a]">{messageFor(error)}</p>}
+      {error !== null && <p className="text-meta text-danger">{messageFor(error)}</p>}
       {items.map((item) =>
         item.officialKind === 'welcome' ? (
           <WelcomePost key={item.id} item={item} onDismiss={() => void dismiss(item.id)} />
         ) : (
           <div key={item.id} className="space-y-1" data-testid="official-announcement">
             <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-[12px] font-semibold uppercase tracking-wide text-brand-700">Official announcement</span>
+              <span className="text-caption font-semibold uppercase tracking-wide text-brand-700">Official announcement</span>
               <DismissButton label="Dismiss this official announcement" onClick={() => void dismiss(item.id)} />
             </div>
             <PostItem post={item} />
@@ -97,7 +97,7 @@ function DismissButton({ label, onClick }: { label: string; onClick: () => void 
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-ink-600 hover:bg-ink-100"
+      className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-meta font-semibold text-ink-600 hover:bg-ink-100"
     >
       <X className="h-4 w-4" aria-hidden="true" /> Dismiss
     </button>
@@ -118,7 +118,7 @@ export function WelcomePost({ item, onDismiss }: { item: OfficialItem; onDismiss
               </Link>
               <OfficialBadge memberId={item.author.id} />
             </p>
-            <p className="truncate text-[13px] text-ink-500">@{item.author.username} · Welcome post</p>
+            <p className="truncate text-meta text-ink-500">@{item.author.username} · Welcome post</p>
           </div>
           <DismissButton label="Dismiss the welcome post" onClick={onDismiss} />
         </header>
@@ -179,10 +179,10 @@ export function OfficialFollowCard() {
         <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink-900">
           {o.displayName} <OfficialBadge memberId={o.id} />
         </p>
-        <p className="text-[13px] leading-snug text-ink-600" aria-live="polite">
+        <p className="text-meta leading-snug text-ink-600" aria-live="polite">
           {following ? "You're following Splitpost for updates. You can unfollow any time." : "You've unfollowed Splitpost. You won't get official updates."}
         </p>
-        {error !== null && <p className="text-[13px] text-[#b4233a]">{messageFor(error)}</p>}
+        {error !== null && <p className="text-meta text-danger">{messageFor(error)}</p>}
       </div>
       <button type="button" onClick={() => void toggle()} disabled={busy} className={buttonClass(following ? 'secondary' : 'primary', 'sm')}>
         {following ? 'Unfollow' : 'Follow'}
@@ -213,10 +213,10 @@ export function OfficialProfileActions({ followedByMe, memberId, onChange }: { f
       <button type="button" onClick={() => void toggle()} disabled={busy} aria-pressed={followedByMe} className={buttonClass(followedByMe ? 'secondary' : 'primary')}>
         {followedByMe ? 'Following' : 'Follow'}
       </button>
-      <p className="text-[13px] text-ink-600">
+      <p className="text-meta text-ink-600">
         {followedByMe ? 'You get official updates in the From Splitpost space on Home. Unfollow any time.' : 'Follow to get official updates on Home.'}
       </p>
-      {error !== null && <p className="text-[13px] text-[#b4233a]">{messageFor(error)}</p>}
+      {error !== null && <p className="text-meta text-danger">{messageFor(error)}</p>}
     </div>
   )
 }

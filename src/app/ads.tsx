@@ -114,7 +114,7 @@ export function AdSlot({ surface, postId }: { surface: AdSurface; postId?: strin
     <div ref={ref} data-testid="ad" className="my-3">
       <Card className="border border-dashed border-ink-200 p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-ink-600">
+          <p className="flex items-center gap-1.5 text-caption font-bold uppercase tracking-wide text-ink-600">
             <Megaphone className="h-3.5 w-3.5" aria-hidden="true" /> Sponsored · {ad.shownWith ? `shown with ${ad.shownWith}'s post` : ad.advertiser}
           </p>
           <button
@@ -122,13 +122,13 @@ export function AdSlot({ surface, postId }: { surface: AdSurface; postId?: strin
             aria-expanded={why}
             aria-controls={whyId}
             onClick={() => setWhy((w) => !w)}
-            className="text-[13px] font-semibold text-brand-700 underline underline-offset-2"
+            className="text-meta font-semibold text-brand-700 underline underline-offset-2"
           >
             Why this ad
           </button>
         </div>
         {why && (
-          <div id={whyId} className="mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] text-ink-700" data-testid="why-this-ad">
+          <div id={whyId} className="mt-2 rounded-xl bg-paper px-3 py-2 text-meta text-ink-700" data-testid="why-this-ad">
             <p>{whyText(ad)}</p>
             <p className="mt-1">
               Ads never use your content interests, follows, searches or anything sensitive. Change what you see in your ad preferences (Profile).
@@ -149,8 +149,8 @@ export function AdSlot({ surface, postId }: { surface: AdSurface; postId?: strin
             onEnded={() => void api.adEvent(ad.impressionId, 'complete').catch(() => undefined)}
           />
         )}
-        <p className="mt-2 font-display text-[17px] font-bold text-ink-900">{ad.headline}</p>
-        <p className="mt-1 text-[15px] text-ink-700">{ad.body}</p>
+        <p className="mt-2 font-display text-subhead font-bold text-ink-900">{ad.headline}</p>
+        <p className="mt-1 text-body text-ink-700">{ad.body}</p>
         <a
           href={ad.landingUrl}
           target="_blank"
@@ -164,11 +164,11 @@ export function AdSlot({ surface, postId }: { surface: AdSurface; postId?: strin
           <span className="sr-only"> (opens {ad.advertiser}'s site)</span>
         </a>
         {feedback ? (
-          <p className="mt-3 text-[13px] text-ink-600" role="status">
+          <p className="mt-3 text-meta text-ink-600" role="status">
             {feedback}
           </p>
         ) : (
-          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[13px] font-semibold text-ink-600">
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-meta font-semibold text-ink-600">
             <button type="button" onClick={() => void send('relevant')} className="inline-flex min-h-6 items-center underline-offset-2 hover:underline">
               Relevant
             </button>
@@ -286,13 +286,13 @@ export function AdPreferences() {
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {cats.map((c) => (
             <li key={c.slug}>
-              <label className="flex items-center justify-between gap-2 rounded-2xl bg-paper px-3 py-2 text-[14px] text-ink-900">
+              <label className="flex items-center justify-between gap-2 rounded-2xl bg-paper px-3 py-2 text-body text-ink-900">
                 {c.label}
                 <select
                   aria-label={c.label}
                   value={c.chosen ? 'chosen' : c.excluded ? 'excluded' : 'none'}
                   onChange={(e) => void set(c.slug, e.target.value as 'chosen' | 'excluded' | 'none')}
-                  className="h-9 rounded-xl border border-ink-200 bg-white px-2 text-[14px]"
+                  className="h-9 rounded-xl border border-ink-200 bg-white px-2 text-body"
                 >
                   <option value="none">No preference</option>
                   <option value="chosen">Interested</option>
@@ -305,7 +305,7 @@ export function AdPreferences() {
         {hidden.length > 0 && (
           <div className="mt-4">
             <h3 className="text-sm font-semibold text-ink-800">Ads you hid</h3>
-            <ul className="mt-1 divide-y divide-ink-100 text-[14px]">
+            <ul className="mt-1 divide-y divide-ink-100 text-body">
               {hidden.map((h) => (
                 <li key={h.kind + h.target} className="flex items-center justify-between gap-2 py-2">
                   <span className="min-w-0 truncate">{h.label ?? 'An ad'}</span>
@@ -385,7 +385,7 @@ function Picks({
     <fieldset aria-describedby={hint || counted ? `${id}-hint` : undefined}>
       <legend className="text-sm font-semibold text-ink-800">{legend}</legend>
       {(hint || counted) && (
-        <p id={`${id}-hint`} className="mt-0.5 text-[13px] text-ink-600">
+        <p id={`${id}-hint`} className="mt-0.5 text-meta text-ink-600">
           {hint}
           {hint && counted ? ' ' : null}
           {counted && (
@@ -397,7 +397,7 @@ function Picks({
       )}
       <div className="mt-1 flex flex-wrap gap-2">
         {options.map((o) => (
-          <label key={o.slug} className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-[13px] has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600">
+          <label key={o.slug} className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-meta has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600">
             <input
               type="checkbox"
               checked={value.includes(o.slug)}
@@ -574,7 +574,7 @@ function CampaignForm({ admin, onSaved }: { admin: AdsAdmin; onSaved: () => Prom
         )}
       </div>
       {c.creative_kind !== 'text' && (
-        <p className="text-[13px] text-ink-600">
+        <p className="text-meta text-ink-600">
           Upload the file in Supabase, Storage, ad-creatives (JPEG, PNG or WebP, or MP4 up to 8 MB), then choose it here. A campaign can't be activated until
           its file is there.
         </p>
@@ -691,7 +691,7 @@ function ReportView({ campaign }: { campaign: Campaign }) {
   }
   return (
     <div className="mt-3 space-y-3 rounded-2xl bg-paper p-4" data-testid="campaign-report">
-      <p className="text-[13px] font-semibold text-ink-700">Actual observations, aggregate only. Groups under 10 are withheld; nothing identifies a member.</p>
+      <p className="text-meta font-semibold text-ink-700">Actual observations, aggregate only. Groups under 10 are withheld; nothing identifies a member.</p>
       <Steps story={campaignStory(r)} />
       <button
         type="button"
@@ -712,15 +712,15 @@ function ReportView({ campaign }: { campaign: Campaign }) {
       >
         Export report (CSV)
       </button>
-      <dl className="grid gap-2 text-[14px] sm:grid-cols-2">
+      <dl className="grid gap-2 text-body sm:grid-cols-2">
         {rows.map(([k, v]) => (
           <div key={k}>
-            <dt className="text-[12px] text-ink-600">{k}</dt>
+            <dt className="text-caption text-ink-600">{k}</dt>
             <dd className="font-semibold tabular-nums text-ink-900">{v}</dd>
           </div>
         ))}
         <div>
-          <dt className="text-[12px] text-ink-600">Revenue recorded (simulated)</dt>
+          <dt className="text-caption text-ink-600">Revenue recorded (simulated)</dt>
           <dd className="font-semibold tabular-nums text-ink-900">{simulatedDollars(r.simulatedRevenueCents)}</dd>
         </div>
       </dl>
@@ -810,16 +810,16 @@ export function AdsManagePage() {
       <ul className="mb-3 space-y-2" aria-label="Advertisers">
         {admin.advertisers.map((a) => (
           <li key={a.id}>
-            <Card className="p-4 text-[14px]">
+            <Card className="p-4 text-body">
               <p className="font-semibold text-ink-900">
-                {a.name} <span className="ml-1 text-[12px] font-bold uppercase text-ink-600">{a.status}</span>
+                {a.name} <span className="ml-1 text-caption font-bold uppercase text-ink-600">{a.status}</span>
               </p>
-              {a.requested_by_username && <p className="text-[13px] font-semibold text-brand-800">Requested by @{a.requested_by_username} from their account</p>}
+              {a.requested_by_username && <p className="text-meta font-semibold text-brand-800">Requested by @{a.requested_by_username} from their account</p>}
               <p className="mt-1 text-ink-700">
                 {a.offering}. Solves: {a.problem_solved}. Outcome: {a.desired_outcome}.
               </p>
               {a.status === 'pending' && (
-                <label className="mt-2 flex gap-2 text-[13px] leading-snug text-ink-800">
+                <label className="mt-2 flex gap-2 text-meta leading-snug text-ink-800">
                   <input
                     type="checkbox"
                     checked={!!policyOk[a.id]}
@@ -868,16 +868,16 @@ export function AdsManagePage() {
       <ul className="mb-3 space-y-2" aria-label="Campaigns">
         {admin.campaigns.map((c) => (
           <li key={c.id}>
-            <Card className="p-4 text-[14px]">
+            <Card className="p-4 text-body">
               <p className="font-semibold text-ink-900">
-                {c.name} · {c.advertiser} <span className="ml-1 text-[12px] font-bold uppercase text-ink-600">{c.status}</span>
+                {c.name} · {c.advertiser} <span className="ml-1 text-caption font-bold uppercase text-ink-600">{c.status}</span>
               </p>
               <p className="mt-1 text-ink-700">
                 {c.headline} · {c.placement === 'both' ? 'posts and feed' : c.placement === 'content' ? "creators' posts" : 'feed'} · {c.starts_on} to{' '}
                 {c.ends_on}
               </p>
               {c.categories.length > 0 && (
-                <p className="mt-1 text-[13px] text-ink-600">
+                <p className="mt-1 text-meta text-ink-600">
                   Categories: {c.categories.map((slug) => admin.categories.find((k) => k.slug === slug)?.label ?? slug).join(', ')}
                 </p>
               )}
@@ -909,8 +909,8 @@ export function AdsManagePage() {
       <CampaignForm admin={admin} onSaved={load} />
       <h2 className="mb-2 mt-6 font-display text-lg font-bold text-ink-900">Commercial demand</h2>
       <Card className="p-4">
-        <p className="text-[13px] text-ink-600">Members who chose each category. Under 10 is withheld.</p>
-        <ul className="mt-2 grid gap-1 text-[14px] sm:grid-cols-2" data-testid="ad-demand">
+        <p className="text-meta text-ink-600">Members who chose each category. Under 10 is withheld.</p>
+        <ul className="mt-2 grid gap-1 text-body sm:grid-cols-2" data-testid="ad-demand">
           {demand.map((d) => (
             <li key={d.category} className="flex justify-between gap-2">
               <span>{d.label}</span>

@@ -63,9 +63,9 @@ export const TOUR_STOPS: TourStopDef[] = [
     message: 'Understand how eligible contributions, qualification, review and rewards allocation work together.',
     detail: 'My Split shows each step, and every pilot amount is simulated: nothing is paid.',
     how: [
-      'Your contributions are recognized.',
-      'You meet all the goals for supporter earnings, creator earnings, or both: each is independent.',
-      'A founder review checks your eligibility.',
+      'Your eligible contributions earn Connection Points, which add up to your Connection Score.',
+      'Supporters qualify when their score reaches the target shown in My Split; creators qualify through their creator goals.',
+      'A Splitpost review checks your eligibility.',
       'Once it is approved, your locked simulated amounts unlock.',
     ],
   },
@@ -132,7 +132,7 @@ export function HomeTourEntry() {
   if (!tour) return null
   if (!tour.seen)
     return (
-      <div className="mb-4 rounded-2xl bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900" data-testid="home-tour-entry" data-state="offer">
+      <div className="mb-4 rounded-2xl bg-brand-50 px-4 py-3 text-meta text-brand-900" data-testid="home-tour-entry" data-state="offer">
         <p>
           <strong className="font-semibold">New here?</strong> A one-minute tour of how Splitpost works: Discover, Connect, Create, Contribute and Earn.
         </p>
@@ -151,7 +151,7 @@ export function HomeTourEntry() {
       <button
         type="button"
         onClick={tour.start}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-brand-700 hover:bg-brand-50"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-meta font-semibold text-brand-700 hover:bg-brand-50"
       >
         <Compass className="h-4 w-4" aria-hidden="true" /> Take the tour
       </button>
@@ -226,22 +226,22 @@ function TourStop({ step, onStep, onFinish }: { step: number; onStep: (n: number
         <div aria-hidden="true" className="absolute inset-0 bg-[rgb(15_20_30/0.62)]" />
       )}
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" className="absolute max-h-[calc(100dvh-120px)] max-w-md overflow-y-auto rounded-[22px] bg-white p-5 shadow-xl" style={cardStyle} data-stop={stop.key}>
-        <p className="text-[12px] font-bold uppercase tracking-wide text-brand-700">
+        <p className="text-caption font-bold uppercase tracking-wide text-brand-700">
           {step + 1} of {TOUR_STOPS.length}
         </p>
-        <h2 id="tour-title" className="mt-1 font-display text-[20px] font-extrabold text-ink-900">
+        <h2 id="tour-title" className="mt-1 font-display text-title font-extrabold text-ink-900">
           {stop.title}
         </h2>
         <div id="tour-body">
-          <p className="mt-1 text-[15.5px] font-semibold leading-snug text-ink-900" data-testid="tour-message">
+          <p className="mt-1 text-body font-semibold leading-snug text-ink-900" data-testid="tour-message">
             {stop.message}
           </p>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-700">{stop.detail}</p>
+          <p className="mt-1.5 text-body leading-relaxed text-ink-700">{stop.detail}</p>
           {stop.how && (
-            <ol className="mt-3 space-y-1.5 text-[14px] leading-snug text-ink-800" data-testid="tour-earn-steps">
+            <ol className="mt-3 space-y-1.5 text-body leading-snug text-ink-800" data-testid="tour-earn-steps">
               {stop.how.map((h, i) => (
                 <li key={h} className="flex gap-2.5">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-[12px] font-bold text-brand-800" aria-hidden="true">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-caption font-bold text-brand-800" aria-hidden="true">
                     {i + 1}
                   </span>
                   <span>{h}</span>
@@ -249,10 +249,10 @@ function TourStop({ step, onStep, onFinish }: { step: number; onStep: (n: number
               ))}
             </ol>
           )}
-          {last && <p className="mt-3 text-[12.5px] text-ink-600">Take this tour again any time from Home, or from Profile, Help &amp; getting started.</p>}
+          {last && <p className="mt-3 text-meta text-ink-600">Take this tour again any time from Home, or from Profile, Help &amp; getting started.</p>}
         </div>
         <div className="mt-4 flex items-center justify-between gap-2">
-          <button type="button" onClick={onFinish} className="text-[14px] font-semibold text-ink-600 hover:text-ink-900">
+          <button type="button" onClick={onFinish} className="text-body font-semibold text-ink-600 hover:text-ink-900">
             Skip tour
           </button>
           <div className="flex gap-2">

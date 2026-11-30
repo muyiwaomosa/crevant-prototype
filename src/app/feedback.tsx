@@ -2,7 +2,8 @@ import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Inbox, MessageSquarePlus } from 'lucide-react'
-import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
+import { Card, EmptyState, PageHeader, buttonClass, iconButtonClass } from '../components/ui'
+import { navIconClass, railItemClass } from './shell'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -137,31 +138,17 @@ export function SendFeedbackLink({ variant }: { variant: 'header' | 'sidebar' })
   const here = featureFor(location.pathname)
   const state = { feedbackFrom: here ?? featureFromState(location.state) }
   if (variant === 'header') {
+    // On the cobalt header band (SP-UX-001): an ivory icon on a 44px target.
     return (
-      <Link
-        to="/app/feedback"
-        state={state}
-        aria-label="Send feedback"
-        title="Send feedback"
-        className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-900 shadow-[0_2px_8px_rgb(19_25_27/0.08)] ring-1 ring-ink-100"
-      >
-        <MessageSquarePlus className="h-5 w-5" aria-hidden="true" />
+      <Link to="/app/feedback" state={state} aria-label="Send feedback" title="Send feedback" className={clsx(iconButtonClass('on-primary'), 'size-11')}>
+        <MessageSquarePlus className="size-5.5" aria-hidden="true" />
       </Link>
     )
   }
   return (
-    <Link
-      to="/app/feedback"
-      state={state}
-      title="Send feedback"
-      aria-label="Send feedback"
-      className={clsx(
-        'flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition lg:justify-start',
-        here === null ? 'bg-white text-ink-900 shadow-sm ring-1 ring-ink-100' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900',
-      )}
-    >
-      <MessageSquarePlus className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
-      <span className="hidden lg:inline">Send feedback</span>
+    <Link to="/app/feedback" state={state} title="Send feedback" aria-label="Send feedback" className={railItemClass(here === null)}>
+      <MessageSquarePlus className={navIconClass} strokeWidth={2} aria-hidden="true" />
+      <span>Send feedback</span>
     </Link>
   )
 }
@@ -274,7 +261,7 @@ export function FeedbackPage() {
                   <label
                     key={c.value}
                     className={clsx(
-                      'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-[15px] font-semibold',
+                      'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-body font-semibold',
                       category === c.value ? 'border-brand-600 bg-brand-50 text-ink-900' : 'border-ink-200 bg-white text-ink-800',
                     )}
                   >
@@ -310,11 +297,11 @@ export function FeedbackPage() {
                 onChange={(e) => setBody(e.target.value)}
                 className="mt-1.5 block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-base text-ink-900 outline-none placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
               />
-              <p id={countId} className={clsx('mt-1 text-right text-[13px] tabular-nums', length > LIMITS.feedbackMax ? 'font-semibold text-[#b42318]' : 'text-ink-500')}>
+              <p id={countId} className={clsx('mt-1 text-right text-meta tabular-nums', length > LIMITS.feedbackMax ? 'font-semibold text-danger' : 'text-ink-500')}>
                 {length.toLocaleString()} / {LIMITS.feedbackMax.toLocaleString()}
               </p>
             </div>
-            <p className="text-[13px] text-ink-500">
+            <p className="text-meta text-ink-500">
               Sent from: <span className="font-semibold text-ink-700">{FEATURE_LABELS[feature]}</span>. We record which part of Splitpost you were using, along with
               your name and pilot role, to help us understand your feedback.
             </p>
@@ -355,14 +342,14 @@ function FilterSelect<T extends string>({ label, value, options, onChange }: { l
   const id = useId()
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-[13px] font-semibold text-ink-700">
+      <label htmlFor={id} className="block text-meta font-semibold text-ink-700">
         {label}
       </label>
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value as T | '')}
-        className="mt-1 block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-[15px] text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        className="mt-1 block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-body text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
       >
         <option value="">All</option>
         {options.map((o) => (
@@ -442,12 +429,12 @@ export function FeedbackInboxPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink-900">{categoryLabel(f.category)}</span>
                     <StatusBadge status={f.status} />
-                    <span className="text-[13px] text-ink-500">
+                    <span className="text-meta text-ink-500">
                       <When iso={f.createdAt} />
                     </span>
                   </div>
-                  <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-[15px] text-ink-800">{f.body}</p>
-                  <p className="mt-2 text-[13px] text-ink-500">
+                  <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-body text-ink-800">{f.body}</p>
+                  <p className="mt-2 text-meta text-ink-500">
                     {f.submitterName ?? 'Deleted account'}
                     {f.submitterUsername ? ` (@${f.submitterUsername})` : ''} · {cohortLabel(f.cohort)} · {FEATURE_LABELS[f.feature]}
                     {f.noteCount > 0 ? ` · ${f.noteCount} ${f.noteCount === 1 ? 'note' : 'notes'}` : ''}
@@ -473,8 +460,8 @@ function StatusBadge({ status }: { status: FeedbackStatus }) {
   return (
     <span
       className={clsx(
-        'rounded-full px-2 py-0.5 text-[12px] font-semibold',
-        status === 'new' ? 'bg-brand-50 text-brand-700' : status === 'resolved' || status === 'closed' ? 'bg-ink-100 text-ink-700' : 'bg-[#fff6e6] text-[#6b4300]',
+        'rounded-full px-2 py-0.5 text-caption font-semibold',
+        status === 'new' ? 'bg-brand-50 text-brand-700' : status === 'resolved' || status === 'closed' ? 'bg-ink-100 text-ink-700' : 'bg-warning-tint text-warning',
       )}
     >
       {statusLabel(status)}
@@ -564,7 +551,7 @@ export function FeedbackEntryPage() {
       </button>
       <PageHeader title={categoryLabel(e.category)} subtitle={`Sent ${new Date(e.createdAt).toLocaleString()}. Status: ${statusLabel(e.status)}.`} />
       <Card className="space-y-5 p-5">
-        <p className="whitespace-pre-wrap break-words text-[16px] leading-relaxed text-ink-900">{e.body}</p>
+        <p className="whitespace-pre-wrap break-words text-subhead leading-relaxed text-ink-900">{e.body}</p>
         <dl className="grid grid-cols-1 gap-3 text-sm min-[400px]:grid-cols-2">
           <div>
             <dt className="text-ink-500">From</dt>
@@ -598,7 +585,7 @@ export function FeedbackEntryPage() {
               id={statusId}
               value={status}
               onChange={(ev) => setStatus(ev.target.value as FeedbackStatus)}
-              className="mt-1.5 block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-[15px] text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="mt-1.5 block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-body text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
               {STATUSES.map((s) => (
                 <option key={s.value} value={s.value}>
@@ -622,8 +609,8 @@ export function FeedbackEntryPage() {
             <ul className="mt-2 space-y-2">
               {e.notes.map((n, i) => (
                 <li key={i} className="rounded-2xl bg-ink-100/60 px-4 py-3">
-                  <p className="whitespace-pre-wrap break-words text-[15px] text-ink-900">{n.body}</p>
-                  <p className="mt-1 text-[12px] text-ink-500">
+                  <p className="whitespace-pre-wrap break-words text-body text-ink-900">{n.body}</p>
+                  <p className="mt-1 text-caption text-ink-500">
                     {n.author} · <When iso={n.createdAt} />
                   </p>
                 </li>
@@ -656,7 +643,7 @@ export function FeedbackEntryPage() {
             <h2 id={`${noteId}-history`} className="text-sm font-semibold text-ink-800">
               History
             </h2>
-            <ul className="mt-2 space-y-1 text-[13px] text-ink-600">
+            <ul className="mt-2 space-y-1 text-meta text-ink-600">
               {e.history.map((h, i) => (
                 <li key={i}>
                   {h.action === 'status_changed' ? `Status ${h.from ? statusLabel(h.from) : ''} to ${h.to ? statusLabel(h.to) : ''}` : 'Note added'} by {h.by} ·{' '}

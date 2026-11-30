@@ -117,7 +117,7 @@ export function DiscoverPage() {
             aria-controls="discover-panel"
             tabIndex={tab === t.key ? 0 : -1}
             onClick={() => choose(t.key, false, undefined, true)}
-            className={`-mb-px min-h-11 flex-1 border-b-2 px-2 text-[15px] font-semibold transition ${
+            className={`-mb-px min-h-11 flex-1 border-b-2 px-2 text-body font-semibold transition ${
               tab === t.key ? 'border-brand-600 text-ink-900' : 'border-transparent text-ink-500 hover:text-ink-800'
             }`}
           >
@@ -139,7 +139,7 @@ export function DiscoverPage() {
           />
         ) : (
           <>
-            <p className="mb-3 text-[13.5px] text-ink-600" data-testid="discover-purpose">
+            <p className="mb-3 text-meta text-ink-600" data-testid="discover-purpose">
               {TABS.find((t) => t.key === tab)?.purpose}
             </p>
             {tab === 'creators' ? (
@@ -211,7 +211,7 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
         <li key={p.id}>
           {/* Why you're seeing this, from the server's own rule (no invented signal). */}
           {p.reason && (
-            <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-ink-700" data-testid="discover-reason">
+            <p className="mb-1.5 flex items-center gap-1.5 text-meta font-semibold text-ink-700" data-testid="discover-reason">
               <Sparkles className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" /> {p.reason}
             </p>
           )}
@@ -233,7 +233,7 @@ function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
     <div data-testid="for-you">
       <DiscoverGoalHint />
       {noInterests && posts.data && posts.data.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-50 px-4 py-3 text-[13.5px] text-brand-900 ring-1 ring-brand-100" data-testid="for-you-no-interests">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-50 px-4 py-3 text-meta text-brand-900 ring-1 ring-brand-100" data-testid="for-you-no-interests">
           <span className="min-w-0 flex-1">You haven’t chosen any interests yet, so these are recent posts from across Splitpost.</span>
           <Link to="/app/profile?edit=1" className={buttonClass('secondary', 'sm')}>
             Choose your interests
@@ -326,7 +326,7 @@ function Creators({ topics }: { topics: Topic[] | null }) {
     <div data-testid="people">
       <DiscoverGoalHint />
       {topic && topicLabel && people && people.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-ink-700" data-testid="people-narrowed">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-meta text-ink-700" data-testid="people-narrowed">
           <span>People into {topicLabel}</span>
           <button type="button" onClick={everyone} className={buttonClass('ghost', 'sm')}>
             Show everyone
@@ -423,7 +423,7 @@ function ByTopic({ onTopic }: { onTopic: (slug: string) => void }) {
       {current && (
         <section aria-labelledby="topic-posts-title">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="topic-posts-title" className="text-[15px] font-bold text-ink-900">
+            <h2 id="topic-posts-title" className="text-body font-bold text-ink-900">
               Latest in {current.label}
             </h2>
             <Link to={`/app/discover?face=creators&interest=${current.slug}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 underline">
@@ -549,7 +549,7 @@ function SearchResults({
       )}
       {shownTopics.length > 0 && (
         <section aria-labelledby="results-topics">
-          <h2 id="results-topics" className="mb-2 font-display text-[15px] font-bold text-ink-900">
+          <h2 id="results-topics" className="mb-2 font-display text-body font-bold text-ink-900">
             Topics
           </h2>
           <ul className="flex flex-wrap gap-2">
@@ -565,7 +565,7 @@ function SearchResults({
       )}
       {tab === 'creators' && people.data && people.data.length > 0 && (
         <section aria-labelledby="results-people">
-          <h2 id="results-people" className="mb-2 font-display text-[15px] font-bold text-ink-900">
+          <h2 id="results-people" className="mb-2 font-display text-body font-bold text-ink-900">
             People
           </h2>
           <People people={people.data} topics={topics} myTopics={mine.data} onChange={people.reload} fromSearch onOpen={opened} />
@@ -573,7 +573,7 @@ function SearchResults({
       )}
       {tab !== 'creators' && posts.data && posts.data.length > 0 && (
         <section aria-labelledby="results-posts">
-          <h2 id="results-posts" className="mb-2 font-display text-[15px] font-bold text-ink-900">
+          <h2 id="results-posts" className="mb-2 font-display text-body font-bold text-ink-900">
             Posts
           </h2>
           <PostResults posts={posts.data} empty={null} onOpen={opened} />
