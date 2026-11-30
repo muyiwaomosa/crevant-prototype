@@ -1129,6 +1129,8 @@ export interface AppApi {
   markMilestone(kind: MilestoneKind): Promise<MemberMilestones>
   /** The member's own shares with followers, newest first (activityAt is the share time); null before the migration. Only your own list. */
   memberShares(memberId: string, before?: PostCursor): Promise<Post[] | null>
+  /** Posts resurfaced on Home by followed members' shares (each once), newest resurfacing first; null before the migration. Never for "My Clique". */
+  feedResurfaced(): Promise<ResurfacedPost[] | null>
   /** Progressive For you: tier 1, then (fewer than 6) tier 2; null before the migration (use discoverPosts). */
   discoverFeed(topic?: string): Promise<TieredPost[] | null>
   /** Why For you is empty or outside the member's interests only; null when there's nothing to explain or before the migration. */
@@ -1625,6 +1627,13 @@ export function toMilestones(x: unknown): MemberMilestones {
   const at = (v: unknown) => (typeof v === 'string' ? v : null)
   return { welcomeCompletedAt: at(r.welcome_completed_at), tourCompletedAt: at(r.tour_completed_at), tourDismissedAt: at(r.tour_dismissed_at) }
 }
+
+/**
+ * Share resurfacing on Home (UX-04): the original post (same card), resurfacing
+ * at the first share by someone the member follows, with that sharer and the
+ * number of other followed members who shared it. activityAt is the resurfacing time.
+ */
+export type ResurfacedPost = Post & { resurfacedAt: string; sharedBy: MemberSummary; otherSharers: number }
 
 /** Progressive Discovery (UX-11): tier 1 in the member's interests, tier 2 outside them (labelled). */
 export type DiscoverTier = 1 | 2
@@ -3019,6 +3028,21 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       // Paged on the share time: the cursor carries it.
       return ((data ?? []) as Array<PostRow & { shared_at: string }>).map((r) => ({ ...toPost(r), activityAt: r.shared_at }))
+    },
+    async feedResurfaced() {
+      const { data, error } = await client.rpc('app_feed_resurfaced', { p_limit: 50 })
+      if (error) {
+        if (isMissingFunction(error, 'app_feed_resurfaced')) return null
+        throw toAppError(error)
+      }
+      type Row = PostRow & { resurfaced_at: string; shared_by_id: string; shared_by_username: string; shared_by_display_name: string; other_sharers: number | string }
+      return ((data ?? []) as Row[]).map((r) => ({
+        ...toPost(r),
+        activityAt: r.resurfaced_at,
+        resurfacedAt: r.resurfaced_at,
+        sharedBy: { id: r.shared_by_id, username: r.shared_by_username, displayName: r.shared_by_display_name },
+        otherSharers: Number(r.other_sharers ?? 0),
+      }))
     },
     async discoverFeed(topic) {
       const { data, error } = await client.rpc('app_discover_feed', { p_topic: topic ?? null, p_limit: 30 })

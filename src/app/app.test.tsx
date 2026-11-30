@@ -1728,6 +1728,9 @@ function fakeApi(
     async memberShares() {
       return null
     },
+    async feedResurfaced() {
+      return null
+    },
     async discoverFeed() {
       return null
     },

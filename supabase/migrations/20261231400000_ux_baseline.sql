@@ -38,14 +38,27 @@
 --      this baseline only the member may read their own list (the privacy
 --      notice names it in its next version); anyone else is refused.
 --
---      Share resurfacing on Home is NOT in this migration. It needs a
---      redefinition of public.app_feed_items_page, which the held
---      20261225000000 also replaces; an independent migration may not redefine
---      a function a held migration defines or replaces
---      (supabase/members-independent-migrations.txt,
---      scripts/members-workflows.test.mjs). It follows as its own reviewed
---      change once the founder decides how 20261225000000 is released.
---
+--      Share resurfacing (UX-04, D3). public.app_feed_resurfaced(limit): the
+--      posts that resurface on the member's Home because someone they follow
+--      shared them, each the original post (one card, original counts) with
+--      the first followed sharer and how many other followed members shared
+--      it. A new function, so public.app_feed_items_page (which the held
+--      20261225000000 also replaces) is untouched; the app places these cards
+--      in Home's "all" view by their resurfacing time, never in "My Clique".
+--      For viewer V, post P by creator C, and S the FIRST share of P (by time)
+--      by someone V currently follows, P resurfaces at S's time when:
+--        * S is within 7 days of P's creation, and in the last 7 days;
+--        * V had not saved, commented on or shared P before S;
+--        * P is live (not deleted or hidden), C and S's sharer are visible to V
+--          (no block either way, not suspended) and neither is muted by V;
+--        * P isn't V's own post (V's own share is never S: V doesn't follow V).
+--      It applies even when V follows C. Because S is always the first
+--      followed share, a post resurfaces at most once and later shares only add
+--      to the count: no state is kept. (If S's sharer is muted or blocked, the
+--      post doesn't resurface: the rule never moves on to a later share.) While
+--      the held official account exists (staging), its posts are left out, as
+--      Home leaves them out; the check reads that table only where it exists.
+
 --   3. Progressive Discovery (UX-11). public.app_discover_feed(topic, limit):
 --      For you in tiers, with the eligibility, exclusions and daily fair
 --      rotation of public.app_discover_content (20261204000000), which is
@@ -195,6 +208,74 @@ $$;
 comment on function public.app_member_shares_page(uuid, timestamptz, integer) is 'The member''s own shares with followers, newest first, each the original post attributed to its creator; no deleted or hidden posts, blocked or suspended creators. Paged on the share time. Only the member themselves (20261231400000 baseline).';
 revoke all on function public.app_member_shares_page(uuid, timestamptz, integer) from public, anon;
 grant execute on function public.app_member_shares_page(uuid, timestamptz, integer) to authenticated;
+
+create function public.app_feed_resurfaced(p_limit integer default 50)
+returns table (
+  id uuid, author_id uuid, author_username text, author_display_name text,
+  body text, created_at timestamptz, like_count bigint, comment_count bigint,
+  liked_by_me boolean, author_in_my_clique boolean, is_mine boolean, media jsonb,
+  resurfaced_at timestamptz, shared_by_id uuid, shared_by_username text, shared_by_display_name text,
+  other_sharers integer
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+  v_official uuid;
+begin
+  -- The official account (held 20261225000000) exists only where that migration is applied; Home leaves its
+  -- posts out (they have their own slot). Read dynamically, so nothing here depends on the held migration.
+  if pg_catalog.to_regclass('social.' || 'official_account') is not null then
+    execute 'select o.user_id from social.' || 'official_account o' into v_official;
+  end if;
+  return query
+  with followed_shares as (
+    select r.post_id, r.reposter_id, r.created_at
+    from social.reposts r
+    join social.follows f on f.follower_id = v_uid and f.creator_id = r.reposter_id
+  ),
+  first_share as (
+    select distinct on (fs.post_id) fs.post_id, fs.reposter_id, fs.created_at
+    from followed_shares fs
+    order by fs.post_id, fs.created_at, fs.reposter_id
+  )
+  select s.id, s.author_id, p.username, p.display_name, s.body, s.created_at,
+         (select count(*) from social.likes l where l.post_id = s.id),
+         (select count(*) from social.comments c where c.post_id = s.id and c.deleted_at is null),
+         exists (select 1 from social.likes l where l.post_id = s.id and l.user_id = v_uid),
+         exists (select 1 from social.clique_members m where m.fan_id = v_uid and m.creator_id = s.author_id and m.removed_at is null),
+         false,
+         social.post_media_json(s.id),
+         fs.created_at, fs.reposter_id, sp.username, sp.display_name,
+         (select count(*)::integer from followed_shares o
+          join social.visible_members ov on ov.id = o.reposter_id
+          where o.post_id = s.id and o.reposter_id <> fs.reposter_id
+            and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = o.reposter_id))
+  from first_share fs
+  join social.posts s on s.id = fs.post_id
+  join social.visible_members p on p.id = s.author_id
+  join social.visible_members sp on sp.id = fs.reposter_id
+  where s.deleted_at is null
+    and s.author_id <> v_uid
+    and (v_official is null or s.author_id <> v_official)
+    and fs.created_at <= s.created_at + interval '7 days'
+    and fs.created_at > pg_catalog.now() - interval '7 days'
+    and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id in (s.author_id, fs.reposter_id))
+    -- Not if the member had already engaged with the post before the share.
+    and not exists (select 1 from social.saves sv where sv.member_id = v_uid and sv.post_id = s.id and sv.saved_at < fs.created_at)
+    and not exists (select 1 from social.comments c where c.author_id = v_uid and c.post_id = s.id and c.created_at < fs.created_at)
+    and not exists (select 1 from social.reposts mr where mr.reposter_id = v_uid and mr.post_id = s.id and mr.created_at < fs.created_at)
+    and not exists (select 1 from social.shares sh where sh.member_id = v_uid and sh.post_id = s.id and sh.created_at < fs.created_at)
+  order by fs.created_at desc, s.id desc
+  limit least(greatest(coalesce(p_limit, 50), 1), 100);
+end;
+$$;
+comment on function public.app_feed_resurfaced(integer) is 'Home share resurfacing (UX-04, 20261231400000): posts the member''s followed members shared, each once at the first followed share, within 7 days of the post and in the last 7 days, unless the member engaged before; with the first sharer and the count of other followed sharers. Never the member''s own posts, muted or blocked creators or sharers, or hidden posts.';
+revoke all on function public.app_feed_resurfaced(integer) from public, anon;
+grant execute on function public.app_feed_resurfaced(integer) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 3. Progressive Discovery

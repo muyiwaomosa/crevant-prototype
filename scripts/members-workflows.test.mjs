@@ -272,14 +272,15 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The release replaces only what it should: people search, and the two qualification functions from 20261218000000.
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231000000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function public.app_discover_people'])
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231100000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function sim.qualification_status', 'replace function sim.check_qualification'])
-  // The SP-UX-001 baseline only creates: one table, the aggregate helper and seven member functions. It does not
-  // redefine app_feed_items_page (the held 20261225000000 replaces it), so share resurfacing is not in it.
+  // The SP-UX-001 baseline only creates: one table, the aggregate helper and eight member functions. It does not
+  // redefine app_feed_items_page (the held 20261225000000 replaces it): share resurfacing is its own new function.
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231400000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
-    'table social.member_milestones', 'function public.app_my_milestones', 'function public.app_mark_milestone', 'function public.app_member_shares_page',
+    'table social.member_milestones', 'function public.app_my_milestones', 'function public.app_mark_milestone', 'function public.app_member_shares_page', 'function public.app_feed_resurfaced',
     'function public.app_discover_feed', 'function public.app_discover_empty_reason', 'function social.audience_figures', 'function public.app_post_insights',
     'function public.app_my_audience_summary',
   ])
   assert.ok(heldNames.has('public.app_feed_items_page') && !/app_feed_items_page/.test(read(`supabase/migrations/${file('20261231400000')}`).replace(/--.*$/gm, '')))
+  assert.ok(!heldNames.has('public.app_feed_resurfaced'))
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

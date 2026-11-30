@@ -54,9 +54,9 @@ out=$(rollback apply "$PHRASE"); code=$?
 if [ $code -eq 0 ] && grep -q 'Applied' <<<"$out"; then ok "apply succeeds"; else bad "apply (exit $code): $(tail -3 <<<"$out" | tr '\n' ' ')"; fi
 [ "$(q "select to_regclass('social.member_milestones') is null and to_regprocedure('social.audience_figures(uuid, uuid[])') is null
           and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
-                          and p.proname in ('app_my_milestones', 'app_mark_milestone', 'app_member_shares_page', 'app_discover_feed',
+                          and p.proname in ('app_my_milestones', 'app_mark_milestone', 'app_member_shares_page', 'app_feed_resurfaced', 'app_discover_feed',
                                             'app_discover_empty_reason', 'app_post_insights', 'app_my_audience_summary'))")" = t ] \
-  && ok "the table, the helper and the seven member functions are removed" || bad "an object of 20261231400000 is still there"
+  && ok "the table, the helper and the eight member functions are removed" || bad "an object of 20261231400000 is still there"
 [ "$(fns)" = "$fns_before" ] && ok "Discovery, Home, people discovery and the membership check are untouched" || bad "an earlier function changed"
 [ "$(q "select count(*) from supabase_migrations.schema_migrations where version = '20261231400000'")" = 0 ] && ok "the migration record is removed" || bad "the migration record is still there"
 [ "$(kept)" = "$before" ] && ok "every post, share, view, open, follow event, profile detail and membership is kept" || bad "rows changed: $before then $(kept)"

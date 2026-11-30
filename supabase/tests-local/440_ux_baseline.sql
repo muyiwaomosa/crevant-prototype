@@ -600,3 +600,160 @@ begin
   raise notice 'PASS: discovery: tier 3 (people) is app_discover_people, which tells creators the member doesn''t follow from those they do';
 end $$;
 rollback;
+
+-- ===========================================================================
+-- 5. Share resurfacing on Home (UX-04)
+--
+--   V  = ...0ae0442a0001 the viewer; follows C, F1, F2, F3, M and B
+--   C  = 0002 a creator V follows      F1, F2, F3 = 0003..0005 followed sharers
+--   U  = 0006 an unfollowed sharer     M  = 0007 followed, muted by V
+--   B  = 0008 followed, blocks V       X  = 0009 a creator V blocks
+--   Y  = 0010 a creator V doesn't follow
+create function pg_temp.r(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-0ae0442a' || n)::uuid $$;
+grant execute on function pg_temp.r(text) to authenticated;
+set role supabase_auth_admin;
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+select pg_temp.r(n), 'uxr-' || n || '@example.test', now(), '{}'
+from unnest(array['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010']) n;
+reset role;
+update public.profiles p set username = 'uxr_' || right(p.id::text, 4), display_name = 'Uxr ' || right(p.id::text, 4)
+where p.id::text like '00000000-0000-4000-8000-0ae0442a%';
+select ops.grant_member_access(pg_temp.r(n), 'fan', 'uxr-test')
+from unnest(array['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010']) n;
+insert into social.follows (follower_id, creator_id)
+select pg_temp.r('0001'), pg_temp.r(n) from unnest(array['0002', '0003', '0004', '0005', '0007', '0008']) n;
+insert into social.mutes (member_id, creator_id) values (pg_temp.r('0001'), pg_temp.r('0007'));
+insert into social.blocks (blocker_id, blocked_id) values (pg_temp.r('0008'), pg_temp.r('0001')), (pg_temp.r('0001'), pg_temp.r('0009'));
+insert into social.posts (id, author_id, body, created_at) values
+  (pg_temp.r('b001'), pg_temp.r('0002'), 'Uxr p1 followed creator, three followed sharers', now() - interval '2 days'),
+  (pg_temp.r('b002'), pg_temp.r('0002'), 'Uxr p2 shared 10 days after posting', now() - interval '10 days'),
+  (pg_temp.r('b003'), pg_temp.r('0002'), 'Uxr p3 shared 15 days ago', now() - interval '20 days'),
+  (pg_temp.r('b004'), pg_temp.r('0002'), 'Uxr p4 saved before the share', now() - interval '1 day'),
+  (pg_temp.r('b005'), pg_temp.r('0002'), 'Uxr p5 commented after the share', now() - interval '1 day'),
+  (pg_temp.r('b006'), pg_temp.r('0002'), 'Uxr p6 first shared by a muted member', now() - interval '1 day'),
+  (pg_temp.r('b007'), pg_temp.r('0009'), 'Uxr p7 by a blocked creator', now() - interval '1 day'),
+  (pg_temp.r('b008'), pg_temp.r('0001'), 'Uxr p8 the viewer''s own', now() - interval '1 day'),
+  (pg_temp.r('b009'), pg_temp.r('0002'), 'Uxr p9 hidden', now() - interval '1 day'),
+  (pg_temp.r('b010'), pg_temp.r('0002'), 'Uxr p10 shared by a member who blocks the viewer', now() - interval '1 day'),
+  (pg_temp.r('b011'), pg_temp.r('0010'), 'Uxr p11 unfollowed creator', now() - interval '1 day'),
+  (pg_temp.r('b012'), pg_temp.r('0002'), 'Uxr p12 the viewer shared first', now() - interval '1 day'),
+  (pg_temp.r('b013'), pg_temp.r('0002'), 'Uxr p13 commented before the share', now() - interval '1 day');
+insert into social.reposts (reposter_id, post_id, created_at) values
+  (pg_temp.r('0006'), pg_temp.r('b001'), now() - interval '34 hours'),   -- U: not followed, ignored
+  (pg_temp.r('0003'), pg_temp.r('b001'), now() - interval '24 hours'),   -- F1: the first followed share
+  (pg_temp.r('0004'), pg_temp.r('b001'), now() - interval '12 hours'),
+  (pg_temp.r('0005'), pg_temp.r('b001'), now() - interval '6 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b002'), now() - interval '2 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b003'), now() - interval '15 days'),
+  (pg_temp.r('0003'), pg_temp.r('b004'), now() - interval '10 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b005'), now() - interval '10 hours'),
+  (pg_temp.r('0007'), pg_temp.r('b006'), now() - interval '20 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b006'), now() - interval '10 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b007'), now() - interval '10 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b008'), now() - interval '10 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b009'), now() - interval '10 hours'),
+  (pg_temp.r('0008'), pg_temp.r('b010'), now() - interval '5 hours'),
+  (pg_temp.r('0004'), pg_temp.r('b011'), now() - interval '3 hours'),
+  (pg_temp.r('0001'), pg_temp.r('b012'), now() - interval '12 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b012'), now() - interval '10 hours'),
+  (pg_temp.r('0003'), pg_temp.r('b013'), now() - interval '10 hours');
+update social.posts set hidden_at = now(), deleted_at = now() where id = pg_temp.r('b009');
+insert into social.saves (member_id, post_id, saved_at) values (pg_temp.r('0001'), pg_temp.r('b004'), now() - interval '11 hours');
+insert into social.comments (post_id, author_id, body, created_at) values
+  (pg_temp.r('b005'), pg_temp.r('0001'), 'Uxr a comment after the share', now() - interval '9 hours'),
+  (pg_temp.r('b013'), pg_temp.r('0001'), 'Uxr a comment before the share', now() - interval '11 hours');
+
+create function pg_temp.resurfaced() returns text language sql stable as $$
+  select coalesce(string_agg(right(x.id::text, 4) || ':' || x.shared_by_username || '+' || x.other_sharers, ' ' order by x.n), '')
+  from (select f.*, row_number() over () as n from public.app_feed_resurfaced(100) f) x
+  where x.id::text like '00000000-0000-4000-8000-0ae0442a%';
+$$;
+grant execute on function pg_temp.resurfaced() to authenticated;
+create temp table uxr_first as select created_at as at from social.reposts where reposter_id = pg_temp.r('0003') and post_id = pg_temp.r('b001');
+grant select on uxr_first to authenticated;
+
+begin;
+select pg_temp.as_member(pg_temp.r('0001'));
+set local role authenticated;
+do $$
+declare
+  got text := pg_temp.resurfaced();
+  r record;
+begin
+  -- Newest resurfacing first: p11 (3 hours), p5 (10 hours), p1 (24 hours).
+  if got <> 'b011:uxr_0004+0 b005:uxr_0003+0 b001:uxr_0003+2' then
+    raise exception 'FAIL: resurfacing: got % (expected p11, p5, p1)', got;
+  end if;
+  -- One card, the original post: its own id, creator, time and counts, resurfacing at the first followed share.
+  select * into r from public.app_feed_resurfaced(100) f where f.id = pg_temp.r('b001');
+  if r.author_id <> pg_temp.r('0002') or r.created_at > now() - interval '47 hours' or r.is_mine
+     or r.resurfaced_at <> (select at from uxr_first)
+     or r.shared_by_id <> pg_temp.r('0003') or r.shared_by_display_name <> 'Uxr 0003' then
+    raise exception 'FAIL: resurfacing: the card is not the original post at the first followed share: %', r;
+  end if;
+  if (select count(*) from public.app_feed_resurfaced(100) f where f.id = pg_temp.r('b001')) <> 1 then
+    raise exception 'FAIL: resurfacing: a duplicate card';
+  end if;
+  raise notice 'PASS: resurfacing: a share by someone the member follows resurfaces the original post once, at the first followed share, labelled with that sharer and the count of other followed sharers (2), even though the member follows the creator; an unfollowed creator''s post resurfaces too';
+  raise notice 'PASS: resurfacing: not when shared more than 7 days after posting or more than 7 days ago, nor when the member saved, commented on or shared it before the share (a comment after it doesn''t count)';
+  raise notice 'PASS: resurfacing: never the member''s own or a hidden post, a blocked creator, a sharer who blocks the member, or a muted first sharer';
+end $$;
+commit;
+-- A later share by another followed member doesn't move it again; it only adds to the count.
+insert into social.reposts (reposter_id, post_id, created_at) values (pg_temp.r('0005'), pg_temp.r('b011'), now() - interval '1 hour');
+begin;
+select pg_temp.as_member(pg_temp.r('0001'));
+set local role authenticated;
+do $$
+begin
+  if pg_temp.resurfaced() <> 'b011:uxr_0004+1 b005:uxr_0003+0 b001:uxr_0003+2' then
+    raise exception 'FAIL: resurfacing: a second share moved the card: %', pg_temp.resurfaced();
+  end if;
+  raise notice 'PASS: resurfacing: a second followed share never moves the card again (at most once); it adds a name to the count';
+end $$;
+commit;
+-- Muting the creator removes it; nobody else sees the viewer's resurfacing.
+insert into social.mutes (member_id, creator_id) values (pg_temp.r('0001'), pg_temp.r('0010'));
+begin;
+select pg_temp.as_member(pg_temp.r('0001'));
+set local role authenticated;
+do $$
+begin
+  if pg_temp.resurfaced() <> 'b005:uxr_0003+0 b001:uxr_0003+2' then
+    raise exception 'FAIL: resurfacing: a muted creator''s post resurfaced: %', pg_temp.resurfaced();
+  end if;
+end $$;
+commit;
+begin;
+select pg_temp.as_member(pg_temp.r('0006'));
+set local role authenticated;
+do $$
+begin
+  if pg_temp.resurfaced() <> '' then
+    raise exception 'FAIL: resurfacing: a member who follows no sharer sees %', pg_temp.resurfaced();
+  end if;
+  raise notice 'PASS: resurfacing: muting the creator removes it; a member who follows none of the sharers sees nothing';
+end $$;
+commit;
+
+-- Where the held official account exists and is set up (staging), its posts never resurface (Home leaves them out).
+select (to_regclass('social.official_account') is not null) as uxr_official_table \gset
+\if :uxr_official_table
+select exists (select 1 from social.official_account) as uxr_official_set_up \gset
+\if :uxr_official_set_up
+insert into social.posts (id, author_id, body, created_at)
+select pg_temp.r('b0f1'), o.user_id, 'Uxr an official announcement', now() - interval '1 day' from social.official_account o;
+insert into social.reposts (reposter_id, post_id, created_at) values (pg_temp.r('0003'), pg_temp.r('b0f1'), now() - interval '2 hours');
+begin;
+select pg_temp.as_member(pg_temp.r('0001'));
+set local role authenticated;
+do $$
+begin
+  if exists (select 1 from public.app_feed_resurfaced(100) f where f.id = pg_temp.r('b0f1')) then
+    raise exception 'FAIL: resurfacing: an official post resurfaced';
+  end if;
+  raise notice 'PASS: resurfacing: posts by the official account never resurface';
+end $$;
+commit;
+\endif
+\endif

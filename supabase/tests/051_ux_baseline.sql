@@ -30,7 +30,7 @@ begin
   end if;
   -- Every new member function: owner-run, empty search path, signed-in members only.
   foreach f in array array['public.app_my_milestones()', 'public.app_mark_milestone(text)',
-                           'public.app_member_shares_page(uuid, timestamp with time zone, integer)',
+                           'public.app_member_shares_page(uuid, timestamp with time zone, integer)', 'public.app_feed_resurfaced(integer)',
                            'public.app_discover_feed(text, integer)', 'public.app_discover_empty_reason()',
                            'public.app_post_insights(uuid)', 'public.app_my_audience_summary(integer)'] loop
     if to_regprocedure(f) is null then
@@ -65,7 +65,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: SP-UX-001 baseline: %', bad;
   end if;
-  raise notice 'PASS: SP-UX-001 baseline: the milestones are private and removed with the account; the seven new member functions run as their owner, for signed-in members only, through the membership and document acceptance checks';
+  raise notice 'PASS: SP-UX-001 baseline: the milestones are private and removed with the account; the eight new member functions run as their owner, for signed-in members only, through the membership and document acceptance checks';
 end $$;
 
 do $$
@@ -77,6 +77,15 @@ begin
   src := (select prosrc from pg_proc where oid = 'public.app_member_shares_page(uuid, timestamp with time zone, integer)'::regprocedure);
   if position('p_member <> v_uid' in src) = 0 or position('social.visible_members' in src) = 0 or position('s.deleted_at is null' in src) = 0 then
     bad := bad || 'app_member_shares_page: not own-only, or without visibility and deletion'::text;
+  end if;
+  -- Resurfacing: the first followed share only, the 7-day windows, the engagement, mute, visibility and own-post exclusions.
+  src := (select prosrc from pg_proc where oid = 'public.app_feed_resurfaced(integer)'::regprocedure);
+  if position('distinct on (fs.post_id)' in src) = 0 or position('order by fs.post_id, fs.created_at, fs.reposter_id' in src) = 0
+     or position('fs.created_at <= s.created_at + interval ''7 days''' in src) = 0 or position('fs.created_at > pg_catalog.now() - interval ''7 days''' in src) = 0
+     or position('social.saves' in src) = 0 or position('social.comments c where c.author_id = v_uid' in src) = 0 or position('social.shares' in src) = 0
+     or position('mu.creator_id in (s.author_id, fs.reposter_id)' in src) = 0 or position('join social.visible_members sp' in src) = 0
+     or position('s.author_id <> v_uid' in src) = 0 or position('s.deleted_at is null' in src) = 0 then
+    bad := bad || 'app_feed_resurfaced: a resurfacing rule is missing'::text;
   end if;
   -- Discovery: the exclusions of app_discover_content and an order without engagement or score.
   src := (select prosrc from pg_proc where oid = 'public.app_discover_feed(text, integer)'::regprocedure);
@@ -99,7 +108,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: SP-UX-001 baseline rules: %', bad;
   end if;
-  raise notice 'PASS: SP-UX-001 baseline rules: the Shared list is own-only; Discovery keeps every exclusion and never orders by engagement; insights are author-only, suppressed below 5 viewers, by status at view time, without member ids';
+  raise notice 'PASS: SP-UX-001 baseline rules: the Shared list is own-only; resurfacing keeps the first-share, 7-day, engagement, mute, block and own-post rules; Discovery keeps every exclusion and never orders by engagement; insights are author-only, suppressed below 5 viewers, by status at view time, without member ids';
 end $$;
 
 \else

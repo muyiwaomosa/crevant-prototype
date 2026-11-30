@@ -159,7 +159,7 @@ declare
   -- Policy re-acceptance (20261231200000): the member's own document status and acceptance.
   reacceptance text[] := array['app_accept_current_policies', 'app_my_policy_status'];
   -- SP-UX-001 baseline (20261231400000): milestones, the Shared list, progressive Discovery, aggregate insights.
-  ux_baseline text[] := array['app_discover_empty_reason', 'app_discover_feed', 'app_mark_milestone', 'app_member_shares_page',
+  ux_baseline text[] := array['app_discover_empty_reason', 'app_discover_feed', 'app_feed_resurfaced', 'app_mark_milestone', 'app_member_shares_page',
                               'app_my_audience_summary', 'app_my_milestones', 'app_post_insights'];
   found text[];
 begin

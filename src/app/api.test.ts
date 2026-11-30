@@ -826,6 +826,19 @@ describe('SP-UX-001 baseline (20261231400000)', () => {
     expect(await api.discoverEmptyReason()).toBeNull()
   })
 
+  it('maps resurfaced posts with the first sharer and the count; null before the migration', async () => {
+    const post = { id: 'p1', author_id: 'c1', author_username: 'c', author_display_name: 'C', body: 'B', created_at: '2026-12-01T00:00:00Z',
+                   like_count: 1, comment_count: 0, liked_by_me: false, author_in_my_clique: false, is_mine: false, media: null }
+    const { api, calls } = fakeClient([
+      { data: [{ ...post, resurfaced_at: '2026-12-02T00:00:00Z', shared_by_id: 'f1', shared_by_username: 'f', shared_by_display_name: 'F', other_sharers: '2' }] },
+      { error: missing('app_feed_resurfaced', 'p_limit') },
+    ])
+    expect((await api.feedResurfaced())?.[0]).toMatchObject({ id: 'p1', likeCount: 1, activityAt: '2026-12-02T00:00:00Z', resurfacedAt: '2026-12-02T00:00:00Z',
+                                                              sharedBy: { id: 'f1', username: 'f', displayName: 'F' }, otherSharers: 2 })
+    expect(calls[0]).toEqual({ fn: 'app_feed_resurfaced', args: { p_limit: 50 } })
+    expect(await api.feedResurfaced()).toBeNull()
+  })
+
   it('maps insights, with every figure null when suppressed', async () => {
     const { api } = fakeClient([
       { data: { suppressed: true, threshold: 5, unique_viewers: null, engaged_viewers: null, passive_viewers: null, engagement_rate: null,

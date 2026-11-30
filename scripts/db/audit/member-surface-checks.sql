@@ -340,7 +340,7 @@ begin
   -- SP-UX-001 baseline (20261231400000): milestones, the member's own Shared list, progressive Discovery, aggregate insights.
   if to_regclass('social.member_milestones') is not null then
     expected := expected || array['public.app_my_milestones()', 'public.app_mark_milestone(text)',
-                                  'public.app_member_shares_page(uuid,timestamp with time zone,integer)',
+                                  'public.app_member_shares_page(uuid,timestamp with time zone,integer)', 'public.app_feed_resurfaced(integer)',
                                   'public.app_discover_feed(text,integer)', 'public.app_discover_empty_reason()',
                                   'public.app_post_insights(uuid)', 'public.app_my_audience_summary(integer)'];
   end if;

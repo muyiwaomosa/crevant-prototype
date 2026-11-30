@@ -6,7 +6,7 @@
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-baseline.sql
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX BASELINE' -f ...
 --
--- Drops the seven member functions, social.audience_figures and
+-- Drops the eight member functions, social.audience_figures and
 -- social.member_milestones, and removes the migration record. Nothing else
 -- was changed by the migration, so nothing else changes here. Refuses,
 -- changing nothing, if the record or the objects are missing, a later
@@ -42,6 +42,7 @@ begin
      or to_regprocedure('public.app_my_milestones()') is null
      or to_regprocedure('public.app_mark_milestone(text)') is null
      or to_regprocedure('public.app_member_shares_page(uuid, timestamp with time zone, integer)') is null
+     or to_regprocedure('public.app_feed_resurfaced(integer)') is null
      or to_regprocedure('public.app_discover_feed(text, integer)') is null
      or to_regprocedure('public.app_discover_empty_reason()') is null
      or to_regprocedure('public.app_post_insights(uuid)') is null
@@ -65,7 +66,7 @@ begin
                                  'public.app_mark_milestone(text)'::regprocedure, 'public.app_post_insights(uuid)'::regprocedure,
                                  'public.app_my_audience_summary(integer)'::regprocedure)
                and (position('social.member_milestones' in p.prosrc) > 0 or position('social.audience_figures' in p.prosrc) > 0
-                    or p.prosrc ~ 'public\.app_(my_milestones|mark_milestone|member_shares_page|discover_feed|discover_empty_reason|post_insights|my_audience_summary)\M')) then
+                    or p.prosrc ~ 'public\.app_(my_milestones|mark_milestone|member_shares_page|feed_resurfaced|discover_feed|discover_empty_reason|post_insights|my_audience_summary)\M')) then
     raise exception 'refused, nothing changed: another function uses an object of 20261231400000';
   end if;
 end $$;
@@ -75,6 +76,7 @@ drop function public.app_post_insights(uuid);
 drop function social.audience_figures(uuid, uuid[]);
 drop function public.app_discover_empty_reason();
 drop function public.app_discover_feed(text, integer);
+drop function public.app_feed_resurfaced(integer);
 drop function public.app_member_shares_page(uuid, timestamp with time zone, integer);
 drop function public.app_mark_milestone(text);
 drop function public.app_my_milestones();
