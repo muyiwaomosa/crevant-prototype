@@ -1123,6 +1123,20 @@ export interface AppApi {
   myPolicyStatus(): Promise<PolicyStatus | null>
   /** 20261231200000: accepts exactly the required versions the member was shown. */
   acceptCurrentPolicies(wording: string, versions: Record<string, string>): Promise<PolicyStatus>
+  /** SP-UX-001 (20261231400000). Works before setup (profile may be incomplete). Null before the migration. */
+  myMilestones(): Promise<MemberMilestones | null>
+  /** Records a milestone the first time only (a replay never moves it); returns all of them. */
+  markMilestone(kind: MilestoneKind): Promise<MemberMilestones>
+  /** The member's own shares with followers, newest first (activityAt is the share time); null before the migration. Only your own list. */
+  memberShares(memberId: string, before?: PostCursor): Promise<Post[] | null>
+  /** Progressive For you: tier 1, then (fewer than 6) tier 2; null before the migration (use discoverPosts). */
+  discoverFeed(topic?: string): Promise<TieredPost[] | null>
+  /** Why For you is empty or outside the member's interests only; null when there's nothing to explain or before the migration. */
+  discoverEmptyReason(): Promise<DiscoverEmptyReason | null>
+  /** The author's aggregate insights for one of their posts; null before the migration. */
+  postInsights(postId: string): Promise<AudienceInsights | null>
+  /** The author's aggregate insights across their posts of the last `days` (default 30); null before the migration. */
+  myAudienceSummary(days?: number): Promise<AudienceSummary | null>
   /** SP-GAM-003: null wherever the function is not deployed yet. */
   videoSessionStart(postId: string): Promise<VideoSession | null>
   videoSessionReport(session: string, intervals: Array<[number, number]>, final: boolean): Promise<VideoReport | null>
@@ -1600,6 +1614,63 @@ export function toPolicyStatus(x: unknown): PolicyStatus {
     required: req ? Object.fromEntries(Object.entries(req).map(([k, v]) => [k, String(v)])) : null,
     outstanding: Array.isArray(r.outstanding) ? r.outstanding.map(String) : [],
   }
+}
+
+/** SP-UX-001 (20261231400000): the account's welcome and tour milestones, each recorded the first time only. */
+export type MilestoneKind = 'welcome_completed' | 'tour_completed' | 'tour_dismissed'
+export type MemberMilestones = { welcomeCompletedAt: string | null; tourCompletedAt: string | null; tourDismissedAt: string | null }
+
+export function toMilestones(x: unknown): MemberMilestones {
+  const r = (x ?? {}) as Record<string, unknown>
+  const at = (v: unknown) => (typeof v === 'string' ? v : null)
+  return { welcomeCompletedAt: at(r.welcome_completed_at), tourCompletedAt: at(r.tour_completed_at), tourDismissedAt: at(r.tour_dismissed_at) }
+}
+
+/** Progressive Discovery (UX-11): tier 1 in the member's interests, tier 2 outside them (labelled). */
+export type DiscoverTier = 1 | 2
+export type TieredPost = Post & { tier: DiscoverTier }
+/** Why For you is empty (or outside the member's interests only), from the server's real counts. */
+export type DiscoverEmptyReason = 'follows_everyone' | 'no_recent_posts' | 'no_topics' | 'outside_interests_only'
+
+/**
+ * Aggregate post insights (UX-06): counts only, never who. Every figure is
+ * null (suppressed) below the threshold of unique viewers.
+ */
+export type AudienceInsights = {
+  suppressed: boolean
+  threshold: number
+  uniqueViewers: number | null
+  engagedViewers: number | null
+  passiveViewers: number | null
+  /** Engaged / unique, 0 to 1. */
+  engagementRate: number | null
+  followerViewers: number | null
+  nonFollowerViewers: number | null
+  cliqueViewers: number | null
+  generalViewers: number | null
+}
+export type AudienceSummary = AudienceInsights & { days: number; posts: number }
+
+export function toAudienceInsights(x: unknown): AudienceInsights {
+  const r = (x ?? {}) as Record<string, unknown>
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+  return {
+    suppressed: r.suppressed !== false,
+    threshold: Number(r.threshold ?? 5),
+    uniqueViewers: n(r.unique_viewers),
+    engagedViewers: n(r.engaged_viewers),
+    passiveViewers: n(r.passive_viewers),
+    engagementRate: n(r.engagement_rate),
+    followerViewers: n(r.follower_viewers),
+    nonFollowerViewers: n(r.non_follower_viewers),
+    cliqueViewers: n(r.clique_viewers),
+    generalViewers: n(r.general_viewers),
+  }
+}
+
+export function toAudienceSummary(x: unknown): AudienceSummary {
+  const r = (x ?? {}) as Record<string, unknown>
+  return { ...toAudienceInsights(x), days: Number(r.days ?? 0), posts: Number(r.posts ?? 0) }
 }
 
 export function toMyProgress(r: Record<string, unknown>): MyProgress {
@@ -2928,6 +2999,58 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     },
     async acceptCurrentPolicies(wording, versions) {
       return toPolicyStatus(await rpc<unknown>('app_accept_current_policies', { p_wording: wording, p_versions: versions }))
+    },
+    async myMilestones() {
+      const { data, error } = await client.rpc('app_my_milestones')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_milestones')) return null
+        throw toAppError(error)
+      }
+      return toMilestones(data)
+    },
+    async markMilestone(kind) {
+      return toMilestones(await rpc<unknown>('app_mark_milestone', { p_kind: kind }))
+    },
+    async memberShares(memberId, before) {
+      const { data, error } = await client.rpc('app_member_shares_page', { p_member: memberId, p_before: before?.createdAt ?? null, p_limit: 20 })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_shares_page')) return null
+        throw toAppError(error)
+      }
+      // Paged on the share time: the cursor carries it.
+      return ((data ?? []) as Array<PostRow & { shared_at: string }>).map((r) => ({ ...toPost(r), activityAt: r.shared_at }))
+    },
+    async discoverFeed(topic) {
+      const { data, error } = await client.rpc('app_discover_feed', { p_topic: topic ?? null, p_limit: 30 })
+      if (error) {
+        if (isMissingFunction(error, 'app_discover_feed')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<PostRow & { tier: number }>).map((r) => ({ ...toPost(r), tier: (Number(r.tier) === 2 ? 2 : 1) as DiscoverTier }))
+    },
+    async discoverEmptyReason() {
+      const { data, error } = await client.rpc('app_discover_empty_reason')
+      if (error) {
+        if (isMissingFunction(error, 'app_discover_empty_reason')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'string' ? (data as DiscoverEmptyReason) : null
+    },
+    async postInsights(postId) {
+      const { data, error } = await client.rpc('app_post_insights', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_insights')) return null
+        throw toAppError(error)
+      }
+      return toAudienceInsights(data)
+    },
+    async myAudienceSummary(days) {
+      const { data, error } = await client.rpc('app_my_audience_summary', { p_days: days ?? 30 })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_audience_summary')) return null
+        throw toAppError(error)
+      }
+      return toAudienceSummary(data)
     },
     async myReferralJourney() {
       const { data, error } = await client.rpc('app_my_referral_journey')

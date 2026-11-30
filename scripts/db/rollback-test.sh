@@ -16,9 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: policy acceptance enforcement
-# (20261231300000, scripts/db/rollback-policy-acceptance-enforcement-test.sh, the
-# newest, first), policy re-acceptance
+# Later migrations follow the waitlist: the SP-UX-001 baseline
+# (20261231400000, scripts/db/rollback-ux-baseline-test.sh, the newest, first),
+# policy acceptance enforcement
+# (20261231300000, scripts/db/rollback-policy-acceptance-enforcement-test.sh), policy re-acceptance
 # (20261231200000, scripts/db/rollback-policy-reacceptance-test.sh), the qualification basis guard
 # (20261231100000, scripts/db/rollback-qualification-basis-guard-test.sh), the Discover corrections
 # (20261231000000, scripts/db/rollback-discovery-corrections-test.sh), then connection and rewards progression
@@ -156,8 +157,23 @@ CONNECTION=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.s
 GUARD=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231100000')")
 REACCEPT=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231200000')")
 ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231300000')")
+UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231400000')")
+if [ "$UXBASE" = t ]; then
+  # The newest migration (the SP-UX-001 baseline) goes first.
+  if [ "$ENFORCE" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance-enforcement.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the policy acceptance enforcement rollback refuses while the SP-UX-001 baseline is recorded" \
+      || bad "the policy acceptance enforcement rollback did not refuse while the SP-UX-001 baseline is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-ux-baseline-test.sh; then
+    ok "SP-UX-001 baseline: the rollback refuses while a later migration exists or a member recorded a milestone, and otherwise removes only its own objects, keeping every record and the earlier functions"
+  else
+    bad "the SP-UX-001 baseline rollback tests failed"
+  fi
+fi
 if [ "$ENFORCE" = t ]; then
-  # The newest migration (policy acceptance enforcement) goes first.
+  # Then policy acceptance enforcement.
   if [ "$REACCEPT" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-reacceptance.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1144,9 +1160,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$ENFORCE" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-policy-acceptance-enforcement.sql 2>&1); code=$?
+                                                          if [ "$UXBASE" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the policy acceptance enforcement rollback refuses while the SP-UX-001 baseline is recorded" \
+                                                              || bad "the policy acceptance enforcement rollback did not refuse after reapply while the SP-UX-001 baseline is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the policy acceptance enforcement rollback check passes again" \
+                                                              || bad "policy acceptance enforcement rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$UXBASE" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-baseline.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the policy acceptance enforcement rollback check passes again" \
-                                                            || bad "policy acceptance enforcement rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the SP-UX-001 baseline rollback check passes again" \
+                                                            || bad "SP-UX-001 baseline rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \

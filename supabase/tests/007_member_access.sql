@@ -129,6 +129,10 @@ begin
       -- Acceptance enforcement (20261231300000): accepting the documents and privacy requests need
       -- membership but not the acceptance itself, through social.current_member_policy_exempt().
       if position('social.current_member_policy_exempt()' in r.prosrc) = 0 then bad := bad || r.proname; end if;
+    elsif r.proname in ('app_my_milestones', 'app_mark_milestone') then
+      -- SP-UX-001 baseline (20261231400000): the welcome shows before setup, so membership (profile may
+      -- be incomplete) through social.current_access(), and the document acceptance check of current_member.
+      if position('social.current_access()' in r.prosrc) = 0 or position('ops.policies_outstanding(v_uid)' in r.prosrc) = 0 then bad := bad || r.proname; end if;
     elsif position('social.current_member()' in r.prosrc) = 0 then
       bad := bad || r.proname;
     end if;
