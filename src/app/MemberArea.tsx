@@ -4,9 +4,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { CheckCircle2, Compass, Home, Plus, User } from 'lucide-react'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Wordmark } from '../components/Wordmark'
-import { buttonClass } from '../components/ui'
+import { ToastProvider, buttonClass } from '../components/ui'
 import { useAuth } from '../auth/AuthProvider'
 import { AuthCard, Field, Message, Spinner } from '../public/auth/AuthUi'
+import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useMyProfile, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
@@ -25,12 +26,15 @@ import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
+import { ContextRail, ContextRailProvider, DESK_COLUMNS, barItemClass, navIconClass, railItemClass } from './shell'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
  * it). Until a member has chosen a username and display name, every page
- * shows the setup step instead. /app/account stays outside this area, so
- * members can always reach sign-out.
+ * shows the setup step instead. /app/account (SP-UX-001 UX-16) is in this
+ * area's shell once the member can use the app; before that (no pilot
+ * access, setup not finished) it stands alone, so members can always reach
+ * sign-out.
  */
 export function MemberArea({ api }: { api?: AppApi } = {}) {
   return (
@@ -40,9 +44,15 @@ export function MemberArea({ api }: { api?: AppApi } = {}) {
   )
 }
 
+/** Whether this is the account page, which every signed-in member can reach. */
+function useOnAccountPage() {
+  return useLocation().pathname.replace(/\/+$/, '') === '/app/account'
+}
+
 function Gate() {
   const { status, reload } = useProfileGate()
   const [, setWelcomed] = useState(0)
+  const onAccount = useOnAccountPage()
   if (status.kind === 'loading') {
     return (
       <Frame>
@@ -50,6 +60,12 @@ function Gate() {
       </Frame>
     )
   }
+  if (onAccount && status.kind !== 'ready')
+    return (
+      <main id="main">
+        <AccountPage />
+      </main>
+    )
   if (status.kind === 'no_access' && status.access.status === 'attestation_required') return <ConfirmAdult onConfirmed={reload} />
   if (status.kind === 'no_access') {
     const s = status.access.status
@@ -88,7 +104,7 @@ function Gate() {
           }}
         />
       )
-    return <SetupProfile onSaved={reload} createdAt={status.profile.createdAt} />
+    return <SetupProfile onSaved={reload} />
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
@@ -136,6 +152,7 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
   const api = useAppApi()
   const [details, setDetails] = useState<MyDetails | null | undefined>(undefined)
   const [done, setDone] = useState(false)
+  const onAccount = useOnAccountPage()
   useEffect(() => {
     let live = true
     api.myDetails().then(
@@ -153,7 +170,7 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
       </Frame>
     )
   }
-  if (details && !details.onboarded && !done) return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+  if (details && !details.onboarded && !done && !onAccount) return <DetailsSetup initial={details} onDone={() => setDone(true)} />
   return <>{children}</>
 }
 
@@ -291,7 +308,7 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /** First visit: the profile exists (created on confirmation); the member chooses how they appear. */
-export function SetupProfile({ onSaved, createdAt }: { onSaved: () => Promise<void>; createdAt: string }) {
+export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const { session } = useAuth()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (
@@ -311,7 +328,7 @@ export function SetupProfile({ onSaved, createdAt }: { onSaved: () => Promise<vo
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold">Your profile is ready</p>
-              <p className="text-sm">Created {new Date(createdAt).toLocaleString()}. Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
+              <p className="text-sm">Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
             </div>
           </div>
           <ProfileForm onSaved={onSaved} submitLabel="Continue" />
@@ -404,115 +421,147 @@ const NAV = [
   { to: '/app/profile', label: 'Profile', icon: User, tour: 'profile' },
 ]
 
-/** The tour's layout, for real members: sidebar on larger screens, tab bar on phones. */
+/**
+ * The members area's shell, Cobalt Signature (SP-UX-001 6.2): the cobalt
+ * header band with the logo; on phones the floating pill bar, the current
+ * destination cobalt on a brand-50 capsule and Create in the centre; from
+ * 900px a left rail with labels, the 600px content column and the right
+ * context rail. The skip link comes first; then the band, the rail, the
+ * page, the context rail and, on phones, the bar.
+ */
 function MemberLayout() {
   usePageFocus()
   const { profile } = useMyProfile()
+  // Your account lives under Profile: Profile keeps its capsule there (without claiming to be the page).
+  const underProfile = useOnAccountPage()
+  const lit = (item: (typeof NAV)[number], isActive: boolean) => isActive || (item.to === '/app/profile' && underProfile)
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   return (
-    <div className="min-h-dvh md:flex">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow"
-      >
-        Skip to content
-      </a>
-      <aside className="sticky top-0 hidden h-dvh w-[88px] shrink-0 flex-col border-r border-ink-100 bg-paper px-3 py-6 md:flex lg:w-64 lg:px-5">
-        <Link to="/app" className="mb-8 flex justify-center lg:justify-start" aria-label="Splitpost home">
-          <span className="lg:hidden">
-            <Wordmark size="sm" className="[&>span:nth-child(2)]:hidden" />
-          </span>
-          <span className="hidden lg:inline">
-            <Wordmark />
-          </span>
-        </Link>
-        <nav aria-label="Main" className="flex flex-col gap-1">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              title={item.label}
-              data-tour={item.tour}
-              className={({ isActive }) =>
-                clsx(
-                  'flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition lg:justify-start',
-                  item.primary
-                    ? isActive
-                      ? 'my-1 bg-brand-700 text-white shadow-sm'
-                      : 'my-1 bg-brand-600 text-white shadow-sm hover:bg-brand-700'
-                    : isActive
-                      ? 'bg-white text-ink-900 shadow-sm ring-1 ring-ink-100'
-                      : 'text-ink-600 hover:bg-white/70 hover:text-ink-900',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <item.icon className={clsx('h-[22px] w-[22px]', isActive && !item.primary && 'text-brand-600')} strokeWidth={isActive || item.primary ? 2.4 : 2} />
-                  <span className="hidden lg:inline">{item.primary ? 'Create post' : item.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-          <SendFeedbackLink variant="sidebar" />
-        </nav>
-        {/* UX-01 (Nov 27): account settings live under Profile, Settings; the pilot disclosure stays. */}
-        <div className="mt-auto">
-          <p className="hidden text-[11px] leading-snug text-ink-500 lg:block">Splitpost pilot. Invitation-only, for adults 18 and older.</p>
-        </div>
-      </aside>
+    <ToastProvider>
+      <ContextRailProvider value={railSlot}>
+        <div className="min-h-dvh bg-paper" data-testid="member-shell">
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-900 focus:shadow"
+          >
+            Skip to content
+          </a>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-40 border-b border-ink-100/80 bg-paper/90 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
-          <div className="flex h-14 items-center justify-between gap-3 px-4">
-            <Link to="/app" aria-label="Splitpost home">
-              <Wordmark size="sm" />
-            </Link>
-            <SendFeedbackLink variant="header" />
+          {/* The cobalt band: one of the five cobalt fills (6.2). */}
+          <header data-testid="member-header" className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
+            <div className={clsx('flex h-14 items-center justify-between gap-3 px-4 desk:h-16 desk:px-0', DESK_COLUMNS)}>
+              <Link
+                to="/app"
+                aria-label="Splitpost home"
+                className="-mx-1 inline-flex h-11 items-center rounded-xl px-1 focus-visible:outline-white desk:w-[232px] desk:justify-self-end desk:px-3"
+              >
+                <Wordmark size="sm" tone="ivory" />
+              </Link>
+              <div className="flex items-center gap-1 desk:hidden">
+                <SendFeedbackLink variant="header" />
+              </div>
+            </div>
+          </header>
+
+          <div className={clsx('desk:min-h-[calc(100dvh-4rem)]', DESK_COLUMNS)}>
+            <nav
+              aria-label="Main"
+              className="hidden desk:sticky desk:top-16 desk:flex desk:h-[calc(100dvh-4rem)] desk:w-[232px] desk:flex-col desk:gap-1 desk:justify-self-end desk:self-start desk:py-6"
+            >
+              {NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  title={item.label}
+                  data-tour={item.tour}
+                  className={({ isActive }) =>
+                    item.primary
+                      ? clsx(
+                          'my-2 flex h-12 items-center gap-3 rounded-full px-4 text-body font-semibold text-white shadow-card transition-colors duration-150 ease-out',
+                          isActive ? 'bg-brand-700' : 'bg-brand-600 hover:bg-brand-500',
+                        )
+                      : railItemClass(lit(item, isActive))
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {item.to === '/app/profile' ? (
+                        <PictureAvatar id={profile.id} name={profile.displayName} size={22} ring={lit(item, isActive) ? 'cobalt' : 'none'} className="[--avatar-gap:var(--color-brand-50)]" />
+                      ) : (
+                        <item.icon className={navIconClass} strokeWidth={isActive || item.primary ? 2.4 : 2} aria-hidden="true" />
+                      )}
+                      <span>{item.primary ? 'Create post' : item.label}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+              <SendFeedbackLink variant="sidebar" />
+              {/* UX-01 (Nov 27): account settings live under Profile, Settings; the pilot disclosure stays. */}
+              <p className="mt-auto px-3 text-caption leading-snug text-ink-500">Splitpost pilot. Invitation-only, for adults 18 and older.</p>
+            </nav>
+
+            <main
+              id="main"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-[600px] px-4 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-5 outline-none desk:mx-0 desk:px-0 desk:pb-12 desk:pt-6"
+            >
+              <Outlet />
+            </main>
+
+            <ContextRail slotRef={setRailSlot} />
           </div>
-        </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-4 pb-28 pt-5 outline-none sm:px-6 md:pb-12 md:pt-8">
-          <Outlet />
-        </main>
-      </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-white/95 pb-safe backdrop-blur-md md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              data-tour={item.tour}
-              aria-label={item.primary ? item.label : undefined}
-              className={({ isActive }) =>
-                clsx('flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold', isActive ? 'text-ink-900' : 'text-ink-500')
-              }
-            >
-              {({ isActive }) =>
-                item.primary ? (
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-brand-600 text-white shadow-sm">
-                    <item.icon className="h-6 w-6" strokeWidth={2.6} />
-                  </span>
-                ) : item.to === '/app/profile' ? (
-                  <>
-                    {/* Approved design: your own photo (or initials) for Profile. */}
-                    <span className={clsx('rounded-full', isActive ? 'ring-2 ring-brand-600 ring-offset-2' : 'ring-1 ring-ink-200')}>
-                      <PictureAvatar id={profile.id} name={profile.displayName} size={24} />
-                    </span>
-                    {item.label}
-                  </>
-                ) : (
-                  <>
-                    <item.icon className={clsx('h-[22px] w-[22px]', isActive && 'text-brand-600')} strokeWidth={isActive ? 2.4 : 2} />
-                    {item.label}
-                  </>
-                )
-              }
-            </NavLink>
-          ))}
+          {/* The floating pill bar (phones and tablets). */}
+          <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] desk:hidden">
+            <div className="mx-auto grid max-w-md grid-cols-5 gap-0.5 rounded-card bg-card p-1.5 shadow-nav ring-1 ring-hairline">
+              {NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  data-tour={item.tour}
+                  aria-label={item.primary ? item.label : undefined}
+                  className={({ isActive }) => barItemClass(lit(item, isActive) && !item.primary)}
+                >
+                  {({ isActive }) =>
+                    item.primary ? (
+                      <>
+                        {/* Create, the centre action: the cobalt fill of a primary action. */}
+                        <span className={clsx('grid h-7 w-11 place-items-center rounded-full text-white', isActive ? 'bg-brand-700' : 'bg-brand-600')}>
+                          <item.icon className="size-5" strokeWidth={2.6} aria-hidden="true" />
+                        </span>
+                        <span className={isActive ? 'text-brand-600' : undefined}>{item.label}</span>
+                      </>
+                    ) : item.to === '/app/profile' ? (
+                      <>
+                        {/* Approved design: your own photo (or initials) for Profile, its ring cobalt when current. */}
+                        <span className="grid h-7 place-items-center">
+                          <PictureAvatar
+                            id={profile.id}
+                            name={profile.displayName}
+                            size={24}
+                            ring={lit(item, isActive) ? 'cobalt' : 'surface'}
+                            className={lit(item, isActive) ? '[--avatar-gap:var(--color-brand-50)]' : undefined}
+                          />
+                        </span>
+                        {item.label}
+                      </>
+                    ) : (
+                      <>
+                        <span className="grid h-7 place-items-center">
+                          <item.icon className={navIconClass} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
+                        </span>
+                        {item.label}
+                      </>
+                    )
+                  }
+                </NavLink>
+              ))}
+            </div>
+          </nav>
         </div>
-      </nav>
-    </div>
+      </ContextRailProvider>
+    </ToastProvider>
   )
 }

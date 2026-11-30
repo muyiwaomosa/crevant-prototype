@@ -12,6 +12,7 @@ import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, WelcomePage } from './pages'
 import type { AppApi } from './api'
+import { AccountPage } from '../public/auth/AccountPage'
 
 /**
  * Every page of the members area under /app. Loaded on demand by
@@ -45,6 +46,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="advertise" element={<AdvertisePage />} />
           <Route path="privacy" element={<MemberPrivacyPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
+          {/* SP-UX-001 UX-16: your account, inside the members area's shell. */}
+          <Route path="account" element={<AccountPage inShell />} />
           <Route path="video-test" element={<VideoTestPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="feedback" element={<FeedbackPage />} />

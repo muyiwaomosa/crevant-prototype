@@ -1,11 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { buttonClass } from '../../components/ui'
+import { Card, PageHeader, buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { AuthCard, Message } from './AuthUi'
 
-/** Account details and sign-out. Signed-in members only. */
-export function AccountPage() {
+/**
+ * Account details and sign-out. Signed-in members only, at /app/account.
+ * SP-UX-016: inside the members area's shell (`inShell`), with its
+ * navigation and no marketing header or waitlist footer. Before the member
+ * can use the app (no pilot access, setup not finished), the same page
+ * stands alone, so sign-out is always within reach.
+ */
+export function AccountPage({ inShell = false }: { inShell?: boolean } = {}) {
   const { client, session } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState<'local' | 'global' | null>(null)
@@ -24,31 +30,48 @@ export function AccountPage() {
     navigate('/sign-in', { replace: true })
   }
 
+  const actions = (
+    <div className="space-y-4" data-testid="account-actions">
+      {error && <Message tone="error">{error}</Message>}
+      <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={`${buttonClass('primary')} w-full`}>
+        {busy === 'local' ? 'Signing out…' : 'Sign out'}
+      </button>
+      <div className="rounded-2xl bg-paper p-4 ring-1 ring-ink-100">
+        <p className="text-sm leading-relaxed text-ink-600">
+          Signed in somewhere you don't recognise, or on a shared computer? This signs you out everywhere, including here.
+        </p>
+        <button type="button" onClick={() => signOut('global')} disabled={busy !== null} className={`${buttonClass('secondary')} mt-3 w-full`}>
+          {busy === 'global' ? 'Signing out everywhere…' : 'Sign out of all devices'}
+        </button>
+      </div>
+      <p className="text-sm">
+        <Link to="/app" className="font-semibold text-brand-700 underline underline-offset-2">
+          Back to your home
+        </Link>
+        {' · '}
+        <Link to="/forgot-password" className="font-semibold text-brand-700 underline underline-offset-2">
+          Change password
+        </Link>
+      </p>
+    </div>
+  )
+
+  if (inShell)
+    return (
+      <div data-testid="account-page">
+        <PageHeader title="Your account" subtitle="Sign out here, or everywhere you're signed in." />
+        <Card className="p-5 sm:p-6">
+          <p className="mb-5 text-body leading-relaxed text-ink-600">
+            Email address: <strong className="font-semibold text-ink-900">{session?.user.email}</strong>
+          </p>
+          {actions}
+        </Card>
+      </div>
+    )
+
   return (
     <AuthCard title="Your account" intro={<p>Email address: <strong className="font-semibold text-ink-900">{session?.user.email}</strong></p>}>
-      <div className="space-y-4">
-        {error && <Message tone="error">{error}</Message>}
-        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={`${buttonClass('primary')} w-full`}>
-          {busy === 'local' ? 'Signing out…' : 'Sign out'}
-        </button>
-        <div className="rounded-2xl bg-paper p-4 ring-1 ring-ink-100">
-          <p className="text-sm leading-relaxed text-ink-600">
-            Signed in somewhere you don't recognise, or on a shared computer? This signs you out everywhere, including here.
-          </p>
-          <button type="button" onClick={() => signOut('global')} disabled={busy !== null} className={`${buttonClass('secondary')} mt-3 w-full`}>
-            {busy === 'global' ? 'Signing out everywhere…' : 'Sign out of all devices'}
-          </button>
-        </div>
-        <p className="text-sm">
-          <Link to="/app" className="font-semibold text-brand-700 underline underline-offset-2">
-            Back to your home
-          </Link>
-          {' · '}
-          <Link to="/forgot-password" className="font-semibold text-brand-700 underline underline-offset-2">
-            Change password
-          </Link>
-        </p>
-      </div>
+      {actions}
     </AuthCard>
   )
 }

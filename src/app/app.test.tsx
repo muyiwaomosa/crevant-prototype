@@ -68,6 +68,7 @@ import {
   type QualificationStatus,
 } from './api'
 import { MemberArea } from './MemberArea'
+import MemberRoutes from './MemberRoutes'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
 import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
 import { ModerationAppealsPage, ModerationQueuePage, ModerationReportPage } from './moderation'
@@ -3645,6 +3646,62 @@ describe('the members area', () => {
     renderApp('/app/profile', api)
     await screen.findByRole('heading', { name: 'Settings' })
     expect(screen.getByRole('link', { name: 'Your account' }).getAttribute('href')).toBe('/app/account')
+  })
+
+  it('shows "Your account" inside the members area, with its navigation and no marketing header or footer (SP-UX-001 UX-16)', async () => {
+    const { api } = fakeApi()
+    render(
+      <AuthProvider client={fakeAuthClient()}>
+        <MemoryRouter initialEntries={['/app/account']}>
+          <Routes>
+            <Route path="/app/*" element={<MemberRoutes api={api} />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your account' })).toBeTruthy()
+    expect(screen.getByTestId('member-shell')).toBeTruthy()
+    expect(screen.getByTestId('member-header')).toBeTruthy()
+    const navs = screen.getAllByRole('navigation', { name: 'Main' })
+    expect(navs.length).toBe(2)
+    for (const nav of navs) for (const name of ['Home', 'Discover', 'My Split', 'Profile']) expect(within(nav).getByRole('link', { name })).toBeTruthy()
+    expect(within(screen.getByTestId('account-page')).getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    expect(document.body.textContent).toContain('mia@example.test')
+    // Not the public site's layout.
+    expect(screen.queryByTestId('member-host-header')).toBeNull()
+    expect(screen.queryByTestId('member-host-footer')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/waitlist/i)
+  })
+
+  it('the shell: a cobalt header band, the floating bar with the current page on the brand-50 capsule, and the desktop rails (SP-UX-001 6.2)', async () => {
+    const { api } = fakeApi()
+    renderApp('/app/discover', api)
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getByTestId('member-header').className).toContain('bg-brand-600')
+    // The skip link comes first, then the header band.
+    const shell = screen.getByTestId('member-shell')
+    expect(shell.firstElementChild!.textContent).toBe('Skip to content')
+    expect(shell.firstElementChild!.getAttribute('href')).toBe('#main')
+    const [rail, bar] = screen.getAllByRole('navigation', { name: 'Main' })
+    for (const nav of [rail, bar]) {
+      const current = within(nav).getByRole('link', { current: 'page' })
+      expect(current.getAttribute('href')).toBe('/app/discover')
+      expect(current.classList.contains('bg-brand-50')).toBe(true)
+      expect(current.classList.contains('text-brand-600')).toBe(true)
+      for (const other of within(nav).getAllByRole('link').filter((l) => l !== current)) expect(other.classList.contains('bg-brand-50')).toBe(false)
+    }
+    // Create is the centre action of the floating bar, and every destination is a 48px target.
+    const links = within(bar).getAllByRole('link')
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app', '/app/discover', '/app/new', '/app/split', '/app/profile'])
+    for (const l of links) expect(l.className).toMatch(/\bmin-h-12\b/)
+    expect(bar.firstElementChild!.className).toContain('rounded-card')
+    expect(bar.firstElementChild!.className).toContain('shadow-nav')
+    // From 900px: a left rail with labels, the 600px column and the right context rail.
+    expect(rail.className).toContain('desk:flex')
+    expect(within(rail).getByText('Discover')).toBeTruthy()
+    expect(document.getElementById('main')!.className).toContain('max-w-[600px]')
+    expect(screen.getByRole('complementary', { name: 'Context' })).toBeTruthy()
+    expect(screen.getByTestId('context-rail-slot')).toBeTruthy()
   })
 
   it('names every phone tab by its purpose; Profile shows your picture and is still named "Profile" (WCAG 2.5.3, SP-UAT-001)', async () => {

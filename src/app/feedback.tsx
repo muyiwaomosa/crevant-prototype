@@ -2,7 +2,8 @@ import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Inbox, MessageSquarePlus } from 'lucide-react'
-import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
+import { Card, EmptyState, PageHeader, buttonClass, iconButtonClass } from '../components/ui'
+import { navIconClass, railItemClass } from './shell'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -137,31 +138,17 @@ export function SendFeedbackLink({ variant }: { variant: 'header' | 'sidebar' })
   const here = featureFor(location.pathname)
   const state = { feedbackFrom: here ?? featureFromState(location.state) }
   if (variant === 'header') {
+    // On the cobalt header band (SP-UX-001): an ivory icon on a 44px target.
     return (
-      <Link
-        to="/app/feedback"
-        state={state}
-        aria-label="Send feedback"
-        title="Send feedback"
-        className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-900 shadow-[0_2px_8px_rgb(19_25_27/0.08)] ring-1 ring-ink-100"
-      >
-        <MessageSquarePlus className="h-5 w-5" aria-hidden="true" />
+      <Link to="/app/feedback" state={state} aria-label="Send feedback" title="Send feedback" className={clsx(iconButtonClass('on-primary'), 'size-11')}>
+        <MessageSquarePlus className="size-5.5" aria-hidden="true" />
       </Link>
     )
   }
   return (
-    <Link
-      to="/app/feedback"
-      state={state}
-      title="Send feedback"
-      aria-label="Send feedback"
-      className={clsx(
-        'flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition lg:justify-start',
-        here === null ? 'bg-white text-ink-900 shadow-sm ring-1 ring-ink-100' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900',
-      )}
-    >
-      <MessageSquarePlus className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
-      <span className="hidden lg:inline">Send feedback</span>
+    <Link to="/app/feedback" state={state} title="Send feedback" aria-label="Send feedback" className={railItemClass(here === null)}>
+      <MessageSquarePlus className={navIconClass} strokeWidth={2} aria-hidden="true" />
+      <span>Send feedback</span>
     </Link>
   )
 }
