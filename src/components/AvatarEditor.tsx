@@ -61,7 +61,7 @@ export function AvatarEditor({ open, onClose }: { open: boolean; onClose: () => 
     <Modal open={open} onClose={onClose} title="Profile picture">
       <div className="flex flex-col items-center text-center">
         <div className="relative">
-          <Avatar name={state.profile.name} hue={168} src={shown} size={128} className="ring-4 ring-white shadow-md" />
+          <Avatar name={state.profile.name} hue={168} src={shown} size={128} ring="surface" />
           {working && (
             <span className="absolute inset-0 grid place-items-center rounded-full bg-white/70">
               <Loader2 className="h-8 w-8 animate-spin text-brand-600" aria-label="Processing image" />

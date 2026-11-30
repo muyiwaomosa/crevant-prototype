@@ -49,8 +49,8 @@ export function CreatorPage() {
         </div>
         <div className="px-5 pb-5">
           <div className="-mt-10 mb-3 flex items-end justify-between gap-3">
-            <span className="relative z-10 rounded-full ring-4 ring-white">
-              <CreatorAvatar creator={creator} size={84} />
+            <span className="relative z-10 flex">
+              <CreatorAvatar creator={creator} size={84} ring="surface" />
             </span>
             {creator.isSelf ? (
               <Link to="/create" className={buttonClass('primary')}>

@@ -45,8 +45,8 @@ export function CreatorCard({ creator }: { creator: Creator }) {
       </Link>
       <div className="flex flex-1 flex-col px-4 pb-4">
         <div className="-mt-7 mb-2 flex items-end justify-between gap-2">
-          <Link to={`/creator/${creator.id}`} tabIndex={-1} aria-hidden="true" className="relative z-10 rounded-full ring-4 ring-white">
-            <CreatorAvatar creator={creator} size={56} />
+          <Link to={`/creator/${creator.id}`} tabIndex={-1} aria-hidden="true" className="relative z-10 flex rounded-full">
+            <CreatorAvatar creator={creator} size={56} ring="surface" />
           </Link>
           <FollowButton creator={creator} size="sm" />
         </div>

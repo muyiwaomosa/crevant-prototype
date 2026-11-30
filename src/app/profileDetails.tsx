@@ -614,8 +614,8 @@ export function PersonSummary({
           {/* The brand's split diagonal, as on the website heroes: designed without needing a photo. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,transparent_0_58%,rgb(255_255_255/0.07)_58%_100%)]" />
           <span aria-hidden="true" className="absolute -right-10 -top-10 -z-10 h-40 w-40 rounded-full bg-sp-accent/25" />
-          <span className="inline-block rounded-full ring-4 ring-white/90">
-            <MemberAvatarLink member={member} size={64} />
+          <span className="flex w-fit">
+            <MemberAvatarLink member={member} size={64} ring="surface" className="[--avatar-gap:rgb(255_255_255/0.9)]" />
           </span>
           <p className="mt-3 font-display text-[26px] font-extrabold leading-tight">
             <Link to={profile} className="hover:underline">

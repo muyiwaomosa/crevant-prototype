@@ -6,7 +6,7 @@ import { Check, Heart, MessageCircle, MoreHorizontal, Repeat2, Sparkles, Trash2,
 import { useProgressFeedback } from './recognition'
 import { PotentialPoints } from './connection'
 import { useProgressContext } from './journey'
-import { Card, buttonClass } from '../components/ui'
+import { Card, buttonClass, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post } from './api'
@@ -21,8 +21,8 @@ import { tintFor } from './tiles'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
-export function MemberAvatar({ member, size = 40 }: { member: MemberSummary; size?: number }) {
-  return <PictureAvatar id={member.id} name={member.displayName} size={size} />
+export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
+  return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
 }
 
 /**
@@ -42,16 +42,16 @@ export function profilePath(member: { username?: string | null } | null | undefi
  * initials) is hidden from assistive technology, so the link's name is exactly that text and
  * never conflicts with initials shown on screen (WCAG 2.5.3, axe label-content-name-mismatch).
  */
-export function MemberAvatarLink({ member, size = 40 }: { member: MemberSummary; size?: number }) {
+export function MemberAvatarLink({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   const to = profilePath(member)
-  if (!to) return <MemberAvatar member={member} size={size} />
+  if (!to) return <MemberAvatar member={member} size={size} ring={ring} className={className} />
   return (
     <Link
       to={to}
       className="relative inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
       data-testid="member-avatar-link"
     >
-      <MemberAvatar member={member} size={size} />
+      <MemberAvatar member={member} size={size} ring={ring} className={className} />
       <span className="sr-only">{`${member.displayName}'s profile`}</span>
     </Link>
   )
@@ -175,9 +175,8 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
           'pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-black/55 to-transparent px-4 pb-8 pt-4 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_a]:inline-flex [&_a]:min-h-6 [&_a]:items-center [&_a]:text-white [&_p]:text-white/90',
       )}
     >
-      <span className={clsx(overlay && 'pointer-events-auto rounded-full ring-2 ring-white')}>
-        <MemberAvatarLink member={post.author} />
-      </span>
+      {/* UX-08: the ring is the avatar's own (seafoam for the Clique, white over a photo), never a wrapper. */}
+      <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : overlay ? 'surface' : 'none'} />
       <div className="min-w-0 flex-1 leading-tight">
         <MemberLink member={post.author} />
         <p className="truncate text-[13px] text-ink-500">

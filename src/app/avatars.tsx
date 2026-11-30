@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Camera, ImageOff, Minus, Plus } from 'lucide-react'
-import { Avatar, Modal, buttonClass } from '../components/ui'
+import { Avatar, Modal, buttonClass, type AvatarRing } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { AppApiError, hueFor, messageFor, type StoragePlan } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
@@ -90,11 +90,26 @@ export function useRefreshAvatar(): (id: string) => void {
   return useCallback((id: string) => store?.refresh(id), [store])
 }
 
-export function PictureAvatar({ id, name, size = 40, className }: { id: string; name: string; size?: number; className?: string }) {
+/** A member's picture (or initials) in the one Avatar (src/components/ui.tsx). */
+export function PictureAvatar({
+  id,
+  name,
+  size = 40,
+  ring,
+  shape,
+  className,
+}: {
+  id: string
+  name: string
+  size?: number
+  ring?: AvatarRing
+  shape?: 'circle' | 'rounded'
+  className?: string
+}) {
   const url = useAvatarUrl(id)
   // The official Splitpost account (20261225000000) always shows the brand icon.
   const official = useIsOfficial(id)
-  return <Avatar name={name} hue={hueFor(id)} src={official ? OFFICIAL_AVATAR : (url ?? undefined)} size={size} className={className} />
+  return <Avatar name={name} hue={hueFor(id)} src={official ? OFFICIAL_AVATAR : (url ?? undefined)} size={size} ring={ring} shape={shape} className={className} />
 }
 
 // ---------------------------------------------------------------------------

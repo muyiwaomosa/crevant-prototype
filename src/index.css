@@ -4,19 +4,26 @@
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Archivo Variable', 'Archivo', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
+  /* The desktop layout (6.2): left rail, 600px column, right context rail. */
+  --breakpoint-desk: 900px;
+
   --color-paper: #faf7f1;
   --color-card: #ffffff;
 
-  --color-ink-50: #f4f5f5;
-  --color-ink-100: #e7e9e9;
-  --color-ink-200: #d0d5d6;
-  --color-ink-300: #aab2b5;
-  --color-ink-400: #7b878b;
-  --color-ink-500: #5a666a;
-  --color-ink-600: #455054;
-  --color-ink-700: #333b3e;
-  --color-ink-800: #21282a;
-  --color-ink-900: #13191b;
+  /* SP-UX-001 (Cobalt Signature, 6.1): the ink scale is mapped onto the
+     approved roles, so the app has one token set. 900 is the brand ink
+     (sp-ink), 500 the muted text (sp-muted); 50 to 200 are the warm
+     hairlines and fills of ivory; 400 still reads on white (4.8:1). */
+  --color-ink-50: #f4f1ea;
+  --color-ink-100: #ece7dc;
+  --color-ink-200: #ddd6c8;
+  --color-ink-300: #b3b9c2;
+  --color-ink-400: #69737f;
+  --color-ink-500: #4e5a68;
+  --color-ink-600: #424d5a;
+  --color-ink-700: #333d4a;
+  --color-ink-800: #262f3b;
+  --color-ink-900: #1b2430;
 
   /* Splitpost "Modern Disruptor": the brand scale is Cobalt (600 is the
      primary), the spark scale is Apricot (500 and up are the darker text
@@ -43,9 +50,49 @@
 
   --color-heart: #e0483a;
 
+  /* Status only, never brand (6.1 additions): each passes 4.5:1 on ivory
+     and white as text. The tints are their message backgrounds. */
+  --color-success: #24704f;
+  --color-success-tint: #e6f2ec;
+  --color-warning: #8a5a00;
+  --color-warning-tint: #fff6e6;
+  --color-danger: #b3261e;
+  --color-danger-tint: #fdecea;
+
+  /* The warm 1px hairline between surfaces (cards, inputs, the floating bar). */
+  --color-hairline: #ece7dc;
+
+  /* Type scale (6.2): 12 caption, 13 meta, 15 body, 17 subhead, 20 and 26
+     titles, 34 and 40 display. Font size only: line height stays with the
+     element (1.5 for text, leading-[1.05] for display). */
+  --text-caption: 0.75rem;
+  --text-meta: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-subhead: 1.0625rem;
+  --text-title: 1.25rem;
+  --text-title-lg: 1.625rem;
+  --text-display: 2.125rem;
+  --text-hero: 2.5rem;
+
+  /* Radius (6.2): inputs and chips, media, cards and sheets, the profile picture. */
+  --radius-input: 10px;
+  --radius-media: 16px;
+  --radius-card: 22px;
+  --radius-picture: 28px;
+
+  /* Elevation (6.2): one card shadow, tinted cobalt and very soft; one sheet
+     shadow; one floating navigation shadow. */
+  --shadow-card: 0 1px 2px rgb(23 47 112 / 0.06), 0 8px 24px -16px rgb(23 47 112 / 0.25);
+  --shadow-sheet: 0 -8px 40px -12px rgb(23 47 112 / 0.28), 0 1px 2px rgb(23 47 112 / 0.08);
+  --shadow-nav: 0 10px 30px -18px rgb(23 47 112 / 0.5), 0 1px 2px rgb(23 47 112 / 0.06);
+
   --animate-pop: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
   --animate-rise: rise 320ms ease-out;
   --animate-float: float-up 1100ms ease-out forwards;
+  /* Microinteractions (6.4): 150 to 250 ms, ease-out, none with reduced motion. */
+  --animate-sheet: sheet-up 240ms ease-out;
+  --animate-toast: rise 200ms ease-out;
+  --animate-fade: fade-in 180ms ease-out;
 }
 
 /*
@@ -75,6 +122,8 @@
   --color-sp-primary-raised: #3156b5;
   --color-sp-secondary: #a8d9cf;
   --color-sp-secondary-tint: #e7f4f1;
+  /* Seafoam's text colour, for the Clique chip on the seafoam tint (7.1:1). */
+  --color-sp-secondary-text: #1f5e52;
   --color-sp-secondary-on-dark: #a8d9cf;
   --color-sp-link: #2447a6;
   --color-sp-accent: #f6b888;
@@ -93,6 +142,14 @@
 @keyframes rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes float-up {
   0% { opacity: 0; transform: translateY(4px); }

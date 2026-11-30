@@ -328,12 +328,9 @@ function CliqueRow() {
                 className="relative flex w-[68px] flex-col items-center gap-1 rounded-2xl py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
               >
                 {/* SP-DESIGN-002: an apricot-to-seafoam ring and a count (9+ at most) for new posts; a plain ring when caught up. */}
-                <span aria-hidden="true" className="relative">
-                  <span className={`block rounded-full p-[3px] ${fresh ? 'bg-linear-to-br from-sp-accent to-sp-secondary' : 'bg-ink-200'}`}>
-                    <span className="block rounded-full bg-paper p-[2px]">
-                      <MemberAvatar member={c} size={52} />
-                    </span>
-                  </span>
+                <span aria-hidden="true" className="relative flex">
+                  {/* UX-08: the Clique's seafoam ring for something new, a hairline when caught up; drawn on the avatar itself. */}
+                  <MemberAvatar member={c} size={52} ring={fresh ? 'clique' : 'surface'} className="[--avatar-gap:var(--color-paper)]" />
                   {fresh && (
                     <span
                       data-testid="unseen-badge"
@@ -675,8 +672,8 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
         </div>
         {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
         <div className="px-5 pb-5">
-          <div className="relative z-10 -mt-12 inline-block rounded-full ring-4 ring-white sm:-mt-14">
-            <MemberAvatar member={member} size={88} />
+          <div className="relative z-10 -mt-12 flex w-fit sm:-mt-14">
+            <MemberAvatar member={member} size={88} ring="surface" />
           </div>
           <div className="mt-2 min-w-0 max-w-full" data-testid="profile-identity">
             <div className="flex min-w-0 items-center gap-2">

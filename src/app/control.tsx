@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BadgeCheck, Check, Copy } from 'lucide-react'
-import { Card, buttonClass } from '../components/ui'
+import { Avatar, Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
 import { useAppApi } from './AppApiContext'
@@ -765,7 +765,7 @@ export function OfficialPanel() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper px-4 py-3">
-            <img src={OFFICIAL_AVATAR} alt="" className="h-10 w-10 rounded-full" />
+            <Avatar name={s.account.displayName} hue={0} src={OFFICIAL_AVATAR} size={40} />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink-900">
                 {s.account.displayName}
