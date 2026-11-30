@@ -309,6 +309,33 @@ conversion. Every historical point, balance and acceptance record is kept.
 **Stop rule.** If any result differs from what's expected, stop and send it to
 me. Don't rerun a failed step.
 
+### Progress record (updated November 30)
+
+| Step | Status | Evidence |
+|---|---|---|
+| 1. Backup, release commit, preflight, snapshot, plan | **Done** | Backup Nov 29 10:00:34 UTC. Release SHA `167ef5610301476bbbb0305bde155a45887c8832`. Preflight as expected, except one founder account with no acceptance records (resolved in step 9). Snapshot baseline: 69 tables, 3 memberships, 8 acceptances, 0 ledger entries, settlements, qualifications and revenue entries. Plan run 46326094799: exactly the five migrations |
+| 2. Deferred staging journey | **Done** | Founder report, Nov 29 |
+| 3. Rules 1.1 approval | **Done** | Approved for controlled early access, effective November 29, 2026 (#184, #186) |
+| 4. Pause point issuance | **Done** | `paused = true`, `d6-v1`; the 8 counts unchanged |
+| 5. Apply | **Done** | Run 46327825527: the five migrations applied, held migrations untouched, checks 046 to 050 passed |
+| 6. Verify | **Done** | Counts unchanged; verify script as expected; a non-founder account opened Home normally |
+| 7. Publish Rules 1.1 | **Done** (early) | #184 merged before the session; effective date corrected in #186 |
+| 8. Require re-acceptance | **Done** | Founder report, Nov 30 |
+| 9. Founder and test member journeys | **Founder done**; test member outstanding | The founder's access was restored through acceptance |
+| 10. Progression off, unified economy on | Outstanding | |
+| 11. Resume point issuance | Outstanding | |
+| 12. Targeted acceptance and record | Outstanding | Includes the end-to-end Connection Points check |
+
+**Out-of-sequence merge.** #187, the Rules 1.1 copy correction (D9), was
+merged on November 30 at 18:08 UTC, before step 11, rather than after it. It
+changes app copy only; there's no database, script or workflow change since
+the release SHA. Its only visible effect before step 10 is that the tour's
+Earn step already describes supporters qualifying by Connection Score while
+`progression` is still on. Setup step 6 adjusts to the economy setting by
+itself. Members are at the acceptance step at the moment, so exposure is
+minimal, and completing step 10 resolves the difference. No rollback is
+needed.
+
 ### Before the session
 
 * **Approve the Rules 1.1 text** in #184 (step 3 below). It can be approved
