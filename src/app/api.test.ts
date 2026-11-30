@@ -794,3 +794,62 @@ describe('the Connection Economy (SP-GAM-003)', () => {
     await expect(api.videoSessionStart('p')).rejects.toBeInstanceOf(AppApiError)
   })
 })
+
+// SP-UX-001 baseline (20261231400000): milestones, the Shared list, progressive Discovery, aggregate insights.
+describe('SP-UX-001 baseline (20261231400000)', () => {
+  it('reads and records milestones; null before the migration', async () => {
+    const { api, calls } = fakeClient([
+      { data: { welcome_completed_at: null, tour_completed_at: null, tour_dismissed_at: null } },
+      { data: { welcome_completed_at: '2026-12-01T10:00:00Z', tour_completed_at: null, tour_dismissed_at: null } },
+      { error: missing('app_my_milestones') },
+    ])
+    expect(await api.myMilestones()).toEqual({ welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null })
+    expect(await api.markMilestone('welcome_completed')).toEqual({ welcomeCompletedAt: '2026-12-01T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null })
+    expect(await api.myMilestones()).toBeNull()
+    expect(calls[1]).toEqual({ fn: 'app_mark_milestone', args: { p_kind: 'welcome_completed' } })
+  })
+
+  it('pages the Shared list on the share time and maps Discovery tiers', async () => {
+    const post = { id: 'p1', author_id: 'c1', author_username: 'c', author_display_name: 'C', body: 'B', created_at: '2026-12-01T00:00:00Z',
+                   like_count: 0, comment_count: '2', liked_by_me: false, author_in_my_clique: false, is_mine: false, media: null }
+    const { api, calls } = fakeClient([
+      { data: [{ ...post, shared_at: '2026-12-02T00:00:00Z' }] },
+      { data: [{ ...post, reason: 'Because', tier: 1 }, { ...post, id: 'p2', tier: 2 }] },
+      { data: 'follows_everyone' },
+      { data: null },
+    ])
+    const shares = await api.memberShares('me', { createdAt: '2026-12-03T00:00:00Z', id: 'x' })
+    expect(shares?.[0]).toMatchObject({ id: 'p1', commentCount: 2, activityAt: '2026-12-02T00:00:00Z' })
+    expect(calls[0].args).toEqual({ p_member: 'me', p_before: '2026-12-03T00:00:00Z', p_limit: 20 })
+    expect((await api.discoverFeed())?.map((p) => p.tier)).toEqual([1, 2])
+    expect(await api.discoverEmptyReason()).toBe('follows_everyone')
+    expect(await api.discoverEmptyReason()).toBeNull()
+  })
+
+  it('maps resurfaced posts with the first sharer and the count; null before the migration', async () => {
+    const post = { id: 'p1', author_id: 'c1', author_username: 'c', author_display_name: 'C', body: 'B', created_at: '2026-12-01T00:00:00Z',
+                   like_count: 1, comment_count: 0, liked_by_me: false, author_in_my_clique: false, is_mine: false, media: null }
+    const { api, calls } = fakeClient([
+      { data: [{ ...post, resurfaced_at: '2026-12-02T00:00:00Z', shared_by_id: 'f1', shared_by_username: 'f', shared_by_display_name: 'F', other_sharers: '2' }] },
+      { error: missing('app_feed_resurfaced', 'p_limit') },
+    ])
+    expect((await api.feedResurfaced())?.[0]).toMatchObject({ id: 'p1', likeCount: 1, activityAt: '2026-12-02T00:00:00Z', resurfacedAt: '2026-12-02T00:00:00Z',
+                                                              sharedBy: { id: 'f1', username: 'f', displayName: 'F' }, otherSharers: 2 })
+    expect(calls[0]).toEqual({ fn: 'app_feed_resurfaced', args: { p_limit: 50 } })
+    expect(await api.feedResurfaced()).toBeNull()
+  })
+
+  it('maps insights, with every figure null when suppressed', async () => {
+    const { api } = fakeClient([
+      { data: { suppressed: true, threshold: 5, unique_viewers: null, engaged_viewers: null, passive_viewers: null, engagement_rate: null,
+                follower_viewers: null, non_follower_viewers: null, clique_viewers: null, general_viewers: null } },
+      { data: { suppressed: false, threshold: 5, unique_viewers: 8, engaged_viewers: 5, passive_viewers: 3, engagement_rate: 0.625,
+                follower_viewers: 3, non_follower_viewers: 5, clique_viewers: 1, general_viewers: 7, days: 30, posts: 2 } },
+      { error: missing('app_post_insights', 'p_post') },
+    ])
+    expect(await api.postInsights('p1')).toMatchObject({ suppressed: true, uniqueViewers: null, engagementRate: null })
+    expect(await api.myAudienceSummary()).toEqual({ suppressed: false, threshold: 5, uniqueViewers: 8, engagedViewers: 5, passiveViewers: 3, engagementRate: 0.625,
+                                                    followerViewers: 3, nonFollowerViewers: 5, cliqueViewers: 1, generalViewers: 7, days: 30, posts: 2 })
+    expect(await api.postInsights('p1')).toBeNull()
+  })
+})
