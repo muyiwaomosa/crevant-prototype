@@ -3430,7 +3430,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return toAudienceInsights(data)
     },
     async postViewerCounts(postIds) {
-      const ids = [...new Set(postIds)]
+      // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
+      const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      if (ids.length === 0) return {}
       const out: Record<string, number> = {}
       for (let i = 0; i < ids.length; i += 100) {
         const { data, error } = await client.rpc('app_post_viewer_counts', { p_posts: ids.slice(i, i + 100) })

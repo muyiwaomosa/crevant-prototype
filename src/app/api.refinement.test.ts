@@ -54,6 +54,25 @@ describe('SP-UX-001 refinement (20261231500000)', () => {
     await expect(api.markTourStep('V2!', 'home')).rejects.toBeInstanceOf(AppApiError)
   })
 
+  it('reads viewer counts in batches of 100, real post ids only, keeping only counts of 5 or more (decision F3)', async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+    const ids = Array.from({ length: 150 }, (_, i) => id(i))
+    const { api, calls } = fakeClient([
+      { data: [{ post_id: id(1), viewers: 48 }, { post_id: id(2), viewers: 3 }, { post_id: id(3), viewers: 'x' }] },
+      { data: [{ post_id: id(120), viewers: 5 }] },
+    ])
+    // The tour's example posts (not uuids) and duplicates are never sent.
+    expect(await api.postViewerCounts([...ids, 'example-1', id(1)])).toEqual({ [id(1)]: 48, [id(120)]: 5 })
+    expect(calls.map((c) => c.fn)).toEqual(['app_post_viewer_counts', 'app_post_viewer_counts'])
+    expect((calls[0].args!.p_posts as string[]).length).toBe(100)
+    expect((calls[1].args!.p_posts as string[]).length).toBe(50)
+    const none = fakeClient([])
+    expect(await none.api.postViewerCounts(['example-1'])).toEqual({})
+    expect(none.calls).toHaveLength(0)
+    const old = fakeClient([{ error: missing('app_post_viewer_counts', 'p_posts') }])
+    expect(await old.api.postViewerCounts([id(1)])).toBeNull()
+  })
+
   it('maps the cover status and sends the focal point to 3 places', async () => {
     const { api, calls } = fakeClient([
       { data: { enabled: false, width: 1500, height: 600, max_bytes: 307200, cover: null, changes_left_today: 10 } },
