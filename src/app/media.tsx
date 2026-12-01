@@ -26,7 +26,7 @@ import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
 import { preparePhoto } from "./photoPrep";
-import { TopicSelect, useTopicList } from "./content";
+import { TopicPrompt, TopicSelect, useTopicList } from "./content";
 import {
   VIDEO_ACCEPT,
   VideoProgress,
@@ -398,6 +398,7 @@ function PhotoComposer({
   const [text, setText] = useState("");
   const topics = useTopicList();
   const [topic, setTopic] = useState("");
+  const topicHint = useId();
   const [photo, setPhoto] = useState<{
     blob: Blob;
     preview: string;
@@ -650,7 +651,7 @@ function PhotoComposer({
             </button>
           )}
           {topics && topics.length > 0 && (
-            <TopicSelect value={topic} onChange={setTopic} topics={topics} />
+            <TopicSelect value={topic} onChange={setTopic} topics={topics} describedBy={topic ? undefined : topicHint} />
           )}
           <span
             className={clsx(
@@ -664,6 +665,7 @@ function PhotoComposer({
         </div>
         {full ? <span className="absolute right-0 top-0">{submitButton}</span> : submitButton}
       </div>
+      {topics && topics.length > 0 && !topic && <TopicPrompt id={topicHint} />}
       {stage === "reading" && <Spinner label="Preparing your photo…" />}
       {stage === "uploading" && (
         <p role="status" className="text-sm text-ink-600">

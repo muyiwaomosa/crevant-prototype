@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Post, Topic } from './api'
-import { matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
+import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
 
 // The approved taxonomy (docs/PROFILES.md), as app_topics returns it.
 const TOPICS: Topic[] = [
@@ -103,5 +103,34 @@ describe('Discover search: posts for a search, with every eligible post of the t
     const searchPosts = vi.fn(async () => [])
     await searchPostsWithTopics({ searchPosts }, 'xx', TOPICS)
     expect(searchPosts).toHaveBeenCalledTimes(1 + 3)
+  })
+})
+
+describe('progressive For you (SP-UX-001 UX-11)', () => {
+  it('keeps the server’s order within each tier and asks for people below 6 posts', () => {
+    const feed = [
+      { id: 'a', tier: 1 as const },
+      { id: 'b', tier: 2 as const },
+      { id: 'c', tier: 1 as const },
+    ]
+    const t = forYouTiers(feed)
+    expect(t.inInterests.map((p) => p.id)).toEqual(['a', 'c'])
+    expect(t.outside.map((p) => p.id)).toEqual(['b'])
+    expect(t.wantsPeople).toBe(true)
+    expect(forYouTiers(Array.from({ length: 6 }, (_, i) => ({ id: String(i), tier: 1 as const }))).wantsPeople).toBe(false)
+    expect(forYouTiers([]).wantsPeople).toBe(true)
+    expect(OUTSIDE_INTERESTS_LABEL).toBe('New on Splitpost, outside your interests')
+  })
+
+  it('creators to discover: not followed, shared interests first, then everyone else, in the server’s order; never by followers', () => {
+    const people = [
+      { id: 'popular', followedByMe: false, sharedTopics: 0, followerCount: 900 },
+      { id: 'followed', followedByMe: true, sharedTopics: 3, followerCount: 5 },
+      { id: 'shares', followedByMe: false, sharedTopics: 1, followerCount: 1 },
+      { id: 'new', followedByMe: false, followerCount: 0 },
+      { id: 'shares2', followedByMe: false, sharedTopics: 2, followerCount: 2 },
+    ]
+    expect(creatorsToDiscover(people).map((p) => p.id)).toEqual(['shares', 'shares2', 'popular', 'new'])
+    expect(creatorsToDiscover(people, 2).map((p) => p.id)).toEqual(['shares', 'shares2'])
   })
 })
