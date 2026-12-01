@@ -124,6 +124,8 @@ const SCREENS = {
   settings: { url: '/app/settings', ready: '[data-testid="settings-list"]' },
   // SP-UX-001 UX-22: Boost your score from app_boost_overview, before it (the schedule), at the daily limit, and an activity's sheet.
   boost: { url: '/app/boost', ready: '[data-testid="boost-body"]', full: true },
+  // Ways to earn, scrolled into view (the founder acceptance set).
+  'boost-earn': { url: '/app/boost', ready: '[data-testid="boost-earn"]', prep: "document.querySelector('[data-testid=\"boost-earn\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
   'boost-fallback': { url: '/app/boost?sp=noboost', ready: '[data-testid="boost-body"]', full: true },
   'boost-limit': { url: '/app/boost?sp=boostlimit', ready: '[data-testid="boost-limit"]' },
   'boost-detail': {
@@ -328,7 +330,8 @@ const WIDTHS = (process.env.WIDTHS || '390,1440').split(',').map((w) => width(Nu
   for (const w of WIDTHS) {
     const { label, ...opts } = w
     const context = await browser.newContext({ ...opts, reducedMotion: process.env.MOTION === 'full' ? 'no-preference' : 'reduce' })
-    for (const name of SHOTS) {
+    // SHOTS=all runs every scenario.
+    for (const name of SHOTS[0] === 'all' ? Object.keys(SCREENS) : SHOTS) {
       const s = SCREENS[name]
       const page = await context.newPage()
       const errors = []
