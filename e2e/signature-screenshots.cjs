@@ -144,6 +144,20 @@ const SCREENS = {
     },
   },
   card: { url: '/app', ready: '[data-testid="post-actions"]', element: () => '[data-testid="post"]', prep: "document.querySelector('[data-testid=\"post\"]').scrollIntoView({ block: 'center' })" },
+  // Acceptance set: the engagement row on your own post, and on another member's post with its viewer count.
+  'card-mine': {
+    url: '/app',
+    ready: '[data-testid="post-actions"]',
+    element: () => '[data-testid="post"]:has-text("Pepper soup")',
+    prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Pepper soup'))?.scrollIntoView({ block: 'center' })",
+  },
+  'card-other': {
+    url: '/app',
+    ready: '[data-testid="post-actions"]',
+    element: () => '[data-testid="post"]:has-text("Golden hour")',
+    prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Golden hour'))?.scrollIntoView({ block: 'center' })",
+  },
+  'home-empty': { url: '/app?sp=emptyhome', ready: '[data-testid="quiet-feed"]' },
   'card-own': {
     url: '/app',
     ready: '[data-testid="post-views"]',

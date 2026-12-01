@@ -331,6 +331,14 @@ Object.assign(known, wpfOverrides({ me: ME, people: [PRIYA, LENA, MARCUS], feedP
 // SP-UX-001 UX-19 and UX-24: covers (off unless ?ih=cover or nocover), Post insights' detail read and top posts.
 Object.assign(known, insightsOverrides({ me: ME, priya: PRIYA, ago }))
 // SP-UX-001 B: the nofigures scenario keeps the server's figures away, whatever F's states set.
+// An empty Home: a new member who follows nobody yet.
+if (SP === 'emptyhome')
+  Object.assign(known, {
+    feed: async () => [],
+    feedResurfaced: async () => [],
+    suggested: async () => PEOPLE,
+    me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 0, followerCount: 0, cliqueCount: 0, postCount: 0 }),
+  })
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
