@@ -21,7 +21,7 @@ import { AuthLayout } from '../../../src/public/auth/AuthLayout'
 import { SignInPage } from '../../../src/public/auth/SignInPage'
 import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
 import { RegisterPage } from '../../../src/public/auth/RegisterPage'
-import type { AppApi, AudienceInsights, Comment, ConnectionProgress, Member, Post, Relationship, ResurfacedPost, UnseenCreator } from '../../../src/app/api'
+import type { AppApi, AudienceInsights, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -29,13 +29,28 @@ const PRIYA = { id: id(2), username: 'priya', displayName: 'Priya Raman' }
 const LENA = { id: id(3), username: 'lena', displayName: 'Lena Fischer' }
 const MARCUS = { id: id(4), username: 'marcus', displayName: 'Marcus Bell' }
 const JORDAN = { id: id(5), username: 'jordan', displayName: 'Jordan Ellis' }
+const NOOR = { id: id(6), username: 'noor', displayName: 'Noor Haddad' }
+const THEO = { id: id(7), username: 'theo', displayName: 'Theo Adeyemi' }
+const HANA = { id: id(8), username: 'hana', displayName: 'Hana Sato' }
+const SAM = { id: id(9), username: 'sam', displayName: 'Sam Okoro' }
 const PICTURES: Record<string, string> = {
   [ME.id]: '/media/tour/people/amara.jpg',
   [PRIYA.id]: '/media/tour/people/priya.jpg',
   [LENA.id]: '/media/tour/people/lena.jpg',
   [MARCUS.id]: '/media/tour/people/marcus.jpg',
+  [NOOR.id]: '/media/tour/people/noor.jpg',
+  [THEO.id]: '/media/tour/people/theo.jpg',
+  [HANA.id]: '/media/tour/people/hana.jpg',
   // Jordan has no picture: initials.
 }
+// SP-UX-001 work packages B and D: ?sp= picks a scenario.
+//   welcome          a brand-new account: the five welcome cards, then setup
+//   tour             the tour offered on Home (once per account)
+//   tiers            Discover: tier 1, tier 2 under its label, creators to discover
+//   tier2            Discover: only posts outside the member's interests
+//   follows_everyone | no_recent_posts | no_topics   Discover's empty reasons
+//   nofigures        the tour without the server's figures
+const SP = new URLSearchParams(window.location.search).get('sp') ?? ''
 const now = Date.now()
 const ago = (h: number) => new Date(now - h * 3600_000).toISOString()
 const post = (n: number, author: typeof ME, body: string, h: number, extra: Partial<Post> = {}): Post => ({
@@ -141,9 +156,85 @@ const members: Record<string, Member> = {
   priya: { ...PRIYA, postCount: 12, followerCount: 48, followingCount: 30, followedByMe: true, inMyClique: true, isMe: false },
 }
 
+const TOPIC_OF: Record<string, [string, string]> = {}
+const tiered = (p: Post, tier: 1 | 2, topic: [string, string], reason: string): TieredPost => {
+  TOPIC_OF[p.id] = topic
+  return { ...p, tier, reason, topic: topic[0], topicLabel: topic[1] } as TieredPost
+}
+const FOOD: [string, string] = ['food', 'Food & cooking']
+const TRAVEL: [string, string] = ['travel', 'Travel']
+const BOOKS: [string, string] = ['books', 'Books & writing']
+const FITNESS: [string, string] = ['fitness', 'Health & fitness']
+const tierOne = [
+  tiered(photo(post(31, NOOR, 'Saturday market haul: fresh okra, scotch bonnets and the first clementines of the season. Soup tonight, stew tomorrow.', 2), '/media/tour/posts/kofi-harvest.jpg'), 1, FOOD, 'Because you’re interested in Food & cooking'),
+  tiered(post(32, HANA, 'Three cookbooks that taught me more than any class: “Salt Fat Acid Heat”, “Jerusalem” and “Ottolenghi Simple”. What would you add?', 6), 1, BOOKS, 'Because you’re interested in Books & writing'),
+]
+const tierTwo = [
+  tiered(photo(post(33, THEO, 'Ridge walk before sunrise. Forty minutes up, worth every step for this light.', 4), '/media/tour/posts/theo-trail.jpg'), 2, TRAVEL, 'New on Splitpost, outside your interests: Travel'),
+  tiered(post(34, SAM, 'Ten-minute mobility routine for desk days: hips, shoulders, then a slow walk round the block.', 11), 2, FITNESS, 'New on Splitpost, outside your interests: Health & fitness'),
+]
+const DISCOVER_FEED: Record<string, TieredPost[]> = {
+  tiers: [...tierOne, ...tierTwo],
+  tier2: tierTwo,
+  follows_everyone: [],
+  no_recent_posts: [],
+  no_topics: [],
+}
+const person = (m: typeof ME, topics: string[], shared: number, postCount: number, bio: string | null): DiscoverMember =>
+  ({ ...m, postCount, followerCount: 3, followedByMe: false, inMyClique: false, details: { identity: null, bio, followReason: null, topics }, sharedTopics: shared }) as DiscoverMember
+const PEOPLE: DiscoverMember[] =
+  SP === 'follows_everyone'
+    ? []
+    : [
+        person(NOOR, ['food', 'travel'], 1, 12, 'Weeknight West African cooking, one pot at a time.'),
+        person(HANA, ['books'], 1, 5, 'Reading notes and the occasional recipe.'),
+        person(THEO, ['travel'], 0, 8, 'Hills, trails and early starts.'),
+        person(SAM, [], 0, 0, null),
+      ]
+const SCHEDULE: PointsScheduleItem[] = [
+  { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+  { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+  { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+  { action: 'video_completion', label: 'Video watched through', general: 3, clique: 15, dailyLimit: 5 },
+  { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
+]
+const milestones: MemberMilestones = {
+  welcomeCompletedAt: SP === 'welcome' ? null : ago(30),
+  tourCompletedAt: null,
+  tourDismissedAt: SP === 'tour' || SP === 'nofigures' ? null : ago(29),
+}
+
+const OFFICIAL = { id: id(20), username: 'splitpost', displayName: 'Splitpost' }
+const WELCOME_POST: OfficialItem = {
+  ...post(40, OFFICIAL, [
+    'Welcome to Splitpost. Here is how it works:',
+    '',
+    'Discover: Find valuable content and people who share your interests.',
+    'Connect: Build meaningful relationships through following and your Clique.',
+    'Create: Share your knowledge, creativity and experiences.',
+    'Contribute: Help others grow through meaningful engagement, sharing and genuine referrals.',
+    'Earn: Understand how eligible contributions, qualification, review and rewards allocation work together.',
+    '',
+    'You follow Splitpost for updates. You can unfollow any time.',
+  ].join('\n'), 1),
+  officialKind: 'welcome',
+  deliveredAt: ago(1),
+  editedAt: null,
+}
+
 const known: Partial<AppApi> = {
   accessState: async () => ({ status: 'active', expiresAt: null }),
-  ownProfile: async () => ({ ...ME, createdAt: ago(48) }),
+  ownProfile: async () => (SP === 'welcome' ? { id: ME.id, username: null, displayName: null, createdAt: ago(0.1) } : { ...ME, createdAt: ago(48) }) as never,
+  myMilestones: async () => ({ ...milestones }),
+  officialAccount: async () => (SP === 'official' ? OFFICIAL : null),
+  officialFeed: async () => (SP === 'official' ? [WELCOME_POST] : []),
+  markMilestone: async () => ({ ...milestones }),
+  discoverFeed: async () => DISCOVER_FEED[SP] ?? [...tierOne, ...tierTwo],
+  discoverEmptyReason: async () => (SP === 'tier2' ? 'outside_interests_only' : SP in DISCOVER_FEED && DISCOVER_FEED[SP].length === 0 ? (SP as DiscoverEmptyReason) : null),
+  discover: async () => PEOPLE,
+  pointsSchedule: async () => (SP === 'nofigures' ? null : SCHEDULE),
   myDetails: async () => ({ identity: 'both', bio: null, followReason: null, topics: ['food'], onboarded: true }),
   me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 4, followerCount: 5, cliqueCount: 2, postCount: 3 }),
   feedbackAccess: async () => ({ available: true, founder: false }),
@@ -157,12 +248,6 @@ const known: Partial<AppApi> = {
   comments: async (pid: string) => comments[pid] ?? [],
   postInsights: async () => insights(QUIET ? 3 : 42),
   myAudienceSummary: async () => ({ ...insights(QUIET ? 3 : 118), days: 30, posts: 3 }),
-  pointsSchedule: async () => [
-    { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: 20 },
-    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 10 },
-    { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: 3 },
-    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
-  ],
   publicPreviewsAllowed: async () => true,
   homePriority: async () => [],
   following: async () => relationships,
@@ -177,27 +262,20 @@ const known: Partial<AppApi> = {
   memberWebsite: async () => null,
   avatarLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PICTURES[i]).map((i) => [i, { url: PICTURES[i], updatedAt: null }])),
   postMeta: async (ids: string[]) =>
-    Object.fromEntries(ids.map((pid) => [pid, { topic: 'food', topicLabel: 'Food & cooking', editedAt: null, savedByMe: false, repostCount: 0, repostedByMe: false }])),
+    Object.fromEntries(ids.map((pid) => [pid, { topic: (TOPIC_OF[pid] ?? FOOD)[0], topicLabel: (TOPIC_OF[pid] ?? FOOD)[1], editedAt: null, savedByMe: false, repostCount: 0, repostedByMe: false }])),
   photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PHOTOS[i]).map((i) => [i, { feed: PHOTOS[i], full: PHOTOS[i] }])),
   photoStatus: async () => true,
   topics: async () => [
-    { id: 'food', label: 'Food & cooking' },
-    { id: 'books', label: 'Books & writing' },
-    { id: 'travel', label: 'Travel' },
-  ] as never,
+    { slug: 'food', label: 'Food & cooking' },
+    { slug: 'books', label: 'Books & writing' },
+    { slug: 'travel', label: 'Travel' },
+    { slug: 'fitness', label: 'Health & fitness' },
+  ],
   myStanding: async () => null,
   myNotices: async () => [],
   features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true }),
   adFor: async () => null,
-  connectionProgress: async () => progress,
-  pointsSchedule: async () => [
-    { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: null },
-    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: null },
-    { action: 'video_completion', label: 'Video watched through', general: 3, clique: 15, dailyLimit: null },
-    { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: null },
-    { action: 'external_share', label: 'Share that someone engages with', general: 5, clique: 25, dailyLimit: null },
-    { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: null },
-  ],
+  connectionProgress: async () => (SP === 'nofigures' ? null : progress),
   myReferralCode: async () => null,
   myInviter: async () => null,
   myCreatorSetup: async () => null,
@@ -221,6 +299,9 @@ const auth = {
 try {
   // The first-visit guides are seen already: the photographs show the page itself.
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`, `splitpost.first-steps.${ME.id}`]) window.localStorage.setItem(k, k.includes('first-steps') ? 'hidden' : 'seen')
+  // The welcome and tour scenarios start as a new account would.
+  if (SP === 'welcome') window.localStorage.removeItem(`splitpost.welcome.${ME.id}`)
+  if (SP === 'tour' || SP === 'nofigures') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
   window.localStorage.setItem(`splitpost.guide.${ME.id}`, 'min')
 } catch {
   // Private mode: the guides may show.

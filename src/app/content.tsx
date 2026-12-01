@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, ExternalLink, Link as LinkIcon, Pencil, Repeat, Share as ShareIcon } from 'lucide-react'
+import { Bookmark, ExternalLink, Hash, Link as LinkIcon, Pencil, Repeat, Share as ShareIcon } from 'lucide-react'
 import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { AppApiError, LIMITS, messageFor, type PointsScheduleItem, type Post, type PostMeta, type Topic } from './api'
@@ -165,7 +165,20 @@ export function useTopicList(): Topic[] | null {
   return topics
 }
 
-export function TopicSelect({ value, onChange, topics, label = 'Topic (optional)' }: { value: string; onChange: (v: string) => void; topics: Topic[]; label?: string }) {
+export function TopicSelect({
+  value,
+  onChange,
+  topics,
+  label = 'Topic (optional)',
+  describedBy,
+}: {
+  value: string
+  onChange: (v: string) => void
+  topics: Topic[]
+  label?: string
+  /** The id of a hint about the topic (the composer's TopicPrompt). */
+  describedBy?: string
+}) {
   const id = useId()
   return (
     <div className="flex items-center gap-2">
@@ -176,6 +189,7 @@ export function TopicSelect({ value, onChange, topics, label = 'Topic (optional)
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-describedby={describedBy}
         className="h-9 rounded-full border border-ink-200 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
       >
         <option value="">No topic</option>
@@ -186,6 +200,19 @@ export function TopicSelect({ value, onChange, topics, label = 'Topic (optional)
         ))}
       </select>
     </div>
+  )
+}
+
+/**
+ * SP-UX-001 UX-11: a gentle prompt in the composer while a post has no topic.
+ * Discover only shows posts with a topic, so this says why, once, quietly.
+ */
+export function TopicPrompt({ id }: { id: string }) {
+  return (
+    <p id={id} className="flex items-center gap-1.5 text-meta text-sp-muted" data-testid="topic-prompt">
+      <Hash className="size-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+      Add a topic so new people can find this
+    </p>
   )
 }
 

@@ -222,7 +222,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         </header>
         {officialWelcome ? (
           <div className="-mx-4 mt-3 sm:-mx-5">
-            <OfficialWelcomeBody postId={linkToPost ? post.id : undefined} />
+            <OfficialWelcomeBody body={post.body} postId={linkToPost ? post.id : undefined} />
           </div>
         ) : (
           body !== '' &&

@@ -1,75 +1,118 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Compass } from 'lucide-react'
-import { buttonClass } from '../components/ui'
-import { useMyProfile } from './AppApiContext'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import clsx from 'clsx'
+import { useLocation, useNavigate } from 'react-router-dom'
+import type { ConnectionProgress, PointsScheduleItem } from './api'
+import { useAppApi, useMyProfile } from './AppApiContext'
+import { earning, useConnection } from './connection'
 
 /**
- * The app tour (Nov 28; UX-004-07): an optional, skippable, replayable walk
- * through Splitpost's five principles (Discover, Connect, Create, Contribute
- * and Earn), each explaining its value and spotlighting the navigation item
- * where it happens. It only points at what is there: it never navigates,
- * changes anything or blocks the app. Always reachable from Home (offered,
- * then a compact "Take the tour" that stays after dismissal) and from Profile,
- * Help & getting started. Whether it was seen is remembered on this device
- * only (approved for the MVP); seeing it never brings back a mandatory step.
+ * The app tour (SP-UX-001 UX-03): one tour, eight stops, offered once per
+ * account. The offer appears on Home until the member answers it (Start or
+ * Not now); after that, and after Done or Finish later, Home shows no tour UI
+ * at all. It is replayed from Help & getting started and from Your account.
+ *
+ * Remembered on the account (app_mark_milestone 'tour_completed' on Done,
+ * 'tour_dismissed' on Not now or Finish later), with this device's record as
+ * the fallback where the server has no milestones yet.
+ *
+ * Cobalt Signature (the approved preview's .tour-card): one inline card at a
+ * time at the top of Home. Never a full-screen interruption, never modal:
+ * the app stays usable around it.
+ *
+ * Every figure is the server's (app_points_schedule and
+ * app_connection_progress, through useConnection). Where a figure isn't
+ * available, the stop describes the idea without numbers.
  */
+
+export type TourFigures = {
+  schedule: PointsScheduleItem[] | null | undefined
+  progress: ConnectionProgress | null | undefined
+}
 
 export type TourStopDef = {
   key: string
-  /** The navigation item to spotlight (data-tour in the navigation). */
-  spot: string
+  /** The navigation item the stop is about (data-tour in the navigation). */
+  spot: 'home' | 'discover' | 'create' | 'split' | 'profile'
   title: string
-  /** The founder-approved core message, verbatim. */
-  message: string
-  /** One plain, accurate sentence on the value of this principle. */
-  detail: string
-  /** Earn only: how members work toward earning a split, in order. */
-  how?: string[]
+  /** One or two plain sentences, with the server's figures where it has them. */
+  body: (f: TourFigures) => string
 }
 
+const n = (x: number) => x.toLocaleString('en-CA')
+const positive = (x: number | null | undefined): x is number => typeof x === 'number' && x > 0
+
 export const TOUR_STOPS: TourStopDef[] = [
+  {
+    key: 'home',
+    spot: 'home',
+    title: 'Home',
+    body: () => 'Posts from creators you follow, newest first. Nothing is boosted or hidden by an algorithm.',
+  },
   {
     key: 'discover',
     spot: 'discover',
     title: 'Discover',
-    message: 'Find valuable content and people who share your interests.',
-    detail: 'Search, or browse For you, People and Topics; nobody is added to your feed for you.',
+    body: () => 'New creators matched to your interests, with the reason shown on every post.',
   },
   {
-    key: 'connect',
-    spot: 'home',
-    title: 'Connect',
-    message: 'Build meaningful relationships through following and your Clique.',
-    detail: 'Home shows posts from the people you follow, newest first, and you choose who joins your Clique, whose posts come first.',
+    key: 'clique',
+    spot: 'profile',
+    title: 'Following and your Clique',
+    body: () => 'Follow creators to see their posts on Home. Add the creators you support most to your Clique.',
   },
   {
     key: 'create',
     spot: 'create',
-    title: 'Create',
-    message: 'Share your knowledge, creativity and experiences.',
-    detail: 'Posting is optional, and each post goes into your followers’ Home feeds.',
+    title: 'Creating and engaging',
+    body: () => 'Post from Create. Save, comment and share the posts you value: that support is what Connection Points recognize.',
   },
   {
-    key: 'contribute',
-    spot: 'home',
-    title: 'Contribute',
-    message: 'Help others grow through meaningful engagement, sharing and genuine referrals.',
-    detail: 'Thoughtful comments, saves, reposts and shares on posts are recognized with Connection Points, and your personal invitation link is in My Split.',
-  },
-  {
-    key: 'earn',
+    key: 'points',
     spot: 'split',
-    title: 'Earn',
-    message: 'Understand how eligible contributions, qualification, review and rewards allocation work together.',
-    detail: 'My Split shows each step, and every pilot amount is simulated: nothing is paid.',
-    how: [
-      'Your eligible contributions earn Connection Points, which add up to your Connection Score.',
-      'Supporters qualify when their score reaches the target shown in My Split; creators qualify through their creator goals.',
-      'A Splitpost review checks your eligibility.',
-      'Once it is approved, your locked simulated amounts unlock.',
-    ],
+    title: 'Connection Points',
+    body: ({ schedule, progress }) => {
+      const rows = schedule ? earning(schedule) : []
+      if (rows.length === 0) return 'Eligible activities, such as saving a post, a meaningful comment or a share, earn Connection Points. Daily limits apply.'
+      const list = rows.map((r, k) => `${k === 0 ? r.label : r.label.charAt(0).toLowerCase() + r.label.slice(1)} ${n(r.general)}`).join(', ')
+      const like = schedule?.find((s) => s.action === 'like')
+      const likes = like && like.general === 0 && !like.clique ? ' Likes earn nothing.' : ''
+      const daily = positive(progress?.dailyLimit) ? ` At most ${n(progress!.dailyLimit)} a day.` : ''
+      return `${list}.${likes}${daily}`
+    },
+  },
+  {
+    key: 'clique-multiplier',
+    spot: 'profile',
+    title: 'Your Clique',
+    body: ({ progress }) => {
+      const m = progress?.cliqueMultiplier
+      const wait = positive(progress?.cliqueMinAgeHours) ? `${n(progress!.cliqueMinAgeHours!)} hours after they join your Clique` : '24 hours after they join your Clique'
+      return positive(m) && m > 1
+        ? `Your interactions with the creators in your Clique count ${n(m)} times, ${wait}.`
+        : `Your interactions with the creators in your Clique count for more, ${wait}.`
+    },
+  },
+  {
+    key: 'score',
+    spot: 'home',
+    title: 'Connection Score',
+    body: ({ progress }) => {
+      const target = progress?.qualificationTarget
+      return positive(target)
+        ? `Your lifetime total. Supporters qualify for rewards at ${n(target)}, after a review.`
+        : 'Your lifetime total. Supporters qualify for rewards at the qualification target, after a review.'
+    },
+  },
+  {
+    key: 'split',
+    spot: 'split',
+    title: 'My Split',
+    body: () => 'Your activity, points, eligibility and simulated rewards in one place. Points have no fixed cash value.',
   },
 ]
+
+// ---------------------------------------------------------------------------
+// This device's record (the fallback where the account has no milestones yet).
 
 const tourKey = (id: string) => `splitpost.tour.${id}`
 
@@ -85,11 +128,25 @@ export function markTourSeen(id: string) {
   try {
     window.localStorage.setItem(tourKey(id), 'seen')
   } catch {
-    // Offered again next time at worst.
+    // The account's record still holds.
   }
 }
 
-type Tour = { start: () => void; seen: boolean; dismiss: () => void }
+// ---------------------------------------------------------------------------
+
+type Tour = {
+  /** Undefined while the account's record loads (nothing is offered until then). */
+  answered: boolean | undefined
+  /** The open stop, or null. */
+  step: number | null
+  /** Starts (or replays) the tour on Home. */
+  start: () => void
+  /** "Not now" on the offer. */
+  dismiss: () => void
+  go: (step: number) => void
+  /** Done (completed) or Finish later (dismissed). */
+  finish: (completed: boolean) => void
+}
 const TourCtx = createContext<Tour | null>(null)
 
 /** The tour's controls, or null outside the members area. */
@@ -98,175 +155,170 @@ export function useTour() {
 }
 
 export function TourProvider({ children }: { children: ReactNode }) {
+  const api = useAppApi()
   const { profile } = useMyProfile()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [step, setStep] = useState<number | null>(null)
-  const [seen, setSeen] = useState(() => tourSeen(profile.id))
-  const dismiss = useCallback(() => {
-    markTourSeen(profile.id)
-    setSeen(true)
-  }, [profile.id])
-  const start = useCallback(() => {
-    dismiss()
-    setStep(0)
-  }, [dismiss])
-  const finish = useCallback(() => {
-    dismiss()
-    setStep(null)
-  }, [dismiss])
-  return (
-    <TourCtx.Provider value={{ start, seen, dismiss }}>
-      {children}
-      {step !== null && <TourStop step={step} onStep={setStep} onFinish={finish} />}
-    </TourCtx.Provider>
+  const [answered, setAnswered] = useState<boolean | undefined>(undefined)
+
+  useEffect(() => {
+    let live = true
+    const local = tourSeen(profile.id)
+    api.myMilestones().then(
+      (m) => live && setAnswered(local || (!!m && (!!m.tourCompletedAt || !!m.tourDismissedAt))),
+      () => live && setAnswered(local),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, profile.id])
+
+  const record = useCallback(
+    (kind: 'tour_completed' | 'tour_dismissed') => {
+      markTourSeen(profile.id)
+      setAnswered(true)
+      // Best effort: this device's record covers a failed write.
+      void api.markMilestone(kind).catch(() => undefined)
+    },
+    [api, profile.id],
   )
+
+  const start = useCallback(() => {
+    markTourSeen(profile.id)
+    setAnswered(true)
+    setStep(0)
+    // The card scrolls itself into view and takes focus (TourCard).
+    if (pathname.replace(/\/+$/, '') !== '/app') navigate('/app')
+  }, [navigate, pathname, profile.id])
+  const dismiss = useCallback(() => record('tour_dismissed'), [record])
+  const finish = useCallback(
+    (completed: boolean) => {
+      setStep(null)
+      record(completed ? 'tour_completed' : 'tour_dismissed')
+    },
+    [record],
+  )
+
+  const value = useMemo<Tour>(() => ({ answered, step, start, dismiss, go: setStep, finish }), [answered, step, start, dismiss, finish])
+  return <TourCtx.Provider value={value}>{children}</TourCtx.Provider>
 }
 
 /**
- * The tour's entry on Home (UX-004-07). Until the tour has been seen it is a
- * short offer with "Not now"; after that, or after "Not now", it stays as one
- * compact "Take the tour" button, so the tour is never lost and never
- * mandatory.
+ * The tour on Home (UX-03): the open stop's card; otherwise, once per
+ * account, the offer; otherwise nothing. Both are the approved preview's
+ * .tour-card: a 1.5px cobalt border, radius 18, a 12px uppercase label.
  */
 export function HomeTourEntry() {
   const tour = useTour()
   if (!tour) return null
-  if (!tour.seen)
-    return (
-      <div className="mb-4 rounded-2xl bg-brand-50 px-4 py-3 text-meta text-brand-900" data-testid="home-tour-entry" data-state="offer">
-        <p>
-          <strong className="font-semibold">New here?</strong> A one-minute tour of how Splitpost works: Discover, Connect, Create, Contribute and Earn.
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={tour.start} className={buttonClass('primary', 'sm')}>
-            <Compass className="h-4 w-4" aria-hidden="true" /> Take the tour
-          </button>
-          <button type="button" onClick={tour.dismiss} className={buttonClass('ghost', 'sm')}>
-            Not now
-          </button>
-        </div>
-      </div>
-    )
+  if (tour.step !== null) return <TourCard step={tour.step} />
+  if (tour.answered !== false) return null
   return (
-    <div className="-mt-2 mb-2 flex justify-end" data-testid="home-tour-entry" data-state="compact">
-      <button
-        type="button"
-        onClick={tour.start}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-meta font-semibold text-brand-700 hover:bg-brand-50"
-      >
-        <Compass className="h-4 w-4" aria-hidden="true" /> Take the tour
-      </button>
-    </div>
+    <TourFrame label="Tour" titleId="tour-offer-title" testId="home-tour-entry" state="offer">
+      <h2 id="tour-offer-title" className={TOUR_TITLE}>
+        New here? Take the tour
+      </h2>
+      <p className={TOUR_TEXT}>Eight short stops, from Home to My Split. About a minute.</p>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={tour.dismiss} className={tourButton('ghost')}>
+          Not now
+        </button>
+        <button type="button" onClick={tour.start} className={tourButton('primary')}>
+          Start the tour
+        </button>
+      </div>
+    </TourFrame>
   )
 }
 
-/** The visible navigation item for a stop (the phone tab bar or the sidebar, whichever is shown). */
-function target(key: string): DOMRect | null {
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${key}"]`))) {
-    const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0) return r
-  }
-  return null
+const TOUR_TITLE = 'font-display text-subhead font-extrabold leading-tight tracking-[-0.01em] text-ink-900 outline-none'
+const TOUR_TEXT = 'text-body leading-normal text-ink-900'
+/** The preview's .btn: a 40px pill, 14px semibold; ghost is the seafoam tint with cobalt text. */
+function tourButton(kind: 'primary' | 'ghost') {
+  return clsx(
+    'min-h-10 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-150 ease-out',
+    kind === 'primary' ? 'bg-brand-600 text-paper hover:bg-brand-500' : 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40',
+  )
 }
 
-function TourStop({ step, onStep, onFinish }: { step: number; onStep: (n: number) => void; onFinish: () => void }) {
+function TourFrame({
+  label,
+  titleId,
+  testId,
+  state,
+  stop,
+  children,
+  onKeyDown,
+  frameRef,
+}: {
+  label: string
+  titleId: string
+  testId: string
+  state?: string
+  stop?: string
+  children: ReactNode
+  onKeyDown?: (e: KeyboardEvent) => void
+  frameRef?: Ref<HTMLElement>
+}) {
+  return (
+    <section
+      ref={frameRef}
+      aria-labelledby={titleId}
+      onKeyDown={onKeyDown}
+      className="mb-3 grid scroll-mt-20 gap-2 rounded-[18px] border-[1.5px] border-brand-600 bg-card p-3.5 motion-safe:animate-fade"
+      data-testid={testId}
+      data-state={state}
+      data-stop={stop}
+    >
+      <p className="text-caption font-bold uppercase tracking-[0.04em] text-brand-600" data-testid="tour-count">
+        {label}
+      </p>
+      {children}
+    </section>
+  )
+}
+
+/** One stop: the inline card at the top of Home. Not modal. */
+function TourCard({ step }: { step: number }) {
+  const tour = useTour()!
+  const connection = useConnection()
+  const figures: TourFigures = { schedule: connection?.schedule, progress: connection?.progress }
   const stop = TOUR_STOPS[step]
   const last = step === TOUR_STOPS.length - 1
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const next = useRef<HTMLButtonElement | null>(null)
-  const dialog = useRef<HTMLDivElement | null>(null)
-  const returnTo = useRef<Element | null>(null)
-  useLayoutEffect(() => {
-    const measure = () => setRect(target(stop.spot))
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [stop.spot])
+  const heading = useRef<HTMLHeadingElement | null>(null)
+  const card = useRef<HTMLElement | null>(null)
+  // Each new stop takes focus and comes into view, so keyboards and screen readers follow.
   useEffect(() => {
-    if (!returnTo.current) returnTo.current = document.activeElement
-    next.current?.focus()
+    heading.current?.focus({ preventScroll: true })
+    const el = card.current
+    if (el && typeof el.getBoundingClientRect === 'function') {
+      const r = el.getBoundingClientRect()
+      if (r.top < 64 || r.bottom > window.innerHeight) el.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+    }
   }, [step])
-  useEffect(() => {
-    const prev = returnTo
-    return () => {
-      if (prev.current instanceof HTMLElement) prev.current.focus()
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      tour.finish(false)
     }
-  }, [])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onFinish()
-      // Keep keyboard focus inside the tour card while it is open.
-      if (e.key === 'Tab' && dialog.current) {
-        const items = Array.from(dialog.current.querySelectorAll<HTMLElement>('button'))
-        if (items.length === 0) return
-        const i = items.indexOf(document.activeElement as HTMLElement)
-        e.preventDefault()
-        items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onFinish])
-  const pad = 4
-  // Below the middle of the screen (the phone tab bar): the card sits above it. Otherwise (the sidebar): beside it.
-  const below = rect ? rect.top > window.innerHeight / 2 : false
-  const cardStyle: React.CSSProperties = !rect
-    ? { left: 16, right: 16, bottom: 96 }
-    : below
-      ? { left: 16, right: 16, bottom: window.innerHeight - rect.top + 16 }
-      : { left: rect.right + 16, top: Math.max(16, Math.min(rect.top - 16, window.innerHeight - (stop.how ? 460 : 300))), width: 360 }
+  }
   return (
-    <div className="fixed inset-0 z-[60]" data-testid="app-tour">
-      {rect ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute rounded-2xl ring-[3px] ring-white"
-          style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: '0 0 0 9999px rgb(15 20 30 / 0.62)' }}
-        />
-      ) : (
-        <div aria-hidden="true" className="absolute inset-0 bg-[rgb(15_20_30/0.62)]" />
-      )}
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" className="absolute max-h-[calc(100dvh-120px)] max-w-md overflow-y-auto rounded-[22px] bg-white p-5 shadow-xl" style={cardStyle} data-stop={stop.key}>
-        <p className="text-caption font-bold uppercase tracking-wide text-brand-700">
-          {step + 1} of {TOUR_STOPS.length}
-        </p>
-        <h2 id="tour-title" className="mt-1 font-display text-title font-extrabold text-ink-900">
-          {stop.title}
-        </h2>
-        <div id="tour-body">
-          <p className="mt-1 text-body font-semibold leading-snug text-ink-900" data-testid="tour-message">
-            {stop.message}
-          </p>
-          <p className="mt-1.5 text-body leading-relaxed text-ink-700">{stop.detail}</p>
-          {stop.how && (
-            <ol className="mt-3 space-y-1.5 text-body leading-snug text-ink-800" data-testid="tour-earn-steps">
-              {stop.how.map((h, i) => (
-                <li key={h} className="flex gap-2.5">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-caption font-bold text-brand-800" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {last && <p className="mt-3 text-meta text-ink-600">Take this tour again any time from Home, or from Profile, Help &amp; getting started.</p>}
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <button type="button" onClick={onFinish} className="text-body font-semibold text-ink-600 hover:text-ink-900">
-            Skip tour
-          </button>
-          <div className="flex gap-2">
-            {step > 0 && (
-              <button type="button" onClick={() => onStep(step - 1)} className={buttonClass('secondary', 'sm')}>
-                Back
-              </button>
-            )}
-            <button ref={next} type="button" onClick={() => (last ? onFinish() : onStep(step + 1))} className={buttonClass('primary', 'sm')}>
-              {last ? 'Done' : 'Next'}
-            </button>
-          </div>
-        </div>
+    <TourFrame label={`Tour · ${step + 1} of ${TOUR_STOPS.length}`} titleId="tour-title" testId="app-tour" stop={stop.key} onKeyDown={onKeyDown} frameRef={card}>
+      <h2 ref={heading} id="tour-title" tabIndex={-1} className={TOUR_TITLE}>
+        {stop.title}
+      </h2>
+      <p className={TOUR_TEXT} data-testid="tour-message">
+        {stop.body(figures)}
+      </p>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => tour.finish(false)} className={tourButton('ghost')}>
+          Finish later
+        </button>
+        <button type="button" onClick={() => (last ? tour.finish(true) : tour.go(step + 1))} className={tourButton('primary')}>
+          {last ? 'Done' : 'Next'}
+        </button>
       </div>
-    </div>
+    </TourFrame>
   )
 }

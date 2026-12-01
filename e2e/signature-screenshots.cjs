@@ -56,6 +56,40 @@ const SCREENS = {
   account: { url: '/app/account', ready: 'h1' },
   split: { url: '/app/split', ready: 'h1' },
   discover: { url: '/app/discover', ready: 'h1' },
+  // SP-UX-001 B: the welcome (once per account), setup, the tour and its replays.
+  'welcome-1': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]' },
+  'welcome-2': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next'] },
+  'welcome-3': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next'] },
+  'welcome-4': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next'] },
+  'welcome-5': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
+  setup: { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['skip'], then: 'form' },
+  'tour-offer': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]' },
+  'tour-1': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start'] },
+  'tour-2': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext'] },
+  'tour-5': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext'] },
+  'tour-6': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext'] },
+  'tour-7': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext'] },
+  'tour-8': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext'] },
+  'tour-5-nofigures': { url: '/app?sp=nofigures', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext'] },
+  'tour-done': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['notnow'] },
+  help: { url: '/app/help', ready: '[data-testid="help-tour"]' },
+  'account-replays': { url: '/app/account', ready: '[data-testid="help-tour"]' },
+  'welcome-replay': { url: '/app/welcome', ready: '[data-testid="welcome"]' },
+  'official-welcome': { url: '/app?sp=official', ready: '[data-testid="official-welcome"]' },
+  // SP-UX-001 D: progressive Discovery and the composer's topic prompt.
+  'discover-tiers': { url: '/app/discover?sp=tiers', ready: '[data-testid="for-you-creators"]', full: true },
+  'discover-tier2': { url: '/app/discover?sp=tier2', ready: '[data-testid="for-you-creators"]', full: true },
+  'discover-follows-everyone': { url: '/app/discover?sp=follows_everyone', ready: '[data-testid="for-you-empty"]' },
+  'discover-no-recent-posts': { url: '/app/discover?sp=no_recent_posts', ready: '[data-testid="for-you-creators"]', full: true },
+  'discover-no-topics': { url: '/app/discover?sp=no_topics', ready: '[data-testid="for-you-creators"]', full: true },
+  composer: { url: '/app/new', ready: '[data-testid="topic-prompt"]' },
+}
+const STEP = {
+  next: (page) => page.getByRole('button', { name: /^Next/ }).click(),
+  skip: (page) => page.getByRole('button', { name: 'Skip' }).click(),
+  start: (page) => page.getByRole('button', { name: /Start the tour/ }).click(),
+  tnext: (page) => page.locator('[data-testid="app-tour"]').getByRole('button', { name: 'Next' }).click(),
+  notnow: (page) => page.getByRole('button', { name: 'Not now' }).click(),
 }
 const WIDTHS = [
   { label: '390', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -77,6 +111,12 @@ const WIDTHS = [
       await page.waitForSelector(s.ready, { timeout: 15000 }).catch(() => errors.push(`not ready: ${s.ready}`))
       await page.waitForLoadState('networkidle').catch(() => {})
       await page.waitForTimeout(700)
+      for (const step of s.steps ?? []) {
+        await STEP[step](page).catch((e) => errors.push(`step ${step}: ${String(e).slice(0, 120)}`))
+        await page.waitForTimeout(250)
+      }
+      if (s.then) await page.waitForSelector(s.then, { timeout: 15000 }).catch(() => errors.push(`not ready: ${s.then}`))
+      if (s.steps) await page.waitForTimeout(500)
       if (s.act) {
         await s.act(page).catch((e) => errors.push(`act: ${String(e).slice(0, 160)}`))
         if (s.after) await page.waitForSelector(s.after, { timeout: 8000 }).catch(() => errors.push(`not shown: ${s.after}`))
@@ -92,6 +132,7 @@ const WIDTHS = [
       )
       if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
       await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}.png`) })
+      if (s.full) await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}-full.png`), fullPage: true })
       await page.addScriptTag({ content: AXE })
       const violations = await page.evaluate(async () => {
         // eslint-disable-next-line no-undef

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
@@ -9,9 +9,10 @@ import { AuthCard, Message } from './AuthUi'
  * SP-UX-016: inside the members area's shell (`inShell`), with its
  * navigation and no marketing header or waitlist footer. Before the member
  * can use the app (no pilot access, setup not finished), the same page
- * stands alone, so sign-out is always within reach.
+ * stands alone, so sign-out is always within reach. `extra` (in the shell)
+ * is the members area's replays of the tour and the welcome (SP-UX-001 UX-03).
  */
-export function AccountPage({ inShell = false }: { inShell?: boolean } = {}) {
+export function AccountPage({ inShell = false, extra }: { inShell?: boolean; extra?: ReactNode } = {}) {
   const { client, session } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState<'local' | 'global' | null>(null)
@@ -66,6 +67,14 @@ export function AccountPage({ inShell = false }: { inShell?: boolean } = {}) {
           </p>
           {actions}
         </Card>
+        {extra && (
+          <section aria-labelledby="account-guides-title" className="mt-6">
+            <h2 id="account-guides-title" className="mb-2 font-display text-title font-bold text-ink-900">
+              Tour and welcome
+            </h2>
+            {extra}
+          </section>
+        )}
       </div>
     )
 

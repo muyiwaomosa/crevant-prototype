@@ -1168,13 +1168,8 @@ export function AppNotFound() {
   return <NotFoundPanel what="This page" />
 }
 
-/** The welcome, again (SP-UX-002): from Profile, Settings, "How Splitpost works". */
+/** The welcome, again (SP-UX-001 UX-01): from Help and Your account. A replay never changes the account's record. */
 export function WelcomePage() {
   const navigate = useNavigate()
-  return (
-    <>
-      <h1 className="sr-only">How Splitpost works</h1>
-      <WelcomeIntro onDone={() => navigate('/app/profile')} doneLabel="Done" />
-    </>
-  )
+  return <WelcomeIntro replay onDone={() => navigate('/app/help')} />
 }
