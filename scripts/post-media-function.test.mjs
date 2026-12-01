@@ -26,13 +26,15 @@ test('the shared jpeg-js is byte for byte the avatar function\'s reviewed copy',
   }
 })
 
-test('the avatar function is unchanged by Build 5.3 (its entry point changed only for the Phase 1B-2 project policy)', () => {
+test('the avatar function is unchanged by Build 5.3 (its entry point changed only for the Phase 1B-2 project policy, and all three files for profile covers, 20261231500000)', () => {
+  // Profile covers (SP-UX-001 UX-19) were added to the avatar function on purpose: new routes and a size
+  // parameter for the image checks; picture handling is unchanged (scripts/avatar-function.test.mjs).
   assert.deepEqual(
     Object.fromEntries(['handler.ts', 'image.ts', 'index.ts'].map((f) => [f, sha(`supabase/functions/avatar/${f}`)])),
     {
-      'handler.ts': '6653dfd6f602378139decabd2dfaddaff2db92a51f40f0e289833f815567d0f3',
-      'image.ts': '436fc7c60f391df9baf4f93cbfbb75974d9f97a53e3a510864dde3050fb76a44',
-      'index.ts': '7281337a225f1b63dc2b0ca6750863957dd0f67c8910b375302a3ae8d83c9395',
+      'handler.ts': '41a488dcb9f480c6d6ed2e7a4af03ef8558d25008a9631e12b832ca7ce5006b0',
+      'image.ts': 'a87688539368ff26eb377ca40caa7b71a6d295a24672cfdb1fa58eee8dffa462',
+      'index.ts': '609621e2ebef3fecd3954b2812914fbedf7f4a6ebd24ec7d148a65a01175b176',
     },
   )
 })
@@ -112,4 +114,15 @@ test('the database is asked as the caller before every privileged step; no id or
   for (const re of [/export const MAX_EDGE = 1600/, /export const FEED_EDGE = 800/, /export const MAX_INPUT_BYTES = 1_500_000/, /export const MAX_FULL_BYTES = 600 \* 1024/, /export const MAX_FEED_BYTES = 200 \* 1024/, /const QUALITIES = \[80, 70\]/, /maxResolutionInMP: 2\.6, maxMemoryUsageInMB: 64, tolerantDecoding: false/]) {
     assert.match(image, re)
   }
+})
+
+test('the drain deletes profile covers from their own bucket and never treats an unknown bucket as post-photos (20261231500000)', () => {
+  const index = code(read(`${dir}/index.ts`))
+  assert.ok(index.includes("'/object/profile-covers'"), 'covers are removed from their own bucket, spelled out')
+  assert.match(index, /bucket === 'profile-covers' \? '\/object\/profile-covers' : null/)
+  assert.match(index, /if \(!target\) return false/)
+  const h = code(read(`${dir}/handler.ts`))
+  assert.match(h, /export const DRAIN_BUCKETS: readonly DrainBucket\[\] = \['post-photos', 'post-videos', 'profile-covers'\]/)
+  assert.match(h, /\(r\.bucket === 'profile-covers' && COVER_FILE\.test\(r\.path\)\)/)
+  assert.match(h, /for \(const bucket of DRAIN_BUCKETS\)/)
 })

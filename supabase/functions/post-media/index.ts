@@ -25,7 +25,7 @@
 // Routes (POST): /post-media/photo, /links, /cleanup, /deletions, /mod-photo, /mod-drain,
 // /check, /video-begin, /video-verify, /video-poster, /video-links,
 // /video-test-link (signed-in members; the database decides), /drain (the schedule).
-import { handle, type Bucket, type Deps, type RpcResult } from './handler.ts'
+import { handle, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
 // Which projects this function may serve, and which browser origins may call
@@ -105,9 +105,12 @@ const deps: Deps = {
       return false
     }
   },
-  async remove(paths, bucket: Bucket = 'post-photos') {
+  async remove(paths, bucket: DrainBucket = 'post-photos') {
+    // Every bucket spelled out; an unknown one deletes nothing (never treated as post-photos).
+    const target = bucket === 'post-photos' ? '/object/post-photos' : bucket === 'post-videos' ? '/object/post-videos' : bucket === 'profile-covers' ? '/object/profile-covers' : null
+    if (!target) return false
     try {
-      const res = await storage(bucket === 'post-videos' ? '/object/post-videos' : '/object/post-photos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) })
+      const res = await storage(target, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) })
       await res.body?.cancel()
       return res.ok
     } catch {
