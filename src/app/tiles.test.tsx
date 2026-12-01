@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { PostTile, excerpt } from './tiles'
+import { COVER_COLOURS, PostTile, ProfileCover, coverFor, excerpt } from './tiles'
 import type { Post } from './api'
 
 afterEach(cleanup)
@@ -60,5 +60,29 @@ describe('text tiles (UX-17: clamped at a word boundary with an ellipsis)', () =
     expect(text.parentElement!.classList.contains('p-3')).toBe(true)
     expect(text.classList.contains('p-3')).toBe(false)
     expect(tile.className).toContain('@container')
+  })
+})
+
+describe('the branded default cover (SP-UX-001 UX-10 step 1)', () => {
+  const ids = Array.from({ length: 40 }, (_, i) => `00000000-0000-4000-8000-${String(i * 7919).padStart(12, '0')}`)
+
+  it('is varied by member id, and the same every time for one member', () => {
+    const variants = ids.map((id) => JSON.stringify(coverFor(id)))
+    expect(new Set(variants).size).toBeGreaterThan(10)
+    expect(ids.map((id) => JSON.stringify(coverFor(id)))).toEqual(variants)
+  })
+
+  it('uses the brand colours only: a cobalt field and the apricot seam', () => {
+    const brand = new Set<string>(Object.values(COVER_COLOURS))
+    for (const id of ids.slice(0, 8)) {
+      const { container } = render(<ProfileCover id={id} />)
+      const svg = container.querySelector('svg')!
+      expect(svg.getAttribute('aria-hidden')).toBe('true')
+      const colours = [...svg.querySelectorAll('[fill],[stroke]')].flatMap((el) => [el.getAttribute('fill'), el.getAttribute('stroke')]).filter((c) => c && c !== 'none')
+      expect(colours.every((c) => brand.has(c!))).toBe(true)
+      expect(colours).toContain(COVER_COLOURS.field)
+      expect(colours).toContain(COVER_COLOURS.seam)
+      cleanup()
+    }
   })
 })

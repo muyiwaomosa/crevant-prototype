@@ -83,6 +83,17 @@ const SCREENS = {
   'discover-no-recent-posts': { url: '/app/discover?sp=no_recent_posts', ready: '[data-testid="for-you-creators"]', full: true },
   'discover-no-topics': { url: '/app/discover?sp=no_topics', ready: '[data-testid="for-you-creators"]', full: true },
   composer: { url: '/app/new', ready: '[data-testid="topic-prompt"]' },
+  // SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks the harness state).
+  'profile-own': { url: '/app/profile', ready: '[data-testid="profile-header"]', full: true },
+  'profile-other': { url: '/app/u/priya', ready: '[data-testid="profile-header"]', full: true },
+  'profile-shared': { url: '/app/profile?tab=shared', ready: '[data-testid="shared-item"]', full: true },
+  'profile-shared-empty': { url: '/app/profile?tab=shared&h=early', ready: '[data-testid="profile-shared-empty"]', prep: "document.querySelector('[data-testid=\"profile-tabs\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80)" },
+  'split-unified': { url: '/app/split', ready: '[data-testid="split-points-hero"]', full: true },
+  'split-early': { url: '/app/split?h=early', ready: '[data-testid="split-points-hero"]', full: true },
+  'split-legacy': { url: '/app/split?h=legacy', ready: '[data-testid="split-points-hero"]', full: true },
+  'split-panel-1': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[0]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
+  'split-panel-2': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[1]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
+  'split-panel-3': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[2]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
 }
 const STEP = {
   next: (page) => page.getByRole('button', { name: /^Next/ }).click(),
@@ -110,6 +121,7 @@ const WIDTHS = [
       await page.goto(BASE + s.url)
       await page.waitForSelector(s.ready, { timeout: 15000 }).catch(() => errors.push(`not ready: ${s.ready}`))
       await page.waitForLoadState('networkidle').catch(() => {})
+      if (s.prep) await page.evaluate(s.prep)
       await page.waitForTimeout(700)
       for (const step of s.steps ?? []) {
         await STEP[step](page).catch((e) => errors.push(`step ${step}: ${String(e).slice(0, 120)}`))

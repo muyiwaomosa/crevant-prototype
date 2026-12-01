@@ -20,6 +20,7 @@ import {
   type AppApi,
   type WaitlistOverview,
   type PointsEntry,
+  type PostCursor,
   type CreatorSetup,
   type Inviter,
   type RegistrationSettings,
@@ -3725,7 +3726,7 @@ describe('posts, comments and profiles', () => {
     seedPost('c2', 'Creator 2 writes')
     renderApp('/app/u/creator_2', api)
     expect(await screen.findByRole('heading', { name: 'Creator 2' })).toBeTruthy()
-    expect(screen.getByText('@creator_2')).toBeTruthy()
+    expect(within(screen.getByTestId('profile-identity')).getByText('@creator_2')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Follow Creator 2' })).toBeTruthy()
     cleanup()
     renderApp('/app/u/mia', api)
@@ -3767,7 +3768,7 @@ describe('adult confirmation and My Split (foundation v2)', () => {
     expect(screen.queryAllByRole('tab')).toHaveLength(0)
     expect((await screen.findByTestId('split-disclosure')).textContent).toMatch(/simulated.*no cash value.*nothing is paid out/i)
     expect(screen.getByRole('heading', { name: 'Connection Points' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'My Activity' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Activity', level: 2 })).toBeTruthy()
     // No balances or amounts are shown before Connection Points exist.
     expect(screen.getByTestId('split-basic').textContent).not.toMatch(/\$\d|\d+ points/)
   })
@@ -5014,8 +5015,8 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     expect(within(screen.getByTestId('split-explain')).getByTestId('explain-qualification').textContent).toMatch(/two independent qualifications/)
     // SP-GAM-002: no goal-based next actions on My Split any more (Ways to Earn replaces them).
     expect(screen.queryByTestId('split-next-actions')).toBeNull()
-    // The order holds: My Split (points), My Activity, Referrals, then How My Split works.
-    const order = [screen.getByTestId('split-points-section'), screen.getByRole('heading', { name: 'My Activity' }), screen.getByTestId('split-referrals-section'), screen.getByTestId('split-explain')]
+    // The order holds (SP-UX-001 UX-12): the insights, My Activity, the detailed points, Referrals, then How My Split works.
+    const order = [screen.getByTestId('split-insights'), screen.getByRole('heading', { name: 'Activity', level: 2 }), screen.getByTestId('split-points-section'), screen.getByTestId('split-referrals-section'), screen.getByTestId('split-explain')]
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -5108,12 +5109,18 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
       earnings: { creator: money(0, 0), consumer: money(1240, 1240) },
     }
     renderApp('/app/split', fake.api)
-    const hero = await screen.findByTestId('split-hero')
-    expect(hero.textContent).toMatch(/Your split so far.*Simulated.*\$12\.40.*Unlocked\$0\.00.*Locked\$12\.40.*Supporter earnings \$12\.40 · Creator earnings \$0\.00/)
-    expect(hero.textContent).toMatch(/Locked amounts are held until all the goals for those earnings are met and the eligibility review is approved\. Nothing unlocks automatically/)
-    expect(hero.querySelector('svg')).toBeTruthy()
+    // SP-UX-001 UX-12: points first (no dollar figure in the hero), then eligibility, then the simulated rewards.
+    const hero = await screen.findByTestId('split-points-hero')
+    expect(hero.textContent).toMatch(/970/)
+    expect(hero.textContent).not.toMatch(/\$/)
+    const rewards = screen.getByTestId('split-rewards')
+    // Creator and supporter kept apart; the heading marks every figure in the panel Simulated (the preview's Rewards).
+    expect(within(rewards).getByRole('heading', { level: 3 }).textContent).toBe('RewardsSimulated')
+    expect(within(rewards).getByTestId('split-rewards-consumer').textContent).toBe('Supporter, locked$12.40Supporter, unlocked$0.00Supporter, on hold$0.00')
+    expect(within(rewards).getByTestId('split-rewards-creator').textContent).toBe('Creator, locked$0.00Creator, unlocked$0.00Creator, on hold$0.00')
+    expect(within(rewards).getByTestId('split-rewards-estimate').textContent).toBe('Reward-eligible points, estimated$3.15')
     const page = screen.getByTestId('split-progression')
-    const order = ['split-total', 'split-amounts', 'split-points', 'split-eligibility', 'split-activity-section', 'split-referrals-section', 'split-explain', 'split-disclosure'].map((id) =>
+    const order = ['split-points-hero', 'split-eligibility-panel', 'split-rewards', 'split-activity-section', 'split-points', 'split-eligibility', 'split-referrals-section', 'split-explain', 'split-disclosure'].map((id) =>
       within(page).getByTestId(id),
     )
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -5121,7 +5128,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     for (const id of ['splitpost-journey', 'journey-goal', 'split-next-actions', 'split-achievements']) expect(within(page).queryAllByTestId(id)).toHaveLength(0)
     expect(within(page).queryByRole('heading', { name: 'Your Splitpost Journey' })).toBeNull()
     expect(within(page).getByRole('heading', { name: 'How My Split works' })).toBeTruthy()
-    expect(within(page).getByRole('heading', { name: 'My Activity' })).toBeTruthy()
+    expect(within(page).getByRole('heading', { name: 'Activity', level: 2 })).toBeTruthy()
     expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized970Counts your contribution\. Not reward-eligible\.Reward-eligible270/)
     // Each entitlement's status, locked and unlocked amounts, apart.
     expect(screen.getByTestId('entitlement-consumer-status').textContent).toBe('In progress')
@@ -5253,10 +5260,12 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
       earnings: { creator: money(0, 0), consumer: money(0, 0) },
     }
     renderApp('/app/split', fake.api)
-    const hero = await screen.findByTestId('split-hero')
-    expect(screen.getByTestId('split-total').textContent).toBe('$0.00')
-    expect(hero.textContent).toMatch(/Nothing yet\. Your split grows as you post and as you support the creators you value/)
-    expect(hero.textContent).not.toMatch(/guarantee|will earn/i)
+    const rewards = await screen.findByTestId('split-rewards')
+    expect(within(rewards).getByTestId('split-rewards-consumer').textContent).toMatch(/Supporter, locked\$0\.00/)
+    expect(within(rewards).getByTestId('split-rewards-note').textContent).toMatch(/^Nothing yet\. Your split grows as you post and as you support the creators you value/)
+    expect(rewards.textContent).not.toMatch(/guarantee|will earn/i)
+    expect(screen.getByTestId('split-sources-empty').textContent).toMatch(/No points yet/)
+    expect(screen.getByTestId('points-history-empty').textContent).toMatch(/Nothing here yet/)
     expect(screen.queryByTestId('splitpost-journey')).toBeNull()
     cleanup()
     renderJourney(fake.progression.my)
@@ -5321,7 +5330,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     for (const path of ['/app/split?face=goals', '/app/split?face=activity']) {
       renderApp(path, fake.api)
       expect(await screen.findByTestId('split-earnings-section')).toBeTruthy()
-      expect(screen.getByRole('heading', { name: 'My Activity' })).toBeTruthy()
+      expect(screen.getByRole('heading', { name: 'Activity', level: 2 })).toBeTruthy()
       expect(screen.queryByTestId('splitpost-journey')).toBeNull()
       expect(screen.queryAllByRole('tab')).toHaveLength(0)
       cleanup()
@@ -5854,8 +5863,8 @@ describe('rewards (20261205000000): simulated Connection Points', () => {
     renderApp('/app/split#activity', fake.api)
     const list = within(await screen.findByTestId('points-history'))
     expect(list.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/Thoughtful comment.*Reversed.*Creator 1.*-2/),
-      expect.stringMatching(/Reposted.*Recognized.*Creator 1.*\+5/),
+      expect.stringMatching(/^Thoughtful commentReversedCreator 1.*-2$/),
+      expect.stringMatching(/^Shared with your followersCreator 1.*\+5$/),
     ])
     // Not every Connection Point has value: recognition points are said to have none.
     expect(screen.getByTestId('split-points').textContent).toMatch(/Recognized3Counts your contribution\. Not reward-eligible\.Reward-eligible0From qualified referrals\./)
@@ -7177,16 +7186,7 @@ describe('video posts (20261213000000)', () => {
     const noPoster = f.seedPost('c1', '')
     f.posts.find((p) => p.id === withPoster)!.media = { kind: 'video', width: 720, height: 1280, description: null, durationMs: 11000, poster: true }
     f.posts.find((p) => p.id === noPoster)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 65000, poster: false }
-    renderApp('/app/u/creator_1', f.api)
-    const posters = await screen.findAllByTestId('video-thumb-poster')
-    expect(posters).toHaveLength(1)
-    expect(posters[0].getAttribute('src')).toMatch(/-poster\.jpg$/)
-    const frame = (await screen.findByTestId('video-thumb-frame')) as HTMLVideoElement
-    expect(frame.getAttribute('src')).toMatch(/\.mp4#t=0\.1$/)
-    expect(frame.getAttribute('preload')).toBe('metadata')
-    expect(frame.muted).toBe(true)
-    expect(frame.hasAttribute('autoplay')).toBe(false)
-    expect(screen.getAllByTestId('video-thumb-badge').map((b) => b.textContent)).toEqual(expect.arrayContaining(['0:11', '1:05']))
+    // (Profiles show posts as feed cards since SP-UX-001, so no page shows the grid tiles' video thumbnails now.)
     // The post itself: a portrait box, not a landscape one.
     renderApp(`/app/post/${withPoster}`, f.api)
     await screen.findAllByTestId('post-video-player')
@@ -7303,7 +7303,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     return f
   }
   /** The page's structure, in document order: what is shown and where, never the actions inside. */
-  const SECTIONS = ['profile-header', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts', 'profile-grid']
+  const SECTIONS = ['profile-header', 'profile-cover', 'profile-actions', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-posts']
   function layout() {
     const page = screen.getByTestId('profile')
     return [...page.querySelectorAll<HTMLElement>('[data-testid]')].map((el) => el.dataset.testid!).filter((id) => SECTIONS.includes(id))
@@ -7312,7 +7312,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
   async function ready(path: string, api: AppApi) {
     renderApp(path, api)
     await screen.findByTestId('member-website')
-    await waitFor(() => expect(screen.getAllByTestId('post-tile')).toHaveLength(3))
+    await waitFor(() => expect(within(screen.getByTestId('profile-posts')).getAllByTestId('post')).toHaveLength(3))
   }
 
   it('your profile and another member’s have the same layout and information, in the same order', async () => {
@@ -7321,7 +7321,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(screen.getByTestId('profile').dataset.context).toBe('owner')
     const owner = layout()
     const ownerCounts = countLabels()
-    const ownerKinds = screen.getAllByTestId('post-tile').map((t) => t.dataset.kind)
+    const ownerPosts = within(screen.getByTestId('profile-posts')).getAllByTestId('post').length
     cleanup()
     await ready('/app/u/creator_1', f.api)
     expect(screen.getByTestId('profile').dataset.context).toBe('visitor')
@@ -7329,9 +7329,9 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(owner).toEqual(SECTIONS)
     expect(countLabels()).toEqual(ownerCounts)
     expect(ownerCounts).toEqual(['Followers', 'In Cliques', 'Active supporters', 'Published content'])
-    // One grid for text, photo and video posts (BL-004 tiles), the same for both.
-    expect(screen.getAllByTestId('post-tile').map((t) => t.dataset.kind)).toEqual(ownerKinds)
-    expect([...ownerKinds].sort()).toEqual(['photo', 'text', 'video'])
+    // Text, photo and video posts as feed cards (the approved preview), the same for both.
+    expect(within(screen.getByTestId('profile-posts')).getAllByTestId('post')).toHaveLength(ownerPosts)
+    expect(ownerPosts).toBe(3)
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Posts'])
   })
 
@@ -7441,9 +7441,11 @@ describe('one consolidated member profile (UX-004-04)', () => {
       const page = screen.getByTestId('profile')
       expect(page.textContent).not.toMatch(/See as others|as others see|Preview|View as|public view/i)
       expect(page.textContent).not.toMatch(/\b(creator|supporter|fan) (profile|mode|view|account)\b|\bas a (creator|supporter|fan)\b/i)
+      // No presentation switch; the only tabs are Posts and Shared on your own profile, where shares exist (UX-04).
       expect(within(page).queryByRole('tab')).toBeNull()
       // Your own profile never links to itself as a second presentation.
-      expect(within(page).queryAllByRole('link').filter((a) => a.getAttribute('href') === '/app/u/mia')).toHaveLength(0)
+      // (Your posts' own bylines link to you, as on every post card.)
+      expect(within(page).queryAllByRole('link').filter((a) => a.getAttribute('href') === '/app/u/mia' && !a.closest('[data-testid="post"]'))).toHaveLength(0)
       cleanup()
     }
   })
@@ -7459,6 +7461,86 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(theirs.className).toBe(own.className)
     expect(theirs.textContent).toBe("Creator 2 hasn't posted yet. Follow them to see their posts on Home when they do.")
     expect(within(theirs).queryByRole('link')).toBeNull()
+  })
+
+  it('one identity block: the branded default cover with the picture over it, and no cover control yet (UX-10 step 1)', async () => {
+    const f = profiled()
+    await ready('/app/profile', f.api)
+    const header = screen.getByTestId('profile-header')
+    const cover = within(header).getByTestId('profile-cover')
+    expect(cover.getAttribute('aria-hidden')).toBe('true')
+    expect(header.querySelector('[data-avatar]')!.getAttribute('style')).toMatch(/border-radius: 28px/)
+    expect(within(header).queryByRole('button', { name: /cover/i })).toBeNull()
+    // Your own profile: Edit profile and Share profile.
+    const own = within(screen.getByTestId('profile-actions'))
+    expect(own.getByRole('link', { name: 'Edit profile' })).toBeTruthy()
+    expect(own.getByRole('button', { name: 'Share profile' })).toBeTruthy()
+    cleanup()
+    // Another member: a different cover, and Share profile is yours only.
+    await ready('/app/u/creator_1', f.api)
+    expect(within(screen.getByTestId('profile-header')).getByTestId('profile-cover')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Share profile' })).toBeNull()
+  })
+
+  it('Share profile copies the link to your profile where there is no share sheet', async () => {
+    const f = profiled()
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await ready('/app/profile', f.api)
+    fireEvent.click(screen.getByRole('button', { name: 'Share profile' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/app/u/mia`))
+    expect(await screen.findByText('Profile link copied')).toBeTruthy()
+  })
+
+  it('your own profile has a Shared tab (UX-04): your shares, newest first, each the original post by its creator; only you see it', async () => {
+    const f = profiled()
+    const theirs = (await f.api.memberPosts('c1')).slice(0, 2)
+    const at = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+    const shares = vi.fn(async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? theirs.map((p, i) => ({ ...p, activityAt: at(i + 1) })) : []))
+    f.api.memberShares = shares
+    await ready('/app/profile', f.api)
+    const tabs = within(await screen.findByTestId('profile-tabs'))
+    const postsTab = tabs.getByRole('tab', { name: 'Posts' })
+    const sharedTab = tabs.getByRole('tab', { name: 'Shared' })
+    expect(postsTab.getAttribute('aria-selected')).toBe('true')
+    expect(within(screen.getByTestId('profile-posts')).getAllByTestId('post')).toHaveLength(3)
+    fireEvent.click(sharedTab)
+    expect(sharedTab.getAttribute('aria-selected')).toBe('true')
+    const panel = screen.getByTestId('profile-shared')
+    expect(panel.getAttribute('role')).toBe('tabpanel')
+    expect(within(panel).getByTestId('profile-shared-private').textContent).toBe('Only you can see this')
+    const items = within(panel).getAllByTestId('shared-item')
+    expect(items).toHaveLength(2)
+    // Each is the original post, attributed to its creator, with when you shared it.
+    expect(items[0].textContent).toMatch(/^You shared this · 1h.*Creator 1/)
+    expect(items[0].textContent).toContain(theirs[0].body)
+    expect(items[1].textContent).toContain(theirs[1].body)
+    // Arrow keys move between the two tabs.
+    fireEvent.keyDown(sharedTab, { key: 'ArrowLeft' })
+    expect(postsTab.getAttribute('aria-selected')).toBe('true')
+    cleanup()
+    // Never on anyone else's profile, and their shares are never asked for.
+    shares.mockClear()
+    await ready('/app/u/creator_1', f.api)
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(shares).not.toHaveBeenCalled()
+  })
+
+  it('the Shared tab says plainly when you have shared nothing yet, and is not there before the migration', async () => {
+    const f = profiled()
+    f.api.memberShares = async () => []
+    await ready('/app/profile', f.api)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Shared' }))
+    const empty = screen.getByTestId('profile-shared-empty')
+    expect(empty.textContent).toMatch(/Nothing shared yet/)
+    expect(empty.textContent).not.toMatch(/\d+ (people|followers|views)/)
+    expect(within(empty).getByRole('link', { name: /Discover/ }).getAttribute('href')).toBe('/app/discover')
+    cleanup()
+    f.api.memberShares = async () => null
+    await ready('/app/profile', f.api)
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: 'Posts' })).toBeTruthy()
   })
 })
 
@@ -7687,22 +7769,31 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     renderApp('/app/split', f.api)
     const page = await screen.findByTestId('split-progression')
     await within(page).findByTestId('referral-journey')
-    const order = ['split-earnings-section', 'split-connection-score', 'split-connection-journey', 'split-ways-to-earn', 'split-activity-section', 'split-referrals-section'].map((id) =>
+    // SP-UX-001 UX-12: Activity → Contribution → Connection Points → Reward eligibility → Earnings.
+    const order = ['split-flow', 'split-points-hero', 'split-earnings-section', 'split-activity-section', 'split-ways-to-earn', 'split-connection-journey', 'split-earnings-detail', 'split-referrals-section'].map((id) =>
       within(page).getByTestId(id),
     )
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(page).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['Connection Score', 'Connection Journey', 'Ways to Earn', 'My Activity', 'Referrals']),
+      expect.arrayContaining(['Connection Score · lifetime', 'Connection Journey', 'Ways to Earn', 'Activity', 'Referrals']),
     )
+    // One score display: the hero, not a second Connection Score section.
+    expect(screen.queryByTestId('split-connection-score')).toBeNull()
+    expect(screen.getAllByText('1,234')).toHaveLength(1)
     // (1) Simulated earnings and eligibility keep their labels and disclosures.
-    expect(screen.getByTestId('split-hero').textContent).toMatch(/Simulated/)
+    expect(screen.getByTestId('split-rewards').textContent).toMatch(/Simulated/)
     expect(screen.getByTestId('split-points').textContent).toMatch(/Reward-eligible270/)
     expect(screen.getByTestId('split-disclosure').textContent).toMatch(/simulated.*no cash value.*nothing is paid out/i)
-    expect(screen.getByTestId('split-qualification-target').textContent).toBe('Connection Score toward qualification: 1,234 of 2,500.')
+    expect(screen.getByTestId('split-qualification-progress').textContent).toBe('1,234 of 2,500')
     // (2) Score, level and the next milestone.
     expect(screen.getByTestId('split-connection-total').textContent).toBe('1,234')
     expect(screen.getByTestId('split-connection-level').textContent).toBe('Level 3, Contributor')
-    expect(screen.getByTestId('split-connection-next').textContent).toBe('Next milestone: 1,266 points to Level 4, Influencer.')
+    expect(screen.getByTestId('split-connection-next').textContent).toBe('1,266 points to Level 4, Influencer')
+    // The hero is points first: today, this month and the way to 2,500, never a dollar figure.
+    const hero = screen.getByTestId('split-points-hero')
+    expect(within(hero).getByTestId('split-hero-today').textContent).toBe('today+12')
+    expect(within(hero).getByTestId('split-hero-target').textContent).toBe('to 2,50049%')
+    expect(hero.textContent).not.toMatch(/\$/)
     // (3) The six levels, with where the member stands.
     const levels = within(screen.getByTestId('split-connection-journey')).getAllByTestId('journey-level')
     expect(levels.map((l) => l.getAttribute('data-state'))).toEqual(['reached', 'reached', 'current', 'ahead', 'ahead', 'ahead'])
@@ -7729,7 +7820,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.getByTestId('explain-recognized').textContent).not.toMatch(/Likes, follows/)
     // No goal lists, no percentages, no value per point in the new sections.
     for (const id of ['splitpost-journey', 'journey-goal', 'split-next-actions', 'split-achievements']) expect(within(page).queryAllByTestId(id)).toHaveLength(0)
-    for (const id of ['split-connection-score', 'split-connection-journey', 'split-ways-to-earn', 'split-referrals-section'])
+    for (const id of ['split-connection-journey', 'split-ways-to-earn', 'split-referrals-section'])
       expect(screen.getByTestId(id).textContent).not.toMatch(/\d\s*%|\$|cents?\b|per point/i)
   })
 
@@ -8123,10 +8214,19 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     f.gam.progress = economy({ onHold: 40, onHoldCents: 55 })
     renderApp('/app/split', f.api)
     const unified = await screen.findByTestId('split-unified')
-    expect(within(unified).getByTestId('unified-locked').textContent).toBe('Locked, until you qualify$12.40until you qualify')
+    expect(within(unified).getByTestId('unified-locked').textContent).toBe('Locked until you qualify$12.40')
     expect(within(unified).getByTestId('unified-unlocked').textContent).toBe('Unlocked$0.00')
-    expect(within(unified).getByTestId('unified-on-hold').textContent).toBe('On hold, for review$0.55for review')
-    expect(within(unified).getByTestId('unified-points').textContent).toBe('Connection Score1,234This month340Not yet settled340')
+    expect(within(unified).getByTestId('unified-on-hold').textContent).toBe('On hold$0.55')
+    // The heading marks the panel's figures Simulated; settled (supporter) and estimated (creator) are said apart.
+    expect(within(unified).getByTestId('split-rewards').querySelector('h3')!.textContent).toBe('RewardsSimulated')
+    expect(within(unified).getByTestId('split-rewards-note').textContent).toMatch(/^Simulated supporter rewards, settled monthly\. /)
+    // Points first: the hero has the score and this month, the eligibility panel what isn't settled yet.
+    const hero = screen.getByTestId('split-points-hero')
+    expect(within(hero).getByTestId('split-connection-total').textContent).toBe('1,234')
+    expect(within(hero).getByTestId('split-hero-month').textContent).toBe('this month340')
+    expect(hero.textContent).not.toMatch(/\$/)
+    expect(hero.compareDocumentPosition(unified) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(unified).getByTestId('split-unsettled').textContent).toMatch(/^340 Connection Points not yet settled/)
     expect(within(unified).getByTestId('unified-qualification-state').textContent).toBe('Not qualified yet')
     expect(within(unified).getByTestId('unified-qualification-line').textContent).toBe(
       'Reach 2,500 Connection Points; then Splitpost reviews your account, and your settled rewards unlock. 1,306 to go.',

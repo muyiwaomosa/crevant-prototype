@@ -379,7 +379,7 @@ function CreatorsToDiscover({ spaced }: { spaced: boolean }) {
         Creators to discover
       </h2>
       {/* The preview's .creator-row: 150px cards that scroll sideways and snap. */}
-      <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-3 pt-1.5 desk:mx-0 desk:px-0">
+      <ul className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-3 pt-1.5 desk:mx-0 desk:px-0">
         {list.data.map((m) => (
           <li key={m.id} className="w-[150px] flex-none snap-start">
             <CreatorCard member={m} reason={creatorReason(m, topics, mine.data)} onChange={(next) => list.setData((xs) => xs?.map((x) => (x.id === m.id ? { ...x, ...next } : x)))} />

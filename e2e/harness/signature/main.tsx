@@ -22,6 +22,7 @@ import { SignInPage } from '../../../src/public/auth/SignInPage'
 import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
 import { RegisterPage } from '../../../src/public/auth/RegisterPage'
 import type { AppApi, AudienceInsights, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
+import { wpfOverrides } from './wpf'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -191,14 +192,15 @@ const PEOPLE: DiscoverMember[] =
         person(THEO, ['travel'], 0, 8, 'Hills, trails and early starts.'),
         person(SAM, [], 0, 0, null),
       ]
+// The gam2-v1 schedule as the server lists it (20261230000000, sim.point_rules).
 const SCHEDULE: PointsScheduleItem[] = [
-  { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
-  { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+  { action: 'like', label: 'Like', general: 0, clique: 0, dailyLimit: 10 },
+  { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: 5 },
   { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
-  { action: 'video_completion', label: 'Video watched through', general: 3, clique: 15, dailyLimit: 5 },
-  { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: 3 },
-  { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
-  { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
+  { action: 'video_completion', label: 'Video completion', general: 3, clique: 15, dailyLimit: 5 },
+  { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'external_share', label: 'Verified external share', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'qualified_referral_recognition', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
 ]
 const milestones: MemberMilestones = {
   welcomeCompletedAt: SP === 'welcome' ? null : ago(30),
@@ -280,6 +282,10 @@ const known: Partial<AppApi> = {
   myInviter: async () => null,
   myCreatorSetup: async () => null,
 }
+// SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks a state).
+Object.assign(known, wpfOverrides({ me: ME, people: [PRIYA, LENA, MARCUS], feedPosts, progress, members, ago }))
+// SP-UX-001 B: the nofigures scenario keeps the server's figures away, whatever F's states set.
+if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null })
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi
