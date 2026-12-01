@@ -304,6 +304,12 @@ const SCREENS = {
   },
   // My Split (r2): the earnings kept apart, and the detail opened from "More about My Split".
   'split-earned': { url: '/app/split', ready: '[data-testid="split-earned"]', prep: "document.querySelector('[data-testid=\"split-earned\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
+  // Decision 5 (Dec 1): Potential monthly support, opened.
+  'split-support': {
+    url: '/app/split',
+    ready: '[data-testid="split-potential-support"]',
+    prep: "const d = document.querySelector('[data-testid=\"split-potential-support\"]'); d.open = true; d.scrollIntoView({ block: 'center' })",
+  },
   'split-more': {
     url: '/app/split',
     ready: '[data-testid="split-more"]',

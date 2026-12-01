@@ -79,6 +79,18 @@ export function insightsOverrides({ me, priya, ago }: { me: Who; priya: Who; ago
         .map((id) => [id, id === '20000000-0000-4000-8000-000000000006' ? 42 : 5 + (parseInt(id.slice(-2), 16) % 60)]),
     )
   return {
+    // Decision 5: support intentions show in My Split (Potential monthly support), never on Insights.
+    audience: async () => ({
+      followerCount: 128,
+      cliqueCount: 12,
+      activeSupporterCount: 9,
+      newFollowers7d: 6,
+      newFollowersPrev7d: 4,
+      followSources: { discover: 4, search: 2 },
+      supportIntentCount: 5,
+      supportByChoice: { usd_5: 3, usd_10: 1, not_sure: 1 },
+      posts28d: 7,
+    }),
     postViewerCounts: async (ids: string[]) => (IH === 'basic' ? null : QUIET ? {} : viewerCounts(ids)),
     postInsightsDetail: async () => (IH === 'basic' ? null : QUIET ? suppressed : detail),
     myTopPosts: async () => (IH === 'basic' ? null : top),
