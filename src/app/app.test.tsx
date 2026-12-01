@@ -7984,7 +7984,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     let { chip, sheet } = await open()
     // The chip's one seam: to the qualification target before qualifying.
     expect(chip.getByRole('progressbar', { name: 'Progress to qualification' }).getAttribute('aria-valuenow')).toBe('49')
-    expect(chip.getByTestId('connection-bar-label').textContent).toBe('49% of 2,500 to qualify')
+    expect(chip.getByTestId('connection-bar-label').textContent).toBe('49% of 2,500 to qualify as a supporter')
     // Points, labelled apart from the score, with the daily limit, all from the server.
     expect(sheet.getByTestId('connection-today').textContent).toBe('Points today, of 200+12')
     expect(sheet.getByTestId('connection-month').textContent).toBe('Points this month+340')
@@ -7997,7 +7997,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     // Points on integrity hold don't count toward the 2,500 until the review clears them.
     f.gam.progress = economy({ onHold: 100 })
     ;({ chip, sheet } = await open())
-    expect(chip.getByTestId('connection-bar-label').textContent).toBe('45% of 2,500 to qualify')
+    expect(chip.getByTestId('connection-bar-label').textContent).toBe('45% of 2,500 to qualify as a supporter')
     expect(sheet.getByTestId('connection-next').textContent).toMatch(/^1,366 points to 2,500/)
     expect(sheet.getByTestId('connection-on-hold').textContent).toBe("100 points are on hold for review. They don't count toward the 2,500 until the review clears them.")
     cleanup()

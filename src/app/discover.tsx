@@ -83,15 +83,15 @@ export function DiscoverPage() {
   const openTopic = (slug: string) => choose('content', false, { topic: slug })
   return (
     <>
-      {/* The approved preview's .view-head: the title, and what the open tab is for. */}
-      <div className="mb-2 grid gap-1">
+      {/* The approved preview's .view-head: the title, and what the open tab is for, 16px from the edge (the column gives 12). */}
+      <div className="mb-2 grid gap-1 px-1">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Discover</h1>
         <p className="text-body text-sp-muted" data-testid="discover-purpose">
           {TABS.find((t) => t.key === tab)?.purpose}
         </p>
       </div>
-      {/* The preview's .tabs: pills, the open one filled with ink. */}
-      <div role="tablist" aria-label="Discover views" onKeyDown={onKeyDown} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-2 desk:mx-0 desk:px-0" data-testid="discover-tabs">
+      {/* The preview's .tabs: pills, the open one filled with ink; scrolls to the column's edge, the first pill 16px in. */}
+      <div role="tablist" aria-label="Discover views" onKeyDown={onKeyDown} className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-4 py-2" data-testid="discover-tabs">
         {TABS.map((t, i) => (
           <button
             key={t.key}

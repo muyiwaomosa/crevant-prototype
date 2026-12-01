@@ -143,10 +143,12 @@ function nextLine(p: ConnectionProgress) {
 }
 
 /** The next milestone on the chip's seam: the qualification target before qualifying, then the next level. */
-export function nextMilestone(p: ConnectionProgress): { pct: number; label: string; name: string } {
+export function nextMilestone(p: ConnectionProgress): { pct: number; label: string; name: string; tail?: string } {
   if (toQualification(p) !== null) {
     const q = qualifyingScore(p)
-    return { pct: (q / p.qualificationTarget) * 100, label: `${Math.floor(Math.min(100, (q / p.qualificationTarget) * 100))}% of ${fmt(p.qualificationTarget)} to qualify`, name: 'Progress to qualification' }
+    // The preview's sub-line: "49% of 2,500 to qualify as a supporter". The chip drops the tail whole when it doesn't fit.
+    const head = `${Math.floor(Math.min(100, (q / p.qualificationTarget) * 100))}% of ${fmt(p.qualificationTarget)} to qualify`
+    return { pct: (q / p.qualificationTarget) * 100, label: `${head} as a supporter`, tail: 'as a supporter', name: 'Progress to qualification' }
   }
   if (p.nextLevel === null || p.nextName === null) return { pct: 100, label: `${p.levelName}, the top level`, name: `${p.levelName}, the top level` }
   return {
@@ -207,8 +209,15 @@ export function ConnectionScoreChip() {
           >
             <span className="absolute inset-y-0 left-0 rounded-full bg-sp-accent" style={{ width: `${pct}%` }} />
           </span>
-          <span className="mt-1 block truncate text-caption opacity-85" data-testid="connection-bar-label">
-            {m.label}
+          {/* One line: when the tail doesn't fit it wraps onto a hidden second line, so it never cuts mid-word. */}
+          <span className="mt-1 flex h-[1lh] flex-wrap gap-x-[0.3em] overflow-hidden text-caption opacity-85" data-testid="connection-bar-label">
+            <span className="min-w-0 truncate">{m.tail ? m.label.slice(0, -m.tail.length - 1) : m.label}</span>
+            {m.tail && (
+              <>
+                {' '}
+                <span className="whitespace-nowrap">{m.tail}</span>
+              </>
+            )}
           </span>
         </span>
         <span className="text-right text-caption" data-testid="connection-today-chip">

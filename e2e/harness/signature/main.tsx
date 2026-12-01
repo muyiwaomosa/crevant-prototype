@@ -118,11 +118,14 @@ const relationship = (m: typeof ME, inMyClique: boolean, latest: number): Relati
 })
 const relationships: Relationship[] = [relationship(PRIYA, true, 0.1), relationship(LENA, true, 20), relationship(MARCUS, false, 9), relationship(JORDAN, false, 3)]
 const unseen: UnseenCreator[] = [{ ...PRIYA, inMyClique: true, unseenCount: 1, latestUnseenAt: ago(0.1) }]
+// The server's six levels (sim.connection_levels, gam2-v1).
 const LEVELS = [
   { level: 1, name: 'Member', threshold: 0 },
   { level: 2, name: 'Connector', threshold: 100 },
   { level: 3, name: 'Contributor', threshold: 500 },
   { level: 4, name: 'Influencer', threshold: 2500 },
+  { level: 5, name: 'Ambassador', threshold: 10000 },
+  { level: 6, name: 'Champion', threshold: 25000 },
 ]
 const progress: ConnectionProgress = {
   score: 1240,
