@@ -72,7 +72,7 @@ Table, replace the row "Account, profile, follows, Clique, likes, saves, blocks"
 Add rows:
 
 > | Your cover image | Until you replace or remove it, or delete your account. The old file is removed by the server, usually within 15 minutes. If someone reported your profile, the cover shown at the time is kept with that report until the report's own period ends (see "Reports you send" below) |
-> | A record of when you added, changed, repositioned or removed a cover (no image) | [See open point 1: proposed "30 days"] |
+> | A record of when you added, changed, repositioned or removed a cover (no image) | 30 days, then removed automatically. Removed with your account, unless someone reported your profile and the report still keeps the cover shown at the time: then until that report's period ends (see "Reports you send" below) |
 
 The existing row "Database backups (photos and videos aren't backed up)"
 becomes:
@@ -105,6 +105,7 @@ explicit, add to section 5:
 | Stored privately; no storage policy; served only through signed links valid 1 hour | Bucket `profile-covers` created with `public = false` (migration 1.1); check 052 refuses any storage policy naming it; `handler.ts` `cover-links` signs with `LINK_SECONDS = 3600` |
 | Focal point stored (repositioning re-uploads nothing) | `social.profile_covers.focal_x`, `focal_y` (0 to 1); `app_cover_set_focus` (migration 1.4, 1.6) |
 | A record of cover changes, no image | `social.cover_events` (`upload_started`, `committed`, `removed`, `focus_set`, `moderator_removed`, time); limits in `social.cover_rate_check`: 10 changes and 100 repositionings in 24 hours |
+| Cover change records: 30 days, and removed with the account | Migration 1.4 and 1.5: trigger `cover_events_account_deleted` (after delete on `auth.users`, the same place the deletion register's `register_account_deletion` hooks in, `20261216000000_deletion_register.sql`) deletes the member's rows; `svc_media_drain_claim` (run every 15 minutes by the existing `post-media-drain` schedule) deletes every row older than 30 days or whose account is gone (`ops.cover_event_expired`). Both skip a member while `ops.cover_events_held`: a kept profile report (data not purged, or a legal hold) holds one of that member's cover files. Rows are otherwise never changed (`cover_events_no_update`, `cover_events_no_delete`, `cover_events_no_truncate`). Tested in `supabase/tests-local/455_ux_refinement_amend.sql`, section 3; checked by `supabase/tests/052_ux_refinement.sql` |
 | Who can see a cover | `public.app_covers`: signed-in members only (`social.current_member()`, `authenticated` only, never `anon`), only while the switch is on, only for members in `social.visible_members` (complete profile, active membership, no block either way with the viewer, not suspended) and only when the profile is not hidden by moderation (`profile_details.hidden_at is null`). The avatar function's `cover-links` asks this function as the caller before signing anything |
 | Never to people without an account | `app_covers` not granted to `anon`; the public post page (`src/public/PublicPostPage.tsx`) has no cover; the cover is drawn only on the members' profile page (`src/app/pages.tsx`, `MemberCover`) and the cover editor (`src/app/covers.tsx`) |
 | Replacing or removing queues the old file; the server deletes it | Trigger `profile_cover_retired` on `social.profile_covers` queues the old path in `ops.media_deletions` (reasons "cover replaced", "cover removed by the member", "cover removed by a moderator"); the avatar function never deletes cover files (`handler.ts` header comment); the post-media drain deletes them (`supabase/functions/post-media/handler.ts`, `DrainBucket` includes `profile-covers`) |
@@ -121,14 +122,11 @@ explicit, add to section 5:
 
 ## 3. Open points for the founder and counsel
 
-1. **Cover change records have no retention period.** `social.cover_events`
-   has no foreign key to the account ("kept for the limits after the account
-   goes", migration 1.4) and is append-only, so its rows (member id, kind of
-   change, time; no image) outlive account deletion indefinitely. Only the
-   last 24 hours are used. Recommendation: a later migration deletes rows
-   older than 30 days (and the notice says "30 days"); until then the honest
-   wording is "kept; used only for the daily limits; no image". This is not
-   changed in M2 by this draft.
+1. **Cover change records (resolved December 1 in M2).** They are kept 30
+   days and removed with the account; the only exception is a member whose
+   cover a kept profile report holds, whose records stay until that hold ends
+   and are then removed at the next drain run (within 15 minutes). The
+   section 10 row above states this.
 2. **Report hold wording.** The cover is kept with a profile report even if
    the member replaces or removes it, until the report's data is purged (90
    days after resolution) or for as long as a legal hold lasts. The proposed

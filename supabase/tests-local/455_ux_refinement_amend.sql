@@ -427,3 +427,71 @@ begin
   end if;
   raise notice 'PASS: discovery lift: self-reposts, new accounts (under 7 days), integrity-flagged, restricted, suspended and blocked-by-author members, and reposts older than 7 days never count; one legitimate fresh repost gives 1; no lift exceeds 2';
 end $$;
+
+-- ===========================================================================
+-- 3. Cover change records: kept 30 days, removed with the account, kept while a report holds the cover
+
+set role supabase_auth_admin;
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+select pg_temp.u(n), 'uxa-' || n || '@example.test', now(), '{}' from unnest(array['0091', '0092', '0093']) n;
+reset role;
+-- P (0091) and Q (0092) each have a recent and a 40-day-old cover event; R (0093) only a recent one.
+insert into social.cover_events (user_id, action, occurred_at) values
+  (pg_temp.u('0091'), 'committed', now() - interval '1 hour'), (pg_temp.u('0091'), 'focus_set', now() - interval '40 days'),
+  (pg_temp.u('0092'), 'committed', now() - interval '1 hour'), (pg_temp.u('0092'), 'moderator_removed', now() - interval '40 days'),
+  (pg_temp.u('0093'), 'committed', now() - interval '1 hour');
+-- A kept profile report about Q holds one of Q's cover files.
+insert into ops.content_reports (id, reporter_id, target_type, target_id, target_owner_id, reason, priority)
+values ('00000000-0000-4000-8000-0ae0451af001', pg_temp.u('0093'), 'profile', pg_temp.u('0092'), pg_temp.u('0092'), 'spam', false);
+insert into ops.cover_report_holds (report_id, path)
+values ('00000000-0000-4000-8000-0ae0451af001', pg_temp.u('0092') || '/00000000-0000-4000-8000-0ae0451af002.jpg');
+create function pg_temp.events(n text) returns text language sql as $$
+  select coalesce(string_agg(action, ',' order by occurred_at), '') from social.cover_events where user_id = pg_temp.u(n);
+$$;
+create function pg_temp.drain() returns void language plpgsql as $$
+begin
+  execute 'set local role service_role';
+  perform count(*) from public.svc_media_drain_claim(1);
+  execute 'reset role';
+end;
+$$;
+
+do $$
+begin
+  -- Never changed, and a live row can't be deleted directly.
+  if pg_temp.err($q$update social.cover_events set action = 'removed' where user_id = '00000000-0000-4000-8000-0ae0451a0091'$q$) !~ 'append-only'
+     or pg_temp.err($q$delete from social.cover_events where user_id = '00000000-0000-4000-8000-0ae0451a0091' and occurred_at > now() - interval '1 day'$q$) !~ 'append-only'
+     or pg_temp.err('truncate social.cover_events') !~ 'append-only' then
+    raise exception 'FAIL: cover events: a live record could be changed, deleted or truncated';
+  end if;
+  -- The scheduled drain claim purges records older than 30 days, except while a report holds the member's cover.
+  perform pg_temp.drain();
+  if pg_temp.events('0091') <> 'committed' or pg_temp.events('0092') <> 'moderator_removed,committed' or pg_temp.events('0093') <> 'committed' then
+    raise exception 'FAIL: cover events: the 30-day purge is wrong: P %, Q %, R %', pg_temp.events('0091'), pg_temp.events('0092'), pg_temp.events('0093');
+  end if;
+  raise notice 'PASS: cover events: never changed; the drain claim purges records older than 30 days and keeps recent ones and those of a member whose cover a kept report holds';
+end $$;
+
+-- Account deletion: P's records go with the account; Q's stay while the report holds Q's cover.
+delete from auth.users where id in (pg_temp.u('0091'), pg_temp.u('0092'));
+do $$
+begin
+  if pg_temp.events('0091') <> '' then
+    raise exception 'FAIL: cover events: they outlived the account: %', pg_temp.events('0091');
+  end if;
+  if pg_temp.events('0092') <> 'moderator_removed,committed' then
+    raise exception 'FAIL: cover events: a held member''s records were removed with the account: %', pg_temp.events('0092');
+  end if;
+  perform pg_temp.drain();
+  if pg_temp.events('0092') <> 'moderator_removed,committed' then
+    raise exception 'FAIL: cover events: the drain purged records a kept report still holds';
+  end if;
+  -- The report's data is purged (90 days after resolution): the hold ends, and the next drain removes them.
+  update ops.content_reports set status = 'dismissed', resolved_at = now(), details = null, snapshot = null, data_purged_at = now()
+  where id = '00000000-0000-4000-8000-0ae0451af001';
+  perform pg_temp.drain();
+  if pg_temp.events('0092') <> '' or pg_temp.events('0093') <> 'committed' then
+    raise exception 'FAIL: cover events: after the hold ended the deleted account''s records stayed (%), or a live member''s went (%)', pg_temp.events('0092'), pg_temp.events('0093');
+  end if;
+  raise notice 'PASS: cover events: account deletion removes them, except while a kept report holds the member''s cover; once the hold ends the next drain removes them; a live member''s recent records stay';
+end $$;

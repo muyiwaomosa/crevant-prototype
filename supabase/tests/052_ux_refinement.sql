@@ -88,7 +88,8 @@ begin
   -- Helpers are server use only.
   foreach f in array array['social.cover_lock(uuid)', 'social.cover_rate_check(uuid, text)', 'social.post_insights_detail(uuid, uuid)',
                            'social.record_repost_first()', 'ops.profile_cover_retired()', 'ops.cover_report_hold()',
-                           'social.post_viewer_counts(uuid[])', 'social.discover_repost_lift(uuid[])'] loop
+                           'social.post_viewer_counts(uuid[])', 'social.discover_repost_lift(uuid[])',
+                           'ops.cover_events_held(uuid)', 'ops.cover_event_expired(uuid, timestamp with time zone)', 'ops.cover_events_account_deleted()'] loop
     if to_regprocedure(f) is null or has_function_privilege('anon', to_regprocedure(f), 'EXECUTE') or has_function_privilege('authenticated', to_regprocedure(f), 'EXECUTE') then
       bad := bad || (f || ' is missing or callable by members or visitors');
     end if;
@@ -110,6 +111,16 @@ begin
      or not exists (select 1 from pg_constraint where conrelid = 'ops.media_deletions'::regclass and conname = 'media_deletions_bucket_path'
                     and pg_get_constraintdef(oid) ~ 'profile-covers') then
     bad := bad || 'covers: retired files are not queued, or the queue does not know the bucket'::text;
+  end if;
+  -- Cover events: never changed; removed with the account (unless a kept report holds the cover); purged after 30 days by the drain claim.
+  if not exists (select 1 from pg_trigger where tgname = 'cover_events_account_deleted' and tgrelid = 'auth.users'::regclass and tgenabled <> 'D')
+     or not exists (select 1 from pg_trigger where tgname = 'cover_events_no_update' and tgrelid = 'social.cover_events'::regclass and tgenabled <> 'D')
+     or not exists (select 1 from pg_trigger where tgname = 'cover_events_no_delete' and tgrelid = 'social.cover_events'::regclass and tgenabled <> 'D')
+     or not exists (select 1 from pg_trigger where tgname = 'cover_events_no_truncate' and tgrelid = 'social.cover_events'::regclass and tgenabled <> 'D')
+     or position('ops.cover_event_expired(e.user_id, e.occurred_at) and not ops.cover_events_held(e.user_id)'
+                 in (select prosrc from pg_proc where oid = 'public.svc_media_drain_claim(integer)'::regprocedure)) = 0
+     or position('interval ''30 days''' in (select prosrc from pg_proc where oid = 'ops.cover_event_expired(uuid, timestamp with time zone)'::regprocedure)) = 0 then
+    bad := bad || 'cover events: not removed with the account, not purged after 30 days, or changeable'::text;
   end if;
   -- Report holds: the one trigger on reports writes only the hold.
   if not exists (select 1 from pg_trigger where tgname = 'cover_report_hold' and tgrelid = 'ops.content_reports'::regclass and tgenabled <> 'D')
@@ -187,7 +198,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: SP-UX-001 refinement rules: %', bad;
   end if;
-  raise notice 'PASS: SP-UX-001 refinement rules: retired covers and covers of deleted accounts are queued, held while a profile report keeps its data, never while current; the switch gates uploads; Boost is read-only from the rules in force; insights detail is author-only, thresholded at 5, without member ids; repost first times are append-only and used; tour progress is stored; viewer counts follow the post''s visibility at 5 or more; Discovery keeps M''s bands with a repost lift of at most 2 from distinct, recent, legitimate reposts';
+  raise notice 'PASS: SP-UX-001 refinement rules: retired covers and covers of deleted accounts are queued; cover events go with the account and after 30 days (unless a report holds the cover), held while a profile report keeps its data, never while current; the switch gates uploads; Boost is read-only from the rules in force; insights detail is author-only, thresholded at 5, without member ids; repost first times are append-only and used; tour progress is stored; viewer counts follow the post''s visibility at 5 or more; Discovery keeps M''s bands with a repost lift of at most 2 from distinct, recent, legitimate reposts';
 end $$;
 
 \else

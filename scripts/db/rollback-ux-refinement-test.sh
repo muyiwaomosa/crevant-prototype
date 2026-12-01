@@ -83,7 +83,9 @@ if [ $code -eq 0 ] && grep -q 'Applied' <<<"$out"; then ok "apply succeeds"; els
                                             'svc_cover_commit', 'svc_cover_orphan', 'app_boost_overview', 'app_post_insights_detail', 'app_my_top_posts',
                                             'app_my_tour_progress', 'app_mark_tour_step', 'cover_lock', 'cover_rate_check', 'post_insights_detail',
                                             'record_repost_first', 'profile_cover_retired', 'cover_report_hold', 'app_post_viewer_counts',
-                                            'post_viewer_counts', 'discover_repost_lift'))
+                                            'post_viewer_counts', 'discover_repost_lift', 'cover_events_held', 'cover_event_expired',
+                                            'cover_events_account_deleted'))
+          and not exists (select 1 from pg_trigger where tgrelid = 'auth.users'::regclass and tgname = 'cover_events_account_deleted')
           and not exists (select 1 from information_schema.columns where table_schema = 'social' and table_name = 'member_milestones' and column_name like 'tour_step%')
           and not exists (select 1 from ops.feature_switches where feature = 'profile_covers')
           and (to_regclass('storage.buckets') is null or not exists (select 1 from storage.buckets where id = 'profile-covers'))")" = t ] \

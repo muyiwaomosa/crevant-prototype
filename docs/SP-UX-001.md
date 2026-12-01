@@ -1598,6 +1598,13 @@ The `profile_covers` switch is created **off**.
   post-media drain, so a report hold always applies.
 * A report hold lasts while the report keeps its data (until its 90-day purge,
   or while on legal hold).
+* Cover change records (`social.cover_events`, no image, used for the daily
+  limits) are kept 30 days: the drain claim, already run every 15 minutes by
+  the `post-media-drain` schedule, deletes older rows and rows whose account is
+  gone. Account deletion removes them at once (trigger
+  `cover_events_account_deleted` on `auth.users`, beside the deletion
+  register's). Both wait while a kept profile report holds one of the
+  member's cover files. Otherwise the rows can't be changed or deleted.
 * Insights detail counts a member who only liked as a viewer and as engaged,
   so its unique viewers can exceed `app_post_insights` by those members.
   New viewers are those who had not viewed or opened another of the author's
@@ -1662,6 +1669,8 @@ select
   position('social.discover_repost_lift' in (select prosrc from pg_proc where oid = 'public.app_discover_feed(text, integer)'::regprocedure)) > 0
     and not has_function_privilege('authenticated', 'social.discover_repost_lift(uuid[])', 'EXECUTE')
     and not has_function_privilege('authenticated', 'social.post_viewer_counts(uuid[])', 'EXECUTE') as discovery_and_counts, -- true
+  exists (select 1 from pg_trigger where tgname = 'cover_events_account_deleted' and tgrelid = 'auth.users'::regclass and tgenabled <> 'D')
+    and position('ops.cover_event_expired' in (select prosrc from pg_proc where oid = 'public.svc_media_drain_claim(integer)'::regprocedure)) > 0 as cover_events_retention, -- true
   has_table_privilege('authenticated', 'social.profile_covers', 'SELECT') or has_table_privilege('anon', 'social.profile_covers', 'SELECT')
     or has_table_privilege('authenticated', 'social.repost_firsts', 'SELECT') as tables_open;                       -- false
 rollback;
@@ -1692,7 +1701,8 @@ visibility, report hold and release, moderator removal, account deletion,
 24-hour sweep; Boost against the rule tables, Like as 0, per caller; insights
 detail threshold, author only, exact figures, nulls, video estimates; top
 posts; repost undo and redo; tour resume) and `455_ux_refinement_amend.sql`
-(December 1 amendments: viewer counts' visibility, threshold and agreement
+(December 1 amendments: cover change records kept 30 days, removed with the
+account, kept while a report holds the cover; viewer counts' visibility, threshold and agreement
 with Post Insights; the Discovery repost lift's bounds, dedupe, exclusions,
 tiers, rounds and per-creator limit); checks 001 to 052 and the member
 surface audit on a local Supabase; the rollback test and chain; the guard

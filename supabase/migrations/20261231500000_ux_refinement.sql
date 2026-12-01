@@ -24,8 +24,10 @@
 --          each 0 to 1), so repositioning never re-uploads.
 --        * social.cover_uploads: uploads the database authorised (path chosen
 --          here), committable for 15 minutes.
---        * social.cover_events: append-only, for the limits (10 changes and
---          100 repositionings a day).
+--        * social.cover_events: never changed, for the limits (10 changes and
+--          100 repositionings a day); kept 30 days (purged by the drain claim)
+--          and removed with the account, except while a kept profile report
+--          holds the member's cover.
 --        * Members: app_cover_status, app_cover_begin, app_cover_set_focus,
 --          app_cover_remove, app_covers (visible members only: not hidden by
 --          moderation, not blocked either way, not suspended).
@@ -158,15 +160,34 @@ comment on table social.cover_uploads is 'Cover uploads the database authorised,
 
 create table social.cover_events (
   id           bigint generated always as identity primary key,
-  -- No foreign key: kept for the limits after the account goes.
+  -- No foreign key: an event can outlive its account only while a kept profile
+  -- report holds that member's cover (ops.cover_report_holds); otherwise the
+  -- account deletion trigger (1.5) removes it with the account.
   user_id      uuid not null,
   action       text not null check (action in ('upload_started', 'committed', 'removed', 'focus_set', 'moderator_removed')),
   occurred_at  timestamptz not null default pg_catalog.now()
 );
 create index cover_events_by_user on social.cover_events (user_id, occurred_at);
-comment on table social.cover_events is 'Cover changes, for the limits (10 changes and 100 repositionings a day). Append-only.';
-create trigger cover_events_no_update before update or delete on social.cover_events
+create index cover_events_by_time on social.cover_events (occurred_at);
+comment on table social.cover_events is 'Cover changes (no image), for the limits (10 changes and 100 repositionings a day). Kept 30 days (purged by the post-media drain claim), and removed with the account, except while a kept profile report holds the member''s cover. Never changed.';
+create trigger cover_events_no_update before update on social.cover_events
 for each row execute function ops.history_append_only();
+-- Whether an event's retention is over: older than 30 days, or its account is gone.
+create function ops.cover_event_expired(p_user uuid, p_at timestamptz)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_at < pg_catalog.now() - interval '30 days' or not exists (select 1 from auth.users u where u.id = p_user);
+$$;
+revoke all on function ops.cover_event_expired(uuid, timestamptz) from public, anon, authenticated;
+-- Deleting is refused, except an expired row (the retention purge in the drain
+-- claim) or a deletion run by a trigger (the account deletion, 1.5).
+create trigger cover_events_no_delete before delete on social.cover_events
+for each row when (pg_trigger_depth() = 0 and not ops.cover_event_expired(old.user_id, old.occurred_at))
+execute function ops.history_append_only();
 create trigger cover_events_no_truncate before truncate on social.cover_events
 for each statement execute function ops.history_append_only();
 
@@ -218,6 +239,43 @@ begin
 end;
 $$;
 revoke all on function social.cover_rate_check(uuid, text) from public, anon, authenticated;
+
+-- Whether a kept profile report holds one of the member's cover files (the
+-- report's data not yet purged, or under a legal hold): the member's cover
+-- events are then kept as evidence until the hold ends.
+create function ops.cover_events_held(p_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from ops.cover_report_holds h join ops.content_reports r on r.id = h.report_id
+                 where pg_catalog.split_part(h.path, '/', 1) = p_user::text and (r.data_purged_at is null or r.legal_hold));
+$$;
+revoke all on function ops.cover_events_held(uuid) from public, anon, authenticated;
+
+-- Account deletion removes the member's cover events (as the account's other
+-- rows go with it), unless a kept profile report holds the member's cover:
+-- then they stay until the hold ends, and the drain claim's purge removes them
+-- at its next run (their account is gone).
+create function ops.cover_events_account_deleted()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not ops.cover_events_held(old.id) then
+    delete from social.cover_events e where e.user_id = old.id;
+  end if;
+  return old;
+end;
+$$;
+revoke all on function ops.cover_events_account_deleted() from public, anon, authenticated;
+create trigger cover_events_account_deleted
+after delete on auth.users
+for each row execute function ops.cover_events_account_deleted();
 
 -- A cover leaving social.profile_covers (removed, replaced, or with its
 -- account) is queued for the post-media drain. The reason is set by the
@@ -506,7 +564,9 @@ begin
 end;
 $$;
 
--- 1.9 The drain claim: as 20261213000000 wrote it, plus profile covers. For
+-- 1.9 The drain claim: as 20261213000000 wrote it, plus profile covers (and
+-- the 30-day purge of social.cover_events, since this claim is the scheduled
+-- housekeeping that already runs every 15 minutes). For
 -- both media buckets: uploads never published within 24 hours (device tests
 -- included) and files nothing refers to are queued; live posts' files and
 -- evidence are never returned. For covers: uploads never committed within 24
@@ -532,6 +592,10 @@ begin
            returning x.path loop
     perform ops.queue_media_deletion('profile-covers', u.path, 'cover upload never committed');
   end loop;
+  -- Cover events are kept 30 days (the limits read only the last 24 hours), and no longer
+  -- than their account, except while a kept profile report holds the member's cover.
+  delete from social.cover_events e
+  where ops.cover_event_expired(e.user_id, e.occurred_at) and not ops.cover_events_held(e.user_id);
   if pg_catalog.to_regclass('storage.objects') is not null then
     execute $q$
       insert into ops.media_deletions (bucket, path, reason)

@@ -99,6 +99,7 @@ begin
                  'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)', 'public.app_my_tour_progress()', 'public.app_mark_tour_step(text, text)',
                  'social.cover_lock(uuid)', 'social.cover_rate_check(uuid, text)', 'social.post_insights_detail(uuid, uuid)', 'social.record_repost_first()',
                  'ops.profile_cover_retired()', 'ops.cover_report_hold()', 'public.app_post_viewer_counts(uuid[])',
+                 'ops.cover_events_held(uuid)', 'ops.cover_event_expired(uuid, timestamp with time zone)', 'ops.cover_events_account_deleted()',
                  'social.post_viewer_counts(uuid[])', 'social.discover_repost_lift(uuid[])', 'public.app_discover_feed(text, integer)']) x)
                and (p.prosrc ~ 'social\.(profile_covers|cover_uploads|cover_events|repost_firsts|cover_lock|cover_rate_check|post_insights_detail|post_viewer_counts|discover_repost_lift)\M'
                     or p.prosrc ~ 'ops\.cover_report_holds\M' or p.prosrc ~ '\mtour_step\M'
@@ -339,12 +340,16 @@ drop function public.app_cover_begin();
 drop function public.app_cover_status();
 drop trigger cover_report_hold on ops.content_reports;
 drop function ops.cover_report_hold();
+drop trigger cover_events_account_deleted on auth.users;
+drop function ops.cover_events_account_deleted();
+drop function ops.cover_events_held(uuid);
 drop trigger profile_cover_retired on social.profile_covers;
 drop function ops.profile_cover_retired();
 drop function social.cover_rate_check(uuid, text);
 drop function social.cover_lock(uuid);
 drop table ops.cover_report_holds;
 drop table social.cover_events;
+drop function ops.cover_event_expired(uuid, timestamp with time zone);
 drop table social.cover_uploads;
 drop table social.profile_covers;
 
