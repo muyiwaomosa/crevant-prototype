@@ -113,8 +113,9 @@ function HeroValue({ value }: { value: number }) {
 export function PointsHero({ p }: { p: ConnectionProgress }) {
   const pct = targetPct(p)
   const stats: Array<[string, string, string]> = [
-    ['today', 'today', `+${fmt(p.today)}`],
-    ['month', 'this month', fmt(p.thisMonth)],
+    // Points, labelled apart from the score above them (as on the Score chip's sheet).
+    ['today', 'points today', `+${fmt(p.today)}`],
+    ['month', 'points this month', `+${fmt(p.thisMonth)}`],
     ...(p.qualificationTarget > 0
       ? ([['target', p.qualified ? 'reached' : `to ${fmt(p.qualificationTarget)}`, p.qualified ? 'Qualified' : `${pct}%`]] as Array<[string, string, string]>)
       : []),

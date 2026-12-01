@@ -262,7 +262,8 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
         )}
         {p.cliqueMultiplier > 1 && (
           <p className="m-0 text-caption text-sp-muted" data-testid="connection-clique-tip">
-            Clique ×{p.cliqueMultiplier}: earn {p.cliqueMultiplier}× Connection Points when you engage with your Clique.
+            Clique ×{p.cliqueMultiplier}: earn {p.cliqueMultiplier}× Connection Points when you engage with a creator who has been in your Clique for{' '}
+            {fmt(p.cliqueMinAgeHours && p.cliqueMinAgeHours > 0 ? p.cliqueMinAgeHours : 24)} hours.
           </p>
         )}
         {p.dailyLimit > 0 && (

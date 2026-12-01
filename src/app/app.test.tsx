@@ -7631,7 +7631,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(sheet.getByText(/for life, after any reversals\. Points today and this month are what you earned/)).toBeTruthy()
     expect(sheet.getByTestId('connection-today').textContent).toBe('Points today+12')
     expect(sheet.getByTestId('connection-next').textContent).toBe('1,266 points to Level 4, Influencer')
-    expect(sheet.getByTestId('connection-clique-tip').textContent).toBe('Clique ×5: earn 5× Connection Points when you engage with your Clique.')
+    expect(sheet.getByTestId('connection-clique-tip').textContent).toBe('Clique ×5: earn 5× Connection Points when you engage with a creator who has been in your Clique for 24 hours.')
     expect(sheet.getByRole('link', { name: 'Open My Split' }).getAttribute('href')).toBe('/app/split#connection')
   })
 
@@ -7792,7 +7792,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.getByTestId('split-connection-next').textContent).toBe('1,266 points to Level 4, Influencer')
     // The hero is points first: today, this month and the way to 2,500, never a dollar figure.
     const hero = screen.getByTestId('split-points-hero')
-    expect(within(hero).getByTestId('split-hero-today').textContent).toBe('today+12')
+    expect(within(hero).getByTestId('split-hero-today').textContent).toBe('points today+12')
     expect(within(hero).getByTestId('split-hero-target').textContent).toBe('to 2,50049%')
     expect(hero.textContent).not.toMatch(/\$/)
     // (3) The six levels, with where the member stands.
@@ -8224,7 +8224,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     // Points first: the hero has the score and this month, the eligibility panel what isn't settled yet.
     const hero = screen.getByTestId('split-points-hero')
     expect(within(hero).getByTestId('split-connection-total').textContent).toBe('1,234')
-    expect(within(hero).getByTestId('split-hero-month').textContent).toBe('this month340')
+    expect(within(hero).getByTestId('split-hero-month').textContent).toBe('points this month+340')
     expect(hero.textContent).not.toMatch(/\$/)
     expect(hero.compareDocumentPosition(unified) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(unified).getByTestId('split-unsettled').textContent).toMatch(/^340 Connection Points not yet settled/)

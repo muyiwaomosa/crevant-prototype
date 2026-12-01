@@ -89,8 +89,8 @@ J.run(async (browser) => {
   await olaCard.getByRole('button', { name: 'In your Clique (Ola Cooks, tap to remove)' }).waitFor()
   check('he follows Ola from the suggestions, and she is in his Clique',
     sql(`select e.source || '|' || (select count(*) from social.clique_members c where c.fan_id = e.follower_id and c.creator_id = e.creator_id and c.removed_at is null) from social.follow_events e where e.follower_id = '${k}' and e.creator_id = '${ola.id}' and e.action = 'followed'`) === 'discover|1')
-  await kai.page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await kai.page.getByRole('heading', { name: 'How My Split works' }).waitFor()
+  // SP-UX-001 UX-01: setup has 4 steps and ends here (no "How My Split works" step).
+  check('setup ends on People you might like, with no third explainer', (await kai.page.getByRole('heading', { name: 'How My Split works' }).count()) === 0)
   await kai.page.getByRole('button', { name: 'Go to my feed' }).click()
   await kai.page.getByRole('heading', { name: 'Home' }).waitFor()
 
