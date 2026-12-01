@@ -89,3 +89,29 @@ test('the handler asks the database as the caller first, and trusts no id or pat
   assert.match(image, /export const MAX_STORED_BYTES = 200 \* 1024/)
   assert.match(image, /maxResolutionInMP: 1, maxMemoryUsageInMB: 64, tolerantDecoding: false/)
 })
+
+test('profile covers (20261231500000): the same pipeline in their own bucket, and this function never deletes a cover file', () => {
+  const h = code(read(`${dir}/handler.ts`))
+  const block = h.slice(h.indexOf("action === 'cover-upload'"), h.indexOf("action === 'cover-remove'"))
+  // Header check, the caller's authorization, decode and re-encode, store in the covers bucket, then the service commit.
+  const order = ['checkHeader(bytes, COVER)', "asCaller('app_cover_begin'", 'reencode(bytes, COVER)', "deps.upload(path, clean, 'profile-covers')", "deps.serviceRpc('svc_cover_commit'"]
+  const at = order.map((s) => block.indexOf(s))
+  assert.ok(at.every((i) => i >= 0) && at.every((i, k) => k === 0 || i > at[k - 1]), `cover upload steps in order: ${at}`)
+  // A refused commit or a failed store is queued through the database, never deleted here (report holds).
+  const covers = h.slice(h.indexOf("action === 'cover-upload'"), h.lastIndexOf("return json(404, { error: 'not_found' })"))
+  assert.ok(!covers.includes('deps.remove('), 'cover routes never delete files themselves')
+  assert.match(covers, /deps\.serviceRpc\('svc_cover_orphan'/)
+  for (const [action, check] of [['cover-remove', "'app_cover_remove'"], ['cover-links', "'app_covers'"]]) {
+    const b = h.slice(h.indexOf(`action === '${action}'`))
+    assert.ok(b.indexOf(`asCaller(${check}`) >= 0, `${action} asks the database as the caller`)
+  }
+  assert.ok(h.slice(h.indexOf("action === 'cover-links'")).indexOf("deps.sign(valid.map((x) => x.path as string), LINK_SECONDS, 'profile-covers')") > 0)
+  const image = code(read(`${dir}/image.ts`))
+  assert.match(image, /export const COVER_WIDTH = 1500/)
+  assert.match(image, /export const COVER_HEIGHT = 600/)
+  assert.match(image, /export const COVER_MAX_STORED_BYTES = 300 \* 1024/)
+  const index = code(read(`${dir}/index.ts`))
+  for (const p of ['`/object/profile-covers/${path}`', "'/object/sign/profile-covers'"]) assert.ok(index.includes(p), p)
+  assert.ok(!/`\/object\/[a-z/]*\$\{bucket\}/.test(index), 'no bucket name is put together from a variable')
+  assert.ok(!/\/object\/profile-covers'/.test(index), 'the avatar function never deletes from the covers bucket')
+})

@@ -1771,6 +1771,40 @@ function fakeApi(
     async myAudienceSummary() {
       return null
     },
+    // SP-UX-001 refinement (20261231500000): not deployed in these tests unless a test overrides a method.
+    async coverStatus() {
+      return null
+    },
+    async coverLinks() {
+      return null
+    },
+    async uploadCover() {
+      throw new AppApiError('covers_unavailable')
+    },
+    async setCoverFocus() {
+      return null
+    },
+    async removeCover() {
+      return null
+    },
+    async modRemoveCover() {
+      return null
+    },
+    async boostOverview() {
+      return null
+    },
+    async postInsightsDetail() {
+      return null
+    },
+    async myTopPosts() {
+      return null
+    },
+    async myTourProgress() {
+      return null
+    },
+    async markTourStep() {
+      return null
+    },
     async videoSessionStart(postId) {
       gam.videoStarts.push(postId)
       return gam.videoStart
