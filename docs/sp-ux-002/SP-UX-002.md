@@ -8,6 +8,7 @@ app.splitpost.ca). Supporting detail, with file and line references:
 * [Discover, tour, photos, cover and sign-out](discover-tour-media-assessment.md) (workstream 2)
 * Design previews (workstream 3): `preview.html` and `shots/` in the founder package
 * [Real-time Connection Points](points-feedback-assessment.md) (workstream 4)
+* [UX-41 amendment: uncapped pilot accumulation](pilot-caps-assessment.md) (workstream 4, proposed pilot economic rule change)
 
 Guiding direction: **Home is driven by relationships. Discover is driven by
 interests.** The Cobalt Signature design stays the visual foundation.
@@ -62,6 +63,7 @@ refinement, **R** business-rule change, **B** backend or data dependency,
 | UX-39 | Standalone Sign out in Settings | F | No | Sign-out exists only on `/app/account`. Add at the bottom of Settings, local scope, back to sign-in; clear in-memory caches. Deletion stays in Privacy. |
 | UX-40 | One Home entry per original post, consolidated attribution, no repeated resurfacing | D + B | Yes | New `app_home_feed_page` (section 3). |
 | UX-41 | Real-time Connection Points and progress | S (server) + F | No | Section 5. Plus decisions on paused wording and a 60-second re-read. |
+| UX-41a | Uncapped aggregate accumulation for the 60-day pilot, shadow caps, pilot intelligence | **R** (proposed pilot economic rule change) + B + P | Yes (M5) | Section 5a. Needs rule version gam2-v2 and Rules 1.2. |
 
 ## 3. Home, reposts and deduplication (UX-32, UX-40)
 
@@ -158,6 +160,70 @@ separate decision; UX-41 is proven first on staging with
 `app_founder_set_rewards(false)` (staging only) and accounts A, B and C,
 including a real 24-hour Clique wait.
 
+## 5a. UX-41 amendment: uncapped pilot accumulation (proposed pilot economic rule change)
+
+**What actually limits earning today** (full inventory in the
+[supporting assessment](pilot-caps-assessment.md)):
+
+| Restriction | Value | Category | Pilot recommendation |
+|---|---|---|---|
+| Overall daily total | 200 CP a day (`sim.award_core`) | Aggregate earning cap | **Observe only** |
+| Per-action daily counts | Save 5, comment 5, video 5, repost 3, verified share 3 rewarded a day | Earning caps (the action still happens; only points are withheld). These are what really bind: about 70 CP a day at normal rates | **Observe only** (recommended); your choice |
+| Per creator | 100 CP a day from one creator's content | Concentration and ring safeguard | **Keep enforced** (recommended) |
+| Hourly action limits | 60 comments, 200 saves, 60 reposts an hour | Abuse-prevention rate limits (block the action) | Keep |
+| Referrals | 2 or 5 a day, 20,000 CP monthly referral budget, founder review | Eligibility and budget | Keep |
+| Eligibility | Once per post and action, own content, comment length and duplicate text, video watch rules, Clique 24 h for ×5 | Eligibility and integrity | Keep |
+| Holds, integrity flags, moderation | As today | Integrity | Keep |
+
+There is **no** weekly, monthly or lifetime CP cap. Private messaging does not
+exist, so nothing to exclude. Points restored after an appeal already sit
+outside every cap.
+
+**Smallest implementation (migration M5, separate from M4 so the economic
+change is approved on its own):** an `aggregate_caps_enforced` setting
+(default **on**) in `sim.reward_settings`, changed only through the existing
+`ops.set_economy_setting` (actor and reason recorded in `sim.economy_events`);
+`sim.award_core` skips the 200 total and the per-action counts when it is off,
+keeping every other check and the pause first; the progress, schedule and
+Boost reads report no daily limit when off; two founder-only read functions
+for shadow caps and pilot metrics. No cap logic is deleted; reinstatement is a
+reasoned setting change, prospective only. "Would have been excluded" is
+recomputed on read from the existing ledger in the award function's own order,
+so no new table and no new tracking. No held migration is touched.
+
+**Rules and members:** Rules 1.1 states the limits and its section 11 requires a
+new rule version for any limit change. Recommended: `gam2-v2` with identical
+point values, published as **Rules 1.2 together with D11** (share reversal) in
+one required acceptance round **before the pilot starts** (members who haven't
+accepted earn nothing). Member-facing limit text ("left today" in Boost, the
+tour, the score sheet, My Split and five copy-register lines) changes to
+per-action eligibility explanations.
+
+**Financial:** with the unified economy off (as now) contribution points never
+enter the simulated pool, so uncapping changes no simulated money. With it on,
+the pool stays fixed, so no unfunded obligation is possible, but shares shift:
+in an illustrative 50-member model with a $100 pool, the top 10% go from 39% to
+52% of the pool, value per point falls from 0.21¢ to 0.12¢ and a casual
+member's share from $0.96 to $0.55. Members also reach the 2,500 qualification
+target sooner, which raises your review load.
+
+**Abuse gap:** the daily counts were the only check on high-volume earning
+spread across many creators (for example mass saving). Proposed: an
+abnormal-volume indicator in founder intelligence, for your review, never
+automatic.
+
+**Pilot intelligence:** every metric you listed (daily and weekly accumulation,
+median and mean, points per session, contribution mix, shadow exceedance and
+engagement after crossing, retention relationship, creator distribution,
+concentration, abnormal patterns, pool dilution) is derivable from the ledger,
+the event log and the existing North Star reads with no new tracking. Sessions
+are estimated from 30-minute activity gaps and labelled as estimates; points
+versus retention is reported as correlation, never causation. Engagement,
+points issued and simulated money are reported separately.
+
+**Acceptance criteria:** your eight, each mapped to a staging check in the
+supporting document (section 8).
+
 ## 6. Decisions for the founder
 
 1. **Home filters:** one relationship feed (Clique first), or restore Following and My Clique.
@@ -169,13 +235,23 @@ including a real 24-hour Clique wait.
 7. **Tour:** the 9-stop list.
 8. **Default cover:** option A, B or C.
 9. **Unchanged:** likes stay at 0; the 24-hour rule needs no change.
+10. **UX-41a, which caps go to observe-only:** the 200 total and the per-action counts (recommended), or the 200 only (little practical effect).
+11. **UX-41a, per-creator 100 a day:** keep enforced (recommended).
+12. **UX-41a, rule version and Rules:** adopt `gam2-v2` and publish Rules 1.2 with D11, one acceptance round before the pilot.
+13. **UX-41a, abuse indicator:** computed on read for your review only, or also a new integrity flag type.
+14. **UX-41a, reinstatement triggers:** for example the top 10% holding more than 60% of pool points, or confirmed abnormal volume.
+15. **Unified economy during the pilot:** on or off. Off means uncapping has no financial effect.
 
 ## 7. Implementation sequence
 
 1. **Package A, frontend only, no migration** (staging, then Production with your release gates): UX-35 photos, UX-39 sign out, UX-34 Reposts view, UX-30/31 tour, UX-37 cover, the Discover grid (UX-38 presentation), UX-41 live feedback and paused state, repost copy, defensive client dedup. UX-41 is verified on staging with rewards unpaused there only.
 2. **Package B, migration M4** (staging, then Production gates as in SP-UX-001): Home feed dedup and attribution, visitor Reposts read (off), Discover affinity rules (off).
-3. **Package C, privacy:** approve and publish notice v1.1, then switch on covers, public view counts, visitor Reposts and Discover affinity in Production, each with a reason.
-4. **Your separate decision:** SP-GAM-003 step 11 to let points accrue in Production.
+3. **Package B2, migration M5 (UX-41a),** only once approved: the caps setting
+   (shipped **enforced**), shadow and pilot reads; staging test with rewards
+   unpaused on staging only; then Rules 1.2 / gam2-v2 published and accepted,
+   then the setting switched to observe-only with a reason.
+4. **Package C, privacy:** approve and publish notice v1.1, then switch on covers, public view counts, visitor Reposts and Discover affinity in Production, each with a reason.
+5. **Your separate decision:** SP-GAM-003 step 11 to let points accrue in Production.
 
 ## 8. Regression risks
 
@@ -185,6 +261,7 @@ including a real 24-hour Clique wait.
 * Tour: the sandbox allow-list; mid-tour members (key map).
 * Photos: layout shift if width and height are missing (fallback to 4:3).
 * Sign out: caches from a previous account in the same tab.
+* UX-41a: dilution for casual members (economy on); farming across many creators; higher qualification review load; members missing Rules 1.2 acceptance earn nothing; reinstating mid-pilot could read as a take-back (prospective only, with notice).
 * UX-41: showing CP while paused or before confirmation (the store must use only the confirmed delta); animation with reduced motion.
 
 ## 9. Acceptance criteria
@@ -204,5 +281,6 @@ discover sections A to F, points section 7). The cross-cutting ones:
   sign-in; `/app/*` inaccessible after; signing back in works.
 * Tour: 9 stops, the same three controls on every stop, Exit and Escape,
   resume from an old step, no writes.
+* UX-41a: the founder's eight criteria (legitimate earning beyond the old cap, accurate immediate feedback, duplicates and fraud ineligible, accurate shadow figures, financially eligible points distinct, pools within budget, prospective reinstatement, pause still effective), each mapped in the caps document.
 * UX-41: the founder's twelve criteria, each mapped to a staging check in the
   points document, including "paused mode never indicates an award".

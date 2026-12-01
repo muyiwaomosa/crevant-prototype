@@ -255,13 +255,13 @@ creators; a higher qualification review load; members missing the Rules 1.2
 acceptance earn nothing; and reinstating mid-pilot could be read as a
 take-back. Mitigation for the last: prospective only, with notice.
 
-| Founder criterion (as read) | Staging check (`kpudeppgokpjhvaqrprn` only) |
+| Founder criterion (Dec 1 wording) | Staging check (`kpudeppgokpjhvaqrprn` only) |
 |---|---|
-| 1. Aggregate caps not enforced | Observe mode: 6+ saves and 250+ CP in a day (Clique) all recorded in the ledger; no new `daily_limit`/`daily_issuance_limit` rows |
-| 2. Eligibility kept | Own post, a duplicate save, a short comment, the same text twice, a skipped video, a share click: no award, as today; referral count 2 still refuses a 3rd |
-| 3. Per-creator and rate limits kept | A 101st CP from one creator → `creator_daily_limit`; 201 saves in an hour → `rate_limited` |
-| 4. Clique unchanged | +2 before 24 h, +10 after; `clique = true` |
-| 5. Shadow measured | `app_founder_pilot_caps` shows the exact excluded CP for a scripted day (matches a manual replay) |
-| 6. Reversible and audited | Switch to `true`: the next 6th save is refused; earlier awards unchanged; two `sim.economy_events` rows with actor and reason |
-| 7. Paused still wins | `app_founder_set_rewards(true)` in observe mode: no ledger rows |
-| 8. Financial integrity | Economy on, simulated revenue, `app_founder_close_month`: allocation ≤ pool, reconciles, held CP excluded; UI shows no daily limit, keeps the per-creator note |
+| 1. Legitimate contributions continue earning points beyond the previous aggregate cap | Observe mode: a 6th save and 250+ CP in one day (Clique) are all recorded in the ledger; no new `daily_limit` / `daily_issuance_limit` rows |
+| 2. The member receives immediate and accurate points feedback | Each of those awards shows "+X CP" equal to its ledger row; score, bar, My Split and Boost agree without refresh; no "left today" text |
+| 3. Duplicate and fraudulent contributions remain ineligible | Own post, a repeated save, a short comment, the same text twice, a skipped video, a share click: no award; a 101st CP from one creator gives `creator_daily_limit`; 201 saves in an hour gives `rate_limited`; referral count 2 still refuses a 3rd; Clique +2 before 24 h, +10 after |
+| 4. Shadow cap measurements are accurate | `app_founder_pilot_caps` reports the exact CP a scripted day would have excluded, matching a manual replay in the award function's order |
+| 5. Financially eligible points remain correctly distinguished | Held and under-review CP excluded from qualification and the pool; Connection Score vs eligible points shown separately as today |
+| 6. Simulated reward pools remain within approved budgets | Economy on, simulated revenue, `app_founder_close_month`: allocation never exceeds the pool and reconciles |
+| 7. Existing cap enforcement can be restored prospectively through authorized configuration | `ops.set_economy_setting(... 'aggregate_caps_enforced', true, reason)`: the next 6th save is refused; earlier awards unchanged; `sim.economy_events` rows with actor and reason |
+| 8. Production rewards-paused mode remains effective | `app_founder_set_rewards(true)` in observe mode: no ledger rows, no CP shown |
