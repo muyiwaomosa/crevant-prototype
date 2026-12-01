@@ -54,7 +54,7 @@ begin
   foreach f in array array['public.app_cover_status()', 'public.app_cover_begin()', 'public.app_cover_set_focus(numeric, numeric)',
                            'public.app_cover_remove()', 'public.app_covers(uuid[])', 'public.app_mod_cover_remove(uuid, text)',
                            'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
-                           'public.app_my_tour_progress()', 'public.app_mark_tour_step(text, text)'] loop
+                           'public.app_my_tour_progress()', 'public.app_mark_tour_step(text, text)', 'public.app_post_viewer_counts(uuid[])'] loop
     if to_regprocedure(f) is null then
       bad := bad || (f || ' is missing');
       continue;
@@ -86,7 +86,8 @@ begin
   end loop;
   -- Helpers are server use only.
   foreach f in array array['social.cover_lock(uuid)', 'social.cover_rate_check(uuid, text)', 'social.post_insights_detail(uuid, uuid)',
-                           'social.record_repost_first()', 'ops.profile_cover_retired()', 'ops.cover_report_hold()'] loop
+                           'social.record_repost_first()', 'ops.profile_cover_retired()', 'ops.cover_report_hold()',
+                           'social.post_viewer_counts(uuid[])', 'social.discover_repost_lift(uuid[])'] loop
     if to_regprocedure(f) is null or has_function_privilege('anon', to_regprocedure(f), 'EXECUTE') or has_function_privilege('authenticated', to_regprocedure(f), 'EXECUTE') then
       bad := bad || (f || ' is missing or callable by members or visitors');
     end if;
@@ -94,7 +95,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: SP-UX-001 refinement: %', bad;
   end if;
-  raise notice 'PASS: SP-UX-001 refinement: the cover, repost and hold tables are private; the profile-covers bucket is private JPEG at most 300 KB with no storage policy; the switch exists; the eleven new member functions run as their owner for signed-in members only through the membership (or moderator) check; the two service steps are the service role''s only';
+  raise notice 'PASS: SP-UX-001 refinement: the cover, repost and hold tables are private; the profile-covers bucket is private JPEG at most 300 KB with no storage policy; the switch exists; the twelve new member functions run as their owner for signed-in members only through the membership (or moderator) check; the two service steps are the service role''s only';
 end $$;
 
 do $$
@@ -154,6 +155,29 @@ begin
      or position('social.repost_firsts' in (select prosrc from pg_proc where oid = 'public.app_feed_resurfaced(integer)'::regprocedure)) = 0 then
     bad := bad || 'reposts: the first time is not kept or not used'::text;
   end if;
+  -- Viewer counts (decision F3): only posts the caller may see (app_post's rules), only at 5 or more, counts only.
+  src := (select prosrc from pg_proc where oid = 'public.app_post_viewer_counts(uuid[])'::regprocedure);
+  if position('social.visible_members' in src) = 0 or position('s.deleted_at is null' in src) = 0 or position('c.viewers >= 5' in src) = 0
+     or position('social.post_viewer_counts(v_visible)' in src) = 0
+     or (select pg_get_function_result(oid) from pg_proc where oid = 'public.app_post_viewer_counts(uuid[])'::regprocedure) <> 'TABLE(post_id uuid, viewers bigint)' then
+    bad := bad || 'app_post_viewer_counts: visibility, the threshold or the answer''s shape is wrong'::text;
+  end if;
+  -- Discovery (decision F4): M's tiers, rounds, rotation and recency, less a lift of at most 2 inside each band;
+  -- the lift reads only distinct, recent, legitimate reposts, never likes, views, follows, scores or rewards.
+  src := (select prosrc from pg_proc where oid = 'public.app_discover_feed(text, integer)'::regprocedure);
+  if src !~ 'partition by e\.t, e\.nth\s+order by pg_catalog\.md5\(s\.author_id::text \|\| v_day\), s\.created_at desc, s\.id\) as band_pos'
+     or src !~ 'order by e\.t, e\.nth, e\.band_pos - e\.lift, e\.lift desc, e\.band_pos\s+limit '
+     or position('social.discover_repost_lift(' in src) = 0 or position('interval ''7 days'' as recent' in src) = 0
+     or position('social.visible_members' in src) = 0 or position('social.mutes' in src) = 0 or position('social.follows' in src) = 0 then
+    bad := bad || 'app_discover_feed: the order is not M''s band order with a bounded repost lift'::text;
+  end if;
+  src := (select prosrc from pg_proc where oid = 'social.discover_repost_lift(uuid[])'::regprocedure);
+  if position('least(2::numeric' in src) = 0 or position('social.repost_firsts' in src) = 0 or position('r.reposter_id <> s.author_id' in src) = 0
+     or position('e.level in (''restriction'', ''suspension'')' in src) = 0 or position('sim.integrity_flags' in src) = 0
+     or position('rf.first_at > pg_catalog.now() - interval ''7 days''' in src) = 0 or position('u.created_at <= rf.first_at - interval ''7 days''' in src) = 0
+     or src ~ 'social\.(likes|follows|post_views|post_opens|saves|comments)\M' or src ~* 'profile_scores|follower|connection_progress' then
+    bad := bad || 'social.discover_repost_lift: a bound or exclusion is missing, or it reads popularity'::text;
+  end if;
   -- Tour progress: two columns and their own-data functions.
   if (select count(*) from information_schema.columns where table_schema = 'social' and table_name = 'member_milestones'
       and column_name in ('tour_version', 'tour_step', 'tour_step_at')) <> 3 then
@@ -162,7 +186,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: SP-UX-001 refinement rules: %', bad;
   end if;
-  raise notice 'PASS: SP-UX-001 refinement rules: retired covers and covers of deleted accounts are queued, held while a profile report keeps its data, never while current; the switch gates uploads; Boost is read-only from the rules in force; insights detail is author-only, thresholded at 5, without member ids; repost first times are append-only and used; tour progress is stored';
+  raise notice 'PASS: SP-UX-001 refinement rules: retired covers and covers of deleted accounts are queued, held while a profile report keeps its data, never while current; the switch gates uploads; Boost is read-only from the rules in force; insights detail is author-only, thresholded at 5, without member ids; repost first times are append-only and used; tour progress is stored; viewer counts follow the post''s visibility at 5 or more; Discovery keeps M''s bands with a repost lift of at most 2 from distinct, recent, legitimate reposts';
 end $$;
 
 \else

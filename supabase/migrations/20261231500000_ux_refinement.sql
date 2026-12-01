@@ -1,11 +1,13 @@
 -- SP-UX-001 revision 4, migration M2 (docs/SP-UX-001.md, section 10.4;
--- register items UX-19, UX-21, UX-22, UX-24 and UX-25). One migration after
--- 20261231400000 (M), independent of the migrations held from member
--- Production (supabase/members-held-migrations.txt): it creates new objects,
--- adds two columns to M's milestones table, widens three check constraints,
--- and replaces only two functions, neither defined by a held migration:
--- public.app_feed_resurfaced (created by M) and public.svc_media_drain_claim
--- (20261213000000). No point value, cap, multiplier, target, settlement,
+-- register items UX-19, UX-21 to UX-26; amended Dec 1 for the founder's
+-- decisions F3 and F4). One migration after 20261231400000 (M), independent
+-- of the migrations held from member Production
+-- (supabase/members-held-migrations.txt): it creates new objects, adds three
+-- columns to M's milestones table, widens three check constraints, and
+-- replaces only three functions, none defined by a held migration:
+-- public.app_feed_resurfaced and public.app_discover_feed (both created by M)
+-- and public.svc_media_drain_claim (20261213000000). No point value, cap,
+-- multiplier, target, settlement,
 -- ledger or award path changes; profile_scores, advertising, real payments
 -- and historical conversion are untouched.
 --
@@ -74,8 +76,20 @@
 --      social.member_milestones; app_mark_tour_step(version, step), own data,
 --      idempotent; app_my_tour_progress(). app_my_milestones is unchanged.
 --
--- Not here: the Discovery repost signal (Phase 2), attention recording
--- (Phase 2), viewer identities (Phase 3). Every new member function runs as
+--   6. Viewer counts on posts (UX-23, decision F3): app_post_viewer_counts
+--      (posts), batched (at most 100): each post's unique viewers, counted as
+--      social.audience_figures counts them for the author, only for posts the
+--      caller may see (the rules of app_post) and only at 5 viewers or more;
+--      nothing otherwise, never a member id. Viewers, never views.
+--
+--   7. Reposts as a bounded Discovery signal (UX-26, decision F4):
+--      social.discover_repost_lift and app_discover_feed replaced (same
+--      signature): M's tiers, rounds, rotation, recency and exclusions stay
+--      the order; within one tier and round a post under 7 days old may move
+--      at most 2 places for recent, distinct, legitimate reposts.
+--
+-- Not here: attention recording (Phase 2), viewer identities (Phase 3).
+-- Every new member function runs as
 -- its owner with an empty search path, is callable by signed-in members only
 -- (never visitors), and checks social.current_member(), so the policy
 -- acceptance gate (20261231300000) applies.
@@ -1056,3 +1070,256 @@ $$;
 comment on function public.app_mark_tour_step(text, text) is 'Records the interactive tour step the signed-in member reached (version and step), so the tour resumes there on any device; the same step again changes nothing. Completion and dismissal stay app_mark_milestone (20261231500000).';
 revoke all on function public.app_mark_tour_step(text, text) from public, anon;
 grant execute on function public.app_mark_tour_step(text, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. Viewer counts on posts (UX-23, founder decision F3, approved December 1)
+
+-- Unique viewers per post, exactly as social.audience_figures counts them for
+-- the author (post views and opens, plus members who commented, saved,
+-- reposted, shared or watched through without a logged view; each member
+-- once; never the author). Only each member's first view is recorded, so this
+-- counts viewers, never views. Server use only.
+create function social.post_viewer_counts(p_posts uuid[])
+returns table (post_id uuid, viewers bigint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with contact as (
+    select v.post_id, v.viewer_id as member_id from social.post_views v where v.post_id = any (p_posts)
+    union
+    select o.post_id, o.viewer_id from social.post_opens o where o.post_id = any (p_posts)
+    union
+    select c.post_id, c.author_id from social.comments c where c.post_id = any (p_posts) and c.deleted_at is null
+    union
+    select sv.post_id, sv.member_id from social.saves sv where sv.post_id = any (p_posts)
+    union
+    select r.post_id, r.reposter_id from social.reposts r where r.post_id = any (p_posts)
+    union
+    select h.post_id, h.member_id from social.shares h where h.post_id = any (p_posts)
+    union
+    select vs.post_id, vs.member_id from sim.video_sessions vs
+    where vs.post_id = any (p_posts) and vs.outcome in ('recognized', 'pending_review', 'limit_reached')
+  )
+  select x.post_id, count(*)
+  from contact x
+  join social.posts s on s.id = x.post_id
+  where x.member_id <> s.author_id
+  group by x.post_id;
+$$;
+comment on function social.post_viewer_counts(uuid[]) is 'Unique viewers per post, as social.audience_figures counts them for the author (each member once, never the author; first views only, so viewers, not views). No threshold here: callers apply it. Server use only (20261231500000).';
+revoke all on function social.post_viewer_counts(uuid[]) from public, anon, authenticated;
+
+-- The eye on every card: the unique-viewer count of each post the caller may
+-- see, at 5 viewers or more. A post the caller may see is exactly what the
+-- post page and the feeds show (app_post): live (not deleted by its author,
+-- not hidden by moderation, which sets deleted_at), by a visible member (a
+-- complete profile, active membership, not suspended, no block either way
+-- with the caller). Below 5 viewers, and for any post the caller may not see,
+-- nothing is returned (never a 0). Never a member id. At most 100 posts.
+create function public.app_post_viewer_counts(p_posts uuid[])
+returns table (post_id uuid, viewers bigint)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+  v_visible uuid[];
+begin
+  if pg_catalog.cardinality(coalesce(p_posts, '{}')) > 100 then
+    raise exception 'too_many' using errcode = 'P0001';
+  end if;
+  -- What the caller may see: the rules of app_post (visible_members reads the caller's blocks).
+  select coalesce(pg_catalog.array_agg(s.id), '{}') into v_visible
+  from social.posts s
+  join social.visible_members p on p.id = s.author_id
+  where s.id = any (p_posts) and s.deleted_at is null and v_uid is not null;
+  return query
+  select c.post_id, c.viewers
+  from social.post_viewer_counts(v_visible) c
+  where c.viewers >= 5;
+end;
+$$;
+comment on function public.app_post_viewer_counts(uuid[]) is 'Unique viewers of up to 100 posts the signed-in member may see (live, by a visible member: no block either way, not suspended, not hidden), only at 5 viewers or more; nothing for any other post. Viewers, not views. Never a member id (UX-23, decision F3, 20261231500000).';
+revoke all on function public.app_post_viewer_counts(uuid[]) from public, anon;
+grant execute on function public.app_post_viewer_counts(uuid[]) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 7. Reposts as a bounded Discovery signal (UX-26, founder decision F4, approved December 1)
+
+-- The lift a post gets from recent legitimate reposts, 0, 1 or 2 places:
+--   * each member counts once per post (social.reposts' primary key), only
+--     while their repost is active, and its age is taken from their FIRST
+--     repost (social.repost_firsts): undoing and redoing never adds or
+--     refreshes anything;
+--   * only reposts first made in the last 7 days, each weighing 1 - age/7 days
+--     (a linear decay to 0 at 7 days);
+--   * only legitimate reposters: not the author; a visible member for the
+--     caller (complete profile, active membership, not suspended, no block
+--     with the caller); no block either way with the author; in good standing
+--     (no restriction or suspension in force); no integrity flag in the last 30
+--     days (sim.integrity_flags: reciprocal engagement, pair concentration,
+--     referral lockstep, repetitive content, artificial playback); an account
+--     at least 7 days old when they first reposted. Points, awards, holds on
+--     awards or money and every other economy record are never read here:
+--     distribution never reads progression (checks 033 and 034);
+--   * signal = least(2, log2(1 + sum of weights)), and places = the signal
+--     rounded to the nearest whole place: one fresh repost gives 1 place (and
+--     keeps it while its weight is at least 0.42, about 4 days), three fresh
+--     reposts give 2, and nothing gives more than 2.
+-- Never likes, views, followers, scores, points or rewards. Server use only.
+create function social.discover_repost_lift(p_posts uuid[])
+returns table (post_id uuid, signal numeric, places integer)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select w.post_id, w.signal, pg_catalog.round(w.signal)::integer
+  from (
+  select r.post_id,
+         least(2::numeric, pg_catalog.log(2::numeric, 1 + sum(1 - extract(epoch from (pg_catalog.now() - rf.first_at))::numeric / 604800))) as signal
+  from social.reposts r
+  join social.repost_firsts rf on rf.reposter_id = r.reposter_id and rf.post_id = r.post_id
+  join social.posts s on s.id = r.post_id
+  join social.visible_members vm on vm.id = r.reposter_id
+  join auth.users u on u.id = r.reposter_id
+  where r.post_id = any (p_posts)
+    and r.reposter_id <> s.author_id
+    and rf.first_at > pg_catalog.now() - interval '7 days'
+    and u.created_at <= rf.first_at - interval '7 days'
+    and not exists (select 1 from social.blocks b
+                    where (b.blocker_id = r.reposter_id and b.blocked_id = s.author_id)
+                       or (b.blocker_id = s.author_id and b.blocked_id = r.reposter_id))
+    -- Good standing, read from moderation itself (no restriction or suspension in force), as
+    -- the good-standing rule of 20261217000000 does: distribution never reads progression (check 033).
+    and not exists (select 1 from ops.enforcements e
+                    where e.member_id = r.reposter_id and e.level in ('restriction', 'suspension')
+                      and e.starts_at <= pg_catalog.now() and (e.ends_at is null or e.ends_at > pg_catalog.now())
+                      and not exists (select 1 from ops.enforcement_lifts x where x.enforcement_id = e.id))
+    and not exists (select 1 from sim.integrity_flags f
+                    where f.member_id = r.reposter_id and f.day >= (pg_catalog.now() - interval '30 days')::date)
+  group by r.post_id
+  ) w;
+$$;
+comment on function social.discover_repost_lift(uuid[]) is 'Discovery repost lift (UX-26, decision F4, 20261231500000): 0, 1 or 2 places from distinct legitimate reposters (not the author, visible, no block, good standing, no integrity flag in 30 days, account 7+ days old) whose first repost is under 7 days old, each decaying linearly over 7 days: round(least(2, log2(1 + sum))). Server use only.';
+revoke all on function social.discover_repost_lift(uuid[]) from public, anon, authenticated;
+
+-- As 20261231400000 wrote it (same signature, eligibility, exclusions, tiers,
+-- at most two per creator, the daily fair rotation and recency), plus one
+-- bounded nudge inside each band. A band is one tier and one round (every
+-- creator's first post, then every creator's second). Within a band each post
+-- keeps M's position (the rotation, then recency) unless it has a repost lift
+-- (social.discover_repost_lift: 0, 1 or 2 places, only for posts under 7 days
+-- old): it is then placed as if it stood that many places earlier. So a post
+-- moves at most 2 places, up or down, within its own band; it never leaves its tier or
+-- round, never adds a post for a creator, and the per-creator limits hold.
+create or replace function public.app_discover_feed(p_topic text default null, p_limit integer default 30)
+returns table (
+  id uuid, author_id uuid, author_username text, author_display_name text,
+  body text, created_at timestamptz, like_count bigint, comment_count bigint,
+  liked_by_me boolean, author_in_my_clique boolean, is_mine boolean, media jsonb,
+  topic text, topic_label text, reason text, tier integer
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+  v_has_interests boolean;
+  v_day text := pg_catalog.to_char(pg_catalog.now() at time zone 'utc', 'YYYY-MM-DD');
+begin
+  if p_topic is not null and not exists (select 1 from social.topics t where t.slug = p_topic and t.active) then
+    raise exception 'unknown_topic' using errcode = 'P0001';
+  end if;
+  v_has_interests := exists (select 1 from social.member_topics mt where mt.user_id = v_uid);
+  return query
+  -- The eligibility of app_discover_content (20261204000000): live posts with a
+  -- topic, under 30 days old, from visible members (no block either way, not
+  -- suspended) the member doesn't follow or mute, never their own.
+  with candidates as (
+    select s.id as post_id, s.author_id as creator_id, s.created_at as posted_at,
+           case when p_topic is not null or not v_has_interests
+                  or exists (select 1 from social.member_topics mt where mt.user_id = v_uid and mt.topic = s.topic)
+                then 1 else 2 end as t
+    from social.posts s
+    where s.deleted_at is null
+      and s.topic is not null
+      and s.author_id <> v_uid
+      and s.created_at > pg_catalog.now() - interval '30 days'
+      and (p_topic is null or s.topic = p_topic)
+      and not exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id)
+      and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = s.author_id)
+  ),
+  ranked as (
+    select c.post_id, c.creator_id, c.t,
+           pg_catalog.row_number() over (partition by c.creator_id, c.t order by c.posted_at desc, c.post_id desc) as nth_in_tier
+    from candidates c
+  ),
+  tier_one as (
+    select r.post_id, r.creator_id, r.t, r.nth_in_tier as nth from ranked r where r.t = 1 and r.nth_in_tier <= 2
+  ),
+  -- Tier 2 only while tier 1 has fewer than 6 posts. At most two per creator
+  -- across both tiers: a creator's tier 2 posts come after their tier 1 posts.
+  tier_two as (
+    select r.post_id, r.creator_id, r.t,
+           r.nth_in_tier + (select count(*) from tier_one o where o.creator_id = r.creator_id) as nth
+    from ranked r
+    where r.t = 2 and (select count(*) from tier_one) < 6
+  ),
+  chosen as (
+    select o.post_id, o.creator_id, o.t, o.nth from tier_one o
+    union all
+    select w.post_id, w.creator_id, w.t, w.nth from tier_two w where w.nth <= 2
+  ),
+  -- M's order inside each band (tier, round): the daily rotation, then recency.
+  placed as (
+    select e.post_id, e.t, e.nth,
+           pg_catalog.row_number() over (partition by e.t, e.nth
+                                         order by pg_catalog.md5(s.author_id::text || v_day), s.created_at desc, s.id) as band_pos,
+           s.created_at > pg_catalog.now() - interval '7 days' as recent
+    from chosen e
+    join social.posts s on s.id = e.post_id
+    join social.visible_members p on p.id = s.author_id
+    join social.topics tp on tp.slug = s.topic
+  ),
+  -- The bounded repost nudge: at most 2 places, inside the band only.
+  nudged as (
+    select x.post_id, x.t, x.nth, x.band_pos,
+           case when x.recent then coalesce(l.places, 0) else 0 end as lift
+    from placed x
+    left join social.discover_repost_lift((select pg_catalog.array_agg(y.post_id) from placed y)) l on l.post_id = x.post_id
+  )
+  select s.id, s.author_id, p.username, p.display_name, s.body, s.created_at,
+         (select count(*) from social.likes l where l.post_id = s.id),
+         (select count(*) from social.comments c where c.post_id = s.id and c.deleted_at is null),
+         exists (select 1 from social.likes l where l.post_id = s.id and l.user_id = v_uid),
+         false,
+         false,
+         social.post_media_json(s.id),
+         s.topic, tp.label,
+         case
+           when e.t = 2 then 'New on Splitpost, outside your interests: ' || tp.label
+           when p_topic is not null then 'In ' || tp.label || ', the topic you chose'
+           when v_has_interests then 'Because you''re interested in ' || tp.label
+           else 'New in ' || tp.label || '. Choose interests to tailor this'
+         end,
+         e.t
+  from nudged e
+  join social.posts s on s.id = e.post_id
+  join social.visible_members p on p.id = s.author_id
+  join social.topics tp on tp.slug = s.topic
+  -- Tier first, then the round (every creator's newest post before anyone's
+  -- second); within that band, M's position less the repost lift (a tie goes
+  -- to the lifted post, then to M's position). Never likes, views, followers,
+  -- a score, points or rewards.
+  order by e.t, e.nth, e.band_pos - e.lift, e.lift desc, e.band_pos
+  limit least(greatest(coalesce(p_limit, 30), 1), 50);
+end;
+$$;
+comment on function public.app_discover_feed(text, integer) is 'Progressive For you (UX-11, 20261231400000; UX-26, 20261231500000): tier 1 in the member''s interests (or the chosen topic), then, while tier 1 has fewer than 6 posts and no topic is chosen, tier 2 outside their interests, labelled. Eligibility, exclusions and the daily fair rotation of app_discover_content; at most two per creator. Within its tier and round, a post under 7 days old moves at most 2 places for recent legitimate reposts (social.discover_repost_lift); no popularity signal.';

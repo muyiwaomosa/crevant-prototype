@@ -349,7 +349,7 @@ begin
     expected := expected || array['public.app_cover_status()', 'public.app_cover_begin()', 'public.app_cover_set_focus(numeric,numeric)',
                                   'public.app_cover_remove()', 'public.app_covers(uuid[])', 'public.app_mod_cover_remove(uuid,text)',
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
-                                  'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)'];
+                                  'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;

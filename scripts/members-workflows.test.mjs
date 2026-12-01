@@ -283,10 +283,12 @@ test('an independent migration redefines nothing and uses nothing that only a he
   ])
   assert.ok(heldNames.has('public.app_feed_items_page') && !/app_feed_items_page/.test(read(`supabase/migrations/${file('20261231400000')}`).replace(/--.*$/gm, '')))
   assert.ok(!heldNames.has('public.app_feed_resurfaced'))
-  // The SP-UX-001 refinement (M2) creates its own objects and replaces only two functions no held migration defines:
-  // M's app_feed_resurfaced (same signature) and the drain claim of 20261213000000. It never touches app_feed_items_page.
+  // The SP-UX-001 refinement (M2) creates its own objects and replaces only three functions no held migration defines:
+  // M's app_feed_resurfaced and app_discover_feed (same signatures) and the drain claim of 20261213000000. It never
+  // touches app_feed_items_page.
   const m2 = definedObjects(read(`supabase/migrations/${file('20261231500000')}`))
-  assert.deepEqual(m2.filter((o) => o.replace).map((o) => `${o.kind} ${o.name}`), ['function public.svc_media_drain_claim', 'function public.app_feed_resurfaced'])
+  assert.deepEqual(m2.filter((o) => o.replace).map((o) => `${o.kind} ${o.name}`), ['function public.svc_media_drain_claim', 'function public.app_feed_resurfaced', 'function public.app_discover_feed'])
+  assert.ok(!heldNames.has('public.app_discover_feed'))
   for (const o of m2) assert.ok(!heldNames.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
   assert.ok(!heldNames.has('public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))

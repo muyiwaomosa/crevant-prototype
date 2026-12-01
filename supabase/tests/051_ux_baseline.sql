@@ -91,8 +91,12 @@ begin
   src := (select prosrc from pg_proc where oid = 'public.app_discover_feed(text, integer)'::regprocedure);
   if position('social.visible_members' in src) = 0 or position('social.mutes' in src) = 0 or position('social.follows' in src) = 0
      or position('s.deleted_at is null' in src) = 0 or position('s.topic is not null' in src) = 0 or position('interval ''30 days''' in src) = 0
-     -- The final order is the tier, the round and the daily rotation, then recency: nothing else.
-     or src !~ 'order by e\.t, e\.nth, pg_catalog\.md5\(s\.author_id::text \|\| v_day\), s\.created_at desc, s\.id\s+limit ' then
+     -- The final order is the tier, the round and the daily rotation, then recency: nothing else. Where M2
+     -- (20261231500000) is applied, the same order inside each band, less a bounded repost lift (052 checks it).
+     or (src !~ 'order by e\.t, e\.nth, pg_catalog\.md5\(s\.author_id::text \|\| v_day\), s\.created_at desc, s\.id\s+limit '
+         and (to_regprocedure('social.discover_repost_lift(uuid[])') is null
+              or src !~ 'order by pg_catalog\.md5\(s\.author_id::text \|\| v_day\), s\.created_at desc, s\.id\) as band_pos'
+              or src !~ 'order by e\.t, e\.nth, e\.band_pos - e\.lift, e\.lift desc, e\.band_pos\s+limit ')) then
     bad := bad || 'app_discover_feed: an exclusion is missing or the order reads engagement'::text;
   end if;
   -- Insights: author only, threshold 5, no member id in the answer.

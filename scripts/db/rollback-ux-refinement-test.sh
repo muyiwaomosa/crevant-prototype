@@ -82,7 +82,8 @@ if [ $code -eq 0 ] && grep -q 'Applied' <<<"$out"; then ok "apply succeeds"; els
                           and p.proname in ('app_cover_status', 'app_cover_begin', 'app_cover_set_focus', 'app_cover_remove', 'app_covers', 'app_mod_cover_remove',
                                             'svc_cover_commit', 'svc_cover_orphan', 'app_boost_overview', 'app_post_insights_detail', 'app_my_top_posts',
                                             'app_my_tour_progress', 'app_mark_tour_step', 'cover_lock', 'cover_rate_check', 'post_insights_detail',
-                                            'record_repost_first', 'profile_cover_retired', 'cover_report_hold'))
+                                            'record_repost_first', 'profile_cover_retired', 'cover_report_hold', 'app_post_viewer_counts',
+                                            'post_viewer_counts', 'discover_repost_lift'))
           and not exists (select 1 from information_schema.columns where table_schema = 'social' and table_name = 'member_milestones' and column_name like 'tour_step%')
           and not exists (select 1 from ops.feature_switches where feature = 'profile_covers')
           and (to_regclass('storage.buckets') is null or not exists (select 1 from storage.buckets where id = 'profile-covers'))")" = t ] \
@@ -90,6 +91,10 @@ if [ $code -eq 0 ] && grep -q 'Applied' <<<"$out"; then ok "apply succeeds"; els
 # Restored bodies: resurfacing as 20261231400000 wrote it, the claim as 20261213000000 wrote it.
 [ "$(q "select position('social.repost_firsts' in prosrc) = 0 and position('order by fs.post_id, fs.created_at, fs.reposter_id' in prosrc) > 0 from pg_proc where oid = 'public.app_feed_resurfaced(integer)'::regprocedure")" = t ] \
   && ok "app_feed_resurfaced is 20261231400000's again" || bad "app_feed_resurfaced was not restored"
+[ "$(q "select position('discover_repost_lift' in prosrc) = 0 and prosrc ~ 'order by e\.t, e\.nth, pg_catalog\.md5\(s\.author_id::text \|\| v_day\), s\.created_at desc, s\.id\s+limit '
+          and has_function_privilege('authenticated', oid, 'EXECUTE') and not has_function_privilege('anon', oid, 'EXECUTE')
+        from pg_proc where oid = 'public.app_discover_feed(text, integer)'::regprocedure")" = t ] \
+  && ok "app_discover_feed is 20261231400000's again (no repost lift), still for members only" || bad "app_discover_feed was not restored"
 [ "$(q "select position('profile-covers' in prosrc) = 0 and position('r.snapshot is not null' in prosrc) > 0 and position('post-videos' in prosrc) > 0 from pg_proc where oid = 'public.svc_media_drain_claim(integer)'::regprocedure")" = t ] \
   && ok "svc_media_drain_claim is 20261213000000's again" || bad "svc_media_drain_claim was not restored"
 [ "$(q "select pg_get_constraintdef(oid) !~ 'profile-covers' from pg_constraint where conname = 'media_deletions_bucket_path'")" = t ] \
