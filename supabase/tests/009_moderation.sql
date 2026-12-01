@@ -118,8 +118,8 @@ begin
   if exists (select 1 from pg_trigger where tgrelid = 'ops.content_reports'::regclass and not tgisinternal
              and not (tgname = 'cover_report_hold' and tgfoid = to_regprocedure('ops.cover_report_hold()')))
      or (to_regprocedure('ops.cover_report_hold()') is not null
-         and ((select prosrc from pg_proc where oid = 'ops.cover_report_hold()'::regprocedure) ~* '(update|delete)\s'
-              or (select prosrc from pg_proc where oid = 'ops.cover_report_hold()'::regprocedure) !~ 'insert into ops\.cover_report_holds')) then
+         and ((select prosrc from pg_proc where oid = to_regprocedure('ops.cover_report_hold()')) ~* '(update|delete)\s'
+              or (select prosrc from pg_proc where oid = to_regprocedure('ops.cover_report_hold()')) !~ 'insert into ops\.cover_report_holds')) then
     raise exception 'FAIL: a trigger on reports could act on content automatically';
   end if;
   if (select prosrc from pg_proc where oid = 'public.app_report(text, uuid, text, text)'::regprocedure) ~* '(update|delete from)\s+social\.' then

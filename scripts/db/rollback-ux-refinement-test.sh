@@ -51,9 +51,15 @@ if [ -n "$u" ]; then
   q "insert into ops.media_deletions (bucket, path, reason) values ('profile-covers', '$u/00000000-0000-4000-8000-00000000c0fe.jpg', 'test')" >/dev/null
   refuses "while a cover file is queued" "check" "" "records are kept"
   q "delete from ops.media_deletions where path = '$u/00000000-0000-4000-8000-00000000c0fe.jpg'" >/dev/null
+  had_row=$(q "select exists (select 1 from social.member_milestones where user_id = '$u')")
   q "insert into social.member_milestones (user_id, tour_version, tour_step, tour_step_at) values ('$u', 'v2', 'home', now()) on conflict (user_id) do update set tour_version = 'v2', tour_step = 'home', tour_step_at = now()" >/dev/null
   refuses "once a member recorded a tour step" "check" "" "tour steps"
-  q "update social.member_milestones set tour_version = null, tour_step = null, tour_step_at = null where user_id = '$u'" >/dev/null
+  # Leave the account exactly as it was (a milestone row only if it had one).
+  if [ "$had_row" = t ]; then
+    q "update social.member_milestones set tour_version = null, tour_step = null, tour_step_at = null where user_id = '$u'" >/dev/null
+  else
+    q "delete from social.member_milestones where user_id = '$u'" >/dev/null
+  fi
 else
   bad "no account to write test records for"
 fi
