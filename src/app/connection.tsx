@@ -6,6 +6,7 @@ import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsScheduleItem, Post, ReferralJourney } from './api'
 import { useAppApi } from './AppApiContext'
+import { BoostButton } from './boost'
 
 /**
  * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
@@ -240,11 +241,11 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
       open={open}
       onClose={onClose}
       title="Connection Score"
-      description="Your score is every Connection Point you've earned, for life, after any reversals. Points today and this month are what you earned in those periods."
+      description="Your score adds up every Connection Point you've earned, after any reversals, and never resets. Points today and this month are what you earned in those periods."
     >
       <div className="grid gap-3" data-testid="connection-card-body">
         <dl className="grid grid-cols-2 gap-2.5">
-          <ScoreStat label="Score (lifetime)" value={fmt(p.score)} />
+          <ScoreStat label="Connection Score" value={fmt(p.score)} />
           <ScoreStat label={p.dailyLimit > 0 ? `Points today, of ${fmt(p.dailyLimit)}` : 'Points today'} value={`+${fmt(p.today)}`} testId="connection-today" />
           <ScoreStat label="Points this month" value={`+${fmt(p.thisMonth)}`} testId="connection-month" />
           <ScoreStat label={levels > 0 ? `Level ${p.level} of ${levels}` : `Level ${p.level}`} value={p.levelName} />
@@ -272,7 +273,9 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
           </p>
         )}
         <p className="m-0 text-caption text-sp-muted">Levels are recognition only. Connection Points are not money and have no cash value.</p>
-        <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('primary'), 'w-full')}>
+        {/* SP-UX-001 r2: the chip offers what to do next first. */}
+        <BoostButton onClick={onClose} className="w-full" />
+        <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('tint'), 'w-full')}>
           Open My Split
         </Link>
       </div>

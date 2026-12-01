@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import clsx from 'clsx'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { Compass, X } from 'lucide-react'
 import type { ConnectionProgress, PointsScheduleItem } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { earning, useConnection } from './connection'
@@ -154,6 +155,17 @@ export function useTour() {
   return useContext(TourCtx)
 }
 
+/**
+ * The one way into the tour (SP-UX-001 r2). Every "Take the tour" (Home's
+ * invitation, the side card, Help, Your account) calls this, so the later
+ * interactive tour replaces the launch in this one place. Null outside the
+ * members area.
+ */
+export function useLaunchTour(): (() => void) | null {
+  const tour = useTour()
+  return tour ? tour.start : null
+}
+
 export function TourProvider({ children }: { children: ReactNode }) {
   const api = useAppApi()
   const { profile } = useMyProfile()
@@ -206,29 +218,45 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
 /**
  * The tour on Home (UX-03): the open stop's card; otherwise, once per
- * account, the offer; otherwise nothing. Both are the approved preview's
- * .tour-card: a 1.5px cobalt border, radius 18, a 12px uppercase label.
+ * account, a compact invitation (SP-UX-001 r2, in place of the Getting
+ * started checklist, which stays under Help): "Take the tour", Start, and an
+ * x for Not now. Otherwise nothing.
  */
 export function HomeTourEntry() {
   const tour = useTour()
+  const launch = useLaunchTour()
   if (!tour) return null
   if (tour.step !== null) return <TourCard step={tour.step} />
-  if (tour.answered !== false) return null
+  if (tour.answered !== false || !launch) return null
   return (
-    <TourFrame label="Tour" titleId="tour-offer-title" testId="home-tour-entry" state="offer">
-      <h2 id="tour-offer-title" className={TOUR_TITLE}>
-        New here? Take the tour
-      </h2>
-      <p className={TOUR_TEXT}>Eight short stops, from Home to My Split. About a minute.</p>
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={tour.dismiss} className={tourButton('ghost')}>
-          Not now
-        </button>
-        <button type="button" onClick={tour.start} className={tourButton('primary')}>
-          Start the tour
-        </button>
+    <section
+      aria-labelledby="tour-offer-title"
+      className="my-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2.5 rounded-[18px] border-[1.5px] border-brand-600 bg-card py-2 pl-3 pr-1.5 motion-safe:animate-fade"
+      data-testid="home-tour-entry"
+      data-state="offer"
+    >
+      <span className="grid size-9 place-items-center rounded-full bg-sp-secondary-tint text-brand-600" aria-hidden="true">
+        <Compass className="size-[18px]" />
+      </span>
+      <div className="min-w-0">
+        <h2 id="tour-offer-title" className="font-display text-body font-extrabold leading-tight text-ink-900">
+          Take the tour
+        </h2>
+        <p className="truncate text-meta text-sp-muted">A one-minute look around.</p>
       </div>
-    </TourFrame>
+      <button type="button" onClick={launch} className={tourButton('primary')}>
+        Start
+      </button>
+      <button
+        type="button"
+        onClick={tour.dismiss}
+        aria-label="Not now"
+        title="Not now"
+        className="grid size-10 place-items-center rounded-full text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100"
+      >
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </section>
   )
 }
 

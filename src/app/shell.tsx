@@ -6,7 +6,7 @@ import type { Me, PointsScheduleItem } from './api'
 import { useAppApi } from './AppApiContext'
 import { useLoad } from './components'
 import { earning, fmt, useConnection } from './connection'
-import { useTour } from './tour'
+import { useLaunchTour } from './tour'
 
 /**
  * The Cobalt Signature app shell (SP-UX-001 A2), shared by the layout in
@@ -169,14 +169,14 @@ export function pointsSummary(schedule: PointsScheduleItem[]): string {
 /** How points work: the points summary from the server's schedule, and the tour again. Hidden where points aren't on. */
 function PointsCard() {
   const ctx = useConnection()
-  const tour = useTour()
+  const launch = useLaunchTour()
   const summary = ctx?.schedule ? pointsSummary(ctx.schedule) : ''
   if (!summary) return null
   return (
     <SideCard title="How points work" testId="side-points">
       <p className={sideText}>{summary}</p>
-      {tour && (
-        <button type="button" onClick={() => tour.start()} className={clsx(buttonClass('tint'), 'w-full')} data-testid="side-tour">
+      {launch && (
+        <button type="button" onClick={launch} className={clsx(buttonClass('tint'), 'w-full')} data-testid="side-tour">
           Take the tour again
         </button>
       )}

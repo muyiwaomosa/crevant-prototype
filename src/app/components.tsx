@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat, Sparkles, Trash2 } from 'lucide-react'
+import { Check, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, type AvatarRing } from '../components/ui'
@@ -339,7 +339,7 @@ function EditMenuItem({ post, onEdit }: { post: Post; onEdit: () => void }) {
 
 /**
  * Who shared a post into Home, apart from its original author (who stays in
- * the card's byline): "[Name] shared", or "[Name] and 2 others shared" when
+ * the card's byline): "[Name] reposted", or "[Name] and 2 others reposted" when
  * more people the member follows shared it (UX-04). The sharer links to their
  * own profile; one the app can't link to is never named.
  */
@@ -347,14 +347,14 @@ function SharedBy({ by, others }: { by: MemberSummary; others: number }) {
   const rest = others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'}` : ''
   return (
     <p className="mb-2.5 flex min-w-0 items-center gap-1.5 text-meta font-medium text-sp-muted" data-testid="reposted-by">
-      <Repeat className="size-[15px] shrink-0" aria-hidden="true" />
+      <Repeat2 className="size-[15px] shrink-0" aria-hidden="true" />
       {profilePath(by) ? (
         <span className="min-w-0 truncate">
           <MemberLink member={by} className="text-meta font-bold text-sp-muted" />
-          {rest} shared
+          {rest} reposted
         </span>
       ) : (
-        <span>Shared</span>
+        <span>Reposted</span>
       )}
     </p>
   )

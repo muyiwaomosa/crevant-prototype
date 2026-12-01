@@ -8,7 +8,7 @@ import { useAppApi, useMyProfile } from './AppApiContext'
 import { useLoad } from './components'
 import { useProgressContext } from './journey'
 import { useConnection } from './connection'
-import { HomeTourEntry, useTour } from './tour'
+import { HomeTourEntry, useLaunchTour } from './tour'
 import { SendFeedbackLink } from './feedback'
 
 /**
@@ -252,17 +252,17 @@ export function WelcomePostSlot() {
 }
 
 /**
- * Home's onboarding, in sequence: the welcome post slot, the app tour (above
- * the guide, so it is never below the fold: offered once per account, then
- * nothing on Home after Start, Not now or Done; SP-UX-001 UX-03), and the
- * getting-started guide with the goals.
+ * Home's onboarding: the welcome post slot and the app tour (offered once per
+ * account as a compact "Take the tour" card, then nothing on Home after
+ * Start, Not now or Done; SP-UX-001 UX-03). Since SP-UX-001 r2 the
+ * getting-started checklist is no longer on Home: it lives under Help &
+ * getting started (HelpPage), and HomeGuide is kept for reuse.
  */
 export function HomeOnboarding() {
   return (
     <div data-testid="home-onboarding">
       <WelcomePostSlot />
       <HomeTourEntry />
-      <HomeGuide />
     </div>
   )
 }
@@ -311,11 +311,11 @@ export function HelpPage() {
  * Your account. Replaying either never changes the account's record.
  */
 export function GuideReplays({ feedback = false }: { feedback?: boolean }) {
-  const tour = useTour()
+  const launch = useLaunchTour()
   return (
     <Card className="divide-y divide-ink-100 p-0">
-      {tour && (
-        <button type="button" onClick={() => tour.start()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-ink-50" data-testid="help-tour">
+      {launch && (
+        <button type="button" onClick={launch} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-ink-50" data-testid="help-tour">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
             <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>

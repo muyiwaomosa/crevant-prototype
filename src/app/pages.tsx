@@ -83,7 +83,7 @@ function PostList({
    * own last post, so none is skipped.
    */
   resurfaced?: ResurfacedPost[]
-  /** The profile's Shared tab (UX-04): when you shared each post, above the original post. */
+  /** The profile's Reposts tab (UX-04): when you reposted each post, above the original post. */
   sharedAt?: boolean
 }) {
   const [older, setOlder] = useState<Post[]>([])
@@ -145,7 +145,7 @@ function PostList({
               <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
                 <Repeat2 className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  You shared this · <When iso={p.activityAt} />
+                  You reposted this · <When iso={p.activityAt} />
                 </span>
               </p>
               {item}
@@ -157,7 +157,7 @@ function PostList({
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
           <button type="button" onClick={more} disabled={busy} className={buttonClass('secondary')}>
-            {busy ? 'Loading…' : sharedAt ? 'Show older shares' : 'Show older posts'}
+            {busy ? 'Loading…' : sharedAt ? 'Show older reposts' : 'Show older posts'}
           </button>
         </div>
       )}
@@ -652,8 +652,8 @@ export function MemberPage() {
  * it; then the actions; name and username; bio and about; the counts), then
  * the posts grid. Only the actions change: Edit profile and Share profile for
  * you; Follow, Join Clique and Support for someone else. On your own profile
- * a Shared tab lists your shares with followers (UX-04), for you only, where
- * the database has it. Your private entries (Your Insights, Help, Settings)
+ * a Reposts tab (SP-UX-001 r2; "Shared" before) lists the posts you reposted
+ * to your followers (UX-04), for you only, where the database has it. Your private entries (Your Insights, Help, Settings)
  * follow, for you only.
  */
 function MemberProfile({ username }: { username: string }) {
@@ -667,9 +667,9 @@ function MemberProfile({ username }: { username: string }) {
   // UX-04: your own shares, only on your own profile; null where the migration isn't applied (no tab then).
   const shares = useLoad(async () => (m?.isMe ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe])
   const { topics } = useTopics()
-  // /app/profile?tab=shared opens the Shared tab (where it exists).
+  // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<'posts' | 'shared'>(params.get('tab') === 'shared' ? 'shared' : 'posts')
+  const [tab, setTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
   const sharedTab = m?.isMe === true && Array.isArray(shares.data)
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
@@ -747,11 +747,11 @@ function MemberProfile({ username }: { username: string }) {
   )
 }
 
-/** Posts and Shared, on your own profile only: a real tab list (arrow keys move between the two). */
+/** Posts and Reposts, on your own profile only: a real tab list (arrow keys move between the two). */
 function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void }) {
   const tabs: Array<['posts' | 'shared', string]> = [
     ['posts', 'Posts'],
-    ['shared', 'Shared'],
+    ['shared', 'Reposts'],
   ]
   return (
     <div role="tablist" aria-label="Your profile" className="flex items-center gap-1.5 px-1 py-2" data-testid="profile-tabs">
@@ -785,9 +785,9 @@ function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange:
 }
 
 /**
- * Your shares with followers (UX-04), newest first, each the original post
- * attributed to its creator, with paging on the share time. Only you see this
- * list; undoing a share is on the post's Share sheet.
+ * Your reposts (UX-04), newest first, each the original post attributed to
+ * its creator, with paging on the repost time. Only you see this list; tap
+ * Repost on a post again to undo it.
  */
 function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
   const api = useAppApi()
@@ -802,9 +802,9 @@ function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600" aria-hidden="true">
             <Repeat2 className="h-6 w-6" />
           </span>
-          <h3 className="mt-3 font-display text-subhead font-extrabold text-ink-900">Nothing shared yet</h3>
+          <h3 className="mt-3 font-display text-subhead font-extrabold text-ink-900">No reposts yet</h3>
           <p className="mt-1 max-w-sm text-meta leading-relaxed text-ink-600">
-            When you share a post with your followers, it appears in their Home feeds and is listed here, newest first.
+            When you repost a post, it appears in your followers' Home feeds and is listed here, newest first.
           </p>
           <Link to="/app/discover" className={clsx(buttonClass('tint', 'sm'), 'mt-4')}>
             <Compass className="h-4 w-4" aria-hidden="true" /> Find posts in Discover

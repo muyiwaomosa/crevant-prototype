@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, Heart, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
+import { Bookmark, Heart, Info, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
 import { Skeleton, buttonClass } from '../components/ui'
 import { messageFor, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
@@ -89,16 +89,37 @@ export function targetPct(p: ConnectionProgress): number {
 
 const HERO = 'relative grid gap-2.5 overflow-hidden rounded-[20px] bg-brand-600 p-4 text-paper'
 
-function Seam() {
-  // The split seam: 220 by 5px of apricot at -14°, from the right edge, behind the numbers.
-  return <span aria-hidden="true" className="absolute -right-[30px] top-[46%] h-[5px] w-[220px] -rotate-[14deg] rounded-[4px] bg-sp-accent opacity-90" />
-}
+/** SP-UX-001 r2: the score is cumulative; one short help line says so, on request (the label itself stays short). */
+export const SCORE_HELP = "Your Connection Score adds up every Connection Point you've earned, after any reversals. It never resets."
 
-function HeroLabel({ children }: { children: ReactNode }) {
+function HeroLabel({ children, help }: { children: ReactNode; help?: string }) {
+  const [open, setOpen] = useState(false)
   return (
-    <h2 id="split-hero-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
-      {children}
-    </h2>
+    <div className="grid gap-1">
+      <div className="flex items-center gap-1">
+        <h2 id="split-hero-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
+          {children}
+        </h2>
+        {help && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="split-hero-help"
+            onClick={() => setOpen((o) => !o)}
+            className="-my-2 grid size-10 place-items-center rounded-full text-paper/85 hover:bg-white/12 focus-visible:outline-white"
+            data-testid="split-score-help-toggle"
+          >
+            <Info className="size-4" aria-hidden="true" />
+            <span className="sr-only">About the Connection Score</span>
+          </button>
+        )}
+      </div>
+      {help && (
+        <p id="split-hero-help" hidden={!open} className="m-0 text-meta opacity-90" data-testid="split-score-help">
+          {help}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -110,20 +131,20 @@ function HeroValue({ value }: { value: number }) {
   )
 }
 
+/**
+ * My Split's first answer (SP-UX-001 r2): the points earned. The Connection
+ * Score, then today and this month, as on the Score chip. No seam graphic,
+ * no dollar figure; how close to qualifying is the next section.
+ */
 export function PointsHero({ p }: { p: ConnectionProgress }) {
-  const pct = targetPct(p)
   const stats: Array<[string, string, string]> = [
-    // Points, as on the Score chip ("+18 today"); screen readers hear "points" (short labels keep the figures off the seam at 320px).
+    // Points, as on the Score chip ("+18 today"); screen readers hear "points".
     ['today', 'today', `+${fmt(p.today)}`],
     ['month', 'this month', `+${fmt(p.thisMonth)}`],
-    ...(p.qualificationTarget > 0
-      ? ([['target', p.qualified ? 'reached' : `to ${fmt(p.qualificationTarget)}`, p.qualified ? 'Qualified' : `${pct}%`]] as Array<[string, string, string]>)
-      : []),
   ]
   return (
     <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero">
-      <Seam />
-      <HeroLabel>Connection Score · lifetime</HeroLabel>
+      <HeroLabel help={SCORE_HELP}>Connection Score</HeroLabel>
       <HeroValue value={p.score} />
       <dl className="relative flex flex-wrap gap-x-[18px] gap-y-1 text-meta" data-testid="split-hero-stats">
         {stats.map(([key, label, value]) => (
@@ -146,7 +167,6 @@ export function PointsHero({ p }: { p: ConnectionProgress }) {
 export function PointsHeroBasic({ points }: { points: MyPoints }) {
   return (
     <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero">
-      <Seam />
       <HeroLabel>Connection Points · recognized</HeroLabel>
       <HeroValue value={points.recognized} />
       <p className="relative text-meta">Points are not money and have no cash value.</p>
@@ -208,12 +228,13 @@ export function InsightPanels({ children, testId }: { children: ReactNode[]; tes
 }
 
 function Panel({ id, title, extra, children, testId }: { id: string; title: string; extra?: ReactNode; children: ReactNode; testId: string }) {
+  // Since SP-UX-001 r2 the panels are My Split's own sections (no carousel), so their titles are h2s.
   return (
     <article aria-labelledby={id} className="grid snap-start content-start gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5" data-testid={testId}>
-      <h3 id={id} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+      <h2 id={id} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
         {title}
         {extra}
-      </h3>
+      </h2>
       {children}
     </article>
   )
@@ -308,12 +329,30 @@ function TargetLine({ p }: { p: ConnectionProgress }) {
 }
 
 /** Panel 2 in the one-currency economy: the target, where qualification stands, and the on-hold note. */
+export const QUALIFY_TITLE = 'How close you are to qualifying'
+
+/** The member's level, from the server's progression: "Level 3 of 6, Contributor · 1,260 points to Influencer". */
+export function LevelLine({ p }: { p: ConnectionProgress }) {
+  if (!p.levelName) return null
+  const of = p.levels.length > 0 ? ` of ${p.levels.length}` : ''
+  const next = p.nextName && p.remaining !== null && p.remaining > 0 ? ` · ${fmt(p.remaining)} points to ${p.nextName}` : ''
+  return (
+    <p className="text-sm text-ink-900" data-testid="split-level-line">
+      <span className="font-semibold">
+        Level {p.level}
+        {of}, {p.levelName}
+      </span>
+      {next}
+    </p>
+  )
+}
+
 export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: string }) {
   const state = p.qualificationState ?? 'not_eligible'
   return (
     <Panel
       id="split-eligibility-title"
-      title="Reward eligibility"
+      title={QUALIFY_TITLE}
       extra={<Tag testId="unified-qualification-state">{QUALIFICATION_STATE[state]}</Tag>}
       testId="unified-qualification"
     >
@@ -323,6 +362,7 @@ export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: str
           <TargetLine p={p} /> Connection Points.
         </p>
       )}
+      <LevelLine p={p} />
       <p className="text-sm text-ink-900" data-testid="unified-qualification-line">
         {line}
       </p>
@@ -337,7 +377,7 @@ export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: str
 /** Panel 2 without the one-currency economy: the score toward the target, and each kind of earnings' own status. */
 export function GoalsEligibilityPanel({ p, progress }: { p: ConnectionProgress | null; progress: Enabled | null }) {
   return (
-    <Panel id="split-eligibility-title" title="Reward eligibility" testId="split-eligibility-panel">
+    <Panel id="split-eligibility-title" title={QUALIFY_TITLE} testId="split-eligibility-panel">
       {p && p.qualificationTarget > 0 && (
         <>
           <TargetTrack p={p} />
@@ -346,6 +386,7 @@ export function GoalsEligibilityPanel({ p, progress }: { p: ConnectionProgress |
           </p>
         </>
       )}
+      {p && <LevelLine p={p} />}
       {progress ? (
         <ul className="grid gap-1.5">
           {(['consumer', 'creator'] as const).map((a) => (
@@ -398,22 +439,54 @@ const REWARDS_NOTE = 'Points have no fixed cash value and nothing is paid during
  * share (an estimate until the month closes). The heading carries the
  * Simulated label for every figure in it.
  */
+export const EARNED_TITLE = "What you've earned"
+
+/** One kind of earnings, apart from the others: a small heading with its label (Actual, Simulated), then its rows. */
+function EarnGroup({ title, tag, children, testId }: { title: string; tag: ReactNode; children: ReactNode; testId: string }) {
+  return (
+    <div className="grid gap-1.5 rounded-[14px] border border-hairline px-3 py-2.5" data-testid={testId}>
+      <h3 className="flex flex-wrap items-center gap-1.5 text-meta font-bold text-ink-900">
+        {title}
+        {tag}
+      </h3>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * My Split's third answer in the one-currency economy (SP-UX-001 r2): what
+ * you've earned, with Actual, Simulated and Settled kept apart. Actual: what
+ * was paid (nothing, in the pilot). Simulated, not settled yet: the points
+ * still to settle and the creator share estimate. Settled: the monthly
+ * statements' simulated rewards (locked, unlocked, on hold). No value per
+ * point, no conversion rate.
+ */
 export function UnifiedRewardsPanel({ p, creatorCents }: { p: ConnectionProgress; creatorCents: number | null }) {
   const nothing = p.settledLockedCents + p.settledUnlockedCents + p.onHoldCents === 0 && !creatorCents
   return (
-    <Panel id="split-rewards-title" title="Rewards" extra={<SimTag />} testId="split-rewards">
-      <dl className="grid gap-2" data-testid="split-rewards-supporter">
-        <MoneyRow label="Locked until you qualify" cents={p.settledLockedCents} testId="unified-locked" />
-        <MoneyRow label="Unlocked" cents={p.settledUnlockedCents} testId="unified-unlocked" />
-        <MoneyRow label="On hold" cents={p.onHoldCents} testId="unified-on-hold" />
-      </dl>
-      {creatorCents !== null && (
-        <dl className="grid gap-2" data-testid="split-rewards-creator">
-          <MoneyRow label="Creator share, estimated" cents={creatorCents} testId="split-rewards-creator-total" />
+    <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
+      <EarnGroup title="Actual" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
+        <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
+      </EarnGroup>
+      <EarnGroup title="Not settled yet" tag={<SimTag />} testId="split-earned-simulated">
+        <dl className="grid gap-2">
+          <div className="flex justify-between gap-2 border-b border-dashed border-hairline py-1.5 text-sm text-ink-900" data-testid="split-unsettled-points">
+            <dt>Connection Points waiting to settle</dt>
+            <dd className="font-bold tabular-nums">{fmt(p.unsettled)}</dd>
+          </div>
+          {creatorCents !== null && <MoneyRow label="Creator share, estimated" cents={creatorCents} testId="split-rewards-creator-total" />}
         </dl>
-      )}
+      </EarnGroup>
+      <EarnGroup title="Settled" tag={<SimTag />} testId="split-rewards-supporter">
+        <dl className="grid gap-2">
+          <MoneyRow label="Locked until you qualify" cents={p.settledLockedCents} testId="unified-locked" />
+          <MoneyRow label="Unlocked" cents={p.settledUnlockedCents} testId="unified-unlocked" />
+          <MoneyRow label="On hold" cents={p.onHoldCents} testId="unified-on-hold" />
+        </dl>
+      </EarnGroup>
       <p className={FINE} data-testid="split-rewards-note">
-        {nothing ? 'Nothing yet. ' : ''}Simulated supporter rewards, settled monthly
+        {nothing ? 'Nothing settled yet. ' : ''}Simulated supporter rewards, settled monthly
         {creatorCents !== null ? '; the creator share from ads shown with your posts is estimated until the month closes' : ''}. {REWARDS_NOTE}
       </p>
     </Panel>
@@ -444,27 +517,32 @@ export function GoalsRewardsPanel({
   // Before the rewards functions exist there is nothing to show: no figure at all, never a $0.00 promise.
   const nothingToShow = !progress && !points && creatorCents === null
   return (
-    <Panel id="split-rewards-title" title="Rewards" extra={<SimTag />} testId="split-rewards">
-      {nothingToShow ? (
-        <p className="text-sm text-ink-900" data-testid="split-rewards-off">
-          Simulated rewards aren't switched on yet. Your contributions are still recognized.
-        </p>
-      ) : (
-        <>
-          {progress ? (
-            [group('consumer', progress.earnings.consumer), group('creator', progress.earnings.creator)]
-          ) : (
-            <dl className="grid gap-2" data-testid="split-rewards-creator">
-              <MoneyRow label="Creator share, estimated" cents={creatorCents ?? 0} />
-            </dl>
-          )}
-          {points && (
-            <dl className="grid gap-2" data-testid="split-rewards-estimate">
-              <MoneyRow label="Reward-eligible points, estimated" cents={points.simulatedValueCents} />
-            </dl>
-          )}
-        </>
-      )}
+    <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
+      <EarnGroup title="Actual" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
+        <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
+      </EarnGroup>
+      <EarnGroup title="Simulated" tag={<SimTag />} testId="split-earned-simulated">
+        {nothingToShow ? (
+          <p className="text-sm text-ink-900" data-testid="split-rewards-off">
+            Simulated rewards aren't switched on yet. Your contributions are still recognized.
+          </p>
+        ) : (
+          <>
+            {progress && [group('consumer', progress.earnings.consumer), group('creator', progress.earnings.creator)]}
+            {/* A creator share only where the server has one: never a $0.00 for a figure that isn't there. */}
+            {!progress && creatorCents !== null && (
+              <dl className="grid gap-2" data-testid="split-rewards-creator">
+                <MoneyRow label="Creator share, estimated" cents={creatorCents} />
+              </dl>
+            )}
+            {points && (
+              <dl className="grid gap-2" data-testid="split-rewards-estimate">
+                <MoneyRow label="Reward-eligible points, estimated" cents={points.simulatedValueCents} />
+              </dl>
+            )}
+          </>
+        )}
+      </EarnGroup>
       <p className={FINE} data-testid="split-rewards-note">
         {progress && total === 0 ? 'Nothing yet. Your split grows as you post and as you support the creators you value. ' : ''}
         Simulated amounts accumulated so far; estimates are fixed when the month closes. {REWARDS_NOTE}

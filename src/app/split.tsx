@@ -10,24 +10,25 @@ import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
 import { ConnectionJourneySection, ReferralStages, WaysToEarnSection, fmt, qualifyingScore, useConnection } from './connection'
-import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, InsightPanels, PointsHero, PointsHeroBasic, SourcesPanel, SplitFlow, UnifiedRewardsPanel, splitStage, usePointsHistory } from './splitNarrative'
+import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
+import { BoostButton } from './boost'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
 /**
- * My Split (SP-UX-001 UX-12): one narrative page, Activity → Contribution →
- * Connection Points → Reward eligibility → Earnings.
- *   1. the step rail, with where the member is now;
- *   2. a points-first cobalt hero: the lifetime Connection Score, today, this
- *      month and how far to the qualification target (no dollar figure);
- *   3. three insight panels: where the points came from (recent, from the
- *      history already loaded, and labelled so), reward eligibility, and the
- *      simulated rewards (locked, unlocked and on hold; creator and supporter
- *      kept apart; every dollar figure marked Simulated);
- *   4. the activity history, with plain labels and tags;
- *   5. Ways to Earn (contribution), the Connection Journey, the detailed
- *      simulated earnings, referrals, How My Split works and the disclosure.
- * Both economy settings work: with the one-currency economy off, the
- * goal-based eligibility and earnings are shown as before, after the points.
+ * My Split (SP-UX-001 UX-12, simplified in r2). The page answers four
+ * questions, in order, and keeps the detail one tap away:
+ *   1. Points earned: the Connection Score, today and this month (no seam
+ *      graphic, no dollar figure; a help button says the score is cumulative);
+ *   2. How close to qualifying: the score against the server's target, the
+ *      qualification state and the progression level;
+ *   3. What you've earned: Actual, Simulated and Settled kept apart, every
+ *      dollar figure labelled Simulated, no value per point;
+ *   4. What you can do to earn more: Boost your score (/app/boost).
+ * Then the recent contribution activity, and "More about My Split": where
+ * points came from, Ways to Earn, the Connection Journey, the detailed
+ * simulated earnings, referrals and How My Split works, each expandable. The
+ * pilot disclosure stays on the page. Both economy settings work: with the
+ * one-currency economy off, the goal-based eligibility and earnings show.
  * Every value is the server's; no value per point and no conversion rate.
  */
 export function MySplitPage() {
@@ -46,7 +47,12 @@ export function MySplitPage() {
   const p = connection?.progress ?? null
   const unified = p?.unifiedEconomy ? p : null
   useEffect(() => {
-    if (ready && target) document.getElementById(target)?.scrollIntoView?.({ block: 'start' })
+    if (!ready || !target) return
+    const el = document.getElementById(target)
+    // A section inside "More about My Split" opens first, so the link lands on it.
+    const fold = el?.closest('details')
+    if (fold && !fold.open) fold.open = true
+    el?.scrollIntoView?.({ block: 'start' })
   }, [ready, target])
   const enabled = progress?.enabled ? progress : null
   const creatorCents = creator && creator.length > 0 ? creator.reduce((n, m) => n + m.creatorCents, 0) : null
@@ -55,72 +61,104 @@ export function MySplitPage() {
       {/* The preview's .view-head: the 26px title and a 14px line. */}
       <div className="grid gap-1 pb-1.5">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">My Split</h1>
-        <p className="text-sm text-ink-500">What you did, what it earned, and where it leads.</p>
+        <p className="text-sm text-ink-500">Your points, how close you are to qualifying, and what you've earned.</p>
       </div>
       {!ready ? (
         <HeroSkeleton />
       ) : (
-        <div data-testid={enabled ? 'split-progression' : 'split-basic'}>
-          <div className="pb-2.5 pt-1">
-            <SplitFlow stage={splitStage(p, enabled, points?.recognized)} />
-          </div>
+        <div data-testid={enabled ? 'split-progression' : 'split-basic'} className="grid gap-3">
+          {/* 1. Points earned. */}
           <div className="mt-1">{p ? <PointsHero p={p} /> : points ? <PointsHeroBasic points={points} /> : null}</div>
-          <section aria-label="Your insights" data-testid="split-earnings-section">
+          {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
+          <div id="split" className="scroll-mt-20" data-testid="split-qualify">
+            {unified ? <EligibilityPanel p={unified} line={qualificationLine(unified)} /> : <GoalsEligibilityPanel p={p} progress={enabled} />}
+          </div>
+          {/* 3. What you've earned. */}
+          <div id="earned" className="scroll-mt-20" data-testid="split-earned">
             {unified ? (
-              <InsightPanels testId="split-unified">
-                {[
-                  <SourcesPanel key="sources" rows={history.rows} />,
-                  <EligibilityPanel key="eligibility" p={unified} line={qualificationLine(unified)} />,
-                  <UnifiedRewardsPanel key="rewards" p={unified} creatorCents={creatorCents} />,
-                ]}
-              </InsightPanels>
+              <UnifiedRewardsPanel p={unified} creatorCents={creatorCents} />
             ) : (
-              <InsightPanels>
-                {[
-                  <SourcesPanel key="sources" rows={history.rows} />,
-                  <GoalsEligibilityPanel key="eligibility" p={p} progress={enabled} />,
-                  <GoalsRewardsPanel key="rewards" progress={enabled} points={points} creatorCents={creatorCents} />,
-                ]}
-              </InsightPanels>
+              <GoalsRewardsPanel progress={enabled} points={points} creatorCents={creatorCents} />
             )}
+          </div>
+          {/* 4. What you can do to earn more. */}
+          <section aria-labelledby="boost-title" className="grid gap-2 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-boost">
+            <h2 id="boost-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+              Earn more Connection Points
+            </h2>
+            <p className="text-sm text-ink-900">Comment thoughtfully, save, repost and share the posts you value. Your Clique counts for more.</p>
+            <BoostButton className="w-full" />
           </section>
           <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 pt-2" data-testid="split-activity-section">
-            <SectionTitle id="activity-history">Activity</SectionTitle>
-            <div className="pb-5 pt-1">
+            <SectionTitle id="activity-history">Recent activity</SectionTitle>
+            <div className="pb-2 pt-1">
               <ActivityHistory history={history} />
             </div>
           </section>
-          <div className="space-y-5">
-            <WaysToEarnSection />
-            <ConnectionJourneySection />
-            {(!unified || (creator && creator.length > 0)) && (
-              <section id="earnings" aria-labelledby="earnings-title" className="scroll-mt-20 space-y-4" data-testid="split-earnings-detail">
-                <SectionTitle id="earnings-title">Your simulated earnings</SectionTitle>
-                {!unified && (
-                  <>
-                    <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
-                      <PointsSummary points={points} />
-                    </section>
-                    {enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} />}
-                  </>
-                )}
-                <CreatorShare months={creator} />
-              </section>
-            )}
-            <section id="referrals" aria-labelledby="referrals-title" className="scroll-mt-20 space-y-3" data-testid="split-referrals-section">
-              <SectionTitle id="referrals-title">Referrals</SectionTitle>
-              <ReferralStages />
-              <div id="invite" className="scroll-mt-20">
-                <Opportunities />
-              </div>
-            </section>
-            <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} target={unified ? unified.qualificationTarget : null} />
-            <Disclosure />
-            <FounderReviewLink />
-          </div>
+          <section aria-labelledby="split-more-title" className="grid gap-2" data-testid="split-more">
+            <SectionTitle id="split-more-title">More about My Split</SectionTitle>
+            <div className="divide-y divide-hairline overflow-hidden rounded-[18px] border border-hairline bg-card">
+              <More id="sources" title="Where your points came from" testId="split-more-sources">
+                <SourcesPanel rows={history.rows} />
+              </More>
+              {connection?.schedule && (
+                <More id="earn-more" title="Ways to Earn" testId="split-more-earn">
+                  <WaysToEarnSection />
+                </More>
+              )}
+              {p && p.levels.length > 0 && (
+                <More id="journey-more" title="Levels" testId="split-more-journey">
+                  <ConnectionJourneySection />
+                </More>
+              )}
+              {(!unified || (creator && creator.length > 0)) && (
+                <More id="earnings-more" title="Your simulated earnings in detail" testId="split-more-earnings">
+                  <section id="earnings" aria-labelledby="earnings-title" className="scroll-mt-20 space-y-4" data-testid="split-earnings-detail">
+                    <SectionTitle id="earnings-title">Your simulated earnings</SectionTitle>
+                    {!unified && (
+                      <>
+                        <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
+                          <PointsSummary points={points} />
+                        </section>
+                        {enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} />}
+                      </>
+                    )}
+                    <CreatorShare months={creator} />
+                  </section>
+                </More>
+              )}
+              <More id="referrals-more" title="Referrals" testId="split-more-referrals">
+                <section id="referrals" aria-labelledby="referrals-title" className="scroll-mt-20 space-y-3" data-testid="split-referrals-section">
+                  <SectionTitle id="referrals-title">Referrals</SectionTitle>
+                  <ReferralStages />
+                  <div id="invite" className="scroll-mt-20">
+                    <Opportunities />
+                  </div>
+                </section>
+              </More>
+              <More id="how-more" title="How My Split works" testId="split-more-how">
+                <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} target={unified ? unified.qualificationTarget : null} />
+              </More>
+            </div>
+          </section>
+          <Disclosure />
+          <FounderReviewLink />
         </div>
       )}
     </>
+  )
+}
+
+/** One expandable row of "More about My Split": native details, so it works with every keyboard and screen reader. */
+function More({ id, title, testId, children }: { id: string; title: string; testId: string; children: ReactNode }) {
+  return (
+    <details id={id} className="group scroll-mt-20" data-testid={testId}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-body font-semibold text-ink-900 hover:bg-ink-50 [&::-webkit-details-marker]:hidden">
+        <span>{title}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+      </summary>
+      <div className="px-3 pb-4 pt-1">{children}</div>
+    </details>
   )
 }
 
