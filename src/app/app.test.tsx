@@ -133,7 +133,7 @@ import { PostInsightsPage } from './postInsights'
 import { BoostPage } from './boost'
 import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
-import { TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
+import { TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
 
 afterEach(() => {
   cleanup()
@@ -5863,6 +5863,23 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(isSandboxed('markMilestone')).toBe(false)
     expect(isSandboxed('markTourStep')).toBe(false)
     expect(isSandboxed('feed')).toBe(false)
+    // The writes that covers and Post Insights added (20261231500000) are sandboxed by name, not only by pattern;
+    // their reads pass through so the screens behind the tour stay real.
+    for (const w of ['uploadCover', 'setCoverFocus', 'removeCover', 'modRemoveCover']) expect(TOUR_SANDBOXED.has(w) || isSandboxed(w)).toBe(true)
+    for (const w of ['uploadCover', 'setCoverFocus', 'removeCover']) expect(TOUR_SANDBOXED.has(w)).toBe(true)
+    for (const r of ['coverStatus', 'coverLinks', 'boostOverview', 'postInsightsDetail', 'myTopPosts', 'myTourProgress']) expect(isSandboxed(r)).toBe(false)
+    {
+      const calls: string[] = []
+      const spy = fakeApi()
+      spy.api.uploadCover = async () => void calls.push('uploadCover')
+      spy.api.setCoverFocus = async () => (calls.push('setCoverFocus'), null)
+      spy.api.removeCover = async () => (calls.push('removeCover'), null)
+      const sandboxed = sandboxApi(spy.api, () => true)
+      await sandboxed.uploadCover(new Blob(['x'], { type: 'image/jpeg' }))
+      await sandboxed.setCoverFocus(0.4, 0.6)
+      await sandboxed.removeCover()
+      expect(calls).toEqual([])
+    }
     const fake = fakeApi()
     let open = true
     const api = sandboxApi(fake.api, () => open)
@@ -6083,7 +6100,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     await screen.findByTestId('app-tour')
     while (stop() !== 'boost') next()
     await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('boost'))
-    expect(screen.getByTestId('tour-message').textContent).toContain('Reach 2,500 and pass a review to qualify.')
+    expect(screen.getByTestId('tour-message').textContent).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
     fireEvent.click(card().getByTestId('tour-try'))
     expect(await screen.findByRole('heading', { level: 1, name: 'Boost your score' })).toBeTruthy()
     expect(stop()).toBe('insights')
@@ -6179,9 +6196,17 @@ describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () 
     expect(conditions).toContain('at least 80% of it plays on Splitpost')
     expect(conditions).toContain('Videos under 15 seconds')
     expect(conditions).toContain('In your Clique: +15, once the creator has been in your Clique for 24 hours.')
-    expect(conditions).toContain('within 3 days')
+    // Rules v1.1 s.2: each post earns once per activity; the server's duplicate window is about repeated comment text only.
+    expect(conditions).toContain('Counts once per post: undoing it and doing it again doesn’t count again.')
+    expect(conditions).not.toContain('within 3 days')
+    expect(conditions).not.toContain('comment text')
     expect(conditions).toContain('At most 100 points a day from any one creator.')
     expect(sheet.getByTestId('boost-detail-left').textContent).toBe('5 of 5 left today.')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('boost-detail')).toBeNull())
+    fireEvent.click(screen.getAllByTestId('boost-earn-row').find((r) => r.getAttribute('data-action') === 'meaningful_comment')!)
+    const comment = within(await screen.findByTestId('boost-detail')).getByTestId('boost-detail-conditions').textContent
+    expect(comment).toContain('The same comment text counts once in 3 days.')
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('boost-detail')).toBeNull())
   })
@@ -8560,7 +8585,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(sheet.getByTestId('connection-today').textContent).toBe('Points today, of 200+12')
     expect(sheet.getByTestId('connection-month').textContent).toBe('Points this month+340')
     expect(sheet.getByTestId('connection-daily-limit').textContent).toBe('At most 200 Connection Points a day in all.')
-    expect(sheet.getByTestId('connection-next').textContent).toBe('1,266 points to 2,500, when Splitpost reviews your account to unlock your settled rewards')
+    expect(sheet.getByTestId('connection-next').textContent).toBe('1,266 points to 2,500, not counting points under review. Then, in good standing, Splitpost reviews your account before it qualifies.')
     expect(sheet.queryByRole('progressbar')).toBeNull()
     expect(sheet.queryByTestId('connection-on-hold')).toBeNull()
     expect(sheet.queryByTestId('connection-limit')).toBeNull()
@@ -8805,7 +8830,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(within(unified).getByTestId('split-unsettled').textContent).toMatch(/^340 Connection Points not yet settled/)
     expect(within(unified).getByTestId('unified-qualification-state').textContent).toBe('Not qualified yet')
     expect(within(unified).getByTestId('unified-qualification-line').textContent).toBe(
-      'Reach 2,500 Connection Points; then Splitpost reviews your account, and your settled rewards unlock. 1,306 to go.',
+      "Reach 2,500 Connection Points, not counting points under review, while in good standing. Then Splitpost reviews your account; if it's approved, your settled rewards unlock. 1,306 to go.",
     )
     expect(within(unified).getByTestId('connection-on-hold').textContent).toMatch(/^40 points are on hold for review/)
     const first = screen.getByTestId('split-earned')

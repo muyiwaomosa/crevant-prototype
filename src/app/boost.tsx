@@ -201,7 +201,11 @@ function conditions(r: EarnRow, v: BoostView): string[] {
   if (r.clique !== null && v.clique)
     out.push(`In your Clique: +${fmt(r.clique)}, once the creator has been in your Clique for ${v.clique.minAgeHours ? `${fmt(v.clique.minAgeHours)} hours` : 'the minimum time'}.`)
   if (r.dailyLimit !== null) out.push(`Counted up to ${fmt(r.dailyLimit)} ${r.dailyLimit === 1 ? 'time' : 'times'} a day.`)
-  if (v.duplicateWindowDays) out.push(`Each contribution counts once; the same action on the same post doesn’t count again within ${fmt(v.duplicateWindowDays)} days.`)
+  // Rules v1.1 s.2: each post earns once per activity (undoing and redoing never earns again); the server's
+  // duplicate window applies to repeated comment text only, not to the same action on a post.
+  if (r.action !== 'qualified_referral') out.push('Counts once per post: undoing it and doing it again doesn’t count again.')
+  if (r.action === 'meaningful_comment' && v.duplicateWindowDays)
+    out.push(`The same comment text counts once in ${fmt(v.duplicateWindowDays)} ${v.duplicateWindowDays === 1 ? 'day' : 'days'}.`)
   if (v.creatorDailyLimit) out.push(`At most ${fmt(v.creatorDailyLimit)} points a day from any one creator.`)
   out.push('Points for content that is later deleted or removed are reversed.')
   return out

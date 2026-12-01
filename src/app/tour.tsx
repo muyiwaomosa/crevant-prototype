@@ -228,7 +228,7 @@ export const TOUR_STEPS: TourStepDef[] = [
     tryIt: { label: 'Open Boost your score', go: '/app/boost' },
     body: (f) => {
       const t = target(f)
-      return `Every way to earn, what’s left today, and what to do next. ${t ? `Reach ${n(t)}` : 'Reach the qualification target'} and pass a review to qualify.`
+      return `Every way to earn, what’s left today, and what to do next. ${t ? `Reach ${n(t)} points` : 'Reach the qualification target'} (points under review don’t count), stay in good standing and pass a review to qualify.`
     },
   },
   {

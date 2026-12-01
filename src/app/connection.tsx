@@ -252,7 +252,7 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
         </dl>
         <p className="m-0 text-caption text-sp-muted" data-testid="connection-next">
           {toQualify !== null
-            ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards`
+            ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, not counting points under review. Then, in good standing, Splitpost reviews your account before it qualifies.`
             : nextLine(p)}
         </p>
         <OnHoldNote p={p} className="m-0 text-caption text-sp-muted" />

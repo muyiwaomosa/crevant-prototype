@@ -248,7 +248,7 @@ describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from t
     expect(body('repost', f)).toContain('+5, up to 3 a day')
     expect(body('share', f)).toContain('+5 if a member opens it and engages; nothing for sharing alone')
     expect(body('engage', f)).toContain('they earn no points. A thoughtful comment can earn +3.')
-    expect(body('boost', f)).toContain('Reach 2,500 and pass a review to qualify.')
+    expect(body('boost', f)).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
     // Other server values, other words: nothing is fixed in the copy.
     const g = { schedule: SCHEDULE.map((x) => (x.action === 'save' ? { ...x, general: 4 } : x)), progress: progress({ qualificationTarget: 3000, cliqueMultiplier: 3, dailyLimit: 150, cliqueMinAgeHours: 48 }), boost: null }
     expect(body('points', g)).toMatch(/^Save \+4 · /)
@@ -282,7 +282,7 @@ describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from t
     ]) {
       const t = text(f)
       expect(t).not.toMatch(/\d/)
-      expect(t).toContain('Reach the qualification target and pass a review to qualify.')
+      expect(t).toContain('Reach the qualification target (points under review don’t count), stay in good standing and pass a review to qualify.')
     }
   })
 

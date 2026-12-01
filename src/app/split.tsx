@@ -204,7 +204,7 @@ export function qualificationLine(p: ConnectionProgress): string {
       return 'Your account wasn’t approved after review, so your settled rewards stay locked. To appeal, send us a message through Feedback.'
     default: {
       const left = Math.max(0, p.qualificationTarget - qualifyingScore(p))
-      return `Reach ${target} Connection Points; then Splitpost reviews your account, and your settled rewards unlock.${left > 0 ? ` ${fmt(left)} to go.` : ''}`
+      return `Reach ${target} Connection Points, not counting points under review, while in good standing. Then Splitpost reviews your account; if it's approved, your settled rewards unlock.${left > 0 ? ` ${fmt(left)} to go.` : ''}`
     }
   }
 }
