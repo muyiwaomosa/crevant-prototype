@@ -137,7 +137,8 @@ export function SaveButton({ post }: { post: Post }) {
         data-testid="save-button"
       >
         <Bookmark key={popped} className={clsx('size-5', saved && 'fill-current', popped > 0 && saved && 'motion-safe:animate-pop')} aria-hidden="true" />
-        <span aria-hidden="true">Save</span>
+        {/* The preview's label: "Saved" once saved, so the visible text starts the accessible name (WCAG 2.5.3). */}
+        <span aria-hidden="true">{saved ? 'Saved' : 'Save'}</span>
       </button>
       {error !== null && (
         <span className="sr-only" role="alert">

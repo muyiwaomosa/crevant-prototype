@@ -226,15 +226,17 @@ async function signIn(page, email) {
       await page.reload()
       await card.getByTestId('post-views').waitFor()
       await page.waitForTimeout(800)
-      check('from 5 viewers the card shows the count', (await card.getByTestId('post-views').innerText()).trim() === '5')
+      check('from 5 viewers the card shows the count', /^5 viewers/.test((await card.getByTestId('post-views').textContent()).trim()), await card.getByTestId('post-views').textContent())
       await card.getByTestId('post-views').click()
       const figures = page.getByTestId('audience-figures')
       await figures.waitFor()
       const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ')
       check('exact figures: 5 unique, 1 engaged, 4 passive, 20%',
-        /^5 /.test(await fig('figure-unique')) && /^1 /.test(await fig('figure-engaged')) && /^4 /.test(await fig('figure-passive')) && /^20% /.test(await fig('figure-rate')),
+        (await fig('figure-unique')) === 'Unique viewers 5' && (await fig('figure-engaged')) === 'Engaged viewers 1' && (await fig('figure-passive')) === 'Viewed without interacting 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
         [await fig('figure-unique'), await fig('figure-engaged'), await fig('figure-passive'), await fig('figure-rate')].join(' | '))
-      check('follower split at the time of viewing: 2 followers, 3 not following', /^2 /.test(await fig('split-followers')) && /^3 /.test(await fig('split-others')))
+      const splits = page.getByTestId('audience-splits')
+      const sp = async (id) => (await splits.getByTestId(id).innerText()).replace(/\s+/g, ' ')
+      check('follower split at the time of viewing: 2 followers, 3 not following', (await sp('split-followers')) === 'Followers 2' && (await sp('split-others')) === 'Not following you 3', `${await sp('split-followers')} | ${await sp('split-others')}`)
       await screenChecks(page, 'post insights with figures')
       await page.keyboard.press('Escape')
       const full = await rpc(token, 'app_post_insights', { p_post: post })

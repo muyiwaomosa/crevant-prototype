@@ -212,6 +212,8 @@ async function signIn(page, email) {
       // Nov 28: the profile's Your Insights card opens one page with every section.
       await page.getByTestId('insights-card').click()
       await page.getByRole('heading', { name: 'Your Insights' }).waitFor()
+      // SP-UX-001 UX-06: the audience summary arrives with the server's answer (the migration is applied locally).
+      await page.getByTestId('audience-summary-section').waitFor()
       const sections = await page.getByRole('heading', { level: 2 }).allInnerTexts()
       check('Your Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Audience, last 30 days', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization']), JSON.stringify(sections))
       const att = page.getByTestId('attention-face')

@@ -297,9 +297,10 @@ async function signIn(page, email) {
     check('seeing and clicking ads earns no Connection Points', sql(`select count(*) from sim.points_ledger where member_id in ('${m}', '${n}')`) === '0')
 
     // 4. The founder reports, reconciles conversions and attributes simulated revenue.
-    // The two views are moved to two months ago (a finished month the rewards journey did not close).
+    // The two views are moved to two months ago (a finished month the rewards journey did not close). Calendar months,
+    // not 62 days: on the 1st of a month 62 days lands in the month before (Dec 1 - 62 days = Sep 30).
     const month = sql("select to_char(date_trunc('month', now()) - interval '2 months', 'YYYY-MM')")
-    sql(`begin; set local session_replication_role = replica; update ads.impressions set served_at = served_at - interval '62 days', viewed_at = viewed_at - interval '62 days', clicked_at = clicked_at - interval '62 days' where member_id in ('${m}', '${n}'); commit;`)
+    sql(`begin; set local session_replication_role = replica; update ads.impressions set served_at = served_at - interval '2 months', viewed_at = viewed_at - interval '2 months', clicked_at = clicked_at - interval '2 months' where member_id in ('${m}', '${n}'); commit;`)
     const shareBefore = Number(sql(`select coalesce(sum(net_cents), 0) from sim.revenue_entries where creator_id = '${c}'`))
     {
       const ctx = await newContext(browser)
@@ -322,7 +323,9 @@ async function signIn(page, email) {
       await rep.getByText('Conversions recorded.').waitFor()
       await rep.getByLabel('Simulated net revenue for the month ($)').fill('100')
       await rep.getByRole('button', { name: 'Attribute simulated revenue' }).click()
-      await rep.getByText(/Attributed: \$100\.00 to creators' content \(shared\), \$0\.00 to the feed \(Splitpost\)\. Simulated\./).waitFor()
+      await rep.getByText(/Attributed: \$100\.00 to creators' content \(shared\), \$0\.00 to the feed \(Splitpost\)\. Simulated\./).waitFor({ timeout: 15000 }).catch(async (e) => {
+        throw new Error(`${String(e.message).split('\n')[0]}; the report says: ${(await rep.innerText()).replace(/\s+/g, ' ').slice(-300)}`)
+      })
       await rep.getByRole('button', { name: 'Attribute simulated revenue' }).click()
       await rep.getByText('That campaign month already has its revenue recorded.').waitFor()
       check('revenue is attributed once per campaign and month', sql(`select count(*) from ads.revenue_attributions where month = '${month}-01'`) === '1')

@@ -305,8 +305,10 @@ async function signIn(page, email) {
     // One layout (Nov 28): compact tabs under the search box, For you first.
     await pageV.getByRole('tab', { name: 'For you' }).click()
     await pageV.getByTestId('for-you').waitFor()
-    check('For you shows posts only: no topic chips and no people rows (UX-004-02)',
-      (await pageV.getByTestId('for-you').getByRole('group').count()) === 0 && (await pageV.getByTestId('person-row').count()) === 0)
+    // SP-UX-001 UX-11: people appear only in the labelled "Creators to discover" tier, after the posts.
+    const forYouGroups = await pageV.locator('[data-testid="for-you"] [role="group"]:not([data-testid="for-you-creators"] *)').count()
+    const peopleAmongPosts = await pageV.locator('[data-testid="person-row"]:not([data-testid="for-you-creators"] *)').count()
+    check('For you shows posts, with people only in the labelled "Creators to discover" tier (UX-004-02, UX-11)', forYouGroups === 0 && peopleAmongPosts === 0, `${forYouGroups} groups, ${peopleAmongPosts} people rows among posts`)
     await screenChecks(pageV, 'Discover, For you')
     await pageV.getByRole('tab', { name: 'Topics' }).click()
     await pageV.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Money & business' }).click()

@@ -255,7 +255,9 @@ async function splitBreakdown(page, APP) {
       const cc = steps.find((x) => x.metric === 'clique_connections') || {}
       check('the server still tracks her goals: 4 of 5 creator goals met, Clique connections 1 of 2',
         mine.status === 200 && steps.length === 5 && met === 4 && Number(cc.value) === 1 && Number(cc.target) === 2, JSON.stringify(steps))
-      check('no allocation or combined percentage is shown', !/\d+\s*%/.test(await page.getByTestId('split-progression').innerText()))
+      // The hero's progress to the qualification target ("49% to 2,500", SP-UX-001 UX-12) is progress, not an allocation share.
+      const shown = (await page.getByTestId('split-progression').innerText()).replace((await page.getByTestId('split-hero-target').innerText().catch(() => '')), '')
+      check('no allocation or combined percentage is shown', !/\d+\s*%/.test(shown), shown.match(/.{0,40}\d+\s*%.{0,20}/)?.[0] ?? '')
       await page.goto(`${APP}/app/split#goals`)
       const card = page.getByTestId('entitlement-creator')
       await card.waitFor()
