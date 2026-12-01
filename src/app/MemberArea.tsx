@@ -51,7 +51,6 @@ function useOnAccountPage() {
 
 function Gate() {
   const { status, reload } = useProfileGate()
-  const [, setWelcomed] = useState(0)
   const onAccount = useOnAccountPage()
   if (status.kind === 'loading') {
     return (
@@ -93,18 +92,12 @@ function Gate() {
     )
   }
   if (status.kind === 'incomplete') {
-    // SP-UX-002: someone who has never heard of Splitpost sees why it exists before any setup.
-    const id = status.profile.id
-    if (!welcomeSeen(id))
-      return (
-        <WelcomeIntro
-          onDone={() => {
-            markWelcomeSeen(id)
-            setWelcomed((n) => n + 1)
-          }}
-        />
-      )
-    return <SetupProfile onSaved={reload} />
+    // SP-UX-001 UX-01: the welcome comes once per account, right before setup.
+    return (
+      <WelcomeFirst id={status.profile.id}>
+        <SetupProfile onSaved={reload} />
+      </WelcomeFirst>
+    )
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
@@ -140,6 +133,54 @@ function Gate() {
       </PolicyGate>
     </ProfileProvider>
   )
+}
+
+/**
+ * The welcome, once per account (SP-UX-001 UX-01). The account's record
+ * (app_my_milestones) decides; this device's record is the fallback where the
+ * server has none yet (null before the migration, or unreachable). Finishing
+ * or skipping records it straight away, before setup starts, on the account
+ * and on this device, so an abandoned setup never shows it again, on any
+ * device. A welcome seen on this device before the account had a record is
+ * copied to the account rather than shown twice.
+ */
+export function WelcomeFirst({ id, children }: { id: string; children: ReactNode }) {
+  const api = useAppApi()
+  const [show, setShow] = useState<boolean | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    const local = welcomeSeen(id)
+    api.myMilestones().then(
+      (m) => {
+        if (!live) return
+        if (m === null) return setShow(!local)
+        if (!m.welcomeCompletedAt && local) void api.markMilestone('welcome_completed').catch(() => undefined)
+        setShow(!m.welcomeCompletedAt && !local)
+      },
+      () => live && setShow(!local),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, id])
+  if (show === undefined)
+    return (
+      <Frame>
+        <Spinner label="Checking your profile…" />
+      </Frame>
+    )
+  if (show)
+    return (
+      <WelcomeIntro
+        onDone={() => {
+          markWelcomeSeen(id)
+          setShow(false)
+          // Best effort: this device's record covers a failed write.
+          void api.markMilestone('welcome_completed').catch(() => undefined)
+        }}
+      />
+    )
+  return <>{children}</>
 }
 
 /**
@@ -314,7 +355,7 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   return (
     <main id="main" className="px-4 py-12 sm:py-16">
       <AuthCard
-        title="Welcome to Splitpost"
+        title="Set up your profile"
         intro={
           <p>
             Signed in as <strong className="font-semibold text-ink-900">{session?.user.email}</strong>.

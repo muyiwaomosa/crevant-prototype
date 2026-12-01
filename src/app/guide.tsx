@@ -312,10 +312,10 @@ export function WelcomePostSlot() {
 }
 
 /**
- * Home's onboarding, in sequence: the welcome post slot, the app tour entry
- * (above the guide, so it is never below the fold; offered first, then a
- * compact "Take the tour" that stays after it is dismissed or completed), and
- * the getting-started guide with the goals.
+ * Home's onboarding, in sequence: the welcome post slot, the app tour (above
+ * the guide, so it is never below the fold: offered once per account, then
+ * nothing on Home after Start, Not now or Done; SP-UX-001 UX-03), and the
+ * getting-started guide with the goals.
  */
 export function HomeOnboarding() {
   return (
@@ -330,7 +330,6 @@ export function HomeOnboarding() {
 /** Profile, Help & getting started: the checklist (kept after it leaves Home), the tour and the five welcome screens. */
 export function HelpPage() {
   const steps = useGettingStarted()
-  const tour = useTour()
   const done = steps ? steps.filter((s) => s.done).length : 0
   return (
     <>
@@ -360,30 +359,43 @@ export function HelpPage() {
           )}
         </Card>
       </section>
-      <Card className="mt-4 divide-y divide-ink-100 p-0">
-        {tour && (
-          <button type="button" onClick={() => tour.start()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-ink-50" data-testid="help-tour">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
-              <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-body font-semibold text-ink-900">Take the app tour</span>
-              <span className="block text-meta text-ink-600">Five stops, about 30 seconds.</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
-          </button>
-        )}
-        <Link to="/app/welcome" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-ink-50" data-testid="help-welcome">
+      <div className="mt-4">
+        <GuideReplays />
+      </div>
+    </>
+  )
+}
+
+/**
+ * The tour and the welcome, again (SP-UX-001 UX-01, UX-03): on Help and on
+ * Your account. Replaying either never changes the account's record.
+ */
+export function GuideReplays() {
+  const tour = useTour()
+  return (
+    <Card className="divide-y divide-ink-100 p-0">
+      {tour && (
+        <button type="button" onClick={() => tour.start()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-ink-50" data-testid="help-tour">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
-            <PlayCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+            <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-body font-semibold text-ink-900">How Splitpost works</span>
-            <span className="block text-meta text-ink-600">The five welcome screens.</span>
+            <span className="block text-body font-semibold text-ink-900">Take the app tour</span>
+            <span className="block text-meta text-ink-600">Eight short stops on Home, about a minute.</span>
           </span>
           <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
-        </Link>
-      </Card>
-    </>
+        </button>
+      )}
+      <Link to="/app/welcome" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-ink-50" data-testid="help-welcome">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+          <PlayCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink-900">How Splitpost works</span>
+          <span className="block text-meta text-ink-600">The five welcome cards again.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
+      </Link>
+    </Card>
   )
 }

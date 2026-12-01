@@ -93,6 +93,8 @@ export type ConnectionProgress = {
   progressPct: number
   qualificationTarget: number
   cliqueMultiplier: number
+  /** How long someone is in the member's Clique before the multiplier applies, when the server says (not yet a member field). */
+  cliqueMinAgeHours?: number | null
   levels: ConnectionLevel[]
   /** SP-GAM-003 (20261230000000). Absent fields read as 0, false or null. */
   thisMonth: number
@@ -1753,6 +1755,7 @@ export function toConnectionProgress(data: unknown): ConnectionProgress | null {
     progressPct: pct(r.progress_pct),
     qualificationTarget: num(r.qualification_target as number),
     cliqueMultiplier: num(r.clique_multiplier as number),
+    cliqueMinAgeHours: numOrNull(r.clique_min_age_hours),
     levels,
     thisMonth: num(r.this_month as number),
     dailyLimit: num(r.daily_limit as number),

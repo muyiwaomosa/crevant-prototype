@@ -5,7 +5,7 @@ import { MySplitPage, RewardsReviewPage } from './split'
 import { NoticesPage } from './governance'
 import { AdsManagePage } from './ads'
 import { ControlCenterPage, InsightsPage } from './insights'
-import { HelpPage } from './guide'
+import { GuideReplays, HelpPage } from './guide'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { ModerationQueuePage, ModerationAppealsPage, ModerationReportPage } from './moderation'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
@@ -47,7 +47,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="privacy" element={<MemberPrivacyPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
           {/* SP-UX-001 UX-16: your account, inside the members area's shell. */}
-          <Route path="account" element={<AccountPage inShell />} />
+          <Route path="account" element={<AccountPage inShell extra={<GuideReplays />} />} />
           <Route path="video-test" element={<VideoTestPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="feedback" element={<FeedbackPage />} />

@@ -23,18 +23,7 @@ import { PostItem } from './components'
 import { OfficialBadge, useOfficialAccount } from './officialContext'
 import { OfficialWelcomeBody } from './officialWelcome'
 
-/** Splits the welcome text into its principle lines ("Discover: ...") and the rest. */
-export function welcomeParts(body: string): { intro: string[]; principles: Array<{ name: string; text: string }>; outro: string[] } {
-  const intro: string[] = []
-  const principles: Array<{ name: string; text: string }> = []
-  const outro: string[] = []
-  for (const line of body.split('\n').map((l) => l.trim()).filter(Boolean)) {
-    const m = /^(Discover|Connect|Create|Contribute|Earn):\s*(.+)$/.exec(line)
-    if (m) principles.push({ name: m[1], text: m[2] })
-    else (principles.length === 0 ? intro : outro).push(line)
-  }
-  return { intro, principles, outro }
-}
+export { welcomeParts } from './officialWelcome'
 
 /** The member's "From Splitpost" items, above their feed. Nothing when there are none. */
 export function OfficialSlot() {
@@ -104,7 +93,7 @@ function DismissButton({ label, onClick }: { label: string; onClick: () => void 
   )
 }
 
-/** The welcome post: the visual "How Splitpost works", with the app tour one tap away. */
+/** The welcome post: its own text (SP-UX-001 UX-01), with Dismiss. */
 export function WelcomePost({ item, onDismiss }: { item: OfficialItem; onDismiss: () => void }) {
   return (
     <Card className="overflow-hidden rounded-[26px] p-0">
@@ -122,7 +111,9 @@ export function WelcomePost({ item, onDismiss }: { item: OfficialItem; onDismiss
           </div>
           <DismissButton label="Dismiss the welcome post" onClick={onDismiss} />
         </header>
-        <OfficialWelcomeBody postId={item.id} />
+        <div className="pb-4 pt-3">
+          <OfficialWelcomeBody body={item.body} postId={item.id} />
+        </div>
       </article>
     </Card>
   )

@@ -218,7 +218,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         <div className={clsx(media && 'px-4 pb-4 sm:px-5')}>
         {officialWelcome ? (
           <div className="-mx-4 mt-3 sm:-mx-5">
-            <OfficialWelcomeBody postId={linkToPost ? post.id : undefined} />
+            <OfficialWelcomeBody body={post.body} postId={linkToPost ? post.id : undefined} />
           </div>
         ) : body !== '' && (
           <p
