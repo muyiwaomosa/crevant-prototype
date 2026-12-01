@@ -145,7 +145,7 @@ export const TOUR_STEPS: TourStepDef[] = [
     title: 'Home',
     route: '/app',
     anchors: ['home'],
-    body: () => 'Posts from people you follow, newest first. No algorithm, and nobody is added to your feed for you.',
+    body: () => 'Posts from the people you choose to follow, newest first. Your feed, your connections.',
   },
   {
     key: 'clique',
@@ -163,7 +163,7 @@ export const TOUR_STEPS: TourStepDef[] = [
     title: 'Discover',
     route: '/app/discover',
     anchors: ['discover'],
-    body: () => 'New people, matched to your interests. Every post says why you are seeing it, and nothing is ranked by anyone’s score.',
+    body: () => 'New people, matched to your interests. Every creator gets a fair turn, and every post says why you’re seeing it.',
   },
   {
     key: 'create',

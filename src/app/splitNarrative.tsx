@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, Heart, Info, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
+import { Bookmark, ChevronDown, Heart, Info, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
 import { Skeleton, buttonClass } from '../components/ui'
-import { messageFor, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
+import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
 import { OnHoldNote, fmt, qualifyingScore } from './connection'
 import { ENTITLEMENT, StatusPill } from './progression'
@@ -441,6 +441,15 @@ const REWARDS_NOTE = 'Points have no fixed cash value and nothing is paid during
  */
 export const EARNED_TITLE = "What you've earned"
 
+/**
+ * The founder's three distinctions (decision 5, Dec 1): Actual income,
+ * Simulated earnings and, apart and collapsed, Potential monthly support.
+ * Each is a named group; the rows keep their own sub-headings.
+ */
+export const ACTUAL_INCOME = 'Actual income'
+export const SIMULATED_EARNINGS = 'Simulated earnings'
+export const POTENTIAL_SUPPORT = 'Potential monthly support'
+
 /** One kind of earnings, apart from the others: a small heading with its label (Actual, Simulated), then its rows. */
 function EarnGroup({ title, tag, children, testId }: { title: string; tag: ReactNode; children: ReactNode; testId: string }) {
   return (
@@ -451,6 +460,61 @@ function EarnGroup({ title, tag, children, testId }: { title: string; tag: React
       </h3>
       {children}
     </div>
+  )
+}
+
+/** A sub-row inside a group ("Paid to you", "Not settled yet", "Settled"). */
+function EarnPart({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
+  return (
+    <div className="grid gap-1" data-testid={testId}>
+      <h4 className="text-caption font-bold uppercase tracking-[0.04em] text-ink-500">{title}</h4>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Potential monthly support (decision 5): what members said they would be
+ * willing to give each month (app_my_audience, the same non-binding
+ * intentions the founder's views keep). Secondary and collapsed by default,
+ * apart from income and earnings: an expression of interest is not money.
+ * Nothing shows before the read exists or when it fails.
+ */
+export function PotentialSupportPanel({ audience }: { audience: Audience | null | undefined }) {
+  if (!audience) return null
+  const rows = SUPPORT_CHOICES.map((c) => ({ ...c, n: audience.supportByChoice[c.value] ?? 0 })).filter((r) => r.n > 0)
+  const total = audience.supportIntentCount
+  return (
+    <details className="group rounded-[14px] border border-dashed border-sp-secondary bg-card px-3 py-1" data-testid="split-potential-support">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+        <h3 className="flex flex-1 flex-wrap items-center gap-1.5 text-meta font-bold text-ink-900">
+          {POTENTIAL_SUPPORT}
+          <span className="rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Non-binding</span>
+        </h3>
+        <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="grid gap-1.5 pb-2.5 pt-1">
+        <p className="text-sm text-ink-800" data-testid="split-potential-support-note">
+          Non-binding expressions of interest. Not earnings, a subscription, a commitment or a payment.
+        </p>
+        {total > 0 ? (
+          <dl className="grid gap-1">
+            <div className="flex justify-between gap-2 text-sm text-ink-900" data-testid="split-potential-support-total">
+              <dt>People who said they would support you</dt>
+              <dd className="font-bold tabular-nums">{fmt(total)}</dd>
+            </div>
+            {rows.map((r) => (
+              <div key={r.value} className="flex justify-between gap-2 text-sm text-ink-700" data-testid={`split-potential-support-${r.value}`}>
+                <dt>{r.label}</dt>
+                <dd className="tabular-nums">{fmt(r.n)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-sm text-ink-700" data-testid="split-potential-support-none">Nobody has said so yet.</p>
+        )}
+      </div>
+    </details>
   )
 }
 
@@ -466,24 +530,28 @@ export function UnifiedRewardsPanel({ p, creatorCents }: { p: ConnectionProgress
   const nothing = p.settledLockedCents + p.settledUnlockedCents + p.onHoldCents === 0 && !creatorCents
   return (
     <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
-      <EarnGroup title="Paid to you" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
-        <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
+      <EarnGroup title={ACTUAL_INCOME} tag={<Tag>Actual</Tag>} testId="split-income-actual">
+        <EarnPart title="Paid to you" testId="split-earned-actual">
+          <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
+        </EarnPart>
       </EarnGroup>
-      <EarnGroup title="Not settled yet" tag={<SimTag />} testId="split-earned-simulated">
-        <dl className="grid gap-2">
-          <div className="flex justify-between gap-2 border-b border-dashed border-hairline py-1.5 text-sm text-ink-900" data-testid="split-unsettled-points">
-            <dt>Connection Points waiting to settle</dt>
-            <dd className="font-bold tabular-nums">{fmt(p.unsettled)}</dd>
-          </div>
-          {creatorCents !== null && <MoneyRow label="Creator share, estimated" cents={creatorCents} testId="split-rewards-creator-total" />}
-        </dl>
-      </EarnGroup>
-      <EarnGroup title="Settled" tag={<SimTag />} testId="split-rewards-supporter">
-        <dl className="grid gap-2">
-          <MoneyRow label="Locked until you qualify" cents={p.settledLockedCents} testId="unified-locked" />
-          <MoneyRow label="Unlocked" cents={p.settledUnlockedCents} testId="unified-unlocked" />
-          <MoneyRow label="On hold" cents={p.onHoldCents} testId="unified-on-hold" />
-        </dl>
+      <EarnGroup title={SIMULATED_EARNINGS} tag={<SimTag />} testId="split-income-simulated">
+        <EarnPart title="Not settled yet" testId="split-earned-simulated">
+          <dl className="grid gap-2">
+            <div className="flex justify-between gap-2 border-b border-dashed border-hairline py-1.5 text-sm text-ink-900" data-testid="split-unsettled-points">
+              <dt>Connection Points waiting to settle</dt>
+              <dd className="font-bold tabular-nums">{fmt(p.unsettled)}</dd>
+            </div>
+            {creatorCents !== null && <MoneyRow label="Creator share, estimated" cents={creatorCents} testId="split-rewards-creator-total" />}
+          </dl>
+        </EarnPart>
+        <EarnPart title="Settled" testId="split-rewards-supporter">
+          <dl className="grid gap-2">
+            <MoneyRow label="Locked until you qualify" cents={p.settledLockedCents} testId="unified-locked" />
+            <MoneyRow label="Unlocked" cents={p.settledUnlockedCents} testId="unified-unlocked" />
+            <MoneyRow label="On hold" cents={p.onHoldCents} testId="unified-on-hold" />
+          </dl>
+        </EarnPart>
       </EarnGroup>
       <p className={FINE} data-testid="split-rewards-note">
         {nothing ? 'Nothing settled yet. ' : ''}Simulated supporter rewards, settled monthly
@@ -518,10 +586,13 @@ export function GoalsRewardsPanel({
   const nothingToShow = !progress && !points && creatorCents === null
   return (
     <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
-      <EarnGroup title="Paid to you" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
-        <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
+      <EarnGroup title={ACTUAL_INCOME} tag={<Tag>Actual</Tag>} testId="split-income-actual">
+        <EarnPart title="Paid to you" testId="split-earned-actual">
+          <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
+        </EarnPart>
       </EarnGroup>
-      <EarnGroup title="Accumulated so far" tag={<SimTag />} testId="split-earned-simulated">
+      <EarnGroup title={SIMULATED_EARNINGS} tag={<SimTag />} testId="split-income-simulated">
+        <EarnPart title="Accumulated so far" testId="split-earned-simulated">
         {nothingToShow ? (
           <p className="text-sm text-ink-900" data-testid="split-rewards-off">
             Simulated rewards aren't switched on yet. Your contributions are still recognized.
@@ -542,6 +613,7 @@ export function GoalsRewardsPanel({
             )}
           </>
         )}
+        </EarnPart>
       </EarnGroup>
       <p className={FINE} data-testid="split-rewards-note">
         {progress && total === 0 ? 'Nothing yet. Your split grows as you post and as you support the creators you value. ' : ''}

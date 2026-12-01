@@ -70,7 +70,16 @@ export function insightsOverrides({ me, priya, ago }: { me: Who; priya: Who; ago
   let mine = IH === 'cover' ? { focalX: 0.5, focalY: 0.62 } : null
   const status = (): CoverStatus => ({ enabled: coversOn, width: 1500, height: 600, maxBytes: 307200, cover: mine ? { ...mine, updatedAt: ago(2) } : null, changesLeftToday: 8 })
   const COVER = '/media/tour/posts/theo-trail.jpg'
+  // The eye (decision F3): every visible post at 5 viewers or more shows its count; ?quiet=1 keeps them under it.
+  const viewerCounts = (ids: string[]) =>
+    Object.fromEntries(
+      ids
+        .filter((id) => /^[0-9a-f-]{36}$/.test(id))
+        // Ada's Pepper soup post shows the same 42 viewers as its Post insights.
+        .map((id) => [id, id === '20000000-0000-4000-8000-000000000006' ? 42 : 5 + (parseInt(id.slice(-2), 16) % 60)]),
+    )
   return {
+    postViewerCounts: async (ids: string[]) => (IH === 'basic' ? null : QUIET ? {} : viewerCounts(ids)),
     postInsightsDetail: async () => (IH === 'basic' ? null : QUIET ? suppressed : detail),
     myTopPosts: async () => (IH === 'basic' ? null : top),
     coverStatus: async () => status(),

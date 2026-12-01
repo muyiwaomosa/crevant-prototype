@@ -1139,6 +1139,12 @@ export interface AppApi {
   discoverEmptyReason(): Promise<DiscoverEmptyReason | null>
   /** The author's aggregate insights for one of their posts; null before the migration. */
   postInsights(postId: string): Promise<AudienceInsights | null>
+  /**
+   * The eye on every card (UX-23, decision F3; 20261231500000): unique viewers
+   * of the posts the member may see, only where a post has 5 or more (other
+   * posts are absent, never 0). Viewers, not views. Null before the migration.
+   */
+  postViewerCounts(postIds: string[]): Promise<Record<string, number> | null>
   /** The author's aggregate insights across their posts of the last `days` (default 30); null before the migration. */
   myAudienceSummary(days?: number): Promise<AudienceSummary | null>
   /**
@@ -3422,6 +3428,23 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toAudienceInsights(data)
+    },
+    async postViewerCounts(postIds) {
+      const ids = [...new Set(postIds)]
+      const out: Record<string, number> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_viewer_counts', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          if (isMissingFunction(error, 'app_post_viewer_counts')) return null
+          throw toAppError(error)
+        }
+        for (const r of (data ?? []) as Array<{ post_id?: unknown; viewers?: unknown }>) {
+          const n = Number(r.viewers)
+          // The server sends nothing below 5; anything else is ignored rather than shown.
+          if (typeof r.post_id === 'string' && Number.isInteger(n) && n >= VIEWER_THRESHOLD) out[r.post_id] = n
+        }
+      }
+      return out
     },
     async myAudienceSummary(days) {
       const { data, error } = await client.rpc('app_my_audience_summary', { p_days: days ?? 30 })

@@ -3,14 +3,14 @@ import { Check, ChevronDown, ChevronRight, Copy, Share2 } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Message } from '../public/auth/AuthUi'
-import { AppApiError, messageFor, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
+import { AppApiError, messageFor, type Audience, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
 import { Link, useLocation } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
-import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
+import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
@@ -37,6 +37,7 @@ export function MySplitPage() {
   const connection = useConnection()
   const history = usePointsHistory()
   const creator = useCreatorShare()
+  const audience = useSupportIntentions()
   const { hash, search } = useLocation()
   // Old links to the former faces and sections land on the nearest section now.
   const legacy = new URLSearchParams(search).get('face')
@@ -81,6 +82,10 @@ export function MySplitPage() {
               ) : (
                 <GoalsRewardsPanel progress={enabled} points={points} creatorCents={creatorCents} />
               )}
+              {/* Decision 5: non-binding support intentions, apart from income and earnings, collapsed. */}
+              <div className="mt-2">
+                <PotentialSupportPanel audience={audience} />
+              </div>
             </div>
           </div>
           {/* 4. What you can do to earn more. */}
@@ -602,6 +607,23 @@ function useCreatorShare(): CreatorMonths | null | undefined {
     }
   }, [api])
   return months
+}
+
+/** The member's own audience read (app_my_audience): only its non-binding support intentions are shown here. */
+function useSupportIntentions(): Audience | null | undefined {
+  const api = useAppApi()
+  const [audience, setAudience] = useState<Audience | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    api.audience().then(
+      (a) => live && setAudience(a),
+      () => live && setAudience(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  return audience
 }
 
 function CreatorShare({ months }: { months: CreatorMonths | null | undefined }) {

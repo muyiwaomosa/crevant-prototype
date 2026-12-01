@@ -43,8 +43,8 @@ export function gettingStartedSteps(input: {
       key: 'follow',
       title: 'Follow 3 people you value',
       body: interest
-        ? `Start with people who post about ${interest.label}. Their new posts appear on Home, newest first. Nobody is added for you.`
-        : 'Their new posts appear on Home, newest first. Nobody is added for you.',
+        ? `Start with people who post about ${interest.label}. Their new posts appear on Home, newest first.`
+        : 'Their new posts appear on Home, newest first.',
       to: interest ? `/app/discover?face=creators&interest=${encodeURIComponent(interest.slug)}` : '/app/discover?face=creators',
       cta: interest ? `Discover ${interest.label}` : 'Discover people',
       done: followingCount >= 3,
@@ -300,9 +300,42 @@ export function HelpPage() {
         </Card>
       </section>
       <div className="mt-4">
+        <HomeAndDiscover />
+      </div>
+      <div className="mt-4">
         <GuideReplays feedback />
       </div>
     </>
+  )
+}
+
+/**
+ * The fairness guarantees, said once and positively (decision 6, Dec 1): Home
+ * is the people you follow, newest first; Discover is your interests and a
+ * fair turn for every creator, with reposts as a small, bounded nudge
+ * (docs/SP-UX-001.md, UX-26). The tour's Home and Discover stops say the same.
+ */
+export function HomeAndDiscover() {
+  return (
+    <section aria-labelledby="help-fairness" data-testid="help-home-discover">
+      <Card className="p-5">
+        <h2 id="help-fairness" className="font-display text-lg font-bold text-ink-900">
+          How Home and Discover work
+        </h2>
+        <dl className="mt-2 grid gap-2 text-sm text-ink-700">
+          <div>
+            <dt className="inline font-semibold text-ink-900">Home. </dt>
+            <dd className="inline">Posts from the people you choose to follow, newest first. Your feed, your connections.</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold text-ink-900">Discover. </dt>
+            <dd className="inline">
+              New people matched to your interests, with a fair turn for every creator. A few recent reposts can move a post up a place or two; popularity, scores and rewards never set the order.
+            </dd>
+          </div>
+        </dl>
+      </Card>
+    </section>
   )
 }
 

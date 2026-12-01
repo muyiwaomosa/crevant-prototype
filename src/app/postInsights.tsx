@@ -49,11 +49,11 @@ export function watchTime(ms: number) {
 }
 
 /** Undefined while loading; null where insights don't exist yet (or the read failed). */
-function useCardInsights(post: Post): [AudienceInsights | null | undefined] {
+function useCardInsights(post: Post, enabled: boolean): [AudienceInsights | null | undefined] {
   const api = useAppApi()
-  const [v, setV] = useState<AudienceInsights | null | undefined>(post.isMine ? undefined : null)
+  const [v, setV] = useState<AudienceInsights | null | undefined>(enabled ? undefined : null)
   useEffect(() => {
-    if (!post.isMine) return
+    if (!enabled) return
     let live = true
     api.postInsights(post.id).then(
       (x) => live && setV(x),
@@ -62,40 +62,130 @@ function useCardInsights(post: Post): [AudienceInsights | null | undefined] {
     return () => {
       live = false
     }
-  }, [api, post.id, post.isMine])
+  }, [api, post.id, enabled])
   return [v]
 }
+
+/**
+ * Viewer counts for every card on screen (UX-23, decision F3), fetched in
+ * batches like the cards' other details: each card asks for its post, the
+ * store waits 25 ms, then reads up to 100 posts in one call
+ * (app_post_viewer_counts). One store per API, so no provider is needed; a
+ * count is kept for two minutes. The server answers only for posts the
+ * member may see, and only at 5 viewers or more.
+ */
+type ViewerCountState = { available: boolean | undefined; counts: Map<string, { n: number | null; at: number }> }
+type ViewerCountStore = ViewerCountState & { request(id: string): void; subscribe(fn: () => void): () => void }
+const VIEWER_COUNT_TTL_MS = 120_000
+const viewerStores = new WeakMap<object, ViewerCountStore>()
+
+function viewerCountStore(api: ReturnType<typeof useAppApi>): ViewerCountStore {
+  const known = viewerStores.get(api)
+  if (known) return known
+  const queue = new Set<string>()
+  const listeners = new Set<() => void>()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const store: ViewerCountStore = {
+    available: undefined,
+    counts: new Map(),
+    request(id) {
+      const have = store.counts.get(id)
+      if (store.available === false || queue.has(id) || (have && Date.now() - have.at < VIEWER_COUNT_TTL_MS)) return
+      queue.add(id)
+      timer ??= setTimeout(flush, 25)
+    },
+    subscribe(fn) {
+      listeners.add(fn)
+      return () => void listeners.delete(fn)
+    },
+  }
+  async function flush() {
+    timer = null
+    const ids = [...queue]
+    queue.clear()
+    try {
+      const got = await api.postViewerCounts(ids)
+      if (got === null) store.available = false
+      else {
+        store.available = true
+        const at = Date.now()
+        for (const id of ids) store.counts.set(id, { n: got[id] ?? null, at })
+      }
+    } catch {
+      // A count is an extra: the card still shows, without one.
+    }
+    for (const fn of listeners) fn()
+  }
+  viewerStores.set(api, store)
+  return store
+}
+
+/**
+ * The unique-viewer count of one post: a number (5 or more), null where there
+ * is none to show (below 5, not visible, or the read failed), undefined while
+ * loading; `available` is false before the migration.
+ */
+export function useViewerCount(postId: string): { count: number | null | undefined; available: boolean | undefined } {
+  const api = useAppApi()
+  const store = viewerCountStore(api)
+  const [, bump] = useState(0)
+  useEffect(() => store.subscribe(() => bump((v) => v + 1)), [store])
+  useEffect(() => store.request(postId), [store, postId])
+  return { count: store.counts.get(postId)?.n, available: store.available }
+}
+
+/** "1 viewer" is impossible (5 or more), but the words stay right for any number. */
+export const viewersLabel = (n: number) => `${fmtCount(n)} ${n === 1 ? 'viewer' : 'viewers'}`
 
 /** Post Insights, a page of its own (SP-UX-001 r2): reached from the eye on your own post. */
 export const postInsightsPath = (postId: string) => `/app/post/${postId}/insights`
 
 /**
- * The eye at the right of the action row, on your own posts only: the
- * verified unique-viewer count (app_post_insights) and, on tap, Post Insights.
- * The server answers only for the creator, so other people's posts show no
- * eye at all. Below the threshold, or where the figure is missing, the eye
- * shows no number: never a 0 for something not counted.
+ * The eye at the right of the action row (UX-23, decision F3, approved Dec
+ * 1). Every member who may see the post sees its unique viewers once there
+ * are 5 or more (app_post_viewer_counts): "48 viewers", never "views", never
+ * a 0. On your own posts the eye is a link to Post Insights (creator only),
+ * with the number when there is one. On other members' posts it is a plain
+ * label (nothing to tap), and below 5 viewers it isn't shown at all. Before
+ * the migration, your own posts fall back to app_post_insights and other
+ * posts show no eye.
  */
 export function PostViewsButton({ post }: { post: Post }) {
-  const [card] = useCardInsights(post)
-  if (!post.isMine || !card) return null
-  const count = !card.suppressed && card.uniqueViewers !== null ? card.uniqueViewers : null
+  const { count, available } = useViewerCount(post.id)
+  const [card] = useCardInsights(post, post.isMine && available === false)
+  if (post.isMine) {
+    const fallback = available === false && card && !card.suppressed && card.uniqueViewers !== null ? card.uniqueViewers : null
+    const n = available === false ? fallback : (count ?? null)
+    if (available === false && !card) return null
+    return (
+      <Link
+        to={postInsightsPath(post.id)}
+        aria-label={n === null ? 'Post insights: how this post is doing' : undefined}
+        title="Post insights"
+        className={clsx(actionClass, 'ml-auto tabular-nums')}
+        data-testid="post-views"
+      >
+        <Eye className="size-5" aria-hidden="true" />
+        {n !== null && (
+          <>
+            <span>{compactCount(n)}</span>
+            <span className="sr-only">{` ${n === 1 ? 'viewer' : 'viewers'}, see Post insights`}</span>
+          </>
+        )}
+      </Link>
+    )
+  }
+  if (typeof count !== 'number') return null
   return (
-    <Link
-      to={postInsightsPath(post.id)}
-      aria-label={count === null ? 'Post insights: how this post is doing' : undefined}
-      title="Post insights"
-      className={clsx(actionClass, 'ml-auto tabular-nums')}
+    <span
+      className={clsx(actionClass, 'ml-auto cursor-default tabular-nums hover:bg-transparent')}
+      title={viewersLabel(count)}
       data-testid="post-views"
     >
       <Eye className="size-5" aria-hidden="true" />
-      {count !== null && (
-        <>
-          <span>{compactCount(count)}</span>
-          <span className="sr-only">{` ${count === 1 ? 'viewer' : 'viewers'}, see Post insights`}</span>
-        </>
-      )}
-    </Link>
+      <span aria-hidden="true">{compactCount(count)}</span>
+      <span className="sr-only">{viewersLabel(count)}</span>
+    </span>
   )
 }
 
@@ -502,7 +592,8 @@ function OverviewView({ m }: { m: InsightsModel }) {
         <p>{VIEW_DEFINITION}</p>
         <p>{m.source === 'detail' ? ENGAGED_DEFINITION : ENGAGED_DEFINITION_BASIC} Engagement rate: engaged ÷ viewers.</p>
         <p>{SHARE_TAPS_DEFINITION}</p>
-        <p>Total views and reading time aren't measured yet.</p>
+        {/* Decision F3 vocabulary: viewers (each person once) are measured; total views are not. */}
+        <p data-testid="total-views-note">Total views and reading time: {NOT_MEASURED}.</p>
       </Definition>
     </div>
   )

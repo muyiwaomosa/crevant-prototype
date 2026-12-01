@@ -12,18 +12,17 @@ import {
   type FounderOverview,
   type FounderProgram,
   type ProgramPeriod,
-  type SupportChoice,
   type TopPosts,
   VIEWER_THRESHOLD,
 } from './api'
-import { SUPPORT_LABEL, audienceStory } from './relationships'
+import { audienceStory } from './relationships'
 import { useAppApi } from './AppApiContext'
 import { InvitationLinksPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
-import { AudienceSummarySection, postInsightsPath } from './postInsights'
+import { AudienceSummarySection, NOT_MEASURED, postInsightsPath } from './postInsights'
 import { Ring } from './insightCharts'
 
 /**
@@ -146,16 +145,13 @@ export function moneyStory(i: CreatorInsights, a: Audience | null): Story {
   const happened = latest
     ? `Ads shown with your posts would earn you ${simulatedDollars(latest.creator_cents)} for ${monthName(latest.month)}.`
     : 'No ads have been shown with your posts yet.'
-  const intents = a?.supportIntentCount ?? 0
+  // Support intentions are not earnings: they are in My Split, "Potential monthly support" (decision 5).
+  void a
   const top = m.ads_with_your_posts[0]
-  let means = top
+  const means = top
     ? `${top.campaign} (${top.advertiser}) carried most of it: ${top.impressions} impressions.`
-    : 'Ad earnings follow valid ad impressions on your posts, not general views.'
-  if (intents > 0) means += ` ${intents} ${intents === 1 ? 'person says they' : 'people say they'} would support you (non-binding).`
-  const next =
-    intents > 0
-      ? `Thank your ${intents} ${intents === 1 ? 'supporter' : 'supporters'} in your next post.`
-      : 'Keep posting with a topic: ads are matched to topics, never to anything personal.'
+    : 'Ad earnings follow valid ad impressions on your posts, not general impressions.'
+  const next = 'Keep posting with a topic: ads are matched to topics, never to anything personal.'
   return { happened, means, next }
 }
 
@@ -504,7 +500,9 @@ function TopPostsSection({ i }: { i: CreatorInsights | null }) {
               {below} {below === 1 ? 'post has' : 'posts have'} fewer than {threshold} viewers, so {below === 1 ? 'it isn’t' : 'they aren’t'} listed.
             </p>
           )}
-          <p className="text-meta text-ink-600">Viewers, not views. Total views aren’t measured yet.</p>
+          <p className="text-meta text-ink-600" data-testid="top-posts-vocabulary">
+            Viewers: each person counts once. Total views: {NOT_MEASURED}.
+          </p>
         </>
       )}
     </Section>
@@ -530,7 +528,6 @@ function Bars({ rows }: { rows: Array<[string, number]> }) {
 
 function AudienceSection({ i, a }: { i: CreatorInsights | null; a: Audience | null | undefined }) {
   const story = a ? audienceStory(a) : null
-  const support = a ? Object.entries(a.supportByChoice).filter(([, n]) => (n ?? 0) > 0) : []
   const att = i?.attention
   if (!i && !a)
     return (
@@ -563,13 +560,7 @@ function AudienceSection({ i, a }: { i: CreatorInsights | null; a: Audience | nu
       ) : (
         <NotYet>Where new followers find you (Discover, search, a post, your profile) appears here once someone follows you.</NotYet>
       )}
-      {a && a.supportIntentCount > 0 && (
-        <p className="rounded-2xl border border-dashed border-sp-secondary px-3 py-2 text-meta text-ink-800">
-          <span className="mr-1.5 rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Non-binding</span>
-          {a.supportIntentCount} {a.supportIntentCount === 1 ? 'person says they' : 'people say they'} would support your work
-          {support.length > 0 && `: ${support.map(([c, n]) => `${n} at ${SUPPORT_LABEL[c as SupportChoice] ?? c}`).join(', ')}`}. Nothing is charged.
-        </p>
-      )}
+      {/* Support intentions (non-binding, monthly amounts) live in My Split, "Potential monthly support" (decision 5). */}
       {story ? <MiniSteps story={story} /> : <Next>Post with a topic and share your profile link: followers come from Discover, search and shared posts.</Next>}
     </Section>
   )

@@ -252,6 +252,9 @@ function fakeApi(
     tourProgress: null as TourProgress | null,
     boost: null as BoostOverview | null,
     boostFails: false,
+    /** Unique viewers by post (decision F3); null means app_post_viewer_counts is not deployed. */
+    viewerCounts: null as Record<string, number> | null,
+    viewerCountCalls: [] as string[][],
   }
   const gam = {
     progress: null as ConnectionProgress | null,
@@ -1804,6 +1807,12 @@ function fakeApi(
     async postInsightsDetail() {
       return null
     },
+    async postViewerCounts(ids) {
+      ux.viewerCountCalls.push(ids)
+      if (!ux.viewerCounts) return null
+      const counts = ux.viewerCounts
+      return Object.fromEntries(ids.filter((id) => (counts[id] ?? 0) >= 5).map((id) => [id, counts[id]]))
+    },
     async myTopPosts() {
       return null
     },
@@ -3055,6 +3064,9 @@ describe('feed and posting', () => {
     renderApp('/app', api)
     const quiet = within(await screen.findByTestId('quiet-feed'))
     expect(quiet.getByText('Your feed is quiet')).toBeTruthy()
+    // Decision 6 (Dec 1): one line, and the way to find people stays.
+    expect(quiet.getByText('Your feed. Your connections.')).toBeTruthy()
+    expect(screen.queryByText(/Nobody is added/)).toBeNull()
     expect(quiet.getByRole('link', { name: 'Discover people' }).getAttribute('href')).toBe('/app/discover?face=creators')
     // Home opens on content: posting is in Create (approved design, V1).
     expect(screen.queryByLabelText('Write a post')).toBeNull()
@@ -3399,6 +3411,51 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Withdraw my support intent' }))
     expect(await sheet.findByText('Your support intent was withdrawn.')).toBeTruthy()
     expect(fake.supportIntents.has(fake.key('me', 'c1'))).toBe(false)
+  })
+
+  it('decision 5: support intentions are not on Insights; My Split shows them apart, collapsed, as Potential monthly support', async () => {
+    const fake = fakeApi()
+    fake.follows.add(fake.key('c1', 'me'))
+    fake.supportIntents.set(fake.key('c1', 'me'), 'usd_5')
+    fake.supportIntents.set(fake.key('c2', 'me'), 'usd_5')
+    fake.supportIntents.set(fake.key('c3', 'me'), 'not_sure')
+    renderApp('/app/insights', fake.api)
+    await screen.findByTestId('audience-insight')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    // No monetary intention anywhere on the Insights hub.
+    expect(document.body.textContent).not.toMatch(/a month|would support|Non-binding|\$\d/)
+    cleanup()
+    renderApp('/app/split', fake.api)
+    const panel = await screen.findByTestId('split-potential-support')
+    expect(panel.tagName).toBe('DETAILS')
+    expect((panel as HTMLDetailsElement).open).toBe(false)
+    expect(panel.querySelector('summary')!.textContent).toBe('Potential monthly supportNon-binding')
+    expect(within(panel).getByTestId('split-potential-support-note').textContent).toBe(
+      'Non-binding expressions of interest. Not earnings, a subscription, a commitment or a payment.',
+    )
+    expect(within(panel).getByTestId('split-potential-support-total').textContent).toBe('People who said they would support you3')
+    expect(within(panel).getByTestId('split-potential-support-usd_5').textContent).toBe('$5 a month2')
+    expect(within(panel).getByTestId('split-potential-support-not_sure').textContent).toBe('Not sure yet1')
+    expect(within(panel).queryByTestId('split-potential-support-usd_3')).toBeNull()
+    // Apart from income and earnings: not inside either group, and after both.
+    const earned = screen.getByTestId('split-rewards')
+    expect(earned.contains(panel)).toBe(false)
+    expect(earned.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(screen.getByTestId('split-earned')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(
+      expect.arrayContaining(['Potential monthly supportNon-binding']),
+    )
+  })
+
+  it('decision 6: Help says how Home and Discover work, once and briefly', async () => {
+    const fake = fakeApi()
+    renderApp('/app/help', fake.api)
+    const card = within(await screen.findByTestId('help-home-discover'))
+    expect(card.getByRole('heading', { name: 'How Home and Discover work' })).toBeTruthy()
+    expect(card.getByText(/^Posts from the people you choose to follow, newest first/)).toBeTruthy()
+    expect(card.getByText(/fair turn for every creator.*popularity, scores and rewards never set the order/)).toBeTruthy()
+    expect(document.body.textContent!.match(/fair turn/g)).toHaveLength(1)
   })
 
   it('Your Insights tells your audience story: What happened, What it means, What to do next', async () => {
@@ -4644,7 +4701,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
       "Because you're interested in Money & business",
     ])
     // UX-004-02: For you is posts only. Topics and people have their own tabs.
-    expect(screen.getByTestId('discover-purpose').textContent).toBe('New creators matched to your interests. Never ranked by score.')
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('Discover content that matches your interests.')
     expect(screen.queryByRole('group')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Food & cooking' })).toBeNull()
     expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
@@ -5226,8 +5283,11 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     // Creator and supporter kept apart; each group carries its own label (Actual, Simulated).
     expect(within(rewards).getByRole('heading', { level: 2 }).textContent).toBe("What you've earned")
     // SP-UX-001 r2: Actual (nothing paid in the pilot) kept apart from the simulated amounts.
-    expect(within(rewards).getByTestId('split-earned-actual').textContent).toBe('Paid to youActualNothing paid. Nothing is paid out during the pilot.')
-    expect(within(rewards).getByTestId('split-earned-simulated').querySelector('h3')!.textContent).toBe('Accumulated so farSimulated')
+    // Decision 5 (Dec 1): the three named distinctions; the former groups are their sub-rows.
+    expect(within(rewards).getByTestId('split-income-actual').querySelector('h3')!.textContent).toBe('Actual incomeActual')
+    expect(within(rewards).getByTestId('split-earned-actual').textContent).toBe('Paid to youNothing paid. Nothing is paid out during the pilot.')
+    expect(within(rewards).getByTestId('split-income-simulated').querySelector('h3')!.textContent).toBe('Simulated earningsSimulated')
+    expect(within(rewards).getByTestId('split-earned-simulated').querySelector('h4')!.textContent).toBe('Accumulated so far')
     expect(within(rewards).getByTestId('split-rewards-consumer').textContent).toBe('Supporter, locked$12.40Supporter, unlocked$0.00Supporter, on hold$0.00')
     expect(within(rewards).getByTestId('split-rewards-creator').textContent).toBe('Creator, locked$0.00Creator, unlocked$0.00Creator, on hold$0.00')
     expect(within(rewards).getByTestId('split-rewards-estimate').textContent).toBe('Reward-eligible points, estimated$3.15')
@@ -8816,10 +8876,12 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     // SP-UX-001 r2: Actual, Simulated (not settled yet) and Settled are kept apart, each labelled; no value per point.
     const earned = within(unified).getByTestId('split-rewards')
     expect(earned.querySelector('h2')!.textContent).toBe("What you've earned")
-    expect([...earned.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Paid to youActual', 'Not settled yetSimulated', 'SettledSimulated'])
+    // Decision 5 (Dec 1): Actual income and Simulated earnings named; Paid to you, Not settled yet and Settled kept as sub-rows.
+    expect([...earned.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Actual incomeActual', 'Simulated earningsSimulated'])
+    expect([...earned.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(['Paid to you', 'Not settled yet', 'Settled'])
     expect(within(earned).getByTestId('split-earned-actual').textContent).toMatch(/Nothing paid/)
     expect(within(earned).getByTestId('split-unsettled-points').textContent).toBe('Connection Points waiting to settle340')
-    expect(within(earned).getByTestId('split-rewards-supporter').textContent).toMatch(/^SettledSimulatedLocked until you qualify\$12\.40/)
+    expect(within(earned).getByTestId('split-rewards-supporter').textContent).toMatch(/^SettledLocked until you qualify\$12\.40/)
     expect(within(unified).getByTestId('split-rewards-note').textContent).toMatch(/^Simulated supporter rewards, settled monthly\. /)
     // Points first: the hero has the score and this month, the eligibility panel what isn't settled yet.
     const hero = screen.getByTestId('split-points-hero')
@@ -9171,6 +9233,48 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     await screen.findByText('A quiet post')
     await settle()
     expect(screen.queryByTestId('post-views')).toBeNull()
+  })
+
+  it('UX-23 (decision F3): every member who may see a post sees its viewers from 5; one batched read; only the creator opens Post insights', async () => {
+    const f = fakeApi()
+    const mine = f.seedPost('me', 'My busy post')
+    const quietMine = f.seedPost('me', 'My quiet post')
+    f.follows.add(f.key('me', 'c1'))
+    const theirs = f.seedPost('c1', 'Their busy post')
+    const quiet = f.seedPost('c1', 'Their quiet post')
+    f.ux.viewerCounts = { [mine]: 1240, [quietMine]: 4, [theirs]: 48, [quiet]: 3 }
+    let insightReads = 0
+    f.api.postInsights = async () => {
+      insightReads++
+      return figures()
+    }
+    renderApp('/app', f.api)
+    await screen.findByText('Their quiet post')
+    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    // Someone else's post: the eye and the number, a plain label named "48 viewers" (nothing to tap).
+    const eye = await byText('Their busy post').findByTestId('post-views')
+    expect(eye.tagName).toBe('SPAN')
+    expect(eye.getAttribute('title')).toBe('48 viewers')
+    expect(eye.querySelector('.sr-only')!.textContent).toBe('48 viewers')
+    expect(eye.querySelector('a, button')).toBeNull()
+    // Below 5 on someone else's post: no eye at all (never a 0, never a made-up figure).
+    expect(byText('Their quiet post').queryByTestId('post-views')).toBeNull()
+    // Your own: the eye opens Post insights, with the number from 5 and without one below.
+    const own = await byText('My busy post').findByRole('link', { name: '1.2k viewers, see Post insights' })
+    expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
+    const ownQuiet = byText('My quiet post').getByRole('link', { name: 'Post insights: how this post is doing' })
+    expect(ownQuiet.textContent).toBe('')
+    // One batched read for every card on screen, never a read per card; and the word is viewers, never views.
+    expect(f.ux.viewerCountCalls.length).toBe(1)
+    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([mine, quietMine, theirs, quiet].sort())
+    expect(insightReads).toBe(0)
+    expect(screen.getAllByTestId('post-views').map((e) => `${e.textContent} ${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`).join(' ')).not.toMatch(/\bviews?\b/i)
+    cleanup()
+    // The post's own page shows the same eye, still not a link for someone else's post.
+    renderApp(`/app/post/${theirs}`, f.api)
+    const pageEye = await screen.findByTestId('post-views')
+    expect(pageEye.tagName).toBe('SPAN')
+    expect(pageEye.textContent).toBe('4848 viewers')
   })
 
   it('UX-06: Insights has "Viewers, last 30 days" with the same figures and threshold, and nothing before the migration', async () => {
