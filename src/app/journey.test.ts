@@ -253,7 +253,9 @@ describe('the app tour (SP-UX-001 UX-03): eight stops, every figure from the ser
   it('describes the idea without numbers when the server has no figures', () => {
     for (const f of [{ schedule: null, progress: null }, { schedule: undefined, progress: undefined }]) {
       const t = text(f)
-      expect(t).not.toMatch(/\d/)
+      // The one number left is the published Rules' (Rewards Rules 1.1), not a server figure.
+      expect(t).toContain('count for more, 24 hours after they join your Clique.')
+      expect(t.replace('24 hours', '')).not.toMatch(/\d/)
       expect(t).toContain('Supporters qualify for rewards at the qualification target, after a review.')
     }
   })

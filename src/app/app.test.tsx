@@ -5650,7 +5650,8 @@ describe('the app tour (SP-UX-001 UX-03): one tour, eight stops, offered once pe
     renderApp('/app', fake.api)
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: /Start the tour/ }))
     for (let i = 0; i < 8; i++) {
-      expect(card().getByTestId('tour-message').textContent).not.toMatch(/\d/)
+      // Only the published Rules' Clique wait (Rewards Rules 1.1) is a number without the server.
+      expect(card().getByTestId('tour-message').textContent!.replace('24 hours after they join your Clique', '')).not.toMatch(/\d/)
       if (i < 7) fireEvent.click(card().getByRole('button', { name: 'Next' }))
     }
   })
