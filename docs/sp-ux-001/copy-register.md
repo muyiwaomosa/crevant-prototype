@@ -153,7 +153,7 @@ Columns: **Where** (file:line), **Now**, **Proposed**, **Why**, **Cat**
 |---|---|---|---|---|---|---|
 | H18 | `MemberArea.tsx:493-503` | Header: logo and a "Create a post" button | Logo, then two icon buttons: **Insights** (`aria-label` and tooltip "Insights"), **Settings** ("Settings"). No + Create in the header | Brief: header icons; Create stays in the navigation | N | |
 | H19 | `pages.tsx:249-250` | "Loading your feed…" | "Loading Home…" | Home, not feed | T | |
-| H20 | `pages.tsx:287-288`, `pages.tsx:579-581` | "Your feed is quiet" / "Follow people to see their posts here, newest first. Nobody is added to your feed for you." | "Home is empty" / "Follow people to see their posts here." Button "Discover people" | Shorter; "nobody added" moves to the tour (Home stop) | T, R, P | |
+| H20 | `pages.tsx:287-288`, `pages.tsx:579-581` | "Your feed is quiet" / "Follow people to see their posts here, newest first. Nobody is added to your feed for you." | Superseded by D6.2 (approved): "Your feed is quiet" / "Your feed. Your connections." Button "Discover people" | Shorter; the guarantee is in the tour (D6.3) and Help (D6.5) | T, R, P | |
 | H21 | `pages.tsx:269-270` | "Nothing new yet" / "You follow 3 people, and they haven't posted yet. Their posts will appear here, newest first." | "Nothing new yet" / "The 3 people you follow haven't posted yet." | Reduction | R | |
 | H22 | `pages.tsx:257-258` | "Your Clique is quiet" / "My Clique shows posts from the creators you chose for your Clique, newest first. Add creators you follow to see them here." | "Your Clique is empty" / "Add creators you follow to see their posts here." Button "Add to Clique" | Reduction; one Clique verb | T, R | |
 | H23 | `pages.tsx:226` | "Manage Clique" | "Edit Clique" | Matches the Clique row button | T | |
@@ -347,7 +347,7 @@ Columns: **Where** (file:line), **Now**, **Proposed**, **Why**, **Cat**
 | F20 | `relationships.tsx:89` | "Follow people first, then choose who belongs in your Clique." / "Add creators from Following below. You can change them at any time." | "Follow people first." / "Add creators from Following below." | Reduction | R | |
 | F21 | `relationships.tsx:122` | "Everyone you follow. Unfollowing also removes someone from your Clique." | "Unfollowing also removes them from your Clique." | Reduction | R | |
 | F22 | `relationships.tsx:384` | "Non-binding. Nothing is charged, now or later. This tells Ada and Splitpost what people would be willing to support." | Unchanged | Rules §9 disclosure | | LEGAL, REWARD |
-| F23 | `discover.tsx:39` | "New creators matched to your interests. Never ranked by your Connection Score." | "Matched to your interests." Ranking promise moves to Help | Reduction | R, P | |
+| F23 | `discover.tsx:39` | "New creators matched to your interests. Never ranked by your Connection Score." | Superseded by D6.1 (approved): "Discover content that matches your interests." Ranking promise in Help (D6.5) | Reduction | R, P | |
 | F24 | `discover.tsx:40-41` | "People to follow. Those who share your interests come first." / "Choose a topic to see its latest posts." | "People to follow." / "Latest posts by topic." | Reduction | R | |
 | F25 | `discover.tsx:306, 469` | "You haven't chosen any interests yet, so these are recent posts from across Splitpost." | "Showing recent posts. Pick interests for a better match." | Next action | R | |
 | F26 | `discover.tsx:351-352, 487-488` | "There are no recent posts from people you don't follow yet. Choose your interests, or browse a topic." | "Nothing new outside who you follow. Try a topic." | Reduction | R | |
@@ -475,6 +475,32 @@ question:
 
 Then: Activity (5 latest, "Show all"), Levels, Invite friends, and the one
 disclosure line (S48). `REWARD`
+
+### 2.12 Founder decisions, December 1 (approved)
+
+These rows are **approved** (founder, December 1) and implemented on
+`claude/sp-ux-001-r2-amend`. Where a row above proposed something else, this
+section wins.
+
+| # | Where | Approved copy | Notes | Flags |
+|---|---|---|---|---|
+| D2.1 | `covers.tsx`, cover button | "Add cover" (no cover yet) / "Edit cover" (a cover set) | Approved verbatim | |
+| D2.2 | `covers.tsx`, cover editor | "Reposition" | Approved verbatim | |
+| D2.3 | `covers.tsx`, remove confirmation | "Remove your cover? The Splitpost cover will show instead." | Approved verbatim | |
+| D3.1 | `postInsights.tsx`, the eye on other members' posts (5 or more viewers) | Visible number (compact, e.g. "48", "1.2k"); accessible name and tooltip "48 viewers" | A plain label, not a control. Below 5 viewers: no eye at all on other members' posts. Never "views", never 0, never an estimate | PRIVACY (notice line pending, F2) |
+| D3.2 | `postInsights.tsx`, the eye on your own posts | From 5 viewers: number, named "48 viewers, see Post insights"; below 5: no number, named "Post insights: how this post is doing" | Opens Post Insights (creator only), as before | PRIVACY |
+| D3.3 | `postInsights.tsx`, `insights.tsx` | Unique metric: "Viewers" (definition: "A viewer saw at least half the post for 2 seconds, or opened it. Each person counts once."). Total views: "Not measured yet". Hub line: "Viewers: each person counts once. Total views: Not measured yet." Post Insights note: "Total views and reading time: Not measured yet." | Replaces I20's proposal ("Viewers, not views. Total views arrive in January.") | |
+| D5.1 | `insights.tsx`, Audience | (removed) the "Non-binding · N people say they would support your work: N at $5 a month… Nothing is charged." line | No monetary support intention on the Insights hub | REWARD |
+| D5.2 | `splitNarrative.tsx`, What you've earned | Group headings "Actual income" (tag Actual; sub-row "Paid to you") and "Simulated earnings" (tag Simulated; sub-rows "Not settled yet" and "Settled", or "Accumulated so far" without the one-currency economy) | The three founder labels are the top level; the former groups are sub-rows | REWARD |
+| D5.3 | `splitNarrative.tsx`, below What you've earned, collapsed by default | Title "Potential monthly support" with tag "Non-binding". Line: "Non-binding expressions of interest. Not earnings, a subscription, a commitment or a payment." Rows: "People who said they would support you · N", then "$3 a month", "$5 a month", "$10 a month", "Not sure yet" with their counts (only those above 0). Empty: "Nobody has said so yet." | Kept apart from Actual income and Simulated earnings; the founder views are unchanged | REWARD, LEGAL |
+| D6.1 | `discover.tsx`, For you purpose | "Discover content that matches your interests." | Replaces "New creators matched to your interests. Never ranked by score." (F23) | |
+| D6.2 | `pages.tsx`, empty Home (and its fallback) | Title "Your feed is quiet" (unchanged); line "Your feed. Your connections."; button "Discover people" (unchanged) | Replaces "Follow people to see their posts here, newest first. Nobody is added for you." (H20) | |
+| D6.3 | `tour.tsx`, Home stop | "Posts from the people you choose to follow, newest first. Your feed, your connections." | The guarantee, once, positively | |
+| D6.4 | `tour.tsx`, Discover stop | "New people, matched to your interests. Every creator gets a fair turn, and every post says why you're seeing it." | Replaces "… nothing is ranked by anyone's score." | |
+| D6.5 | `guide.tsx`, Help card "How Home and Discover work" | "Home. Posts from the people you choose to follow, newest first. Your feed, your connections." / "Discover. New people matched to your interests, with a fair turn for every creator. A few recent reposts can move a post up a place or two; popularity, scores and rewards never set the order." | Said once in Help; the getting-started step no longer repeats "Nobody is added for you." | |
+
+Counts (section 5) are those of the original register; this section adds 14
+approved rows.
 
 ---
 

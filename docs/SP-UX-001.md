@@ -920,10 +920,10 @@ copy register, **M2** the migration `20261231500000` (10.4).
 | UX-20 | Home header: Insights and Settings icons, no + Create; one destination each | Refinement | No | S | H | 1 |
 | UX-21 | Interactive contextual tour | Replaces UX-03's inline tour and Getting started on Home | **Yes, small** (M2: tour progress) | L | K | 1 (release valve: 10.5) |
 | UX-22 | Boost your score | New capability (read-only) | **Yes** (M2: one read function) | M | J, M2 | 1 |
-| UX-23 | Engagement order and the eye on every card | Refinement | No | S | I | 1 |
+| UX-23 | Engagement order and the eye on every card (viewer counts for everyone who may see the post: F3, approved Dec 1) | Refinement | **Yes, small** (M2: `app_post_viewer_counts`) | S | I, M2 | 1 |
 | UX-24 | Post Insights: Overview, Audience, Attention | Extends UX-06 | Phase 1 **yes** (M2); Phase 2 instrumentation | M, then L | I, M2; Phase 2 | 1, 2, 3 |
 | UX-25 | Repost restored as its own action; Share is external only | Refinement (reverses UX-05's single Share) | **Yes, small** (M2: resurface once under undo and redo) | S–M | I, M2 | 1 |
-| UX-26 | Repost as a bounded secondary Discovery signal | Change to D6 | Yes (Phase 2 migration) | M | Phase 2 | 2, after decision F4 |
+| UX-26 | Repost as a bounded secondary Discovery signal (F4, approved Dec 1) | Change to D6 | **Yes** (M2: `app_discover_feed` replaced) | M | M2 | 1 |
 | UX-27 | Swipe-down dismissal for every bottom sheet | Refinement | No | S | L | 1 |
 | UX-28 | My Split simplification | Refinement of UX-12 | No | M | J | 1 |
 | UX-29 | App-wide copy review | Copy | No | M | Q | 1 |
@@ -1064,11 +1064,23 @@ copy register, **M2** the migration `20261231500000` (10.4).
   photo, video, resurfaced, Discover, Saved, profile tabs): **Like → Comment →
   Repost → Share → Save → Visibility (eye)**. Today the order is Save,
   Comment, Share, Like, eye (`components.tsx`, `PostItem`).
-* **The eye.** On your own posts it shows the unique-viewer count (the
-  server's figure from `app_post_insights`, withheld below 5) and opens Post
-  Insights. On other members' posts, see decision F3: recommended to show the
-  count only at 5 or more, after the notice line; until then the eye appears
-  on your own posts only.
+* **The eye (decision F3, approved December 1).** Every member who may see a
+  post sees the eye and its unique-viewer count once the post has 5 or more
+  viewers ("48 viewers": viewers, never views, since only each member's first
+  view is recorded). Below 5 it shows no number on your own posts and no eye
+  on other members' posts; never a 0 or an estimate. On your own posts the eye
+  opens Post Insights (creator only); on other members' posts it is a plain
+  label with an accessible name such as "48 viewers". The figure is the
+  server's (`app_post_viewer_counts`, M2), counted exactly as Post Insights
+  counts unique viewers, read in batches of up to 100 posts for the cards on
+  screen and cached for two minutes. The function answers only for posts the
+  caller may see, by the post page's rules (`app_post`): live (not deleted by
+  its author and not hidden by a moderator, which sets `deleted_at`), by a
+  member visible to the caller (complete profile, active membership, not
+  suspended, no block either way). Nothing is returned for any other post or
+  below 5, and no member id ever. Showing the count to other members needs the
+  privacy notice line in `docs/sp-ux-001/privacy-notice-covers-draft.md`
+  ("Other lines the same v1.1 needs") before it ships to member Production.
 * **Dependencies.** UX-25 (the Repost control).
 * **Acceptance.** The same order everywhere (one test across formats); each
   control keeps its permission checks (no repost of your own post; Share only
@@ -1126,27 +1138,54 @@ copy register, **M2** the migration `20261231500000` (10.4).
   gives one award, one card, and moves the card at most once; the Reposts tab
   lists active reposts; the confirmation never states a viewer count.
 
-#### UX-26. Repost as a bounded Discovery signal (decision F4)
+#### UX-26. Repost as a bounded Discovery signal (decision F4: approved December 1, now Phase 1)
 
 * **Requirement.** Unique legitimate reposts may lift a post slightly within
   For you; they never override interest tiers, fair exposure, recency or
   integrity, and are not a popularity ranking.
-* **Proposed bound (Phase 2).**
-  * Signal = distinct reposters in the last 7 days, counted only when the
-    reposter is a visible member in good standing (`sim.in_good_standing`),
-    not the author, with no integrity flag in the last 30 days, and an account
-    at least 7 days old. Capped at 2; each repost stops counting 7 days after
-    it was made. Dedupe comes from the reposts primary key.
-  * It acts only inside a band of `app_discover_feed`'s existing order (same
-    tier, same per-creator position), moving a post at most 2 places within
-    that band. It never crosses tiers, never adds a third post per creator,
-    never applies to posts older than 7 days, and never uses likes, views or
-    scores.
-  * Delivered as a replacement of `app_discover_feed` (created by M, not held;
-    same signature, so no client change), with the rollback restoring M's
-    body.
-* **Why Phase 2.** With up to 25 pilot members the signal is too sparse to
-  matter, and D6 ("no popularity ranking") is the founder's decision.
+* **The rule, as built in M2** (`social.discover_repost_lift` and
+  `app_discover_feed`, replaced with the same signature, so no client change):
+  1. **M's order stays primary.** Tier (in your interests, then outside them),
+     then the round (every creator's newest post before anyone's second; at
+     most two per creator), then, inside each tier and round (a *band*), M's
+     position: the daily fair rotation of creators, then recency. Eligibility
+     and exclusions are M's, unchanged.
+  2. **Which reposts count.** One per member per post (the reposts primary
+     key), only while the repost is active, aged from that member's *first*
+     repost of the post (`social.repost_firsts`), so undoing and redoing never
+     counts twice or refreshes it. Only reposts first made in the last 7 days.
+     Never the author's own. Only reposters who are visible to the viewer
+     (complete profile, active membership, not suspended, no block with the
+     viewer), with no block either way with the author, in good standing (no
+     restriction or suspension in force, read from moderation), with no
+     integrity flag in the last 30 days (`sim.integrity_flags`: reciprocal
+     engagement, pair concentration, referral lockstep, repetitive content,
+     artificial playback), and whose account was at least 7 days old when
+     they first reposted. Points, awards, holds and every other economy
+     record are never read (distribution never reads progression, checks 033
+     and 034).
+  3. **The signal.** Each counted repost weighs `1 - age / 7 days` (linear
+     decay to 0). `signal = min(2, log2(1 + sum of weights))`, and
+     `places = round(signal)`: one fresh repost gives 1 place (kept while its
+     weight is at least 0.42, about 4 days), three fresh reposts give 2, and
+     nothing gives more than 2.
+  4. **The nudge.** Only for posts under 7 days old. Inside its band a post is
+     placed as if it stood `places` earlier (order: tier, round, M's position
+     minus places, then the lifted post first on a tie, then M's position). So
+     a post moves at most 2 places, up or down, and only within its tier and
+     round: it never crosses a tier or a round, never adds a post for a
+     creator, and followers, likes, views, Connection Score, points and
+     rewards play no part.
+* **Tests.** `supabase/tests-local/455_ux_refinement_amend.sql`: three fresh
+  reposts move the last post of a round exactly 2 places and six move it no
+  further; a post older than 7 days is never lifted; round-two posts stay
+  after every round-one post however often reposted; at most two posts per
+  creator; tiers hold; a creator with ten followers, ten likes and six
+  reposts moves 2 places and no further, while followers and likes alone move
+  nothing; undo and redo neither double-count nor refresh; self-reposts, new
+  accounts, flagged, restricted, suspended and blocked-by-author reposters
+  never count; a 6-day-old pair gives no place. Check 052 holds the order
+  expression and the exclusions; the rollback restores M's body.
 
 #### UX-27. Swipe-down dismissal for bottom sheets
 
@@ -1171,6 +1210,17 @@ copy register, **M2** the migration `20261231500000` (10.4).
 * **Kept distinctions.** Score versus eligibility (qualifying score, target,
   review), actual income (zero), simulated estimates, settled amounts and
   locked amounts, each labelled. No points-to-cash rate.
+* **Support intentions (decision 5, approved December 1).** "What you've
+  earned" names the founder's distinctions: **Actual income** (sub-row "Paid
+  to you") and **Simulated earnings** (sub-rows "Not settled yet" and
+  "Settled", or "Accumulated so far" without the one-currency economy). Below
+  them, apart and collapsed by default, **Potential monthly support**: the
+  non-binding support intentions members recorded for you (`app_my_audience`:
+  the count and each amount, e.g. "$5 a month · 2"), with one line:
+  "Non-binding expressions of interest. Not earnings, a subscription, a
+  commitment or a payment." The Insights hub no longer shows them (no monetary
+  line on Insights). The founder's and investors' views keep reading the same
+  data unchanged.
 * **Acceptance.** The four answers above the fold at 375×667; no dollar figure
   before points and eligibility; every dollar figure marked Simulated; both
   economy settings still render.
@@ -1336,12 +1386,14 @@ bypasses the threshold; likes are outside "engaged".
 * New: one read-only, own-data function, `app_boost_overview()` (10.4). No
   economic change, no new data collected, no privacy change.
 
-**Discovery repost signal (UX-26).** As in UX-26: a replacement of
-`app_discover_feed` (M's own, not held); distinct legitimate reposters in 7
-days, capped at 2, each counting for 7 days; at most 2 places within a tier
-and creator band; integrity exclusions (good standing, visible, not the
-author, no recent integrity flag, account at least 7 days old); dedupe by the
-reposts primary key. Phase 2, after decision F4. No held function is touched.
+**Discovery repost signal (UX-26).** As in UX-26 (approved December 1, built
+in M2): a replacement of `app_discover_feed` (M's own, not held); distinct
+legitimate reposters whose first repost is under 7 days old, each decaying
+linearly over 7 days, `round(min(2, log2(1 + sum)))` places; at most 2 places
+within a tier and round; integrity exclusions (good standing read from
+moderation, visible, no block with the author, not the author, no integrity
+flag in 30 days, account at least 7 days old); dedupe by the reposts primary
+key and the first repost time. No held function is touched.
 
 **Repost and Share split (UX-25).** Existing tables and award paths:
 `social.reposts` and the `repost` award (trigger `rewards_reposts`);
@@ -1392,10 +1444,11 @@ M2. D11's reversal on undo stays with Rules 1.2.
   with the threshold. That's a notice version with re-acceptance, best bundled
   with Rules 1.2 in January.
 
-### 10.4 Migration `20261231500000_ux_refinement.sql` (built Dec 1, not applied; release in 10.7)
+### 10.4 Migration `20261231500000_ux_refinement.sql` (built Dec 1, amended Dec 1 for F3 and F4, not applied; release in 10.7)
 
 One migration after `20261231400000`, independent of the held migrations. It
-creates new objects and replaces only `app_feed_resurfaced`, which M created.
+creates new objects and replaces only `app_feed_resurfaced` and
+`app_discover_feed`, which M created (and the drain claim, 10.7).
 It needs its own behaviour test, staging check (`052_ux_refinement.sql`),
 tested staging rollback (restoring M's `app_feed_resurfaced`), and the
 founder's apply gates.
@@ -1434,10 +1487,16 @@ founder's apply gates.
    `social.member_milestones`; `app_mark_tour_step(version, step)`, own-data
    and idempotent; `app_my_tour_progress()` to read them (M's
    `app_my_milestones` stays unchanged).
+6. **Viewer counts on posts (UX-23, decision F3, added December 1):**
+   `app_post_viewer_counts(posts)`, at most 100 posts: unique viewers of each
+   post the caller may see, only at 5 or more, through the server-only
+   `social.post_viewer_counts` (the author's insights' own counting).
+7. **Reposts as a bounded Discovery signal (UX-26, decision F4, added
+   December 1):** `social.discover_repost_lift` (server only) and
+   `app_discover_feed` replaced, same signature (the rule in UX-26).
 
-Not in it: the Discovery repost signal (Phase 2), attention recording (Phase
-2), viewer identities (Phase 3), and any points, cap, settlement or ledger
-change. Every new member function is security definer with an empty search
+Not in it: attention recording (Phase 2), viewer identities (Phase 3), and
+any points, cap, settlement or ledger change. Every new member function is security definer with an empty search
 path, granted to `authenticated` only (never `anon`), and behind the
 policy-acceptance gate like M's functions.
 
@@ -1445,7 +1504,8 @@ policy-acceptance gate like M's functions.
 
 **Phase 1: December staging acceptance and the December 23 pilot (existing
 data).** UX-19 (built; the Production switch per F2), UX-20, UX-21, UX-22,
-UX-23, UX-24 (A and D figures), UX-25, UX-27, UX-28, UX-29, and migration M2.
+UX-23 (with viewer counts for everyone, F3), UX-24 (A and D figures), UX-25,
+UX-26 (approved December 1), UX-27, UX-28, UX-29, and migration M2.
 
 | Package | Contents | Depends on | Target |
 |---|---|---|---|
@@ -1469,8 +1529,7 @@ database plan.
 instrumentation (O2, same-post U3, X1 to X4, V1 and V2 for all plays, V7, H8,
 completed-share recording, the view surface for U4 and O11), with its own
 migration and a privacy notice version with re-acceptance, bundled with Rules
-1.2 (D11) in the January release (section 7). The Discovery repost signal
-(UX-26) after decision F4. Prerequisites: the notice text approved, two weeks
+1.2 (D11) in the January release (section 7). Prerequisites: the notice text approved, two weeks
 of Phase 1 data reviewed, and a staging soak of the heartbeat for rate and
 accuracy.
 
@@ -1489,10 +1548,23 @@ with every prerequisite in 10.3. Not scheduled.
   switch off on Production, the Reposts tab on your own profile only and the
   eye on your own posts only. **Recommended: v1.1 in December**, so the cohort
   accepts one notice, once, before the pilot.
-* **F3. View counts on other members' posts:** show the count at 5 or more to
-  everyone (recommended; needs F2's notice line), or to the creator only.
-* **F4. Discovery repost signal:** approve the bound in UX-26 as consistent
-  with D6, for Phase 2, or keep Discovery free of any engagement signal.
+* **F3. View counts on other members' posts: decided December 1.** Shown to
+  every member who may see the post, at 5 or more unique viewers, labelled
+  viewers (UX-23); Post Insights stays creator-only. Needs F2's notice line
+  before member Production shows it.
+* **F4. Discovery repost signal: approved December 1, brought into Phase 1**
+  (UX-26, M2).
+* **Decision 5 (December 1):** support intentions leave the Insights hub and
+  show in My Split as "Potential monthly support" (UX-28).
+* **Decision 6 (December 1):** For you's purpose line is "Discover content
+  that matches your interests."; the empty Home line is "Your feed. Your
+  connections."; the fairness guarantees are said once, positively, in Help
+  ("How Home and Discover work") and the tour's Home and Discover stops.
+* **Decision 2 (December 1):** cover wording approved ("Add cover", "Edit
+  cover", "Reposition", "Remove your cover? The Splitpost cover will show
+  instead."); the privacy notice addition is drafted in
+  `docs/sp-ux-001/privacy-notice-covers-draft.md` for counsel (not
+  published).
 
 Routine choices made here, with the recommendation recorded: likes count as
 engagement in insights (they still earn nothing); the profile tab is renamed
@@ -1508,10 +1580,11 @@ held from member Production and is listed in
 `supabase/members-independent-migrations.txt`: it creates new objects, adds
 three columns to M's `social.member_milestones`, widens three check
 constraints (`ops.media_deletions` buckets, `ops.moderation_actions` and
-`ops.member_notices` kinds) and the switch list, and replaces only two
-functions, neither defined by a held migration: `app_feed_resurfaced` (M's,
-same signature) and `svc_media_drain_claim` (20261213000000, so the drain
-holds reported covers and never hands over a current one). Nothing economic
+`ops.member_notices` kinds) and the switch list, and replaces only three
+functions, none defined by a held migration: `app_feed_resurfaced` and
+`app_discover_feed` (M's, same signatures; the second for UX-26, amended
+December 1) and `svc_media_drain_claim` (20261213000000, so the drain holds
+reported covers and never hands over a current one). Nothing economic
 changes: `app_boost_overview` only reads `sim.point_rules`,
 `sim.connection_rules` and `sim.connection_levels` of the version in force.
 The `profile_covers` switch is created **off**.
@@ -1547,8 +1620,8 @@ The `profile_covers` switch is created **off**.
 **Staging** ([Deploy database to staging](../.github/workflows/deploy-db-staging.yml)):
 1. Mode `plan`: the pending list is exactly `20261231500000`.
 2. Mode `apply`: the staging checks run after it, including `052_ux_refinement.sql`
-   (PASS, twice) and the member surface audit (11 more member functions than
-   before, 225 on a database with every migration; none for visitors; one more
+   (PASS, twice) and the member surface audit (12 more member functions than
+   before, 226 on a database with every migration; none for visitors; one more
    private bucket, `profile-covers`, 300 KB JPEG).
 3. Run the verify query below. Covers stay off until the founder turns
    `profile_covers` on (`app_founder_set_switch`, with a reason) for acceptance.
@@ -1573,9 +1646,10 @@ select
   (select count(*) from supabase_migrations.schema_migrations where version = '20261231500000') as recorded,       -- 1
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname in ('app_cover_status', 'app_cover_begin', 'app_cover_set_focus', 'app_cover_remove', 'app_covers',
-     'app_mod_cover_remove', 'app_boost_overview', 'app_post_insights_detail', 'app_my_top_posts', 'app_my_tour_progress', 'app_mark_tour_step')
+     'app_mod_cover_remove', 'app_boost_overview', 'app_post_insights_detail', 'app_my_top_posts', 'app_my_tour_progress', 'app_mark_tour_step',
+     'app_post_viewer_counts')
      and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-     and not has_function_privilege('anon', p.oid, 'EXECUTE')) as member_functions,                                -- 11
+     and not has_function_privilege('anon', p.oid, 'EXECUTE')) as member_functions,                                -- 12
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname in ('svc_cover_commit', 'svc_cover_orphan')
      and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -1585,6 +1659,9 @@ select
    from storage.buckets where id = 'profile-covers') as bucket_private,                                             -- true
   (select count(*) from social.repost_firsts) >= (select count(*) from social.reposts) as firsts_backfilled,          -- true
   position('ops.cover_report_holds' in (select prosrc from pg_proc where oid = 'public.svc_media_drain_claim(integer)'::regprocedure)) > 0 as drain_holds, -- true
+  position('social.discover_repost_lift' in (select prosrc from pg_proc where oid = 'public.app_discover_feed(text, integer)'::regprocedure)) > 0
+    and not has_function_privilege('authenticated', 'social.discover_repost_lift(uuid[])', 'EXECUTE')
+    and not has_function_privilege('authenticated', 'social.post_viewer_counts(uuid[])', 'EXECUTE') as discovery_and_counts, -- true
   has_table_privilege('authenticated', 'social.profile_covers', 'SELECT') or has_table_privilege('anon', 'social.profile_covers', 'SELECT')
     or has_table_privilege('authenticated', 'social.repost_firsts', 'SELECT') as tables_open;                       -- false
 rollback;
@@ -1597,9 +1674,10 @@ refuses if a later migration is recorded, or if anything a member or
 moderator did is recorded (a cover, an upload or cover event, a report hold,
 a queued cover file, a file in the bucket, a cover removal action or notice,
 a tour step, or the switch ever changed): records are kept. Otherwise it
-restores `app_feed_resurfaced` exactly as 20261231400000 wrote it and
-`svc_media_drain_claim` exactly as 20261213000000 wrote it, removes the
-migration's own objects (the derived `social.repost_firsts` included), the
+restores `app_feed_resurfaced` and `app_discover_feed` exactly as
+20261231400000 wrote them and `svc_media_drain_claim` exactly as
+20261213000000 wrote it, removes the migration's own objects (viewer counts
+and the repost lift included) (the derived `social.repost_firsts` included), the
 tour columns, the switch and the empty bucket, restores the three
 constraints and removes the record. It is tested by
 `scripts/db/rollback-ux-refinement-test.sh`, first in `scripts/db/rollback-test.sh`.
@@ -1613,7 +1691,10 @@ focal bounds, replacement, removal, expiry, failed steps, daily limit,
 visibility, report hold and release, moderator removal, account deletion,
 24-hour sweep; Boost against the rule tables, Like as 0, per caller; insights
 detail threshold, author only, exact figures, nulls, video estimates; top
-posts; repost undo and redo; tour resume); checks 001 to 052 and the member
+posts; repost undo and redo; tour resume) and `455_ux_refinement_amend.sql`
+(December 1 amendments: viewer counts' visibility, threshold and agreement
+with Post Insights; the Discovery repost lift's bounds, dedupe, exclusions,
+tiers, rounds and per-creator limit); checks 001 to 052 and the member
 surface audit on a local Supabase; the rollback test and chain; the guard
 tests; `node --test`, `tsc`, `vitest` (including the avatar cover routes and
 image re-encoding with a GPS-tagged input, and the drain's buckets) and the

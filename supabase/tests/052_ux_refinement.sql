@@ -1,6 +1,7 @@
 -- Staging-safe, read-only: the SP-UX-001 refinement (20261231500000): profile
 -- covers, Boost your score, Post Insights detail and top posts, repost
--- resurfacing once, tour progress. Catalog reads only. Skipped until applied.
+-- resurfacing once, tour progress, viewer counts on posts (F3) and the
+-- bounded Discovery repost lift (F4). Catalog reads only. Skipped until applied.
 
 \set ON_ERROR_STOP on
 select to_regclass('social.profile_covers') is not null as ux_refinement_applied \gset
