@@ -252,7 +252,7 @@ function Period({ days, setDays }: { days: number; setDays: (d: number) => void 
           type="button"
           aria-pressed={days === d}
           onClick={() => setDays(d)}
-          className={`min-h-9 rounded-full px-3 text-meta font-semibold ${days === d ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'bg-white text-ink-700 ring-1 ring-ink-200'}`}
+          className={`min-h-10 rounded-full px-3 text-meta font-semibold ${days === d ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'bg-white text-ink-700 ring-1 ring-ink-200'}`}
         >
           Last {d} days
         </button>
@@ -338,7 +338,7 @@ export function InsightsPage() {
   const contribution = useValue(() => api.myContributionInsights(), [api])
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700" data-testid="insights-back">
+      <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="insights-back">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
       </Link>
       <PageHeader title="Your Insights" subtitle="How your posts and your support are doing, and what to try next. Only you see this." />

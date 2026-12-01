@@ -191,7 +191,7 @@ export function TopicSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-describedby={describedBy}
-        className="h-9 rounded-full border border-ink-200 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        className="h-10 rounded-full border border-ink-200 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
       >
         <option value="">No topic</option>
         {topics.map((t) => (

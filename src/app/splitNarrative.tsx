@@ -113,9 +113,9 @@ function HeroValue({ value }: { value: number }) {
 export function PointsHero({ p }: { p: ConnectionProgress }) {
   const pct = targetPct(p)
   const stats: Array<[string, string, string]> = [
-    // Points, labelled apart from the score above them (as on the Score chip's sheet).
-    ['today', 'points today', `+${fmt(p.today)}`],
-    ['month', 'points this month', `+${fmt(p.thisMonth)}`],
+    // Points, as on the Score chip ("+18 today"); screen readers hear "points" (short labels keep the figures off the seam at 320px).
+    ['today', 'today', `+${fmt(p.today)}`],
+    ['month', 'this month', `+${fmt(p.thisMonth)}`],
     ...(p.qualificationTarget > 0
       ? ([['target', p.qualified ? 'reached' : `to ${fmt(p.qualificationTarget)}`, p.qualified ? 'Qualified' : `${pct}%`]] as Array<[string, string, string]>)
       : []),
@@ -128,7 +128,10 @@ export function PointsHero({ p }: { p: ConnectionProgress }) {
       <dl className="relative flex flex-wrap gap-x-[18px] gap-y-1 text-meta" data-testid="split-hero-stats">
         {stats.map(([key, label, value]) => (
           <div key={key} className="flex flex-col-reverse" data-testid={`split-hero-${key}`}>
-            <dt>{label}</dt>
+            <dt>
+              {label}
+              {(key === 'today' || key === 'month') && <span className="sr-only"> (points earned)</span>}
+            </dt>
             <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
               {value}
             </dd>

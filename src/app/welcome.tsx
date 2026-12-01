@@ -118,7 +118,7 @@ export function WelcomeIntro({ onDone, replay = false }: { onDone: () => void; r
     >
       <div className="flex items-center justify-between px-5 pt-[max(18px,env(safe-area-inset-top))]">
         <Wordmark size="sm" tone="ivory" />
-        <button type="button" onClick={onDone} className="rounded-lg p-2 text-body font-semibold opacity-85 transition-opacity duration-150 ease-out hover:opacity-100 focus-visible:outline-paper">
+        <button type="button" onClick={onDone} className="min-h-10 min-w-10 rounded-lg p-2 text-body font-semibold opacity-85 transition-opacity duration-150 ease-out hover:opacity-100 focus-visible:outline-paper">
           {replay ? 'Close' : 'Skip'}
         </button>
       </div>

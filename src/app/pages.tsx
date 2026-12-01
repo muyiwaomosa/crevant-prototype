@@ -1201,7 +1201,7 @@ export function ProfilePage() {
   if (editing)
     return (
       <>
-        <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
+        <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
         </Link>
         <PageHeader title="Edit your profile" subtitle="Your picture, name, bio and interests, and your settings." />

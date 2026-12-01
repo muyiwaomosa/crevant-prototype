@@ -201,7 +201,11 @@ async function signIn(page, email) {
       const k = await createMember(`uxb-k-${RUN}@example.test`, `uxbk${RUN}`, 'Kemi Creator')
       const viewers = []
       for (let i = 0; i < 5; i++) viewers.push(await createMember(`uxb-v${i}-${RUN}@example.test`, `uxbv${i}${RUN}`, `Viewer ${i}`))
-      for (const v of viewers.slice(0, 2)) sql(`insert into social.follows (follower_id, creator_id) values ('${v}', '${k}') on conflict do nothing`)
+      // Two followers, recorded as app_follow records them (the follow and its history, before the views).
+      for (const v of viewers.slice(0, 2)) {
+        sql(`insert into social.follows (follower_id, creator_id) values ('${v}', '${k}') on conflict do nothing`)
+        sql(`insert into social.follow_events (follower_id, creator_id, action, occurred_at) values ('${v}', '${k}', 'followed', now() - interval '1 hour')`)
+      }
       const post = sql(`insert into social.posts (author_id, body) values ('${k}', 'Studio notes, week one (${RUN})') returning id`).split('\n')[0]
       for (const v of viewers.slice(0, 3)) sql(`insert into social.post_views (viewer_id, post_id, basis) values ('${v}', '${post}', 'visible')`)
       const ctx = await newContext(browser)
