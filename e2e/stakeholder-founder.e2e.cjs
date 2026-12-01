@@ -246,7 +246,7 @@ J.run(async (browser) => {
   await fp.getByLabel('Advertiser (approved)').selectOption({ label: business })
   await fp.getByLabel('Campaign name').fill(campaign)
   await fp.getByLabel('Headline').fill(`Shoes that last the school year ${RUN}`)
-  await fp.getByLabel('Text').fill('Adjustable school shoes for growing feet.')
+  await fp.getByLabel('Text', { exact: true }).fill('Adjustable school shoes for growing feet.')
   await fp.getByLabel('Button label').fill('See the shoes')
   await fp.getByLabel('Landing page').fill('https://littlesteps.example/shoes')
   await fp.getByLabel('Simulated price ($)').fill('60')

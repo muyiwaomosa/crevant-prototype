@@ -274,9 +274,11 @@ const makePhoto = (page, w, h) =>
   const widePost = sql(`select id from social.posts where body = 'Wide one (${RUN})'`)
   for (const id of [firstPost, widePost]) {
     await pageP.goto(`${APP}/app/u/${P.username}`)
-    await pageP.locator(`[data-testid="post-tile"][href="/app/post/${id}"]`).click()
+    // SP-UX-001: the profile lists post cards; each card's time opens the post's own page.
+    await pageP.locator(`[data-testid="post-permalink"][href="/app/post/${id}"]`).click()
     await pageP.waitForURL(`${APP}/app/post/${id}`)
     const card = pageP.getByTestId('post')
+    await card.getByRole('button', { name: 'More options for your post' }).click()
     await card.getByRole('button', { name: 'Delete post' }).click()
     await card.getByRole('button', { name: 'Delete', exact: true }).click()
     await pageP.waitForURL(`${APP}/app`)

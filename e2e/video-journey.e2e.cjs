@@ -344,6 +344,7 @@ const objects = (where) => sql(`select count(*) from storage.objects where bucke
       const page = await ctx.newPage()
       await signIn(page, V.email)
       await page.goto(`${APP}/app/post/${postId}`)
+      await page.getByRole('button', { name: 'More options for your post' }).click()
       await page.getByRole('button', { name: /Delete/ }).first().click()
       const confirm = page.getByRole('button', { name: /^Delete( post)?$/ })
       if (await confirm.count()) await confirm.last().click()

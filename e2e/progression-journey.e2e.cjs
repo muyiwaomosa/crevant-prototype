@@ -153,7 +153,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()

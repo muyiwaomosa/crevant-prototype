@@ -202,7 +202,14 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
                   <MemberUsername member={post.author} /> ·{' '}
                 </>
               )}
-              <When iso={post.createdAt} />
+              {/* The time opens the post's own page (its link, full comments), as it did before the cards were redrawn. */}
+              {linkToPost ? (
+                <Link to={`/app/post/${post.id}`} className="hover:underline" data-testid="post-permalink">
+                  <When iso={post.createdAt} />
+                </Link>
+              ) : (
+                <When iso={post.createdAt} />
+              )}
               <PostMetaLine postId={post.id} />
             </p>
           </div>

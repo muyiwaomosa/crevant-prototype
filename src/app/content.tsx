@@ -90,9 +90,9 @@ export function PostMetaLine({ postId }: { postId: string }) {
   )
 }
 
-/** The card's action (the preview's .act): 13px/600 muted label, a 20px icon, 9px 10px, radius 12, a 40px target; cobalt when pressed. */
+/** The card's action (the preview's .act): 13px/600 muted label, a 20px icon, 9px 10px, radius 12, a 40px target; cobalt when pressed. 6px sides below 360px, so four actions fit a 320px phone. */
 export const actionClass =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 py-[9px] text-meta font-semibold text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100/70 disabled:opacity-60'
+  'inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl px-1.5 py-[9px] min-[360px]:px-2.5 text-meta font-semibold text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100/70 disabled:opacity-60'
 
 /**
  * Save, in the card's action row (6.4): the icon fills and pops once, only

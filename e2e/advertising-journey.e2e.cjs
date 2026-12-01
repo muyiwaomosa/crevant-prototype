@@ -158,7 +158,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -216,7 +216,7 @@ async function signIn(page, email) {
       await page.getByLabel('Advertiser (approved)').selectOption({ label: `Budgetly ${RUN}` })
       await page.getByLabel('Campaign name').fill(`Spring ${RUN}`)
       await page.getByLabel('Headline').fill('Plan your month in minutes')
-      await page.getByLabel('Text').fill('Budgetly shows where your money goes.')
+      await page.getByLabel('Text', { exact: true }).fill('Budgetly shows where your money goes.')
       await page.getByLabel('Button label').fill('Try it free')
       await page.getByLabel('Landing page').fill('https://budgetly.example/start')
       await page.getByLabel('Simulated price ($)').fill('100')

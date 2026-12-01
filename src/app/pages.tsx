@@ -416,7 +416,8 @@ function CliqueRow() {
           <Link
             to="/app/clique"
             title={clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}
-            className="grid size-10 place-items-center rounded-full border border-dashed border-ink-300 text-sp-muted transition-colors hover:border-brand-500 hover:text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
+            // relative: keeps the screen-reader text inside the scrolling row (else it widens the page).
+            className="relative grid size-10 place-items-center rounded-full border border-dashed border-ink-300 text-sp-muted transition-colors hover:border-brand-500 hover:text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
           >
             {clique.length === 0 ? <UserPlus className="size-5" aria-hidden="true" /> : <Users className="size-5" aria-hidden="true" />}
             <span className="sr-only">{clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}</span>

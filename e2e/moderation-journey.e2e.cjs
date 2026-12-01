@@ -173,7 +173,8 @@ async function signIn(page, email) {
   const pageA = await ctxA.newPage()
   await signIn(pageA, A.email)
   await pageA.goto(`${APP}/app/u/${A.username}`)
-  await pageA.getByTestId('post-tile').filter({ hasText: postText }).waitFor()
+  // SP-UX-001 UX-10: the profile lists full post cards (the preview), not a grid of tiles.
+  await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
   await pageA.goto(`${APP}/app/profile`)
   await pageA.getByRole('heading', { name: 'Settings' }).waitFor()
   check('the reported member sees no Moderation link', (await pageA.getByRole('link', { name: 'Moderation' }).count()) === 0)
@@ -264,7 +265,7 @@ async function signIn(page, email) {
       check('"People you might like" with the confirmation has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
       await fits(pageC, '"People you might like"')
     }
-    await pageC.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await pageC.getByRole('button', { name: 'Go to my feed' }).click()
     await pageC.getByRole('heading', { name: 'Home' }).waitFor()
     await pageC.reload()

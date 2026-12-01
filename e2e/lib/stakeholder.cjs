@@ -183,7 +183,7 @@ function journey(name, password) {
     await Promise.race([skip.waitFor(), home.waitFor()])
     if (await skip.isVisible().catch(() => false)) {
       await skip.click()
-      await page.getByRole('button', { name: 'Continue' }).click()
+      // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
       await page.getByRole('button', { name: 'Go to my feed' }).click()
     }
     await home.waitFor()
@@ -207,7 +207,7 @@ function journey(name, password) {
     await page.waitForURL(`${APP}/app`)
     // SP-UX-002: a brand-new account sees the value-first welcome first.
     await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click({ timeout: 15000 })
-    await page.getByText('Step 1 of 5: Your name').waitFor({ timeout: 15000 })
+    await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
     return { subject, confirmLink: href }
   }
   async function nameStep(page, username, displayName) {

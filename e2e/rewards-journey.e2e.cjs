@@ -159,7 +159,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -254,12 +254,12 @@ async function signIn(page, email) {
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.waitForURL(`${APP}/app`)
       await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click({ timeout: 15000 })
-      await page.getByText('Step 1 of 5: Your name').waitFor({ timeout: 15000 })
+      await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
       await page.getByLabel('Username').fill(`rwn${RUN}`)
       await page.getByLabel('Display name').fill('Nia New')
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.getByRole('button', { name: 'Skip the rest' }).click()
-      await page.getByRole('button', { name: 'Continue' }).click()
+      // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
       await page.getByRole('button', { name: 'Go to my feed' }).click()
       await page.getByRole('heading', { name: 'Home' }).waitFor()
       const n = sql(`select id from auth.users where email = '${emailN}'`)
