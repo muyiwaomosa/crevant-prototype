@@ -144,7 +144,9 @@ begin
              where p.prosrc ~ 'sim\.connection_(score|level)\M'
                and (n.nspname || '.' || p.proname) not in ('sim.connection_level', 'sim.check_connection_qualification', 'sim.qualifying_score',
                      'public.app_connection_progress', 'public.app_member_connection', 'public.app_founder_connection_overview',
-                     'public.app_founder_points_reconciliation')) then
+                     'public.app_founder_points_reconciliation',
+                     -- Boost your score (20261231500000): the member's own score, read only.
+                     'public.app_boost_overview')) then
     bad := bad || 'something other than the connection functions reads the Connection Score'::text;
   end if;
   if exists (select 1 from pg_proc p where (p.proname ~ '(feed|discover|search|ad_for|home|catch_up|suggested)') and p.prosrc ~ 'sim\.connection_') then

@@ -344,6 +344,13 @@ begin
                                   'public.app_discover_feed(text,integer)', 'public.app_discover_empty_reason()',
                                   'public.app_post_insights(uuid)', 'public.app_my_audience_summary(integer)'];
   end if;
+  -- SP-UX-001 refinement (20261231500000): profile covers, Boost your score, Post Insights detail, top posts, tour progress.
+  if to_regclass('social.profile_covers') is not null then
+    expected := expected || array['public.app_cover_status()', 'public.app_cover_begin()', 'public.app_cover_set_focus(numeric,numeric)',
+                                  'public.app_cover_remove()', 'public.app_covers(uuid[])', 'public.app_mod_cover_remove(uuid,text)',
+                                  'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
+                                  'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
@@ -661,9 +668,18 @@ begin
                        and pg_catalog.to_regprocedure('ads.creative_ready(uuid)') is not null)
                    -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB.
                    or (id = 'post-videos' and name = 'post-videos' and public is false and file_size_limit = 115343360
-                       and allowed_mime_types = array['video/mp4', 'image/jpeg'] and pg_catalog.to_regclass('ops.video_device_tests') is not null))$q$ into buckets;
+                       and allowed_mime_types = array['video/mp4', 'image/jpeg'] and pg_catalog.to_regclass('ops.video_device_tests') is not null)
+                   -- Profile covers (20261231500000): the private profile-covers bucket, JPEG only, at most 300 KB.
+                   or (id = 'profile-covers' and name = 'profile-covers' and public is false and file_size_limit = 307200
+                       and allowed_mime_types = array['image/jpeg'] and pg_catalog.to_regclass('social.profile_covers') is not null))$q$ into buckets;
       if buckets > 0 then
-        raise exception 'FAIL: a storage bucket other than the private avatars, post-photos and post-videos buckets (and the public ad-creatives bucket) exists, or its settings changed';
+        raise exception 'FAIL: a storage bucket other than the private avatars, post-photos, post-videos and profile-covers buckets (and the public ad-creatives bucket) exists, or its settings changed';
+      end if;
+      if pg_catalog.to_regclass('social.profile_covers') is not null then
+        execute $q$select count(*) from storage.buckets where id = 'profile-covers'$q$ into buckets;
+        if buckets <> 1 then
+          raise exception 'FAIL: the private profile-covers bucket is missing';
+        end if;
       end if;
       if pg_catalog.to_regclass('ops.video_device_tests') is not null then
         execute $q$select count(*) from storage.buckets where id = 'post-videos'$q$ into buckets;
