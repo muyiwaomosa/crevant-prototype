@@ -9,6 +9,7 @@ import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
+import { TourReplayRow } from './tour'
 import { PostTile, ProfileCover } from './tiles'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
@@ -375,7 +376,7 @@ function CliqueRow() {
   // seafoam ring and a seafoam count chip for unseen posts (a hairline ring when caught up), names
   // for assistive technology, and Edit Clique as a 40px dashed circle. About 64px tall on a phone.
   return (
-    <section aria-labelledby="clique-row-title" className="flex items-center gap-3 rounded-[18px] bg-card py-3 pl-3 ring-1 ring-hairline" data-testid="clique-row">
+    <section aria-labelledby="clique-row-title" className="flex items-center gap-3 rounded-[18px] bg-card py-3 pl-3 ring-1 ring-hairline" data-testid="clique-row" data-tour="clique-row">
       <h2 id="clique-row-title" className="w-12 shrink-0 text-caption font-bold uppercase leading-tight tracking-[0.06em] text-sp-muted">
         Your Clique
       </h2>
@@ -1287,6 +1288,10 @@ export function SettingsPage() {
               </Link>
             </li>
           ))}
+          {/* SP-UX-001 UX-21: the tour again, from the header's gear. */}
+          <li>
+            <TourReplayRow />
+          </li>
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>

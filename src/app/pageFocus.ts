@@ -41,6 +41,8 @@ export function usePageFocus(mainId = 'main') {
     }
     const main = document.getElementById(mainId)
     if (!main || main.contains(document.activeElement)) return
+    // The interactive tour moves between pages itself and keeps focus in its dialog (tour.tsx).
+    if (document.activeElement?.closest?.('[data-tour-dialog]')) return
     main.focus({ preventScroll: true })
   }, [pathname, mainId])
 }

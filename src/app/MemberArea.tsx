@@ -23,7 +23,7 @@ import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
-import { TourProvider } from './tour'
+import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
@@ -101,6 +101,8 @@ function Gate() {
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      {/* SP-UX-001 UX-21: while the tour is open, nothing below writes to the server (tour.tsx). */}
+      <TourSandboxProvider>
       {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
       <PolicyGate>
       <OfficialProvider>
@@ -131,6 +133,7 @@ function Gate() {
       </AvatarProvider>
       </OfficialProvider>
       </PolicyGate>
+      </TourSandboxProvider>
     </ProfileProvider>
   )
 }
@@ -464,8 +467,8 @@ const NAV = [
 
 /** The header's two utilities (SP-UX-001 r2): the one Insights hub and Settings. */
 const HEADER_TOOLS = [
-  { to: '/app/insights', label: 'Insights', icon: NavIcons.insights, testId: 'header-insights' },
-  { to: '/app/settings', label: 'Settings', icon: NavIcons.settings, testId: 'header-settings' },
+  { to: '/app/insights', label: 'Insights', icon: NavIcons.insights, testId: 'header-insights', tour: 'insights' },
+  { to: '/app/settings', label: 'Settings', icon: NavIcons.settings, testId: 'header-settings', tour: 'settings' },
 ]
 
 /**
@@ -512,6 +515,7 @@ function MemberLayout() {
                     aria-label={t.label}
                     title={t.label}
                     data-testid={t.testId}
+                    data-tour={t.tour}
                     className={({ isActive }) =>
                       clsx(
                         'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',

@@ -320,8 +320,8 @@ export function GuideReplays({ feedback = false }: { feedback?: boolean }) {
             <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-body font-semibold text-ink-900">Take the app tour</span>
-            <span className="block text-meta text-ink-600">Eight short stops on Home, about a minute.</span>
+            <span className="block text-body font-semibold text-ink-900">Take the tour</span>
+            <span className="block text-meta text-ink-600">See where everything is. Practise on an example; nothing is posted.</span>
           </span>
           <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
         </button>

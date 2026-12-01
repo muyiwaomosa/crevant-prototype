@@ -177,7 +177,7 @@ export function ConnectionScoreChip() {
   const m = nextMilestone(p)
   const pct = Math.round(Math.max(0, Math.min(100, m.pct)))
   return (
-    <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card">
+    <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
       {/* The preview's .score: cobalt, radius 18, 9px 12px; mark | label, value, level, seam, sub | today. */}
       <button
         type="button"

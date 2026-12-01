@@ -70,6 +70,8 @@ import {
   type ProgressionQueue,
   type QualificationStatus,
   type MemberMilestones,
+  type TourProgress,
+  type BoostOverview,
   type TieredPost,
   type DiscoverEmptyReason,
 } from './api'
@@ -131,6 +133,7 @@ import { PostInsightsPage } from './postInsights'
 import { BoostPage } from './boost'
 import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
+import { TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
 
 afterEach(() => {
   cleanup()
@@ -245,6 +248,10 @@ function fakeApi(
     feed: null as TieredPost[] | null,
     reason: null as DiscoverEmptyReason | null,
     feedCalls: 0,
+    // SP-UX-001 refinement (20261231500000): null means "not deployed".
+    tourProgress: null as TourProgress | null,
+    boost: null as BoostOverview | null,
+    boostFails: false,
   }
   const gam = {
     progress: null as ConnectionProgress | null,
@@ -1791,7 +1798,8 @@ function fakeApi(
       return null
     },
     async boostOverview() {
-      return null
+      if (ux.boostFails) throw new AppApiError('network')
+      return ux.boost
     },
     async postInsightsDetail() {
       return null
@@ -1800,10 +1808,14 @@ function fakeApi(
       return null
     },
     async myTourProgress() {
-      return null
+      if (!ux.tourProgress) return null
+      const m = ux.milestones
+      return { ...ux.tourProgress, tourCompletedAt: m?.tourCompletedAt ?? null, tourDismissedAt: m?.tourDismissedAt ?? null }
     },
-    async markTourStep() {
-      return null
+    async markTourStep(version, step) {
+      if (!ux.tourProgress) return null
+      if (ux.tourProgress.tourVersion !== version || ux.tourProgress.tourStep !== step) ux.tourProgress = { ...ux.tourProgress, tourVersion: version, tourStep: step, tourStepAt: new Date().toISOString() }
+      return { ...ux.tourProgress }
     },
     async videoSessionStart(postId) {
       gam.videoStarts.push(postId)
@@ -3412,7 +3424,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     renderApp('/app', fake.api)
     // SP-UX-001 r2: Home's Getting started section is now one compact "Take the tour" card.
     const offer = within(await screen.findByTestId('home-tour-entry'))
-    expect(offer.getByRole('heading', { name: 'Take the tour' })).toBeTruthy()
+    expect(offer.getByRole('heading', { name: 'New here? Take the tour' })).toBeTruthy()
     expect(offer.getByRole('button', { name: 'Start' })).toBeTruthy()
     expect(offer.getByRole('button', { name: 'Not now' })).toBeTruthy()
     expect(screen.queryByTestId('home-guide')).toBeNull()
@@ -5677,168 +5689,565 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
   })
 })
 
-describe('the app tour (SP-UX-001 UX-03): one tour, eight stops, offered once per account', () => {
+describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remembered per account', () => {
+  const dialog = () => screen.getByRole('dialog', { name: /./ })
   const card = () => within(screen.getByTestId('app-tour'))
-  const stopTitle = () => card().getByRole('heading', { level: 2 }).textContent
+  const stop = () => screen.getByTestId('app-tour').getAttribute('data-stop')
+  const next = () => fireEvent.click(card().getByTestId('tour-next'))
+  const PROGRESS: ConnectionProgress = {
+    score: 40, today: 4, level: 1, levelName: 'Member', nextLevel: 2, nextName: 'Connector', nextThreshold: 100, remaining: 60, progressPct: 40,
+    qualificationTarget: 2500, cliqueMultiplier: 5, cliqueMinAgeHours: 24, levels: [], thisMonth: 40, dailyLimit: 200, meetsQualificationTarget: false, unifiedEconomy: true,
+    unsettled: 40, settled: 0, onHold: 0, qualified: false, qualificationState: 'not_eligible', eligibilityPaused: false,
+    settledLockedCents: 0, settledUnlockedCents: 0, onHoldCents: 0,
+  }
+  const SCHEDULE: PointsScheduleItem[] = [
+    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified external share', general: 5, clique: 25, dailyLimit: 3 },
+  ]
+  /** Every call that reaches the data layer, in order. */
+  function recording(api: AppApi) {
+    const calls: string[] = []
+    const wrapped = new Proxy(api, {
+      get(t, prop, r) {
+        const v = Reflect.get(t, prop, r)
+        if (typeof v !== 'function' || typeof prop !== 'string') return v
+        return (...args: unknown[]) => {
+          calls.push(prop)
+          return (v as (...a: unknown[]) => unknown).apply(t, args)
+        }
+      },
+    })
+    return { api: wrapped, calls }
+  }
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+  /** The AppApi method names, from the interface itself. */
+  const apiMethods = () => {
+    const src = readFileSync(join(process.cwd(), 'src/app/api.ts'), 'utf8')
+    const body = src.slice(src.indexOf('export interface AppApi'), src.indexOf('\n}\n', src.indexOf('export interface AppApi')))
+    return Array.from(body.matchAll(/^ {2}([a-zA-Z]+)\(/gm)).map((m) => m[1])
+  }
 
-  it('is offered once on Home, walks eight inline stops, and after Done Home shows no tour UI; recorded on the account', async () => {
+  it('is offered once on Home; Start opens a labelled dialog that spotlights the real Home navigation and walks every stop across the real screens; Done is recorded once', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    fake.gam.progress = PROGRESS
+    fake.gam.schedule = SCHEDULE
+    renderApp('/app', fake.api)
+    const entry = await screen.findByTestId('home-tour-entry')
+    expect(entry.getAttribute('data-state')).toBe('offer')
+    expect(within(entry).getByText('One minute. Learn by doing.')).toBeTruthy()
+    fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+    // A modal step dialog, labelled by the stop's title and described by its text; the page stays behind it.
+    const d = dialog()
+    expect(d.getAttribute('aria-modal')).toBe('true')
+    expect(d.getAttribute('aria-labelledby')).toBe('tour-title')
+    expect(screen.getByRole('dialog', { name: 'Home' })).toBe(d)
+    expect(d.getAttribute('aria-describedby')).toBe('tour-message')
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 12')
+    expect(document.activeElement).toBe(card().getByRole('heading', { level: 2 }))
+    // The spotlight is on the real navigation item, not a picture of it.
+    expect(d.getAttribute('data-anchor')).toBe('home')
+    expect(screen.getByTestId('tour-spotlight').getAttribute('data-anchor')).toBe('home')
+    expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
+    const seen: string[] = []
+    const screens: Record<string, string> = {}
+    for (let i = 0; i < 12; i++) {
+      await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
+      seen.push(stop() ?? '')
+      screens[stop()!] = (document.querySelector('#main h1')?.textContent ?? '').trim()
+      if (i < 11) next()
+    }
+    expect(seen).toEqual(['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'])
+    // It moved between the real screens.
+    expect(screens.discover).toBe('Discover')
+    expect(screens.points).toBe('Home')
+    expect(screens.split).toBe('My Split')
+    expect(card().getByTestId('tour-next').textContent).toBe('Done')
+    next()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
+    // Another device (no browser record): the account's record holds; nothing is offered.
+    cleanup()
+    window.localStorage.clear()
+    renderApp('/app', fake.api)
+    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
+    await settle()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+  })
+
+  it('anchors fall back sensibly: the Clique row, else Profile; the Score chip, else My Split', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    renderApp('/app', fake.api)
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    next()
+    await waitFor(() => expect(stop()).toBe('clique'))
+    // A new member has no Clique row yet: the stop points at Profile, where the Clique is managed.
+    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('profile'))
+    for (let i = 0; i < 6; i++) next()
+    await waitFor(() => expect(stop()).toBe('points'))
+    // Without a Connection Score on this database, the points stop points at My Split.
+    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('split'))
+  })
+
+  it('practice on the example post never reaches the server: a whole run with a like, a comment, a repost and a share makes no write but the tour’s own progress', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    fake.ux.tourProgress = { tourVersion: null, tourStep: null, tourStepAt: null, tourCompletedAt: null, tourDismissedAt: null }
+    fake.gam.progress = PROGRESS
+    fake.gam.schedule = SCHEDULE
+    // Something to engage with behind the tour, so a slip would show.
+    await fake.api.follow('c1')
+    const rec = recording(fake.api)
+    renderApp('/app', rec.api)
+    const entry = await screen.findByTestId('home-tour-entry')
+    const before = rec.calls.length
+    fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+    for (let i = 0; i < 12; i++) {
+      await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
+      const s = stop()
+      if (s === 'engage') {
+        const practice = within(screen.getByTestId('tour-practice'))
+        expect(within(screen.getByTestId('tour-example-post')).getByText('Example')).toBeTruthy()
+        expect(card().getByTestId('tour-next').textContent).toBe('Skip this step')
+        fireEvent.click(practice.getByTestId('tour-like'))
+        expect(practice.getByTestId('tour-like').getAttribute('aria-pressed')).toBe('true')
+        fireEvent.click(practice.getByTestId('tour-comment'))
+        fireEvent.change(practice.getByLabelText('Practice comment (not posted)'), { target: { value: 'Lovely light' } })
+        fireEvent.click(practice.getByTestId('tour-comment-send'))
+        expect(practice.getByTestId('tour-example-comment').textContent).toContain('Lovely light')
+        expect(practice.getByTestId('tour-practice-feedback').textContent).toMatch(/wasn’t posted/)
+        expect(card().getByTestId('tour-next').textContent).toBe('Next')
+      }
+      if (s === 'repost') {
+        fireEvent.click(within(screen.getByTestId('tour-practice')).getByTestId('tour-repost'))
+        expect(screen.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing went to your followers/)
+      }
+      if (s === 'share') {
+        fireEvent.click(within(screen.getByTestId('tour-practice')).getByTestId('tour-share'))
+        expect(screen.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing was shared/)
+      }
+      next()
+    }
+    await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
+    const during = rec.calls.slice(before)
+    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
+    expect(writes.every((m) => m === 'markMilestone' || m === 'markTourStep')).toBe(true)
+    for (const m of ['like', 'unlike', 'addComment', 'repost', 'unrepost', 'shareLink', 'recordShare', 'save', 'follow', 'cliqueAdd', 'createPost', 'markViewed', 'videoSessionStart', 'adFor', 'adEvent', 'noteOpen'])
+      expect(during).not.toContain(m)
+    expect(during).toContain('markTourStep')
+    // Nothing changed on the "server": no repost, no save, no comment, no share, no new follow.
+    expect(fake.reposts.size).toBe(0)
+    expect(fake.saves.size).toBe(0)
+    expect(fake.shares.length).toBe(0)
+    expect(fake.gam.shareLinkCalls.length).toBe(0)
+  })
+
+  it('the sandbox covers every write of the data layer while the tour is open, and nothing when it is closed', async () => {
+    const methods = apiMethods()
+    expect(methods.length).toBeGreaterThan(150)
+    const writeLike = /^(set|record|mark|upload|remove|create|delete|add|save|unsave|send|submit|withdraw|accept|attest|like|unlike|repost|unrepost|follow|unfollow|clique[A-Z]|mute|unmute|block|unblock|share|open|video[A-Z]|note|ad[A-Z]|report|appeal|dismiss|request|begin|verify|edit|run|mod[A-Z]|founder[A-Z])/
+    const allowed = new Set(['markMilestone', 'markTourStep'])
+    // Reads that share a write's prefix.
+    const reads = new Set(['following', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds'])
+    const missing = methods.filter((m) => writeLike.test(m) && !allowed.has(m) && !reads.has(m) && !isSandboxed(m))
+    expect(missing).toEqual([])
+    expect(isSandboxed('markMilestone')).toBe(false)
+    expect(isSandboxed('markTourStep')).toBe(false)
+    expect(isSandboxed('feed')).toBe(false)
+    const fake = fakeApi()
+    let open = true
+    const api = sandboxApi(fake.api, () => open)
+    await fake.api.follow('c1')
+    const id = await fake.api.createPost('A real post', crypto.randomUUID())
+    const followed = (await fake.api.me()).followingCount
+    expect(await api.like(id)).toBeUndefined()
+    expect(await api.markViewed([id], 'visible')).toBe(0)
+    await api.follow('c2')
+    await api.cliqueAdd('c1')
+    await api.repost(id)
+    expect(await api.shareLink(id, 'copy_link')).toBeNull()
+    expect((await fake.api.me()).followingCount).toBe(followed)
+    expect(fake.reposts.size).toBe(0)
+    expect(fake.views.size).toBe(0)
+    // Reads pass through while it is open.
+    expect((await api.me()).followingCount).toBe(followed)
+    // Closed: everything reaches the data layer again.
+    open = false
+    await api.follow('c2')
+    expect((await fake.api.me()).followingCount).toBe(followed + 1)
+  })
+
+  it('resumes where it was left: on another device from the account (app_my_tour_progress), and on this device without it', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    fake.ux.tourProgress = { tourVersion: null, tourStep: null, tourStepAt: null, tourCompletedAt: null, tourDismissedAt: null }
+    renderApp('/app', fake.api)
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    next()
+    next()
+    next()
+    await waitFor(() => expect(stop()).toBe('create'))
+    await waitFor(() => expect(fake.ux.tourProgress?.tourStep).toBe('create'))
+    expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION)
+    // Leave mid-way (no Skip): sign in on another device.
+    cleanup()
+    window.localStorage.clear()
+    renderApp('/app', fake.api)
+    const entry = await screen.findByTestId('home-tour-entry')
+    await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
+    expect(within(entry).getByRole('heading', { name: 'Resume the tour' })).toBeTruthy()
+    expect(entry.textContent).toContain('Pick up at stop 4 of 12.')
+    fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
+    expect(stop()).toBe('create')
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 4 of 12')
+    expect(fake.ux.marks).toEqual([])
+    cleanup()
+    // Without the migration: this device remembers.
+    window.localStorage.clear()
+    const g = fakeApi()
+    renderApp('/app', g.api)
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    next()
+    next()
+    await waitFor(() => expect(stop()).toBe('discover'))
+    cleanup()
+    renderApp('/app', g.api)
+    const again = await screen.findByTestId('home-tour-entry')
+    expect(again.getAttribute('data-state')).toBe('resume')
+    fireEvent.click(within(again).getByRole('button', { name: 'Resume' }))
+    expect(stop()).toBe('discover')
+  })
+
+  it('Skip and Escape record one dismissal; it is not offered again; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
     renderApp('/app', fake.api)
-    const entry = await screen.findByTestId('home-tour-entry')
-    expect(entry.getAttribute('data-state')).toBe('offer')
-    fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
-    // Inline, never a full-screen interruption: no dialog, the page stays.
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
-    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 8')
-    expect(document.activeElement).toBe(card().getByRole('heading', { level: 2 }))
-    const titles: string[] = []
-    for (let i = 0; i < 8; i++) {
-      titles.push(stopTitle() ?? '')
-      if (i < 7) fireEvent.click(card().getByRole('button', { name: 'Next' }))
-    }
-    expect(titles).toEqual([
-      'Home',
-      'Discover',
-      'Following and your Clique',
-      'Creating and engaging',
-      'Connection Points',
-      'Your Clique',
-      'Connection Score',
-      'My Split',
-    ])
-    fireEvent.click(card().getByRole('button', { name: 'Done' }))
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByTestId('app-tour')).toBeNull()
     expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-    await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
-    // Another device (no browser record): the account's record holds.
+    await waitFor(() => expect(fake.ux.marks).toEqual(['tour_dismissed']))
+    const dismissedAt = fake.ux.milestones.tourDismissedAt
     cleanup()
     window.localStorage.clear()
     renderApp('/app', fake.api)
     expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
+    await settle()
     expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    cleanup()
+    // Settings: the header's gear has the replay.
+    renderApp('/app/settings', fake.api)
+    fireEvent.click(await screen.findByTestId('settings-tour'))
+    expect(await screen.findByTestId('app-tour')).toBeTruthy()
+    fireEvent.click(card().getByTestId('tour-skip'))
     expect(screen.queryByTestId('app-tour')).toBeNull()
+    await settle()
+    // Dismissed once: the replay's Skip records nothing more.
+    expect(fake.ux.marks).toEqual(['tour_dismissed'])
+    expect(fake.ux.milestones.tourDismissedAt).toBe(dismissedAt)
+    cleanup()
+    // Help: replay to the end; completion is recorded (once), the dismissal stays.
+    renderApp('/app/help', fake.api)
+    fireEvent.click(await screen.findByTestId('help-tour'))
+    await screen.findByTestId('app-tour')
+    while (card().getByTestId('tour-next').textContent !== 'Done') next()
+    next()
+    await waitFor(() => expect(fake.ux.marks).toEqual(['tour_dismissed', 'tour_completed']))
+    expect(fake.ux.milestones.tourDismissedAt).toBe(dismissedAt)
+    cleanup()
+    // A replay after completion starts at the first stop and records nothing.
+    renderApp('/app/help', fake.api)
+    fireEvent.click(await screen.findByTestId('help-tour'))
+    expect(stop()).toBe('home')
+    while (card().getByTestId('tour-next').textContent !== 'Done') next()
+    next()
+    await settle()
+    expect(fake.ux.marks).toEqual(['tour_dismissed', 'tour_completed'])
   })
 
-  it('every figure is the server’s: the schedule, the Clique multiplier, the daily limit and the qualification target', async () => {
+  it('members who completed or dismissed the earlier tour are not offered this one (account or this device)', async () => {
+    for (const milestones of [
+      { welcomeCompletedAt: null, tourCompletedAt: '2026-11-20T10:00:00Z', tourDismissedAt: null },
+      { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: '2026-11-20T10:00:00Z' },
+    ]) {
+      window.localStorage.clear()
+      const fake = fakeApi()
+      fake.ux.milestones = milestones
+      renderApp('/app', fake.api)
+      expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
+      await settle()
+      expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+      cleanup()
+    }
+    // The inline tour's browser record (before the account had one) counts too.
+    window.localStorage.clear()
+    window.localStorage.setItem('splitpost.tour.me', 'seen')
+    renderApp('/app', fakeApi().api)
+    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
+    await settle()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+  })
+
+  it('works by keyboard: focus stays in the dialog, arrows and buttons move, the stop is announced, Escape leaves and focus returns to the page', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
-    fake.gam.schedule = [
-      { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
-      { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
-      { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
-      { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
-    ]
-    fake.gam.progress = {
-      score: 40, today: 4, level: 1, levelName: 'Member', nextLevel: 2, nextName: 'Connector', nextThreshold: 100, remaining: 60, progressPct: 40,
-      qualificationTarget: 2500, cliqueMultiplier: 5, levels: [], thisMonth: 40, dailyLimit: 200, meetsQualificationTarget: false, unifiedEconomy: true,
-      unsettled: 40, settled: 0, onHold: 0, qualified: false, qualificationState: 'not_eligible', eligibilityPaused: false,
+    renderApp('/app', fake.api)
+    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    const heading = () => card().getByRole('heading', { level: 2 })
+    expect(document.activeElement).toBe(heading())
+    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 1 of 12: Home')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+    expect(stop()).toBe('clique')
+    expect(document.activeElement).toBe(heading())
+    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 2 of 12: Your Clique')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })
+    expect(stop()).toBe('home')
+    // Back is not offered on the first stop.
+    expect((card().getByTestId('tour-back') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(card().getByRole('button', { name: 'Next' }))
+    fireEvent.click(card().getByRole('button', { name: 'Back' }))
+    expect(stop()).toBe('home')
+    // Tab wraps inside the dialog.
+    const next = card().getByTestId('tour-next')
+    next.focus()
+    fireEvent.keyDown(next, { key: 'Tab' })
+    expect(screen.getByTestId('app-tour').contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toBe(card().getByTestId('tour-skip'))
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(next)
+    // Typing in the practice comment doesn't move the tour.
+    for (let i = 0; i < 4; i++) fireEvent.click(card().getByTestId('tour-next'))
+    expect(stop()).toBe('engage')
+    fireEvent.click(card().getByTestId('tour-comment'))
+    const input = card().getByLabelText('Practice comment (not posted)')
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(stop()).toBe('engage')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('main')))
+  })
+
+  it('a missing anchor never blocks the tour: the stop shows centred, and Next goes on', async () => {
+    window.localStorage.clear()
+    const saved = TOUR_STEPS[0].anchors
+    TOUR_STEPS[0].anchors = ['nowhere-on-this-screen']
+    try {
+      const fake = fakeApi()
+      renderApp('/app', fake.api)
+      fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+      await waitFor(() => expect(screen.getByTestId('tour-overlay').getAttribute('data-mode')).toBe('missing'), { timeout: 3000 })
+      expect(screen.queryByTestId('tour-spotlight')).toBeNull()
+      expect(card().getByTestId('tour-missing')).toBeTruthy()
+      expect(card().getByRole('heading', { level: 2 }).textContent).toBe('Home')
+      next()
+      expect(stop()).toBe('clique')
+    } finally {
+      TOUR_STEPS[0].anchors = saved
+    }
+    expect(findAnchor(['nowhere'])).toBeNull()
+  })
+
+  it('with reduced motion the spotlight and dialog don’t animate', async () => {
+    window.localStorage.clear()
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
+    try {
+      renderApp('/app', fakeApi().api)
+      fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+      const spot = await screen.findByTestId('tour-spotlight')
+      expect(spot.className).not.toMatch(/transition|animate/)
+      expect(screen.getByTestId('app-tour').className).not.toMatch(/animate/)
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it('the Boost stop opens Boost your score when the spotlight’s action is used', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.gam.progress = PROGRESS
+    fake.gam.schedule = SCHEDULE
+    renderApp('/app/help', fake.api)
+    fireEvent.click(await screen.findByTestId('help-tour'))
+    await screen.findByTestId('app-tour')
+    while (stop() !== 'boost') next()
+    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('boost'))
+    expect(screen.getByTestId('tour-message').textContent).toContain('Reach 2,500 and pass a review to qualify.')
+    fireEvent.click(card().getByTestId('tour-try'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Boost your score' })).toBeTruthy()
+    expect(stop()).toBe('insights')
+  })
+})
+
+describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () => {
+  const OVERVIEW = (over: Partial<BoostOverview> = {}): BoostOverview => ({
+    ruleVersion: 'gam2-v1',
+    rewardsPaused: false,
+    timeZone: 'America/Toronto',
+    actions: [
+      { action: 'like', label: 'Like', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+      { action: 'save', label: 'Save a post', earns: true, general: 2, clique: 10, dailyLimit: 5, usedToday: 1, leftToday: 4 },
+      { action: 'meaningful_comment', label: 'Meaningful comment', earns: true, general: 3, clique: 15, dailyLimit: 5, usedToday: 5, leftToday: 0 },
+      { action: 'video_completion', label: 'Video completion', earns: true, general: 3, clique: 15, dailyLimit: 5, usedToday: 0, leftToday: 5 },
+      { action: 'repost', label: 'Repost', earns: true, general: 5, clique: 25, dailyLimit: 3, usedToday: 0, leftToday: 3 },
+      { action: 'original_post', label: 'Original post', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+      { action: 'qualified_referral', label: 'Qualified referral', earns: true, general: 20, clique: null, dailyLimit: 2, usedToday: 0, leftToday: 2 },
+    ],
+    dailyIssuance: { limit: 200, usedToday: 12, leftToday: 188 },
+    creatorDailyLimit: 100,
+    clique: { multiplier: 5, minAgeHours: 24, ready: 0, waiting: 1 },
+    video: { minSeconds: 10, requiredShare: 0.9 },
+    shareRequiresVerification: true,
+    duplicateWindowDays: 7,
+    commentMinChars: 20,
+    progress: {
+      score: 1225, qualifyingScore: 1200, qualificationTarget: 2500, meetsQualificationTarget: false, level: 3, levelName: 'Contributor',
+      nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 1275, progressPct: 49, today: 12, thisMonth: 240,
+    },
+    levels: [],
+    recent: [{ action: 'save', points: 10, clique: true, status: 'recognized', createdAt: '2026-11-30T10:00:00Z', creator: { username: 'creator_1', displayName: 'Creator 1' }, postId: 'p1' }],
+    ...over,
+  })
+  const page = () => screen.getByTestId('boost-body')
+
+  it('answers the five questions from app_boost_overview: score, level, progress to the target, ways to earn with what is left today, and what to do next', async () => {
+    const f = fakeApi()
+    f.ux.boost = OVERVIEW()
+    await f.api.follow('c1')
+    renderApp('/app/boost', f.api)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Boost your score' })).toBeTruthy()
+    await screen.findByTestId('boost-body')
+    expect(page().getAttribute('data-source')).toBe('overview')
+    expect(screen.getByTestId('boost-score').textContent).toBe('1,225')
+    expect(screen.getByTestId('boost-level').textContent).toContain('Contributor')
+    expect(screen.getByTestId('boost-qualify-line').textContent).toBe('1,200 of 2,500 to qualify · 1,300 to go, then a review.')
+    expect(screen.getByTestId('boost-on-review').textContent).toContain('25 points under review')
+    expect(screen.getByRole('progressbar', { name: 'Progress to qualifying' }).getAttribute('aria-valuetext')).toBe('1,200 of 2,500')
+    expect(screen.getByTestId('boost-today').textContent).toContain('+12')
+    expect(screen.getByTestId('boost-today').textContent).toContain('188 of 200 left')
+    expect(screen.getByTestId('boost-month').textContent).toContain('+240')
+    // Earning activities, the server's figures, with today's capacity.
+    const rows = screen.getAllByTestId('boost-earn-row')
+    expect(rows.map((r) => r.getAttribute('data-action'))).toEqual(['save', 'meaningful_comment', 'video_completion', 'repost', 'qualified_referral'])
+    expect(within(rows[0]).getByTestId('boost-points').textContent).toBe('+2')
+    expect(rows[0].textContent).toContain('+10 in your Clique')
+    expect(within(rows[0]).getByTestId('boost-left').textContent).toContain('4 of 5 left today')
+    expect(within(rows[1]).getByTestId('boost-left').textContent).toContain('done for today')
+    expect(screen.getByTestId('boost-clique').textContent).toBe('Your Clique: 5× points after 24 hours. 1 creator starts counting soon.')
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Up to 200 points a day, 100 from one creator. Only what Splitpost records counts.')
+    // Familiar actions that earn nothing, kept apart: Like shows as 0 (Rules 1.1).
+    const zero = within(screen.getByTestId('boost-zero'))
+    expect(zero.getByRole('heading', { name: 'Doesn’t earn points' })).toBeTruthy()
+    const like = screen.getAllByTestId('boost-zero-row').find((r) => r.getAttribute('data-action') === 'like')!
+    expect(like.textContent).toContain('Like')
+    expect(like.textContent).toMatch(/0$/)
+    expect(screen.getByTestId('boost-earn').textContent).not.toMatch(/\bLike\b/)
+    // Recent contributions as recorded.
+    expect(screen.getByTestId('boost-recent-row').textContent).toContain('Saved a post')
+    expect(screen.getByTestId('boost-recent-row').textContent).toContain('Creator 1 · Clique · Counted')
+    // Next steps, from the member's own data: comments are done for today, so no comment prompt.
+    const steps = screen.getAllByTestId('boost-next-step').map((s) => s.getAttribute('data-step'))
+    expect(steps).toEqual(['clique', 'repost', 'create'])
+    expect(steps).not.toContain('comment')
+    // The rule and the Rewards Rules, behind an expandable.
+    expect(screen.getByTestId('boost-why').textContent).toMatch(/2,500 points, counting only points that aren’t under review, while in good standing and after an integrity review/)
+    expect(screen.getByTestId('boost-rules-link').getAttribute('href')).toBe('/rewards-rules')
+    // No guarantee, no income, no dollar figure, and the comment length rule is never stated.
+    const text = page().textContent ?? ''
+    expect(text).not.toMatch(/guarantee|you will earn|income|payout|\$\s?\d|20 characters/i)
+  })
+
+  it('opens each activity in a sheet with its conditions from the server', async () => {
+    const f = fakeApi()
+    f.ux.boost = OVERVIEW({ video: { minSeconds: 15, requiredShare: 0.8 }, duplicateWindowDays: 3 })
+    renderApp('/app/boost', f.api)
+    await screen.findByTestId('boost-body')
+    fireEvent.click(screen.getAllByTestId('boost-earn-row').find((r) => r.getAttribute('data-action') === 'video_completion')!)
+    const sheet = within(await screen.findByTestId('boost-detail'))
+    const conditions = sheet.getByTestId('boost-detail-conditions').textContent
+    expect(conditions).toContain('at least 80% of it plays on Splitpost')
+    expect(conditions).toContain('Videos under 15 seconds')
+    expect(conditions).toContain('In your Clique: +15, once the creator has been in your Clique for 24 hours.')
+    expect(conditions).toContain('within 3 days')
+    expect(conditions).toContain('At most 100 points a day from any one creator.')
+    expect(sheet.getByTestId('boost-detail-left').textContent).toBe('5 of 5 left today.')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('boost-detail')).toBeNull())
+  })
+
+  it('at the daily limit or with rewards paused it suggests nothing to do for points', async () => {
+    const f = fakeApi()
+    f.ux.boost = OVERVIEW({ dailyIssuance: { limit: 200, usedToday: 200, leftToday: 0 } })
+    renderApp('/app/boost', f.api)
+    expect((await screen.findByTestId('boost-limit')).textContent).toBe('Daily limit reached. Points restart tomorrow.')
+    expect(screen.queryAllByTestId('boost-next-step')).toHaveLength(0)
+    cleanup()
+    const g = fakeApi()
+    g.ux.boost = OVERVIEW({ rewardsPaused: true })
+    renderApp('/app/boost', g.api)
+    expect(await screen.findByTestId('boost-paused')).toBeTruthy()
+    expect(screen.queryAllByTestId('boost-next-step')).toHaveLength(0)
+  })
+
+  it('suggests catching up with the Clique only when there is unseen Clique content', async () => {
+    const f = fakeApi()
+    f.ux.boost = OVERVIEW()
+    await f.api.follow('c1')
+    await f.api.cliqueAdd('c1')
+    const api = { ...f.api, unseenCreators: async () => [{ id: 'c1', username: 'creator_1', displayName: 'Creator 1', avatarPath: null, inMyClique: true, unseenCount: 2, latestUnseenAt: '2026-11-30T10:00:00Z' }] } as unknown as AppApi
+    renderApp('/app/boost', api)
+    await screen.findByTestId('boost-body')
+    await waitFor(() => expect(screen.getAllByTestId('boost-next-step')[0].getAttribute('data-step')).toBe('catch-up'))
+    expect(screen.getAllByTestId('boost-next-step')[0].getAttribute('href')).toBe('/app/catch-up/creator_1')
+  })
+
+  it('falls back to the schedule and the score where app_boost_overview isn’t deployed: no limits it can’t know, Like still shown as earning nothing', async () => {
+    const f = fakeApi()
+    f.gam.progress = {
+      score: 300, today: 4, level: 2, levelName: 'Connector', nextLevel: 3, nextName: 'Contributor', nextThreshold: 500, remaining: 200, progressPct: 40,
+      qualificationTarget: 3000, cliqueMultiplier: 4, cliqueMinAgeHours: 12, levels: [], thisMonth: 50, dailyLimit: 150, meetsQualificationTarget: false, unifiedEconomy: true,
+      unsettled: 300, settled: 0, onHold: 0, qualified: false, qualificationState: 'not_eligible', eligibilityPaused: false,
       settledLockedCents: 0, settledUnlockedCents: 0, onHoldCents: 0,
     }
-    renderApp('/app/help', fake.api)
-    fireEvent.click(await screen.findByTestId('help-tour'))
-    // A replay from Help opens on Home.
-    expect(await screen.findByTestId('app-tour')).toBeTruthy()
-    for (let i = 0; i < 4; i++) fireEvent.click(card().getByRole('button', { name: 'Next' }))
-    expect(stopTitle()).toBe('Connection Points')
-    expect(card().getByTestId('tour-message').textContent).toBe('Save a post 2, meaningful comment 3, qualified referral 20. Likes earn nothing. At most 200 a day.')
-    fireEvent.click(card().getByRole('button', { name: 'Next' }))
-    expect(card().getByTestId('tour-message').textContent).toMatch(/count 5 times/)
-    fireEvent.click(card().getByRole('button', { name: 'Next' }))
-    expect(card().getByTestId('tour-message').textContent).toMatch(/Supporters qualify for rewards at 2,500, after a review/)
+    f.gam.schedule = [
+      { action: 'save', label: 'Save a post', general: 4, clique: 16, dailyLimit: 5 },
+      { action: 'repost', label: 'Repost', general: 6, clique: 24, dailyLimit: 3 },
+    ]
+    renderApp('/app/boost', f.api)
+    await screen.findByTestId('boost-body')
+    expect(page().getAttribute('data-source')).toBe('fallback')
+    expect(screen.getByTestId('boost-score').textContent).toBe('300')
+    expect(screen.getByTestId('boost-qualify-line').textContent).toBe('300 of 3,000 to qualify · 2,700 to go, then a review.')
+    expect(screen.getAllByTestId('boost-points').map((p) => p.textContent)).toEqual(['+4', '+6'])
+    expect(screen.queryAllByTestId('boost-left')).toHaveLength(0)
+    expect(screen.getByTestId('boost-today').textContent).not.toMatch(/left/)
+    expect(screen.getByTestId('boost-clique').textContent).toBe('Your Clique: 4× points after 12 hours.')
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Up to 150 points a day. Only what Splitpost records counts.')
+    expect(screen.getAllByTestId('boost-zero-row').map((r) => r.getAttribute('data-action'))).toEqual(['like'])
+    expect(page().textContent).not.toMatch(/\b200\b|2,500|×5/)
   })
 
-  it('without the server’s figures, each stop describes the idea without numbers', async () => {
-    window.localStorage.clear()
-    const fake = fakeApi()
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
-    for (let i = 0; i < 8; i++) {
-      // Only the published Rules' Clique wait (Rewards Rules 1.1) is a number without the server.
-      expect(card().getByTestId('tour-message').textContent!.replace('24 hours after they join your Clique', '')).not.toMatch(/\d/)
-      if (i < 7) fireEvent.click(card().getByRole('button', { name: 'Next' }))
-    }
-  })
-
-  it('each stop is about a navigation item that is there', async () => {
-    window.localStorage.clear()
-    const fake = fakeApi()
-    renderApp('/app', fake.api)
-    await screen.findByTestId('home-tour-entry')
-    for (const key of ['home', 'discover', 'create', 'split', 'profile']) expect(document.querySelectorAll(`[data-tour="${key}"]`).length).toBeGreaterThan(0)
-  })
-
-  it('"Not now" and "Finish later" record a dismissal; Home then shows no tour UI, with the browser record as the fallback', async () => {
-    // Before the migration (no milestones): the browser record.
-    window.localStorage.clear()
-    const fake = fakeApi()
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Not now' }))
-    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-    expect(screen.queryByTestId('app-tour')).toBeNull()
-    expect(window.localStorage.getItem('splitpost.tour.me')).toBe('seen')
+  it('shows no number at all when the reads fail', async () => {
+    const f = fakeApi()
+    f.ux.boostFails = true
+    renderApp('/app/boost', f.api)
+    expect((await screen.findByTestId('boost-unavailable')).textContent).toMatch(/couldn’t load your points/)
+    expect(screen.getByTestId('boost-page').parentElement!.textContent).not.toMatch(/\d/)
     cleanup()
-    renderApp('/app', fake.api)
-    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
-    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-    cleanup()
-    // With the migration: Finish later records tour_dismissed on the account.
-    window.localStorage.clear()
-    const g = fakeApi()
-    g.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app', g.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
-    fireEvent.click(card().getByRole('button', { name: 'Next' }))
-    fireEvent.click(card().getByRole('button', { name: 'Finish later' }))
-    expect(screen.queryByTestId('app-tour')).toBeNull()
-    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-    await waitFor(() => expect(g.ux.marks).toEqual(['tour_dismissed']))
-    expect(g.ux.milestones.tourDismissedAt).not.toBeNull()
-  })
-
-  it('an account that answered on another device is not offered it here; Escape in the card finishes it for later', async () => {
-    window.localStorage.clear()
-    const fake = fakeApi()
-    fake.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: '2026-11-29T09:00:00Z' }
-    renderApp('/app', fake.api)
-    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
-    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-    cleanup()
-    // Replay from Help still works, and doesn't move the record.
-    renderApp('/app/help', fake.api)
-    fireEvent.click(await screen.findByTestId('help-tour'))
-    const tour = await screen.findByTestId('app-tour')
-    fireEvent.keyDown(within(tour).getByRole('button', { name: 'Next' }), { key: 'Escape' })
-    expect(screen.queryByTestId('app-tour')).toBeNull()
-    await waitFor(() => expect(fake.ux.marks).toEqual(['tour_dismissed']))
-    expect(fake.ux.milestones.tourDismissedAt).toBe('2026-11-29T09:00:00Z')
-  })
-
-  it('a failed write keeps the browser record, so the offer still doesn’t come back on this device', async () => {
-    window.localStorage.clear()
-    const fake = fakeApi()
-    fake.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    fake.ux.markFails = true
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Not now' }))
-    cleanup()
-    renderApp('/app', fake.api)
-    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
-    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    // Not deployed and no Connection Score either.
+    renderApp('/app/boost', fakeApi().api)
+    expect(await screen.findByTestId('boost-unavailable')).toBeTruthy()
   })
 })
 
@@ -8784,12 +9193,11 @@ describe('SP-UX-001 r2: familiar things familiar', () => {
     }
   })
 
-  it('Boost your score is a stub page with a real title and the server’s ways to earn, never placeholder text', async () => {
+  it('Boost your score has a real title and a way back, never placeholder text', async () => {
     const f = fakeApi()
     renderApp('/app/boost', f.api)
     expect(await screen.findByRole('heading', { level: 1, name: 'Boost your score' })).toBeTruthy()
-    expect(screen.getByTestId('boost-page').textContent).not.toMatch(/lorem|ipsum|TODO/i)
-    expect(document.body.textContent).toMatch(/not money and have no cash value/)
+    expect(screen.getByTestId('boost-page').textContent).not.toMatch(/lorem|ipsum|TODO|coming soon/i)
     expect(screen.getByTestId('boost-back').getAttribute('href')).toBe('/app/split')
   })
 

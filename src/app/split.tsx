@@ -84,7 +84,7 @@ export function MySplitPage() {
             </div>
           </div>
           {/* 4. What you can do to earn more. */}
-          <section aria-labelledby="boost-title" className="grid gap-2 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-boost">
+          <section aria-labelledby="boost-title" className="grid gap-2 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-boost" data-tour="boost">
             <h2 id="boost-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
               Earn more Connection Points
             </h2>
