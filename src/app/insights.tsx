@@ -478,7 +478,7 @@ function TopPostsSection({ i }: { i: CreatorInsights | null }) {
           <ol className="grid gap-3" data-testid="top-posts">
             {rows.map((p, n) => (
               <li key={p.id} data-testid="top-post">
-                <Link to={postInsightsPath(p.id)} className="group grid gap-1.5 rounded-2xl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                <Link to={postInsightsPath(p.id)} className="group grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-2xl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
                   <span className="flex items-baseline gap-2">
                     <span className="font-display text-meta font-extrabold text-ink-500" aria-hidden="true">
                       {n + 1}
