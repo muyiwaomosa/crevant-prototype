@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, Info, X } from 'lucide-react'
 import type { Creator } from '../types'
@@ -252,11 +252,19 @@ export function Modal({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Callers often pass an inline onClose, which is a new function on every
+  // render. Keep the latest one in a ref so the effect below depends only on
+  // `open`: otherwise every re-render inside the dialog would re-run it and
+  // pull focus off whatever control the person is using.
+  const onCloseRef = useRef(onClose)
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose
+  })
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose()
+      if (e.key === 'Escape') return onCloseRef.current()
       // Keep keyboard focus inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return
       const focusables = ref.current.querySelectorAll<HTMLElement>(
@@ -282,7 +290,7 @@ export function Modal({
       document.body.style.overflow = ''
       prev?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (

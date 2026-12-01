@@ -128,7 +128,19 @@ const pictureShown = (page, scope = page) =>
   await pageP.mouse.up()
   await dialog.getByRole('slider').fill('2')
   await cropper.focus()
-  await pageP.keyboard.press('ArrowLeft')
+  {
+    // Each arrow press must move the photo. The dialog used to re-run its focus
+    // effect on every re-render (an inline onClose), so focus jumped off the
+    // cropper after the first press and the second press did nothing.
+    const left = () => cropper.locator('img').evaluate((img) => parseFloat(img.style.left))
+    const x0 = await left()
+    await pageP.keyboard.press('ArrowLeft')
+    const x1 = await left()
+    await pageP.keyboard.press('ArrowLeft')
+    const x2 = await left()
+    const stillFocused = await cropper.evaluate((el) => document.activeElement === el)
+    check('two ArrowLeft presses on the cropper both move the photo, and focus stays on it', x1 > x0 && x2 > x1 && stillFocused, `${x0} → ${x1} → ${x2}, focused: ${stillFocused}`)
+  }
   const upload = pageP.waitForResponse((r) => r.url().includes('/functions/v1/avatar/upload'))
   await dialog.getByRole('button', { name: 'Save picture' }).click()
   const uploaded = await upload
