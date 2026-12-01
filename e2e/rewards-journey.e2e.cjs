@@ -212,7 +212,7 @@ async function signIn(page, email) {
       const hist = page.getByTestId('points-history')
       await hist.waitFor()
       const h = await hist.innerText()
-      check('History lists each contribution with the creator', /Thoughtful comment/.test(h) && /Saved a post/.test(h) && /Shared with your followers/.test(h) && h.includes('Cleo Creator'), h.replace(/\s+/g, ' '))
+      check('History lists each contribution with the creator', /Thoughtful comment/.test(h) && /Saved a post/.test(h) && /Reposted to your followers/.test(h) && h.includes('Cleo Creator'), h.replace(/\s+/g, ' '))
       // Deleting the comment reverses its points, as a new entry.
       await page.goto(`${APP}/app/post/${post}`)
       await page.getByRole('button', { name: 'Delete comment' }).click()

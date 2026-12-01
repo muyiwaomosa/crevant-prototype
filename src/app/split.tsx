@@ -69,17 +69,19 @@ export function MySplitPage() {
         <div data-testid={enabled ? 'split-progression' : 'split-basic'} className="grid gap-3">
           {/* 1. Points earned. */}
           <div className="mt-1">{p ? <PointsHero p={p} /> : points ? <PointsHeroBasic points={points} /> : null}</div>
-          {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
-          <div id="split" className="scroll-mt-20" data-testid="split-qualify">
-            {unified ? <EligibilityPanel p={unified} line={qualificationLine(unified)} /> : <GoalsEligibilityPanel p={p} progress={enabled} />}
-          </div>
-          {/* 3. What you've earned. */}
-          <div id="earned" className="scroll-mt-20" data-testid="split-earned">
-            {unified ? (
-              <UnifiedRewardsPanel p={unified} creatorCents={creatorCents} />
-            ) : (
-              <GoalsRewardsPanel progress={enabled} points={points} creatorCents={creatorCents} />
-            )}
+          <div className="grid gap-3" data-testid={unified ? 'split-unified' : 'split-goals'}>
+            {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
+            <div id="split" className="scroll-mt-20" data-testid="split-qualify">
+              {unified ? <EligibilityPanel p={unified} line={qualificationLine(unified)} /> : <GoalsEligibilityPanel p={p} progress={enabled} />}
+            </div>
+            {/* 3. What you've earned. */}
+            <div id="earned" className="scroll-mt-20" data-testid="split-earned">
+              {unified ? (
+                <UnifiedRewardsPanel p={unified} creatorCents={creatorCents} />
+              ) : (
+                <GoalsRewardsPanel progress={enabled} points={points} creatorCents={creatorCents} />
+              )}
+            </div>
           </div>
           {/* 4. What you can do to earn more. */}
           <section aria-labelledby="boost-title" className="grid gap-2 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-boost">

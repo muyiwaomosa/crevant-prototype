@@ -466,7 +466,7 @@ export function UnifiedRewardsPanel({ p, creatorCents }: { p: ConnectionProgress
   const nothing = p.settledLockedCents + p.settledUnlockedCents + p.onHoldCents === 0 && !creatorCents
   return (
     <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
-      <EarnGroup title="Actual" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
+      <EarnGroup title="Paid to you" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
         <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
       </EarnGroup>
       <EarnGroup title="Not settled yet" tag={<SimTag />} testId="split-earned-simulated">
@@ -518,10 +518,10 @@ export function GoalsRewardsPanel({
   const nothingToShow = !progress && !points && creatorCents === null
   return (
     <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
-      <EarnGroup title="Actual" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
+      <EarnGroup title="Paid to you" tag={<Tag>Actual</Tag>} testId="split-earned-actual">
         <p className="text-sm text-ink-900">Nothing paid. Nothing is paid out during the pilot.</p>
       </EarnGroup>
-      <EarnGroup title="Simulated" tag={<SimTag />} testId="split-earned-simulated">
+      <EarnGroup title="Accumulated so far" tag={<SimTag />} testId="split-earned-simulated">
         {nothingToShow ? (
           <p className="text-sm text-ink-900" data-testid="split-rewards-off">
             Simulated rewards aren't switched on yet. Your contributions are still recognized.

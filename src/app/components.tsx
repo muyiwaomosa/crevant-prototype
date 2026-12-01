@@ -270,10 +270,9 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
             data-testid="like-action"
           >
             <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
-            <span className="sr-only">{liked ? 'Unlike' : 'Like'}</span>
+            <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
             {likes > 0 && (
               <>
-                <span className="sr-only">, </span>
                 <span className="tabular-nums">{likes}</span>
                 <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
               </>

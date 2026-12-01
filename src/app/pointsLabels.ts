@@ -11,7 +11,7 @@ export const ACTION_LABEL: Record<string, string> = {
   save: 'Saved a post',
   meaningful_comment: 'Thoughtful comment',
   video_completion: 'Watched a video through',
-  repost: 'Shared with your followers',
+  repost: 'Reposted to your followers',
   external_share: 'Shared outside Splitpost',
   original_post: 'Published a post',
   qualified_referral_recognition: 'Qualified referral',

@@ -468,9 +468,14 @@ export function RepostButton({ post }: { post: Post }) {
         data-state={reposted ? 'reposted' : 'not-reposted'}
       >
         <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
-        {count > 0 && <span className="tabular-nums">{count}</span>}
-        {/* Named "Reposted" or "Repost", then the count (WCAG 2.5.3: the visible count is in the name). */}
-        <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? `, ${count === 1 ? 'repost' : 'reposts'}` : ''}`}</span>
+        {/* Named "Reposted, 2 reposts" or "Repost" (WCAG 2.5.3: the visible count is in the name). */}
+        <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
+        {count > 0 && (
+          <>
+            <span className="tabular-nums">{count}</span>
+            <span className="sr-only">{count === 1 ? ' repost' : ' reposts'}</span>
+          </>
+        )}
       </button>
       {error !== null && (
         <span className="sr-only" role="alert">

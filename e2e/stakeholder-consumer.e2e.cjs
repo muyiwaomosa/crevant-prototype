@@ -244,7 +244,7 @@ J.run(async (browser) => {
   const hist = kai.page.getByTestId('points-history')
   await hist.waitFor()
   const h = flat(await hist.innerText())
-  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Shared with your followers', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
+  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Reposted to your followers', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
   check('History shows the referral waiting for review', /Qualified referral/.test(h), h)
   await screenChecks(kai.page, 'My Split, recent activity')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')
