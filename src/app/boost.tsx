@@ -164,7 +164,7 @@ export function nextSteps(v: BoostView, me: Me | null, unseen: UnseenCreator[] |
   if (comments !== null && comments > 0)
     out.push({ key: 'comment', title: 'Join a conversation', detail: 'Leave a thoughtful comment on a post that interests you.', to: me && me.followingCount > 0 ? '/app' : '/app/discover' })
   const reposts = left('repost')
-  if (reposts !== null && reposts > 0) out.push({ key: 'repost', title: 'Repost something worth sharing', detail: 'Pass on a post your followers would enjoy.', to: '/app/discover' })
+  if (reposts !== null && reposts > 0) out.push({ key: 'repost', title: 'Repost a post you value', detail: 'Put it in your followers’ Home, credited to its creator.', to: '/app/discover' })
   if (me && me.postCount === 0) out.push({ key: 'create', title: 'Create something', detail: 'Give the people who follow you something to enjoy.', to: '/app/new' })
   const invite = v.earn.find((e) => e.action === 'qualified_referral')
   if (invite) out.push({ key: 'invite', title: 'Invite someone', detail: 'Bring a friend who would enjoy Splitpost.', to: '/app/split#invite' })

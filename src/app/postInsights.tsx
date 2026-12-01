@@ -487,9 +487,9 @@ function OverviewView({ m }: { m: InsightsModel }) {
           rows={[
             { key: 'likes', label: 'Likes', value: o.likes, missing },
             { key: 'comments', label: 'Comments', value: o.comments, missing },
-            { key: 'saves', label: 'Saves', value: o.saves, missing },
             { key: 'reposts', label: 'Reposts', value: o.reposts, missing },
             { key: 'share-taps', label: 'Taps on Share', value: o.shareTaps, missing },
+            { key: 'saves', label: 'Saves', value: o.saves, missing },
           ]}
         />
       </div>
