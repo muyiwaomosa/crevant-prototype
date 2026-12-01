@@ -22,8 +22,33 @@ mkdirSync(OUT, { recursive: true })
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 
 const SHOTS = (process.env.SHOTS || 'home,profile,signin,account,split,discover').split(',')
+// SP-UX-001 C and E: each `act` opens the state to photograph (a sheet, the inline comments).
+const openPostControl = (text, testId) => async (page) => {
+  const card = page.locator('[data-testid="post"]', { hasText: text }).first()
+  await card.scrollIntoViewIfNeeded()
+  await card.locator(`[data-testid="${testId}"]`).click()
+}
 const SCREENS = {
   home: { url: '/app', ready: '[data-testid="clique-row"]' },
+  score: { url: '/app', ready: '[data-testid="score-chip"]', act: async (page) => page.click('[data-testid="score-chip"]'), after: '[role="dialog"]' },
+  share: { url: '/app', ready: '[data-testid="post"]', act: openPostControl('Golden hour', 'share-action'), after: '[data-testid="share-sheet"]' },
+  comments: {
+    url: '/app',
+    ready: '[data-testid="post"]',
+    act: async (page) => {
+      await openPostControl('strength sessions', 'comment-toggle')(page)
+      await page.waitForSelector('[data-testid="inline-comment"]')
+      await page.locator('[data-testid="inline-comments"]').evaluate((el) => el.closest('[data-testid="post"]').scrollIntoView({ block: 'center' }))
+    },
+    after: '[data-testid="inline-comments"] textarea',
+  },
+  'post-insights': { url: '/app', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="audience-figures"]' },
+  'post-insights-quiet': { url: '/app?quiet=1', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="insights-suppressed"]' },
+  audience: {
+    url: '/app/insights',
+    ready: '[data-testid="audience-summary"]',
+    act: async (page) => page.locator('[data-testid="audience-summary-section"]').evaluate((el) => el.scrollIntoView({ block: 'start' })),
+  },
   profile: { url: '/app/profile', ready: '[data-testid="profile-header"]' },
   signin: { url: '/sign-in', ready: 'form' },
   account: { url: '/app/account', ready: 'h1' },
@@ -50,6 +75,11 @@ const WIDTHS = [
       await page.waitForSelector(s.ready, { timeout: 15000 }).catch(() => errors.push(`not ready: ${s.ready}`))
       await page.waitForLoadState('networkidle').catch(() => {})
       await page.waitForTimeout(700)
+      if (s.act) {
+        await s.act(page).catch((e) => errors.push(`act: ${String(e).slice(0, 160)}`))
+        if (s.after) await page.waitForSelector(s.after, { timeout: 8000 }).catch(() => errors.push(`not shown: ${s.after}`))
+        await page.waitForTimeout(500)
+      }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
       // UX-08: every rendered avatar box is square (within 0.5px).
       const crooked = await page.evaluate(() =>

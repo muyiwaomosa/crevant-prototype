@@ -21,7 +21,7 @@ import { PublicLayout } from '../../../src/public/PublicLayout'
 import { SignInPage } from '../../../src/public/auth/SignInPage'
 import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
 import { AccountNavLink } from '../../../src/public/auth/AccountNavLink'
-import type { AppApi, ConnectionProgress, Member, Post, Relationship, UnseenCreator } from '../../../src/app/api'
+import type { AppApi, AudienceInsights, Comment, ConnectionProgress, Member, Post, Relationship, ResurfacedPost, UnseenCreator } from '../../../src/app/api'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -56,12 +56,35 @@ const photo = (p: Post, src: string): Post => {
   PHOTOS[p.id] = src
   return { ...p, media: { kind: 'photo', width: 1200, height: 900, description: 'A sample photo' } }
 }
+// SP-UX-001 C: Lena's post resurfaced on Home by Marcus's share (and two others').
+const resurfaced: ResurfacedPost[] = [
+  {
+    ...photo(post(5, LENA, 'Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.', 40, { authorInMyClique: true, commentCount: 3 }), '/media/tour/posts/hana-book.jpg'),
+    activityAt: ago(0.05),
+    resurfacedAt: ago(0.05),
+    sharedBy: MARCUS,
+    otherSharers: 2,
+  },
+]
 const feedPosts: Post[] = [
   photo(post(1, PRIYA, 'Lunch bowl today: lemon rice, beans poriyal and a quick tomato rasam. Twenty minutes, start to finish.', 0.1, { authorInMyClique: true }), '/media/tour/posts/kofi-harvest.jpg'),
   post(2, JORDAN, 'Three 20-minute strength sessions you can do in a small flat, no equipment. Which one should I film first?', 3),
   photo(post(3, MARCUS, 'A chair from one sheet of plywood, version 4. Fewer joints, less waste, and it finally holds my weight.', 9), '/media/tour/posts/theo-trail.jpg'),
   post(4, LENA, 'Finished “The Overstory” this weekend. The chapter about the fig tree has stayed with me all day.', 20, { authorInMyClique: true }),
+  post(6, ME, 'Pepper soup for a grey evening: the recipe card is in my highlights. Tell me how yours turns out.', 26, { isMine: true, commentCount: 5, likeCount: 11 }),
 ]
+const comments: Record<string, Comment[]> = {
+  [feedPosts[1].id]: [
+    { id: 'k1', postId: feedPosts[1].id, author: PRIYA, body: 'The kettlebell one, please. My flat is tiny and this is exactly what I need.', createdAt: ago(2.5), isMine: false },
+    { id: 'k2', postId: feedPosts[1].id, author: LENA, body: 'Seconding Priya. Bonus points if it works before 7am without waking the neighbours.', createdAt: ago(1.2), isMine: false },
+  ],
+}
+const insights = (n: number): AudienceInsights =>
+  n < 5
+    ? { suppressed: true, threshold: 5, uniqueViewers: null, engagedViewers: null, passiveViewers: null, engagementRate: null, followerViewers: null, nonFollowerViewers: null, cliqueViewers: null, generalViewers: null }
+    : { suppressed: false, threshold: 5, uniqueViewers: n, engagedViewers: 9, passiveViewers: n - 9, engagementRate: 9 / n, followerViewers: 31, nonFollowerViewers: n - 31, cliqueViewers: 6, generalViewers: n - 6 }
+// ?quiet=1 shows the post insights below the threshold.
+const QUIET = new URLSearchParams(window.location.search).has('quiet')
 const myPosts: Post[] = [
   photo(post(11, ME, 'Sunset over the Lagos lagoon on my last evening home.', 30, { isMine: true }), '/media/tour/posts/amara-budget.jpg'),
   post(12, ME, 'Reading list for December: "Small Things Like These", "Americanah" (again), and a cookbook I have been saving, "Jollof Road". Recommendations welcome.', 50, { isMine: true }),
@@ -86,23 +109,23 @@ const LEVELS = [
   { level: 4, name: 'Influencer', threshold: 2500 },
 ]
 const progress: ConnectionProgress = {
-  score: 22,
-  today: 22,
-  level: 1,
-  levelName: 'Member',
-  nextLevel: 2,
-  nextName: 'Connector',
-  nextThreshold: 100,
-  remaining: 78,
-  progressPct: 22,
+  score: 1240,
+  today: 18,
+  level: 3,
+  levelName: 'Contributor',
+  nextLevel: 4,
+  nextName: 'Influencer',
+  nextThreshold: 2500,
+  remaining: 1260,
+  progressPct: 37,
   qualificationTarget: 2500,
   cliqueMultiplier: 5,
   levels: LEVELS,
-  thisMonth: 22,
+  thisMonth: 340,
   dailyLimit: 200,
   meetsQualificationTarget: false,
   unifiedEconomy: true,
-  unsettled: 22,
+  unsettled: 1240,
   settled: 0,
   onHold: 0,
   qualified: false,
@@ -130,6 +153,17 @@ const known: Partial<AppApi> = {
   mySimulatedEarnings: async () => [],
   creatorInsights: async () => null,
   feed: async () => feedPosts,
+  feedResurfaced: async () => resurfaced,
+  comments: async (pid: string) => comments[pid] ?? [],
+  postInsights: async () => insights(QUIET ? 3 : 42),
+  myAudienceSummary: async () => ({ ...insights(QUIET ? 3 : 118), days: 30, posts: 3 }),
+  pointsSchedule: async () => [
+    { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: 20 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 10 },
+    { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+  ],
+  publicPreviewsAllowed: async () => true,
   homePriority: async () => [],
   following: async () => relationships,
   relationships: async () => relationships,
