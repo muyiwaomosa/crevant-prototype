@@ -1,0 +1,208 @@
+# SP-UX-002: Production experience refinement (consolidated assessment)
+
+Status: **assessment and design for founder approval. Nothing is implemented.**
+Prepared Dec 1, 2026 against Production `main` `e302159` (SP-UX-001 live on
+app.splitpost.ca). Supporting detail, with file and line references:
+
+* [Home, reposts and feed deduplication](home-reposts-assessment.md) (workstream 1)
+* [Discover, tour, photos, cover and sign-out](discover-tour-media-assessment.md) (workstream 2)
+* Design previews (workstream 3): `preview.html` and `shots/` in the founder package
+* [Real-time Connection Points](points-feedback-assessment.md) (workstream 4)
+
+Guiding direction: **Home is driven by relationships. Discover is driven by
+interests.** The Cobalt Signature design stays the visual foundation.
+
+## 1. Executive summary
+
+* **Points not appearing in Production is not a defect.** It is the rewards
+  pause (SP-GAM-003 step 11 not yet run): `sim.award_core` returns before
+  writing anything while `paused` is true. The app never claims points while
+  paused, but it also never says points are paused, which is why it felt
+  broken. The 24-hour Clique wait gates **only** the ×5 multiplier; base points
+  are always awarded. Real-time feedback (UX-41) needs **no migration**: the
+  server already confirms each award, refuses duplicates and exposes every
+  balance the UI needs.
+* **Home already includes reposts** from people you follow, but has three
+  confirmed defects: multi-reposter attribution is lost, undo/redo can push a
+  card back to the top, and after 7 days a post jumps back. Fixing them
+  properly (one entry per original post per member, "David and 2 others
+  reposted", stable position) needs **one migration** with a new Home feed
+  function. No held migration, table or reward path is touched.
+* **Discover uses only declared interests today.** No observed signal
+  personalises For you, exploration disappears when declared interests are
+  well stocked, and posts you already engaged with reappear. A bounded,
+  rules-based affinity from your own saves, comments and reposts needs the
+  same migration and one privacy notice line.
+* **Photo cropping is a confirmed defect** (every card forces 4:3 `cover`).
+  The fix is CSS only; width and height are already stored.
+* **Sign out, the tour, the Reposts view and the default cover are frontend
+  only.**
+* **Privacy:** visitors seeing someone's Reposts tab, and interest inference in
+  Discover, each need a notice line. Both ship **switched off**, joining covers
+  and public view counts in one notice version (v1.1).
+
+## 2. Requirements traceability and classification
+
+Classes: **S** already satisfied, **D** confirmed defect, **F** frontend
+refinement, **R** business-rule change, **B** backend or data dependency,
+**P** privacy or policy dependency.
+
+| Item | Requirement | Class | Migration | Notes |
+|---|---|---|---|---|
+| UX-30 | Remove repetitive tour pages 5 to 7 | F | No | Stops 5 to 7 are three practice stops redrawing the same example post; merge into one optional "Like, comment, repost and share" stop. 12 stops become 9. |
+| UX-31 | Consistent Back / Next / Finish, separate Exit; Home/Discover/Repost copy; resume and sandbox kept | F | No | Tour version `interactive-2`; a client key map keeps members mid-tour at the right stop (no SQL). |
+| UX-32 | Home includes reposts from people you follow or your Clique, attributed, chronological, supplementing originals | S + D + F | With UX-40 | Reposts already in Home (20261202 `app_feed_items_page`). Defects listed under UX-40. Copy: "Added to your Reposts." |
+| UX-33 | Reposts tab visible to authorised visitors | B + P | Yes | Today own-only (`app_member_shares_page`). New visitor read respecting visibility, blocks both ways, moderation and suspension; undo removes. Ships behind a `profile_reposts` switch, off until notice v1.1. |
+| UX-34 | Reposts view without Insights / Settings / Help / Getting started rows | F | No | Profile-specific rows (`OwnerEntries`), not shared navigation. Each stays reachable from the header or Settings. |
+| UX-35 | Photos keep their proportions | D | No | `PostItem` forces `frame="4/3"` with `object-cover`. Use the stored ratio clamped to 4:5 to 1.91:1, max 75vh, letterbox with `object-contain`. Same in reposted cards. Grids keep square thumbnails. |
+| UX-36 | Disabled repost on own posts | S | No | No change. |
+| UX-37 | Minimal default cover | F | No | Frontend only (`ProfileCover`/`coverFor`). Choose an option from the previews. Custom covers stay off. |
+| UX-38 (intelligence) | Declared plus observed interests | R + B + P | Yes | Bounded affinity, exploration floor, exclude already-engaged posts (section 4). |
+| UX-38 (presentation) | 3-column grid For you, video and text tiles, scroll restore | F | No | Reuses existing tiles, video thumbnails and pagination. |
+| UX-39 | Standalone Sign out in Settings | F | No | Sign-out exists only on `/app/account`. Add at the bottom of Settings, local scope, back to sign-in; clear in-memory caches. Deletion stays in Privacy. |
+| UX-40 | One Home entry per original post, consolidated attribution, no repeated resurfacing | D + B | Yes | New `app_home_feed_page` (section 3). |
+| UX-41 | Real-time Connection Points and progress | S (server) + F | No | Section 5. Plus decisions on paused wording and a 60-second re-read. |
+
+## 3. Home, reposts and deduplication (UX-32, UX-40)
+
+Against the five scenarios:
+
+| # | Scenario | Today | Proposed |
+|---|---|---|---|
+| 1 | Several people repost the same post | One row, but "and N others" is lost; only one name | One row, up to two names plus a count, only reposters you may see |
+| 2 | Original and repost both eligible | Prevented only by client id dedup | Server dedup by original post id, plus client defence |
+| 3 | Resurfacing on another day | Undo/redo jumps to the top; the first reposter undoing re-anchors to the next; after 7 days a followed creator's post drops back | Anchored once per member and post at the earliest first repost by someone you follow (`social.repost_firsts`, append-only, existing), never moved again |
+| 4 | Pagination and refresh | Ids deduplicated, positions unstable | Stable anchor, so stable pages |
+| 5 | Following vs Clique | No duplication (no tabs today) | Unchanged |
+
+Existing view records can't mark "already introduced into Home" (they record
+the first view from any page, and gating on them would break decision D3), so
+the anchor uses `repost_firsts`, which needs no new table.
+
+**Migration M4 contents (Home part):** a new `app_home_feed_page` (new name, so
+the held 20261225 definition of `app_feed_items_page` is untouched); one row
+per original post; attribution fields; Clique first then chronological; every
+own and followed post still appears exactly once (coverage commitment, with a
+test). Read-only: no award, ledger or D11 change.
+
+**Multi-account acceptance test:** member D follows A, B and C but not creator
+X. A, B and C each repost the same post by X.
+D sees exactly one card "A and 2 others reposted", with X's identity and
+counts, across refresh, every page, and after a fourth person E (followed by
+D) reposts: attribution updates, the card does not move. A undoing and
+redoing never moves it.
+
+**Decision needed:** your brief says to preserve the Following and My Clique
+filters. Home has had no such tabs since your Nov 26 decision (the server still
+supports a Clique filter). Either keep Home as one relationship feed (Clique
+first) or bring the two filters back.
+
+## 4. Declared and observed interests (UX-38)
+
+| Signal | Exists | Used in For you today |
+|---|---|---|
+| Declared: interests chosen in setup and edited later (`social.member_topics`, up to 5) | Yes | **Yes, the only ranking signal** (tier 1) |
+| Declared: "What I post about" (`social.creator_topics`) | Yes | No (people suggestions and search only) |
+| Observed: saves, comments, own reposts, outside shares, likes, views, opens, video watches (all have a topic via `posts.topic`) | Yes | **No** |
+| Others' reposts | Yes | Only as the bounded lift (at most 2 places, M2) |
+
+How For you orders today: posts under 30 days with a topic, from creators you
+don't follow or mute; tier (declared interests first), then round (every
+creator's first post before anyone's second), then a daily rotation, then
+recency; at most 2 posts per creator; 30 per page.
+
+**Gaps:** nothing observed refines the feed; tier 2 (outside your interests)
+appears only when tier 1 has fewer than 6 posts; posts you already engaged with
+reappear for up to 30 days; no cap per topic. Already satisfied: fairness, no
+popularity, no score, follower or earnings input.
+
+**Proposed rule (R, in M4):** up to 3 affinity topics outside your declared
+interests, each needing at least 2 distinct posts you saved, commented on or
+reposted in the last 30 days (never likes, views, opens or watches); affinity
+posts join tier 1 after declared ones in each round, at most a third of it;
+tier 2 always keeps at least 4 of 30 places; posts you already engaged with are
+excluded; a reason line "Because you've engaged with posts about Travel".
+Computed on read: no new table, no stored profile, no new tracking. Ships
+behind a `discover_affinity` switch, off until the notice line is published.
+
+## 5. Real-time Connection Points (UX-41)
+
+**Contribution-to-reward matrix (gam2-v1, Rules 1.1):**
+
+| Action | CP (general / Clique ×5 after 24 h) | Rewarded per day | Verification | Server returns | Proposed feedback |
+|---|---|---|---|---|---|
+| Save | 2 / 10 | 5 | Immediate | Read back via `app_latest_award` | "+2 CP" at the button, score and bar update |
+| Meaningful comment (20+ characters; same text once in 7 days) | 3 / 15 | 5 | Immediate | Read back | As above |
+| Video watch-through (90%, at least 10 s) | 3 / 15 | 5 | Immediate | Returned directly | As above |
+| Repost | 5 / 25 | 3 | Immediate | Read back | "Added to your Reposts." plus "+5 CP" |
+| Verified external share | 5 / 25 | 3 | Delayed: another member opens and engages | Appears later | "Shared." then "+5 CP" when confirmed (re-read) |
+| Qualified referral | 20 | 2 | Delayed: founder review | Pending until approved | "Pending review", not in score or progress |
+| Like, original post, follow, Clique add, view | 0 | – | – | – | Normal confirmation, never a CP figure |
+
+Limits: 200 CP a day, 100 CP a day per creator, once per post and action,
+never your own content. Duplicates are refused by unique award keys and a
+per-member lock, so the UI only ever shows what the ledger confirms. Pending
+(referral review, integrity holds) is stored apart and must never enter the
+confirmed balance or progress.
+
+**Gaps (all frontend):** a paused state on the chip, sheet, My Split and tour;
+the floating "+X CP" at the button; an instant score and bar update from the
+confirmed delta; one shared store for Home, My Split and Boost; a "this
+session" counter; level and qualification moments; a re-read for delayed
+awards; a "×5 starts after 24 hours" hint. Existing recognition toasts
+(server-confirmed, deduplicated, motion-safe) are the base.
+
+**To see points in Production** you run SP-GAM-003 step 11 (unpause, then its
+verify script); steps 9, 10 and 12 complete that release. That is your
+separate decision; UX-41 is proven first on staging with
+`app_founder_set_rewards(false)` (staging only) and accounts A, B and C,
+including a real 24-hour Clique wait.
+
+## 6. Decisions for the founder
+
+1. **Home filters:** one relationship feed (Clique first), or restore Following and My Clique.
+2. **Migration M4** (`20261231700000`): `app_home_feed_page`; visitor Reposts read with the `profile_reposts` switch (off); Discover affinity, exploration floor and engaged-post exclusion with the `discover_affinity` switch (off); `app_features` reporting both switches. No held function, table or reward path changes.
+3. **Discover rule change** as in section 4 (affinity cap, exploration floor of 4 in 30, exclude engaged posts).
+4. **Privacy notice v1.1** to carry four lines together: cover images, public view counts, visitors seeing Reposts, and Discover using your own saves, comments and reposts. And whether v1.1 requires re-acceptance.
+5. **Repost copy until UX-33 is on:** "It's listed on your profile" now, switching to "It appears on your profile and can reach people who follow you" when visitors can see it.
+6. **UX-41 wording and refresh:** "Points are paused right now" in the paused state, and a 60-second re-read while the app is visible (for delayed awards).
+7. **Tour:** the 9-stop list.
+8. **Default cover:** option A, B or C.
+9. **Unchanged:** likes stay at 0; the 24-hour rule needs no change.
+
+## 7. Implementation sequence
+
+1. **Package A, frontend only, no migration** (staging, then Production with your release gates): UX-35 photos, UX-39 sign out, UX-34 Reposts view, UX-30/31 tour, UX-37 cover, the Discover grid (UX-38 presentation), UX-41 live feedback and paused state, repost copy, defensive client dedup. UX-41 is verified on staging with rewards unpaused there only.
+2. **Package B, migration M4** (staging, then Production gates as in SP-UX-001): Home feed dedup and attribution, visitor Reposts read (off), Discover affinity rules (off).
+3. **Package C, privacy:** approve and publish notice v1.1, then switch on covers, public view counts, visitor Reposts and Discover affinity in Production, each with a reason.
+4. **Your separate decision:** SP-GAM-003 step 11 to let points accrue in Production.
+
+## 8. Regression risks
+
+* Home order changes (no 7-day fallback, no bump on undo/redo); the coverage commitment needs an explicit test; query cost per page needs an `EXPLAIN` check.
+* Pinned tests to update: pgTAP 018, 041, 051, 052; tests-local 140, 360, 440, 450; `app.test.tsx` (reposted-by, owner rows, Shared/Reposts tab, mergeFeed, tour "of 12"); `journey.test.ts`; content and tour journeys.
+* Discover: filter bubbles (guarded by the exploration floor); sparse pilot data making affinity look random; check 052's order assertions; a new check that Discover never reads likes, views, opens or `sim.*`.
+* Tour: the sandbox allow-list; mid-tour members (key map).
+* Photos: layout shift if width and height are missing (fallback to 4:3).
+* Sign out: caches from a previous account in the same tab.
+* UX-41: showing CP while paused or before confirmation (the store must use only the confirmed delta); animation with reduced motion.
+
+## 9. Acceptance criteria
+
+Per-item criteria are in the three supporting documents (home section 6,
+discover sections A to F, points section 7). The cross-cutting ones:
+
+* Home: one card per original post per member; "A and 2 others reposted";
+  never moves after it's introduced; every own and followed post appears
+  exactly once; the three-reposter test above passes.
+* Discover: declared interests first; affinity at most a third of tier 1; at
+  least 4 of 30 outside your interests; never a post you already engaged with;
+  unchanged for a member with no engagement; 3-column grid with scroll restore.
+* Photos: portrait, landscape and square shown whole in cards and reposts;
+  full-image viewer unchanged.
+* Sign out: visible at the bottom of Settings, separate from deletion; back to
+  sign-in; `/app/*` inaccessible after; signing back in works.
+* Tour: 9 stops, the same three controls on every stop, Exit and Escape,
+  resume from an old step, no writes.
+* UX-41: the founder's twelve criteria, each mapped to a staging check in the
+  points document, including "paused mode never indicates an award".
