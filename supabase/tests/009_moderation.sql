@@ -66,10 +66,11 @@ begin
   end loop;
   -- 5 moderation functions, plus 3 for storage cleanup once profile pictures (20261125000000) are applied,
   -- plus 2 (the reported photo and photo storage) once photo posts (20261127000000) are,
-  -- plus 5 (enforce, lift, member record, appeals, decide appeal) once governance (20261206000000) is.
+  -- plus 5 (enforce, lift, member record, appeals, decide appeal) once governance (20261206000000) is,
+  -- plus 1 (cover removal) once the SP-UX-001 refinement (20261231500000) is.
   if ((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'app\_mod\_%')
      <> (case when to_regclass('social.avatars') is null then 5 when to_regclass('social.post_media') is null then 8
-              when to_regclass('social.blocks') is null then 10 else 15 end)) then
+              when to_regclass('social.blocks') is null then 10 when to_regclass('social.profile_covers') is null then 15 else 16 end)) then
     bad := bad || 'the set of app_mod_* functions'::text;
   end if;
   if position('social.current_member()' in (select prosrc from pg_proc where oid = 'social.current_moderator()'::regprocedure)) = 0
@@ -112,7 +113,13 @@ begin
                and (exists (select 1 from unnest(coalesce(p.proargnames, '{}')) a where a ~* 'reporter') or pg_get_function_result(p.oid) ~* 'reporter')) then
     raise exception 'FAIL: a member function returns or takes a reporter';
   end if;
-  if exists (select 1 from pg_trigger where tgrelid = 'ops.content_reports'::regclass and not tgisinternal) then
+  -- The one trigger allowed (20261231500000): a profile report records the cover it showed, so the file is
+  -- kept while the report is; it only writes that hold and never changes content.
+  if exists (select 1 from pg_trigger where tgrelid = 'ops.content_reports'::regclass and not tgisinternal
+             and not (tgname = 'cover_report_hold' and tgfoid = to_regprocedure('ops.cover_report_hold()')))
+     or (to_regprocedure('ops.cover_report_hold()') is not null
+         and ((select prosrc from pg_proc where oid = 'ops.cover_report_hold()'::regprocedure) ~* '(update|delete)\s'
+              or (select prosrc from pg_proc where oid = 'ops.cover_report_hold()'::regprocedure) !~ 'insert into ops\.cover_report_holds')) then
     raise exception 'FAIL: a trigger on reports could act on content automatically';
   end if;
   if (select prosrc from pg_proc where oid = 'public.app_report(text, uuid, text, text)'::regprocedure) ~* '(update|delete from)\s+social\.' then
