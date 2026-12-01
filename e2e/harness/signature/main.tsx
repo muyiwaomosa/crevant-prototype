@@ -249,6 +249,8 @@ const known: Partial<AppApi> = {
   mySimulatedEarnings: async () => [],
   creatorInsights: async () => null,
   feed: async () => feedPosts,
+  // SP-UX-001 r2: Post insights (/app/post/:id/insights) reads the post first.
+  post: async (pid: string) => [...feedPosts, ...myPosts, ...resurfaced].find((p) => p.id === pid) ?? null,
   feedResurfaced: async () => resurfaced,
   comments: async (pid: string) => comments[pid] ?? [],
   postInsights: async () => insights(QUIET ? 3 : 42),

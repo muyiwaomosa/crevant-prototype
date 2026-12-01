@@ -91,28 +91,98 @@ const SCREENS = {
   'split-unified': { url: '/app/split', ready: '[data-testid="split-points-hero"]', full: true },
   'split-early': { url: '/app/split?h=early', ready: '[data-testid="split-points-hero"]', full: true },
   'split-legacy': { url: '/app/split?h=legacy', ready: '[data-testid="split-points-hero"]', full: true },
-  'split-panel-1': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[0]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
-  'split-panel-2': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[1]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
-  'split-panel-3': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[2]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
+  // SP-UX-001 r2: the header's Insights hub and Settings, Boost (a stub), a card's action row, Repost, Post insights
+  // as a page, the Reposts tab, and swipe-to-dismiss (a drag on the handle, with reduced motion as this run's context).
+  insights: { url: '/app/insights', ready: '[data-testid="audience-summary"]', full: true },
+  settings: { url: '/app/settings', ready: '[data-testid="settings-list"]' },
+  boost: { url: '/app/boost', ready: '[data-testid="boost-page"]' },
+  card: { url: '/app', ready: '[data-testid="post-actions"]', element: () => '[data-testid="post"]', prep: "document.querySelector('[data-testid=\"post\"]').scrollIntoView({ block: 'center' })" },
+  'card-own': {
+    url: '/app',
+    ready: '[data-testid="post-views"]',
+    element: () => '[data-testid="post"]:has([data-testid="post-views"])',
+    prep: "document.querySelector('[data-testid=\"post-views\"]').closest('[data-testid=\"post\"]').scrollIntoView({ block: 'center' })",
+  },
+  repost: {
+    url: '/app',
+    ready: '[data-testid="post"]',
+    act: async (page) => {
+      await openPostControl('Golden hour', 'repost-action')(page)
+      const r = page.locator('[data-testid="post"]', { hasText: 'Golden hour' }).first().locator('[data-testid="repost-action"]')
+      await page.waitForFunction((el) => el.getAttribute('aria-pressed') === 'true', await r.elementHandle())
+    },
+    after: '[data-testid="toast-action"]',
+  },
+  'post-insights-page': { url: '/app/post/20000000-0000-4000-8000-000000000006/insights', ready: '[data-testid="audience-figures"]' },
+  'post-insights-not-yours': { url: '/app/post/20000000-0000-4000-8000-000000000002/insights', ready: '[data-testid="post-insights-not-yours"]' },
+  'profile-reposts': { url: '/app/profile?tab=reposts', ready: '[data-testid="shared-item"]' },
+  'score-boost': { url: '/app', ready: '[data-testid="score-chip"]', act: async (page) => page.click('[data-testid="score-chip"]'), after: '[data-testid="boost-button"]' },
+  'share-swipe': {
+    url: '/app',
+    ready: '[data-testid="post"]',
+    act: async (page) => {
+      await openPostControl('Golden hour', 'share-action')(page)
+      await page.waitForSelector('[data-testid="share-sheet"]')
+      const desk = page.viewportSize().width >= 900
+      const box = await page.locator('[data-testid="sheet-handle"]').boundingBox()
+      const x = box.x + box.width / 2
+      const y = box.y + 12
+      const dragTo = async (dy) => {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        for (let i = 1; i <= 6; i++) await page.mouse.move(x, y + (dy * i) / 6)
+        await page.mouse.up()
+      }
+      // A short drag springs back; the sheet stays.
+      await dragTo(30)
+      await page.waitForTimeout(300)
+      if (!(await page.locator('[data-testid="share-sheet"]').isVisible())) throw new Error('a short drag closed the sheet')
+      const t = await page.locator('[data-testid="sheet"]').evaluate((el) => el.style.transform)
+      if (t) throw new Error(`the sheet did not spring back (${t})`)
+      // A long drag closes it on phones (at once, with reduced motion); the desktop dialog doesn't move, and Escape closes it.
+      await dragTo(320)
+      await page.waitForTimeout(300)
+      const open = await page.locator('[data-testid="share-sheet"]').count()
+      if (!desk && open !== 0) throw new Error('a long drag did not close the sheet')
+      if (desk) {
+        if (open !== 1) throw new Error('the desktop dialog closed on a drag')
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(200)
+        if ((await page.locator('[data-testid="share-sheet"]').count()) !== 0) throw new Error('Escape did not close the sheet')
+      }
+      // Focus goes back to the Share button.
+      const back = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+      if (back !== 'share-action') throw new Error(`focus went to ${back}, not back to Share`)
+    },
+  },
+  // My Split (r2): the earnings kept apart, and the detail opened from "More about My Split".
+  'split-earned': { url: '/app/split', ready: '[data-testid="split-earned"]', prep: "document.querySelector('[data-testid=\"split-earned\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
+  'split-more': {
+    url: '/app/split',
+    ready: '[data-testid="split-more"]',
+    prep: "document.querySelectorAll('[data-testid=\"split-more\"] details').forEach((d) => (d.open = true)); document.querySelector('[data-testid=\"split-more\"]').scrollIntoView({ block: 'start' })",
+    full: true,
+  },
 }
 const STEP = {
   next: (page) => page.getByRole('button', { name: /^Next/ }).click(),
   skip: (page) => page.getByRole('button', { name: 'Skip' }).click(),
-  start: (page) => page.getByRole('button', { name: /Start the tour/ }).click(),
+  // SP-UX-001 r2: the compact "Take the tour" card's button says "Start".
+  start: (page) => page.getByRole('button', { name: 'Start', exact: true }).click(),
   tnext: (page) => page.locator('[data-testid="app-tour"]').getByRole('button', { name: 'Next' }).click(),
   notnow: (page) => page.getByRole('button', { name: 'Not now' }).click(),
 }
-const WIDTHS = [
-  { label: '390', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  { label: '1440', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
-]
+// WIDTHS=360,390,768,1024,1280,1440 runs the responsive set; phones (under 900px) are touch devices.
+const width = (w) =>
+  w < 900 ? { label: String(w), viewport: { width: w, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { label: String(w), viewport: { width: w, height: 900 }, deviceScaleFactor: 1 }
+const WIDTHS = (process.env.WIDTHS || '390,1440').split(',').map((w) => width(Number(w)))
 
 ;(async () => {
   const browser = await chromium.launch()
   let failures = 0
   for (const w of WIDTHS) {
     const { label, ...opts } = w
-    const context = await browser.newContext({ ...opts, reducedMotion: 'reduce' })
+    const context = await browser.newContext({ ...opts, reducedMotion: process.env.MOTION === 'full' ? 'no-preference' : 'reduce' })
     for (const name of SHOTS) {
       const s = SCREENS[name]
       const page = await context.newPage()
@@ -143,7 +213,15 @@ const WIDTHS = [
           .map((r) => `${r.width.toFixed(1)}x${r.height.toFixed(1)}`),
       )
       if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
-      await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}.png`) })
+      // A close-up (`element`) photographs just that element, with a little room around it.
+      if (s.element) {
+        const box = await page.locator(s.element()).first().boundingBox()
+        const pad = 12
+        await page.screenshot({
+          path: path.join(OUT, `${PREFIX}-${name}-${label}.png`),
+          clip: { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + pad * 2, height: box.height + pad * 2 },
+        })
+      } else await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}.png`) })
       if (s.full) await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}-full.png`), fullPage: true })
       await page.addScriptTag({ content: AXE })
       const violations = await page.evaluate(async () => {
