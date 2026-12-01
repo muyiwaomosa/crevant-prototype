@@ -187,12 +187,24 @@ async function settled(page) {
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'e2e-tour-home-390.png') })
 
       const visited = []
+      const coveredStops = []
       let resumed = false
       for (let i = 0; i < 12; i++) {
         await settled(page)
         const stop = await stopOf(page)
         const anchor = await anchorOf(page)
         visited.push(`${stop}:${anchor}`)
+        if (anchor && !['missing', 'demo', 'searching'].includes(anchor)) {
+          // Let a smooth scroll to the anchor finish, then the card must not cover the spotlighted element.
+          await page.waitForTimeout(600)
+          const covered = await page.evaluate(() => {
+            const s = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect()
+            const d = document.querySelector('[data-testid="app-tour"]')?.getBoundingClientRect()
+            if (!s || !d) return 'no spotlight'
+            return Math.min(s.right, d.right) > Math.max(s.left, d.left) && Math.min(s.bottom, d.bottom) > Math.max(s.top, d.top) ? 'covered' : null
+          })
+          if (covered) coveredStops.push(`${stop}:${covered}`)
+        }
         if (stop === 'engage') {
           await page.click('[data-testid="tour-like"]')
           await page.click('[data-testid="tour-comment"]')
@@ -236,6 +248,7 @@ async function settled(page) {
       const expected = ['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings']
       check('every stop was shown, in order', visited.map((v) => v.split(':')[0]).join(',') === expected.join(','), visited.join(' '))
       check('no anchored stop fell back to centred (every element was found)', !visited.some((v) => v.endsWith(':missing')), visited.join(' '))
+      check('at 390px, the tour card never covers the element it spotlights', coveredStops.length === 0, coveredStops.join(' '))
       check('the Clique stop found the real Clique row', visited.includes('clique:clique-row'), visited.join(' '))
       check('the points stop found the real Score chip', visited.includes('points:score'), visited.join(' '))
       await page.getByTestId('app-tour').waitFor({ state: 'detached' })

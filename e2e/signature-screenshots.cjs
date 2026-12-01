@@ -361,6 +361,18 @@ const WIDTHS = (process.env.WIDTHS || '390,1440').split(',').map((w) => width(Nu
           .map((r) => `${r.width.toFixed(1)}x${r.height.toFixed(1)}`),
       )
       if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
+      // UX-21: the tour's card never covers the element it spotlights.
+      const covered = await page.evaluate(() => {
+        const s = document.querySelector('[data-testid="tour-spotlight"]')
+        const d = document.querySelector('[data-testid="app-tour"]')
+        if (!s || !d) return null
+        const a = s.getBoundingClientRect()
+        const b = d.getBoundingClientRect()
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+        return x > 0 && y > 0 ? `${Math.round(x)}x${Math.round(y)}` : null
+      })
+      if (covered) errors.push(`the tour card covers the spotlight (${covered})`)
       // A close-up (`element`) photographs just that element, with a little room around it.
       if (s.element) {
         const box = await page.locator(s.element()).first().boundingBox()

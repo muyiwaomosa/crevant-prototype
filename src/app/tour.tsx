@@ -640,8 +640,13 @@ function TourOverlay({ step }: { step: number }) {
         setFound({ step, here, anchor: hit })
         const r = hit.el.getBoundingClientRect()
         const bottomBar = window.innerWidth < 900 ? 96 : 0
-        if (r.height > 0 && (r.top < HEADER + 8 || r.bottom > window.innerHeight - bottomBar - 8))
-          hit.el.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+        // The header icons and the navigation stay put; anything in the page scrolls to just under the header
+        // when it sits low, so the stop's card (below it) never covers it.
+        const pinned = !!hit.el.closest('header, nav')
+        if (!pinned && r.height > 0 && (r.top < HEADER + 8 || r.bottom > window.innerHeight * 0.45 || r.bottom > window.innerHeight - bottomBar - 8)) {
+          if (typeof window.scrollBy === 'function') window.scrollBy({ top: r.top - (HEADER + 16), behavior: reduced ? 'auto' : 'smooth' })
+          else hit.el.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+        }
         return
       }
       if (++tries >= 15) return setFound({ step, here, anchor: null })
@@ -653,6 +658,12 @@ function TourOverlay({ step }: { step: number }) {
   const current = found && found.step === step && found.here === here ? found : null
   const anchor = current?.anchor ?? null
   const searching = !def.demo && !current
+  // The card's height, so it can be placed where it doesn't cover the spotlighted element.
+  const [dialogH, setDialogH] = useState(0)
+  useLayoutEffect(() => {
+    const h = dialog.current?.offsetHeight ?? 0
+    if (h !== dialogH) setDialogH(h)
+  })
 
   // Follow the anchor as the page scrolls or resizes.
   useLayoutEffect(() => {
@@ -739,8 +750,16 @@ function TourOverlay({ step }: { step: number }) {
   const done = practice ? practised.size >= (practice === 'engage' ? 2 : 1) : true
   const spot = anchor && box && box.el === anchor.el ? box.box : null
   const mode: 'anchor' | 'missing' | 'demo' | 'searching' = practice ? 'demo' : searching || (anchor && !spot) ? 'searching' : spot ? 'anchor' : 'missing'
-  // Below the target when it sits in the top half of the screen, above it otherwise; centred without one.
-  const placeTop = mode === 'anchor' && spot ? spot.top + spot.height / 2 > window.innerHeight / 2 : false
+  // Below the target when it sits in the top half of the screen, above it otherwise; centred without one. If the
+  // preferred side would cover the target (a tall card on a short screen), the other side is used when it fits.
+  let placeTop = mode === 'anchor' && spot ? spot.top + spot.height / 2 > window.innerHeight / 2 : false
+  if (mode === 'anchor' && spot && dialogH > 0) {
+    const bottomOffset = window.innerWidth < 900 ? 104 : 32
+    const fitsBelow = spot.top + spot.height + 8 <= window.innerHeight - bottomOffset - dialogH
+    const fitsAbove = spot.top >= 80 + dialogH + 8
+    if (placeTop && !fitsAbove && fitsBelow) placeTop = false
+    else if (!placeTop && !fitsBelow && fitsAbove) placeTop = true
+  }
   const body = def.body(figures)
   const count = `${step + 1} of ${TOUR_STEPS.length}`
 
