@@ -350,6 +350,14 @@ export function ConnectionJourneySection() {
       <h2 id="journey-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
         Connection Journey
       </h2>
+      {/* SP-UX-001: the level and the next milestone, here now that My Split's hero shows the score once. */}
+      <p className="mb-2 text-sm text-ink-500">
+        <span className="font-semibold text-ink-900" data-testid="split-connection-level">
+          Level {p.level}, {p.levelName}
+        </span>
+        {' · '}
+        <span data-testid="split-connection-next">{nextLine(p)}</span>
+      </p>
       <Card className="p-0">
         <ol className="divide-y divide-ink-100">
           {p.levels.map((l) => {

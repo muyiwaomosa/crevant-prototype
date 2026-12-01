@@ -1,0 +1,619 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { Link } from 'react-router-dom'
+import { Bookmark, Heart, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
+import { Skeleton, buttonClass } from '../components/ui'
+import { messageFor, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
+import { useAppApi } from './AppApiContext'
+import { OnHoldNote, fmt, qualifyingScore } from './connection'
+import { ENTITLEMENT, StatusPill } from './progression'
+import type { Enabled } from './journey'
+import { actionLabel, entryTags, recentSources } from './pointsLabels'
+
+/**
+ * My Split as one narrative (SP-UX-001 UX-12, frontend F8): Activity →
+ * Contribution → Connection Points → Reward eligibility → Earnings. A
+ * points-first cobalt hero (no dollar figure), three insight panels (where
+ * points came from, reward eligibility, simulated rewards), then the activity
+ * history. Every number is the server's; the "Recent" category totals are
+ * summed from the history the page already loads and say so. No conversion
+ * rate and no value per point anywhere.
+ */
+
+export type SplitStage = 'activity' | 'contribution' | 'points' | 'eligibility' | 'earnings'
+
+const STAGES: Array<[SplitStage, string]> = [
+  ['activity', 'Activity'],
+  ['contribution', 'Contribution'],
+  ['points', 'Connection Points'],
+  ['eligibility', 'Reward eligibility'],
+  ['earnings', 'Earnings'],
+]
+
+/** Where the member stands on the narrative, from the server's values only. */
+export function splitStage(p: ConnectionProgress | null | undefined, progress: Enabled | null, recognized?: number): SplitStage {
+  if (p?.unifiedEconomy) {
+    if (p.qualificationState === 'qualified') return 'earnings'
+    if (p.qualificationState === 'eligible_awaiting_review' || p.meetsQualificationTarget) return 'eligibility'
+    return p.score > 0 ? 'points' : 'activity'
+  }
+  if (progress) {
+    const s = [progress.consumer.status, progress.creator.status]
+    if (s.some((x) => x === 'qualified' || x === 'eligibility_paused')) return 'earnings'
+    if (s.includes('under_review')) return 'eligibility'
+  }
+  return (p?.score ?? recognized ?? 0) > 0 ? 'points' : 'activity'
+}
+
+/** The step rail: the five steps, with where the member is now. */
+/**
+ * The step rail (the preview's .flow): one row of pills that scrolls
+ * sideways on a phone, with where the member is now in cobalt.
+ */
+export function SplitFlow({ stage }: { stage: SplitStage }) {
+  return (
+    <div role="region" aria-label="How My Split works, step by step" tabIndex={0} className="no-scrollbar -mx-4 overflow-x-auto px-4 desk:mx-0 desk:px-0">
+      <ol className="flex w-max items-center gap-1 text-caption font-semibold text-ink-500" data-testid="split-flow">
+        {STAGES.map(([key, label], i) => (
+          <li key={key} className="flex items-center gap-1" aria-current={key === stage ? 'step' : undefined}>
+            {i > 0 && (
+              <span aria-hidden="true" className="opacity-60">
+                →
+              </span>
+            )}
+            <span
+              className={clsx(
+                'whitespace-nowrap rounded-full border px-[9px] py-1',
+                key === stage ? 'border-brand-600 bg-brand-600 text-paper' : 'border-hairline',
+              )}
+            >
+              {label}
+              {key === stage && <span className="sr-only"> (you are here)</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The hero (the preview's .split-hero): points first, never a dollar figure.
+
+/** How far toward the qualification target, as a whole percentage (server values). */
+export function targetPct(p: ConnectionProgress): number {
+  if (p.qualificationTarget <= 0) return 0
+  if (p.qualified || p.meetsQualificationTarget) return 100
+  return Math.max(0, Math.min(100, Math.floor((qualifyingScore(p) / p.qualificationTarget) * 100)))
+}
+
+const HERO = 'relative grid gap-2.5 overflow-hidden rounded-[20px] bg-brand-600 p-4 text-paper'
+
+function Seam() {
+  // The split seam: 220 by 5px of apricot at -14°, from the right edge, behind the numbers.
+  return <span aria-hidden="true" className="absolute -right-[30px] top-[46%] h-[5px] w-[220px] -rotate-[14deg] rounded-[4px] bg-sp-accent opacity-90" />
+}
+
+function HeroLabel({ children }: { children: ReactNode }) {
+  return (
+    <h2 id="split-hero-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
+      {children}
+    </h2>
+  )
+}
+
+function HeroValue({ value }: { value: number }) {
+  return (
+    <p className="font-display text-hero font-extrabold leading-none tabular-nums" data-testid="split-connection-total">
+      {fmt(value)}
+    </p>
+  )
+}
+
+export function PointsHero({ p }: { p: ConnectionProgress }) {
+  const pct = targetPct(p)
+  const stats: Array<[string, string, string]> = [
+    ['today', 'today', `+${fmt(p.today)}`],
+    ['month', 'this month', fmt(p.thisMonth)],
+    ...(p.qualificationTarget > 0
+      ? ([['target', p.qualified ? 'reached' : `to ${fmt(p.qualificationTarget)}`, p.qualified ? 'Qualified' : `${pct}%`]] as Array<[string, string, string]>)
+      : []),
+  ]
+  return (
+    <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero">
+      <Seam />
+      <HeroLabel>Connection Score · lifetime</HeroLabel>
+      <HeroValue value={p.score} />
+      <dl className="relative flex flex-wrap gap-x-[18px] gap-y-1 text-meta" data-testid="split-hero-stats">
+        {stats.map(([key, label, value]) => (
+          <div key={key} className="flex flex-col-reverse" data-testid={`split-hero-${key}`}>
+            <dt>{label}</dt>
+            <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+/** Before the Connection Score exists on this database: the recognized points alone. */
+export function PointsHeroBasic({ points }: { points: MyPoints }) {
+  return (
+    <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero">
+      <Seam />
+      <HeroLabel>Connection Points · recognized</HeroLabel>
+      <HeroValue value={points.recognized} />
+      <p className="relative text-meta">Points are not money and have no cash value.</p>
+    </section>
+  )
+}
+
+export function HeroSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your Connection Score" className={clsx(HERO, 'h-[157px]')} data-testid="split-loading">
+      <Skeleton height={12} width="45%" className="bg-white/20" />
+      <Skeleton height={40} width="35%" className="bg-white/20" />
+      <Skeleton height={32} width="60%" className="bg-white/20" />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The three insight panels (the preview's .carousel of .panel cards):
+// 86% wide on phones, 48% from 900px, scroll-snap, with dots.
+
+export function InsightPanels({ children, testId }: { children: ReactNode[]; testId?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState(0)
+  const count = children.length
+  function onScroll() {
+    const el = ref.current
+    const first = el?.firstElementChild as HTMLElement | null
+    if (!el || !first) return
+    const step = first.getBoundingClientRect().width + 12
+    setActive(Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / Math.max(1, step)))))
+  }
+  return (
+    <div id="split" className="scroll-mt-20" data-testid={testId}>
+      <div
+        ref={ref}
+        onScroll={onScroll}
+        role="region"
+        aria-label="Your insights: swipe for more"
+        tabIndex={0}
+        className="no-scrollbar -mx-4 grid snap-x snap-mandatory auto-cols-[86%] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 pb-1.5 pt-3.5 desk:auto-cols-[48%]"
+        data-testid="split-insights"
+      >
+        {children}
+      </div>
+      <div aria-hidden="true" className="flex justify-center gap-1.5 pb-2 pt-1" data-testid="split-insight-dots">
+        {children.map((_, i) => (
+          <span
+            key={i}
+            className={clsx(
+              'h-[7px] transition-all duration-200 ease-out',
+              i === active ? 'w-[18px] rounded-[4px] bg-brand-600' : 'w-[7px] rounded-full bg-ink-100',
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Panel({ id, title, extra, children, testId }: { id: string; title: string; extra?: ReactNode; children: ReactNode; testId: string }) {
+  return (
+    <article aria-labelledby={id} className="grid snap-start content-start gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5" data-testid={testId}>
+      <h3 id={id} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+        {title}
+        {extra}
+      </h3>
+      {children}
+    </article>
+  )
+}
+
+/** The small grey label of the preview's ledger (.tag), also used for a panel's state. */
+function Tag({ children, testId }: { children: ReactNode; testId?: string }) {
+  return (
+    <span
+      className="whitespace-nowrap rounded-md border border-hairline px-[5px] font-sans font-bold leading-[1.45] tracking-normal text-ink-500"
+      style={{ fontSize: 11 }}
+      data-testid={testId}
+    >
+      {children}
+    </span>
+  )
+}
+
+const FINE = 'text-caption text-ink-500'
+
+/** Panel 1: where the points came from, recent entries only (and said so). */
+export function SourcesPanel({ rows }: { rows: PointsEntry[] | undefined }) {
+  const sources = rows ? recentSources(rows) : []
+  const max = Math.max(1, ...sources.map((s) => s.points))
+  return (
+    <Panel id="split-sources-title" title="Where your points came from" testId="split-sources">
+      {rows === undefined ? (
+        <div className="grid gap-2" aria-hidden="true">
+          <Skeleton height={8} />
+          <Skeleton height={8} width="80%" />
+          <Skeleton height={8} width="60%" />
+        </div>
+      ) : sources.length === 0 ? (
+        <div className="grid gap-2" data-testid="split-sources-empty">
+          <p className="text-sm text-ink-900">No points yet. Save, comment on or share a post you value, and your first Connection Points show here.</p>
+          <Link
+            to="/app/discover"
+            className="inline-flex min-h-10 w-fit items-center rounded-full bg-sp-secondary-tint px-4 text-sm font-semibold text-brand-600"
+          >
+            Find posts in Discover
+          </Link>
+        </div>
+      ) : (
+        <ul className="grid gap-2" data-testid="split-sources-list">
+          {sources.map((s) => (
+            <li key={s.label} className="grid grid-cols-[120px_minmax(0,1fr)_44px] items-center gap-2 text-meta text-ink-900" data-testid="split-source">
+              <span>{s.label}</span>
+              <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-ink-100">
+                <span className="block h-full rounded-full bg-brand-600" style={{ width: `${(s.points / max) * 100}%` }} />
+              </span>
+              <span className="text-right font-semibold tabular-nums">{fmt(s.points)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={FINE} data-testid="split-sources-note">
+        Recent: your latest activity only, so it may not add up to your score. Points waiting for review aren't included.
+      </p>
+    </Panel>
+  )
+}
+
+const QUALIFICATION_STATE: Record<string, string> = {
+  not_eligible: 'Not qualified yet',
+  eligible_awaiting_review: 'Under review',
+  qualified: 'Qualified',
+  not_approved: 'Not approved',
+}
+
+function TargetTrack({ p }: { p: ConnectionProgress }) {
+  const pct = targetPct(p)
+  return (
+    <div
+      role="progressbar"
+      aria-label="Progress to qualification"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      className="h-2.5 overflow-hidden rounded-full bg-ink-100"
+    >
+      <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+function TargetLine({ p }: { p: ConnectionProgress }) {
+  return (
+    <span className="tabular-nums" data-testid="split-qualification-progress">
+      {fmt(Math.min(qualifyingScore(p), p.qualificationTarget))} of {fmt(p.qualificationTarget)}
+    </span>
+  )
+}
+
+/** Panel 2 in the one-currency economy: the target, where qualification stands, and the on-hold note. */
+export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: string }) {
+  const state = p.qualificationState ?? 'not_eligible'
+  return (
+    <Panel
+      id="split-eligibility-title"
+      title="Reward eligibility"
+      extra={<Tag testId="unified-qualification-state">{QUALIFICATION_STATE[state]}</Tag>}
+      testId="unified-qualification"
+    >
+      {p.qualificationTarget > 0 && <TargetTrack p={p} />}
+      {p.qualificationTarget > 0 && (
+        <p className="text-sm text-ink-900">
+          <TargetLine p={p} /> Connection Points.
+        </p>
+      )}
+      <p className="text-sm text-ink-900" data-testid="unified-qualification-line">
+        {line}
+      </p>
+      <OnHoldNote p={p} className="text-caption! text-ink-500!" />
+      <p className={FINE} data-testid="split-unsettled">
+        {fmt(p.unsettled)} Connection {p.unsettled === 1 ? 'Point' : 'Points'} not yet settled. Points settle monthly.
+      </p>
+    </Panel>
+  )
+}
+
+/** Panel 2 without the one-currency economy: the score toward the target, and each kind of earnings' own status. */
+export function GoalsEligibilityPanel({ p, progress }: { p: ConnectionProgress | null; progress: Enabled | null }) {
+  return (
+    <Panel id="split-eligibility-title" title="Reward eligibility" testId="split-eligibility-panel">
+      {p && p.qualificationTarget > 0 && (
+        <>
+          <TargetTrack p={p} />
+          <p className="text-sm text-ink-900">
+            <TargetLine p={p} /> Connection Points.
+          </p>
+        </>
+      )}
+      {progress ? (
+        <ul className="grid gap-1.5">
+          {(['consumer', 'creator'] as const).map((a) => (
+            <li key={a} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-900">
+              <span>{ENTITLEMENT[a]}</span>
+              <StatusPill status={progress[a].status} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-900">Rewards eligibility isn't switched on yet. Your contributions are still recognized.</p>
+      )}
+      <p className={FINE}>Each kind of earnings is reviewed on its own. Nothing unlocks until Splitpost's review approves it.</p>
+    </Panel>
+  )
+}
+
+/** Cents as dollars; every dollar figure on this page is simulated. */
+export function dollars(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`
+}
+
+/** The preview's Simulated label (.sim): apricot text on its tint. */
+export function SimTag() {
+  return (
+    <span
+      className="rounded-[4px] bg-spark-100 px-[5px] py-px font-sans font-extrabold uppercase leading-[1.4] tracking-[0.06em] text-spark-600"
+      style={{ fontSize: 10 }}
+      data-testid="sim-tag"
+    >
+      Simulated
+    </span>
+  )
+}
+
+function MoneyRow({ label, cents, testId }: { label: string; cents: number; testId?: string }) {
+  return (
+    <div className="flex justify-between gap-2 border-b border-dashed border-hairline py-1.5 text-sm text-ink-900" data-testid={testId}>
+      <dt>{label}</dt>
+      <dd className="font-bold tabular-nums">{dollars(cents)}</dd>
+    </div>
+  )
+}
+
+const REWARDS_NOTE = 'Points have no fixed cash value and nothing is paid during early access.'
+
+/**
+ * Panel 3 in the one-currency economy (the preview's Rewards): the settled
+ * supporter rewards (locked, unlocked, on hold) and, apart, the creator
+ * share (an estimate until the month closes). The heading carries the
+ * Simulated label for every figure in it.
+ */
+export function UnifiedRewardsPanel({ p, creatorCents }: { p: ConnectionProgress; creatorCents: number | null }) {
+  const nothing = p.settledLockedCents + p.settledUnlockedCents + p.onHoldCents === 0 && !creatorCents
+  return (
+    <Panel id="split-rewards-title" title="Rewards" extra={<SimTag />} testId="split-rewards">
+      <dl className="grid gap-2" data-testid="split-rewards-supporter">
+        <MoneyRow label="Locked until you qualify" cents={p.settledLockedCents} testId="unified-locked" />
+        <MoneyRow label="Unlocked" cents={p.settledUnlockedCents} testId="unified-unlocked" />
+        <MoneyRow label="On hold" cents={p.onHoldCents} testId="unified-on-hold" />
+      </dl>
+      {creatorCents !== null && (
+        <dl className="grid gap-2" data-testid="split-rewards-creator">
+          <MoneyRow label="Creator share, estimated" cents={creatorCents} testId="split-rewards-creator-total" />
+        </dl>
+      )}
+      <p className={FINE} data-testid="split-rewards-note">
+        {nothing ? 'Nothing yet. ' : ''}Simulated supporter rewards, settled monthly
+        {creatorCents !== null ? '; the creator share from ads shown with your posts is estimated until the month closes' : ''}. {REWARDS_NOTE}
+      </p>
+    </Panel>
+  )
+}
+
+/** Panel 3 without the one-currency economy: each kind of earnings apart, and the estimate for reward-eligible points. */
+export function GoalsRewardsPanel({
+  progress,
+  points,
+  creatorCents,
+}: {
+  progress: Enabled | null
+  points: MyPoints | null | undefined
+  creatorCents: number | null
+}) {
+  const group = (a: 'consumer' | 'creator', e: EarningsByState) => {
+    const who = a === 'consumer' ? 'Supporter' : 'Creator'
+    return (
+      <dl key={a} className="grid gap-2" data-testid={`split-rewards-${a}`}>
+        <MoneyRow label={`${who}, locked`} cents={e.lockedCents} />
+        <MoneyRow label={`${who}, unlocked`} cents={e.eligibleCents + e.settledCents} />
+        <MoneyRow label={`${who}, on hold`} cents={e.pausedCents} />
+      </dl>
+    )
+  }
+  const total = progress ? progress.earnings.consumer.accumulatedCents + progress.earnings.creator.accumulatedCents : 0
+  // Before the rewards functions exist there is nothing to show: no figure at all, never a $0.00 promise.
+  const nothingToShow = !progress && !points && creatorCents === null
+  return (
+    <Panel id="split-rewards-title" title="Rewards" extra={<SimTag />} testId="split-rewards">
+      {nothingToShow ? (
+        <p className="text-sm text-ink-900" data-testid="split-rewards-off">
+          Simulated rewards aren't switched on yet. Your contributions are still recognized.
+        </p>
+      ) : (
+        <>
+          {progress ? (
+            [group('consumer', progress.earnings.consumer), group('creator', progress.earnings.creator)]
+          ) : (
+            <dl className="grid gap-2" data-testid="split-rewards-creator">
+              <MoneyRow label="Creator share, estimated" cents={creatorCents ?? 0} />
+            </dl>
+          )}
+          {points && (
+            <dl className="grid gap-2" data-testid="split-rewards-estimate">
+              <MoneyRow label="Reward-eligible points, estimated" cents={points.simulatedValueCents} />
+            </dl>
+          )}
+        </>
+      )}
+      <p className={FINE} data-testid="split-rewards-note">
+        {progress && total === 0 ? 'Nothing yet. Your split grows as you post and as you support the creators you value. ' : ''}
+        Simulated amounts accumulated so far; estimates are fixed when the month closes. {REWARDS_NOTE}
+      </p>
+    </Panel>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The activity history (the preview's .ledger): plain labels, tags where the data allows.
+
+const ACTION_ICON: Record<string, typeof Bookmark> = {
+  like: Heart,
+  save: Bookmark,
+  meaningful_comment: MessageCircle,
+  video_completion: PlayCircle,
+  repost: Repeat2,
+  external_share: Share2,
+  original_post: PenLine,
+  qualified_referral_recognition: UserPlus,
+  qualified_referral: UserPlus,
+  own_audience_referral: UserPlus,
+}
+
+/** "Today, 9:12", "Yesterday", "Mon" within the week, then "Nov 20", as in the preview. */
+export function whenLabel(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((day(now) - day(d)) / 86_400_000)
+  if (days <= 0) return `Today, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')}`
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return d.toLocaleDateString('en-US', { weekday: 'short' })
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+/** The member's points history, loaded once (30 at a time) and shared by the Recent panel and the list. */
+export function usePointsHistory() {
+  const api = useAppApi()
+  const [rows, setRows] = useState<PointsEntry[] | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  const [more, setMore] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  useEffect(() => {
+    let live = true
+    api.myPointsHistory().then(
+      (r) => live && (setRows(r), setMore(r.length >= 30)),
+      (e) => live && (setError(e), setRows([])),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  async function older() {
+    if (!rows || rows.length === 0) return
+    setLoadingOlder(true)
+    try {
+      const next = await api.myPointsHistory(rows[rows.length - 1].id)
+      setRows([...rows, ...next])
+      setMore(next.length >= 30)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
+  return { rows, error, more, loadingOlder, older }
+}
+
+export type PointsHistory = ReturnType<typeof usePointsHistory>
+
+export function ActivityHistory({ history }: { history: PointsHistory }) {
+  const { rows, error, more, loadingOlder, older } = history
+  const [full, setFull] = useState(false)
+  if (rows === undefined)
+    return (
+      <div className="grid" data-testid="points-history-loading">
+        <span role="status" className="sr-only">
+          Loading your history…
+        </span>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-2.5 border-b border-hairline py-2.5" aria-hidden="true">
+            <Skeleton height={34} width={34} />
+            <div className="flex-1 space-y-2">
+              <Skeleton height={12} width="55%" />
+              <Skeleton height={10} width="30%" />
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+  if (rows.length === 0)
+    return (
+      <div
+        className="grid justify-items-center gap-2 rounded-[18px] border border-dashed border-ink-200 p-[22px] text-center"
+        data-testid="points-history-empty"
+      >
+        <h3 className="font-display text-base font-extrabold text-ink-900">Nothing here yet</h3>
+        <p className="max-w-[34ch] text-sm text-ink-500">
+          Your contributions will be listed here, newest first: thoughtful comments, saves, shares, videos you watch through and qualified referrals.
+        </p>
+        {error !== null && <p className="text-sm text-ink-500">{messageFor(error)}</p>}
+      </div>
+    )
+  const shown = full ? rows : rows.slice(0, 5)
+  return (
+    <>
+      <ul className="grid" data-testid="points-history">
+        {shown.map((r) => {
+          const Icon = ACTION_ICON[r.action] ?? Sparkles
+          return (
+            <li
+              key={r.id}
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-hairline py-2.5 text-sm text-ink-900"
+              data-testid="points-entry"
+            >
+              <span className="grid size-[34px] place-items-center rounded-input bg-sp-secondary-tint text-brand-600" aria-hidden="true">
+                <Icon className="size-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <div>
+                  {actionLabel(r.action)}
+                  {entryTags(r).map((t) => (
+                    <span key={t} className="ml-1">
+                      <Tag>{t}</Tag>
+                    </span>
+                  ))}
+                </div>
+                <div className="truncate text-meta text-ink-500">
+                  {r.creator ? `${r.creator.displayName} · ` : ''}
+                  {whenLabel(r.createdAt)}
+                </div>
+              </div>
+              <span className={clsx('text-right font-bold tabular-nums', r.points < 0 && 'text-danger')}>
+                {r.points > 0 ? `+${fmt(r.points)}` : fmt(r.points)}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="pt-2.5 text-caption text-ink-500">
+        Likes, posting, following and ad views earn no points. Each action earns once, within your daily limits.
+      </p>
+      {!full && rows.length > 5 && (
+        <button type="button" onClick={() => setFull(true)} className={clsx(buttonClass('secondary', 'sm'), 'mt-1')}>
+          Show full history
+        </button>
+      )}
+      {full && more && (
+        <button type="button" disabled={loadingOlder} onClick={() => void older()} className={clsx(buttonClass('secondary', 'sm'), 'mt-1')}>
+          {loadingOlder ? 'Loading…' : 'Show older'}
+        </button>
+      )}
+      {error !== null && <p className="mt-2 text-meta text-ink-500">{messageFor(error)}</p>}
+    </>
+  )
+}
