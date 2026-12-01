@@ -242,7 +242,7 @@ async function signIn(page, email) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, f.email)
-      await page.goto(`${APP}/app/profile`)
+      await page.goto(`${APP}/app/settings`) // SP-UX-001 r2: the founder's tools are in Settings
       await page.getByRole('link', { name: 'Control Center' }).click()
       const cc = page.getByTestId('control-center')
       await cc.waitFor()

@@ -184,8 +184,9 @@ async function confirmAndSetUp(page, email, username, displayName) {
       check('Clique is no longer a primary destination', (await nav.getByTitle('Clique').count()) === 0)
       const tabs = await page.getByRole('tab').count()
       check('Home is one feed, with no tabs to choose between', tabs === 0, String(tabs))
-      await page.getByRole('link', { name: 'Your Clique' }).first().waitFor()
-      check('a new member is shown how to start a Clique', true)
+      // SP-UX-001 r2: Home's Getting started checklist became one "Take the tour" card (the tour shows the Clique); the checklist is under Help.
+      await page.getByTestId('home-tour-entry').getByRole('heading', { name: 'Take the tour' }).waitFor()
+      check('a new member is offered the tour on Home', true)
       const vh = await axe(page)
       check('Home has no WCAG 2.2 AA violations', vh.length === 0, vh.join(', '))
       await noSidewaysScroll(page, 'Home')

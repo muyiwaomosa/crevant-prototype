@@ -77,7 +77,7 @@ J.run(async (browser) => {
   await fay.ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
   const fp = fay.page
   await signIn(fp, founder.email)
-  await nav(fp).getByTitle('Profile').click()
+  await fp.getByTestId('member-header').getByRole('link', { name: 'Settings' }).click() // SP-UX-001 r2: the gear
   await fp.getByRole('link', { name: 'Control Center' }).click()
   await fp.getByTestId('control-center').waitFor()
   const regPanel = fp.getByTestId('registration-panel')

@@ -72,7 +72,7 @@ J.run(async (browser) => {
   step('2. The founder reviews the request, approves it, and creates and activates a campaign')
   const fay = await person(browser)
   await signIn(fay.page, founder.email)
-  await nav(fay.page).getByTitle('Profile').click()
+  await fay.page.getByTestId('member-header').getByRole('link', { name: 'Settings' }).click() // SP-UX-001 r2: the gear
   await fay.page.getByRole('link', { name: 'Advertising', exact: true }).click()
   await fay.page.getByRole('heading', { name: 'Advertising', exact: true }).waitFor()
   const adv = fay.page.getByRole('list', { name: 'Advertisers' }).getByRole('listitem').filter({ hasText: business })

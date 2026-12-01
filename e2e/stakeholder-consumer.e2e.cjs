@@ -219,6 +219,8 @@ J.run(async (browser) => {
 
   // ---------------------------------------------------------------------------
   step('8. My Split: recognized versus waiting for review, how it works, all simulated')
+  // A fresh load (step 7 left this page on My Split, so a hash-only change would keep the old figures).
+  await kai.page.goto(`${APP}/app`)
   await kai.page.goto(`${APP}/app/split#points`)
   const box = kai.page.getByTestId('split-points')
   await box.waitFor()
