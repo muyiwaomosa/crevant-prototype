@@ -192,15 +192,15 @@ const PEOPLE: DiscoverMember[] =
         person(THEO, ['travel'], 0, 8, 'Hills, trails and early starts.'),
         person(SAM, [], 0, 0, null),
       ]
-// The gam2-v1 schedule as the server lists it (20261230000000, sim.point_rules).
+// The gam2-v1 figures (20261230000000), labelled as in the approved preview.
 const SCHEDULE: PointsScheduleItem[] = [
   { action: 'like', label: 'Like', general: 0, clique: 0, dailyLimit: 10 },
   { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: 5 },
   { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
-  { action: 'video_completion', label: 'Video completion', general: 3, clique: 15, dailyLimit: 5 },
-  { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
-  { action: 'external_share', label: 'Verified external share', general: 5, clique: 25, dailyLimit: 3 },
-  { action: 'qualified_referral_recognition', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
+  { action: 'video_completion', label: 'Video watched through', general: 3, clique: 15, dailyLimit: 5 },
+  { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'external_share', label: 'Share that someone engages with', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
 ]
 const milestones: MemberMilestones = {
   welcomeCompletedAt: SP === 'welcome' ? null : ago(30),

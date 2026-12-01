@@ -7377,7 +7377,8 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(own.getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/app/profile?edit=1')
     expect(own.queryByRole('button', { name: /Follow|Join Clique/ })).toBeNull()
     expect(screen.queryByTestId('support-button')).toBeNull()
-    expect(screen.queryByRole('button', { name: /^More options/ })).toBeNull()
+    // No profile menu (report, block) on your own profile; your posts keep their own menu (package C's post card).
+    expect(screen.queryByRole('button', { name: /^More options for (?!your post)/ })).toBeNull()
     cleanup()
     renderApp('/app/u/creator_2', f.api)
     await screen.findByRole('heading', { name: 'Creator 2' })

@@ -266,7 +266,7 @@ function TourFrame({
       ref={frameRef}
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
-      className="mb-3 grid scroll-mt-20 gap-2 rounded-[18px] border-[1.5px] border-brand-600 bg-card p-3.5 motion-safe:animate-fade"
+      className="my-2.5 grid scroll-mt-20 gap-2 rounded-[18px] border-[1.5px] border-brand-600 bg-card p-3.5 motion-safe:animate-fade"
       data-testid={testId}
       data-state={state}
       data-stop={stop}

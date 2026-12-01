@@ -753,7 +753,7 @@ function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange:
     ['shared', 'Shared'],
   ]
   return (
-    <div role="tablist" aria-label="Your profile" className="flex items-center gap-1.5 py-2" data-testid="profile-tabs">
+    <div role="tablist" aria-label="Your profile" className="flex items-center gap-1.5 px-1 py-2" data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -821,7 +821,7 @@ function ProfileSkeleton() {
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
       <div className="-mx-3 -mt-3 h-[150px] bg-brand-600" />
-      <div className="relative -mt-11 grid gap-2.5">
+      <div className="relative -mt-11 grid gap-2.5 px-1">
         <div className="flex items-end justify-between gap-3">
           <span className="block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
           <Skeleton height={40} width={150} round={false} className="rounded-full" />
@@ -874,7 +874,7 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
         <ProfileCover id={member.id} />
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
-      <div className="relative -mt-11 grid gap-2.5">
+      <div className="relative -mt-11 grid gap-2.5 px-1">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="shrink-0 [--avatar-gap:var(--color-paper)]">
             <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
