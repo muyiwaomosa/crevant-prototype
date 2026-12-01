@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, Eye, Lightbulb } from 'lucide-react'
+import { ChevronRight, Download, Eye, Lightbulb } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
@@ -13,6 +13,8 @@ import {
   type FounderProgram,
   type ProgramPeriod,
   type SupportChoice,
+  type TopPosts,
+  VIEWER_THRESHOLD,
 } from './api'
 import { SUPPORT_LABEL, audienceStory } from './relationships'
 import { useAppApi } from './AppApiContext'
@@ -21,7 +23,8 @@ import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
-import { AudienceSummarySection } from './postInsights'
+import { AudienceSummarySection, postInsightsPath } from './postInsights'
+import { Ring } from './insightCharts'
 
 /**
  * Intelligence (IP-8, 20261210000000). Every insight answers three questions:
@@ -261,7 +264,7 @@ function Period({ days, setDays }: { days: number; setDays: (d: number) => void 
   )
 }
 
-function Section({ title, kind, testId, children }: { title: string; kind: 'Actual' | 'Non-binding'; testId: string; children: ReactNode }) {
+function Section({ title, kind, testId, children }: { title: string; kind?: 'Non-binding'; testId: string; children: ReactNode }) {
   const id = `insights-${testId}`
   return (
     <section aria-labelledby={id} data-testid={testId} className="mt-5">
@@ -269,7 +272,7 @@ function Section({ title, kind, testId, children }: { title: string; kind: 'Actu
         <h2 id={id} className="font-display text-lg font-bold text-ink-900">
           {title}
         </h2>
-        <Tag kind={kind} />
+        {kind && <Tag kind={kind} />}
       </div>
       <Card className="space-y-3 p-4 sm:p-5">{children}</Card>
     </section>
@@ -335,11 +338,11 @@ export function InsightsPage() {
   const [days, setDays] = useState(7)
   const { data, error } = useCreatorInsights(days)
   const audience = useValue(() => api.audience(), [api])
-  const contribution = useValue(() => api.myContributionInsights(), [api])
   return (
     <>
-      {/* SP-UX-001 r2: the one Insights hub, opened from the chart in the header (and from your profile). */}
-      <PageHeader title="Insights" subtitle="How your posts and your support are doing, and what to try next. Only you see this." />
+      {/* SP-UX-001 r2: the one Insights hub, opened from the chart in the header (and from your profile). Content,
+          audience, connections and performance only: points, contributions, qualification and earnings are in My Split (UX-20). */}
+      <PageHeader title="Insights" subtitle="How your posts are doing. Only you see this." />
       <p className="-mt-2 mb-3 flex items-center gap-1.5 text-meta text-ink-600" data-testid="insights-post-hint">
         <Eye className="size-4 shrink-0" aria-hidden="true" />
         For one post, tap the eye on it.
@@ -354,20 +357,18 @@ export function InsightsPage() {
           {/* UX-06: who viewed your posts, as totals only (nothing below 5 viewers); absent before the migration. */}
           <AudienceSummarySection
             renderSection={(body) => (
-              <Section title="Audience, last 30 days" kind="Actual" testId="audience-summary-section">
+              <Section title="Viewers, last 30 days" testId="audience-summary-section">
                 {body}
               </Section>
             )}
           />
-          <ContentSection i={data} />
+          <TopPostsSection i={data} />
           <AudienceSection i={data} a={audience} />
           <ConnectionSection i={data} />
-          <SupportSection c={contribution} />
-          <MonetizationSection i={data} />
         </>
       )}
-      <p className="mt-5 text-meta text-ink-600">
-        Your simulated rewards, Connection Points and goals are in{' '}
+      <p className="mt-5 text-meta text-ink-600" data-testid="insights-split-link">
+        Points and simulated rewards are in{' '}
         <Link to="/app/split" className="font-semibold text-brand-700 underline">
           My Split
         </Link>
@@ -380,37 +381,36 @@ export function InsightsPage() {
 function ReachSection({ i }: { i: CreatorInsights | null }) {
   if (!i)
     return (
-      <Section title="Reach" kind="Actual" testId="attention-face">
+      <Section title="Reach" testId="attention-face">
         <NotYet>{UNAVAILABLE}</NotYet>
       </Section>
     )
   const a = i.attention
   const story = attentionStory(i)
   return (
-    <Section title="Reach" kind="Actual" testId="attention-face">
-      <Stats
-        rows={[
-          ['Posts', a.posts],
-          ['Followers', a.followers],
-          ['Saw a post', a.reached],
-        ]}
-      />
-      {/* Distribution coverage and actual reach are different things, and are shown apart. */}
-      <dl className="space-y-2 rounded-2xl bg-paper px-3 py-2.5 text-meta" data-testid="coverage-vs-reach">
-        <div>
-          <dt className="inline font-semibold text-ink-900">Available: </dt>
-          <dd className="inline text-ink-700">
-            {a.followers === 0 ? 'your posts will be in the Home feed of everyone who follows you.' : `100%. Your posts were in all ${a.followers} followers’ Home feeds.`} Being
-            available doesn’t mean being seen.
-          </dd>
+    <Section title="Reach" testId="attention-face">
+      <div className="flex items-center gap-4">
+        {a.followers > 0 && (
+          <Ring share={a.reached / a.followers} testId="reach-ring">
+            {`${pct(a.reached, a.followers)}%`}
+          </Ring>
+        )}
+        <div className="min-w-0 flex-1">
+          <Stats
+            rows={[
+              ['Posts', a.posts],
+              ['Followers', a.followers],
+              ['Viewers', a.reached],
+            ]}
+          />
         </div>
-        <div>
-          <dt className="inline font-semibold text-ink-900">Reached: </dt>
-          <dd className="inline text-ink-700">
-            {a.followers === 0 ? 'not yet measured. Reach starts with your first followers.' : `${pct(a.reached, a.followers)}%. ${a.reached} of ${a.followers} actually viewed a post.`}
-          </dd>
-        </div>
-      </dl>
+      </div>
+      {/* Being in followers' Home and being seen are different things: only the second is a figure. */}
+      <p className="rounded-2xl bg-paper px-3 py-2.5 text-meta text-ink-700" data-testid="coverage-vs-reach">
+        {a.followers === 0
+          ? 'Reach is not yet measured. It starts with your first followers.'
+          : `${a.reached} of ${a.followers} ${a.followers === 1 ? 'follower' : 'followers'} saw a post (${pct(a.reached, a.followers)}%).`}
+      </p>
       {a.posts === 0 ? (
         <Next>
           Reach starts with your first post.{' '}
@@ -425,19 +425,47 @@ function ReachSection({ i }: { i: CreatorInsights | null }) {
   )
 }
 
-function ContentSection({ i }: { i: CreatorInsights | null }) {
-  if (!i)
-    return (
-      <Section title="Content" kind="Actual" testId="content-insights">
-        <NotYet>{UNAVAILABLE}</NotYet>
-      </Section>
+/**
+ * Top posts (UX-24): app_my_top_posts, only posts at or above the 5-viewer
+ * threshold, each opening its Post insights. Before the refinement migration,
+ * app_creator_insights' list with anything under the threshold left out.
+ */
+function TopPostsSection({ i }: { i: CreatorInsights | null }) {
+  const api = useAppApi()
+  const [top, setTop] = useState<{ data?: TopPosts | null; error?: unknown }>({})
+  const load = useCallback(() => {
+    setTop({})
+    api.myTopPosts(30).then(
+      (data) => setTop({ data }),
+      (error) => setTop({ error }),
     )
-  const top = i.attention.top_posts
+  }, [api])
+  useEffect(load, [load])
+  const fallback = (i?.attention.top_posts ?? []).filter((p) => Number(p.views) >= VIEWER_THRESHOLD)
+  const rows: Array<{ id: string; excerpt: string; viewers: number; engaged: number | null; rate: number | null }> =
+    top.data != null
+      ? top.data.posts.map((p) => ({ id: p.id, excerpt: p.excerpt, viewers: p.uniqueViewers, engaged: p.engagedViewers, rate: p.engagementRate }))
+      : fallback.map((p) => ({ id: p.id, excerpt: p.excerpt, viewers: p.views, engaged: null, rate: null }))
+  const below = top.data?.belowThreshold ?? 0
+  const threshold = top.data?.threshold ?? VIEWER_THRESHOLD
+  const max = Math.max(1, ...rows.map((r) => r.viewers))
+  const empty =
+    below > 0
+      ? `Your top posts show here once a post reaches ${threshold} viewers. This protects viewers’ privacy.`
+      : !i && top.data == null
+        ? UNAVAILABLE
+        : top.data != null && top.data.posts.length === 0
+          ? 'No posts in the last 30 days. Your top posts will show here.'
+          : `Your top posts will show here once a post reaches ${threshold} viewers.`
   return (
-    <Section title="Content" kind="Actual" testId="content-insights">
-      {top.length === 0 ? (
+    <Section title="Top posts" testId="content-insights">
+      {top.data === undefined && top.error === undefined ? (
+        <Spinner label="Loading your top posts…" />
+      ) : top.error !== undefined && rows.length === 0 ? (
+        <Message tone="error">{messageFor(top.error)}</Message>
+      ) : rows.length === 0 ? (
         <>
-          <NotYet>Your posts that travel furthest will be listed here, with their views, comments, saves, reposts and shares.</NotYet>
+          <NotYet>{empty}</NotYet>
           <Next>
             Give each post a topic so people who care about it can find it in Discover.{' '}
             <Link to="/app/new" className="font-semibold text-brand-700 underline">
@@ -447,30 +475,36 @@ function ContentSection({ i }: { i: CreatorInsights | null }) {
         </>
       ) : (
         <>
-          <h3 className="font-semibold text-ink-900">Your posts that travelled furthest</h3>
-          <ul className="space-y-2 text-body">
-            {top.map((p) => (
-              <li key={p.id}>
-                <Link to={`/app/post/${p.id}`} className="font-semibold text-ink-900 underline-offset-2 hover:underline">
-                  {p.excerpt}
+          <ol className="grid gap-3" data-testid="top-posts">
+            {rows.map((p, n) => (
+              <li key={p.id} data-testid="top-post">
+                <Link to={postInsightsPath(p.id)} className="group grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-2xl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                  <span className="flex items-baseline gap-2">
+                    <span className="font-display text-meta font-extrabold text-ink-500" aria-hidden="true">
+                      {n + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-900 group-hover:underline">{p.excerpt || 'A post without text'}</span>
+                    <ChevronRight className="size-4 shrink-0 self-center text-ink-500" aria-hidden="true" />
+                  </span>
+                  <span className="h-2 rounded-full bg-ink-100" aria-hidden="true">
+                    <span className="block h-2 rounded-full bg-brand-600" style={{ width: `${(100 * p.viewers) / max}%` }} />
+                  </span>
+                  <span className="text-meta text-ink-600">
+                    {p.viewers} {p.viewers === 1 ? 'viewer' : 'viewers'}
+                    {p.engaged !== null && ` · ${p.engaged} engaged`}
+                    {p.rate !== null && ` · ${Math.round(Math.max(0, Math.min(1, p.rate)) * 100)}% engagement`}
+                    <span className="sr-only">, see Post insights</span>
+                  </span>
                 </Link>
-                <p className="text-meta text-ink-600">
-                  {(
-                    [
-                      [p.views, 'view'],
-                      [p.comments, 'comment'],
-                      [p.saves, 'save'],
-                      [p.reposts, 'repost'],
-                      [p.shares, 'share'],
-                    ] as Array<[number, string]>
-                  )
-                    .map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`)
-                    .join(' · ')}
-                </p>
               </li>
             ))}
-          </ul>
-          <p className="text-meta text-ink-600">Views count opened posts. Reading time in the feed isn’t measured yet.</p>
+          </ol>
+          {below > 0 && (
+            <p className="text-meta text-ink-600" data-testid="top-posts-below">
+              {below} {below === 1 ? 'post has' : 'posts have'} fewer than {threshold} viewers, so {below === 1 ? 'it isn’t' : 'they aren’t'} listed.
+            </p>
+          )}
+          <p className="text-meta text-ink-600">Viewers, not views. Total views aren’t measured yet.</p>
         </>
       )}
     </Section>
@@ -500,19 +534,19 @@ function AudienceSection({ i, a }: { i: CreatorInsights | null; a: Audience | nu
   const att = i?.attention
   if (!i && !a)
     return (
-      <Section title="Audience" kind="Actual" testId="audience-insight">
+      <Section title="Audience" testId="audience-insight">
         <NotYet>{a === undefined ? 'Loading…' : UNAVAILABLE}</NotYet>
       </Section>
     )
   return (
-    <Section title="Audience" kind="Actual" testId="audience-insight">
+    <Section title="Audience" testId="audience-insight">
       <Stats
         rows={[
           // Followers and new followers for the chosen period, from the same read as Reach; the audience read adds the rest.
           ['Followers', att ? att.followers : (a?.followerCount ?? 0)],
           [att ? 'New this period' : 'New in 7 days', att ? att.new_followers : (a?.newFollowers7d ?? 0)],
           ['In your Clique', a ? a.cliqueCount : (i?.retention.clique ?? 0)],
-          ['Active Supporters', a ? a.activeSupporterCount : (i?.retention.active_supporters ?? 0)],
+          ['Active supporters', a ? a.activeSupporterCount : (i?.retention.active_supporters ?? 0)],
         ]}
       />
       {att && att.new_followers > 0 ? (
@@ -544,116 +578,31 @@ function AudienceSection({ i, a }: { i: CreatorInsights | null; a: Audience | nu
 function ConnectionSection({ i }: { i: CreatorInsights | null }) {
   if (!i)
     return (
-      <Section title="Connection" kind="Actual" testId="retention-face">
+      <Section title="Returning followers" testId="retention-face">
         <NotYet>{UNAVAILABLE}</NotYet>
       </Section>
     )
   const r = i.retention
   const story = retentionStory(i)
   return (
-    <Section title="Connection" kind="Actual" testId="retention-face">
+    <Section title="Returning followers" testId="retention-face">
       <Stats
         rows={[
-          ['Connections this week', r.connections_this_week],
+          ['Engaged followers this week', r.connections_this_week],
           ['Last week', r.connections_last_week],
-          ['Active Supporters', r.active_supporters],
-          ['Came back on 2+ days', r.returning],
+          ['Active supporters', r.active_supporters],
+          ['Came back 2+ days', r.returning],
         ]}
       />
-      <p className="text-meta text-ink-600">
-        A connection is a follower who commented, saved, reposted, shared or opened one of your posts. Reading time in the feed isn’t measured yet, so this can
-        only be an undercount.
-      </p>
+      <details className="text-meta text-ink-700">
+        <summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold text-brand-700">What counts</summary>
+        <p className="mt-1">Followers who commented, saved, reposted, shared or opened a post. Reading time isn’t measured yet, so this can only be an undercount.</p>
+      </details>
       {r.followers === 0 ? (
         <Next>Connections start with your first followers. Post with a topic so Discover can show your work to people who care about it.</Next>
       ) : (
         <MiniSteps story={story} />
       )}
-    </Section>
-  )
-}
-
-function SupportSection({ c }: { c: ContributionInsights | null | undefined }) {
-  return (
-    <Section title="Your support" kind="Actual" testId="contribution-insight">
-      {c === undefined && <p className="text-sm text-ink-600">Loading…</p>}
-      {c === null && <NotYet>{UNAVAILABLE}</NotYet>}
-      {c && (
-        <>
-          <Stats
-            rows={[
-              ['Creators you connected with this week', c.connections_this_week],
-              ['Last week', c.connections_last_week],
-              ['Joined through your link', c.referrals.joined],
-            ]}
-          />
-          {c.referrals.joined > 0 && (
-            <p className="text-meta text-ink-700">
-              Referrals: {c.referrals.joined} joined · {c.referrals.waiting_review} waiting for review · {c.referrals.approved} qualified
-              {c.referrals.not_approved > 0 ? ` · ${c.referrals.not_approved} not approved` : ''}
-            </p>
-          )}
-          {c.connections_this_week === 0 && c.connections_last_week === 0 && (
-            <NotYet>Each creator you comment on, save, repost or share counts here.</NotYet>
-          )}
-          <MiniSteps story={contributionStory(c)} />
-          {c.opportunities.length > 0 && (
-            <ul className="space-y-1 text-body">
-              {c.opportunities.map((o) => (
-                <li key={o.post_id}>
-                  <Link to={`/app/post/${o.post_id}`} className="font-semibold text-brand-700 underline underline-offset-2">
-                    {o.creator}: {o.excerpt}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </Section>
-  )
-}
-
-function MonetizationSection({ i }: { i: CreatorInsights | null }) {
-  if (!i)
-    return (
-      <Section title="Monetization" kind="Actual" testId="money-face">
-        <NotYet>{UNAVAILABLE}</NotYet>
-      </Section>
-    )
-  const m = i.money
-  return (
-    <Section title="Monetization" kind="Actual" testId="money-face">
-      {m.ads_with_your_posts.length === 0 ? (
-        <NotYet>No ads have been shown with your posts yet. Ads are matched to post topics, never to anything personal.</NotYet>
-      ) : (
-        <div>
-          <h3 className="mb-2 font-semibold text-ink-900">Ads shown with your posts</h3>
-          <ul className="space-y-2 text-body">
-            {m.ads_with_your_posts.map((x) => (
-              <li key={x.campaign + x.advertiser}>
-                <p className="font-semibold">
-                  {x.campaign} · {x.advertiser}
-                </p>
-                <p className="text-meta text-ink-600">
-                  {x.posts} {x.posts === 1 ? 'post' : 'posts'} · {x.impressions} impressions · {x.clicks} clicks
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="text-body">
-        Actual income <span className="font-semibold">{simulatedDollars(m.actual_income_cents)}</span>{' '}
-        <span className="text-meta text-ink-600">Nothing is paid during the pilot.</span>
-      </p>
-      <p className="text-meta text-ink-600">
-        Ads placed with your posts are shared between you, the fan rewards pool and Splitpost. Your simulated share is in{' '}
-        <Link to="/app/split" className="font-semibold text-brand-700 underline">
-          My Split
-        </Link>
-        , with your goals.
-      </p>
     </Section>
   )
 }

@@ -219,9 +219,9 @@ async function signIn(page, email) {
       check('the eye links to the post\'s Post insights', (await card.getByTestId('post-views').getAttribute('href')) === `/app/post/${post}/insights`)
       await card.getByTestId('post-views').click()
       await page.getByRole('heading', { name: 'Post insights', level: 1 }).waitFor()
-      await page.getByTestId('insights-suppressed').waitFor()
+      await page.getByTestId('insights-suppressed').first().waitFor()
       check('below 5 viewers the sheet shows no figure at all', (await page.getByTestId('audience-figures').count()) === 0
-        && /Insights appear once 5 people have viewed/.test(await page.getByTestId('insights-suppressed').innerText()))
+        && /Insights show after 5 viewers/.test(await page.getByTestId('insights-suppressed').first().innerText()))
       await screenChecks(page, 'post insights below the threshold')
       await page.goBack()
       await card.waitFor()
@@ -237,16 +237,31 @@ async function signIn(page, email) {
       check('from 5 viewers the card shows the count', /^5 viewers/.test((await card.getByTestId('post-views').textContent()).trim()), await card.getByTestId('post-views').textContent())
       await card.getByTestId('post-views').click()
       await page.waitForURL(`**/app/post/${post}/insights`)
-      const figures = page.getByTestId('audience-figures')
+      // SP-UX-001 UX-24: three views; the detail read (20261231500000, applied locally) answers.
+      const figures = page.getByTestId('insight-view-overview').getByTestId('audience-figures')
       await figures.waitFor()
-      const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ')
-      check('exact figures: 5 unique, 1 engaged, 4 passive, 20%',
-        (await fig('figure-unique')) === 'Unique viewers 5' && (await fig('figure-engaged')) === 'Engaged viewers 1' && (await fig('figure-passive')) === 'Viewed without interacting 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
+      check('Post insights reads the detail function', (await page.getByTestId('insight-views').getAttribute('data-source')) === 'detail')
+      const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ').trim()
+      check('exact figures: 5 viewers, 1 engaged, 4 viewed only, 20%',
+        (await fig('figure-unique')) === 'Viewers 5' && (await fig('figure-engaged')) === 'Engaged 1' && (await fig('figure-passive')) === 'Viewed only 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
         [await fig('figure-unique'), await fig('figure-engaged'), await fig('figure-passive'), await fig('figure-rate')].join(' | '))
-      const splits = page.getByTestId('audience-splits')
+      check('one save, no likes (a real zero), and total views not measured (never 0)',
+        (await fig('meter-saves')) === 'Saves 1' && (await fig('meter-likes')) === 'Likes 0' && (await fig('figure-total-views')) === 'Total views Not measured yet',
+        [await fig('meter-saves'), await fig('meter-likes'), await fig('figure-total-views')].join(' | '))
+      await screenChecks(page, 'post insights overview')
+      await page.getByRole('tab', { name: 'Audience' }).click()
+      const splits = page.getByTestId('insight-view-audience')
+      await page.locator('[data-testid="insight-view-audience"][aria-hidden="false"]').waitFor()
       const sp = async (id) => (await splits.getByTestId(id).innerText()).replace(/\s+/g, ' ')
-      check('follower split at the time of viewing: 2 followers, 3 not following', (await sp('split-followers')) === 'Followers 2' && (await sp('split-others')) === 'Not following you 3', `${await sp('split-followers')} | ${await sp('split-others')}`)
+      check('follower split at the time of viewing: 2 followers, 3 not following', /Followers 2 .*Not following 3/.test(await sp('split-follow')), await sp('split-follow'))
+      check('new or returning: all 5 new to Kemi\'s posts', /New 5 .*Returning 0/.test(await sp('split-new')), await sp('split-new'))
+      check('how they found it is not measured', /Not measured yet/.test(await sp('audience-surface')))
+      await page.keyboard.press('ArrowRight')
+      await page.locator('[data-testid="insight-view-attention"][aria-hidden="false"]').waitFor()
+      check('the arrow key opens Attention: viewing time for a text post comes later', /Viewing time isn't measured yet/.test(await page.getByTestId('insight-view-attention').innerText()))
       await screenChecks(page, 'post insights with figures')
+      const det = await rpc(token, 'app_post_insights_detail', { p_post: post })
+      check('the detail response holds no member id, and total views is null', det.status === 200 && !UUID.test(JSON.stringify(det.body).replace(post, '')) && det.body.overview.total_views === null, det.text.slice(0, 200))
       const full = await rpc(token, 'app_post_insights', { p_post: post })
       check('no member id appears in the response', full.status === 200 && !UUID.test(JSON.stringify(full.body).replace(post, '')), full.text.slice(0, 200))
       await ctx.close()
@@ -256,6 +271,8 @@ async function signIn(page, email) {
       await signIn(pageO, `uxb-v0-${RUN}@example.test`)
       const other = await rpc(await tokenOf(pageO), 'app_post_insights', { p_post: post })
       check('a member who is not the author is refused', other.status >= 400 || other.body === null, `${other.status} ${other.text.slice(0, 120)}`)
+      const otherDetail = await rpc(await tokenOf(pageO), 'app_post_insights_detail', { p_post: post })
+      check('a member who is not the author is refused the detail', otherDetail.status >= 400, `${otherDetail.status} ${otherDetail.text.slice(0, 120)}`)
       await pageO.goto(`${APP}/app/post/${post}`)
       await pageO.getByTestId('post').waitFor()
       await pageO.waitForTimeout(800)

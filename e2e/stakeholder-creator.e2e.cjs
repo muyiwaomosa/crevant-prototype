@@ -158,7 +158,7 @@ J.run(async (browser) => {
   await cleo.page.getByTestId('audience-insight').getByText('Followers', { exact: true }).waitFor()
   check('one person joined through her link', sql(`select count(*) from ops.registrations where referrer_id = '${c}'`) === '1')
   const audience = flat(await cleo.page.getByTestId('audience-insight').innerText())
-  check('Your audience: 1 follower, 1 in her Clique, 1 Active Supporter', /^Audience Actual 1 Followers .* 1 In your Clique 1 Active Supporters/.test(audience), audience)
+  check('Your audience: 1 follower, 1 in her Clique, 1 Active Supporter', /^Audience 1 Followers .* 1 In your Clique 1 Active supporters/.test(audience), audience)
   await cleo.page.goto(`${APP}/app/u/${userN}`)
   await cleo.page.getByRole('button', { name: 'Follow Nia New' }).click()
   await cleo.page.getByTestId('follow-confirmation').getByRole('button', { name: 'Join Clique (Nia New)' }).click()
@@ -192,7 +192,7 @@ J.run(async (browser) => {
       await shot(`${APP}${route}`, name, main)
     }
     // Your Insights: one page (Nov 28).
-    await shot(`${APP}/app/insights`, 'insights', cleo.page.getByTestId('money-face'))
+    await shot(`${APP}/app/insights`, 'insights', cleo.page.getByTestId('retention-face'))
   }
   await cleo.page.goto(`${APP}/app/profile`)
   await screenChecks(cleo.page, 'Your profile (P1)')
@@ -212,10 +212,8 @@ J.run(async (browser) => {
   check('Retention: this week\'s connections match the database (1)', connections === '1' && tr.includes('1 follower connected with your posts this week'), `${connections}: ${tr.slice(0, 160)}`)
   check('Retention: 1 Active Supporter and 1 in her Clique, as in the database',
     /1 Active Supporter, 1 in your Clique/.test(tr) && sql(`select social.is_active_supporter('${n}', '${c}')`) === 't', tr.slice(0, 300))
-  const money = cleo.page.getByTestId('money-face')
-  await money.waitFor()
-  const tm0 = flat(await money.innerText())
-  check('Monetization before any ad revenue: actual income $0.00, no ads yet, "not yet measured"', /Actual income \$0\.00/.test(tm0) && /Not yet measured\. No ads have been shown with your posts yet/.test(tm0), tm0.slice(0, 240))
+  // SP-UX-001 UX-20: earnings are in My Split only; Insights links there.
+  check('Insights has no money section before or after any revenue', (await cleo.page.getByTestId('money-face').count()) === 0 && !/Actual income|Simulated/.test(flat(await cleo.page.locator('main').innerText())))
 
   // ---------------------------------------------------------------------------
   step('9. Simulated earnings: the founder records simulated revenue; Cleo understands her share')
@@ -242,13 +240,15 @@ J.run(async (browser) => {
   await earn.waitFor()
   const te = flat(await earn.innerText())
   await cleo.page.goto(`${APP}/app/insights`)
-  const tm = flat(await cleo.page.getByTestId('money-face').innerText())
+  await cleo.page.getByTestId('retention-face').waitFor()
+  const tm = flat(await cleo.page.locator('main').innerText())
   check('Money: her simulated share is $20.00, labelled Simulated', /Simulated/.test(te) && te.includes('$20.00') && te.includes('Your simulated creator share')
     // The total revenue is never shown beside her share, so the allocation can't be worked out (legal safeguard).
     && !te.includes('$50.00'), te)
   check('Money: a You, Fans and Splitpost bar, and "Nothing is paid during the pilot"', /You Fans Splitpost/.test(te) && te.includes('Nothing is paid during the pilot.'), te)
-  check('Money: actual income stays $0.00, apart from the simulated figure', /Actual income \$0\.00/.test(tm) && !tm.includes('$20.00'), tm.slice(-200))
-  check('Money: no allocation percentages (no 40/20/40)', !/\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
+  check('Money: the simulated share never reaches Insights', !tm.includes('$20.00') && !/Actual income|Simulated/.test(tm), tm.slice(-200))
+  // Insights has reach percentages of its own (viewers of followers); no split of money (You, Fans, Splitpost) is ever given as percentages.
+  check('Money: no allocation percentages (no 40/20/40)', !/(You|Fans|Splitpost)\s*\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
   await screenChecks(cleo.page, 'the Money face with simulated earnings')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')
 

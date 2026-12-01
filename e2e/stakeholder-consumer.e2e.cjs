@@ -229,11 +229,11 @@ J.run(async (browser) => {
   check('Reward-eligible 0, with 100 waiting for review', /Reward-eligible 0 From qualified referrals\. 100 waiting for review\./.test(t8), t8)
   check('the estimated value is labelled Simulated and is $0.00 until review', /Estimated value of your redeemable points Simulated \$0\.00/.test(t8), t8)
   check('the disclosure: simulated, no cash value, nothing paid out', /simulated.*no cash value.*nothing is paid out/i.test(await kai.page.getByTestId('split-disclosure').innerText()))
-  // Nov 28: his week is in Your Insights (performance); My Split keeps rewards.
+  // SP-UX-001 UX-20: referrals and contributions stay in My Split; Insights doesn't repeat them.
   await kai.page.goto(`${APP}/app/insights`)
-  await kai.page.getByTestId('contribution-insight').getByText('What happened').waitFor()
-  const week = flat(await kai.page.getByTestId('contribution-insight').innerText())
-  check('Your support: what happened, what it means, what to do next, and the referral waiting', /What happened.*What it means.*What to do next/i.test(week) && week.includes('Referrals: 1 joined · 1 waiting for review · 0 qualified'), week)
+  await kai.page.getByTestId('retention-face').waitFor()
+  const week = flat(await kai.page.locator('main').innerText())
+  check('Insights repeats nothing from My Split (no referrals, no contribution panel)', (await kai.page.getByTestId('contribution-insight').count()) === 0 && !/Referrals?:/.test(week), week.slice(0, 200))
   // SP-UX-001 r2: How My Split works is folded under "More about My Split"; its link opens it.
   await kai.page.goto(`${APP}/app/split#how-more`)
   const intro = kai.page.getByTestId('my-split-intro')

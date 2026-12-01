@@ -7180,7 +7180,7 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     ).toBe("Share Kofi's new post with someone who'd value it.")
   })
 
-  it('Insights is one hub, from the header and from Profile, for every member; Reach keeps availability and actual reach apart', async () => {
+  it('Insights is one hub, from the header and from Profile, for every member; Reach keeps being in Home and being seen apart', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
     renderApp('/app/profile', f.api)
@@ -7198,15 +7198,16 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     renderApp('/app/profile?face=attention', f.api)
     const face = await screen.findByTestId('attention-face')
     expect(screen.queryAllByRole('tab')).toHaveLength(0)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Reach', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization'])
+    await within(screen.getByTestId('content-insights')).findByTestId('top-posts')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Reach', 'Top posts', 'Audience', 'Returning followers'])
     expect(face.textContent).toMatch(/What happened.*What it means.*What to do next/)
-    expect(within(face).getByTestId('coverage-vs-reach').textContent).toMatch(
-      /Available: 100%\. Your posts were in all 10 followers’ Home feeds\. Being available doesn’t mean being seen\.Reached: 60%\. 6 of 10 actually viewed a post\./,
-    )
+    expect(within(face).getByTestId('coverage-vs-reach').textContent).toBe('6 of 10 followers saw a post (60%).')
     expect(screen.getByTestId('audience-insight').textContent).toMatch(/Where your 4 new followers came from.*Discover.*3.*Search.*1/)
+    // UX-29 I15: no "Actual" tag on the hub (every figure is measured).
+    expect(screen.queryByText('Actual')).toBeNull()
   })
 
-  it('Your Insights never hides a core section: with nothing yet it says "Not yet measured" and how to start', async () => {
+  it('Insights never hides a core section: with nothing yet it says "Not yet measured" and how to start', async () => {
     const f = fakeApi()
     const empty = creatorInsightsFixture()
     f.intel.creator = {
@@ -7215,38 +7216,22 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
       retention: { followers: 0, active_supporters: 0, clique: 0, returning: 0, connections_this_week: 0, connections_last_week: 0 },
       money: { actual_income_cents: 0, simulated_by_month: [], ads_with_your_posts: [] },
     }
-    f.intel.contribution = { connections_this_week: 0, connections_last_week: 0, referrals: { joined: 0, waiting_review: 0, approved: 0, not_approved: 0 }, opportunities: [] }
     renderApp('/app/insights', f.api)
-    for (const id of ['attention-face', 'content-insights', 'audience-insight', 'retention-face', 'contribution-insight', 'money-face'])
-      expect(await screen.findByTestId(id)).toBeTruthy()
-    expect(screen.getByTestId('attention-face').textContent).toMatch(/Reached: not yet measured\. Reach starts with your first followers\./)
+    for (const id of ['attention-face', 'content-insights', 'audience-insight', 'retention-face']) expect(await screen.findByTestId(id)).toBeTruthy()
+    expect(screen.getByTestId('attention-face').textContent).toMatch(/Reach is not yet measured\. It starts with your first followers\./)
     expect(within(screen.getByTestId('attention-face')).getByRole('link', { name: 'Create a post' }).getAttribute('href')).toBe('/app/new')
-    expect(within(screen.getByTestId('content-insights')).getByTestId('not-yet-measured')).toBeTruthy()
-    expect(within(screen.getByTestId('money-face')).getByTestId('not-yet-measured').textContent).toMatch(/No ads have been shown with your posts yet/)
+    expect((await within(screen.getByTestId('content-insights')).findByTestId('not-yet-measured')).textContent).toMatch(/once a post reaches 5 viewers/)
     // Without the intelligence functions at all, the sections stay and say so.
     cleanup()
     const g = fakeApi()
     renderApp('/app/insights', g.api)
     expect((await screen.findByTestId('attention-face')).textContent).toMatch(/isn’t available yet in the pilot/)
-    expect(screen.getByTestId('money-face')).toBeTruthy()
+    expect((await within(screen.getByTestId('content-insights')).findByTestId('not-yet-measured')).textContent).toMatch(/isn’t available yet in the pilot/)
   })
 
-  it('Monetization shows actual ad performance and actual income, and points to My Split for the simulated share, without percentages', async () => {
+  it('UX-20: nothing on Insights duplicates My Split: no contributions, referrals, qualification, earnings or simulated money, only a link', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
-    renderApp('/app/insights', f.api)
-    const face = await screen.findByTestId('money-face')
-    expect(face.textContent).toMatch(/Monetization.*Actual/)
-    expect(face.textContent).toMatch(/Ads shown with your posts.*Spring · Budgetly.*120 impressions · 6 clicks/)
-    expect(face.textContent).toMatch(/Actual income \$0\.00 Nothing is paid during the pilot/)
-    // The simulated amounts are rewards: they live in My Split, not here.
-    expect(face.textContent).not.toMatch(/\$40\.00/)
-    expect(within(face).getByRole('link', { name: 'My Split' }).getAttribute('href')).toBe('/app/split')
-    expect(face.textContent).not.toMatch(/\d+\s*%/)
-  })
-
-  it("Your Insights shows the member's support this week, their referrals and opportunities", async () => {
-    const f = fakeApi()
     f.intel.contribution = {
       connections_this_week: 2,
       connections_last_week: 1,
@@ -7254,10 +7239,48 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
       opportunities: [{ post_id: 'p9', creator: 'Kofi', username: 'kofi', excerpt: 'Weekly budget' }],
     }
     renderApp('/app/insights', f.api)
-    const panel = await screen.findByTestId('contribution-insight')
-    expect(panel.textContent).toMatch(/You connected with 2 creators this week \(last week: 1\)/)
-    expect(panel.textContent).toMatch(/2 people joined through your link: 1 qualified, 1 waiting for review/)
-    expect(within(panel).getByRole('link', { name: 'Kofi: Weekly budget' }).getAttribute('href')).toBe('/app/post/p9')
+    await screen.findByTestId('retention-face')
+    await within(screen.getByTestId('content-insights')).findByTestId('top-posts')
+    expect(screen.queryByTestId('contribution-insight')).toBeNull()
+    expect(screen.queryByTestId('money-face')).toBeNull()
+    // Everything but the one line that points to My Split.
+    const page = document.querySelector('main')!.textContent!.replace(screen.getByTestId('insights-split-link').textContent!, '')
+    expect(page).not.toMatch(/\$|Monetization|Your support|Referral|joined through your link|Connection Points|qualif|Simulated|earn/i)
+    expect(within(screen.getByTestId('insights-split-link')).getByRole('link', { name: 'My Split' }).getAttribute('href')).toBe('/app/split')
+  })
+
+  it('UX-24: top posts come from the thresholded list, each opening its Post insights, with the posts below 5 viewers only counted', async () => {
+    const f = fakeApi()
+    f.intel.creator = creatorInsightsFixture()
+    const asked: number[] = []
+    f.api.myTopPosts = async (days) => {
+      asked.push(days ?? 30)
+      return {
+        days: 30,
+        threshold: 5,
+        belowThreshold: 2,
+        posts: [
+          { id: 'tp1', excerpt: 'Jollof for twelve', topic: 'food', createdAt: new Date().toISOString(), uniqueViewers: 40, engagedViewers: 10, engagementRate: 0.25, likes: 9, comments: 3, saves: 2, reposts: 1, shareTaps: 1 },
+          { id: 'tp2', excerpt: 'Market day', topic: null, createdAt: new Date().toISOString(), uniqueViewers: 7, engagedViewers: 1, engagementRate: 1 / 7, likes: 0, comments: 0, saves: 0, reposts: 0, shareTaps: 0 },
+        ],
+      }
+    }
+    renderApp('/app/insights', f.api)
+    const list = within(await screen.findByTestId('top-posts'))
+    const links = list.getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/post/tp1/insights', '/app/post/tp2/insights'])
+    expect(links[0].textContent).toMatch(/Jollof for twelve.*40 viewers · 10 engaged · 25% engagement, see Post insights/)
+    expect(screen.getByTestId('top-posts-below').textContent).toBe('2 posts have fewer than 5 viewers, so they aren’t listed.')
+    // The fallback list (Budget tips, 6 views) isn't used when the thresholded list answers.
+    expect(screen.queryByText('Budget tips')).toBeNull()
+    expect(asked).toEqual([30])
+    cleanup()
+    // Every post under the threshold: the real reason, no figures.
+    f.api.myTopPosts = async () => ({ days: 30, threshold: 5, belowThreshold: 3, posts: [] })
+    renderApp('/app/insights', f.api)
+    expect((await within(await screen.findByTestId('content-insights')).findByTestId('not-yet-measured')).textContent).toBe(
+      'Not yet measured. Your top posts show here once a post reaches 5 viewers. This protects viewers’ privacy.',
+    )
   })
 
   it('opening a post records qualifying consumption', async () => {
@@ -9060,7 +9083,7 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     ...extra,
   })
 
-  it('UX-06 (r2): your own post shows its viewer count at the right; the eye opens Post insights, with the five insights, what a view is, and never who', async () => {
+  it('UX-06 (r2): your own post shows its viewer count at the right; the eye opens Post insights (the original read before the detail), and never who', async () => {
     const f = fakeApi()
     const id = f.seedPost('me', 'My post with views')
     f.follows.add(f.key('me', 'c1'))
@@ -9083,20 +9106,23 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     // A page of its own (a proper destination), not a sheet.
     expect(await screen.findByRole('heading', { level: 1, name: 'Post insights' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
-    const sheet = within(screen.getByTestId('post-insights'))
-    expect(sheet.getByTestId('post-insights-excerpt').textContent).toBe('My post with views')
-    expect(sheet.getByText(/A view counts when at least half of a post is on screen for two seconds/)).toBeTruthy()
-    expect((await sheet.findByTestId('figure-unique')).textContent).toBe('Unique viewers12')
-    expect(sheet.getByTestId('figure-engaged').textContent).toBe('Engaged viewers3')
-    expect(sheet.getByTestId('figure-passive').textContent).toBe('Viewed without interacting9')
-    expect(sheet.getByTestId('figure-rate').textContent).toBe('Engagement rate25%')
-    expect(sheet.getByTestId('split-followers').textContent).toBe('Followers8')
-    expect(sheet.getByTestId('split-others').textContent).toBe('Not following you4')
-    expect(sheet.getByTestId('split-clique').textContent).toBe('In your Clique2')
-    expect(sheet.getByTestId('split-general').textContent).toBe('Everyone else10')
-    expect(sheet.getByText(/Totals only\. Splitpost never shows who viewed your posts\./)).toBeTruthy()
-    // No member is named or linked.
-    expect(screen.getByTestId('post-insights').querySelectorAll('a, [data-avatar]')).toHaveLength(0)
+    const page = within(screen.getByTestId('post-insights'))
+    expect(page.getByTestId('post-insights-excerpt').textContent).toBe('My post with views')
+    // The detail read isn't deployed here: the original read answers, and what it can't say is "Not available yet", never 0.
+    expect((await page.findByTestId('insight-views')).getAttribute('data-source')).toBe('basic')
+    const overview = within(page.getByTestId('insight-view-overview'))
+    expect(overview.getByTestId('figure-unique').textContent).toBe('Viewers12')
+    expect(overview.getByTestId('figure-engaged').textContent).toBe('Engaged3')
+    expect(overview.getByTestId('figure-passive').textContent).toBe('Viewed only9')
+    expect(overview.getByTestId('figure-rate').textContent).toBe('Engagement rate25%')
+    expect(overview.getByTestId('meter-saves').textContent).toBe('SavesNot available yet')
+    expect(overview.getByTestId('figure-total-views').textContent).toBe('Total viewsNot measured yet')
+    const audience = within(page.getByTestId('insight-view-audience'))
+    expect(audience.getByTestId('split-follow').textContent).toMatch(/Followers8.*Not following4/)
+    expect(audience.getByTestId('split-clique').textContent).toMatch(/In your Clique2.*Not in your Clique10/)
+    expect(screen.getByTestId('no-identities').textContent).toBe('Totals only. We never show who viewed.')
+    // No member is named or linked inside the views.
+    expect(screen.getByTestId('insight-views').querySelectorAll('a, [data-avatar]')).toHaveLength(0)
   })
 
   it('UX-06: below 5 viewers there are no figures, only the threshold; before the migration there is no count at all', async () => {
@@ -9108,10 +9134,12 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const eye = await screen.findByRole('link', { name: 'Post insights: how this post is doing' })
     expect(eye.textContent).toBe('')
     fireEvent.click(eye)
-    const sheet = within(await screen.findByTestId('post-insights'))
-    expect((await sheet.findByTestId('insights-suppressed')).textContent).toMatch(/^Insights appear once 5 people have viewed this post/)
-    expect(sheet.queryByTestId('audience-figures')).toBeNull()
-    expect(screen.getByTestId('post-insights').textContent).not.toMatch(/\d+%|Unique viewers/)
+    const page = within(await screen.findByTestId('post-insights'))
+    const reasons = await page.findAllByTestId('insights-suppressed')
+    expect(reasons).toHaveLength(3)
+    expect(reasons[0].textContent).toBe("Insights show after 5 viewersThis protects viewers' privacy.")
+    expect(page.queryByTestId('audience-figures')).toBeNull()
+    expect(screen.getByTestId('insight-views').textContent).not.toMatch(/\d+%|Viewers\d/)
     cleanup()
     f.api.postInsights = async () => null
     renderApp('/app', f.api)
@@ -9120,20 +9148,21 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(screen.queryByTestId('post-views')).toBeNull()
   })
 
-  it('UX-06: Insights has "Audience, last 30 days" with the same figures and threshold, and nothing before the migration', async () => {
+  it('UX-06: Insights has "Viewers, last 30 days" with the same figures and threshold, and nothing before the migration', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
     f.api.myAudienceSummary = async () => ({ ...figures(), days: 30, posts: 4 })
     renderApp('/app/insights', f.api)
     const section = within(await screen.findByTestId('audience-summary-section'))
-    expect(section.getByRole('heading', { name: 'Audience, last 30 days' })).toBeTruthy()
-    expect(section.getByText(/Across your 4 posts from the last 30 days\./)).toBeTruthy()
-    expect(section.getByTestId('figure-unique').textContent).toBe('Unique viewers12')
-    expect(section.getByTestId('figure-rate').textContent).toBe('Engagement rate25%')
+    expect(section.getByRole('heading', { name: 'Viewers, last 30 days' })).toBeTruthy()
+    expect(section.getByText('Across your 4 posts from the last 30 days.')).toBeTruthy()
+    expect(section.getByTestId('figure-unique').textContent).toBe('Viewers12')
+    expect(section.getByTestId('figure-engaged').textContent).toBe('Engaged3')
+    expect(section.getByTestId('split-follow').textContent).toMatch(/Followers8.*Not following4/)
     cleanup()
     f.api.myAudienceSummary = async () => ({ ...figures({ suppressed: true, uniqueViewers: null }), days: 30, posts: 1 })
     renderApp('/app/insights', f.api)
-    expect((await screen.findByTestId('insights-suppressed')).textContent).toMatch(/^Insights appear once 5 people have viewed your posts from the last 30 days/)
+    expect((await screen.findByTestId('insights-suppressed')).textContent).toBe("Insights show after 5 viewersThis protects viewers' privacy.")
     cleanup()
     f.api.myAudienceSummary = async () => null
     renderApp('/app/insights', f.api)

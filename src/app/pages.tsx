@@ -10,7 +10,8 @@ import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { TourReplayRow } from './tour'
-import { PostTile, ProfileCover } from './tiles'
+import { PostTile } from './tiles'
+import { MemberCover, OwnCoverButton } from './covers'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { useViewsSent } from './ViewTracker'
@@ -822,7 +823,7 @@ function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
 function ProfileSkeleton() {
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
-      <div className="-mx-3 -mt-3 h-[150px] bg-brand-600" />
+      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1]" />
       <div className="relative -mt-11 grid gap-2.5 px-1">
         <div className="flex items-end justify-between gap-3">
           <span className="block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
@@ -872,8 +873,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   return (
     <header data-testid="profile-header" className="relative">
       {/* Full bleed under the header band, as in the preview: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
-      <div className="-mx-3 -mt-3 h-[150px] overflow-hidden">
-        <ProfileCover id={member.id} />
+      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Edit cover on your own while covers are on. */}
+      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1]" data-testid="profile-cover-band">
+        <MemberCover id={member.id} name={member.displayName} />
+        {member.isMe && <OwnCoverButton />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
       <div className="relative -mt-11 grid gap-2.5 px-1">
