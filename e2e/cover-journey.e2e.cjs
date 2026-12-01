@@ -212,8 +212,8 @@ const waitFor = async (fn, n = 40) => {
     await dialog.getByRole('button', { name: 'Save position' }).click()
     await pageP.getByText('Cover repositioned').waitFor()
     check('the database keeps the new focal point and the same file', sql(`select round(focal_x, 3) || ',' || round(focal_y, 3) || ',' || path from social.profile_covers where user_id = '${P.id}'`) === `0.600,0.400,${path1}`)
-    await waitFor(async () => (await pageP.getByTestId('custom-cover').getAttribute('style'))?.includes('60.0% 40.0%'))
-    check('the cover is drawn at its focal point', ((await pageP.getByTestId('custom-cover').getAttribute('style')) || '').includes('60.0% 40.0%'))
+    await waitFor(async () => /60(\.0)?% 40(\.0)?%/.test((await pageP.getByTestId('custom-cover').getAttribute('style')) || ''))
+    check('the cover is drawn at its focal point', /60(\.0)?% 40(\.0)?%/.test((await pageP.getByTestId('custom-cover').getAttribute('style')) || ''))
 
     // 3. Replace: a new file; the old one is queued for deletion.
     await pageP.getByRole('button', { name: 'Edit cover' }).click()
@@ -236,7 +236,7 @@ const waitFor = async (fn, n = 40) => {
     await pageQ.getByRole('heading', { name: P.name }).waitFor()
     check('Q sees P\'s cover', await waitFor(() => coverShown(pageQ)))
     check('with its alt text and focal point (centred after a replacement)',
-      (await pageQ.getByTestId('custom-cover').getAttribute('alt')) === `Cover image for ${P.name}` && ((await pageQ.getByTestId('custom-cover').getAttribute('style')) || '').includes('50.0% 50.0%'))
+      (await pageQ.getByTestId('custom-cover').getAttribute('alt')) === `Cover image for ${P.name}` && /50(\.0)?% 50(\.0)?%/.test((await pageQ.getByTestId('custom-cover').getAttribute('style')) || ''))
     check('Q is offered no way to edit it', (await pageQ.getByTestId('cover-edit').count()) === 0)
     {
       const v = await axe(pageQ)
