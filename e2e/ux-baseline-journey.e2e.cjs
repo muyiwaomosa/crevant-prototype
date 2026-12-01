@@ -292,7 +292,8 @@ async function signIn(page, email) {
       await eyeO.waitFor()
       check('someone else\'s post shows the eye with "5 viewers", not a link or a button',
         (await eyeO.evaluate((e) => e.tagName)) === 'SPAN' && (await eyeO.getAttribute('title')) === '5 viewers'
-          && (await eyeO.innerText()).trim() === '5' && (await pageO.getByRole('link', { name: /viewers/ }).count()) === 0,
+          && (await eyeO.locator('[aria-hidden="true"]').last().innerText()).trim() === '5' && (await eyeO.locator('.sr-only').innerText()).trim() === '5 viewers'
+          && (await eyeO.locator('a, button').count()) === 0 && (await pageO.getByRole('link', { name: /viewers/ }).count()) === 0,
         `${await eyeO.evaluate((e) => e.outerHTML.slice(0, 200))}`)
       await screenChecks(pageO, 'someone else\'s post with its viewer count')
       await pageO.goto(`${APP}/app/post/${quietPost}`)
