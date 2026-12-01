@@ -2,7 +2,7 @@
 # Tests the staging rollback of 20261231500000 (the SP-UX-001 refinement,
 # migration M2), scripts/db/staging-rollback-ux-refinement.sql, against a
 # LOCAL Supabase database. Local only. Called by scripts/db/rollback-test.sh
-# first (it is the newest migration).
+# after the viewer counts switch (20261231600000, the newest) is rolled back.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"

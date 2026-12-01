@@ -1709,3 +1709,91 @@ surface audit on a local Supabase; the rollback test and chain; the guard
 tests; `node --test`, `tsc`, `vitest` (including the avatar cover routes and
 image re-encoding with a GPS-tagged input, and the drain's buckets) and the
 build.
+
+### 10.8 Migration M3 release
+
+Migration `20261231600000_viewer_counts_switch.sql` (branch
+`claude/sp-ux-001-m3`) is the privacy gate recommended in
+`docs/SP-UX-001-PRODUCTION-RELEASE.md`, section 4. It does two things:
+* It adds `post_viewer_counts` to the `ops.feature_switches` list, the way M2
+  added `profile_covers`, and creates it **off**.
+* It replaces `app_post_viewer_counts` (M2's, same signature) with M2's body
+  plus one condition: `and (s.author_id = v_uid or
+  ops.feature_on('post_viewer_counts'))`. While the switch is off, a member
+  gets counts for their own posts only. Everything else stays M2's: the post's
+  visibility, the threshold of 5, at most 100 posts, never a member id.
+
+It is independent of the held migrations and listed in
+`supabase/members-independent-migrations.txt`. The five held migrations
+(20261223000000 to 20261227000000) stay held. Nothing economic changes.
+**Client:** no change. The app shows the eye with a number only where a count
+comes back, so with the switch off other members' posts show none, and your
+own posts keep theirs. Control Center already lists the switch by name.
+
+**Staging** ([Deploy database to staging](../.github/workflows/deploy-db-staging.yml)),
+after M2:
+1. Mode `plan`: the pending list is exactly `20261231600000`.
+2. Mode `apply`: the staging checks run after it, including
+   `053_viewer_counts_switch.sql` (PASS, reporting the switch off). The member
+   surface audit is unchanged: no new function.
+3. Run the verify query below.
+
+**Member Production** ([Deploy database to member Production](../.github/workflows/deploy-db-members-production.yml)),
+at the founder's gate, after a backup, and after M (`20261231400000`) and M2
+(`20261231500000`) are applied there:
+1. Mode `plan` with the reviewed commit: the pending list is exactly
+   `20261231600000` (or M, M2 and M3 together, in order, if they go in one
+   run). The log names the five held migrations as held.
+2. Mode `apply` (`APPLY TO MEMBER PRODUCTION`): every member check runs after
+   it, including `053_viewer_counts_switch.sql` (listed in
+   `supabase/members-checks.txt`).
+3. Run the verify query below.
+
+**The switch stays off** until privacy notice v1.1 (which names viewer
+counts) is published and its acceptance is required. Then the founder turns
+it on in Control Center (Operational switches: type a reason, then "Turn
+post_viewer_counts on"). In the SQL Editor, signed in as the founder, the call
+is:
+
+```sql
+select public.app_founder_set_switch('post_viewer_counts', true, 'Privacy notice v1.1 published and required');
+```
+
+Only the founder can call it, a reason of at least 3 characters is required,
+and each change is recorded in `ops.feature_switch_events`. It takes effect at
+once, and turning it off hides other members' counts at once.
+
+**Verify (read only).** Run it in the SQL Editor; it changes nothing.
+
+```sql
+begin read only;
+select
+  (select count(*) from supabase_migrations.schema_migrations where version = '20261231600000') as recorded,      -- 1
+  (select enabled from ops.feature_switches where feature = 'post_viewer_counts') as viewer_counts_on,             -- false
+  (select count(*) from ops.feature_switch_events where feature = 'post_viewer_counts') as switch_changes,         -- 0
+  position('(s.author_id = v_uid or ops.feature_on(''post_viewer_counts''))'
+           in (select prosrc from pg_proc where oid = 'public.app_post_viewer_counts(uuid[])'::regprocedure)) > 0 as gated, -- true
+  has_function_privilege('authenticated', 'public.app_post_viewer_counts(uuid[])', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.app_post_viewer_counts(uuid[])', 'EXECUTE') as members_only;  -- true
+rollback;
+```
+
+**Rollback (staging only, never Production).**
+`scripts/db/staging-rollback-viewer-counts-switch.sql` runs in mode `check`
+first, then in mode `apply` with the phrase `REMOVE STAGING VIEWER COUNTS
+SWITCH`. It refuses if a later migration is recorded, or if the switch is on
+or was ever changed (its history is kept). Otherwise it restores
+`app_post_viewer_counts` exactly as M2 wrote it, removes the switch, restores
+M2's switch list and removes the record. It is tested by
+`scripts/db/rollback-viewer-counts-switch-test.sh`, first in
+`scripts/db/rollback-test.sh`, before M2's.
+
+**Tests run for the build (local only).** `scripts/db/test.sh` on an empty
+database (behaviour test `460_viewer_counts_switch.sql`: the switch is created
+off; with it off, another member's posts return nothing and the author still
+gets their own, matching Post insights; visitors get nothing; only the founder
+changes it, with a recorded reason; with it on, M2's rules apply; off again,
+counts disappear at once. `455_ux_refinement_amend.sql` runs M2's viewer
+count tests with the switch on). Also: checks 001 to 053 on a local Supabase,
+the rollback test chain, the approved-migration check, the guard tests,
+`node --test`, `tsc` and `vitest`.

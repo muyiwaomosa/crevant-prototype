@@ -208,6 +208,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231400000'))
   // SP-UX-001 refinement (M2): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231500000'))
+  // SP-UX-001 M3 (the viewer counts switch): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231600000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -240,8 +242,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // Controlled early access (founder, Nov 29): the early access cohort and pilot baseline, and member
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
-  // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000'])
+  // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
+  // and the viewer counts switch (20261231600000, M3).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -292,6 +295,14 @@ test('an independent migration redefines nothing and uses nothing that only a he
   for (const o of m2) assert.ok(!heldNames.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
   assert.ok(!heldNames.has('public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))
+  // M3 (the viewer counts switch) replaces only M2's app_post_viewer_counts (same signature), creates nothing, and
+  // touches nothing a held migration defines.
+  const m3sql = read(`supabase/migrations/${file('20261231600000')}`)
+  assert.deepEqual(definedObjects(m3sql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function public.app_post_viewer_counts'])
+  assert.ok(!heldNames.has('public.app_post_viewer_counts'))
+  assert.match(m3sql, /and \(s\.author_id = v_uid or ops\.feature_on\('post_viewer_counts'\)\);/)
+  assert.match(m3sql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_viewer_counts', false\);/)
+  assert.ok(!/sim\.|ads\.|app_feed_items_page|app_founder_set_switch|app_features/.test(m3sql.replace(/--.*$/gm, '')))
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

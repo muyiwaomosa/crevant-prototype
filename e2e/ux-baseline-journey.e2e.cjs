@@ -275,7 +275,16 @@ async function signIn(page, email) {
       check('a member who is not the author is refused', other.status >= 400 || other.body === null, `${other.status} ${other.text.slice(0, 120)}`)
       const otherDetail = await rpc(await tokenOf(pageO), 'app_post_insights_detail', { p_post: post })
       check('a member who is not the author is refused the detail', otherDetail.status >= 400, `${otherDetail.status} ${otherDetail.text.slice(0, 120)}`)
-      // Decision F3 (Dec 1): everyone who may see the post sees its viewers from 5, as a label (Post insights stays the author's).
+      // M3 (20261231600000): while post_viewer_counts is off (its default), another member gets no count and sees no eye.
+      check('with the switch off, another member gets no count', sql("select enabled from ops.feature_switches where feature = 'post_viewer_counts'") === 'f'
+        && (await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [post] })).body.length === 0)
+      await pageO.goto(`${APP}/app/post/${post}`)
+      await pageO.getByTestId('post').waitFor()
+      await pageO.waitForTimeout(800)
+      check('with the switch off, someone else\'s post shows no eye', (await pageO.getByTestId('post-views').count()) === 0)
+      // Decision F3 (Dec 1): once the switch is on (after privacy notice v1.1), everyone who may see the post sees its viewers from 5,
+      // as a label (Post insights stays the author's). Turned on here for the rest of this section, and off again after it.
+      sql("update ops.feature_switches set enabled = true where feature = 'post_viewer_counts'")
       const counts = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [post] })
       check('another member reads the post\'s 5 viewers, and nothing else (no member id)',
         counts.status === 200 && counts.body.length === 1 && counts.body[0].post_id === post && counts.body[0].viewers === 5 && Object.keys(counts.body[0]).join() === 'post_id,viewers',
@@ -308,6 +317,7 @@ async function signIn(page, email) {
       await pageO.goto(`${APP}/app/post/${post}/insights`)
       await pageO.getByTestId('post-insights-not-yours').waitFor()
       check('someone else\'s Post insights page shows no figures, only the reason', (await pageO.getByTestId('audience-figures').count()) === 0 && (await pageO.getByTestId('insights-suppressed').count()) === 0)
+      sql("update ops.feature_switches set enabled = false where feature = 'post_viewer_counts'")
       await ctxO.close()
     }
 
