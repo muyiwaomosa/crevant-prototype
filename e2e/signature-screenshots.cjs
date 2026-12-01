@@ -28,6 +28,16 @@ const openPostControl = (text, testId) => async (page) => {
   await card.scrollIntoViewIfNeeded()
   await card.locator(`[data-testid="${testId}"]`).click()
 }
+// SP-UX-001 UX-21: starts the tour and moves on until the stop is showing (and its anchor found, or given up on).
+const tourTo = (stop) => async (page) => {
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  for (let i = 0; i < 12; i++) {
+    await page.waitForFunction(() => document.querySelector('[data-testid="app-tour"]')?.getAttribute('data-anchor') !== 'searching', null, { timeout: 5000 })
+    if ((await page.getAttribute('[data-testid="app-tour"]', 'data-stop')) === stop) return
+    await page.click('[data-testid="tour-next"]')
+  }
+  throw new Error(`stop ${stop} not reached`)
+}
 const SCREENS = {
   home: { url: '/app', ready: '[data-testid="clique-row"]' },
   score: { url: '/app', ready: '[data-testid="score-chip"]', act: async (page) => page.click('[data-testid="score-chip"]'), after: '[role="dialog"]' },
@@ -64,13 +74,26 @@ const SCREENS = {
   'welcome-5': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
   setup: { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['skip'], then: 'form' },
   'tour-offer': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]' },
-  'tour-1': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start'] },
-  'tour-2': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext'] },
-  'tour-5': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext'] },
-  'tour-6': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext'] },
-  'tour-7': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext'] },
-  'tour-8': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext', 'tnext'] },
-  'tour-5-nofigures': { url: '/app?sp=nofigures', ready: '[data-testid="home-tour-entry"]', steps: ['start', 'tnext', 'tnext', 'tnext', 'tnext'] },
+  // SP-UX-001 UX-21: the interactive tour, one shot per stop (the spotlight on the real element, or the practice card).
+  ...Object.fromEntries(
+    ['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'].map((stop) => [
+      `tour-${stop}`,
+      { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', act: tourTo(stop), after: `[data-testid="app-tour"][data-stop="${stop}"]` },
+    ]),
+  ),
+  'tour-engage-practised': {
+    url: '/app?sp=tour',
+    ready: '[data-testid="home-tour-entry"]',
+    act: async (page) => {
+      await tourTo('engage')(page)
+      await page.click('[data-testid="tour-like"]')
+      await page.click('[data-testid="tour-comment"]')
+      await page.fill('#tour-comment-input', 'That light is unreal.')
+      await page.click('[data-testid="tour-comment-send"]')
+    },
+    after: '[data-testid="tour-example-comment"]',
+  },
+  'tour-points-nofigures': { url: '/app?sp=nofigures', ready: '[data-testid="home-tour-entry"]', act: tourTo('points'), after: '[data-testid="app-tour"][data-stop="points"]' },
   'tour-done': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['notnow'] },
   help: { url: '/app/help', ready: '[data-testid="help-tour"]' },
   'account-replays': { url: '/app/account', ready: '[data-testid="help-tour"]' },
@@ -95,7 +118,25 @@ const SCREENS = {
   // as a page, the Reposts tab, and swipe-to-dismiss (a drag on the handle, with reduced motion as this run's context).
   insights: { url: '/app/insights', ready: '[data-testid="audience-summary"]', full: true },
   settings: { url: '/app/settings', ready: '[data-testid="settings-list"]' },
-  boost: { url: '/app/boost', ready: '[data-testid="boost-page"]' },
+  // SP-UX-001 UX-22: Boost your score from app_boost_overview, before it (the schedule), at the daily limit, and an activity's sheet.
+  boost: { url: '/app/boost', ready: '[data-testid="boost-body"]', full: true },
+  'boost-fallback': { url: '/app/boost?sp=noboost', ready: '[data-testid="boost-body"]', full: true },
+  'boost-limit': { url: '/app/boost?sp=boostlimit', ready: '[data-testid="boost-limit"]' },
+  'boost-detail': {
+    url: '/app/boost',
+    ready: '[data-testid="boost-earn-row"]',
+    act: async (page) => page.click('[data-testid="boost-earn-row"][data-action="video_completion"]'),
+    after: '[data-testid="boost-detail"]',
+  },
+  'boost-why': {
+    url: '/app/boost',
+    ready: '[data-testid="boost-why"]',
+    act: async (page) => {
+      await page.click('[data-testid="boost-why"] summary')
+      await page.click('[data-testid="boost-qualifying"] summary')
+      await page.locator('[data-testid="boost-why"]').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    },
+  },
   card: { url: '/app', ready: '[data-testid="post-actions"]', element: () => '[data-testid="post"]', prep: "document.querySelector('[data-testid=\"post\"]').scrollIntoView({ block: 'center' })" },
   'card-own': {
     url: '/app',

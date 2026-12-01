@@ -613,9 +613,9 @@ function TourOverlay({ step }: { step: number }) {
   const figures = useTourFigures()
   const def = TOUR_STEPS[step]
   const last = step === TOUR_STEPS.length - 1
-  const [anchor, setAnchor] = useState<{ key: string; el: HTMLElement } | null>(null)
-  const [searching, setSearching] = useState(true)
-  const [box, setBox] = useState<Box | null>(null)
+  // What the search found, for which stop on which screen: anything else is stale and reads as still searching.
+  const [found, setFound] = useState<{ step: number; here: string; anchor: { key: string; el: HTMLElement } | null } | null>(null)
+  const [box, setBox] = useState<{ el: HTMLElement; box: Box } | null>(null)
   const [practised, setPractised] = useState<Set<string>>(new Set())
   const dialog = useRef<HTMLDivElement | null>(null)
   const heading = useRef<HTMLHeadingElement | null>(null)
@@ -628,38 +628,31 @@ function TourOverlay({ step }: { step: number }) {
   }, [def.route, here, navigate])
 
   // Find the anchor on the screen (it may appear after its data loads); give up after 1.5 seconds and show the stop centred.
+  useEffect(() => setPractised(new Set()), [step])
   useEffect(() => {
-    setPractised(new Set())
-    setAnchor(null)
-    setBox(null)
-    if (!def.anchors || def.demo) {
-      setSearching(false)
-      return
-    }
-    if (def.route && here !== def.route) {
-      setSearching(true)
-      return
-    }
-    setSearching(true)
+    if (!def.anchors || def.demo) return
+    if (def.route && here !== def.route) return
     let tries = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     const look = () => {
-      const found = findAnchor(def.anchors)
-      if (found) {
-        setAnchor(found)
-        setSearching(false)
-        const r = found.el.getBoundingClientRect()
+      const hit = findAnchor(def.anchors)
+      if (hit) {
+        setFound({ step, here, anchor: hit })
+        const r = hit.el.getBoundingClientRect()
         const bottomBar = window.innerWidth < 900 ? 96 : 0
         if (r.height > 0 && (r.top < HEADER + 8 || r.bottom > window.innerHeight - bottomBar - 8))
-          found.el.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+          hit.el.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
         return
       }
-      if (++tries >= 15) return setSearching(false)
+      if (++tries >= 15) return setFound({ step, here, anchor: null })
       timer = setTimeout(look, 100)
     }
     look()
     return () => clearTimeout(timer)
-  }, [def, here, reduced])
+  }, [def, here, reduced, step])
+  const current = found && found.step === step && found.here === here ? found : null
+  const anchor = current?.anchor ?? null
+  const searching = !def.demo && !current
 
   // Follow the anchor as the page scrolls or resizes.
   useLayoutEffect(() => {
@@ -669,11 +662,11 @@ function TourOverlay({ step }: { step: number }) {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         const r = anchor.el.getBoundingClientRect()
-        setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 })
+        setBox({ el: anchor.el, box: { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 } })
       })
     }
     const r = anchor.el.getBoundingClientRect()
-    setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 })
+    setBox({ el: anchor.el, box: { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 } })
     window.addEventListener('scroll', measure, true)
     window.addEventListener('resize', measure)
     return () => {
@@ -744,9 +737,10 @@ function TourOverlay({ step }: { step: number }) {
 
   const practice = def.demo
   const done = practice ? practised.size >= (practice === 'engage' ? 2 : 1) : true
-  const mode: 'anchor' | 'missing' | 'demo' | 'searching' = practice ? 'demo' : anchor && box ? 'anchor' : searching ? 'searching' : 'missing'
+  const spot = anchor && box && box.el === anchor.el ? box.box : null
+  const mode: 'anchor' | 'missing' | 'demo' | 'searching' = practice ? 'demo' : searching || (anchor && !spot) ? 'searching' : spot ? 'anchor' : 'missing'
   // Below the target when it sits in the top half of the screen, above it otherwise; centred without one.
-  const placeTop = mode === 'anchor' && box ? box.top + box.height / 2 > window.innerHeight / 2 : false
+  const placeTop = mode === 'anchor' && spot ? spot.top + spot.height / 2 > window.innerHeight / 2 : false
   const body = def.body(figures)
   const count = `${step + 1} of ${TOUR_STEPS.length}`
 
@@ -758,7 +752,7 @@ function TourOverlay({ step }: { step: number }) {
         data-testid="tour-scrim"
         className={clsx('absolute inset-0', mode === 'anchor' ? 'bg-transparent' : 'bg-[rgb(9_18_48/0.62)]', !reduced && 'motion-safe:animate-fade')}
       />
-      {mode === 'anchor' && box && (
+      {mode === 'anchor' && spot && (
         <div
           aria-hidden="true"
           data-testid="tour-spotlight"
@@ -769,7 +763,7 @@ function TourOverlay({ step }: { step: number }) {
             tryIt ? 'cursor-pointer' : 'pointer-events-none',
             !reduced && 'motion-safe:transition-[top,left,width,height] motion-safe:duration-200 motion-safe:ease-out',
           )}
-          style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+          style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
         />
       )}
       <p className="sr-only" role="status" aria-live="polite" data-testid="tour-live">
