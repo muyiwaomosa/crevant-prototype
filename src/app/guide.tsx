@@ -7,6 +7,7 @@ import type { Me, MyDetails, MyPoints, Topic } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { useLoad } from './components'
 import { useProgressContext } from './journey'
+import { useConnection } from './connection'
 import { HomeTourEntry, useTour } from './tour'
 import { SendFeedbackLink } from './feedback'
 
@@ -102,11 +103,13 @@ export function useGettingStarted(): GuideStep[] | undefined {
   const details = useLoad<MyDetails | null>(() => api.myDetails().catch(() => null), [api])
   const points = useLoad<MyPoints | null>(() => api.myPoints().catch(() => null), [api])
   const topics = useLoad<Topic[]>(async () => (await api.topics().catch(() => null)) ?? [], [api])
+  // Rules 1.1 (UX-00): no supporter goals while the one-currency economy is on.
+  const unified = useConnection()?.progress?.unifiedEconomy === true
   if (!me.data || details.data === undefined || points.data === undefined) return undefined
   const slug = details.data?.topics[0]
   const label = slug ? topics.data?.find((t) => t.slug === slug)?.label : undefined
   const p = ctx?.progress
-  const cliqueTarget = p && p.enabled ? (p.consumer.steps.find((s) => s.metric === 'clique_creators')?.target ?? null) : null
+  const cliqueTarget = p && p.enabled && !unified ? (p.consumer.steps.find((s) => s.metric === 'clique_creators')?.target ?? null) : null
   return gettingStartedSteps({
     interest: slug && label ? { slug, label } : null,
     followingCount: me.data.followingCount,

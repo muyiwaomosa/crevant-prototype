@@ -100,13 +100,14 @@ export function publishedText(progress: MyProgress | null): Shown | null {
 }
 
 /** The message for one recorded entry: what was recognized and, if known, the goal it moved. */
-export function recognitionText(entry: PointsEntry, progress: MyProgress | null): Shown | null {
+export function recognitionText(entry: PointsEntry, progress: MyProgress | null, unified = false): Shown | null {
   const label = RECOGNIZED_ACTION[entry.action]
   if (!label || entry.points <= 0 || !['recognized', 'pending_review', 'approved'].includes(entry.status)) return null
   if (entry.status === 'pending_review') return { id: entry.id, title: `${label} recorded`, detail: 'It counts once a quick review is done.' }
   let detail = 'It counts toward your Connection Points.'
   const metric = ACTION_GOAL[entry.action]
-  if (progress?.enabled && metric && progress.consumer.status === 'in_progress') {
+  // Rules 1.1: no supporter goals while the one-currency economy is on.
+  if (!unified && progress?.enabled && metric && progress.consumer.status === 'in_progress') {
     const step: GoalStep | undefined = progress.consumer.steps.find((s) => s.metric === metric)
     if (step && step.target !== null)
       return {
@@ -143,16 +144,18 @@ function snapshot(p: Extract<MyProgress, { enabled: true }>): Snapshot {
  * returning supporters), so this reads the server's progress whenever it is
  * refreshed. The first time on a device only records where things stand.
  */
-export function milestoneText(before: Snapshot, p: Extract<MyProgress, { enabled: true }>): Shown | null {
+export function milestoneText(before: Snapshot, p: Extract<MyProgress, { enabled: true }>, unified = false): Shown | null {
   const now = snapshot(p)
-  for (const a of ['consumer', 'creator'] as const) {
+  // Rules 1.1: supporters qualify at the Connection Score target, not by goals, while the one-currency economy is on.
+  const audiences = unified ? (['creator'] as const) : (['consumer', 'creator'] as const)
+  for (const a of audiences) {
     if (before.status[a] === now.status[a]) continue
     if (now.status[a] === 'under_review')
       return { id: -2, title: `All 5 ${WHO[a]} goals met`, detail: 'Your eligibility review has started. Nothing unlocks until it is approved.' }
     if (now.status[a] === 'qualified')
       return { id: -2, title: `Qualified for ${WHO[a]} earnings`, detail: 'Your eligibility review was approved. These simulated earnings are unlocked.' }
   }
-  const fresh = now.met.filter((m) => !before.met.includes(m))
+  const fresh = now.met.filter((m) => !before.met.includes(m) && (!unified || m.startsWith('creator:')))
   if (fresh.length === 0) return null
   const [a, metric] = fresh[0].split(':') as [GoalAudience, string]
   const { done, total } = journeyProgress(p[a])
@@ -183,6 +186,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
 
   // Milestones and qualification decisions, whenever the shared progress changes.
   const current = progressCtx?.progress
+  const unified = connection?.progress?.unifiedEconomy === true
   useEffect(() => {
     if (!current || !current.enabled) return
     const key = `splitpost.milestones.${profile.id}`
@@ -199,10 +203,10 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       // Recognized again next time at worst.
     }
     if (!before || !Array.isArray(before.met)) return
-    const text = milestoneText(before, current)
+    const text = milestoneText(before, current, unified)
     // One message at a time: a contribution message just shown already says it.
     if (text && Date.now() - lastShown.current > 1500) show(text)
-  }, [current, profile.id, show])
+  }, [current, profile.id, show, unified])
 
   const announce = useCallback(
     (award: LatestAward) => {
@@ -239,7 +243,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
           announced.current.add(latest.id)
           // Refreshing the shared progress also moves the goal strip and the rest of the app.
           const progress = progressCtx ? await progressCtx.refresh() : await api.myProgress().catch(() => null)
-          const text = recognitionText(latest, progress)
+          const text = recognitionText(latest, progress, unified)
           if (!text) return null
           if (!silent) show(text)
           return { title: text.title, detail: text.detail, points: latest.points, status: 'recognized_entry' as const }
@@ -249,7 +253,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
         }
       })()
     },
-    [api, progressCtx, connection, show],
+    [api, progressCtx, connection, show, unified],
   )
 
   const published = useCallback(() => {
@@ -265,7 +269,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
 
   const progressed = useCallback(
     async (metric: string, title: string) => {
-      if (!progressCtx) return
+      if (!progressCtx || unified) return
       const value = (p: MyProgress | null | undefined) =>
         p && p.enabled && p.consumer.status === 'in_progress' ? p.consumer.steps.find((st) => st.metric === metric) : undefined
       const before = value(progressCtx.progress)?.value
@@ -283,7 +287,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
         // A courtesy only.
       }
     },
-    [progressCtx, show],
+    [progressCtx, show, unified],
   )
 
   return (

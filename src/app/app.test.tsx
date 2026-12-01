@@ -5308,7 +5308,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
       expect(topics[4].textContent).toMatch(/Locked doesn’t mean lost/)
       expect(topics[5].textContent).toMatch(/Nothing unlocks automatically\. Once the eligibility review for those earnings is approved/)
       expect(topics[6].textContent).toMatch(/nothing is collected, held or paid out, and points have no cash value/)
-      expect(within(explain).getByTestId('split-terms').textContent).toMatch(/Locked is accumulated but held until all the goals for those earnings are met and the eligibility review is approved/)
+      expect(within(explain).getByTestId('split-terms').textContent).toMatch(/Locked is the label on accumulated simulated earnings until all the goals for those earnings are met and the eligibility review is approved/)
       expect(explain.textContent).not.toMatch(/\d+\s*%/)
       // Opening a topic works.
       fireEvent.click(topics[0].querySelector('summary')!)

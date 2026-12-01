@@ -354,13 +354,13 @@ export const SHARE_POINTS_NOTE = 'Sharing earns no points by itself. You earn Co
 export const SHARED_TOAST = "Shared. It now appears in your followers' Home feeds."
 
 /** The register's UX-05 wording, with the server's figures. Null where the schedule isn't available. */
-export function sharePointsText(schedule: PointsScheduleItem[] | null | undefined) {
+export function sharePointsText(schedule: PointsScheduleItem[] | null | undefined, cliqueHours?: number | null) {
   const repost = schedule?.find((s) => s.action === 'repost')
   const external = schedule?.find((s) => s.action === 'external_share')
   return {
     followers:
       repost && repost.general > 0
-        ? `Earns ${fmtPoints(repost.general)} Connection Points when you share, once per post${repost.clique !== null ? ` (${fmtPoints(repost.clique)} in your Clique after 24 hours)` : ''}${
+        ? `Earns ${fmtPoints(repost.general)} Connection Points when you share, once per post${repost.clique !== null ? ` (${fmtPoints(repost.clique)} in your Clique after ${fmtPoints(cliqueHours && cliqueHours > 0 ? cliqueHours : 24)} hours)` : ''}${
             repost.dailyLimit !== null ? `, within ${repost.dailyLimit} a day and the daily limits` : ', within the daily limits'
           }.`
         : null,
@@ -385,7 +385,8 @@ export function ShareAction({ post }: { post: Post }) {
   const api = useAppApi()
   const recognize = useRecognize()
   const toast = useToast()
-  const schedule = useConnection()?.schedule
+  const connection = useConnection()
+  const schedule = connection?.schedule
   const me = useMaybeMyProfile()?.profile
   const { meta, available, set } = usePostMeta(post.id)
   const [open, setOpen] = useState(false)
@@ -414,7 +415,7 @@ export function ShareAction({ post }: { post: Post }) {
   const links = features.sharing
   if (!followers && !links) return null
   const shared = meta?.repostedByMe === true
-  const points = post.isMine ? { followers: null, outside: null, copy: null } : sharePointsText(schedule)
+  const points = post.isMine ? { followers: null, outside: null, copy: null } : sharePointsText(schedule, connection?.progress?.cliqueMinAgeHours)
   const first = post.author.displayName.split(/\s+/)[0] || post.author.displayName
   const myFirst = me ? me.displayName.split(/\s+/)[0] || me.displayName : null
 

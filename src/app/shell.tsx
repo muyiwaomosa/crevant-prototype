@@ -127,14 +127,18 @@ const times = (m: number) => (m < WORDS.length ? WORDS[m] : fmt(m))
 function CliqueCard() {
   const api = useAppApi()
   const me = useLoad<Me | null>(() => api.me().catch(() => null), [api])
-  const m = useConnection()?.progress?.cliqueMultiplier ?? 0
+  const progress = useConnection()?.progress
+  const m = progress?.cliqueMultiplier ?? 0
+  const hours = progress?.cliqueMinAgeHours
+  // The server's wait (clique_min_age_hours); otherwise the published Rules' 24 hours (Rewards Rules 1.1).
+  const wait = `once they've been in your Clique for ${fmt(hours && hours > 0 ? hours : 24)} hours`
   const n = me.data?.cliqueCount
   const count = n === undefined ? '' : n === 0 ? 'No creators yet. ' : `${fmt(n)} ${n === 1 ? 'creator' : 'creators'}. `
   return (
     <SideCard title="Your Clique" testId="side-clique">
       <p className={sideText}>
         {m > 1
-          ? `${count}Interactions with ${n === 0 ? 'creators you add' : 'them'} count ${times(m)} times once they've been in your Clique for 24 hours.`
+          ? `${count}Interactions with ${n === 0 ? 'creators you add' : 'them'} count ${times(m)} times ${wait}.`
           : `${count}The creators you support most, in one place.`}
       </p>
     </SideCard>

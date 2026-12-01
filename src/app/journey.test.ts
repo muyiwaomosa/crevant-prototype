@@ -89,6 +89,19 @@ describe('the progression journey', () => {
     expect(milestoneText(before, qualified)?.title).toBe('Qualified for creator earnings')
   })
 
+  it('says nothing about supporter goals while the one-currency economy is on (Rules 1.1)', () => {
+    const before = { met: [], status: { consumer: 'in_progress', creator: 'in_progress' } }
+    const met = progress(journey('in_progress', steps([['followers', 0, 100]])), journey('in_progress', steps([['clique_creators', 10, 10], ['external_shares', 1, 5]])))
+    expect(milestoneText(before, met, true)).toBeNull()
+    const review = progress(journey('in_progress', steps([])), journey('under_review', steps([['clique_creators', 10, 10]])))
+    expect(milestoneText(before, review, true)).toBeNull()
+    const qualified = progress(journey('qualified', steps([])), journey('in_progress', steps([])))
+    expect(milestoneText(before, qualified, true)?.title).toBe('Qualified for creator earnings')
+    const p = progress(journey('in_progress', steps([])), journey('in_progress', steps([['meaningful_engagements', 22, 30]])))
+    const entry = { id: 1, action: 'save', points: 2, status: 'recognized', createdAt: new Date().toISOString() } as never
+    expect(recognitionText(entry, p, true)).toMatchObject({ title: 'Save recognized', detail: 'It counts toward your Connection Points.' })
+  })
+
   it('states the review rule: meeting every goal starts a review and never unlocks by itself', () => {
     expect(REVIEW_RULE).toMatch(/starts an eligibility review/)
     expect(REVIEW_RULE).toMatch(/Nothing unlocks automatically/)

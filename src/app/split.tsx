@@ -114,7 +114,7 @@ export function MySplitPage() {
                 <Opportunities />
               </div>
             </section>
-            <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} unified={unified !== null} />
+            <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} target={unified ? unified.qualificationTarget : null} />
             <Disclosure />
             <FounderReviewLink />
           </div>
@@ -133,8 +133,8 @@ function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-/** The rules in the one-currency economy (SP-GAM-003, founder decisions of Nov 29), in plain words. No percentages. */
-export const UNIFIED_HOW: Record<string, string[]> = {
+/** The rules in the one-currency economy (SP-GAM-003, founder decisions of Nov 29), in plain words. No percentages; the target is the server's. */
+export const unifiedHow = (target: number): Record<string, string[]> => ({
   points: [
     'Connection Points recognize how you help creators grow. Your lifetime Connection Score adds up every contribution once and never resets. Levels are recognition only.',
     'Points are not money and have no cash value.',
@@ -144,7 +144,7 @@ export const UNIFIED_HOW: Record<string, string[]> = {
     'Creator earnings: your simulated share of the advertising shown with your own posts. Advertising elsewhere in the app isn’t shared with creators, and nobody earns anything for viewing ads.',
   ],
   qualification: [
-    'Reach 2,500 Connection Points in good standing; then Splitpost reviews your account. Points on hold for review don’t count toward the 2,500 until the review clears them.',
+    `Reach ${fmt(target)} Connection Points in good standing; then Splitpost reviews your account. Points on hold for review don’t count toward the ${fmt(target)} until the review clears them.`,
     'Qualifying is a one-time milestone: it isn’t taken away because your numbers fall later.',
   ],
   locked: [
@@ -152,9 +152,9 @@ export const UNIFIED_HOW: Record<string, string[]> = {
     'Locked doesn’t mean lost: your legitimate amounts stay attributed to you, subject to the integrity and adjustment rules.',
   ],
   unlock: [
-    'Nothing unlocks automatically. When the review approves your account, all your settled rewards unlock at once, and later months unlock as they settle. A hold or a review can pause release, and you’ll see it here if it does.',
+    'Nothing unlocks automatically. When the review approves your account, all your settled rewards unlock at once, and later months unlock as they settle. A hold or a review can pause unlocking, and you’ll see it here if it does. Locked and Unlocked are labels on simulated figures: nothing is held, released, owed or paid.',
   ],
-}
+})
 
 /** Where the member stands on qualification, in plain words (unified economy). */
 export function qualificationLine(p: ConnectionProgress): string {
@@ -476,7 +476,9 @@ export const RECOGNIZED_WITH_SCHEDULE = [
   'Only what Splitpost’s servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
 ]
 
-function HowMySplitWorks({ rulesFromSchedule = false, unified = false }: { rulesFromSchedule?: boolean; unified?: boolean }) {
+function HowMySplitWorks({ rulesFromSchedule = false, target = null }: { rulesFromSchedule?: boolean; target?: number | null }) {
+  const unified = target !== null
+  const how = unified ? unifiedHow(target) : null
   return (
     <section id="how" aria-labelledby="how-title" className="scroll-mt-20" data-testid="split-explain">
       <Card className="p-5">
@@ -494,7 +496,7 @@ function HowMySplitWorks({ rulesFromSchedule = false, unified = false }: { rules
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-2 pb-3 text-meta leading-relaxed text-ink-700">
-                {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : unified && UNIFIED_HOW[t.key] ? UNIFIED_HOW[t.key] : t.body).map((p) => (
+                {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : how?.[t.key] ? how[t.key] : t.body).map((p) => (
                   <p key={p}>{p}</p>
                 ))}
               </div>
@@ -511,13 +513,17 @@ function HowMySplitWorks({ rulesFromSchedule = false, unified = false }: { rules
             <dt className="inline font-semibold text-ink-900">Locked </dt>
             <dd className="inline">
               {unified
-                ? 'is settled but held until you reach 2,500 Connection Points and Splitpost’s review approves your account.'
-                : 'is accumulated but held until all the goals for those earnings are met and the eligibility review is approved.'}
+                ? `is the label on settled simulated rewards until you reach ${fmt(target ?? 0)} Connection Points and Splitpost’s review approves your account.`
+                : 'is the label on accumulated simulated earnings until all the goals for those earnings are met and the eligibility review is approved.'}
             </dd>
           </div>
           <div>
             <dt className="inline font-semibold text-ink-900">Unlocked </dt>
-            <dd className="inline">{unified ? 'is available to you once your account is approved.' : 'is available to you once the eligibility review is approved.'}</dd>
+            <dd className="inline">
+              {unified
+                ? 'is the label they take once your account is approved. It’s a simulated figure: nothing is paid.'
+                : 'is the label they take once the eligibility review is approved. It’s a simulated figure: nothing is paid.'}
+            </dd>
           </div>
           {unified && (
             <div>
