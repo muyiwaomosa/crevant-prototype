@@ -1,6 +1,6 @@
 # SP-UX-002: Production experience refinement (consolidated assessment)
 
-Status: **assessment and design for founder approval. Nothing is implemented.**
+Status: **strategic direction approved Dec 1 (D10 to D15); implementation, policy publication, Production deployment, economic activation and pilot launch not yet authorized (section 6c). Nothing is implemented.** Five workstreams: Home and reposts; Discover, tour, photos and sign out; design previews; real-time Connection Points with the uncapped pilot amendment; direct messaging.
 Prepared Dec 1, 2026 against Production `main` `e302159` (SP-UX-001 live on
 app.splitpost.ca). Supporting detail, with file and line references:
 
@@ -8,7 +8,9 @@ app.splitpost.ca). Supporting detail, with file and line references:
 * [Discover, tour, photos, cover and sign-out](discover-tour-media-assessment.md) (workstream 2)
 * Design previews (workstream 3): `preview.html` and `shots/` in the founder package
 * [Real-time Connection Points](points-feedback-assessment.md) (workstream 4)
-* [UX-41 amendment: uncapped pilot accumulation](pilot-caps-assessment.md) (workstream 4, proposed pilot economic rule change)
+* [UX-41 amendment: uncapped pilot accumulation and the M5 design](pilot-caps-assessment.md) (workstream 4, approved in direction Dec 1)
+* [UX-42 Private Direct Messaging](direct-messaging-assessment.md) (workstream 5, new capability)
+* [Draft Rules 1.2 and privacy notice v1.1](policy-drafts/) (for review; not published)
 
 Guiding direction: **Home is driven by relationships. Discover is driven by
 interests.** The Cobalt Signature design stays the visual foundation.
@@ -38,6 +40,9 @@ interests.** The Cobalt Signature design stays the visual foundation.
   The fix is CSS only; width and height are already stored.
 * **Sign out, the tour, the Reposts view and the default cover are frontend
   only.**
+* **Uncapped pilot points (UX-41a, approved in direction):** the daily total and per-action counts move to observation-only through migration M5, with the per-creator limit independently switchable, shadow figures from the existing ledger and founder-only intelligence. Note: while rewards are paused nothing about points is recorded, so points intelligence starts only when rewards are unpaused.
+* **Direct messaging (UX-42)** is a new capability: about 13 days, its own migration and notice lines; recommended after launch, in pilot week 3 or 4.
+* **Policies:** draft Rules 1.2 (`gam2-v2`, observation-only caps, repost reversal) and notice v1.1 are ready for review, for one combined acceptance round before the pilot.
 * **Privacy:** visitors seeing someone's Reposts tab, and interest inference in
   Discover, each need a notice line. Both ship **switched off**, joining covers
   and public view counts in one notice version (v1.1).
@@ -63,6 +68,7 @@ refinement, **R** business-rule change, **B** backend or data dependency,
 | UX-39 | Standalone Sign out in Settings | F | No | Sign-out exists only on `/app/account`. Add at the bottom of Settings, local scope, back to sign-in; clear in-memory caches. Deletion stays in Privacy. |
 | UX-40 | One Home entry per original post, consolidated attribution, no repeated resurfacing | D + B | Yes | New `app_home_feed_page` (section 3). |
 | UX-41 | Real-time Connection Points and progress | S (server) + F | No | Section 5. Plus decisions on paused wording and a 60-second re-read. |
+| UX-42 | Private direct messaging | **New functional capability** + B + P | Yes (own migration) | Section 5b. Recommended after launch (pilot week 3 or 4). Never earns points, never used for Discover or ads. |
 | UX-41a | Uncapped aggregate accumulation for the 60-day pilot, shadow caps, pilot intelligence | **R** (proposed pilot economic rule change) + B + P | Yes (M5) | Section 5a. Needs rule version gam2-v2 and Rules 1.2. |
 
 ## 3. Home, reposts and deduplication (UX-32, UX-40)
@@ -224,34 +230,89 @@ points issued and simulated money are reported separately.
 **Acceptance criteria:** your eight, each mapped to a staging check in the
 supporting document (section 8).
 
-## 6. Decisions for the founder
+## 5b. UX-42 Private Direct Messaging (workstream 5, new functional capability)
+
+Detail: [direct-messaging-assessment.md](direct-messaging-assessment.md);
+previews in the design package (marked "Proposal: not yet approved"). The
+founder's original detailed messaging requirements never reached this
+session, so this scope is a **proposal to reconcile** with them.
+
+* **New capability:** no messaging tables or functions exist; reports accept
+  only posts, profiles and comments; the notice lists no messages.
+* **Proposed MVP:** 1:1 text between adult members, up to 2,000 characters;
+  mutual follows and Clique go straight to the inbox, anyone else to Message
+  requests (suits creators bringing communities); a "Who can message me"
+  setting (Everyone / mutual and Clique / No one); links as plain text, none in
+  a first request; delete for me, or unsend for both within 15 minutes; blocks
+  stop messaging both ways; mute; report a message (snapshot plus up to 10
+  earlier messages into the existing moderation queue); in-app unread badge
+  only. No media, groups, read receipts, typing indicators, email or push.
+* **Security and privacy:** a private `msg` schema, RLS on, access only through
+  `app_dm_*` functions; encrypted at rest by the platform, **not end-to-end**,
+  and members told so; moderators see messages only through a report, every
+  viewing logged; spam and new-account limits; removed on account deletion
+  (deletion register); reported copies follow the 90-day purge and legal hold;
+  included in privacy exports.
+* **Hard exclusions (tested in the catalog):** no triggers on messaging tables;
+  points, Discover, advertising and analytics functions never read messages.
+  Recommended: no message counts collected during the pilot.
+* **Build:** one migration with a `direct_messages` switch (off); inbox,
+  thread, request, report and setting screens; a message icon in the header
+  and a Message button on profiles; polling (5 s in a thread, 15 s inbox, 60 s
+  badge), no realtime. **About 13 engineering days.**
+* **Schedule:** starting now finishes around Dec 18, inside the Dec 17 to 19
+  acceptance and after the last migration gate. **Recommendation: not in the
+  Dec 23 launch.** Build Dec 29 to Jan 15 and switch on in pilot week 3 or 4;
+  optionally include its notice lines in v1.1 now so members accept once.
+
+## 6. Decision register
+
+### 6a. Founder-approved strategic direction (Dec 1)
+
+| Ref | Decision |
+|---|---|
+| D10 | The 200 CP daily total **and** the per-action daily earning counts move to **observation-only** for the 60-day pilot; logic and configuration preserved; eligibility, duplicate prevention, verification and genuine rate limits stay enforced. |
+| D11 | The 100 CP per-creator daily limit stays **enforced** initially, **independently configurable**; the number and value of contributions it restricts are captured; intelligence separates concentrated fan engagement from suspicious patterns. Concentration on a favourite creator is not treated as suspicious. |
+| D12 | `gam2-v2` and consolidation into Rules 1.2 approved **in principle**; point values, the 2,500 threshold and Clique rules unchanged; exact wording to be reviewed before publication; one combined member acceptance round where practical. |
+| D13 | An **observation-only** abnormal-volume indicator for founder review; no automated penalties, restrictions or withholding. |
+| D14 | **Review thresholds, never automatic reinstatement.** Monitor concentration (top 10% over 60% of pool points as an initial review indicator), pool dilution, suspicious patterns, engagement restricted by the per-creator limit, qualification review workload, operational cost, and cohort engagement and retention. Any change needs a documented founder decision, prospective application and member communication. |
+| D15 | Intention to run the **unified economy during the pilot**, simulated fan rewards only, within the approved pool, dynamic valuation and eligibility rules. It stays **off**, and Production rewards stay **paused**, until implementation, staging acceptance, policy requirements and a separate activation authorization are complete. |
+| Also | 2,500 threshold kept, time-to-qualify monitored; engagement measured independently of points (`analytics.events` records every action whether or not points are awarded); pilot week 1 as the labelled baseline (almost no early-access data); cohort trends reported as correlation, never causation. |
+
+### 6b. Decisions still open
 
 1. **Home filters:** one relationship feed (Clique first), or restore Following and My Clique.
-2. **Migration M4** (`20261231700000`): `app_home_feed_page`; visitor Reposts read with the `profile_reposts` switch (off); Discover affinity, exploration floor and engaged-post exclusion with the `discover_affinity` switch (off); `app_features` reporting both switches. No held function, table or reward path changes.
-3. **Discover rule change** as in section 4 (affinity cap, exploration floor of 4 in 30, exclude engaged posts).
-4. **Privacy notice v1.1** to carry four lines together: cover images, public view counts, visitors seeing Reposts, and Discover using your own saves, comments and reposts. And whether v1.1 requires re-acceptance.
-5. **Repost copy until UX-33 is on:** "It's listed on your profile" now, switching to "It appears on your profile and can reach people who follow you" when visitors can see it.
-6. **UX-41 wording and refresh:** "Points are paused right now" in the paused state, and a 60-second re-read while the app is visible (for delayed awards).
-7. **Tour:** the 9-stop list.
-8. **Default cover:** option A, B or C.
+2. **Discover rule change** (section 4): affinity at most a third of tier 1, at least 4 in 30 outside your interests, engaged posts excluded.
+3. **Repost copy** until visitor Reposts are on: "It's listed on your profile".
+4. **UX-41 wording and refresh:** "Points are paused right now"; a 60-second re-read for delayed awards.
+5. **Tour:** the 9-stop list. **Default cover:** option A, B or C.
+6. **Points data while paused (from the M5 design):** while rewards are paused, `sim.award_core` writes nothing, so there are no points, shadow-cap or per-creator figures, only engagement. Decide whether the pilot runs unpaused from day 1 (needed for points intelligence) as part of the D15 activation.
+7. **Rules 1.2 and notice v1.1 drafts** (`policy-drafts/`): approve or amend the wording, with counsel. Open points the drafts raise: a definition of "points already confirmed"; the pilot dates; no Discover opt-out; a retention line for reposts; Terms and Community Standards can stay 1.0-interim (changes listed, not drafted). Note: public viewer counts are **not** live in Production (`post_viewer_counts` is off since M3), so the notice is not behind the product.
+8. **UX-42:** reconcile the MVP with your original requirements; who may message whom; the 15-minute unsend window; whether any message counts are collected; whether its notice lines go into v1.1 now; launch timing (recommended pilot week 3 or 4).
 9. **Unchanged:** likes stay at 0; the 24-hour rule needs no change.
-10. **UX-41a, which caps go to observe-only:** the 200 total and the per-action counts (recommended), or the 200 only (little practical effect).
-11. **UX-41a, per-creator 100 a day:** keep enforced (recommended).
-12. **UX-41a, rule version and Rules:** adopt `gam2-v2` and publish Rules 1.2 with D11, one acceptance round before the pilot.
-13. **UX-41a, abuse indicator:** computed on read for your review only, or also a new integrity flag type.
-14. **UX-41a, reinstatement triggers:** for example the top 10% holding more than 60% of pool points, or confirmed abnormal volume.
-15. **Unified economy during the pilot:** on or off. Off means uncapping has no financial effect.
 
-## 7. Implementation sequence
+### 6c. Authorization levels (each separate)
 
-1. **Package A, frontend only, no migration** (staging, then Production with your release gates): UX-35 photos, UX-39 sign out, UX-34 Reposts view, UX-30/31 tour, UX-37 cover, the Discover grid (UX-38 presentation), UX-41 live feedback and paused state, repost copy, defensive client dedup. UX-41 is verified on staging with rewards unpaused there only.
-2. **Package B, migration M4** (staging, then Production gates as in SP-UX-001): Home feed dedup and attribution, visitor Reposts read (off), Discover affinity rules (off).
-3. **Package B2, migration M5 (UX-41a),** only once approved: the caps setting
-   (shipped **enforced**), shadow and pilot reads; staging test with rewards
-   unpaused on staging only; then Rules 1.2 / gam2-v2 published and accepted,
-   then the setting switched to observe-only with a reason.
-4. **Package C, privacy:** approve and publish notice v1.1, then switch on covers, public view counts, visitor Reposts and Discover affinity in Production, each with a reason.
-5. **Your separate decision:** SP-GAM-003 step 11 to let points accrue in Production.
+| Level | What it covers | Status |
+|---|---|---|
+| 1. Strategic direction | D10 to D15 and the direction in this document | **Approved Dec 1** |
+| 2. Implementation | Building packages A, B (M4), B2 (M5) and, later, UX-42 on branches and staging | Not yet authorized |
+| 3. Policy publication | Publishing Rules 1.2 (gam2-v2) and notice v1.1 and requiring acceptance | Not yet authorized (drafts only) |
+| 4. Production deployment | Frontend releases and applying M4 / M5 to member Production through the gated workflows | Not yet authorized |
+| 5. Economic activation | Unpausing rewards, enabling the unified economy, setting caps to observe-only, switching on covers / view counts / visitor Reposts / Discover affinity | Not yet authorized |
+| 6. External pilot launch | Raising registration, invitations, the pilot baseline start | Not yet authorized |
+
+## 7. Implementation sequence (once level 2 is authorized)
+
+1. **Package A, frontend only, no migration:** UX-35 photos, UX-39 sign out, UX-34 Reposts view, UX-30/31 tour, UX-37 cover, Discover grid, UX-41 live feedback and paused state, repost copy, client dedup. Staging, then Production under level 4.
+2. **Package B, migration M4:** Home dedup and attribution, visitor Reposts read (`profile_reposts` off), Discover affinity rules (`discover_affinity` off).
+3. **Package B2, migration M5 (separately reviewable economic change):** `aggregate_caps_enforced` and `creator_cap_enforced` (both default **enforce**), the pause check first, per-creator would-be points captured, eight founder-only read functions (shadow caps, per-creator restriction, concentration, time to qualify, engagement vs issuance, cohorts, abnormal patterns, pool dilution). About 6 engineering days. Tested on staging with rewards unpaused there only.
+4. **Policy round (level 3):** Rules 1.2 (gam2-v2) and notice v1.1 (covers, view counts, visitor Reposts, Discover affinity, pilot evaluation, optionally messaging) published together, one acceptance round, before the pilot.
+5. **Activation (level 5):** after acceptance, switch on the approved features and, with your authorization, set caps to observe-only, enable the unified economy and unpause rewards, each with a recorded reason.
+6. **External pilot launch (level 6).**
+7. **UX-42 direct messaging:** build Dec 29 to Jan 15, switch on in pilot week 3 or 4 (its own levels 2 to 5).
+
+**Schedule fit:** packages A, B and B2 plus the policy round fit before Dec 17 to 19 acceptance only if implementation is authorized within the next few days; the policy round must complete before the pilot start because members who haven't accepted earn nothing.
 
 ## 8. Regression risks
 
@@ -282,5 +343,7 @@ discover sections A to F, points section 7). The cross-cutting ones:
 * Tour: 9 stops, the same three controls on every stop, Exit and Escape,
   resume from an old step, no writes.
 * UX-41a: the founder's eight criteria (legitimate earning beyond the old cap, accurate immediate feedback, duplicates and fraud ineligible, accurate shadow figures, financially eligible points distinct, pools within budget, prospective reinstatement, pause still effective), each mapped in the caps document.
+* UX-41a additions (M5): the per-creator limit independently switchable and its restricted contributions captured with their would-be points; reinstating enforcement is prospective and recorded; the pause check runs first.
+* UX-42: the 11 criteria in the messaging assessment (participants only, blocks both ways, requests, report snapshot, deletion, no points / Discover / ads reads).
 * UX-41: the founder's twelve criteria, each mapped to a staging check in the
   points document, including "paused mode never indicates an award".
