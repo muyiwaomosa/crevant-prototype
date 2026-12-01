@@ -405,7 +405,7 @@ export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; in
           </button>
         ))}
       </div>
-      <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain" data-testid="insight-track">
+      <div ref={track} onScroll={onScroll} className="no-scrollbar relative flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain" data-testid="insight-track">
         {VIEWS.map((v, i) => (
           <section
             key={v.id}
@@ -415,7 +415,7 @@ export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; in
             aria-hidden={active !== i}
             inert={active !== i}
             tabIndex={active === i ? 0 : -1}
-            className={clsx(cardClass, 'w-full shrink-0 snap-start snap-always p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-500')}
+            className={clsx(cardClass, 'relative w-full shrink-0 snap-start snap-always p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-500')}
             data-testid={`insight-view-${v.id}`}
           >
             {m.suppressed ? <BelowThreshold threshold={m.threshold} /> : body[v.id]}
@@ -467,15 +467,16 @@ function OverviewView({ m }: { m: InsightsModel }) {
   return (
     <div className="grid gap-4" data-testid="audience-figures">
       <div className="flex items-center gap-4">
-        <Ring share={o.rate ?? 0} testId="engagement-ring">
-          {o.rate === null ? '' : ratePct(o.rate)}
-        </Ring>
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-2.5">
-          <Tile label="Viewers" value={num(o.viewers)} testId="figure-unique" />
-          <Tile label="Engagement rate" value={o.rate === null ? null : ratePct(o.rate)} testId="figure-rate" />
+        <Ring share={o.rate ?? 0} testId="engagement-ring" />
+        <dl className="grid min-w-0 flex-1 gap-1">
+          <div className="flex flex-col-reverse" data-testid="figure-rate">
+            <dt className="text-meta text-sp-muted">Engagement rate</dt>
+            <dd className="font-display text-title-lg font-extrabold tabular-nums leading-none text-sp-ink">{o.rate === null ? NOT_MEASURED : ratePct(o.rate)}</dd>
+          </div>
         </dl>
       </div>
-      <dl className="grid grid-cols-2 gap-2.5">
+      <dl className="grid grid-cols-3 gap-2">
+        <Tile label="Viewers" value={num(o.viewers)} testId="figure-unique" />
         <Tile label="Engaged" value={num(o.engaged)} testId="figure-engaged" />
         <Tile label="Viewed only" value={num(o.viewedOnly)} testId="figure-passive" />
       </dl>

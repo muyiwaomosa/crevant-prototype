@@ -28,6 +28,10 @@ const openPostControl = (text, testId) => async (page) => {
   await card.scrollIntoViewIfNeeded()
   await card.locator(`[data-testid="${testId}"]`).click()
 }
+// SP-UX-001 UX-24 and UX-19: Ada's own post (Pepper soup), a tab of Post insights, and a photo to crop as a cover.
+const PEPPER = '20000000-0000-4000-8000-000000000006'
+const tab = (name) => async (page) => page.getByRole('tab', { name }).click()
+const COVER_PHOTO = path.join(__dirname, '..', 'public', 'media', 'tour', 'posts', 'theo-trail.jpg')
 const SCREENS = {
   home: { url: '/app', ready: '[data-testid="clique-row"]' },
   score: { url: '/app', ready: '[data-testid="score-chip"]', act: async (page) => page.click('[data-testid="score-chip"]'), after: '[role="dialog"]' },
@@ -115,6 +119,106 @@ const SCREENS = {
   },
   'post-insights-page': { url: '/app/post/20000000-0000-4000-8000-000000000006/insights', ready: '[data-testid="audience-figures"]' },
   'post-insights-not-yours': { url: '/app/post/20000000-0000-4000-8000-000000000002/insights', ready: '[data-testid="post-insights-not-yours"]' },
+  // SP-UX-001 UX-24: Post insights in three views (swipe or tabs), the hub's top posts; UX-19: profile covers (?ih= picks the state, harness insights.ts).
+  'pi-overview': { url: `/app/post/${PEPPER}/insights`, ready: '[data-testid="insight-view-overview"] [data-testid="audience-figures"]', full: true },
+  'pi-audience': { url: `/app/post/${PEPPER}/insights`, ready: '[data-testid="insight-views"]', act: tab('Audience'), after: '[data-testid="insight-view-audience"][aria-hidden="false"]', full: true },
+  'pi-attention': { url: `/app/post/${PEPPER}/insights`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="insight-view-attention"][aria-hidden="false"]' },
+  'pi-video': { url: `/app/post/${PEPPER}/insights?ih=video`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-retention"]', full: true },
+  'pi-fewvideo': { url: `/app/post/${PEPPER}/insights?ih=fewvideo`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-suppressed"]' },
+  'pi-quiet': { url: `/app/post/${PEPPER}/insights?quiet=1`, ready: '[data-testid="insights-suppressed"]' },
+  'pi-basic': { url: `/app/post/${PEPPER}/insights?ih=basic`, ready: '[data-testid="insight-views"][data-source="basic"]' },
+  'pi-swipe': {
+    url: `/app/post/${PEPPER}/insights`,
+    ready: '[data-testid="insight-views"]',
+    act: async (page) => {
+      // A swipe is a horizontal scroll of the track: the tabs follow where it settles.
+      await page.locator('[data-testid="insight-track"]').evaluate((el) => (el.scrollLeft = el.clientWidth * 2))
+      await page.waitForTimeout(400)
+      const selected = await page.getByRole('tab', { selected: true }).innerText()
+      if (selected !== 'Attention') throw new Error(`after a swipe to the third view, ${selected} is selected`)
+      // The arrow keys move between tabs (and the views follow).
+      await page.getByRole('tab', { name: 'Attention' }).focus()
+      await page.keyboard.press('ArrowLeft')
+      await page.waitForTimeout(500)
+      const now = await page.getByRole('tab', { selected: true }).innerText()
+      if (now !== 'Audience') throw new Error(`ArrowLeft selected ${now}`)
+      const left = await page.locator('[data-testid="insight-track"]').evaluate((el) => Math.round(el.scrollLeft / el.clientWidth))
+      if (left !== 1) throw new Error(`the views did not follow the tab (${left})`)
+    },
+    after: '[data-testid="insight-view-audience"][aria-hidden="false"]',
+  },
+  hub: { url: '/app/insights', ready: '[data-testid="top-posts"]', full: true },
+  'hub-top': { url: '/app/insights', ready: '[data-testid="top-posts"]', prep: "document.querySelector('[data-testid=\"content-insights\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
+  'hub-notop': { url: '/app/insights?ih=notop', ready: '[data-testid="content-insights"] [data-testid="not-yet-measured"]', prep: "document.querySelector('[data-testid=\"content-insights\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
+  'cover-off': {
+    url: '/app/profile',
+    ready: '[data-testid="profile-header"]',
+    act: async (page) => {
+      if ((await page.locator('[data-testid="cover-edit"]').count()) !== 0) throw new Error('the cover button shows while covers are off')
+      if ((await page.locator('[data-testid="custom-cover"]').count()) !== 0) throw new Error('a custom cover shows while covers are off')
+    },
+  },
+  'cover-profile': { url: '/app/profile?ih=cover', ready: '[data-testid="custom-cover"]', full: true },
+  'cover-other': {
+    url: '/app/u/priya?ih=cover',
+    ready: '[data-testid="custom-cover"]',
+    act: async (page) => {
+      if ((await page.locator('[data-testid="cover-edit"]').count()) !== 0) throw new Error("another member's profile offers to edit the cover")
+    },
+  },
+  'cover-editor': { url: '/app/profile?ih=cover', ready: '[data-testid="cover-edit"]', act: async (page) => page.click('[data-testid="cover-edit"]'), after: '[data-testid="cover-editor"] [data-testid="custom-cover"]' },
+  'cover-crop': {
+    url: '/app/profile?ih=nocover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.setInputFiles('[data-testid="cover-file"]', COVER_PHOTO)
+      const img = page.locator('[data-testid="cover-cropper"] img')
+      await img.waitFor()
+      const before = await img.evaluate((el) => el.style.top)
+      await page.locator('[data-testid="cover-cropper"]').focus()
+      await page.keyboard.press('ArrowDown')
+      const after = await img.evaluate((el) => el.style.top)
+      if (before === after) throw new Error('the arrow keys did not move the crop')
+    },
+    after: '[data-testid="cover-cropper"]',
+  },
+  'cover-upload': {
+    url: '/app/profile?ih=nocover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.setInputFiles('[data-testid="cover-file"]', COVER_PHOTO)
+      await page.locator('[data-testid="cover-cropper"]').waitFor()
+      await page.getByRole('button', { name: 'Save cover' }).click()
+      await page.locator('[data-testid="cover-progress"]').waitFor()
+    },
+    after: '[data-testid="cover-progress"]',
+  },
+  'cover-focus': {
+    url: '/app/profile?ih=cover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.getByRole('button', { name: 'Reposition' }).click()
+      const point = page.locator('[data-testid="cover-focus"]')
+      await point.focus()
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowLeft')
+      const f = await point.getAttribute('data-focus')
+      if (f !== '0.4,0.62') throw new Error(`the arrow keys left the focal point at ${f}`)
+    },
+    after: '[data-testid="cover-focus"]',
+  },
+  'cover-remove': {
+    url: '/app/profile?ih=cover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.getByRole('button', { name: 'Remove cover' }).click()
+    },
+    after: '[data-testid="cover-remove-confirm"]',
+  },
   'profile-reposts': { url: '/app/profile?tab=reposts', ready: '[data-testid="shared-item"]' },
   'score-boost': { url: '/app', ready: '[data-testid="score-chip"]', act: async (page) => page.click('[data-testid="score-chip"]'), after: '[data-testid="boost-button"]' },
   'share-swipe': {

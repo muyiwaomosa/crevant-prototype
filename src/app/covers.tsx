@@ -389,9 +389,15 @@ export function CoverEditor({ status, onClose }: { status: CoverStatus; onClose:
 
   const progress = busy === 'preparing' ? 35 : busy === 'uploading' ? 75 : 0
   const working = busy !== null
+  // One stable close for the sheet (a new function each render would move focus back to the sheet on every key).
+  const closeRef = useRef({ working, onClose })
+  closeRef.current = { working, onClose }
+  const dismiss = useCallback(() => {
+    if (!closeRef.current.working) closeRef.current.onClose()
+  }, [])
 
   return (
-    <Modal open onClose={() => (working ? undefined : onClose())} title="Profile cover">
+    <Modal open onClose={dismiss} title="Profile cover">
       <div className="space-y-4 pb-1" data-testid="cover-editor">
         {mode === 'crop' && img ? (
           <>
@@ -564,6 +570,7 @@ export function CoverEditor({ status, onClose }: { status: CoverStatus; onClose:
             id={inputId}
             type="file"
             accept={PHOTO_ACCEPT}
+            aria-label={hasCover ? 'Replace your cover photo' : 'Choose a cover photo'}
             className="sr-only"
             disabled={working}
             data-testid="cover-file"

@@ -23,6 +23,7 @@ import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
 import { RegisterPage } from '../../../src/public/auth/RegisterPage'
 import type { AppApi, AudienceInsights, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
 import { wpfOverrides } from './wpf'
+import { insightsOverrides } from './insights'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -289,6 +290,8 @@ const known: Partial<AppApi> = {
 }
 // SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks a state).
 Object.assign(known, wpfOverrides({ me: ME, people: [PRIYA, LENA, MARCUS], feedPosts, progress, members, ago }))
+// SP-UX-001 UX-19 and UX-24: covers (off unless ?ih=cover or nocover), Post insights' detail read and top posts.
+Object.assign(known, insightsOverrides({ me: ME, priya: PRIYA, ago }))
 // SP-UX-001 B: the nofigures scenario keeps the server's figures away, whatever F's states set.
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null })
 const api = new Proxy(known, {
