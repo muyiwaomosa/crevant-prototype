@@ -6,6 +6,7 @@ import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsScheduleItem, Post, ReferralJourney } from './api'
 import { useAppApi } from './AppApiContext'
+import { BoostButton } from './boost'
 
 /**
  * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
@@ -176,7 +177,7 @@ export function ConnectionScoreChip() {
   const m = nextMilestone(p)
   const pct = Math.round(Math.max(0, Math.min(100, m.pct)))
   return (
-    <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card">
+    <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
       {/* The preview's .score: cobalt, radius 18, 9px 12px; mark | label, value, level, seam, sub | today. */}
       <button
         type="button"
@@ -240,18 +241,18 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
       open={open}
       onClose={onClose}
       title="Connection Score"
-      description="Your score is every Connection Point you've earned, for life, after any reversals. Points today and this month are what you earned in those periods."
+      description="All the points you keep, added up. It never resets."
     >
       <div className="grid gap-3" data-testid="connection-card-body">
         <dl className="grid grid-cols-2 gap-2.5">
-          <ScoreStat label="Score (lifetime)" value={fmt(p.score)} />
+          <ScoreStat label="Connection Score" value={fmt(p.score)} />
           <ScoreStat label={p.dailyLimit > 0 ? `Points today, of ${fmt(p.dailyLimit)}` : 'Points today'} value={`+${fmt(p.today)}`} testId="connection-today" />
           <ScoreStat label="Points this month" value={`+${fmt(p.thisMonth)}`} testId="connection-month" />
           <ScoreStat label={levels > 0 ? `Level ${p.level} of ${levels}` : `Level ${p.level}`} value={p.levelName} />
         </dl>
         <p className="m-0 text-caption text-sp-muted" data-testid="connection-next">
           {toQualify !== null
-            ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards`
+            ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, not counting points under review. Then, in good standing, Splitpost reviews your account before it qualifies.`
             : nextLine(p)}
         </p>
         <OnHoldNote p={p} className="m-0 text-caption text-sp-muted" />
@@ -262,8 +263,7 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
         )}
         {p.cliqueMultiplier > 1 && (
           <p className="m-0 text-caption text-sp-muted" data-testid="connection-clique-tip">
-            Clique ×{p.cliqueMultiplier}: earn {p.cliqueMultiplier}× Connection Points when you engage with a creator who has been in your Clique for{' '}
-            {fmt(p.cliqueMinAgeHours && p.cliqueMinAgeHours > 0 ? p.cliqueMinAgeHours : 24)} hours.
+            Clique ×{p.cliqueMultiplier} after {fmt(p.cliqueMinAgeHours && p.cliqueMinAgeHours > 0 ? p.cliqueMinAgeHours : 24)} hours.
           </p>
         )}
         {p.dailyLimit > 0 && (
@@ -272,7 +272,9 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
           </p>
         )}
         <p className="m-0 text-caption text-sp-muted">Levels are recognition only. Connection Points are not money and have no cash value.</p>
-        <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('primary'), 'w-full')}>
+        {/* SP-UX-001 r2: the chip offers what to do next first. */}
+        <BoostButton onClick={onClose} className="w-full" />
+        <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('tint'), 'w-full')}>
           Open My Split
         </Link>
       </div>
@@ -415,61 +417,6 @@ export function ConnectionJourneySection() {
             )
           })}
         </ol>
-      </Card>
-    </section>
-  )
-}
-
-/** How an action is verified, where it isn't obvious. */
-export const EARN_NOTE: Record<string, string> = {
-  external_share: 'Sharing a link earns nothing by itself. The points come when someone you shared with opens it on Splitpost and engages with the post.',
-  video_completion: 'Once per video, when at least nine tenths of it has played on Splitpost while the page was open. Videos under 10 seconds and your own videos don’t count.',
-  qualified_referral: 'Reviewed by Splitpost before the points are awarded.',
-}
-
-/** My Split (4): the server's points schedule. Points only: no value per point. */
-export function WaysToEarnSection() {
-  const ctx = useConnection()
-  const schedule = ctx?.schedule
-  if (!schedule) return null
-  const m = ctx?.progress?.cliqueMultiplier ?? 0
-  return (
-    <section id="earn" aria-labelledby="earn-title" className="scroll-mt-20" data-testid="split-ways-to-earn">
-      <h2 id="earn-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
-        Ways to Earn
-      </h2>
-      <Card className="p-0">
-        {m > 1 && (
-          <p className="border-b border-ink-100 px-5 py-3 text-meta font-semibold text-brand-800">
-            Earn {m}× Connection Points when you engage with your Clique.
-          </p>
-        )}
-        <ul className="divide-y divide-ink-100">
-          {earning(schedule).map((s) => (
-            <li key={s.action} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-5 py-3 text-body" data-testid="earn-row">
-              <span className="min-w-0 font-semibold text-ink-900">{s.label}</span>
-              <span className="text-right text-meta text-ink-700">
-                <strong className="tabular-nums text-ink-900">+{fmt(s.general)}</strong>
-                {s.clique !== null && (
-                  <>
-                    {' · '}
-                    <strong className="tabular-nums text-ink-900">+{fmt(s.clique)}</strong> in your Clique
-                  </>
-                )}
-                {s.dailyLimit !== null && <span className="block text-caption text-ink-600">Rewarded up to {fmt(s.dailyLimit)} {s.dailyLimit === 1 ? 'time' : 'times'} a day</span>}
-              </span>
-              {EARN_NOTE[s.action] && (
-                <span className="basis-full text-meta text-ink-600" data-testid="earn-note">
-                  {EARN_NOTE[s.action]}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-ink-100 px-5 py-3 text-meta text-ink-600">
-          {(ctx?.progress?.dailyLimit ?? 0) > 0 && `At most ${fmt(ctx!.progress!.dailyLimit)} Connection Points a day in all. `}
-          Only what Splitpost's servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.
-        </p>
       </Card>
     </section>
   )

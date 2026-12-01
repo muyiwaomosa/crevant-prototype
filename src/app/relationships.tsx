@@ -6,7 +6,6 @@ import { Message } from '../public/auth/AuthUi'
 import { SUPPORT_CHOICES, type Audience, type FollowedCreator, type Relationship, type SupportChoice } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
-import { FirstUseTip } from './split'
 import { useIsOfficial } from './officialContext'
 
 /**
@@ -62,12 +61,6 @@ export function CliquePage() {
         title="Your Clique"
         subtitle="The creators you choose to keep closest, from the people you follow. Choose as many as you like. Their unseen posts come first on Home."
       />
-      <div className="mb-4">
-        <FirstUseTip id="clique">
-          Your Clique is the creators you want closest. Their new posts come first on Home, and supporting them is recognized in My Split. Add or remove people
-          at any time.
-        </FirstUseTip>
-      </div>
       <p aria-live="polite" data-testid="clique-status" className="sr-only">
         {status}
       </p>

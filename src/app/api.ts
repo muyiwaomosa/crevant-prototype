@@ -1139,8 +1139,43 @@ export interface AppApi {
   discoverEmptyReason(): Promise<DiscoverEmptyReason | null>
   /** The author's aggregate insights for one of their posts; null before the migration. */
   postInsights(postId: string): Promise<AudienceInsights | null>
+  /**
+   * The eye on every card (UX-23, decision F3; 20261231500000): unique viewers
+   * of the posts the member may see, only where a post has 5 or more (other
+   * posts are absent, never 0). Viewers, not views. Null before the migration.
+   */
+  postViewerCounts(postIds: string[]): Promise<Record<string, number> | null>
   /** The author's aggregate insights across their posts of the last `days` (default 30); null before the migration. */
   myAudienceSummary(days?: number): Promise<AudienceSummary | null>
+  /**
+   * SP-UX-001 refinement (20261231500000). Every method answers null where the
+   * migration (or, for covers, the avatar function's cover routes) isn't
+   * deployed yet, so screens fall back as they do today.
+   *
+   * Profile covers (UX-19): status, links, upload, repositioning and removal.
+   * The browser sends only the cropped 1500 x 600 JPEG; the server chooses the
+   * path, checks everything and re-encodes it. Links are absent for members
+   * without a cover, not visible, or while covers are switched off.
+   */
+  coverStatus(): Promise<CoverStatus | null>
+  coverLinks(memberIds: string[]): Promise<Record<string, CoverLink> | null>
+  uploadCover(jpeg: Blob): Promise<void>
+  /** Moves the focal point (0 to 1 each way) of the member's own cover; no new upload. */
+  setCoverFocus(focalX: number, focalY: number): Promise<CoverStatus | null>
+  /** Removes the member's own cover (the server deletes the file); true if there was one. */
+  removeCover(): Promise<boolean | null>
+  /** Moderators: removes a member's cover with a reason (the member is notified). */
+  modRemoveCover(memberId: string, reason: string): Promise<boolean | null>
+  /** Boost your score (UX-22): every rule of the version in force, the member's limits left today and progress. Read only. */
+  boostOverview(): Promise<BoostOverview | null>
+  /** Post Insights (UX-24 Phase 1): Overview, Audience and Attention for one of the author's posts; figures not measured are null. */
+  postInsightsDetail(postId: string): Promise<PostInsightsDetail | null>
+  /** The creator's top posts of the last `days` (default 30), only those at or above the viewer threshold. */
+  myTopPosts(days?: number): Promise<TopPosts | null>
+  /** Interactive tour progress (UX-21), for resuming on any device. */
+  myTourProgress(): Promise<TourProgress | null>
+  /** Records the tour step reached (the same step again changes nothing). Null before the migration: keep it on the device. */
+  markTourStep(version: string, step: string): Promise<TourProgress | null>
   /** SP-GAM-003: null wherever the function is not deployed yet. */
   videoSessionStart(postId: string): Promise<VideoSession | null>
   videoSessionReport(session: string, intervals: Array<[number, number]>, final: boolean): Promise<VideoReport | null>
@@ -1423,6 +1458,8 @@ const MESSAGES: Record<string, string> = {
   storage_full: "Photo storage is full for now. You can still post text, and we're on it.",
   upload_not_ready: 'Something went wrong with that photo. Please add it again.',
   upload_expired: 'That photo took too long to post. Please add it again.',
+  covers_unavailable: "Profile covers aren't available yet. Your profile shows the Splitpost cover.",
+  cover_limit: 'You can change your cover 10 times a day. Please try again tomorrow.',
   invalid_description: 'Keep the photo description to 250 characters on one line.',
   photo_not_usable: "That photo couldn't be used. Please choose another one.",
   photo_original_too_large: 'That photo is too large. Please choose one under 25 MB.',
@@ -1682,6 +1719,327 @@ export function toAudienceInsights(x: unknown): AudienceInsights {
 export function toAudienceSummary(x: unknown): AudienceSummary {
   const r = (x ?? {}) as Record<string, unknown>
   return { ...toAudienceInsights(x), days: Number(r.days ?? 0), posts: Number(r.posts ?? 0) }
+}
+
+// ---------------------------------------------------------------------------
+// SP-UX-001 refinement (20261231500000)
+
+const nullableNumber = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+const strOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+const objOf = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
+const focalPoint = (v: unknown): number => {
+  const n = Number(v)
+  return v !== null && v !== undefined && Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.5
+}
+
+/** Profile covers (UX-19): whether they're on, the member's own cover, and changes left today. */
+export type CoverStatus = {
+  enabled: boolean
+  width: number
+  height: number
+  maxBytes: number
+  cover: { focalX: number; focalY: number; updatedAt: string | null } | null
+  changesLeftToday: number
+}
+/** A signed, short-lived link to a member's cover, with its focal point (0 to 1 each way) for object-position. */
+export type CoverLink = { url: string; focalX: number; focalY: number; updatedAt: string | null }
+
+export function toCoverStatus(x: unknown): CoverStatus {
+  const r = objOf(x)
+  const c = r.cover && typeof r.cover === 'object' ? (r.cover as Record<string, unknown>) : null
+  return {
+    enabled: r.enabled === true,
+    width: Number(r.width ?? 1500),
+    height: Number(r.height ?? 600),
+    maxBytes: Number(r.max_bytes ?? 307200),
+    cover: c ? { focalX: focalPoint(c.focal_x), focalY: focalPoint(c.focal_y), updatedAt: strOrNull(c.updated_at) } : null,
+    changesLeftToday: Number(r.changes_left_today ?? 0),
+  }
+}
+
+/** One action of the points schedule in force. Zero-point actions (Like, Original post) have earns = false and no limits. */
+export type BoostAction = {
+  action: string
+  label: string
+  earns: boolean
+  general: number
+  clique: number | null
+  dailyLimit: number | null
+  usedToday: number | null
+  leftToday: number | null
+}
+export type BoostContribution = {
+  action: string
+  points: number
+  clique: boolean
+  status: string
+  createdAt: string
+  creator: { username: string; displayName: string } | null
+  postId: string | null
+}
+/** Boost your score (UX-22): everything comes from the server's rule version; nothing is hard-coded in the app. */
+export type BoostOverview = {
+  ruleVersion: string | null
+  rewardsPaused: boolean
+  timeZone: string | null
+  actions: BoostAction[]
+  dailyIssuance: { limit: number; usedToday: number; leftToday: number }
+  creatorDailyLimit: number | null
+  /** ready / waiting: the member's Clique memberships the multiplier applies to now, and those still within the wait (counts only). */
+  clique: { multiplier: number; minAgeHours: number; ready: number; waiting: number }
+  video: { minSeconds: number; requiredShare: number }
+  shareRequiresVerification: boolean
+  duplicateWindowDays: number | null
+  commentMinChars: number | null
+  progress: {
+    score: number
+    qualifyingScore: number
+    qualificationTarget: number
+    meetsQualificationTarget: boolean
+    level: number | null
+    levelName: string | null
+    nextLevel: number | null
+    nextName: string | null
+    nextThreshold: number | null
+    remaining: number | null
+    progressPct: number | null
+    today: number
+    thisMonth: number
+  }
+  levels: Array<{ level: number; name: string; threshold: number }>
+  recent: BoostContribution[]
+}
+
+export function toBoostOverview(x: unknown): BoostOverview {
+  const r = objOf(x)
+  const di = objOf(r.daily_issuance)
+  const cl = objOf(r.clique)
+  const vi = objOf(r.video)
+  const pr = objOf(r.progress)
+  return {
+    ruleVersion: strOrNull(r.rule_version),
+    rewardsPaused: r.rewards_paused === true,
+    timeZone: strOrNull(r.time_zone),
+    actions: ((r.actions as Array<Record<string, unknown>>) ?? []).map((a) => ({
+      action: String(a.action),
+      label: String(a.label ?? a.action),
+      earns: a.earns === true,
+      general: Number(a.general ?? 0),
+      clique: nullableNumber(a.clique),
+      dailyLimit: nullableNumber(a.daily_limit),
+      usedToday: nullableNumber(a.used_today),
+      leftToday: nullableNumber(a.left_today),
+    })),
+    dailyIssuance: { limit: Number(di.limit ?? 0), usedToday: Number(di.used_today ?? 0), leftToday: Number(di.left_today ?? 0) },
+    creatorDailyLimit: nullableNumber(r.creator_daily_limit),
+    clique: { multiplier: Number(cl.multiplier ?? 1), minAgeHours: Number(cl.min_age_hours ?? 0), ready: Number(cl.ready ?? 0), waiting: Number(cl.waiting ?? 0) },
+    video: { minSeconds: Number(vi.min_seconds ?? 0), requiredShare: Number(vi.required_share ?? 0) },
+    shareRequiresVerification: r.share_requires_verification === true,
+    duplicateWindowDays: nullableNumber(r.duplicate_window_days),
+    commentMinChars: nullableNumber(r.comment_min_chars),
+    progress: {
+      score: Number(pr.score ?? 0),
+      qualifyingScore: Number(pr.qualifying_score ?? 0),
+      qualificationTarget: Number(pr.qualification_target ?? 0),
+      meetsQualificationTarget: pr.meets_qualification_target === true,
+      level: nullableNumber(pr.level),
+      levelName: strOrNull(pr.level_name),
+      nextLevel: nullableNumber(pr.next_level),
+      nextName: strOrNull(pr.next_name),
+      nextThreshold: nullableNumber(pr.next_threshold),
+      remaining: nullableNumber(pr.remaining),
+      progressPct: nullableNumber(pr.progress_pct),
+      today: Number(pr.today ?? 0),
+      thisMonth: Number(pr.this_month ?? 0),
+    },
+    levels: ((r.levels as Array<Record<string, unknown>>) ?? []).map((l) => ({ level: Number(l.level), name: String(l.name), threshold: Number(l.threshold) })),
+    recent: ((r.recent as Array<Record<string, unknown>>) ?? []).map((c) => ({
+      action: String(c.action),
+      points: Number(c.points ?? 0),
+      clique: c.clique === true,
+      status: String(c.status ?? ''),
+      createdAt: String(c.created_at),
+      creator: typeof c.creator_username === 'string' ? { username: c.creator_username, displayName: String(c.creator_display_name ?? c.creator_username) } : null,
+      postId: strOrNull(c.post_id),
+    })),
+  }
+}
+
+/** Video first-watch figures (UX-24): estimates from eligible first watches only, withheld below 5 sessions. */
+export type VideoAttention = {
+  estimate: true
+  suppressed: boolean
+  threshold: number
+  sessions: number | null
+  averageWatchMs: number | null
+  totalWatchMs: number | null
+  completionRate: number | null
+  averagePctWatched: number | null
+  /** 20 points: the share of sessions that played each 5% of the video. */
+  retention: number[] | null
+}
+/**
+ * Post Insights (UX-24 Phase 1). Every figure is null below the viewer
+ * threshold, and null (never 0) where it isn't measured: show "Not measured yet".
+ * shareTaps are taps on Share outside Splitpost, not completed shares.
+ */
+export type PostInsightsDetail = {
+  suppressed: boolean
+  threshold: number
+  mediaKind: string | null
+  overview: {
+    uniqueViewers: number | null
+    engagedViewers: number | null
+    passiveViewers: number | null
+    engagementRate: number | null
+    likes: number | null
+    comments: number | null
+    saves: number | null
+    reposts: number | null
+    shareTaps: number | null
+    sharers: number | null
+    verifiedShares: number | null
+    shareLinkVisitors: number | null
+    shareLinkVisitorsEngaged: number | null
+    totalViews: number | null
+  }
+  audience: {
+    existingConnectionViewers: number | null
+    discoveryViewers: number | null
+    cliqueViewers: number | null
+    generalViewers: number | null
+    newViewers: number | null
+    returningViewers: number | null
+  }
+  attention: { video: VideoAttention | null; viewingTimeMs: number | null }
+  notMeasured: string[]
+}
+
+export function toPostInsightsDetail(x: unknown): PostInsightsDetail {
+  const r = objOf(x)
+  const ov = objOf(r.overview)
+  const au = objOf(r.audience)
+  const at = objOf(r.attention)
+  const v = at.video && typeof at.video === 'object' ? (at.video as Record<string, unknown>) : null
+  return {
+    suppressed: r.suppressed !== false,
+    threshold: Number(r.threshold ?? 5),
+    mediaKind: strOrNull(r.media_kind),
+    overview: {
+      uniqueViewers: nullableNumber(ov.unique_viewers),
+      engagedViewers: nullableNumber(ov.engaged_viewers),
+      passiveViewers: nullableNumber(ov.passive_viewers),
+      engagementRate: nullableNumber(ov.engagement_rate),
+      likes: nullableNumber(ov.likes),
+      comments: nullableNumber(ov.comments),
+      saves: nullableNumber(ov.saves),
+      reposts: nullableNumber(ov.reposts),
+      shareTaps: nullableNumber(ov.share_taps),
+      sharers: nullableNumber(ov.sharers),
+      verifiedShares: nullableNumber(ov.verified_shares),
+      shareLinkVisitors: nullableNumber(ov.share_link_visitors),
+      shareLinkVisitorsEngaged: nullableNumber(ov.share_link_visitors_engaged),
+      totalViews: nullableNumber(ov.total_views),
+    },
+    audience: {
+      existingConnectionViewers: nullableNumber(au.existing_connection_viewers),
+      discoveryViewers: nullableNumber(au.discovery_viewers),
+      cliqueViewers: nullableNumber(au.clique_viewers),
+      generalViewers: nullableNumber(au.general_viewers),
+      newViewers: nullableNumber(au.new_viewers),
+      returningViewers: nullableNumber(au.returning_viewers),
+    },
+    attention: {
+      video: v
+        ? {
+            estimate: true,
+            suppressed: v.suppressed !== false,
+            threshold: Number(v.threshold ?? 5),
+            sessions: nullableNumber(v.sessions),
+            averageWatchMs: nullableNumber(v.average_watch_ms),
+            totalWatchMs: nullableNumber(v.total_watch_ms),
+            completionRate: nullableNumber(v.completion_rate),
+            averagePctWatched: nullableNumber(v.average_pct_watched),
+            retention: Array.isArray(v.retention) ? (v.retention as unknown[]).map((n) => Number(n)) : null,
+          }
+        : null,
+      viewingTimeMs: nullableNumber(at.viewing_time),
+    },
+    notMeasured: Array.isArray(r.not_measured) ? (r.not_measured as unknown[]).map(String) : [],
+  }
+}
+
+/** The creator's top posts (UX-24): only posts at or above the viewer threshold; the rest are only counted. */
+export type TopPost = {
+  id: string
+  excerpt: string
+  topic: string | null
+  createdAt: string
+  uniqueViewers: number
+  engagedViewers: number
+  engagementRate: number
+  likes: number
+  comments: number
+  saves: number
+  reposts: number
+  shareTaps: number
+}
+export type TopPosts = { days: number; threshold: number; posts: TopPost[]; belowThreshold: number }
+
+export function toTopPosts(x: unknown): TopPosts {
+  const r = objOf(x)
+  return {
+    days: Number(r.days ?? 30),
+    threshold: Number(r.threshold ?? 5),
+    posts: ((r.posts as Array<Record<string, unknown>>) ?? []).map((p) => ({
+      id: String(p.id),
+      excerpt: String(p.excerpt ?? ''),
+      topic: strOrNull(p.topic),
+      createdAt: String(p.created_at),
+      uniqueViewers: Number(p.unique_viewers ?? 0),
+      engagedViewers: Number(p.engaged_viewers ?? 0),
+      engagementRate: Number(p.engagement_rate ?? 0),
+      likes: Number(p.likes ?? 0),
+      comments: Number(p.comments ?? 0),
+      saves: Number(p.saves ?? 0),
+      reposts: Number(p.reposts ?? 0),
+      shareTaps: Number(p.share_taps ?? 0),
+    })),
+    belowThreshold: Number(r.below_threshold ?? 0),
+  }
+}
+
+/** Interactive tour progress (UX-21). Completion and dismissal stay milestones (app_mark_milestone). */
+export type TourProgress = {
+  tourVersion: string | null
+  tourStep: string | null
+  tourStepAt: string | null
+  tourCompletedAt: string | null
+  tourDismissedAt: string | null
+}
+
+export function toTourProgress(x: unknown): TourProgress {
+  const r = objOf(x)
+  return {
+    tourVersion: strOrNull(r.tour_version),
+    tourStep: strOrNull(r.tour_step),
+    tourStepAt: strOrNull(r.tour_step_at),
+    tourCompletedAt: strOrNull(r.tour_completed_at),
+    tourDismissedAt: strOrNull(r.tour_dismissed_at),
+  }
+}
+
+/**
+ * app_creator_insights' top posts carry raw per-post view counts without the
+ * viewer threshold (20261214000000, unchanged). Until the hub reads
+ * myTopPosts, a post with fewer views than the threshold is left out, so no
+ * figure below it ever reaches a screen.
+ */
+export const VIEWER_THRESHOLD = 5
+export function withThresholdedTopPosts(i: CreatorInsights): CreatorInsights {
+  const top = i?.attention?.top_posts
+  if (!Array.isArray(top)) return i
+  return { ...i, attention: { ...i.attention, top_posts: top.filter((p) => Number(p.views) >= VIEWER_THRESHOLD) } }
 }
 
 export function toMyProgress(r: Record<string, unknown>): MyProgress {
@@ -3071,6 +3429,25 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toAudienceInsights(data)
     },
+    async postViewerCounts(postIds) {
+      // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
+      const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      if (ids.length === 0) return {}
+      const out: Record<string, number> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_viewer_counts', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          if (isMissingFunction(error, 'app_post_viewer_counts')) return null
+          throw toAppError(error)
+        }
+        for (const r of (data ?? []) as Array<{ post_id?: unknown; viewers?: unknown }>) {
+          const n = Number(r.viewers)
+          // The server sends nothing below 5; anything else is ignored rather than shown.
+          if (typeof r.post_id === 'string' && Number.isInteger(n) && n >= VIEWER_THRESHOLD) out[r.post_id] = n
+        }
+      }
+      return out
+    },
     async myAudienceSummary(days) {
       const { data, error } = await client.rpc('app_my_audience_summary', { p_days: days ?? 30 })
       if (error) {
@@ -3078,6 +3455,107 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toAudienceSummary(data)
+    },
+    // SP-UX-001 refinement (20261231500000): null wherever the migration (or the cover routes) isn't deployed.
+    async coverStatus() {
+      const { data, error } = await client.rpc('app_cover_status')
+      if (error) {
+        if (isMissingFunction(error, 'app_cover_status')) return null
+        throw toAppError(error)
+      }
+      return toCoverStatus(data)
+    },
+    async coverLinks(memberIds) {
+      const ids = [...new Set(memberIds)].slice(0, 100)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.functions.invoke('avatar/cover-links', { body: { ids } })
+      if (error) {
+        const ctx = (error as { context?: unknown }).context
+        // An avatar function without the cover routes (or any failure): the default cover shows.
+        if (!(ctx instanceof Response)) mediaUnreachable('avatar cover links', error)
+        return null
+      }
+      const covers = (data as { covers?: Record<string, { url?: unknown; focalX?: unknown; focalY?: unknown; updatedAt?: unknown }> } | null)?.covers ?? {}
+      const base = client.storage.from('profile-covers').getPublicUrl('x').data.publicUrl.split('/object/')[0]
+      const out: Record<string, CoverLink> = {}
+      for (const [id, v] of Object.entries(covers)) {
+        if (typeof v?.url === 'string' && v.url.startsWith('/object/sign/profile-covers/')) {
+          out[id] = { url: `${base}${v.url}`, focalX: focalPoint(v.focalX), focalY: focalPoint(v.focalY), updatedAt: strOrNull(v.updatedAt) }
+        }
+      }
+      return out
+    },
+    async uploadCover(jpeg) {
+      const { error } = await client.functions.invoke('avatar/cover-upload', { body: jpeg, headers: { 'Content-Type': 'image/jpeg' } })
+      if (error) {
+        const e = await functionError(error)
+        // The cover limit and switch, in their own words (functionError speaks of pictures).
+        throw e.code === 'avatar_limit' ? new AppApiError('cover_limit') : e.code === 'not_available' ? new AppApiError('covers_unavailable') : e
+      }
+    },
+    async setCoverFocus(focalX, focalY) {
+      const { data, error } = await client.rpc('app_cover_set_focus', { p_x: Math.round(focalX * 1000) / 1000, p_y: Math.round(focalY * 1000) / 1000 })
+      if (error) {
+        if (isMissingFunction(error, 'app_cover_set_focus')) return null
+        throw toAppError(error)
+      }
+      return toCoverStatus(data)
+    },
+    async removeCover() {
+      const { data, error } = await client.rpc('app_cover_remove')
+      if (error) {
+        if (isMissingFunction(error, 'app_cover_remove')) return null
+        throw toAppError(error)
+      }
+      return data === true
+    },
+    async modRemoveCover(memberId, reason) {
+      const { data, error } = await client.rpc('app_mod_cover_remove', { p_member: memberId, p_reason: reason.trim() })
+      if (error) {
+        if (isMissingFunction(error, 'app_mod_cover_remove')) return null
+        throw toAppError(error)
+      }
+      return data === true
+    },
+    async boostOverview() {
+      const { data, error } = await client.rpc('app_boost_overview')
+      if (error) {
+        if (isMissingFunction(error, 'app_boost_overview')) return null
+        throw toAppError(error)
+      }
+      return toBoostOverview(data)
+    },
+    async postInsightsDetail(postId) {
+      const { data, error } = await client.rpc('app_post_insights_detail', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_insights_detail')) return null
+        throw toAppError(error)
+      }
+      return toPostInsightsDetail(data)
+    },
+    async myTopPosts(days) {
+      const { data, error } = await client.rpc('app_my_top_posts', { p_days: days ?? 30 })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_top_posts')) return null
+        throw toAppError(error)
+      }
+      return toTopPosts(data)
+    },
+    async myTourProgress() {
+      const { data, error } = await client.rpc('app_my_tour_progress')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_tour_progress')) return null
+        throw toAppError(error)
+      }
+      return toTourProgress(data)
+    },
+    async markTourStep(version, step) {
+      const { data, error } = await client.rpc('app_mark_tour_step', { p_version: version, p_step: step })
+      if (error) {
+        if (isMissingFunction(error, 'app_mark_tour_step')) return null
+        throw toAppError(error)
+      }
+      return toTourProgress(data)
     },
     async myReferralJourney() {
       const { data, error } = await client.rpc('app_my_referral_journey')
@@ -3251,7 +3729,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         if (isMissingFunction(error, 'app_creator_insights')) return null
         throw toAppError(error)
       }
-      return data as CreatorInsights
+      return withThresholdedTopPosts(data as CreatorInsights)
     },
     async myContributionInsights() {
       const { data, error } = await client.rpc('app_my_contribution_insights')

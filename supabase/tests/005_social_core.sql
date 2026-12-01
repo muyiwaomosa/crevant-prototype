@@ -67,7 +67,9 @@ begin
                             -- the official account (20261225000000), once applied
                             'official_account', 'official_posts', 'official_deliveries', 'official_auto_follows',
                             -- the SP-UX-001 baseline (20261231400000), once applied
-                            'member_milestones')
+                            'member_milestones',
+                            -- SP-UX-001 refinement (20261231500000), once applied
+                            'profile_covers', 'cover_uploads', 'cover_events', 'repost_firsts')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -161,6 +163,10 @@ declare
   -- SP-UX-001 baseline (20261231400000): milestones, the Shared list, progressive Discovery, aggregate insights.
   ux_baseline text[] := array['app_discover_empty_reason', 'app_discover_feed', 'app_feed_resurfaced', 'app_mark_milestone', 'app_member_shares_page',
                               'app_my_audience_summary', 'app_my_milestones', 'app_post_insights'];
+  -- SP-UX-001 refinement (20261231500000): profile covers, Boost your score, Post Insights detail, top posts, tour progress.
+  ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
+                                'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
+                                'app_post_viewer_counts'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -244,6 +250,9 @@ begin
   if to_regclass('social.member_milestones') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_baseline) x);
   end if;
+  if to_regclass('social.profile_covers') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_refinement) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -304,7 +313,18 @@ begin
   if (to_regprocedure('social.audience_figures(uuid, uuid[])') is null) <> (to_regclass('social.member_milestones') is null) then
     raise exception 'FAIL: social.audience_figures() must exist exactly when 20261231400000 is applied';
   end if;
-  if ((select array_remove(array_remove(array_agg(p.proname::text order by p.proname), 'current_member_policy_exempt'), 'audience_figures') from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
+  -- SP-UX-001 refinement (20261231500000) adds the cover lock and limits, the post insights detail and the
+  -- repost first-time trigger, the post viewer counts and the Discovery repost lift (caller's privileges, like
+  -- the rest), whichever held migrations are applied.
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('cover_lock', 'cover_rate_check', 'post_insights_detail', 'record_repost_first', 'post_viewer_counts', 'discover_repost_lift'))
+     <> (case when to_regclass('social.profile_covers') is null then 0 else 6 end) then
+    raise exception 'FAIL: the 20261231500000 social helpers must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+             'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
+             'post_viewer_counts'), 'discover_repost_lift')
+       from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
           -- Moderation (20261124000000) adds social.current_moderator().

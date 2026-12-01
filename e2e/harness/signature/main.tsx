@@ -21,8 +21,9 @@ import { AuthLayout } from '../../../src/public/auth/AuthLayout'
 import { SignInPage } from '../../../src/public/auth/SignInPage'
 import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
 import { RegisterPage } from '../../../src/public/auth/RegisterPage'
-import type { AppApi, AudienceInsights, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
+import type { AppApi, AudienceInsights, BoostOverview, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
 import { wpfOverrides } from './wpf'
+import { insightsOverrides } from './insights'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -51,6 +52,8 @@ const PICTURES: Record<string, string> = {
 //   tier2            Discover: only posts outside the member's interests
 //   follows_everyone | no_recent_posts | no_topics   Discover's empty reasons
 //   nofigures        the tour without the server's figures
+//   noboost          Boost your score before app_boost_overview (the schedule and progress)
+//   boostlimit       Boost your score at the daily limit
 const SP = new URLSearchParams(window.location.search).get('sp') ?? ''
 const now = Date.now()
 const ago = (h: number) => new Date(now - h * 3600_000).toISOString()
@@ -205,6 +208,39 @@ const SCHEDULE: PointsScheduleItem[] = [
   { action: 'external_share', label: 'Share that someone engages with', general: 5, clique: 25, dailyLimit: 3 },
   { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
 ]
+// Boost your score (UX-22): app_boost_overview with the gam2-v1 figures (20261231500000).
+const boost = (): BoostOverview => ({
+  ruleVersion: 'gam2-v1',
+  rewardsPaused: false,
+  timeZone: 'America/Toronto',
+  actions: [
+    { action: 'like', label: 'Like', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+    { action: 'save', label: 'Save a post', earns: true, general: 2, clique: 10, dailyLimit: 5, usedToday: 1, leftToday: 4 },
+    { action: 'meaningful_comment', label: 'Thoughtful comment', earns: true, general: 3, clique: 15, dailyLimit: 5, usedToday: 2, leftToday: 3 },
+    { action: 'video_completion', label: 'Watch a video through', earns: true, general: 3, clique: 15, dailyLimit: 5, usedToday: 0, leftToday: 5 },
+    { action: 'repost', label: 'Repost', earns: true, general: 5, clique: 25, dailyLimit: 3, usedToday: 0, leftToday: 3 },
+    { action: 'external_share', label: 'Share outside Splitpost', earns: true, general: 5, clique: 25, dailyLimit: 3, usedToday: 0, leftToday: 3 },
+    { action: 'original_post', label: 'Original post', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+    { action: 'qualified_referral', label: 'Invite a friend', earns: true, general: 20, clique: null, dailyLimit: 2, usedToday: 0, leftToday: 2 },
+  ],
+  dailyIssuance: SP === 'boostlimit' ? { limit: 200, usedToday: 200, leftToday: 0 } : { limit: 200, usedToday: 18, leftToday: 182 },
+  creatorDailyLimit: 100,
+  clique: { multiplier: 5, minAgeHours: 24, ready: 2, waiting: 0 },
+  video: { minSeconds: 10, requiredShare: 0.9 },
+  shareRequiresVerification: true,
+  duplicateWindowDays: 7,
+  commentMinChars: 20,
+  progress: {
+    score: 1240, qualifyingScore: 1240, qualificationTarget: 2500, meetsQualificationTarget: false, level: 3, levelName: 'Contributor',
+    nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 1260, progressPct: 37, today: SP === 'boostlimit' ? 200 : 18, thisMonth: 340,
+  },
+  levels: LEVELS,
+  recent: [
+    { action: 'repost', points: 25, clique: true, status: 'recognized', createdAt: ago(2), creator: { username: PRIYA.username, displayName: PRIYA.displayName }, postId: null },
+    { action: 'meaningful_comment', points: 3, clique: false, status: 'recognized', createdAt: ago(5), creator: { username: JORDAN.username, displayName: JORDAN.displayName }, postId: null },
+    { action: 'save', points: 10, clique: true, status: 'pending_review', createdAt: ago(9), creator: { username: LENA.username, displayName: LENA.displayName }, postId: null },
+  ],
+})
 const milestones: MemberMilestones = {
   welcomeCompletedAt: SP === 'welcome' ? null : ago(30),
   tourCompletedAt: null,
@@ -249,6 +285,8 @@ const known: Partial<AppApi> = {
   mySimulatedEarnings: async () => [],
   creatorInsights: async () => null,
   feed: async () => feedPosts,
+  // SP-UX-001 r2: Post insights (/app/post/:id/insights) reads the post first.
+  post: async (pid: string) => [...feedPosts, ...myPosts, ...resurfaced].find((p) => p.id === pid) ?? null,
   feedResurfaced: async () => resurfaced,
   comments: async (pid: string) => comments[pid] ?? [],
   postInsights: async () => insights(QUIET ? 3 : 42),
@@ -281,14 +319,27 @@ const known: Partial<AppApi> = {
   features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true }),
   adFor: async () => null,
   connectionProgress: async () => (SP === 'nofigures' ? null : progress),
+  boostOverview: async () => (SP === 'nofigures' || SP === 'noboost' ? null : boost()),
+  myTourProgress: async () => null,
+  markTourStep: async () => null,
   myReferralCode: async () => null,
   myInviter: async () => null,
   myCreatorSetup: async () => null,
 }
 // SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks a state).
 Object.assign(known, wpfOverrides({ me: ME, people: [PRIYA, LENA, MARCUS], feedPosts, progress, members, ago }))
+// SP-UX-001 UX-19 and UX-24: covers (off unless ?ih=cover or nocover), Post insights' detail read and top posts.
+Object.assign(known, insightsOverrides({ me: ME, priya: PRIYA, ago }))
 // SP-UX-001 B: the nofigures scenario keeps the server's figures away, whatever F's states set.
-if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null })
+// An empty Home: a new member who follows nobody yet.
+if (SP === 'emptyhome')
+  Object.assign(known, {
+    feed: async () => [],
+    feedResurfaced: async () => [],
+    suggested: async () => PEOPLE,
+    me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 0, followerCount: 0, cliqueCount: 0, postCount: 0 }),
+  })
+if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi
@@ -311,6 +362,8 @@ try {
   // The welcome and tour scenarios start as a new account would.
   if (SP === 'welcome') window.localStorage.removeItem(`splitpost.welcome.${ME.id}`)
   if (SP === 'tour' || SP === 'nofigures') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
+  // Each photograph starts the interactive tour afresh (no stop remembered from the last one).
+  window.localStorage.removeItem(`splitpost.tour-step.${ME.id}`)
   window.localStorage.setItem(`splitpost.guide.${ME.id}`, 'min')
 } catch {
   // Private mode: the guides may show.

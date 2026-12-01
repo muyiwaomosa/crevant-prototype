@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, ExternalLink, Hash, Link as LinkIcon, Pencil, Repeat, Share as ShareIcon } from 'lucide-react'
+import { Bookmark, ExternalLink, Hash, Link as LinkIcon, Pencil, Repeat2, Share as ShareIcon } from 'lucide-react'
 import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { AppApiError, LIMITS, messageFor, type PointsScheduleItem, type Post, type PostMeta, type Topic } from './api'
-import { useAppApi, useMaybeMyProfile } from './AppApiContext'
+import { useAppApi } from './AppApiContext'
 import { useFeatures } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
@@ -90,9 +90,14 @@ export function PostMetaLine({ postId }: { postId: string }) {
   )
 }
 
-/** The card's action (the preview's .act): 13px/600 muted label, a 20px icon, 9px 10px, radius 12, a 40px target; cobalt when pressed. 6px sides below 360px, so four actions fit a 320px phone. */
+/**
+ * The card's action (the preview's .act): 13px/600 muted count, a 20px icon,
+ * radius 12, a 40px target; cobalt when pressed. Six actions in a familiar
+ * order (Like, Comment, Repost, Share, Save, then the eye at the right), icon
+ * and count only, so they fit a 320px phone; each is named for screen readers.
+ */
 export const actionClass =
-  'inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl px-1.5 py-[9px] min-[360px]:px-2.5 text-meta font-semibold text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100/70 disabled:opacity-60'
+  'inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl px-1.5 py-[9px] min-[400px]:px-2 text-meta font-semibold text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100/70 disabled:opacity-60'
 
 /**
  * Save, in the card's action row (6.4): the icon fills and pops once, only
@@ -132,13 +137,13 @@ export function SaveButton({ post }: { post: Post }) {
         disabled={busy}
         aria-pressed={saved}
         aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
+        title={saved ? 'Saved' : 'Save'}
         onClick={() => void toggle()}
         className={clsx(actionClass, saved && 'text-brand-600')}
         data-testid="save-button"
       >
+        {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
         <Bookmark key={popped} className={clsx('size-5', saved && 'fill-current', popped > 0 && saved && 'motion-safe:animate-pop')} aria-hidden="true" />
-        {/* The preview's label: "Saved" once saved, so the visible text starts the accessible name (WCAG 2.5.3). */}
-        <span aria-hidden="true">{saved ? 'Saved' : 'Save'}</span>
       </button>
       {error !== null && (
         <span className="sr-only" role="alert">
@@ -334,14 +339,16 @@ export function EditPost({
 }
 
 /**
- * Share (SP-UX-001 UX-05): one Share action opening a sheet with three
- * options, each stating its points exactly as the approved register does
- * (gam2-v1, from the server's schedule), and nothing else:
+ * Share (SP-UX-001 UX-05, r2): one Share action opening a sheet for sharing
+ * outside Splitpost only, each option stating its points exactly as the
+ * approved register does (gam2-v1, from the server's schedule):
  *
- *   Share with my followers  app_repost; "Undo share" once shared.
  *   Share outside Splitpost  the tokenized public-preview link, through the
  *                            device's share sheet (copied where there is none).
  *   Copy link                the same link, channel copy_link.
+ *
+ * Sharing with your followers is Repost, its own action on the card
+ * (RepostButton below), on the same server path as before (app_repost).
  *
  * The link is the public preview (/p/<id>, 20261204000000) with the sharer's
  * referral code (?r=) and, on someone else's post, their share token (?s=,
@@ -352,7 +359,9 @@ export function EditPost({
  */
 /** What a verified share earns, and when (never from the click). */
 export const SHARE_POINTS_NOTE = 'Sharing earns no points by itself. You earn Connection Points when someone you shared with opens it on Splitpost and engages with the post.'
-export const SHARED_TOAST = "Shared. It now appears in your followers' Home feeds."
+export const REPOSTED_TOAST = "Reposted. It now appears in your followers' Home feeds."
+export const UNREPOSTED_TOAST = 'Repost undone.'
+
 
 /** The register's UX-05 wording, with the server's figures. Null where the schedule isn't available. */
 export function sharePointsText(schedule: PointsScheduleItem[] | null | undefined, cliqueHours?: number | null) {
@@ -379,7 +388,103 @@ const fmtPoints = (n: number) => n.toLocaleString('en-US')
 
 const COPY_FAILED = Symbol('copy_failed')
 
-type Busy = null | 'followers' | 'outside' | 'copy'
+type Busy = null | 'outside' | 'copy'
+
+/**
+ * Repost (SP-UX-001 r2): its own action again, as in familiar apps. One tap
+ * reposts to your followers' Home (app_repost, the server path the Share
+ * sheet's "Share with my followers" used); the icon turns cobalt and the
+ * button is named "Reposted". Tap again, or Undo in the toast, to take it
+ * back (app_unrepost). The server keeps one repost per member per post and
+ * awards it once, so undoing and reposting again never adds a second card or
+ * a second award. Not on your own posts (the server refuses them): the action
+ * stays in its place, unavailable, so the row never shifts. Hidden before the
+ * content migration, as Share is.
+ */
+export function RepostButton({ post }: { post: Post }) {
+  const api = useAppApi()
+  const recognize = useRecognize()
+  const toast = useToast()
+  const { meta, available, set } = usePostMeta(post.id)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const reposted = meta?.repostedByMe === true
+  const count = meta?.repostCount ?? 0
+  const latest = useRef({ reposted, count })
+  latest.current = { reposted, count }
+  const toggle = useCallback(
+    async (to: boolean) => {
+      if (busy || !meta) return
+      setBusy(true)
+      setError(null)
+      const before = { repostedByMe: latest.current.reposted, repostCount: latest.current.count }
+      if (before.repostedByMe === to) return setBusy(false)
+      set({ repostedByMe: to, repostCount: Math.max(0, before.repostCount + (to ? 1 : -1)) })
+      try {
+        await (to ? api.repost(post.id) : api.unrepost(post.id))
+        if (!to) {
+          toast({ tone: 'info', title: UNREPOSTED_TOAST })
+          return
+        }
+        toast({ tone: 'success', title: REPOSTED_TOAST, action: { label: 'Undo', onClick: () => void toggleRef.current(false) } })
+        // Points only once the server confirms the award, in their own toast.
+        const confirmed = await recognize({ postId: post.id, action: 'repost' }, { silent: true })
+        if (confirmed)
+          toast(
+            confirmed.points > 0
+              ? { tone: 'earn', title: confirmed.title, body: confirmed.detail || undefined, points: confirmed.points }
+              : { tone: 'info', title: confirmed.title, body: confirmed.detail || undefined },
+          )
+      } catch (e) {
+        set(before)
+        setError(e)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [api, busy, meta, post.id, recognize, set, toast],
+  )
+  const toggleRef = useRef(toggle)
+  toggleRef.current = toggle
+  if (!available) return null
+  if (post.isMine)
+    return (
+      <span className={clsx(actionClass, 'cursor-default opacity-50 hover:bg-transparent')} title="You can't repost your own post" data-testid="repost-action" data-state="own">
+        <Repeat2 className="size-5" aria-hidden="true" />
+        {count > 0 && <span className="tabular-nums" aria-hidden="true">{count}</span>}
+        <span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
+      </span>
+    )
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy || !meta}
+        aria-pressed={reposted}
+        onClick={() => void toggle(!reposted)}
+        title={reposted ? 'Reposted (tap to undo)' : 'Repost to your followers'}
+        className={clsx(actionClass, reposted && 'text-brand-600')}
+        data-testid="repost-action"
+        data-state={reposted ? 'reposted' : 'not-reposted'}
+      >
+        <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
+        {/* Named "Reposted, 2 reposts" or "Repost" (WCAG 2.5.3: the visible count is in the name). */}
+        <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
+        {count > 0 && (
+          <>
+            <span className="tabular-nums">{count}</span>
+            <span className="sr-only">{count === 1 ? ' repost' : ' reposts'}</span>
+          </>
+        )}
+      </button>
+      {error !== null && (
+        <span className="sr-only" role="alert">
+          {messageFor(error)}
+        </span>
+      )}
+    </>
+  )
+}
 
 export function ShareAction({ post }: { post: Post }) {
   const features = useFeatures()
@@ -388,8 +493,7 @@ export function ShareAction({ post }: { post: Post }) {
   const toast = useToast()
   const connection = useConnection()
   const schedule = connection?.schedule
-  const me = useMaybeMyProfile()?.profile
-  const { meta, available, set } = usePostMeta(post.id)
+  const { available } = usePostMeta(post.id)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<unknown>(null)
@@ -410,45 +514,10 @@ export function ShareAction({ post }: { post: Post }) {
       live = false
     }
   }, [open, post.isMine, api])
-  // Before the content migration the card had no Share (today's behaviour).
-  if (!available) return null
-  const followers = !post.isMine
-  const links = features.sharing
-  if (!followers && !links) return null
-  const shared = meta?.repostedByMe === true
+  // Before the content migration the card had no Share (today's behaviour); without public links there is nothing to share outside.
+  if (!available || !features.sharing) return null
   const points = post.isMine ? { followers: null, outside: null, copy: null } : sharePointsText(schedule, connection?.progress?.cliqueMinAgeHours)
   const first = post.author.displayName.split(/\s+/)[0] || post.author.displayName
-  const myFirst = me ? me.displayName.split(/\s+/)[0] || me.displayName : null
-
-  async function shareWithFollowers() {
-    if (busy || !meta) return
-    setBusy('followers')
-    setError(null)
-    const undo = { repostedByMe: meta.repostedByMe, repostCount: meta.repostCount }
-    set({ repostedByMe: !shared, repostCount: meta.repostCount + (shared ? -1 : 1) })
-    try {
-      await (shared ? api.unrepost(post.id) : api.repost(post.id))
-      setOpen(false)
-      if (shared) {
-        toast({ tone: 'info', title: 'Share undone.' })
-        return
-      }
-      toast({ tone: 'success', title: SHARED_TOAST })
-      // Points only once the server confirms the award, in their own toast.
-      const confirmed = await recognize({ postId: post.id, action: 'repost' }, { silent: true })
-      if (confirmed)
-        toast(
-          confirmed.points > 0
-            ? { tone: 'earn', title: confirmed.title, body: confirmed.detail || undefined, points: confirmed.points }
-            : { tone: 'info', title: confirmed.title, body: confirmed.detail || undefined },
-        )
-    } catch (e) {
-      set(undo)
-      setError(e)
-    } finally {
-      setBusy(null)
-    }
-  }
 
   /** The tokenized link for this share (null token before the function exists, or on your own post). */
   async function link(channel: 'copy_link' | 'share_sheet') {
@@ -543,11 +612,11 @@ export function ShareAction({ post }: { post: Post }) {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label="Share"
-        className={clsx(actionClass, shared && 'text-brand-600')}
+        title="Share"
+        className={actionClass}
         data-testid="share-action"
       >
         <ShareIcon className="size-5" aria-hidden="true" />
-        <span aria-hidden="true">Share</span>
       </button>
       <Sheet
         open={open}
@@ -565,21 +634,7 @@ export function ShareAction({ post }: { post: Post }) {
               .
             </p>
           )}
-          {followers && (
-            <ShareOption
-              icon={<Repeat className="size-5" />}
-              title={shared ? 'Undo share' : 'Share with my followers'}
-              lede={shared ? 'Takes your share back.' : myFirst ? `It moves to the top of your followers' Home once, as "${myFirst} shared".` : "It moves to the top of your followers' Home once, as shared by you."}
-              body={shared ? null : points.followers}
-              busy={busy === 'followers'}
-              disabled={busy !== null || !meta}
-              pressed={shared}
-              onClick={() => void shareWithFollowers()}
-              testId="share-followers"
-            />
-          )}
-          {links && (
-            <ShareOption
+          <ShareOption
               icon={<ExternalLink className="size-5" />}
               title="Share outside Splitpost"
               lede={post.isMine ? 'A link to your post, through your device’s share options.' : null}
@@ -589,9 +644,7 @@ export function ShareAction({ post }: { post: Post }) {
               onClick={() => void shareOutside()}
               testId="share-outside"
             />
-          )}
-          {links && (
-            <ShareOption
+          <ShareOption
               icon={<LinkIcon className="size-5" />}
               title="Copy link"
               lede={post.isMine ? 'A link to your post, to paste anywhere.' : 'A link credited to you.'}
@@ -601,6 +654,11 @@ export function ShareAction({ post }: { post: Post }) {
               onClick={() => void copyLink()}
               testId="share-copy"
             />
+          {!post.isMine && (
+            <p className="m-0 flex items-center gap-1.5 text-caption text-sp-muted" data-testid="share-repost-hint">
+              <Repeat2 className="size-4 shrink-0" aria-hidden="true" />
+              To put it in your followers' Home, use Repost on the post.
+            </p>
           )}
           {error === COPY_FAILED ? (
             <Message tone="error">Couldn't copy the link. Try again, or copy it from your browser's address bar after opening the post.</Message>

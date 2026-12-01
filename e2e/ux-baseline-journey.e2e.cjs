@@ -171,6 +171,8 @@ async function signIn(page, email) {
       sql(`insert into social.likes (user_id, post_id) values ('${x}', '${travelPost}') on conflict do nothing`)
       const after = (await rpc(token, 'app_discover_feed', {})).body.map((r) => r.id).join(',')
       check('engagement never reorders For you', before === after)
+      // Decision 6 (Dec 1): the purpose line.
+      check('For you says "Discover content that matches your interests."', (await page.getByTestId('discover-purpose').innerText()).trim() === 'Discover content that matches your interests.')
       await screenChecks(page, 'Discover, For you in tiers')
       await ctx.close()
     }
@@ -215,12 +217,16 @@ async function signIn(page, email) {
       await card.waitFor()
       await card.getByTestId('post-views').waitFor()
       check('below 5 viewers the card shows no number', (await card.getByTestId('post-views').innerText()).trim() === '')
+      // SP-UX-001 r2: the eye opens Post insights, a page of its own.
+      check('the eye links to the post\'s Post insights', (await card.getByTestId('post-views').getAttribute('href')) === `/app/post/${post}/insights`)
       await card.getByTestId('post-views').click()
-      await page.getByTestId('insights-suppressed').waitFor()
+      await page.getByRole('heading', { name: 'Post insights', level: 1 }).waitFor()
+      await page.getByTestId('insights-suppressed').first().waitFor()
       check('below 5 viewers the sheet shows no figure at all', (await page.getByTestId('audience-figures').count()) === 0
-        && /Insights appear once 5 people have viewed/.test(await page.getByTestId('insights-suppressed').innerText()))
+        && /Insights show after 5 viewers/.test(await page.getByTestId('insights-suppressed').first().innerText()))
       await screenChecks(page, 'post insights below the threshold')
-      await page.keyboard.press('Escape')
+      await page.goBack()
+      await card.waitFor()
       const token = await tokenOf(page)
       const quiet = await rpc(token, 'app_post_insights', { p_post: post })
       check('the server suppresses every figure below 5 (no member id)', quiet.status === 200 && !UUID.test(JSON.stringify(quiet.body ?? '').replace(post, '')), quiet.text.slice(0, 200))
@@ -232,17 +238,32 @@ async function signIn(page, email) {
       await page.waitForTimeout(800)
       check('from 5 viewers the card shows the count', /^5 viewers/.test((await card.getByTestId('post-views').textContent()).trim()), await card.getByTestId('post-views').textContent())
       await card.getByTestId('post-views').click()
-      const figures = page.getByTestId('audience-figures')
+      await page.waitForURL(`**/app/post/${post}/insights`)
+      // SP-UX-001 UX-24: three views; the detail read (20261231500000, applied locally) answers.
+      const figures = page.getByTestId('insight-view-overview').getByTestId('audience-figures')
       await figures.waitFor()
-      const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ')
-      check('exact figures: 5 unique, 1 engaged, 4 passive, 20%',
-        (await fig('figure-unique')) === 'Unique viewers 5' && (await fig('figure-engaged')) === 'Engaged viewers 1' && (await fig('figure-passive')) === 'Viewed without interacting 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
+      check('Post insights reads the detail function', (await page.getByTestId('insight-views').getAttribute('data-source')) === 'detail')
+      const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ').trim()
+      check('exact figures: 5 viewers, 1 engaged, 4 viewed only, 20%',
+        (await fig('figure-unique')) === 'Viewers 5' && (await fig('figure-engaged')) === 'Engaged 1' && (await fig('figure-passive')) === 'Viewed only 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
         [await fig('figure-unique'), await fig('figure-engaged'), await fig('figure-passive'), await fig('figure-rate')].join(' | '))
-      const splits = page.getByTestId('audience-splits')
+      check('one save, no likes (a real zero), and total views not measured (never 0)',
+        (await fig('meter-saves')) === 'Saves 1' && (await fig('meter-likes')) === 'Likes 0' && (await fig('figure-total-views')) === 'Total views Not measured yet',
+        [await fig('meter-saves'), await fig('meter-likes'), await fig('figure-total-views')].join(' | '))
+      await screenChecks(page, 'post insights overview')
+      await page.getByRole('tab', { name: 'Audience' }).click()
+      const splits = page.getByTestId('insight-view-audience')
+      await page.locator('[data-testid="insight-view-audience"][aria-hidden="false"]').waitFor()
       const sp = async (id) => (await splits.getByTestId(id).innerText()).replace(/\s+/g, ' ')
-      check('follower split at the time of viewing: 2 followers, 3 not following', (await sp('split-followers')) === 'Followers 2' && (await sp('split-others')) === 'Not following you 3', `${await sp('split-followers')} | ${await sp('split-others')}`)
+      check('follower split at the time of viewing: 2 followers, 3 not following', /Followers 2 .*Not following 3/.test(await sp('split-follow')), await sp('split-follow'))
+      check('new or returning: all 5 new to Kemi\'s posts', /New 5 .*Returning 0/.test(await sp('split-new')), await sp('split-new'))
+      check('how they found it is not measured', /Not measured yet/.test(await sp('audience-surface')))
+      await page.keyboard.press('ArrowRight')
+      await page.locator('[data-testid="insight-view-attention"][aria-hidden="false"]').waitFor()
+      check('the arrow key opens Attention: viewing time for a text post comes later', /Viewing time isn't measured yet/.test(await page.getByTestId('insight-view-attention').innerText()))
       await screenChecks(page, 'post insights with figures')
-      await page.keyboard.press('Escape')
+      const det = await rpc(token, 'app_post_insights_detail', { p_post: post })
+      check('the detail response holds no member id, and total views is null', det.status === 200 && !UUID.test(JSON.stringify(det.body).replace(post, '')) && det.body.overview.total_views === null, det.text.slice(0, 200))
       const full = await rpc(token, 'app_post_insights', { p_post: post })
       check('no member id appears in the response', full.status === 200 && !UUID.test(JSON.stringify(full.body).replace(post, '')), full.text.slice(0, 200))
       await ctx.close()
@@ -252,10 +273,41 @@ async function signIn(page, email) {
       await signIn(pageO, `uxb-v0-${RUN}@example.test`)
       const other = await rpc(await tokenOf(pageO), 'app_post_insights', { p_post: post })
       check('a member who is not the author is refused', other.status >= 400 || other.body === null, `${other.status} ${other.text.slice(0, 120)}`)
+      const otherDetail = await rpc(await tokenOf(pageO), 'app_post_insights_detail', { p_post: post })
+      check('a member who is not the author is refused the detail', otherDetail.status >= 400, `${otherDetail.status} ${otherDetail.text.slice(0, 120)}`)
+      // Decision F3 (Dec 1): everyone who may see the post sees its viewers from 5, as a label (Post insights stays the author's).
+      const counts = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [post] })
+      check('another member reads the post\'s 5 viewers, and nothing else (no member id)',
+        counts.status === 200 && counts.body.length === 1 && counts.body[0].post_id === post && counts.body[0].viewers === 5 && Object.keys(counts.body[0]).join() === 'post_id,viewers',
+        counts.text.slice(0, 160))
+      const quietPost = sql(`insert into social.posts (author_id, body) values ('${k}', 'Quiet studio notes (${RUN})') returning id`).split('\n')[0]
+      for (const v of viewers.slice(0, 4)) sql(`insert into social.post_views (viewer_id, post_id, basis) values ('${v}', '${quietPost}', 'visible')`)
+      const quietCounts = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [quietPost] })
+      check('below 5 viewers nothing is returned (never 0)', quietCounts.status === 200 && quietCounts.body.length === 0, quietCounts.text.slice(0, 120))
+      const anonCounts = await fetch(`${API}/rest/v1/rpc/app_post_viewer_counts`, { method: 'POST', headers: { apikey: PUB, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_posts: [post] }) })
+      check('visitors without an account are refused', anonCounts.status >= 400, String(anonCounts.status))
       await pageO.goto(`${APP}/app/post/${post}`)
       await pageO.getByTestId('post').waitFor()
+      const eyeO = pageO.getByTestId('post-views')
+      await eyeO.waitFor()
+      check('someone else\'s post shows the eye with "5 viewers", not a link or a button',
+        (await eyeO.evaluate((e) => e.tagName)) === 'SPAN' && (await eyeO.getAttribute('title')) === '5 viewers'
+          && (await eyeO.locator('[aria-hidden="true"]').last().innerText()).trim() === '5' && (await eyeO.locator('.sr-only').innerText()).trim() === '5 viewers'
+          && (await eyeO.locator('a, button').count()) === 0 && (await pageO.getByRole('link', { name: /viewers/ }).count()) === 0,
+        `${await eyeO.evaluate((e) => e.outerHTML.slice(0, 200))}`)
+      await screenChecks(pageO, 'someone else\'s post with its viewer count')
+      await pageO.goto(`${APP}/app/post/${quietPost}`)
+      await pageO.getByTestId('post').waitFor()
       await pageO.waitForTimeout(800)
-      check('someone else\'s card has no views button', (await pageO.getByTestId('post-views').count()) === 0)
+      check('below 5 viewers someone else\'s post shows no eye', (await pageO.getByTestId('post-views').count()) === 0)
+      // A block either way: the count goes with the post.
+      sql(`insert into social.blocks (blocker_id, blocked_id) values ('${k}', '${viewers[0]}') on conflict do nothing`)
+      const blocked = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [post] })
+      check('a member the author blocked gets no count', blocked.status === 200 && blocked.body.length === 0, blocked.text.slice(0, 120))
+      sql(`delete from social.blocks where blocker_id = '${k}' and blocked_id = '${viewers[0]}'`)
+      await pageO.goto(`${APP}/app/post/${post}/insights`)
+      await pageO.getByTestId('post-insights-not-yours').waitFor()
+      check('someone else\'s Post insights page shows no figures, only the reason', (await pageO.getByTestId('audience-figures').count()) === 0 && (await pageO.getByTestId('insights-suppressed').count()) === 0)
       await ctxO.close()
     }
 

@@ -196,7 +196,8 @@ async function signIn(page, email) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, f.email)
-      await page.goto(`${APP}/app/profile`)
+      // SP-UX-001 r2: the founder's tools are in Settings (the gear in the header).
+      await page.goto(`${APP}/app/settings`)
       await page.getByRole('link', { name: 'Advertising' }).click()
       await page.getByRole('heading', { name: 'Advertising' }).waitFor()
       await page.getByLabel('Advertiser name').fill(`Budgetly ${RUN}`)
@@ -339,7 +340,7 @@ async function signIn(page, email) {
       const page = await ctx.newPage()
       await signIn(page, email('c'))
       // Rewards live in My Split (Nov 28): the simulated creator share is there.
-      await page.goto(`${APP}/app/split`)
+      await page.goto(`${APP}/app/split#earnings`)
       const e = page.getByTestId('simulated-earnings')
       await e.waitFor()
       check('Cara sees her simulated creator share for the campaign month ($40.00)', (await e.innerText()).includes('$40.00'), await e.innerText())

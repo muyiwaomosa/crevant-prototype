@@ -56,6 +56,8 @@ done
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/social-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/moderation-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/avatar-journey.e2e.cjs
+# SP-UX-001 UX-19 (20261231500000): profile covers, with the profile_covers switch on for the journey and off again at its end.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/cover-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/feedback-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/photo-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/auth-journey.e2e.cjs
@@ -64,6 +66,8 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/relationships-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/content-journey.e2e.cjs
 # SP-UX-001 baseline (20261231400000): Discover tiers and empty reasons, aggregate post insights.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ux-baseline-journey.e2e.cjs
+# SP-UX-001 refinement (20261231500000): the interactive tour with no demonstration write, and Boost your score.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/tour-boost-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/preview-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/governance-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/rewards-journey.e2e.cjs

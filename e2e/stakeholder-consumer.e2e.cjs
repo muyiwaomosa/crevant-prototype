@@ -157,7 +157,8 @@ J.run(async (browser) => {
   // ---------------------------------------------------------------------------
   step('6. He contributes: comment, save, repost, share (and a like earns nothing)')
   const pts = () => sql(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`)
-  await kai.page.getByRole('button', { name: /^Like, / }).first().click()
+  // SP-UX-001 r2: icons with counts; with no likes yet the button is named just "Like".
+  await kai.page.getByRole('button', { name: /^Like(, |$)/ }).first().click()
   await kai.page.getByRole('button', { name: /^Unlike, / }).first().waitFor()
   check('a like earns no Connection Points', await sqlEventually(`select count(*) from social.likes where user_id = '${k}'`, '1') === '1' && pts() === '0')
   await kai.page.getByLabel('Write a comment').fill('I made these last night and added peanuts, so good. Thanks for the clear steps!')
@@ -173,9 +174,9 @@ J.run(async (browser) => {
   check('the shared link is the post preview carrying his referral code', shared.startsWith(`${APP}/p/${ola.posts[0]}?r=`), shared)
   await screenChecks(kai.page, 'a post after commenting, saving and sharing')
   await kai.page.goto(`${APP}/app/post/${bo.posts[0]}`)
-  await kai.page.getByTestId('share-action').click()
-  await kai.page.getByTestId('share-followers').click()
-  await kai.page.getByTestId('toast-region').getByText("Shared. It now appears in your followers' Home feeds.").waitFor()
+  // SP-UX-001 r2: Repost is its own action on the card (the same server path as the Share sheet's old option).
+  await kai.page.getByTestId('repost-action').click()
+  await kai.page.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.").waitFor()
   check('comment 3 + save 2 + repost 5 = 10 recognized points in the ledger (gam2-v1)', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '10')) === '10', pts())
   check('copying a share link alone earns nothing: a share counts only once verified', sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'external_share'`) === '0')
   check('each contribution is credited to the creator it helped',
@@ -186,6 +187,8 @@ J.run(async (browser) => {
   // ---------------------------------------------------------------------------
   step('7. He refers Lu with his personal link; her own first follow qualifies it')
   await nav(kai.page).getByTitle('My Split').click()
+  // SP-UX-001 r2: Referrals is folded under "More about My Split"; open it as a member would.
+  await kai.page.getByTestId('split-more-referrals').locator('summary').click()
   await kai.page.getByTestId('referral-link').scrollIntoViewIfNeeded()
   const refLink = await kai.page.getByTestId('referral-link').innerText()
   check('Opportunities shows his personal link', /\/register\/[0-9a-f]{16}$/.test(refLink) && refLink.startsWith(`${APP}/register/`))
@@ -216,7 +219,9 @@ J.run(async (browser) => {
 
   // ---------------------------------------------------------------------------
   step('8. My Split: recognized versus waiting for review, how it works, all simulated')
-  await kai.page.goto(`${APP}/app/split`)
+  // A fresh load (step 7 left this page on My Split, so a hash-only change would keep the old figures).
+  await kai.page.goto(`${APP}/app`)
+  await kai.page.goto(`${APP}/app/split#points`)
   const box = kai.page.getByTestId('split-points')
   await box.waitFor()
   const t8 = flat(await box.innerText())
@@ -224,12 +229,13 @@ J.run(async (browser) => {
   check('Reward-eligible 0, with 100 waiting for review', /Reward-eligible 0 From qualified referrals\. 100 waiting for review\./.test(t8), t8)
   check('the estimated value is labelled Simulated and is $0.00 until review', /Estimated value of your redeemable points Simulated \$0\.00/.test(t8), t8)
   check('the disclosure: simulated, no cash value, nothing paid out', /simulated.*no cash value.*nothing is paid out/i.test(await kai.page.getByTestId('split-disclosure').innerText()))
-  // Nov 28: his week is in Your Insights (performance); My Split keeps rewards.
+  // SP-UX-001 UX-20: referrals and contributions stay in My Split; Insights doesn't repeat them.
   await kai.page.goto(`${APP}/app/insights`)
-  await kai.page.getByTestId('contribution-insight').getByText('What happened').waitFor()
-  const week = flat(await kai.page.getByTestId('contribution-insight').innerText())
-  check('Your support: what happened, what it means, what to do next, and the referral waiting', /What happened.*What it means.*What to do next/i.test(week) && week.includes('Referrals: 1 joined · 1 waiting for review · 0 qualified'), week)
-  await kai.page.goto(`${APP}/app/split`)
+  await kai.page.getByTestId('retention-face').waitFor()
+  const week = flat(await kai.page.locator('main').innerText())
+  check('Insights repeats nothing from My Split (no referrals, no contribution panel)', (await kai.page.getByTestId('contribution-insight').count()) === 0 && !/Referrals?:/.test(week), week.slice(0, 200))
+  // SP-UX-001 r2: How My Split works is folded under "More about My Split"; its link opens it.
+  await kai.page.goto(`${APP}/app/split#how-more`)
   const intro = kai.page.getByTestId('my-split-intro')
   await intro.waitFor()
   const ti = flat(await intro.innerText())
@@ -244,7 +250,7 @@ J.run(async (browser) => {
   const hist = kai.page.getByTestId('points-history')
   await hist.waitFor()
   const h = flat(await hist.innerText())
-  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Shared with your followers', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
+  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Reposted to your followers', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
   check('History shows the referral waiting for review', /Qualified referral/.test(h), h)
   await screenChecks(kai.page, 'My Split, recent activity')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')

@@ -301,7 +301,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   {
     const offer = pageB.getByTestId('home-tour-entry')
     await offer.waitFor()
-    check('a new member is offered the tour once on Home', (await offer.getByRole('button', { name: 'Start the tour' }).count()) === 1)
+    check('a new member is offered the tour once on Home, as one compact "Take the tour" card', (await offer.getByRole('button', { name: 'Start', exact: true }).count()) === 1 && (await offer.getByRole('heading', { name: 'Take the tour' }).count()) === 1)
     await pageB.waitForTimeout(800) // let the offer's fade-in finish before measuring contrast
     const v = await axe(pageB)
     check('Home with the tour offer has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
@@ -353,7 +353,11 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   }
   await pageB.getByText('Your feed is quiet').waitFor()
   check('B\'s feed is empty before following anyone', (await pageB.getByTestId('post').count()) === 0)
-  check('a new member sees Getting started on Home', await pageB.getByText('Add a creator to your Clique').isVisible())
+  // SP-UX-001 r2: Home no longer holds the Getting started checklist (it is under Help & getting started).
+  check('Home shows no Getting started checklist', (await pageB.getByTestId('home-guide').count()) === 0)
+  // Decision 6 (Dec 1): the empty Home says it in one line and keeps the way to find people.
+  check('the empty Home says "Your feed. Your connections." with Discover people',
+    /Your feed\. Your connections\./.test(await pageB.getByTestId('quiet-feed').innerText()) && !/Nobody is added/.test(await pageB.getByTestId('quiet-feed').innerText()))
   await pageB.getByTestId('quiet-feed').getByRole('link', { name: 'Discover people' }).click()
   await pageB.getByLabel('Search people, posts and topics').fill(userA)
   await pageB.getByRole('button', { name: 'Search', exact: true }).click()
@@ -424,7 +428,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageB.getByRole('link', { name: 'Home' }).first().click()
   await pageB.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post shows in B\'s feed after following, marked as in B\'s Clique', await pageB.getByTestId('post').filter({ hasText: postText }).getByText('Clique', { exact: true }).isVisible())
-  const likeStatus = await answered(pageB, 'app_like', () => pageB.getByRole('button', { name: 'Like, 0 likes' }).click())
+  const likeStatus = await answered(pageB, 'app_like', () => pageB.getByRole('button', { name: 'Like', exact: true }).click())
   check('the server accepted B\'s like', likeStatus === 204 || likeStatus === 200, String(likeStatus))
   await pageB.getByRole('button', { name: 'Unlike, 1 like' }).waitFor()
   // SP-UX-001 UX-07: comments open inline under the card, without leaving Home.

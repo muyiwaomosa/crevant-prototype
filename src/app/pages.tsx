@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
@@ -9,7 +9,9 @@ import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
-import { PostTile, ProfileCover } from './tiles'
+import { TourReplayRow } from './tour'
+import { PostTile } from './tiles'
+import { MemberCover, OwnCoverButton } from './covers'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { useViewsSent } from './ViewTracker'
@@ -83,7 +85,7 @@ function PostList({
    * own last post, so none is skipped.
    */
   resurfaced?: ResurfacedPost[]
-  /** The profile's Shared tab (UX-04): when you shared each post, above the original post. */
+  /** The profile's Reposts tab (UX-04): when you reposted each post, above the original post. */
   sharedAt?: boolean
 }) {
   const [older, setOlder] = useState<Post[]>([])
@@ -145,7 +147,7 @@ function PostList({
               <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
                 <Repeat2 className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  You shared this · <When iso={p.activityAt} />
+                  You reposted this · <When iso={p.activityAt} />
                 </span>
               </p>
               {item}
@@ -157,7 +159,7 @@ function PostList({
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
           <button type="button" onClick={more} disabled={busy} className={buttonClass('secondary')}>
-            {busy ? 'Loading…' : sharedAt ? 'Show older shares' : 'Show older posts'}
+            {busy ? 'Loading…' : sharedAt ? 'Show older reposts' : 'Show older posts'}
           </button>
         </div>
       )}
@@ -285,7 +287,7 @@ function HomeFeed({
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Your feed is quiet"
-          body="Follow people to see their posts here, newest first. Nobody is added to your feed for you."
+          body="Your feed. Your connections."
           action={
             <Link to="/app/discover" className={buttonClass('primary')}>
               Discover people
@@ -375,7 +377,7 @@ function CliqueRow() {
   // seafoam ring and a seafoam count chip for unseen posts (a hairline ring when caught up), names
   // for assistive technology, and Edit Clique as a 40px dashed circle. About 64px tall on a phone.
   return (
-    <section aria-labelledby="clique-row-title" className="flex items-center gap-3 rounded-[18px] bg-card py-3 pl-3 ring-1 ring-hairline" data-testid="clique-row">
+    <section aria-labelledby="clique-row-title" className="flex items-center gap-3 rounded-[18px] bg-card py-3 pl-3 ring-1 ring-hairline" data-testid="clique-row" data-tour="clique-row">
       <h2 id="clique-row-title" className="w-12 shrink-0 text-caption font-bold uppercase leading-tight tracking-[0.06em] text-sp-muted">
         Your Clique
       </h2>
@@ -578,7 +580,7 @@ function QuietFeed() {
         <h2 id="quiet-title" className="font-display text-lg font-bold text-ink-900">
           Your feed is quiet
         </h2>
-        <p className="mt-1 text-sm text-ink-600">Follow people to see their posts here, newest first. Nobody is added to your feed for you.</p>
+        <p className="mt-1 text-sm text-ink-600">Your feed. Your connections.</p>
         <div className="mt-4">
           <SuggestedPeople heading="People you might like" limit={3} variant="row" />
         </div>
@@ -652,8 +654,8 @@ export function MemberPage() {
  * it; then the actions; name and username; bio and about; the counts), then
  * the posts grid. Only the actions change: Edit profile and Share profile for
  * you; Follow, Join Clique and Support for someone else. On your own profile
- * a Shared tab lists your shares with followers (UX-04), for you only, where
- * the database has it. Your private entries (Your Insights, Help, Settings)
+ * a Reposts tab (SP-UX-001 r2; "Shared" before) lists the posts you reposted
+ * to your followers (UX-04), for you only, where the database has it. Your private entries (Your Insights, Help, Settings)
  * follow, for you only.
  */
 function MemberProfile({ username }: { username: string }) {
@@ -667,9 +669,9 @@ function MemberProfile({ username }: { username: string }) {
   // UX-04: your own shares, only on your own profile; null where the migration isn't applied (no tab then).
   const shares = useLoad(async () => (m?.isMe ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe])
   const { topics } = useTopics()
-  // /app/profile?tab=shared opens the Shared tab (where it exists).
+  // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<'posts' | 'shared'>(params.get('tab') === 'shared' ? 'shared' : 'posts')
+  const [tab, setTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
   const sharedTab = m?.isMe === true && Array.isArray(shares.data)
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
@@ -747,11 +749,11 @@ function MemberProfile({ username }: { username: string }) {
   )
 }
 
-/** Posts and Shared, on your own profile only: a real tab list (arrow keys move between the two). */
+/** Posts and Reposts, on your own profile only: a real tab list (arrow keys move between the two). */
 function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void }) {
   const tabs: Array<['posts' | 'shared', string]> = [
     ['posts', 'Posts'],
-    ['shared', 'Shared'],
+    ['shared', 'Reposts'],
   ]
   return (
     <div role="tablist" aria-label="Your profile" className="flex items-center gap-1.5 px-1 py-2" data-testid="profile-tabs">
@@ -785,9 +787,9 @@ function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange:
 }
 
 /**
- * Your shares with followers (UX-04), newest first, each the original post
- * attributed to its creator, with paging on the share time. Only you see this
- * list; undoing a share is on the post's Share sheet.
+ * Your reposts (UX-04), newest first, each the original post attributed to
+ * its creator, with paging on the repost time. Only you see this list; tap
+ * Repost on a post again to undo it.
  */
 function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
   const api = useAppApi()
@@ -802,9 +804,9 @@ function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600" aria-hidden="true">
             <Repeat2 className="h-6 w-6" />
           </span>
-          <h3 className="mt-3 font-display text-subhead font-extrabold text-ink-900">Nothing shared yet</h3>
+          <h3 className="mt-3 font-display text-subhead font-extrabold text-ink-900">No reposts yet</h3>
           <p className="mt-1 max-w-sm text-meta leading-relaxed text-ink-600">
-            When you share a post with your followers, it appears in their Home feeds and is listed here, newest first.
+            When you repost a post, it appears in your followers' Home feeds and is listed here, newest first.
           </p>
           <Link to="/app/discover" className={clsx(buttonClass('tint', 'sm'), 'mt-4')}>
             <Compass className="h-4 w-4" aria-hidden="true" /> Find posts in Discover
@@ -821,7 +823,7 @@ function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
 function ProfileSkeleton() {
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
-      <div className="-mx-3 -mt-3 h-[150px] bg-brand-600" />
+      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1]" />
       <div className="relative -mt-11 grid gap-2.5 px-1">
         <div className="flex items-end justify-between gap-3">
           <span className="block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
@@ -871,8 +873,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   return (
     <header data-testid="profile-header" className="relative">
       {/* Full bleed under the header band, as in the preview: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
-      <div className="-mx-3 -mt-3 h-[150px] overflow-hidden">
-        <ProfileCover id={member.id} />
+      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Edit cover on your own while covers are on. */}
+      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1]" data-testid="profile-cover-band">
+        <MemberCover id={member.id} name={member.displayName} />
+        {member.isMe && <OwnCoverButton />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
       <div className="relative -mt-11 grid gap-2.5 px-1">
@@ -1212,26 +1216,23 @@ export function ProfilePage() {
 }
 
 /**
- * The owner's private entries, after the profile everyone sees: Your Insights
- * (PR #144), Help & getting started, and Settings with account management.
- * Rendered, and loaded, only on your own profile.
+ * The owner's private entries, after the profile everyone sees (SP-UX-001
+ * r2): one row each for Insights (/app/insights, the one Insights hub, also
+ * in the header), Help & getting started, and Settings (/app/settings, also in
+ * the header). Rendered only on your own profile; nothing is duplicated here.
  */
 function OwnerEntries() {
-  const api = useAppApi()
-  const insight = useLoad(() => api.creatorInsights(7).catch(() => null), [api])
   const guide = useGettingStarted()
-  const { moderator } = useModeration()
-  const { founder } = useFeedbackAccess()
-  const settings: Array<[string, string]> = [
-    ['/app/clique', 'Your Clique'],
-    ['/app/saved', 'Saved posts'],
-    ['/app/notices', 'Notices'],
-    ['/app/account', 'Your account'],
-    ['/app/settings/privacy', 'Privacy, sharing and ads'],
-    ['/app/privacy', 'Your data and privacy'],
-    ['/app/advertise', 'Advertise with Splitpost'],
-    ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
-    ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
+  const rows: Array<{ to: string; icon: ReactNode; title: string; detail: string; testId: string }> = [
+    { to: '/app/insights', icon: <BarChart3 className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Insights', detail: 'Your posts, audience and connections', testId: 'insights-entry' },
+    {
+      to: '/app/help',
+      icon: <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />,
+      title: 'Help & getting started',
+      detail: `${guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'} · App tour · How Splitpost works`,
+      testId: 'help-entry',
+    },
+    { to: '/app/settings', icon: <Settings className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Settings', detail: 'Your account, privacy, Clique, saved posts and notices', testId: 'settings-entry' },
   ]
   return (
     <section aria-labelledby="only-you-title" className="mt-8" data-testid="owner-entries">
@@ -1239,55 +1240,49 @@ function OwnerEntries() {
         Only you see this
       </h2>
       <p className="mb-3 text-meta text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
-      <Link
-        to="/app/insights"
-        className="relative block overflow-hidden rounded-[22px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-22px_rgba(23,47,112,0.9)] transition hover:bg-brand-700"
-        data-testid="insights-card"
-      >
-        <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_60%,rgb(255_255_255/0.06)_60%_100%)]" />
-        <span className="relative flex items-center justify-between">
-          <span className="flex items-center gap-2 font-display text-title font-extrabold">
-            <BarChart3 className="h-5 w-5" aria-hidden="true" /> Your Insights
-          </span>
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="relative mt-3 grid grid-cols-3 gap-2">
-          {[
-            ['Reached', insight.data ? String(insight.data.attention.reached) : '–'],
-            ['Followers', insight.data ? String(insight.data.attention.followers) : '–'],
-            ['Connections', insight.data ? String(insight.data.retention.connections_this_week) : '–'],
-          ].map(([label, value]) => (
-            <span key={label} className="flex flex-col rounded-2xl bg-white/12 px-3 py-2.5">
-              <span className="text-caption text-sp-muted-on-dark">{label}</span>
-              <span className="font-display text-xl font-extrabold tabular-nums">{value}</span>
-            </span>
-          ))}
-        </span>
-        <span className="relative mt-2 block text-caption text-sp-muted-on-dark">
-          How your posts and your support are doing, and what to try next. Only you see this. Last 7 days.
-        </span>
-      </Link>
-      <Link
-        to="/app/help"
-        className="mt-3 flex min-h-14 items-center gap-3 rounded-[22px] bg-white px-4 py-3 shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)] hover:bg-ink-50"
-        data-testid="help-entry"
-      >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
-          <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body font-semibold text-ink-900">Help & getting started</span>
-          <span className="block truncate text-meta text-ink-600">
-            {guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'}
-            {' · App tour · How Splitpost works'}
-          </span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-      </Link>
-      <nav aria-labelledby="settings-title" className="mt-6">
-        <h2 id="settings-title" className="mb-2 font-display text-lg font-bold text-ink-900">
-          Settings
-        </h2>
+      <ul className="divide-y divide-ink-100 overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]">
+        {rows.map((r) => (
+          <li key={r.to}>
+            <Link to={r.to} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-ink-50" data-testid={r.testId}>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">{r.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-ink-900">{r.title}</span>
+                <span className="block truncate text-meta text-ink-600">{r.detail}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * Settings (/app/settings, SP-UX-001 r2): the gear in the header opens it.
+ * The same list that lived at the foot of your profile, now one screen:
+ * account, privacy, your Clique, saved posts, notices, and the moderator's
+ * and founder's tools for those who have them.
+ */
+export function SettingsPage() {
+  const { moderator } = useModeration()
+  const { founder } = useFeedbackAccess()
+  const settings: Array<[string, string]> = [
+    ['/app/account', 'Your account'],
+    ['/app/settings/privacy', 'Privacy, sharing and ads'],
+    ['/app/privacy', 'Your data and privacy'],
+    ['/app/clique', 'Your Clique'],
+    ['/app/saved', 'Saved posts'],
+    ['/app/notices', 'Notices'],
+    ['/app/help', 'Help & getting started'],
+    ['/app/advertise', 'Advertise with Splitpost'],
+    ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
+    ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
+  ]
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
+      <nav aria-label="Settings" data-testid="settings-list">
         <ul className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
           {settings.map(([to, label]) => (
             <li key={to}>
@@ -1296,10 +1291,14 @@ function OwnerEntries() {
               </Link>
             </li>
           ))}
+          {/* SP-UX-001 UX-21: the tour again, from the header's gear. */}
+          <li>
+            <TourReplayRow />
+          </li>
         </ul>
-        <p className="mt-2 px-1 text-meta text-ink-600">Your Clique, saved posts, notices, blocked members and privacy are all here.</p>
+        <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
-    </section>
+    </>
   )
 }
 

@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
@@ -22,7 +23,7 @@ import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
-import { TourProvider } from './tour'
+import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
@@ -100,6 +101,8 @@ function Gate() {
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      {/* SP-UX-001 UX-21: while the tour is open, nothing below writes to the server (tour.tsx). */}
+      <TourSandboxProvider>
       {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
       <PolicyGate>
       <OfficialProvider>
@@ -130,6 +133,7 @@ function Gate() {
       </AvatarProvider>
       </OfficialProvider>
       </PolicyGate>
+      </TourSandboxProvider>
     </ProfileProvider>
   )
 }
@@ -461,10 +465,16 @@ const NAV = [
   { to: '/app/profile', label: 'Profile', icon: NavIcons.profile, tour: 'profile' },
 ]
 
+/** The header's two utilities (SP-UX-001 r2): the one Insights hub and Settings. */
+const HEADER_TOOLS = [
+  { to: '/app/insights', label: 'Insights', icon: NavIcons.insights, testId: 'header-insights', tour: 'insights' },
+  { to: '/app/settings', label: 'Settings', icon: NavIcons.settings, testId: 'header-settings', tour: 'settings' },
+]
+
 /**
  * The members area's shell, Cobalt Signature, as the approved preview
- * (SP-UX-001 A2): the cobalt header band (logo and wordmark, Create on the
- * right); on phones the floating bar of five equal destinations; from 900px
+ * (SP-UX-001 A2): the cobalt header band (logo and wordmark; Insights and
+ * Settings on the right since r2, Create in the navigation); on phones the floating bar of five equal destinations; from 900px
  * the band across the full width over a 232px rail, the content (a 600px
  * column) and the 300px context rail. The skip link comes first; then the
  * band, the rail, the page, the context rail and, on phones, the bar.
@@ -496,16 +506,26 @@ function MemberLayout() {
                   {BRAND.wordmark}
                 </span>
               </Link>
+              {/* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */}
               <div className="flex gap-0.5">
-                <Link
-                  to="/app/new"
-                  aria-label="Create a post"
-                  title="Create a post"
-                  data-testid="header-create"
-                  className="grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5"
-                >
-                  <NavIcons.plus />
-                </Link>
+                {HEADER_TOOLS.map((t) => (
+                  <NavLink
+                    key={t.to}
+                    to={t.to}
+                    aria-label={t.label}
+                    title={t.label}
+                    data-testid={t.testId}
+                    data-tour={t.tour}
+                    className={({ isActive }) =>
+                      clsx(
+                        'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+                        isActive && 'bg-white/15',
+                      )
+                    }
+                  >
+                    <t.icon />
+                  </NavLink>
+                ))}
               </div>
             </div>
           </header>

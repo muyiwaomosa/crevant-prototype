@@ -4,7 +4,7 @@ import { openSteps, rankedNext, remainingText, suggestNext, whyItMatters, type E
 import { milestoneText, publishedText, recognitionText } from './recognition'
 import { checklistComplete, gettingStartedSteps } from './guide'
 import { GOAL_DESCRIPTION, GOAL_TEXT, JOURNEY_CATEGORIES, NEXT_ACTION, REVIEW_RULE, categoryFor, categoryGoals, goalState, journeyAchievements, statusLine } from './progression'
-import { TOUR_STOPS, type TourFigures } from './tour'
+import { TOUR_STEPS, type TourFigures } from './tour'
 
 // SP-UAT-001 finding 4: the progression journey reads only the server's progress.
 const steps = (xs: Array<[string, number, number | null]>) => xs.map(([metric, value, target]) => ({ metric, value, target }))
@@ -221,61 +221,74 @@ describe('Your Splitpost Journey (UX-004-06): the same goals, grouped by activit
   })
 })
 
-describe('the app tour (SP-UX-001 UX-03): eight stops, every figure from the server', () => {
+describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from the server', () => {
   const SCHEDULE: PointsScheduleItem[] = [
     { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
     { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
     { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
     { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
     { action: 'original_post', label: 'Original post', general: 0, clique: null, dailyLimit: 2 },
     { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
   ]
-  const progress = (over: Partial<ConnectionProgress> = {}) => ({ qualificationTarget: 2500, cliqueMultiplier: 5, dailyLimit: 200, ...over }) as ConnectionProgress
-  const text = (f: TourFigures) => TOUR_STOPS.map((s) => s.body(f)).join(' ')
+  const progress = (over: Partial<ConnectionProgress> = {}) => ({ qualificationTarget: 2500, cliqueMultiplier: 5, dailyLimit: 200, cliqueMinAgeHours: 24, ...over }) as ConnectionProgress
+  const text = (f: TourFigures) => TOUR_STEPS.map((s) => s.body(f)).join(' ')
+  const body = (key: string, f: TourFigures) => TOUR_STEPS.find((s) => s.key === key)!.body(f)
 
-  it('has the eight stops of UX-03, in order, each pointing at a navigation item', () => {
-    expect(TOUR_STOPS.map((s) => s.title)).toEqual([
-      'Home',
-      'Discover',
-      'Following and your Clique',
-      'Creating and engaging',
-      'Connection Points',
-      'Your Clique',
-      'Connection Score',
-      'My Split',
-    ])
-    expect(TOUR_STOPS.map((s) => s.spot)).toEqual(['home', 'discover', 'profile', 'create', 'split', 'profile', 'home', 'split'])
+  it('covers Home, Clique, Discover, Create, Like and comment, Repost, Share, Connection Points, My Split, Boost, Insights and Settings, in order', () => {
+    expect(TOUR_STEPS.map((s) => s.key)).toEqual(['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'])
+    // Every stop either points at a real element (with a fallback) or is a practice stop on the example post.
+    for (const s of TOUR_STEPS) expect(Boolean(s.demo) !== Boolean(s.anchors && s.anchors.length > 0)).toBe(true)
+    expect(TOUR_STEPS.filter((s) => s.demo).map((s) => s.demo)).toEqual(['engage', 'repost', 'share'])
   })
 
   it('reads every number from the schedule and the progress', () => {
-    const f = { schedule: SCHEDULE, progress: progress() }
-    const points = TOUR_STOPS.find((s) => s.key === 'points')!
-    // Only what earns something: likes and original posts are 0 and are not listed.
-    expect(points.body(f)).toBe('Save a post 2, meaningful comment 3, verified share 5, qualified referral 20. Likes earn nothing. At most 200 a day.')
-    expect(text(f)).toContain('count 5 times, 24 hours after they join your Clique.')
-    expect(text(f)).toContain('Supporters qualify for rewards at 2,500, after a review.')
+    const f = { schedule: SCHEDULE, progress: progress(), boost: null }
+    expect(body('points', f)).toBe('Save +2 · Comment +3 · Repost +5. Likes earn nothing. Up to 200 a day. Clique ×5 after 24 hours. They add up to your Connection Score, here.')
+    expect(body('repost', f)).toContain('+5, up to 3 a day')
+    expect(body('share', f)).toContain('+5 if a member opens it and engages; nothing for sharing alone')
+    expect(body('engage', f)).toContain('they earn no points. A thoughtful comment can earn +3.')
+    expect(body('boost', f)).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
     // Other server values, other words: nothing is fixed in the copy.
-    const g = { schedule: SCHEDULE.map((x) => (x.action === 'save' ? { ...x, general: 4 } : x)), progress: progress({ qualificationTarget: 3000, cliqueMultiplier: 3, dailyLimit: 150, cliqueMinAgeHours: 48 }) }
-    expect(points.body(g)).toMatch(/^Save a post 4, /)
-    expect(text(g)).toContain('At most 150 a day.')
-    expect(text(g)).toContain('count 3 times, 48 hours after they join your Clique.')
-    expect(text(g)).toContain('at 3,000, after a review')
-    expect(text(g)).not.toMatch(/2,500|\b200\b|5 times/)
+    const g = { schedule: SCHEDULE.map((x) => (x.action === 'save' ? { ...x, general: 4 } : x)), progress: progress({ qualificationTarget: 3000, cliqueMultiplier: 3, dailyLimit: 150, cliqueMinAgeHours: 48 }), boost: null }
+    expect(body('points', g)).toMatch(/^Save \+4 · /)
+    expect(text(g)).toContain('Up to 150 a day.')
+    expect(text(g)).toContain('Clique ×3 after 48 hours.')
+    expect(text(g)).toContain('Reach 3,000')
+    expect(text(g)).not.toMatch(/2,500|\b200\b|×5/)
+  })
+
+  it('prefers app_boost_overview, which lists the zero-point actions explicitly', () => {
+    const boost = {
+      actions: [
+        { action: 'like', label: 'Like', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+        { action: 'save', label: 'Save a post', earns: true, general: 7, clique: 35, dailyLimit: 5, usedToday: 0, leftToday: 5 },
+        { action: 'original_post', label: 'Original post', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+      ],
+      dailyIssuance: { limit: 120, usedToday: 0, leftToday: 120 },
+      clique: { multiplier: 4, minAgeHours: 12, ready: 0, waiting: 0 },
+      progress: { qualificationTarget: 2000 },
+    } as unknown as NonNullable<TourFigures['boost']>
+    const f = { schedule: SCHEDULE, progress: progress(), boost }
+    expect(body('points', f)).toBe('Save +7. Likes earn nothing. Up to 120 a day. Clique ×4 after 12 hours. They add up to your Connection Score, here.')
+    expect(body('create', f)).toContain('Posting itself earns no points.')
+    expect(body('boost', f)).toContain('Reach 2,000')
   })
 
   it('describes the idea without numbers when the server has no figures', () => {
-    for (const f of [{ schedule: null, progress: null }, { schedule: undefined, progress: undefined }]) {
+    for (const f of [
+      { schedule: null, progress: null, boost: null },
+      { schedule: undefined, progress: undefined, boost: undefined },
+    ]) {
       const t = text(f)
-      // The one number left is the published Rules' (Rewards Rules 1.1), not a server figure.
-      expect(t).toContain('count for more, 24 hours after they join your Clique.')
-      expect(t.replace('24 hours', '')).not.toMatch(/\d/)
-      expect(t).toContain('Supporters qualify for rewards at the qualification target, after a review.')
+      expect(t).not.toMatch(/\d/)
+      expect(t).toContain('Reach the qualification target (points under review don’t count), stay in good standing and pass a review to qualify.')
     }
   })
 
-  it('promises no income, payouts, reach or ownership, and never speaks of goals', () => {
-    const t = text({ schedule: SCHEDULE, progress: progress() })
-    expect(t).not.toMatch(/\bgoals?\b|redeemable|guarantee|income|payout|paid out|\bown(ership)?\b|\breach/i)
+  it('promises no income, payouts, reach or ownership, guarantees nothing, and never speaks of goals', () => {
+    const t = text({ schedule: SCHEDULE, progress: progress(), boost: null })
+    expect(t).not.toMatch(/\bgoals?\b|redeemable|guarantee|income|payout|paid out|\bown(ership)?\b|\breach (more|thousands)/i)
     expect(t).toMatch(/simulated/)
   })
 })

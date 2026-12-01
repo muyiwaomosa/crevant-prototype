@@ -26,7 +26,8 @@ export interface Deps {
   serviceRpc(fn: string, body: Record<string, unknown>): Promise<RpcResult>
   /** Stores a file (never overwriting unless upsert). bucket defaults to post-photos, type to image/jpeg. */
   upload(path: string, bytes: Uint8Array, bucket?: Bucket, type?: string, upsert?: boolean): Promise<boolean>
-  remove(paths: string[], bucket?: Bucket): Promise<boolean>
+  /** Deletes files. bucket defaults to post-photos; an unknown bucket deletes nothing and returns false. */
+  remove(paths: string[], bucket?: DrainBucket): Promise<boolean>
   /** path -> link relative to /storage/v1, or null on failure. bucket defaults to post-photos. */
   sign(paths: string[], seconds: number, bucket?: Bucket): Promise<Record<string, string> | null>
   /** A signed upload token for exactly this path (Storage's own, valid 2 hours), or null. */
@@ -39,6 +40,9 @@ export interface Deps {
 }
 
 export type Bucket = 'post-photos' | 'post-videos'
+/** Every bucket the deletion queue may name (20261231500000 adds profile covers, deleted here only). */
+export type DrainBucket = Bucket | 'profile-covers'
+export const DRAIN_BUCKETS: readonly DrainBucket[] = ['post-photos', 'post-videos', 'profile-covers']
 const LINK_SECONDS = 3600
 // Videos: short-lived links, long enough to watch a five minute video with pauses (refetched on failure).
 export const VIDEO_LINK_SECONDS = 1800
@@ -47,6 +51,8 @@ const PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}(-feed)?\.jpg$/
 const VIDEO_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/
 const POSTER_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}-poster\.jpg$/
 const VIDEO_FILE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}(\.mp4|-poster\.jpg)$/
+/** A profile cover: <member id>/<random id>.jpg (20261231500000). */
+const COVER_FILE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/
 /** The resumable upload's chunk size (Supabase Storage requires 6 MB chunks). */
 export const VIDEO_CHUNK_BYTES = 6 * 1024 * 1024
 const KNOWN = new Set([
@@ -123,14 +129,17 @@ export async function drain(deps: Deps, source: 'scheduled' | 'request' | 'moder
     return { ok: false, deleted: 0, failed: 0 }
   }
   const rows = (Array.isArray(claim.data) ? claim.data : []) as Array<{ id?: unknown; bucket?: unknown; path?: unknown }>
+  // Only known buckets with their own path shapes. Anything else (an unknown bucket, a malformed path) is
+  // never deleted, and never treated as a photo: it is recorded as failed and stays in the queue.
   const valid = rows.filter(
     (r) =>
       typeof r.id === 'number' && typeof r.path === 'string' &&
-      ((r.bucket === 'post-photos' && PHOTO_PATH.test(r.path)) || (r.bucket === 'post-videos' && VIDEO_FILE.test(r.path))),
+      ((r.bucket === 'post-photos' && PHOTO_PATH.test(r.path)) || (r.bucket === 'post-videos' && VIDEO_FILE.test(r.path)) ||
+        (r.bucket === 'profile-covers' && COVER_FILE.test(r.path))),
   )
   const deleted: number[] = []
   const failed: number[] = []
-  for (const bucket of ['post-photos', 'post-videos'] as const) {
+  for (const bucket of DRAIN_BUCKETS) {
     const mine = valid.filter((r) => r.bucket === bucket)
     for (let i = 0; i < mine.length; i += 100) {
       const batch = mine.slice(i, i + 100)

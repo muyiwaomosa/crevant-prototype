@@ -2,11 +2,12 @@ import clsx from 'clsx'
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { buttonClass } from '../components/ui'
-import type { Me, PointsScheduleItem } from './api'
+import type { Me } from './api'
 import { useAppApi } from './AppApiContext'
 import { useLoad } from './components'
-import { earning, fmt, useConnection } from './connection'
-import { useTour } from './tour'
+import { fmt, useConnection } from './connection'
+import { useLaunchTour } from './tour'
+import { BoostButton } from './boost'
 
 /**
  * The Cobalt Signature app shell (SP-UX-001 A2), shared by the layout in
@@ -76,6 +77,19 @@ export const NavIcons = {
       <path d="M12 5v14M5 12h14" />
     </svg>
   ),
+  // SP-UX-001 r2, the header's utilities: a bar chart (Insights) and a gear (Settings), the familiar symbols.
+  insights: () => (
+    <svg {...svg} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20h16" />
+      <path d="M7 16v-5M12 16V6M17 16v-8" />
+    </svg>
+  ),
+  settings: () => (
+    <svg {...svg} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  ),
 }
 
 // ---------------------------------------------------------------------------
@@ -120,50 +134,28 @@ export function ContextRail({ slotRef }: { slotRef: (el: HTMLDivElement | null) 
   )
 }
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
-const times = (m: number) => (m < WORDS.length ? WORDS[m] : fmt(m))
-
-/** Your Clique: how many creators are in it and the Clique multiplier, both from the server; no numbers without them. */
+/** Your Clique: how many creators are in it, from the server. The multiplier and its wait are explained in the tour and Boost your score. */
 function CliqueCard() {
   const api = useAppApi()
   const me = useLoad<Me | null>(() => api.me().catch(() => null), [api])
-  const progress = useConnection()?.progress
-  const m = progress?.cliqueMultiplier ?? 0
-  const hours = progress?.cliqueMinAgeHours
-  // The server's wait (clique_min_age_hours); otherwise the published Rules' 24 hours (Rewards Rules 1.1).
-  const wait = `once they've been in your Clique for ${fmt(hours && hours > 0 ? hours : 24)} hours`
   const n = me.data?.cliqueCount
-  const count = n === undefined ? '' : n === 0 ? 'No creators yet. ' : `${fmt(n)} ${n === 1 ? 'creator' : 'creators'}. `
   return (
     <SideCard title="Your Clique" testId="side-clique">
-      <p className={sideText}>
-        {m > 1
-          ? `${count}Interactions with ${n === 0 ? 'creators you add' : 'them'} count ${times(m)} times ${wait}.`
-          : `${count}The creators you support most, in one place.`}
-      </p>
+      <p className={sideText}>{n === undefined || n === 0 ? 'The creators you support most, in one place.' : `${fmt(n)} ${n === 1 ? 'creator' : 'creators'}.`}</p>
     </SideCard>
   )
 }
 
-/** The schedule in one line, from the server: "Save 2 · Meaningful comment 3 · …". */
-export function pointsSummary(schedule: PointsScheduleItem[]): string {
-  const items = earning(schedule)
-  const line = items.map((s) => `${s.label} ${fmt(s.general)}`).join(' · ')
-  const free = !items.some((s) => s.action === 'like' || s.action === 'post')
-  return line ? `${line}.${free ? ' Likes and posting earn nothing.' : ''}` : ''
-}
-
-/** How points work: the points summary from the server's schedule, and the tour again. Hidden where points aren't on. */
+/** Earn more: Boost your score (where the schedule and its rules now live) and the tour again. Hidden where points aren't on. */
 function PointsCard() {
   const ctx = useConnection()
-  const tour = useTour()
-  const summary = ctx?.schedule ? pointsSummary(ctx.schedule) : ''
-  if (!summary) return null
+  const launch = useLaunchTour()
+  if (!ctx?.schedule) return null
   return (
-    <SideCard title="How points work" testId="side-points">
-      <p className={sideText}>{summary}</p>
-      {tour && (
-        <button type="button" onClick={() => tour.start()} className={clsx(buttonClass('tint'), 'w-full')} data-testid="side-tour">
+    <SideCard title="Earn more" testId="side-points">
+      <BoostButton tone="tint" className="w-full" />
+      {launch && (
+        <button type="button" onClick={launch} className={clsx(buttonClass('tint'), 'w-full')} data-testid="side-tour">
           Take the tour again
         </button>
       )}

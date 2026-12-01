@@ -161,7 +161,7 @@ async function signIn(page, email) {
 
 /** My Split's creator earnings, locked and unlocked, in the Eligibility card (SP-GAM-002). */
 async function splitBreakdown(page, APP) {
-  await page.goto(`${APP}/app/split`)
+  await page.goto(`${APP}/app/split#earnings`) // SP-UX-001 r2: the detail is folded; the link opens it
   await page.getByTestId('split-eligibility').waitFor()
   return (await page.getByTestId('earnings-creator').innerText()).replace(/\s+/g, ' ')
 }
@@ -197,7 +197,7 @@ async function splitBreakdown(page, APP) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, email('c'))
-      await page.goto(`${APP}/app/split`)
+      await page.goto(`${APP}/app/split#how`)
       await page.getByRole('heading', { name: 'How My Split works' }).waitFor()
       check('with the switch off, My Split shows no goals', (await page.getByTestId('split-progression').count()) === 0 && (await page.getByTestId('journey-goal').count()) === 0)
       // Each topic is a closed <details> until the member opens it (innerText skips closed content), so open it as a member would.
@@ -258,7 +258,7 @@ async function splitBreakdown(page, APP) {
       // The hero's progress to the qualification target ("49% to 2,500", SP-UX-001 UX-12) is progress, not an allocation share.
       const shown = (await page.getByTestId('split-progression').innerText()).replace((await page.getByTestId('split-hero-target').innerText().catch(() => '')), '')
       check('no allocation or combined percentage is shown', !/\d+\s*%/.test(shown), shown.match(/.{0,40}\d+\s*%.{0,20}/)?.[0] ?? '')
-      await page.goto(`${APP}/app/split#goals`)
+      await page.goto(`${APP}/app/split#earnings`)
       const card = page.getByTestId('entitlement-creator')
       await card.waitFor()
       const t = (await card.innerText()).replace(/\s+/g, ' ')
@@ -322,7 +322,7 @@ async function splitBreakdown(page, APP) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, email('c'))
-      await page.goto(`${APP}/app/split#goals`)
+      await page.goto(`${APP}/app/split#earnings`)
       await page.getByTestId('entitlement-creator-status').getByText('Qualified').waitFor()
       const e3 = await splitBreakdown(page, APP)
       check('Cleo sees Qualified and her share Settled (simulated)', /Locked \$0\.00 Unlocked \$0\.00 Settled \$40\.00/.test(e3), e3)
