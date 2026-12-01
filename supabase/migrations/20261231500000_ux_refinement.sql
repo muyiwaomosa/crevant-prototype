@@ -608,7 +608,8 @@ begin
                cross join lateral (
                  select count(*)::integer as used from sim.points_ledger l
                  where l.member_id = v_uid and l.reverses is null and l.created_at >= v_since and l.source_key not like 'restored:%'
-                   and l.action = case r.action when 'qualified_referral_recognition' then 'qualified_referral' else r.action end) u
+                   -- The referral is written under either name (recognition, or the one award of the unified economy).
+                   and l.action in (r.action, case r.action when 'qualified_referral_recognition' then 'qualified_referral' else r.action end)) u
                where r.version = v_version and r.label is not null), '[]'::jsonb),
     'daily_issuance', pg_catalog.jsonb_build_object('limit', v_conn.daily_issuance_cap, 'used_today', v_issued,
                                                     'left_today', greatest(v_conn.daily_issuance_cap - v_issued, 0)),

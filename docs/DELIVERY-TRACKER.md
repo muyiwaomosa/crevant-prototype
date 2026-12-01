@@ -133,7 +133,7 @@ proposed, not yet written).
 |---|---|---|---|
 | L | Swipe-down bottom sheets | UX-27 | Dec 3 |
 | H | Header Insights and Settings icons; Insights and My Split without duplicates | UX-20 | Dec 4 |
-| M2 | Migration `20261231500000`: built and tested | UX-19, 21, 22, 24, 25 | Built Dec 9; **staging Dec 11; member Production Dec 16 (founder gate)** |
+| M2 | Migration `20261231500000`: built and tested | UX-19, 21, 22, 24, 25 | **Built Dec 1** (branch `claude/sp-ux-001-r2-db`, not applied; release steps in SP-UX-001 10.7); **staging Dec 11; member Production Dec 16 (founder gate)** |
 | I | Engagement order, Repost separate from Share, the eye, Post Insights (Overview, Audience, Attention) | UX-23, 24, 25 | Dec 11 |
 | J | Boost your score; My Split simplification | UX-22, 28 | Dec 12 |
 | N | Custom covers (frontend); avatar and post-media Edge Function updates | UX-19 | Dec 12; functions on staging Dec 11, on Production Dec 16 **before** M2 |

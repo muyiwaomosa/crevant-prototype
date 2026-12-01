@@ -1392,7 +1392,7 @@ M2. D11's reversal on undo stays with Rules 1.2.
   with the threshold. That's a notice version with re-acceptance, best bundled
   with Rules 1.2 in January.
 
-### 10.4 Proposed migration `20261231500000_ux_refinement.sql` (not written)
+### 10.4 Migration `20261231500000_ux_refinement.sql` (built Dec 1, not applied; release in 10.7)
 
 One migration after `20261231400000`, independent of the held migrations. It
 creates new objects and replaces only `app_feed_resurfaced`, which M created.
@@ -1499,3 +1499,122 @@ engagement in insights (they still earn nothing); the profile tab is renamed
 Reposts; members who completed or dismissed the current tour aren't
 re-offered the new one automatically (replay from Help and Settings); covers
 are 2.5:1 with a focal point; the repost resurfacing fix ships in M2.
+
+### 10.7 Migration M2 release
+
+Migration `20261231500000_ux_refinement.sql` (branch `claude/sp-ux-001-r2-db`)
+holds all of M2 as specified in 10.4. It is independent of the migrations
+held from member Production and is listed in
+`supabase/members-independent-migrations.txt`: it creates new objects, adds
+three columns to M's `social.member_milestones`, widens three check
+constraints (`ops.media_deletions` buckets, `ops.moderation_actions` and
+`ops.member_notices` kinds) and the switch list, and replaces only two
+functions, neither defined by a held migration: `app_feed_resurfaced` (M's,
+same signature) and `svc_media_drain_claim` (20261213000000, so the drain
+holds reported covers and never hands over a current one). Nothing economic
+changes: `app_boost_overview` only reads `sim.point_rules`,
+`sim.connection_rules` and `sim.connection_levels` of the version in force.
+The `profile_covers` switch is created **off**.
+
+**What differs from 10.4, as built.**
+* Members also have `app_cover_status()` (switch, own cover, changes left).
+  Removal is the member function `app_cover_remove()` (the database queues the
+  file); the avatar function's `cover-remove` route calls the same function.
+  The Edge Function never deletes a cover file: replaced, removed and
+  deleted-account covers all go through `ops.media_deletions` and the
+  post-media drain, so a report hold always applies.
+* A report hold lasts while the report keeps its data (until its 90-day purge,
+  or while on legal hold).
+* Insights detail counts a member who only liked as a viewer and as engaged,
+  so its unique viewers can exceed `app_post_insights` by those members.
+  New viewers are those who had not viewed or opened another of the author's
+  posts first. `app_my_top_posts` lists at most 5 posts, only those at 5 or
+  more unique viewers, and counts the rest.
+* The client no longer passes on `app_creator_insights.top_posts` entries
+  below 5 views (`withThresholdedTopPosts` in `api.ts`); the function itself is
+  unchanged.
+
+**Prerequisites in each environment, in this order.**
+1. **post-media** deployed from this branch's merged commit (it deletes
+   `profile-covers` files and refuses unknown buckets). Without it, queued
+   cover files would be recorded as failed and retried, never deleted.
+2. **avatar** deployed from the same commit (the cover routes). Before M2 it
+   only answers `unknown` for cover routes, which the app treats as "no
+   covers".
+3. Both with `scripts/functions/deploy.mjs` and the **Verify Edge Functions**
+   workflow (`docs/FUNCTIONS-DEPLOYMENT.md`), founder steps.
+
+**Staging** ([Deploy database to staging](../.github/workflows/deploy-db-staging.yml)):
+1. Mode `plan`: the pending list is exactly `20261231500000`.
+2. Mode `apply`: the staging checks run after it, including `052_ux_refinement.sql`
+   (PASS, twice) and the member surface audit (11 more member functions than
+   before, 225 on a database with every migration; none for visitors; one more
+   private bucket, `profile-covers`, 300 KB JPEG).
+3. Run the verify query below. Covers stay off until the founder turns
+   `profile_covers` on (`app_founder_set_switch`, with a reason) for acceptance.
+
+**Member Production** ([Deploy database to member Production](../.github/workflows/deploy-db-members-production.yml)),
+at the founder's gate (decision F1), after a backup and after steps 1 to 3
+above on member Production:
+1. Mode `plan` with the reviewed commit: the pending list is exactly
+   `20261231500000`. The log names the five held migrations (20261223000000 to
+   20261227000000) as held, and they stay held.
+2. Mode `apply` (`APPLY TO MEMBER PRODUCTION`): every member check runs after
+   it, including `052_ux_refinement.sql` (listed in `supabase/members-checks.txt`).
+3. Run the verify query below.
+4. The `profile_covers` switch stays **off** on member Production until the
+   privacy notice names cover images (decision F2).
+
+**Verify (read only).** Run it in the SQL Editor; it changes nothing.
+
+```sql
+begin read only;
+select
+  (select count(*) from supabase_migrations.schema_migrations where version = '20261231500000') as recorded,       -- 1
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('app_cover_status', 'app_cover_begin', 'app_cover_set_focus', 'app_cover_remove', 'app_covers',
+     'app_mod_cover_remove', 'app_boost_overview', 'app_post_insights_detail', 'app_my_top_posts', 'app_my_tour_progress', 'app_mark_tour_step')
+     and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+     and not has_function_privilege('anon', p.oid, 'EXECUTE')) as member_functions,                                -- 11
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('svc_cover_commit', 'svc_cover_orphan')
+     and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+     and has_function_privilege('service_role', p.oid, 'EXECUTE')) as service_functions,                           -- 2
+  (select enabled from ops.feature_switches where feature = 'profile_covers') as covers_on,                          -- false
+  (select public = false and file_size_limit = 307200 and allowed_mime_types = array['image/jpeg']
+   from storage.buckets where id = 'profile-covers') as bucket_private,                                             -- true
+  (select count(*) from social.repost_firsts) >= (select count(*) from social.reposts) as firsts_backfilled,          -- true
+  position('ops.cover_report_holds' in (select prosrc from pg_proc where oid = 'public.svc_media_drain_claim(integer)'::regprocedure)) > 0 as drain_holds, -- true
+  has_table_privilege('authenticated', 'social.profile_covers', 'SELECT') or has_table_privilege('anon', 'social.profile_covers', 'SELECT')
+    or has_table_privilege('authenticated', 'social.repost_firsts', 'SELECT') as tables_open;                       -- false
+rollback;
+```
+
+**Rollback (staging only, never Production).**
+`scripts/db/staging-rollback-ux-refinement.sql` runs in mode `check` first,
+then in mode `apply` with the phrase `REMOVE STAGING UX REFINEMENT`. It
+refuses if a later migration is recorded, or if anything a member or
+moderator did is recorded (a cover, an upload or cover event, a report hold,
+a queued cover file, a file in the bucket, a cover removal action or notice,
+a tour step, or the switch ever changed): records are kept. Otherwise it
+restores `app_feed_resurfaced` exactly as 20261231400000 wrote it and
+`svc_media_drain_claim` exactly as 20261213000000 wrote it, removes the
+migration's own objects (the derived `social.repost_firsts` included), the
+tour columns, the switch and the empty bucket, restores the three
+constraints and removes the record. It is tested by
+`scripts/db/rollback-ux-refinement-test.sh`, first in `scripts/db/rollback-test.sh`.
+The function deploys roll back with `scripts/functions/deploy.mjs rollback`
+to the ledger's previous commit; the post-media change is safe to keep after
+a database rollback.
+
+**Tests run for the build (local only).** `scripts/db/test.sh` on an empty
+database (behaviour test `450_ux_refinement.sql`: cover ownership, switch,
+focal bounds, replacement, removal, expiry, failed steps, daily limit,
+visibility, report hold and release, moderator removal, account deletion,
+24-hour sweep; Boost against the rule tables, Like as 0, per caller; insights
+detail threshold, author only, exact figures, nulls, video estimates; top
+posts; repost undo and redo; tour resume); checks 001 to 052 and the member
+surface audit on a local Supabase; the rollback test and chain; the guard
+tests; `node --test`, `tsc`, `vitest` (including the avatar cover routes and
+image re-encoding with a GPS-tagged input, and the drain's buckets) and the
+build.
