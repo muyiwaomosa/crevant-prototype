@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users } from 'lucide-react'
-import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
+import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Trash2, UserPlus, Users } from 'lucide-react'
+import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
-import { PostTile, tintFor } from './tiles'
+import { PostTile, ProfileCover } from './tiles'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { useViewsSent } from './ViewTracker'
@@ -18,7 +18,7 @@ import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profil
 import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide } from './onboarding'
 import { PostComposer, usePhotosEnabled } from './media'
-import { ProfilePictureField } from './avatars'
+import { PictureAvatar, ProfilePictureField } from './avatars'
 import { SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
@@ -43,6 +43,7 @@ function PostList({
   onDeleted,
   hide,
   grid = false,
+  sharedAt = false,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -51,6 +52,8 @@ function PostList({
   hide?: Set<string>
   /** Profiles (SP-DESIGN-002): a three-column grid that opens each post, with the same paging. */
   grid?: boolean
+  /** The profile's Shared tab (UX-04): when you shared each post, above the original post. */
+  sharedAt?: boolean
 }) {
   const [older, setOlder] = useState<Post[]>([])
   const [done, setDone] = useState(posts.length < 20)
@@ -94,22 +97,36 @@ function PostList({
           ))}
         </ul>
       ) : (
-        shown.map((p) => (
-          <PostItem
-            key={p.id}
-            post={p}
-            onDeleted={(id) => {
-              setOlder((o) => o.filter((x) => x.id !== id))
-              onDeleted?.(id)
-            }}
-          />
-        ))
+        shown.map((p) => {
+          const item = (
+            <PostItem
+              key={p.id}
+              post={p}
+              onDeleted={(id) => {
+                setOlder((o) => o.filter((x) => x.id !== id))
+                onDeleted?.(id)
+              }}
+            />
+          )
+          if (!sharedAt || !p.activityAt) return item
+          return (
+            <div key={p.id} data-testid="shared-item">
+              <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
+                <Repeat2 className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  You shared this · <When iso={p.activityAt} />
+                </span>
+              </p>
+              {item}
+            </div>
+          )
+        })
       )}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
           <button type="button" onClick={more} disabled={busy} className={buttonClass('secondary')}>
-            {busy ? 'Loading…' : 'Show older posts'}
+            {busy ? 'Loading…' : sharedAt ? 'Show older shares' : 'Show older posts'}
           </button>
         </div>
       )}
@@ -582,12 +599,15 @@ export function MemberPage() {
 }
 
 /**
- * One profile for every member (UX-004-04). Your own profile (/app/profile)
- * and anyone else's (/app/u/<username>) are this same page, with the same
- * layout and information in the same order: picture, name, username, bio,
- * link in bio, the counts, then the posts grid. Only the actions change:
- * Edit profile for you; Follow, Join Clique and Support for someone else.
- * Your private entries (Your Insights, Help, Settings) follow, for you only.
+ * One profile for every member (UX-004-04; SP-UX-001 UX-10 step 1). Your own
+ * profile (/app/profile) and anyone else's (/app/u/<username>) are this same
+ * page: one identity block (the branded default cover with the picture over
+ * it; then the actions; name and username; bio and about; the counts), then
+ * the posts grid. Only the actions change: Edit profile and Share profile for
+ * you; Follow, Join Clique and Support for someone else. On your own profile
+ * a Shared tab lists your shares with followers (UX-04), for you only, where
+ * the database has it. Your private entries (Your Insights, Help, Settings)
+ * follow, for you only.
  */
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
@@ -597,49 +617,183 @@ function MemberProfile({ username }: { username: string }) {
   const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id])
   const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id])
   const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id])
+  // UX-04: your own shares, only on your own profile; null where the migration isn't applied (no tab then).
+  const shares = useLoad(async () => (m?.isMe ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe])
   const { topics } = useTopics()
+  // /app/profile?tab=shared opens the Shared tab (where it exists).
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'posts' | 'shared'>(params.get('tab') === 'shared' ? 'shared' : 'posts')
+  const sharedTab = m?.isMe === true && Array.isArray(shares.data)
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
   useEffect(() => {
     if (hash === '#posts' && postsReady) document.getElementById('posts')?.scrollIntoView?.({ block: 'start' })
   }, [hash, postsReady])
 
-  if (member.loading && member.data === undefined) return <Loading label="Loading profile…" />
+  if (member.loading && member.data === undefined) return <ProfileSkeleton />
   if (member.error !== null) return <ErrorNote error={member.error} />
   if (!m) return <BlockedProfilePanel username={username} fallback={<NotFoundPanel what="This member" />} onUnblocked={() => void member.reload()} />
+  const postsBody = (
+    <>
+      {posts.loading && !posts.data && <TilesSkeleton />}
+      {posts.error !== null && <ErrorNote error={posts.error} />}
+      {posts.data && posts.data.length === 0 && (
+        <div className="rounded-card bg-spark-100 p-5 text-spark-700" data-testid="profile-posts-empty">
+          {m.isMe ? (
+            <>
+              <p className="font-display text-title font-extrabold leading-snug">Your posts will live here.</p>
+              <p className="mt-1 text-body">Share what you know. It goes into the Home feed of everyone who follows you.</p>
+              <Link to="/app/new" className={clsx(buttonClass('primary', 'sm'), 'mt-3 h-11 px-5')}>
+                Create your first post
+              </Link>
+            </>
+          ) : (
+            <p className="text-body font-semibold leading-snug">
+              {m.followedByMe
+                ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
+                : `${m.displayName} hasn't posted yet. Follow them to see their posts on Home when they do.`}
+            </p>
+          )}
+        </div>
+      )}
+      {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
+      {posts.data && posts.data.length > 0 && <PostList posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} />}
+    </>
+  )
   return (
     <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
       <ProfileHeader member={m} onChange={member.reload} about={<MemberAbout details={details.data} topics={topics} website={website.data} />} />
-      <section aria-labelledby="posts" data-testid="profile-posts">
-        <h2 id="posts" className="mb-3 mt-6 scroll-mt-20 font-display text-lg font-bold text-ink-900">
-          Posts
-        </h2>
-        {posts.loading && !posts.data && <Loading label="Loading posts…" />}
-        {posts.error !== null && <ErrorNote error={posts.error} />}
-        {posts.data && posts.data.length === 0 && (
-          <div className="rounded-[22px] bg-spark-100 p-5 text-spark-700" data-testid="profile-posts-empty">
-            {m.isMe ? (
-              <>
-                <p className="font-display text-title font-extrabold leading-snug">Your posts will live here.</p>
-                <p className="mt-1 text-body">Share what you know. It goes into the Home feed of everyone who follows you.</p>
-                <Link to="/app/new" className={clsx(buttonClass('primary', 'sm'), 'mt-3 h-11 px-5')}>
-                  Create your first post
-                </Link>
-              </>
-            ) : (
-              <p className="text-body font-semibold leading-snug">
-                {m.followedByMe
-                  ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
-                  : `${m.displayName} hasn't posted yet. Follow them to see their posts on Home when they do.`}
-              </p>
-            )}
-          </div>
-        )}
-        {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
-        {posts.data && posts.data.length > 0 && <PostList grid posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} />}
-        {m.isMe && posts.data && posts.data.length > 0 && <p className="mt-3 text-meta text-ink-600">Open a post to edit or delete it.</p>}
-      </section>
+      {sharedTab ? (
+        <div className="mt-2">
+          <ProfileTabs value={tab} onChange={setTab} />
+          <section
+            id="posts"
+            role="tabpanel"
+            aria-labelledby="profile-tab-posts"
+            hidden={tab !== 'posts'}
+            className="mt-2 scroll-mt-20"
+            data-testid="profile-posts"
+          >
+            {postsBody}
+          </section>
+          <section
+            id="shared"
+            role="tabpanel"
+            aria-labelledby="profile-tab-shared"
+            hidden={tab !== 'shared'}
+            className="mt-2 scroll-mt-20"
+            data-testid="profile-shared"
+          >
+            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} />}
+          </section>
+        </div>
+      ) : (
+        <section aria-labelledby="posts" data-testid="profile-posts">
+          <h2 id="posts" className="mb-2 mt-5 scroll-mt-20 font-display text-subhead font-extrabold tracking-[-0.01em] text-ink-900">
+            Posts
+          </h2>
+          {postsBody}
+        </section>
+      )}
       {m.isMe && <OwnerEntries />}
+    </div>
+  )
+}
+
+/** Posts and Shared, on your own profile only: a real tab list (arrow keys move between the two). */
+function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void }) {
+  const tabs: Array<['posts' | 'shared', string]> = [
+    ['posts', 'Posts'],
+    ['shared', 'Shared'],
+  ]
+  return (
+    <div role="tablist" aria-label="Your profile" className="flex items-center gap-1.5 py-2" data-testid="profile-tabs">
+      {tabs.map(([id, label], i) => (
+        <button
+          key={id}
+          id={`profile-tab-${id}`}
+          type="button"
+          role="tab"
+          aria-selected={value === id}
+          aria-controls={id}
+          tabIndex={value === id ? 0 : -1}
+          onClick={() => onChange(id)}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+            e.preventDefault()
+            const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]
+            onChange(next)
+            document.getElementById(`profile-tab-${next}`)?.focus()
+          }}
+          className={clsx(
+            'inline-flex min-h-10 items-center whitespace-nowrap rounded-full border px-3.5 py-[7px] text-sm font-semibold transition-colors duration-150 ease-out',
+            value === id ? 'border-ink-900 bg-ink-900 text-paper' : 'border-hairline bg-transparent text-ink-900 hover:bg-ink-50',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Your shares with followers (UX-04), newest first, each the original post
+ * attributed to its creator, with paging on the share time. Only you see this
+ * list; undoing a share is on the post's Share sheet.
+ */
+function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
+  const api = useAppApi()
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-shared-private">
+        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+        Only you can see this
+      </p>
+      {first.length === 0 ? (
+        <div className={clsx(cardClass, 'flex flex-col items-center px-6 py-9 text-center')} data-testid="profile-shared-empty">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600" aria-hidden="true">
+            <Repeat2 className="h-6 w-6" />
+          </span>
+          <h3 className="mt-3 font-display text-subhead font-extrabold text-ink-900">Nothing shared yet</h3>
+          <p className="mt-1 max-w-sm text-meta leading-relaxed text-ink-600">
+            When you share a post with your followers, it appears in their Home feeds and is listed here, newest first.
+          </p>
+          <Link to="/app/discover" className={clsx(buttonClass('tint', 'sm'), 'mt-4')}>
+            <Compass className="h-4 w-4" aria-hidden="true" /> Find posts in Discover
+          </Link>
+        </div>
+      ) : (
+        <PostList posts={first} loadOlder={async (before) => (await api.memberShares(memberId, before)) ?? []} sharedAt />
+      )}
+    </div>
+  )
+}
+
+/** The profile while it loads: the same identity block, so nothing moves when it arrives. */
+function ProfileSkeleton() {
+  return (
+    <div role="status" aria-label="Loading profile" data-testid="profile-loading">
+      <div className="-mx-4 -mt-5 h-[150px] bg-brand-600 desk:mx-0 desk:-mt-6" />
+      <div className="relative -mt-11 grid gap-2.5">
+        <div className="flex items-end justify-between gap-3">
+          <span className="block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
+          <Skeleton height={40} width={150} round={false} className="rounded-full" />
+        </div>
+        <Skeleton height={24} width="50%" />
+        <Skeleton height={14} width="30%" />
+        <Skeleton height={14} />
+        <Skeleton height={14} width="70%" />
+      </div>
+      <TilesSkeleton />
+    </div>
+  )
+}
+
+function TilesSkeleton() {
+  return (
+    <div className="mt-4">
+      <SkeletonCard label="Loading posts" />
     </div>
   )
 }
@@ -656,55 +810,101 @@ function profileCounts(member: Member): Array<[string, number]> {
 }
 
 function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
-  // Approved design (SP-DESIGN-002, P1): an open header with a cover band, the
-  // picture over it, name, username, bio and link, the counts, then the actions.
-  // Report and block are in the "···" menu. The band is the member's brand
-  // tint with the split diagonal, so it is designed without a cover photo.
-  const t = tintFor(member.id)
+  // SP-UX-001 UX-10 step 1, as the approved preview (direction B): the 150px
+  // cover across the column under the header band (the default art: the
+  // split seam over a cobalt field, varied by member id), then the identity
+  // with margin-top -44px: the 88px picture (radius 28, a 4px ring in the
+  // page colour, plus the Clique ring) and the actions on one row; the name
+  // (24px), the handle (14px), the bio and about (15px), and the counts with
+  // bold numbers. Report and block are in the "···" menu. No custom cover yet.
   const counts = profileCounts(member)
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
+  const clique = !member.isMe && member.inMyClique
   return (
-    <header data-testid="profile-header">
-      <Card className="relative overflow-hidden p-0">
-        <div aria-hidden="true" className="relative h-24 sm:h-28" style={{ background: t.bg }}>
-          <span className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_56%,rgb(36_71_166/0.10)_56%_100%)]" />
-        </div>
-        {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
-        <div className="px-5 pb-5">
-          <div className="relative z-10 -mt-12 flex w-fit sm:-mt-14">
-            <MemberAvatar member={member} size={88} ring="surface" />
+    <header data-testid="profile-header" className="relative">
+      {/* Full bleed under the header band, as in the preview: cancels the column's gutter and top padding. */}
+      <div className="-mx-4 -mt-5 h-[150px] overflow-hidden desk:mx-0 desk:-mt-6">
+        <ProfileCover id={member.id} />
+      </div>
+      {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
+      <div className="relative -mt-11 grid gap-2.5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="shrink-0 [--avatar-gap:var(--color-paper)]">
+            <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
           </div>
-          <div className="mt-2 min-w-0 max-w-full" data-testid="profile-identity">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate font-display text-title-lg font-extrabold leading-tight text-ink-900">{member.displayName}</h1>
-              <OfficialBadge memberId={member.id} size="md" />
-              <LevelBadge c={connection} />
+          {/* On phones someone else's actions (Follow, Clique, Support, and their messages) take the full width under the picture. */}
+          <div
+            className={clsx('flex min-w-0 flex-1', member.isMe ? 'justify-end' : 'basis-full justify-start sm:basis-0 sm:justify-end')}
+            data-testid="profile-actions"
+          >
+            {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+          </div>
+        </div>
+        <div className="min-w-0 max-w-full" data-testid="profile-identity">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {/* 24px, the preview's profile name (between the 20 and 26 titles of the scale). */}
+            <h1 className="min-w-0 truncate font-display font-extrabold leading-[1.1] tracking-[-0.01em] text-ink-900" style={{ fontSize: 24 }}>
+              {member.displayName}
+            </h1>
+            <OfficialBadge memberId={member.id} size="md" />
+            <LevelBadge c={connection} />
+          </div>
+          <p className="text-sm text-ink-500">@{member.username}</p>
+          <MemberConnectionPanel c={connection} name={member.displayName} />
+        </div>
+        {about && <div className="-mt-4 [&_[data-testid=member-about]>p]:leading-normal">{about}</div>}
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="profile-counts">
+          {counts.map(([label, value]) => (
+            <div key={label} className="flex min-w-0 flex-row-reverse items-baseline gap-1">
+              <dt className="text-ink-500">{label}</dt>
+              <dd className="font-bold tabular-nums text-ink-900">{value}</dd>
             </div>
-            <p className="text-body text-ink-500">@{member.username}</p>
-            <MemberConnectionPanel c={connection} name={member.displayName} />
-          </div>
-          <div>{about}</div>
-          <dl className={clsx('mt-4 grid gap-2 text-sm', counts.length === 4 ? 'grid-cols-4 sm:max-w-md' : 'max-w-xs grid-cols-2')} data-testid="profile-counts">
-            {counts.map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
-                <dt className="text-caption leading-tight text-ink-500">{label}</dt>
-                <dd className="font-display text-xl font-extrabold tabular-nums text-ink-900">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-4" data-testid="profile-actions">
-            {member.isMe ? (
-              <Link to="/app/profile?edit=1" className={clsx(buttonClass('secondary', 'sm'), 'h-11 px-4')}>
-                Edit profile
-              </Link>
-            ) : (
-              <ProfileActions member={member} onChange={onChange} />
-            )}
-          </div>
-        </div>
-      </Card>
+          ))}
+        </dl>
+      </div>
     </header>
+  )
+}
+
+/** Your own profile: Edit profile (the ghost pill) and Share profile (cobalt): the share sheet where there is one, else the link is copied. */
+function OwnProfileActions({ member }: { member: Member }) {
+  const toast = useToast()
+  async function share() {
+    const url = `${window.location.origin}/app/u/${member.username}`
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${member.displayName} on Splitpost`,
+          url,
+        })
+        return
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast({
+        tone: 'success',
+        title: 'Profile link copied',
+        body: 'Members of Splitpost can open it to see your profile.',
+      })
+    } catch {
+      toast({ tone: 'warn', title: "Couldn't copy the link", body: url })
+    }
+  }
+  const pill =
+    'inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-4 py-[9px] text-sm font-semibold transition-colors duration-150 ease-out'
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      <Link to="/app/profile?edit=1" className={clsx(pill, 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40')}>
+        Edit profile
+      </Link>
+      <button type="button" onClick={() => void share()} className={clsx(pill, 'bg-brand-600 text-paper hover:bg-brand-500')}>
+        Share profile
+      </button>
+    </div>
   )
 }
 
@@ -712,7 +912,7 @@ function ProfileActions({ member, onChange }: { member: Member; onChange: () => 
   // The official account (20261225000000) is not a creator: follow or unfollow only.
   if (useIsOfficial(member.id)) return <OfficialProfileActions memberId={member.id} followedByMe={member.followedByMe} onChange={onChange} />
   return (
-    <div className="flex flex-wrap items-start gap-2">
+    <div className="flex flex-wrap items-start gap-2 sm:justify-end">
       <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
       <SupportButton creator={member} />
     </div>
