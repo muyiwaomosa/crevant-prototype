@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
-import { AuthCard, Field, Message } from './AuthUi'
+import { AuthCard, Message, PasswordField } from './AuthUi'
 
 export const MIN_PASSWORD_LENGTH = 10
 const MAX_PASSWORD_BYTES = 72 // the password hashing limit
@@ -51,22 +51,20 @@ export function SetPasswordPage() {
       title={reason === 'recovery' ? 'Choose a new password' : 'Choose your password'}
       intro={<p>You will use it with your email address to sign in to Splitpost.</p>}
     >
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate>
         {error && <Message tone="error">{error}</Message>}
-        <Field
+        <PasswordField
           id="new-password"
           label="New password"
-          type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
           required
         />
-        <Field
+        <PasswordField
           id="confirm-password"
           label="Type it again"
-          type="password"
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}

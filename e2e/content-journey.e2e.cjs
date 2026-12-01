@@ -3,9 +3,14 @@
 //
 //  1. A creator publishes a post with a topic from the composer; the card shows it.
 //  2. The creator edits the post: new text, "Edited", the earlier version kept.
-//  3. A follower saves it (the private Saved list) and reposts it.
-//  4. Someone who follows the reposter, but not the creator, sees it on Home
-//     as "Reposted by", once.
+//  3. A follower saves it (the private Saved list) and shares it with their
+//     followers from the Share sheet (SP-UX-001 UX-05): three options, the
+//     register's points wording, a confirmation that states no number of
+//     people, and the share listed on their own profile's Shared tab.
+//  4. Share resurfacing (UX-04): someone who follows the sharer sees it on
+//     Home as "[Name] shared", once, even when they follow the creator too; a
+//     second share adds a name and never a second card; undoing a share
+//     removes it from the Shared tab.
 //  5. Discovery: For you is posts only; that person finds it on Topics with a reason, finds it by
 //     search, and shares it (recorded once; the search itself is not stored).
 // Every screen: WCAG 2.2 AA, 320 and 390 px, no CSP violations, no console errors.
@@ -119,7 +124,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -140,10 +145,19 @@ async function signIn(page, email) {
     const c = await createMember(emailC, userC, 'Cara Content')
     const f = await createMember(emailF, userF, 'Fola Follower')
     const v = await createMember(emailV, `cntv${RUN}`, 'Vee Viewer')
+    // W follows the creator and both sharers; G is a second sharer.
+    const emailW = `cnt-w-${RUN}@example.test`
+    const emailG = `cnt-g-${RUN}@example.test`
+    await createMember(emailW, `cntw${RUN}`, 'Wren Watcher')
+    const g = await createMember(emailG, `cntg${RUN}`, 'Gil Second')
     const tokenF = await tokenFor(emailF)
     const tokenV = await tokenFor(emailV)
+    const tokenW = await tokenFor(emailW)
+    const tokenG = await tokenFor(emailG)
     await rpc(tokenF, 'app_follow', { p_creator: c })
     await rpc(tokenV, 'app_follow', { p_creator: f })
+    for (const x of [c, f, g]) await rpc(tokenW, 'app_follow', { p_creator: x })
+    await rpc(tokenG, 'app_follow', { p_creator: c })
 
     // 1 and 2. Publish with a topic, then edit.
     const ctxC = await newContext(browser)
@@ -158,6 +172,8 @@ async function signIn(page, email) {
     check('the published post shows its topic', (await pageC.getByTestId('post-topic').innerText()) === 'Money & business')
     const postId = sql(`select id from social.posts where author_id = '${c}' and body = '${text}'`)
     check('the topic is stored once', sql(`select topic from social.posts where id = '${postId}'`) === 'money')
+    // SP-UX-001: the owner's actions are in the card's menu.
+    await pageC.getByRole('button', { name: 'More options for your post' }).click()
     await pageC.getByRole('button', { name: 'Edit post' }).click()
     await pageC.getByLabel('Edit your post').fill(`${text}, updated`)
     await screenChecks(pageC, 'the post editor')
@@ -167,58 +183,147 @@ async function signIn(page, email) {
     check('the earlier version is kept', sql(`select previous_body from social.post_edits where post_id = '${postId}'`) === text)
     await ctxC.close()
 
-    // 3. Save and repost.
+    // 3. Save, then Repost (SP-UX-001 r2: its own action again; the Share sheet is for outside Splitpost).
     const ctxF = await newContext(browser)
     const pageF = await ctxF.newPage()
     await signIn(pageF, emailF)
     await pageF.goto(`${APP}/app/post/${postId}`)
     await pageF.getByRole('button', { name: 'Save', exact: true }).click()
     await pageF.getByRole('button', { name: 'Saved (tap to remove)' }).waitFor()
-    await pageF.getByRole('button', { name: 'Repost, 0 reposts' }).click()
-    await pageF.getByRole('button', { name: 'Undo repost, 1 repost' }).waitFor()
-    await screenChecks(pageF, 'a post with Save and Repost')
+    {
+      const ids = await pageF.getByTestId('post-actions').locator(':scope > [data-testid]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+      check('the actions read Like, Comment, Repost, Share, Save', JSON.stringify(ids) === JSON.stringify(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-button']), ids.join(','))
+    }
+    await pageF.getByTestId('share-action').click()
+    const sheet = pageF.getByTestId('share-sheet')
+    await sheet.waitFor()
+    check('the Share sheet is outside Splitpost only: two options, no "Share with my followers"', (await sheet.getByTestId('share-followers').count()) === 0
+      && (await sheet.getByTestId('share-outside').count()) === 1 && (await sheet.getByTestId('share-copy').count()) === 1)
+    {
+      const said = (await sheet.innerText()).replace(/\s+/g, ' ')
+      check('copying or sharing outside never earns by itself', /Nothing for the share itself/.test(said) && /Nothing for copying/.test(said), said)
+      check('the sheet states no number of people who will see it', !/\d+\s+(people|followers|members|views)/i.test(said), said)
+    }
+    await screenChecks(pageF, 'the Share sheet')
+    await pageF.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'detached' })
+    const repostButton = pageF.getByTestId('repost-action')
+    const repostCall = async (fn, action) => {
+      const [res] = await Promise.all([
+        pageF.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/rest/v1/rpc/${fn}`),
+        action(),
+      ])
+      return res.status()
+    }
+    const shareStatus = await repostCall('app_repost', () => repostButton.click())
+    check('the server accepted the repost (the same app_repost path as before)', shareStatus === 200 || shareStatus === 204, String(shareStatus))
+    const toast = pageF.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.")
+    await toast.waitFor()
+    check('the confirmation speaks of eligibility, never a count of viewers', !/\d/.test(await toast.innerText()))
+    check('once reposted, Repost shows it: pressed, "Reposted"', (await repostButton.getAttribute('aria-pressed')) === 'true' && /^Reposted/.test(await repostButton.textContent()))
+    // Undo from the toast, then repost again: still one repost row and one award, never a second card or award.
+    const undoStatus = await repostCall('app_unrepost', () => pageF.getByTestId('toast-region').getByRole('button', { name: 'Undo' }).click())
+    check('Undo in the toast takes the repost back', (undoStatus === 200 || undoStatus === 204) && sql(`select count(*) from social.reposts where reposter_id = '${f}' and post_id = '${postId}'`) === '0', String(undoStatus))
+    await pageF.waitForFunction(() => document.querySelector('[data-testid="repost-action"]')?.getAttribute('aria-pressed') === 'false')
+    await pageF.waitForFunction(() => !document.querySelector('[data-testid="repost-action"]')?.hasAttribute('disabled'))
+    const again = await repostCall('app_repost', () => repostButton.click())
+    check('reposting again is accepted', again === 200 || again === 204, String(again))
+    await pageF.waitForFunction(() => document.querySelector('[data-testid="repost-action"]')?.getAttribute('aria-pressed') === 'true')
+    check('undo and redo leave one repost row', sql(`select count(*) from social.reposts where reposter_id = '${f}' and post_id = '${postId}'`) === '1')
+    check('…and at most one repost award for this post', Number(sql(`select count(*) from sim.points_ledger where member_id = '${f}' and post_id = '${postId}' and action = 'repost' and status <> 'reversal'`) || '0') <= 1)
     await pageF.goto(`${APP}/app/saved`)
     await pageF.getByText(`${text}, updated`).waitFor()
     check('the Saved list shows the saved post', true)
     await screenChecks(pageF, 'the Saved list')
-    check('save and repost are each one event', sql(`select string_agg(name, ',' order by id) from analytics.events where actor_id = '${f}' and name in ('post_saved', 'post_reposted')`) === 'post_saved,post_reposted')
+    check('save and the first repost are each one event', /^post_saved,post_reposted/.test(sql(`select string_agg(name, ',' order by id) from analytics.events where actor_id = '${f}' and name in ('post_saved', 'post_reposted')`)))
     check('saving makes the follower an Active Supporter', sql(`select social.is_active_supporter('${f}', '${c}')`) === 't')
+    // The own-profile Reposts tab (UX-04; "Shared" before r2): the repost, attributed to its creator, visible only to its owner.
+    await pageF.goto(`${APP}/app/profile`)
+    await pageF.getByRole('tab', { name: 'Reposts' }).click()
+    const sharedTab = pageF.getByTestId('profile-shared')
+    const sharedCard = sharedTab.getByTestId('post').filter({ hasText: `${text}, updated` })
+    await sharedCard.waitFor()
+    check('the Reposts tab lists the repost once (after undo and redo), attributed to its creator', (await sharedCard.count()) === 1 && (await sharedCard.getByRole('link', { name: 'Cara Content', exact: true }).count()) === 1)
+    check('the Reposts tab says only its owner sees it', (await sharedTab.getByTestId('profile-shared-private').innerText()).includes('Only you can see this'))
+    await screenChecks(pageF, 'the profile Reposts tab')
     await ctxF.close()
 
-    // 4. The repost reaches a follower of the reposter.
+    // 4. Resurfacing (UX-04): a follower of the sharer sees the post once, labelled "[Name] reposted".
     const ctxV = await newContext(browser)
     const pageV = await ctxV.newPage()
     await signIn(pageV, emailV)
     await pageV.goto(`${APP}/app`)
     await pageV.getByTestId('reposted-by').first().waitFor()
     const by = await pageV.getByTestId('reposted-by').first().innerText()
-    check('the repost shows who reposted it', /Reposted by\s+Fola Follower/.test(by), by)
-    check('the reposted post appears once', (await pageV.getByText(`${text}, updated`).count()) === 1)
+    check('the resurfaced card says who reposted it', /Fola Follower\s+reposted/.test(by), by)
+    check('the shared post appears once', (await pageV.getByText(`${text}, updated`).count()) === 1)
     {
-      // UX-004-03: the original author and the reposter apart, each with their picture, name and username linking to their own profile.
+      // UX-004-03: the original author and the sharer apart, each linking to their own profile.
       const card = pageV.getByTestId('post').filter({ hasText: `${text}, updated` }).first()
       const hrefs = async (scope, href) => (await scope.locator(`a[href="${href}"]`).evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove()); return c.textContent.trim() })))
       const byLine = card.getByTestId('reposted-by')
-      const reposter = await hrefs(byLine, `/app/u/${userF}`)
+      const sharer = await hrefs(byLine, `/app/u/${userF}`)
       const author = await hrefs(card, `/app/u/${userC}`)
-      check('the reposter\'s picture, name and username link to their profile', JSON.stringify(reposter) === JSON.stringify(["Fola Follower's profile", 'Fola Follower', `@${userF}`]), reposter.join(' | '))
+      check('the sharer\'s name links to their profile', JSON.stringify(sharer) === JSON.stringify(['Fola Follower']), sharer.join(' | '))
       check('the original author\'s picture, name and username link to their profile', JSON.stringify(author) === JSON.stringify(["Cara Content's profile", 'Cara Content', `@${userC}`]), author.join(' | '))
+      check('the card keeps the original post: its id, author and time', (await card.getByTestId('post-permalink').getAttribute('href')) === `/app/post/${postId}`)
       check('no link or button inside another', (await card.locator('a a, a button, button a, button button').count()) === 0)
-      await card.getByRole('link', { name: `@${userF}`, exact: true }).click()
+      await byLine.getByRole('link', { name: 'Fola Follower', exact: true }).click()
       await pageV.getByRole('heading', { name: 'Fola Follower', level: 1 }).waitFor()
-      check('the reposter\'s username opens their profile', pageV.url().endsWith(`/app/u/${userF}`), pageV.url())
+      check('the sharer\'s name opens their profile', pageV.url().endsWith(`/app/u/${userF}`), pageV.url())
+      check('the Reposts tab is not shown on someone else\'s profile', (await pageV.getByRole('tab', { name: 'Reposts' }).count()) === 0)
       await pageV.goBack()
       await pageV.getByTestId('reposted-by').first().waitFor()
     }
-    await screenChecks(pageV, 'Home with a repost')
+    await screenChecks(pageV, 'Home with a shared post')
+
+    // W follows the creator as well: the post still moves up once, labelled; a second share adds a name, never a card.
+    {
+      const ctxW = await newContext(browser)
+      const pageW = await ctxW.newPage()
+      await signIn(pageW, emailW)
+      await pageW.goto(`${APP}/app`)
+      const cards = pageW.getByTestId('post').filter({ hasText: `${text}, updated` })
+      await cards.first().waitFor()
+      await pageW.waitForTimeout(800)
+      check('a member who follows the creator still sees the share, labelled', /Fola Follower\s+reposted/.test(await cards.first().getByTestId('reposted-by').innerText()))
+      check('…and the post once, never a duplicate card', (await cards.count()) === 1)
+      const second = await rpc(tokenG, 'app_repost', { p_post: postId })
+      check('a second member shares it', second.status < 300, JSON.stringify(second.body).slice(0, 120))
+      await pageW.reload()
+      await cards.first().waitFor()
+      await pageW.waitForTimeout(800)
+      check('after a second share: still one card', (await cards.count()) === 1)
+      check('…naming the other sharer as a count', /Fola Follower and 1 other reposted/.test(await cards.first().getByTestId('reposted-by').innerText()), await cards.first().getByTestId('reposted-by').innerText())
+      await ctxW.close()
+    }
+
+    // Undo (UX-04) by tapping Repost again: the repost leaves the Reposts tab.
+    {
+      const ctxF2 = await newContext(browser)
+      const pageF2 = await ctxF2.newPage()
+      await signIn(pageF2, emailF)
+      await pageF2.goto(`${APP}/app/post/${postId}`)
+      await pageF2.waitForFunction(() => document.querySelector('[data-testid="repost-action"]')?.getAttribute('aria-pressed') === 'true')
+      await pageF2.getByTestId('repost-action').click()
+      await pageF2.getByTestId('toast-region').getByText('Repost undone.').waitFor()
+      check('undoing removes the share', sql(`select count(*) from social.reposts where reposter_id = '${f}' and post_id = '${postId}'`) === '0')
+      await pageF2.goto(`${APP}/app/profile`)
+      await pageF2.getByRole('tab', { name: 'Reposts' }).click()
+      await pageF2.getByTestId('profile-shared-empty').waitFor()
+      check('…and it leaves the Reposts tab', (await pageF2.getByTestId('profile-shared').getByTestId('post').count()) === 0)
+      await ctxF2.close()
+    }
 
     // 5. Discovery (20261203000000): For you is posts only; a topic's posts are on Topics; search, share.
     await pageV.goto(`${APP}/app/discover`)
     // One layout (Nov 28): compact tabs under the search box, For you first.
     await pageV.getByRole('tab', { name: 'For you' }).click()
     await pageV.getByTestId('for-you').waitFor()
-    check('For you shows posts only: no topic chips and no people rows (UX-004-02)',
-      (await pageV.getByTestId('for-you').getByRole('group').count()) === 0 && (await pageV.getByTestId('person-row').count()) === 0)
+    // SP-UX-001 UX-11: people appear only in the labelled "Creators to discover" tier, after the posts.
+    const forYouGroups = await pageV.locator('[data-testid="for-you"] [role="group"]:not([data-testid="for-you-creators"] *)').count()
+    const peopleAmongPosts = await pageV.locator('[data-testid="person-row"]:not([data-testid="for-you-creators"] *)').count()
+    check('For you shows posts, with people only in the labelled "Creators to discover" tier (UX-004-02, UX-11)', forYouGroups === 0 && peopleAmongPosts === 0, `${forYouGroups} groups, ${peopleAmongPosts} people rows among posts`)
     await screenChecks(pageV, 'Discover, For you')
     await pageV.getByRole('tab', { name: 'Topics' }).click()
     await pageV.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Money & business' }).click()
@@ -245,10 +350,16 @@ async function signIn(page, email) {
     await pageV.getByRole('region', { name: 'Posts' }).getByText(`${text}, updated`).waitFor()
     await screenChecks(pageV, 'Discover search results')
     await ctxV.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await pageV.getByRole('region', { name: 'Posts' }).getByRole('button', { name: 'Share' }).first().click()
+    // SP-UX-001 UX-05: Share opens the sheet; "Copy link" records the share with the share token in the link.
+    await pageV.getByRole('region', { name: 'Posts' }).getByTestId('share-action').first().click()
+    await pageV.getByTestId('share-copy').click()
     for (let i = 0; i < 20 && sql(`select count(*) from social.shares where member_id = '${v}'`) === '0'; i++) await new Promise((r) => setTimeout(r, 250))
     check('the share is recorded once, as one event', sql(`select count(*) from social.shares where member_id = '${v}'`) === '1'
       && sql(`select count(*) from analytics.events where name = 'post_shared' and actor_id = '${v}'`) === '1')
+    {
+      const copied = await pageV.evaluate(() => navigator.clipboard.readText())
+      check('the copied link carries the share token', /\/p\/[0-9a-f-]+\?(.*&)?s=/.test(copied), copied)
+    }
     check('nothing about the search was stored', sql(`select count(*) from analytics.events where actor_id = '${v}' and props::text ilike '%budget%'`) === '0')
     await ctxV.close()
 

@@ -89,8 +89,8 @@ J.run(async (browser) => {
   await olaCard.getByRole('button', { name: 'In your Clique (Ola Cooks, tap to remove)' }).waitFor()
   check('he follows Ola from the suggestions, and she is in his Clique',
     sql(`select e.source || '|' || (select count(*) from social.clique_members c where c.fan_id = e.follower_id and c.creator_id = e.creator_id and c.removed_at is null) from social.follow_events e where e.follower_id = '${k}' and e.creator_id = '${ola.id}' and e.action = 'followed'`) === 'discover|1')
-  await kai.page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await kai.page.getByRole('heading', { name: 'How My Split works' }).waitFor()
+  // SP-UX-001 UX-01: setup has 4 steps and ends here (no "How My Split works" step).
+  check('setup ends on People you might like, with no third explainer', (await kai.page.getByRole('heading', { name: 'How My Split works' }).count()) === 0)
   await kai.page.getByRole('button', { name: 'Go to my feed' }).click()
   await kai.page.getByRole('heading', { name: 'Home' }).waitFor()
 
@@ -150,14 +150,15 @@ J.run(async (browser) => {
   check('Home shows his Clique\'s posts', [ola.text[1], ola.text[0], bo.text[0]].some((t) => top.includes(t)), flat(top).slice(0, 120))
   check('a creator he doesn\'t follow is not in his Home', (await kai.page.getByText(max.text[0]).count()) === 0)
   await screenChecks(kai.page, 'Home, Clique first')
-  await feed.filter({ hasText: ola.text[0] }).first().getByRole('link', { name: '0 comments' }).click()
+  await feed.filter({ hasText: ola.text[0] }).first().getByTestId('post-permalink').click() // SP-UX-001: the card's time opens the post page (comments open inline on the card)
   await kai.page.waitForURL(`${APP}/app/post/${ola.posts[0]}`)
   check('opening the post is recorded once', await sqlEventually(`select count(*) from social.post_opens where viewer_id = '${k}' and post_id = '${ola.posts[0]}'`, '1') === '1')
 
   // ---------------------------------------------------------------------------
   step('6. He contributes: comment, save, repost, share (and a like earns nothing)')
   const pts = () => sql(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`)
-  await kai.page.getByRole('button', { name: /^Like, / }).first().click()
+  // SP-UX-001 r2: icons with counts; with no likes yet the button is named just "Like".
+  await kai.page.getByRole('button', { name: /^Like(, |$)/ }).first().click()
   await kai.page.getByRole('button', { name: /^Unlike, / }).first().waitFor()
   check('a like earns no Connection Points', await sqlEventually(`select count(*) from social.likes where user_id = '${k}'`, '1') === '1' && pts() === '0')
   await kai.page.getByLabel('Write a comment').fill('I made these last night and added peanuts, so good. Thanks for the clear steps!')
@@ -165,14 +166,17 @@ J.run(async (browser) => {
   await kai.page.getByTestId('comment').filter({ hasText: 'added peanuts' }).waitFor()
   await kai.page.getByRole('button', { name: 'Save', exact: true }).first().click()
   await kai.page.getByRole('button', { name: 'Saved (tap to remove)' }).first().waitFor()
-  await kai.page.getByRole('button', { name: 'Share', exact: true }).first().click()
-  await kai.page.getByRole('button', { name: 'Link copied' }).first().waitFor()
+  // SP-UX-001 UX-05: one Share action opens the sheet; Copy link copies the tokenized link and earns nothing by itself.
+  await kai.page.getByTestId('share-action').first().click()
+  await kai.page.getByTestId('share-copy').click()
+  await kai.page.getByTestId('toast-region').getByText('Link copied').first().waitFor()
   const shared = await kai.page.evaluate(() => navigator.clipboard.readText())
-  check('the shared link is the post preview carrying his referral code', shared.startsWith(`${APP}/p/${ola.posts[0]}?r=`))
+  check('the shared link is the post preview carrying his referral code', shared.startsWith(`${APP}/p/${ola.posts[0]}?r=`), shared)
   await screenChecks(kai.page, 'a post after commenting, saving and sharing')
   await kai.page.goto(`${APP}/app/post/${bo.posts[0]}`)
-  await kai.page.getByRole('button', { name: 'Repost, 0 reposts' }).click()
-  await kai.page.getByRole('button', { name: 'Undo repost, 1 repost' }).waitFor()
+  // SP-UX-001 r2: Repost is its own action on the card (the same server path as the Share sheet's old option).
+  await kai.page.getByTestId('repost-action').click()
+  await kai.page.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.").waitFor()
   check('comment 3 + save 2 + repost 5 = 10 recognized points in the ledger (gam2-v1)', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '10')) === '10', pts())
   check('copying a share link alone earns nothing: a share counts only once verified', sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'external_share'`) === '0')
   check('each contribution is credited to the creator it helped',
@@ -183,6 +187,8 @@ J.run(async (browser) => {
   // ---------------------------------------------------------------------------
   step('7. He refers Lu with his personal link; her own first follow qualifies it')
   await nav(kai.page).getByTitle('My Split').click()
+  // SP-UX-001 r2: Referrals is folded under "More about My Split"; open it as a member would.
+  await kai.page.getByTestId('split-more-referrals').locator('summary').click()
   await kai.page.getByTestId('referral-link').scrollIntoViewIfNeeded()
   const refLink = await kai.page.getByTestId('referral-link').innerText()
   check('Opportunities shows his personal link', /\/register\/[0-9a-f]{16}$/.test(refLink) && refLink.startsWith(`${APP}/register/`))
@@ -202,7 +208,7 @@ J.run(async (browser) => {
   await inviter.getByRole('button', { name: 'Not now' }).click()
   await inviter.getByText('No problem. You can follow them from their profile any time.').waitFor()
   check('joining alone earns Kai nothing: no follow, no referral yet', sql(`select count(*) from social.follows where follower_id = '${l}'`) === '0' && sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'qualified_referral'`) === '0')
-  await lu.page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
   await lu.page.getByRole('button', { name: 'Go to my feed' }).click()
   await lu.page.goto(`${APP}/app/u/${ola.username}`)
   await lu.page.getByRole('button', { name: 'Follow Ola Cooks' }).click()
@@ -213,7 +219,9 @@ J.run(async (browser) => {
 
   // ---------------------------------------------------------------------------
   step('8. My Split: recognized versus waiting for review, how it works, all simulated')
-  await kai.page.goto(`${APP}/app/split`)
+  // A fresh load (step 7 left this page on My Split, so a hash-only change would keep the old figures).
+  await kai.page.goto(`${APP}/app`)
+  await kai.page.goto(`${APP}/app/split#points`)
   const box = kai.page.getByTestId('split-points')
   await box.waitFor()
   const t8 = flat(await box.innerText())
@@ -221,25 +229,28 @@ J.run(async (browser) => {
   check('Reward-eligible 0, with 100 waiting for review', /Reward-eligible 0 From qualified referrals\. 100 waiting for review\./.test(t8), t8)
   check('the estimated value is labelled Simulated and is $0.00 until review', /Estimated value of your redeemable points Simulated \$0\.00/.test(t8), t8)
   check('the disclosure: simulated, no cash value, nothing paid out', /simulated.*no cash value.*nothing is paid out/i.test(await kai.page.getByTestId('split-disclosure').innerText()))
-  // Nov 28: his week is in Your Insights (performance); My Split keeps rewards.
+  // SP-UX-001 UX-20: referrals and contributions stay in My Split; Insights doesn't repeat them.
   await kai.page.goto(`${APP}/app/insights`)
-  await kai.page.getByTestId('contribution-insight').getByText('What happened').waitFor()
-  const week = flat(await kai.page.getByTestId('contribution-insight').innerText())
-  check('Your support: what happened, what it means, what to do next, and the referral waiting', /What happened.*What it means.*What to do next/i.test(week) && week.includes('Referrals: 1 joined · 1 waiting for review · 0 qualified'), week)
-  await kai.page.goto(`${APP}/app/split`)
+  await kai.page.getByTestId('retention-face').waitFor()
+  const week = flat(await kai.page.locator('main').innerText())
+  check('Insights repeats nothing from My Split (no referrals, no contribution panel)', (await kai.page.getByTestId('contribution-insight').count()) === 0 && !/Referrals?:/.test(week), week.slice(0, 200))
+  // SP-UX-001 r2: How My Split works is folded under "More about My Split"; its link opens it.
+  await kai.page.goto(`${APP}/app/split#how-more`)
   const intro = kai.page.getByTestId('my-split-intro')
   await intro.waitFor()
   const ti = flat(await intro.innerText())
   check('"How My Split works" is in My Split: recognized, redeemable after review, simulated, nothing paid', /Connection Points/.test(ti) && /redeemable after a quick review/.test(ti) && /nothing is paid/.test(ti), ti)
-  const all = flat(await kai.page.locator('main').innerText())
-  check('My Split shows no allocation percentages', !/\d+\s*%/.test(all))
+  // The hero's progress to the qualification target (SP-UX-001 UX-12) is progress, not an allocation share.
+  const target = await kai.page.getByTestId('split-hero-target').innerText().catch(() => '')
+  const all = flat((await kai.page.locator('main').innerText()).replace(target, ''))
+  check('My Split shows no allocation percentages', !/\d+\s*%/.test(all), all.match(/.{0,40}\d+\s*%.{0,20}/)?.[0] ?? '')
   await screenChecks(kai.page, 'My Split, Overview')
   // One scrolling page (Nov 28): recent activity, with the full history on request.
   if (await kai.page.getByRole('button', { name: 'Show full history' }).count()) await kai.page.getByRole('button', { name: 'Show full history' }).click()
   const hist = kai.page.getByTestId('points-history')
   await hist.waitFor()
   const h = flat(await hist.innerText())
-  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Reposted', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
+  check('History lists each contribution with the creator', ['Thoughtful comment', 'Saved a post', 'Reposted to your followers', 'Ola Cooks', 'Bo Travels'].every((x) => h.includes(x)), h)
   check('History shows the referral waiting for review', /Qualified referral/.test(h), h)
   await screenChecks(kai.page, 'My Split, recent activity')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')

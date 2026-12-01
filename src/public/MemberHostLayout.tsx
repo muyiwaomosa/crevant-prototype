@@ -27,7 +27,7 @@ export function MemberHostLayout({ account }: { account: ReactNode }) {
           <Link
             to="/app"
             aria-label="Splitpost home"
-            className="shrink-0 rounded-md focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white"
+            className="inline-flex min-h-10 shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
             <SplitpostWordmark compactBelow360 />
           </Link>

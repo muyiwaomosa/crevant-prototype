@@ -5,26 +5,32 @@ import { MySplitPage, RewardsReviewPage } from './split'
 import { NoticesPage } from './governance'
 import { AdsManagePage } from './ads'
 import { ControlCenterPage, InsightsPage } from './insights'
-import { HelpPage } from './guide'
+import { GuideReplays, HelpPage } from './guide'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { ModerationQueuePage, ModerationAppealsPage, ModerationReportPage } from './moderation'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
 import { VideoTestPage } from './video'
-import { PrivacySettingsPage, WelcomePage } from './pages'
+import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
+import { PostInsightsPage } from './postInsights'
+import { BoostPage } from './boost'
+import type { AppApi } from './api'
+import { AccountPage } from '../public/auth/AccountPage'
 
 /**
  * Every page of the members area under /app. Loaded on demand by
  * src/public/PublicApp.tsx, so visitors to the landing page, sign in and
- * public previews never download it.
+ * public previews never download it. `api` replaces the data layer, for
+ * tests and the screenshot harnesses only.
  */
-export default function MemberRoutes() {
+export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
   return (
     <Routes>
-      <Route element={<MemberArea />}>
+      <Route element={<MemberArea api={api} />}>
           <Route index element={<FeedPage />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="new" element={<ComposePage />} />
           <Route path="post/:id" element={<PostPage />} />
+          <Route path="post/:id/insights" element={<PostInsightsPage />} />
           <Route path="u/:username" element={<MemberPage />} />
           <Route path="clique" element={<CliquePage />} />
           <Route path="saved" element={<SavedPage />} />
@@ -42,7 +48,12 @@ export default function MemberRoutes() {
           <Route path="control" element={<ControlCenterPage />} />
           <Route path="advertise" element={<AdvertisePage />} />
           <Route path="privacy" element={<MemberPrivacyPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
+          {/* A stub for now: the Boost package builds this page. */}
+          <Route path="boost" element={<BoostPage />} />
+          {/* SP-UX-001 UX-16: your account, inside the members area's shell. */}
+          <Route path="account" element={<AccountPage inShell extra={<GuideReplays />} />} />
           <Route path="video-test" element={<VideoTestPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="feedback" element={<FeedbackPage />} />

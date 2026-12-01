@@ -156,7 +156,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -192,14 +192,12 @@ async function signIn(page, email) {
       await page.getByTestId('comment').filter({ hasText: 'saves me hours' }).waitFor()
       for (let i = 0; i < 20 && sql(`select count(*) from social.post_opens where viewer_id = '${a}' and post_id = '${post}'`) !== '1'; i++) await sleep(250)
       check('opening the post is recorded once', sql(`select count(*) from social.post_opens where viewer_id = '${a}'`) === '1')
-      // Nov 28: the supporter's week is part of Your Insights (performance), not My Split (rewards).
+      // SP-UX-001 UX-20: Insights is content, audience, connections and performance; contributions stay with My Split.
       await page.goto(`${APP}/app/insights`)
-      const panel = page.getByTestId('contribution-insight')
-      await panel.waitFor()
-      const t = (await panel.innerText()).replace(/\s+/g, ' ')
-      check('Your Insights says what happened, what it means and what to do next', /What happened.*What it means.*What to do next/i.test(t), t)
-      check('the fan sees their own connection this week', t.includes('You connected with 1 creator this week'), t)
-      await screenChecks(page, 'My Split with the contribution panel')
+      await page.getByTestId('retention-face').waitFor()
+      const t = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
+      check('Insights shows no contribution panel and no money (My Split keeps them)', (await page.getByTestId('contribution-insight').count()) === 0 && !/Actual income|Simulated \$|\$[0-9]+\.[0-9]{2}/.test(t.replace('Points and simulated rewards are in My Split.', '')) && /Points and simulated rewards are in My Split\./.test(t), t.slice(0, 200))
+      await screenChecks(page, 'Insights for a fan')
       await ctx.close()
     }
 
@@ -209,28 +207,30 @@ async function signIn(page, email) {
       const page = await ctx.newPage()
       await signIn(page, email('c'))
       await page.goto(`${APP}/app/profile`)
-      // Nov 28: the profile's Your Insights card opens one page with every section.
-      await page.getByTestId('insights-card').click()
-      await page.getByRole('heading', { name: 'Your Insights' }).waitFor()
+      // SP-UX-001 r2: the profile links to the one Insights hub, as does the chart in the header.
+      check('the profile links to the Insights hub', (await page.getByTestId('insights-entry').getAttribute('href')) === '/app/insights')
+      await page.getByTestId('member-header').getByRole('link', { name: 'Insights' }).click()
+      await page.getByRole('heading', { name: 'Insights', level: 1 }).waitFor()
+      // SP-UX-001 UX-06: the audience summary arrives with the server's answer (the migration is applied locally).
+      await page.getByTestId('audience-summary-section').waitFor()
       const sections = await page.getByRole('heading', { level: 2 }).allInnerTexts()
-      check('Your Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization']), JSON.stringify(sections))
+      check('Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Viewers, last 30 days', 'Top posts', 'Audience', 'Returning followers']), JSON.stringify(sections))
       const att = page.getByTestId('attention-face')
       await att.waitFor()
       const ta = (await att.innerText()).replace(/\s+/g, ' ')
       check('Attention: available to every follower, and how many saw a post', ta.includes('Every post was available to your follower. They saw at least one.'), ta)
       const aud = (await page.getByTestId('audience-insight').innerText()).replace(/\s+/g, ' ')
       check('Audience: where new followers came from (search)', /Where your new follower came from Search 1/.test(aud), aud)
-      await screenChecks(page, 'Your Insights')
+      await screenChecks(page, 'Insights')
       const ret = page.getByTestId('retention-face')
       await ret.waitFor()
       const tr = (await ret.innerText()).replace(/\s+/g, ' ')
       const expected = sql(`select count(*) from ops.connections(ops.week_start(now()), now()) where creator = '${c}'`)
       check('Retention: this week\'s connections match the database', tr.includes(`${expected} follower connected`) && expected === '1', `${expected}: ${tr.slice(0, 120)}`)
-      const money = page.getByTestId('money-face')
-      await money.waitFor()
-      const tm = (await money.innerText()).replace(/\s+/g, ' ')
-      check('Monetization: actual income, nothing paid; the simulated share is in My Split', /Actual income \$0\.00 Nothing is paid during the pilot/.test(tm) && /My Split/.test(tm), tm.slice(0, 200))
-      check('Monetization: no allocation percentages before legal review', !/\b(40|20)\s*%/.test(tm))
+      // UX-20: no earnings on Insights; a link to My Split instead.
+      check('Insights has no money section, only the link to My Split', (await page.getByTestId('money-face').count()) === 0 && (await page.getByTestId('insights-split-link').getByRole('link', { name: 'My Split' }).getAttribute('href')) === '/app/split')
+      const top = (await page.getByTestId('content-insights').innerText()).replace(/\s+/g, ' ')
+      check('Top posts: under 5 viewers nothing is listed, with the reason', (await page.getByTestId('top-post').count()) === 0 && /once a post reaches 5 viewers/.test(top), top)
       await ctx.close()
     }
 
@@ -239,7 +239,7 @@ async function signIn(page, email) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, f.email)
-      await page.goto(`${APP}/app/profile`)
+      await page.goto(`${APP}/app/settings`) // SP-UX-001 r2: the founder's tools are in Settings
       await page.getByRole('link', { name: 'Control Center' }).click()
       const cc = page.getByTestId('control-center')
       await cc.waitFor()

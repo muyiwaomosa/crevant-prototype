@@ -174,7 +174,7 @@ export function DiscoverGoalHint() {
       ? 'Follow creators you value here, then choose who joins your Clique. Following alone doesn’t add anyone to it.'
       : 'Supporting different creators you find here counts.'
   return (
-    <Link to="/app/split#goals" className="mb-4 flex items-center gap-3 rounded-2xl bg-[#e7f4f1] px-4 py-3 text-[13.5px] text-[#173f37]" data-testid="discover-goal-hint">
+    <Link to="/app/split#goals" className="mb-4 flex items-center gap-3 rounded-2xl bg-sp-secondary-tint px-4 py-3 text-meta text-sp-secondary-text" data-testid="discover-goal-hint">
       <span className="min-w-0 flex-1">
         <strong className="font-semibold">{goalText(step.metric).label}</strong> is one of your supporter goals: {step.value} of {step.target}. {how}
       </span>

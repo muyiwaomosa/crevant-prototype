@@ -31,6 +31,11 @@ export function useMyProfile(): ProfileState {
   return p
 }
 
+/** The same, or null outside the members area (a card shown on its own). */
+export function useMaybeMyProfile(): ProfileState | null {
+  return useContext(ProfileContext)
+}
+
 export type GateStatus =
   | { kind: 'loading' }
   | { kind: 'no_access'; access: AccessState }

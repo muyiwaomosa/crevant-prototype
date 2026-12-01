@@ -2,27 +2,27 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, Heart, MessageCircle, MoreHorizontal, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
+import { Check, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
-import { PotentialPoints } from './connection'
 import { useProgressContext } from './journey'
-import { Card, buttonClass } from '../components/ui'
+import { Card, Chip, buttonClass, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
-import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post } from './api'
+import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
 import { useAppApi } from './AppApiContext'
 import { useTrackView } from './ViewTracker'
 import { ReportButton } from './moderation'
 import { PictureAvatar } from './avatars'
 import { PostPhoto } from './media'
 import { PostVideo } from './video'
-import { EditPost, PostMetaLine, SaveRepostButtons, ShareButton } from './content'
-import { tintFor } from './tiles'
+import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
+import { InlineComments, useInlineComments } from './inlineComments'
+import { PostViewsButton } from './postInsights'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
-export function MemberAvatar({ member, size = 40 }: { member: MemberSummary; size?: number }) {
-  return <PictureAvatar id={member.id} name={member.displayName} size={size} />
+export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
+  return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
 }
 
 /**
@@ -42,16 +42,16 @@ export function profilePath(member: { username?: string | null } | null | undefi
  * initials) is hidden from assistive technology, so the link's name is exactly that text and
  * never conflicts with initials shown on screen (WCAG 2.5.3, axe label-content-name-mismatch).
  */
-export function MemberAvatarLink({ member, size = 40 }: { member: MemberSummary; size?: number }) {
+export function MemberAvatarLink({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   const to = profilePath(member)
-  if (!to) return <MemberAvatar member={member} size={size} />
+  if (!to) return <MemberAvatar member={member} size={size} ring={ring} className={className} />
   return (
     <Link
       to={to}
       className="relative inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
       data-testid="member-avatar-link"
     >
-      <MemberAvatar member={member} size={size} />
+      <MemberAvatar member={member} size={size} ring={ring} className={className} />
       <span className="sr-only">{`${member.displayName}'s profile`}</span>
     </Link>
   )
@@ -105,18 +105,35 @@ export function ErrorNote({ error }: { error: unknown }) {
   return <Message tone="error">{messageFor(error)}</Message>
 }
 
-/** One post, with like, comment and (for your own posts) delete. Likes update straight away and roll back on failure. */
+/**
+ * One post: the approved preview's card (.post, direction B). White, radius
+ * 22, a 1px hairline and the soft card shadow, padding 14px 16px 6px; the
+ * byline (40px avatar with the Clique ring, name and Clique chip, handle ·
+ * time · topic, and "···"), the text at 15/1.55, media inset at radius 16 and
+ * 4:3, then the actions in the order every social app uses (SP-UX-001 r2):
+ * Like (it earns nothing), Comment (inline, UX-07), Repost (to your
+ * followers' Home), Share (outside Splitpost: the sheet), Save and, at the
+ * right on your own posts only, the eye with the unique-viewer count, which
+ * opens the post's insights (UX-06). The same row on every format (text,
+ * photo, video, resurfaced shares) and on the post's own page. Likes update
+ * straight away and roll back on failure.
+ */
 export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; onDeleted?: (id: string) => void; linkToPost?: boolean }) {
   const api = useAppApi()
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
   const trackView = useTrackView(post.id, !post.isMine)
   const [liked, setLiked] = useState(post.likedByMe)
   const [likes, setLikes] = useState(post.likeCount)
+  const [comments, setComments] = useState(post.commentCount)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [body, setBody] = useState(post.body)
+  const [commentsOpen, toggleComments] = useInlineComments(post.id)
+  const commentsId = useId()
   useEffect(() => setBody(post.body), [post.body])
+  useEffect(() => setComments(post.commentCount), [post.commentCount])
   // The official welcome post shows the visual "How Splitpost works" (officialWelcome.tsx).
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
   // Follow the server's values when they change (a refreshed feed), but never
@@ -162,180 +179,179 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
     }
   }
 
-  // Approved design (SP-DESIGN-002, V1): photos and videos run edge to edge
-  // at the top of the card with the creator over the image; short text posts
-  // use the display face.
-  const media = post.media?.kind === 'photo' || post.media?.kind === 'video'
-  const display = !media && body.length > 0 && body.length <= 160 && !body.includes('\n')
-  const header = (overlay: boolean) => (
-    <header
-      className={clsx(
-        'flex items-center gap-3',
-        overlay &&
-          'pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-black/55 to-transparent px-4 pb-8 pt-4 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_a]:inline-flex [&_a]:min-h-6 [&_a]:items-center [&_a]:text-white [&_p]:text-white/90',
-      )}
-    >
-      <span className={clsx(overlay && 'pointer-events-auto rounded-full ring-2 ring-white')}>
-        <MemberAvatarLink member={post.author} />
-      </span>
-      <div className="min-w-0 flex-1 leading-tight">
-        <MemberLink member={post.author} />
-        <p className="truncate text-[13px] text-ink-500">
-          {profilePath(post.author) && (
-            <>
-              <MemberUsername member={post.author} /> ·{' '}
-            </>
-          )}
-          <When iso={post.createdAt} />
-          <PostMetaLine postId={post.id} />
-        </p>
-      </div>
-      {post.authorInMyClique && (
-        <span
-          className={clsx(
-            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold',
-            overlay ? 'bg-sp-accent text-ink-900 [text-shadow:none]' : 'bg-brand-50 text-brand-700',
-          )}
-        >
-          <Users className="h-3.5 w-3.5" aria-hidden="true" /> Clique
-        </span>
-      )}
-    </header>
-  )
+  const resurfaced = post as Partial<ResurfacedPost>
+  const sharer = resurfaced.sharedBy ?? post.repostedBy ?? null
+  const ownMenu = post.isMine && !!onDeleted
 
   return (
-    <Card className={clsx('overflow-hidden rounded-[26px]', media ? 'p-0' : 'p-4 sm:p-5')}>
+    <Card className="px-4 pb-1.5 pt-3.5">
       <article ref={trackView} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
-        {post.repostedBy && <RepostedBy by={post.repostedBy} media={media} />}
-        {media ? (
-          <div className="relative">
-            {header(true)}
-            {post.media?.kind === 'photo' && <PostPhoto post={post} bleed />}
-            {post.media?.kind === 'video' && <PostVideo post={post} bleed />}
+        {sharer && <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />}
+        <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+          {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
+          <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
+          <div className="min-w-0">
+            <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-body leading-normal [&>a]:font-[650] [&>span]:font-[650]">
+              <MemberLink member={post.author} />
+              {post.authorInMyClique && (
+                <Chip tone="clique" className="h-5 px-1.5">
+                  Clique
+                </Chip>
+              )}
+            </p>
+            <p className="truncate text-meta leading-normal text-sp-muted">
+              {profilePath(post.author) && (
+                <>
+                  <MemberUsername member={post.author} /> ·{' '}
+                </>
+              )}
+              {/* The time opens the post's own page (its link, full comments), as it did before the cards were redrawn. */}
+              {linkToPost ? (
+                <Link to={`/app/post/${post.id}`} className="hover:underline" data-testid="post-permalink">
+                  <When iso={post.createdAt} />
+                </Link>
+              ) : (
+                <When iso={post.createdAt} />
+              )}
+              <PostMetaLine postId={post.id} />
+            </p>
+          </div>
+          {!post.isMine && (
+            <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
+              <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
+            </OverflowMenu>
+          )}
+          {ownMenu && (
+            <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect>
+              <EditMenuItem post={post} onEdit={() => setEditing(true)} />
+              <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
+                <Trash2 className="size-4" aria-hidden="true" /> Delete post
+              </button>
+            </OverflowMenu>
+          )}
+        </header>
+        {officialWelcome ? (
+          <div className="-mx-4 mt-3">
+            <OfficialWelcomeBody body={post.body} postId={linkToPost ? post.id : undefined} />
           </div>
         ) : (
-          header(false)
+          body !== '' &&
+          !editing && (
+            <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink">
+              <LinkedText text={body} />
+            </p>
+          )
         )}
-        <div className={clsx(media && 'px-4 pb-4 sm:px-5')}>
-        {officialWelcome ? (
-          <div className="-mx-4 mt-3 sm:-mx-5">
-            <OfficialWelcomeBody postId={linkToPost ? post.id : undefined} />
+        {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+        {post.media?.kind === 'photo' && <PostPhoto post={post} frame="4/3" />}
+        {post.media?.kind === 'video' && <PostVideo post={post} />}
+        {confirming && (
+          <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
+            <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>
+            <span className="flex gap-2">
+              <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={buttonClass('secondary', 'sm')}>
+                Keep
+              </button>
+              <button type="button" onClick={remove} disabled={busy} className={buttonClass('danger', 'sm')}>
+                Delete
+              </button>
+            </span>
           </div>
-        ) : body !== '' && (
-          <p
-            className={clsx(
-              'mt-3 whitespace-pre-wrap break-words',
-              display
-                ? 'rounded-[20px] px-5 py-6 font-display text-[22px] font-extrabold leading-snug sm:px-6 sm:py-7 sm:text-[24px]'
-                : 'text-[15px] leading-relaxed text-ink-800',
-            )}
-            // SP-UAT-001: a short text post is the content, so it gets the approved display face on its own brand tint.
-            style={display ? { background: tintFor(post.id).bg, color: tintFor(post.id).fg } : undefined}
-            data-display={display ? 'true' : undefined}
-          >
-            <LinkedText text={body} />
-          </p>
         )}
-        <footer className="mt-3 flex flex-wrap items-center gap-1">
+        <footer className="-mx-2 mt-2 flex items-center gap-0.5" data-testid="post-actions">
+          {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
           <button
             type="button"
             onClick={toggleLike}
             disabled={busy}
             aria-pressed={liked}
-            className={clsx(
-              'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition',
-              liked ? 'bg-[#fde8ea] text-[#b4233a]' : 'text-ink-600 hover:bg-ink-100',
-            )}
+            title={liked ? 'Unlike' : 'Like'}
+            className={clsx(actionClass, liked && 'text-danger')}
+            data-testid="like-action"
           >
-            <Heart className={clsx('h-[18px] w-[18px]', liked && 'fill-current')} aria-hidden="true" />
-            {/* Named "Like, 3 likes" from the visible count plus screen-reader text,
-                so speech and sight match (WCAG 2.5.3). Words, not brackets, so every
-                browser joins the parts the same way. */}
-            <span className="sr-only">{liked ? 'Unlike, ' : 'Like, '}</span>
-            <span className="tabular-nums">{likes}</span>
-            <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
+            <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+            <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
+            {likes > 0 && (
+              <>
+                <span className="tabular-nums">{likes}</span>
+                <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
+              </>
+            )}
           </button>
           {linkToPost ? (
-            <Link
-              to={`/app/post/${post.id}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-600 hover:bg-ink-100"
+            <button
+              type="button"
+              onClick={toggleComments}
+              aria-expanded={commentsOpen}
+              aria-controls={commentsOpen ? commentsId : undefined}
+              title="Comment"
+              className={clsx(actionClass, commentsOpen && 'text-brand-600')}
+              data-testid="comment-toggle"
             >
-              <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
-              {/* Named "2 comments" from its visible count (WCAG 2.5.3). */}
-              <span className="tabular-nums">{post.commentCount}</span>
-              <span className="sr-only">{post.commentCount === 1 ? ' comment' : ' comments'}</span>
-            </Link>
-          ) : (
-            <span className="inline-flex h-9 items-center gap-1.5 px-3 text-sm font-semibold text-ink-600">
-              <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
-              <span className="tabular-nums">{post.commentCount}</span>
-              <span className="sr-only">{post.commentCount === 1 ? ' comment' : ' comments'}</span>
-            </span>
-          )}
-          <SaveRepostButtons post={post} />
-          <ShareButton post={post} />
-          {!post.isMine && (
-            <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="ml-auto">
-              <ReportButton target="post" targetId={post.id} name={post.author.displayName} />
-            </OverflowMenu>
-          )}
-          {post.isMine && onDeleted && (
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 has-[.post-editor]:w-full">
-              {!confirming && <EditPost post={{ ...post, body }} onEdited={setBody} />}
-              {confirming ? (
+              <MessageSquare className="size-5" aria-hidden="true" />
+              {/* Named "2 comments" (or "Comment") from what is visible (WCAG 2.5.3). */}
+              {comments > 0 ? (
                 <>
-                  <span className="text-sm text-ink-600">Delete this post?</span>
-                  <button type="button" onClick={remove} disabled={busy} className={buttonClass('danger', 'sm')}>
-                    Delete
-                  </button>
-                  <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={buttonClass('secondary', 'sm')}>
-                    Keep
-                  </button>
+                  <span className="tabular-nums">{comments}</span>
+                  <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirming(true)}
-                  aria-label="Delete post"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-800"
-                >
-                  <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
-                </button>
+                <span className="sr-only">Comment</span>
               )}
-            </div>
+            </button>
+          ) : (
+            // The post's own page: the comments are below, so the count is a label, not a button.
+            <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
+              <MessageSquare className="size-5" aria-hidden="true" />
+              <span className="tabular-nums">{comments}</span>
+              <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
+            </span>
           )}
+          <RepostButton post={post} />
+          <ShareAction post={post} />
+          <SaveButton post={post} />
+          <PostViewsButton post={post} />
         </footer>
-        <PotentialPoints post={post} />
         {error !== null && (
-          <div className="mt-3">
+          <div className="mt-2">
             <ErrorNote error={error} />
           </div>
         )}
-        </div>
+        {linkToPost && commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
       </article>
     </Card>
   )
 }
 
-/**
- * Who reposted a post into Home, apart from its original author (who stays in
- * the card's header): their own picture, name and username, each linking to
- * their own profile. A reposter the app can't link to is never named.
- */
-function RepostedBy({ by, media }: { by: MemberSummary; media: boolean }) {
+const menuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
+
+/** "Edit post" in the own-post menu, only where posts can be edited (the content migration). */
+function EditMenuItem({ post, onEdit }: { post: Post; onEdit: () => void }) {
+  const { meta, available } = usePostMeta(post.id)
+  if (!available || !meta) return null
   return (
-    <p
-      className={clsx('mb-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold text-ink-600', media && 'px-4 pt-3 sm:px-5')}
-      data-testid="reposted-by"
-    >
-      <Repeat2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+    <button type="button" onClick={onEdit} className={menuItemClass}>
+      <Pencil className="size-4" aria-hidden="true" /> Edit post
+    </button>
+  )
+}
+
+/**
+ * Who shared a post into Home, apart from its original author (who stays in
+ * the card's byline): "[Name] reposted", or "[Name] and 2 others reposted" when
+ * more people the member follows shared it (UX-04). The sharer links to their
+ * own profile; one the app can't link to is never named.
+ */
+function SharedBy({ by, others }: { by: MemberSummary; others: number }) {
+  const rest = others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'}` : ''
+  return (
+    <p className="mb-2.5 flex min-w-0 items-center gap-1.5 text-meta font-medium text-sp-muted" data-testid="reposted-by">
+      <Repeat2 className="size-[15px] shrink-0" aria-hidden="true" />
       {profilePath(by) ? (
-        <>
-          <MemberAvatarLink member={by} size={20} />
-          <span className="min-w-0">
-            Reposted by <MemberLink member={by} className="text-[13px]" /> <MemberUsername member={by} className="font-normal text-ink-500" />
-          </span>
-        </>
+        <span className="min-w-0 truncate">
+          <MemberLink member={by} className="text-meta font-bold text-sp-muted" />
+          {rest} reposted
+        </span>
       ) : (
         <span>Reposted</span>
       )}
@@ -343,8 +359,22 @@ function RepostedBy({ by, media }: { by: MemberSummary; media: boolean }) {
   )
 }
 
-/** "···": less frequent actions (report, block), out of the way until needed. */
-export function OverflowMenu({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+/** "···": less frequent actions (report, edit, delete), out of the way until needed. */
+export function OverflowMenu({
+  label,
+  children,
+  className,
+  placement = 'above',
+  closeOnSelect = false,
+}: {
+  label: string
+  children: React.ReactNode
+  className?: string
+  /** above: opens upward (a footer); below: opens downward (beside a byline). */
+  placement?: 'above' | 'below'
+  /** Close after choosing an item (items that only change the page; not ones that open their own dialog). */
+  closeOnSelect?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -366,12 +396,18 @@ export function OverflowMenu({ label, children, className }: { label: string; ch
         aria-expanded={open}
         aria-label={label}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-700 hover:bg-ink-100"
+        className="inline-flex size-10 items-center justify-center rounded-full text-ink-500 transition-colors duration-150 ease-out hover:bg-ink-100 hover:text-ink-900"
       >
-        <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+        <MoreHorizontal className="size-5" aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute bottom-full right-0 z-20 mb-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-white p-2 text-left shadow-lg ring-1 ring-ink-100">
+        <div
+          onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
+          className={clsx(
+            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-card p-1.5 text-left shadow-sheet ring-1 ring-hairline motion-safe:animate-fade',
+            placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
+          )}
+        >
           {children}
         </div>
       )}
@@ -379,7 +415,7 @@ export function OverflowMenu({ label, children, className }: { label: string; ch
   )
 }
 
-/** A text box with a character count, for posts and comments. */
+/** A text box with a character count, for posts and comments (no count for inline replies, UX-07). */
 export function TextComposer({
   label,
   placeholder,
@@ -387,6 +423,9 @@ export function TextComposer({
   submitLabel,
   onSubmit,
   rows = 3,
+  counter = true,
+  autoFocus = false,
+  variant = 'default',
 }: {
   label: string
   placeholder: string
@@ -395,6 +434,11 @@ export function TextComposer({
   /** requestId stays the same for the same text until it succeeds, so a retry is stored once. */
   onSubmit: (text: string, requestId: string) => Promise<void>
   rows?: number
+  /** False: no visible count (UX-07); only a plain note if the text is too long. */
+  counter?: boolean
+  autoFocus?: boolean
+  /** inline: the preview's .composer under a card (14px, radius 14, a 64px box). */
+  variant?: 'default' | 'inline'
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -430,7 +474,7 @@ export function TextComposer({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'}>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -440,13 +484,25 @@ export function TextComposer({
         onChange={(e) => setText(e.target.value)}
         rows={rows}
         placeholder={placeholder}
-        className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+        autoFocus={autoFocus}
+        className={clsx(
+          'block w-full bg-white text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200',
+          variant === 'inline'
+            ? 'min-h-16 resize-none rounded-[14px] border border-hairline px-3 py-2.5 text-sm'
+            : 'resize-y rounded-2xl border border-ink-200 px-4 py-3 text-body leading-relaxed',
+        )}
       />
-      <div className="flex items-center justify-between gap-3">
-        <span className={clsx('text-[13px] tabular-nums', over ? 'font-semibold text-[#b4233a]' : 'text-ink-500')} aria-live="polite">
-          {length}/{max}
-        </span>
-        <button type="submit" disabled={busy || length === 0 || over} className={buttonClass('primary', 'sm')}>
+      <div className={clsx('flex items-center justify-between', variant === 'inline' ? 'gap-2' : 'gap-3')}>
+        {counter ? (
+          <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')} aria-live="polite">
+            {length}/{max}
+          </span>
+        ) : (
+          <span className="text-meta font-semibold text-danger" aria-live="polite">
+            {over ? `That's longer than ${max.toLocaleString('en-US')} characters. Shorten it to send.` : ''}
+          </span>
+        )}
+        <button type="submit" disabled={busy || length === 0 || over} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
           {busy ? 'Sending…' : submitLabel}
         </button>
       </div>
@@ -579,17 +635,17 @@ export function RelationshipButtons({
             type="button"
             disabled={busy}
             onClick={() => run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)}
-            className={clsx(buttonClass('secondary', 'sm'), 'bg-[#fde6d3] text-[#5a2a0b] ring-[#f6b888] hover:bg-[#fbd9bd]')}
+            className={clsx(buttonClass('secondary', 'sm'), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
           >
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
           </button>
         ) : (
-          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-[#f3a970]'))
+          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
         )}
         <p className="sr-only" aria-live="polite" data-testid="relationship-notice">
           {notice}
         </p>
-        {error !== null && <p className="mt-1 max-w-40 text-[12px] text-[#b4233a]">{messageFor(error)}</p>}
+        {error !== null && <p className="mt-1 max-w-40 text-caption text-danger">{messageFor(error)}</p>}
       </div>
     )
 
@@ -623,13 +679,13 @@ export function RelationshipButtons({
               onClick={() =>
                 run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)
               }
-              className={clsx(buttonClass('secondary', size), 'bg-[#fde6d3] text-[#5a2a0b] ring-[#f6b888] hover:bg-[#fbd9bd]')}
+              className={clsx(buttonClass('secondary', size), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
             >
               <Check className="h-4 w-4" aria-hidden="true" /> In your Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
             </button>
           ) : (
             // Approved design: Join Clique in the Clique's apricot.
-            !prompt && addToClique(clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-[#f3a970]'))
+            !prompt && addToClique(clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
           ))}
         {busy && (
           <span className="text-sm text-ink-500" aria-hidden="true">

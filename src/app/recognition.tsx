@@ -41,8 +41,16 @@ const ACTION_GOAL: Record<string, string> = {
 
 type Shown = { id: number; title: string; detail: string; bar?: { value: number; target: number } }
 export type AwardTarget = { postId: string; action: AwardAction }
+/** What the server confirmed for a contribution: the same words the toast would say, and the points (0 for a limit or nothing). */
+export type Confirmed = { title: string; detail: string; points: number; status: LatestAward['status'] | 'recognized_entry' }
+/**
+ * silent: the caller shows the confirmation itself (inline under a comment, or
+ * in its own toast), so nothing is shown here. Resolves with what the server
+ * confirmed, or null when it confirmed nothing (never inferred on the device).
+ */
+export type RecognizeOptions = { silent?: boolean }
 type Api = {
-  recognize: (target?: AwardTarget) => void
+  recognize: (target?: AwardTarget, options?: RecognizeOptions) => Promise<Confirmed | null>
   published: () => void
   progressed: (metric: string, title: string) => Promise<void>
   /** An award the server already returned (a video completion report): said, then the score is refreshed. */
@@ -50,7 +58,7 @@ type Api = {
   /** A plain message with no points (a shared link). */
   say: (title: string, detail: string) => void
 }
-const Ctx = createContext<Api>({ recognize: () => {}, published: () => {}, progressed: async () => {}, announce: () => {}, say: () => {} })
+const Ctx = createContext<Api>({ recognize: async () => null, published: () => {}, progressed: async () => {}, announce: () => {}, say: () => {} })
 
 /** Says an award the server returned elsewhere (the video completion report). */
 export function useAnnounceAward() {
@@ -92,13 +100,14 @@ export function publishedText(progress: MyProgress | null): Shown | null {
 }
 
 /** The message for one recorded entry: what was recognized and, if known, the goal it moved. */
-export function recognitionText(entry: PointsEntry, progress: MyProgress | null): Shown | null {
+export function recognitionText(entry: PointsEntry, progress: MyProgress | null, unified = false): Shown | null {
   const label = RECOGNIZED_ACTION[entry.action]
   if (!label || entry.points <= 0 || !['recognized', 'pending_review', 'approved'].includes(entry.status)) return null
   if (entry.status === 'pending_review') return { id: entry.id, title: `${label} recorded`, detail: 'It counts once a quick review is done.' }
   let detail = 'It counts toward your Connection Points.'
   const metric = ACTION_GOAL[entry.action]
-  if (progress?.enabled && metric && progress.consumer.status === 'in_progress') {
+  // Rules 1.1: no supporter goals while the one-currency economy is on.
+  if (!unified && progress?.enabled && metric && progress.consumer.status === 'in_progress') {
     const step: GoalStep | undefined = progress.consumer.steps.find((s) => s.metric === metric)
     if (step && step.target !== null)
       return {
@@ -135,16 +144,18 @@ function snapshot(p: Extract<MyProgress, { enabled: true }>): Snapshot {
  * returning supporters), so this reads the server's progress whenever it is
  * refreshed. The first time on a device only records where things stand.
  */
-export function milestoneText(before: Snapshot, p: Extract<MyProgress, { enabled: true }>): Shown | null {
+export function milestoneText(before: Snapshot, p: Extract<MyProgress, { enabled: true }>, unified = false): Shown | null {
   const now = snapshot(p)
-  for (const a of ['consumer', 'creator'] as const) {
+  // Rules 1.1: supporters qualify at the Connection Score target, not by goals, while the one-currency economy is on.
+  const audiences = unified ? (['creator'] as const) : (['consumer', 'creator'] as const)
+  for (const a of audiences) {
     if (before.status[a] === now.status[a]) continue
     if (now.status[a] === 'under_review')
       return { id: -2, title: `All 5 ${WHO[a]} goals met`, detail: 'Your eligibility review has started. Nothing unlocks until it is approved.' }
     if (now.status[a] === 'qualified')
       return { id: -2, title: `Qualified for ${WHO[a]} earnings`, detail: 'Your eligibility review was approved. These simulated earnings are unlocked.' }
   }
-  const fresh = now.met.filter((m) => !before.met.includes(m))
+  const fresh = now.met.filter((m) => !before.met.includes(m) && (!unified || m.startsWith('creator:')))
   if (fresh.length === 0) return null
   const [a, metric] = fresh[0].split(':') as [GoalAudience, string]
   const { done, total } = journeyProgress(p[a])
@@ -175,6 +186,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
 
   // Milestones and qualification decisions, whenever the shared progress changes.
   const current = progressCtx?.progress
+  const unified = connection?.progress?.unifiedEconomy === true
   useEffect(() => {
     if (!current || !current.enabled) return
     const key = `splitpost.milestones.${profile.id}`
@@ -191,10 +203,10 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       // Recognized again next time at worst.
     }
     if (!before || !Array.isArray(before.met)) return
-    const text = milestoneText(before, current)
+    const text = milestoneText(before, current, unified)
     // One message at a time: a contribution message just shown already says it.
     if (text && Date.now() - lastShown.current > 1500) show(text)
-  }, [current, profile.id, show])
+  }, [current, profile.id, show, unified])
 
   const announce = useCallback(
     (award: LatestAward) => {
@@ -207,36 +219,42 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
   )
   const say = useCallback((title: string, detail: string) => show({ id: -6, title, detail }), [show])
 
-  const recognize = useCallback((target?: AwardTarget) => {
-    const asked = Date.now()
-    void (async () => {
-      try {
-        if (target) {
-          const award = await api.latestAward(target.postId, target.action)
-          if (award !== null) {
-            const text = awardText(award)
-            if (!text) return
-            show({ id: -4, ...text })
-            await Promise.all([connection?.refresh(), progressCtx?.refresh()])
-            return
+  const recognize = useCallback(
+    (target?: AwardTarget, options?: RecognizeOptions): Promise<Confirmed | null> => {
+      const asked = Date.now()
+      const silent = options?.silent === true
+      return (async () => {
+        try {
+          if (target) {
+            const award = await api.latestAward(target.postId, target.action)
+            if (award !== null) {
+              const text = awardText(award)
+              if (!text) return null
+              if (!silent) show({ id: -4, ...text })
+              await Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
+              return { ...text, points: award.status === 'limit_reached' ? 0 : award.points, status: award.status }
+            }
+            // Before app_latest_award: likes earned nothing, so nothing is said.
+            if (target.action === 'like') return null
           }
-          // Before app_latest_award: likes earned nothing, so nothing is said.
-          if (target.action === 'like') return
+          const rows = await api.myPointsHistory()
+          const latest = rows.find((r) => !announced.current.has(r.id) && Math.abs(asked - Date.parse(r.createdAt)) < WINDOW_MS)
+          if (!latest) return null
+          announced.current.add(latest.id)
+          // Refreshing the shared progress also moves the goal strip and the rest of the app.
+          const progress = progressCtx ? await progressCtx.refresh() : await api.myProgress().catch(() => null)
+          const text = recognitionText(latest, progress, unified)
+          if (!text) return null
+          if (!silent) show(text)
+          return { title: text.title, detail: text.detail, points: latest.points, status: 'recognized_entry' as const }
+        } catch {
+          // Recognition is a courtesy: never interrupt the member over it.
+          return null
         }
-        const rows = await api.myPointsHistory()
-        const latest = rows.find((r) => !announced.current.has(r.id) && Math.abs(asked - Date.parse(r.createdAt)) < WINDOW_MS)
-        if (!latest) return
-        announced.current.add(latest.id)
-        // Refreshing the shared progress also moves the goal strip and the rest of the app.
-        const progress = progressCtx ? await progressCtx.refresh() : await api.myProgress().catch(() => null)
-        const text = recognitionText(latest, progress)
-        if (!text) return
-        show(text)
-      } catch {
-        // Recognition is a courtesy: never interrupt the member over it.
-      }
-    })()
-  }, [api, progressCtx, connection, show])
+      })()
+    },
+    [api, progressCtx, connection, show, unified],
+  )
 
   const published = useCallback(() => {
     void (async () => {
@@ -251,7 +269,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
 
   const progressed = useCallback(
     async (metric: string, title: string) => {
-      if (!progressCtx) return
+      if (!progressCtx || unified) return
       const value = (p: MyProgress | null | undefined) =>
         p && p.enabled && p.consumer.status === 'in_progress' ? p.consumer.steps.find((st) => st.metric === metric) : undefined
       const before = value(progressCtx.progress)?.value
@@ -269,7 +287,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
         // A courtesy only.
       }
     },
-    [progressCtx, show],
+    [progressCtx, show, unified],
   )
 
   return (
@@ -278,22 +296,22 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
         {shown && (
           <div
-            className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-[#13203f] px-4 py-3 text-white shadow-lg motion-safe:animate-[rise_.25s_ease-out]"
+            className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg motion-safe:animate-[rise_.25s_ease-out]"
             data-testid="recognition"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0f7a64]" aria-hidden="true">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-success" aria-hidden="true">
               <Check className="h-4 w-4" strokeWidth={3} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold">{shown.title}</span>
-              {shown.detail && <span className="block text-[12.5px] text-[#c9d4ea]">{shown.detail}</span>}
+              <span className="block text-body font-semibold">{shown.title}</span>
+              {shown.detail && <span className="block text-meta text-sp-muted-on-dark">{shown.detail}</span>}
               {shown.bar && (
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true" data-testid="recognition-bar">
-                  <span className="block h-full rounded-full bg-[#a8d9cf]" style={{ width: `${Math.round((shown.bar.value / shown.bar.target) * 100)}%` }} />
+                  <span className="block h-full rounded-full bg-sp-secondary" style={{ width: `${Math.round((shown.bar.value / shown.bar.target) * 100)}%` }} />
                 </span>
               )}
             </span>
-            <button type="button" onClick={() => setShown(null)} className="rounded-full p-1 text-[#c9d4ea] hover:text-white" aria-label="Dismiss">
+            <button type="button" onClick={() => setShown(null)} className="rounded-full p-1 text-sp-muted-on-dark hover:text-white" aria-label="Dismiss">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

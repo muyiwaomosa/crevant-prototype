@@ -1,36 +1,40 @@
 import clsx from 'clsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { CheckCircle2, Compass, Home, Plus, User } from 'lucide-react'
-import { MySplitIcon } from '../components/MySplitIcon'
-import { Wordmark } from '../components/Wordmark'
-import { buttonClass } from '../components/ui'
+import { CheckCircle2 } from 'lucide-react'
+import { SplitpostLogo } from '../logo/SplitpostLogo'
+import { BRAND } from '../brand'
+import { ToastProvider, buttonClass } from '../components/ui'
 import { useAuth } from '../auth/AuthProvider'
 import { AuthCard, Field, Message, Spinner } from '../public/auth/AuthUi'
-import { AppApiProvider, ProfileProvider, useAppApi, useMyProfile, useProfileGate } from './AppApiContext'
+import { AccountPage } from '../public/auth/AccountPage'
+import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
 import { displayNameProblem, messageFor, usernameProblem, type AppApi, type MyDetails, type RegistrationOutcome } from './api'
 import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
 import { ModerationProvider } from './moderation'
-import { FeedbackProvider, SendFeedbackLink } from './feedback'
+import { FeedbackProvider } from './feedback'
 import { MediaProvider } from './media'
 import { VideoProvider } from './video'
-import { AvatarProvider, PictureAvatar } from './avatars'
+import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
-import { TourProvider } from './tour'
+import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
+import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
  * it). Until a member has chosen a username and display name, every page
- * shows the setup step instead. /app/account stays outside this area, so
- * members can always reach sign-out.
+ * shows the setup step instead. /app/account (SP-UX-001 UX-16) is in this
+ * area's shell once the member can use the app; before that (no pilot
+ * access, setup not finished) it stands alone, so members can always reach
+ * sign-out.
  */
 export function MemberArea({ api }: { api?: AppApi } = {}) {
   return (
@@ -40,9 +44,14 @@ export function MemberArea({ api }: { api?: AppApi } = {}) {
   )
 }
 
+/** Whether this is the account page, which every signed-in member can reach. */
+function useOnAccountPage() {
+  return useLocation().pathname.replace(/\/+$/, '') === '/app/account'
+}
+
 function Gate() {
   const { status, reload } = useProfileGate()
-  const [, setWelcomed] = useState(0)
+  const onAccount = useOnAccountPage()
   if (status.kind === 'loading') {
     return (
       <Frame>
@@ -50,6 +59,12 @@ function Gate() {
       </Frame>
     )
   }
+  if (onAccount && status.kind !== 'ready')
+    return (
+      <main id="main">
+        <AccountPage />
+      </main>
+    )
   if (status.kind === 'no_access' && status.access.status === 'attestation_required') return <ConfirmAdult onConfirmed={reload} />
   if (status.kind === 'no_access') {
     const s = status.access.status
@@ -77,21 +92,17 @@ function Gate() {
     )
   }
   if (status.kind === 'incomplete') {
-    // SP-UX-002: someone who has never heard of Splitpost sees why it exists before any setup.
-    const id = status.profile.id
-    if (!welcomeSeen(id))
-      return (
-        <WelcomeIntro
-          onDone={() => {
-            markWelcomeSeen(id)
-            setWelcomed((n) => n + 1)
-          }}
-        />
-      )
-    return <SetupProfile onSaved={reload} createdAt={status.profile.createdAt} />
+    // SP-UX-001 UX-01: the welcome comes once per account, right before setup.
+    return (
+      <WelcomeFirst id={status.profile.id}>
+        <SetupProfile onSaved={reload} />
+      </WelcomeFirst>
+    )
   }
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      {/* SP-UX-001 UX-21: while the tour is open, nothing below writes to the server (tour.tsx). */}
+      <TourSandboxProvider>
       {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
       <PolicyGate>
       <OfficialProvider>
@@ -122,8 +133,57 @@ function Gate() {
       </AvatarProvider>
       </OfficialProvider>
       </PolicyGate>
+      </TourSandboxProvider>
     </ProfileProvider>
   )
+}
+
+/**
+ * The welcome, once per account (SP-UX-001 UX-01). The account's record
+ * (app_my_milestones) decides; this device's record is the fallback where the
+ * server has none yet (null before the migration, or unreachable). Finishing
+ * or skipping records it straight away, before setup starts, on the account
+ * and on this device, so an abandoned setup never shows it again, on any
+ * device. A welcome seen on this device before the account had a record is
+ * copied to the account rather than shown twice.
+ */
+export function WelcomeFirst({ id, children }: { id: string; children: ReactNode }) {
+  const api = useAppApi()
+  const [show, setShow] = useState<boolean | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    const local = welcomeSeen(id)
+    api.myMilestones().then(
+      (m) => {
+        if (!live) return
+        if (m === null) return setShow(!local)
+        if (!m.welcomeCompletedAt && local) void api.markMilestone('welcome_completed').catch(() => undefined)
+        setShow(!m.welcomeCompletedAt && !local)
+      },
+      () => live && setShow(!local),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, id])
+  if (show === undefined)
+    return (
+      <Frame>
+        <Spinner label="Checking your profile…" />
+      </Frame>
+    )
+  if (show)
+    return (
+      <WelcomeIntro
+        onDone={() => {
+          markWelcomeSeen(id)
+          setShow(false)
+          // Best effort: this device's record covers a failed write.
+          void api.markMilestone('welcome_completed').catch(() => undefined)
+        }}
+      />
+    )
+  return <>{children}</>
 }
 
 /**
@@ -136,6 +196,7 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
   const api = useAppApi()
   const [details, setDetails] = useState<MyDetails | null | undefined>(undefined)
   const [done, setDone] = useState(false)
+  const onAccount = useOnAccountPage()
   useEffect(() => {
     let live = true
     api.myDetails().then(
@@ -153,7 +214,7 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
       </Frame>
     )
   }
-  if (details && !details.onboarded && !done) return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+  if (details && !details.onboarded && !done && !onAccount) return <DetailsSetup initial={details} onDone={() => setDone(true)} />
   return <>{children}</>
 }
 
@@ -207,7 +268,7 @@ export function NoPilotAccess({
     navigate('/sign-in', { replace: true })
   }
   return (
-    <main id="main" className="px-4 py-12 sm:py-16">
+    <main id="main">
       <AuthCard
         title="Your pilot access isn't active"
         intro={
@@ -258,7 +319,7 @@ export function ConfirmAdult({ onConfirmed }: { onConfirmed: () => Promise<void>
     }
   }
   return (
-    <main id="main" className="px-4 py-12 sm:py-16">
+    <main id="main">
       <AuthCard
         title="One quick check"
         intro={
@@ -291,13 +352,13 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /** First visit: the profile exists (created on confirmation); the member chooses how they appear. */
-export function SetupProfile({ onSaved, createdAt }: { onSaved: () => Promise<void>; createdAt: string }) {
+export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const { session } = useAuth()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (
-    <main id="main" className="px-4 py-12 sm:py-16">
+    <main id="main">
       <AuthCard
-        title="Welcome to Splitpost"
+        title="Set up your profile"
         intro={
           <p>
             Signed in as <strong className="font-semibold text-ink-900">{session?.user.email}</strong>.
@@ -311,7 +372,7 @@ export function SetupProfile({ onSaved, createdAt }: { onSaved: () => Promise<vo
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold">Your profile is ready</p>
-              <p className="text-sm">Created {new Date(createdAt).toLocaleString()}. Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
+              <p className="text-sm">Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
             </div>
           </div>
           <ProfileForm onSaved={onSaved} submitLabel="Continue" />
@@ -397,122 +458,117 @@ export function ProfileForm({
 }
 
 const NAV = [
-  { to: '/app', label: 'Home', icon: Home, end: true, tour: 'home' },
-  { to: '/app/discover', label: 'Discover', icon: Compass, tour: 'discover' },
-  { to: '/app/new', label: 'Create', icon: Plus, primary: true, tour: 'create' },
-  { to: '/app/split', label: 'My Split', icon: MySplitIcon, tour: 'split' },
-  { to: '/app/profile', label: 'Profile', icon: User, tour: 'profile' },
+  { to: '/app', label: 'Home', icon: NavIcons.home, end: true, tour: 'home' },
+  { to: '/app/discover', label: 'Discover', icon: NavIcons.discover, tour: 'discover' },
+  { to: '/app/new', label: 'Create', icon: NavIcons.create, tour: 'create' },
+  { to: '/app/split', label: 'My Split', icon: NavIcons.split, tour: 'split' },
+  { to: '/app/profile', label: 'Profile', icon: NavIcons.profile, tour: 'profile' },
 ]
 
-/** The tour's layout, for real members: sidebar on larger screens, tab bar on phones. */
+/** The header's two utilities (SP-UX-001 r2): the one Insights hub and Settings. */
+const HEADER_TOOLS = [
+  { to: '/app/insights', label: 'Insights', icon: NavIcons.insights, testId: 'header-insights', tour: 'insights' },
+  { to: '/app/settings', label: 'Settings', icon: NavIcons.settings, testId: 'header-settings', tour: 'settings' },
+]
+
+/**
+ * The members area's shell, Cobalt Signature, as the approved preview
+ * (SP-UX-001 A2): the cobalt header band (logo and wordmark; Insights and
+ * Settings on the right since r2, Create in the navigation); on phones the floating bar of five equal destinations; from 900px
+ * the band across the full width over a 232px rail, the content (a 600px
+ * column) and the 300px context rail. The skip link comes first; then the
+ * band, the rail, the page, the context rail and, on phones, the bar.
+ * Send feedback lives in Help & getting started (founder decision, Dec 1).
+ */
 function MemberLayout() {
   usePageFocus()
-  const { profile } = useMyProfile()
+  // Your account lives under Profile: Profile keeps its capsule there (without claiming to be the page).
+  const underProfile = useOnAccountPage()
+  const lit = (item: (typeof NAV)[number], isActive: boolean) => isActive || (item.to === '/app/profile' && underProfile)
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   return (
-    <div className="min-h-dvh md:flex">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow"
-      >
-        Skip to content
-      </a>
-      <aside className="sticky top-0 hidden h-dvh w-[88px] shrink-0 flex-col border-r border-ink-100 bg-paper px-3 py-6 md:flex lg:w-64 lg:px-5">
-        <Link to="/app" className="mb-8 flex justify-center lg:justify-start" aria-label="Splitpost home">
-          <span className="lg:hidden">
-            <Wordmark size="sm" className="[&>span:nth-child(2)]:hidden" />
-          </span>
-          <span className="hidden lg:inline">
-            <Wordmark />
-          </span>
-        </Link>
-        <nav aria-label="Main" className="flex flex-col gap-1">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              title={item.label}
-              data-tour={item.tour}
-              className={({ isActive }) =>
-                clsx(
-                  'flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition lg:justify-start',
-                  item.primary
-                    ? isActive
-                      ? 'my-1 bg-brand-700 text-white shadow-sm'
-                      : 'my-1 bg-brand-600 text-white shadow-sm hover:bg-brand-700'
-                    : isActive
-                      ? 'bg-white text-ink-900 shadow-sm ring-1 ring-ink-100'
-                      : 'text-ink-600 hover:bg-white/70 hover:text-ink-900',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <item.icon className={clsx('h-[22px] w-[22px]', isActive && !item.primary && 'text-brand-600')} strokeWidth={isActive || item.primary ? 2.4 : 2} />
-                  <span className="hidden lg:inline">{item.primary ? 'Create post' : item.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-          <SendFeedbackLink variant="sidebar" />
-        </nav>
-        {/* UX-01 (Nov 27): account settings live under Profile, Settings; the pilot disclosure stays. */}
-        <div className="mt-auto">
-          <p className="hidden text-[11px] leading-snug text-ink-500 lg:block">Splitpost pilot. Invitation-only, for adults 18 and older.</p>
-        </div>
-      </aside>
+    <ToastProvider>
+      <ContextRailProvider value={railSlot}>
+        <div className="min-h-dvh bg-paper text-body leading-[1.5]" data-testid="member-shell">
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-900 focus:shadow"
+          >
+            Skip to content
+          </a>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-40 border-b border-ink-100/80 bg-paper/90 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
-          <div className="flex h-14 items-center justify-between gap-3 px-4">
-            <Link to="/app" aria-label="Splitpost home">
-              <Wordmark size="sm" />
-            </Link>
-            <SendFeedbackLink variant="header" />
+          {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. */}
+          <header data-testid="member-header" className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
+            <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
+              <Link to="/app" aria-label="Splitpost home" className="flex items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
+                <SplitpostLogo className="size-[30px]" />
+                <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
+                  {BRAND.wordmark}
+                </span>
+              </Link>
+              {/* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */}
+              <div className="flex gap-0.5">
+                {HEADER_TOOLS.map((t) => (
+                  <NavLink
+                    key={t.to}
+                    to={t.to}
+                    aria-label={t.label}
+                    title={t.label}
+                    data-testid={t.testId}
+                    data-tour={t.tour}
+                    className={({ isActive }) =>
+                      clsx(
+                        'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+                        isActive && 'bg-white/15',
+                      )
+                    }
+                  >
+                    <t.icon />
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          <div className={DESK_GRID}>
+            {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}
+            <nav
+              aria-label="Main"
+              className="hidden desk:sticky desk:top-16 desk:grid desk:h-[calc(100dvh-4rem)] desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4"
+            >
+              {NAV.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>
+                  <item.icon />
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+
+            {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
+            <main id="main" tabIndex={-1} className="min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12">
+              <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
+                <Outlet />
+              </div>
+            </main>
+
+            <ContextRail slotRef={setRailSlot} />
           </div>
-        </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-4 pb-28 pt-5 outline-none sm:px-6 md:pb-12 md:pt-8">
-          <Outlet />
-        </main>
-      </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-white/95 pb-safe backdrop-blur-md md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              data-tour={item.tour}
-              aria-label={item.primary ? item.label : undefined}
-              className={({ isActive }) =>
-                clsx('flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold', isActive ? 'text-ink-900' : 'text-ink-500')
-              }
-            >
-              {({ isActive }) =>
-                item.primary ? (
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-brand-600 text-white shadow-sm">
-                    <item.icon className="h-6 w-6" strokeWidth={2.6} />
-                  </span>
-                ) : item.to === '/app/profile' ? (
-                  <>
-                    {/* Approved design: your own photo (or initials) for Profile. */}
-                    <span className={clsx('rounded-full', isActive ? 'ring-2 ring-brand-600 ring-offset-2' : 'ring-1 ring-ink-200')}>
-                      <PictureAvatar id={profile.id} name={profile.displayName} size={24} />
-                    </span>
-                    {item.label}
-                  </>
-                ) : (
-                  <>
-                    <item.icon className={clsx('h-[22px] w-[22px]', isActive && 'text-brand-600')} strokeWidth={isActive ? 2.4 : 2} />
-                    {item.label}
-                  </>
-                )
-              }
-            </NavLink>
-          ))}
+          {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. */}
+          <nav
+            aria-label="Main"
+            data-testid="member-bar"
+            className="fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden"
+          >
+            {NAV.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => barItemClass(lit(item, isActive))}>
+                <item.icon />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
         </div>
-      </nav>
-    </div>
+      </ContextRailProvider>
+    </ToastProvider>
   )
 }

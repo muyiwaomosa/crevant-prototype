@@ -167,27 +167,31 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
       const v = await axe(page)
       check('the first welcome face has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     }
+    // SP-UX-001 UX-02: the founder's five cards; Next and Back, arrow keys, a live "Card N of 5", and "Welcome to Splitpost" on the last.
     for (let i = 0; i < 4; i++) {
-      await welcome.getByRole('button', { name: 'Continue' }).click()
+      await welcome.getByRole('button', { name: 'Next' }).click()
       titles.push(await welcome.getByRole('heading', { level: 1 }).innerText())
       said += ' ' + (await welcome.innerText())
     }
-    check('the welcome tells the story in five faces, benefit first',
-      JSON.stringify(titles) === JSON.stringify(["Don't just post. Get your split.", 'Your people. Your feed.', 'Your support counts.', 'Grow. Qualify. Earn.', 'Make it yours.']), titles.join(' | '))
-    check('every amount is said to be simulated, and nothing promises earnings', /simulated/i.test(said) && !/guarantee/i.test(said), said)
+    check('the welcome tells the founder\'s story in five cards',
+      JSON.stringify(titles) === JSON.stringify(["Don't just post. Get your split.", "Your audience shouldn't be a lottery.", "You're more than a user. You're a partner.", 'Make every connection count.', 'When we grow, we grow together.']), titles.join(' | '))
+    check('the live region says which card is showing', (await welcome.getByTestId('welcome-live').innerText()).trim() === 'Card 5 of 5')
+    check('nothing in the welcome promises income, payouts, reach or ownership', !/guarantee|income|payout|paid|\$\d|you own|reach (more|everyone|thousands)/i.test(said), said)
     await page.waitForTimeout(500) // let the slide-in finish before measuring contrast
     {
       const v = await axe(page)
       check('the welcome has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     }
     await welcome.getByRole('button', { name: 'Back' }).click()
-    await welcome.getByRole('button', { name: 'Continue' }).click()
-    await welcome.getByRole('button', { name: 'Get started' }).click()
+    check('Back returns to card 4', (await welcome.getByRole('heading', { level: 1 }).innerText()) === 'Make every connection count.')
+    await page.keyboard.press('ArrowRight')
+    check('the arrow keys move between cards', (await welcome.getByRole('heading', { level: 1 }).innerText()) === 'When we grow, we grow together.')
+    await welcome.getByRole('button', { name: 'Welcome to Splitpost' }).click()
   } else {
     await welcome.getByRole('button', { name: 'Skip' }).click()
   }
   await page.getByText('Your profile is ready').waitFor()
-  await page.getByText('Step 1 of 5: Your name').waitFor()
+  await page.getByText('Step 1 of 4: Your name').waitFor()
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -213,7 +217,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('"Skip the rest" saves empty details, so setup is not shown again', saved === 200 || saved === 204, String(saved))
   }
   await page.getByRole('heading', { name: 'People you might like' }).waitFor()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
   await page.getByRole('button', { name: 'Go to my feed' }).click()
   await page.getByRole('heading', { name: 'Home' }).waitFor()
 }
@@ -292,9 +296,68 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   const pageB = await ctxB.newPage()
   await signInAndSetUp(pageB, emailB, userB, 'Bee Fan', null, true)
   check("B skipped setup: B's details are empty, and setup is marked done", sql(`select coalesce(identity, '-') || '|' || coalesce(bio, '-') || '|' || (onboarded_at is not null) from social.profile_details where user_id = '${idB}'`) === '-|-|true')
+  // SP-UX-001 UX-01 and UX-03: the welcome and the tour offer, once per account (social.member_milestones), on any device.
+  check('finishing the welcome is recorded for the account, once', sql(`select count(*) from social.member_milestones where user_id = '${idB}' and welcome_completed_at is not null`) === '1')
+  {
+    const offer = pageB.getByTestId('home-tour-entry')
+    await offer.waitFor()
+    check('a new member is offered the tour once on Home, as one compact "Take the tour" card', (await offer.getByRole('button', { name: 'Start', exact: true }).count()) === 1 && (await offer.getByRole('heading', { name: 'Take the tour' }).count()) === 1)
+    await pageB.waitForTimeout(800) // let the offer's fade-in finish before measuring contrast
+    const v = await axe(pageB)
+    check('Home with the tour offer has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+    await offer.getByRole('button', { name: 'Not now' }).click()
+    await offer.waitFor({ state: 'detached' })
+    await pageB.waitForTimeout(500)
+    check('"Not now" is recorded for the account', sql(`select count(*) from social.member_milestones where user_id = '${idB}' and tour_dismissed_at is not null`) === '1')
+    await pageB.reload()
+    await pageB.getByRole('heading', { name: 'Home' }).waitFor()
+    await pageB.waitForTimeout(1000)
+    check('after "Not now", Home shows no tour UI, even after a reload', (await pageB.getByTestId('home-tour-entry').count()) === 0 && (await pageB.getByTestId('app-tour').count()) === 0)
+    // A second device (a fresh browser context, no shared storage): no welcome, no tour offer.
+    const ctxB2 = await newContext(browser)
+    const pageB2 = await ctxB2.newPage()
+    await pageB2.goto(`${APP}/sign-in?next=%2Fapp`)
+    await pageB2.getByLabel('Email address', { exact: true }).fill(emailB)
+    await pageB2.getByLabel('Password', { exact: true }).fill(PASSWORD)
+    await pageB2.getByRole('button', { name: 'Sign in' }).click()
+    await pageB2.getByRole('heading', { name: 'Home' }).waitFor()
+    await pageB2.waitForTimeout(1500)
+    check('on a second device the welcome is not shown again', (await pageB2.getByTestId('welcome').count()) === 0)
+    check('on a second device the tour is not offered again', (await pageB2.getByTestId('home-tour-entry').count()) === 0)
+    await ctxB2.close()
+  }
+  {
+    // An abandoned setup: the welcome was skipped, setup left at step 1; on a second device, setup resumes without the welcome.
+    const emailW = `wel-${RUN}@example.test`
+    const idW = await createMember(emailW)
+    const ctxW = await newContext(browser)
+    const pageW = await ctxW.newPage()
+    await pageW.goto(`${APP}/sign-in?next=%2Fapp`)
+    await pageW.getByLabel('Email address', { exact: true }).fill(emailW)
+    await pageW.getByLabel('Password', { exact: true }).fill(PASSWORD)
+    await pageW.getByRole('button', { name: 'Sign in' }).click()
+    await pageW.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
+    await pageW.getByText('Step 1 of 4: Your name').waitFor()
+    check('skipping the welcome records it before setup starts', sql(`select count(*) from social.member_milestones where user_id = '${idW}' and welcome_completed_at is not null`) === '1')
+    await ctxW.close()
+    const ctxW2 = await newContext(browser)
+    const pageW2 = await ctxW2.newPage()
+    await pageW2.goto(`${APP}/sign-in?next=%2Fapp`)
+    await pageW2.getByLabel('Email address', { exact: true }).fill(emailW)
+    await pageW2.getByLabel('Password', { exact: true }).fill(PASSWORD)
+    await pageW2.getByRole('button', { name: 'Sign in' }).click()
+    await pageW2.getByText('Step 1 of 4: Your name').waitFor()
+    await pageW2.waitForTimeout(800)
+    check('after an abandoned setup, a second device goes straight back to setup without the welcome', (await pageW2.getByTestId('welcome').count()) === 0)
+    await ctxW2.close()
+  }
   await pageB.getByText('Your feed is quiet').waitFor()
   check('B\'s feed is empty before following anyone', (await pageB.getByTestId('post').count()) === 0)
-  check('a new member sees Getting started on Home', await pageB.getByText('Add a creator to your Clique').isVisible())
+  // SP-UX-001 r2: Home no longer holds the Getting started checklist (it is under Help & getting started).
+  check('Home shows no Getting started checklist', (await pageB.getByTestId('home-guide').count()) === 0)
+  // Decision 6 (Dec 1): the empty Home says it in one line and keeps the way to find people.
+  check('the empty Home says "Your feed. Your connections." with Discover people',
+    /Your feed\. Your connections\./.test(await pageB.getByTestId('quiet-feed').innerText()) && !/Nobody is added/.test(await pageB.getByTestId('quiet-feed').innerText()))
   await pageB.getByTestId('quiet-feed').getByRole('link', { name: 'Discover people' }).click()
   await pageB.getByLabel('Search people, posts and topics').fill(userA)
   await pageB.getByRole('button', { name: 'Search', exact: true }).click()
@@ -365,14 +428,29 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageB.getByRole('link', { name: 'Home' }).first().click()
   await pageB.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post shows in B\'s feed after following, marked as in B\'s Clique', await pageB.getByTestId('post').filter({ hasText: postText }).getByText('Clique', { exact: true }).isVisible())
-  const likeStatus = await answered(pageB, 'app_like', () => pageB.getByRole('button', { name: 'Like, 0 likes' }).click())
+  const likeStatus = await answered(pageB, 'app_like', () => pageB.getByRole('button', { name: 'Like', exact: true }).click())
   check('the server accepted B\'s like', likeStatus === 204 || likeStatus === 200, String(likeStatus))
   await pageB.getByRole('button', { name: 'Unlike, 1 like' }).waitFor()
-  await pageB.getByRole('link', { name: '0 comments' }).click()
-  await pageB.getByLabel('Write a comment').fill('This finally made it click for my class.')
-  const commentStatus = await answered(pageB, 'app_add_comment', () => pageB.getByRole('button', { name: 'Comment', exact: true }).click())
-  check('the server accepted B\'s comment', commentStatus === 200, String(commentStatus))
-  await pageB.getByTestId('comment').filter({ hasText: 'This finally made it click for my class.' }).waitFor()
+  // SP-UX-001 UX-07: comments open inline under the card, without leaving Home.
+  {
+    const card = pageB.getByTestId('post').filter({ hasText: postText })
+    await card.getByTestId('comment-toggle').click()
+    const inline = card.getByTestId('inline-comments')
+    await inline.getByLabel('Reply to Aye Teacher').waitFor()
+    check('the inline composer shows no counter and no points prompt before posting', !/point|\d+\s*\/\s*\d+|characters? left/i.test(await inline.innerText()), await inline.innerText())
+    await inline.getByLabel('Reply to Aye Teacher').fill('This finally made it click for my class.')
+    const commentStatus = await answered(pageB, 'app_add_comment', () => inline.getByRole('button', { name: 'Post', exact: true }).click())
+    check('the server accepted B\'s comment', commentStatus === 200, String(commentStatus))
+    await inline.getByTestId('inline-comment').filter({ hasText: 'This finally made it click for my class.' }).waitFor()
+    check('commenting inline stays on Home', new URL(pageB.url()).pathname === '/app')
+    await card.getByRole('button', { name: '1 comment' }).waitFor()
+    check('the card\'s comment count updates', true)
+    // Points feedback only after the server confirms an award, and only then.
+    await pageB.waitForTimeout(2500)
+    const awarded = sql(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${idB}' and post_id = (select id from social.posts where body = '${postText}') and action = 'meaningful_comment' and status <> 'reversal'`)
+    const said = await inline.getByTestId('comment-confirmed').allInnerTexts()
+    check('a confirmation appears only for a recorded award, with the server\'s points', awarded === '0' ? said.length === 0 : said.length === 1 && said[0].includes(`+${awarded} Connection Points`), `ledger ${awarded}; shown ${JSON.stringify(said)}`)
+  }
   {
     const likes = rowsReport('social.likes', `user_id = '${idB}'`, 'post_id, created_at')
     const comments = rowsReport('social.comments', `author_id = '${idB}' and deleted_at is null`, 'id, created_at, post_id, left(body, 40) as body')
@@ -385,9 +463,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageB.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('after a reload, B\'s like is still there', await pageB.getByRole('button', { name: 'Unlike, 1 like' }).isVisible())
   {
-    const shown = await pageB.getByRole('link', { name: /^\d+ comments?$/ }).evaluateAll((els) => els.map((e) => e.textContent))
+    const shown = await pageB.getByRole('button', { name: /^\d+ comments?$/ }).evaluateAll((els) => els.map((e) => e.textContent))
     const stored = rowsReport('social.comments', `author_id = '${idB}' and deleted_at is null`, 'id, created_at, post_id, left(body, 40) as body')
-    check('after a reload, the comment count is still 1', await pageB.getByRole('link', { name: '1 comment' }).isVisible(), `page shows ${JSON.stringify(shown)}; stored ${stored.detail}`)
+    check('after a reload, the comment count is still 1', await pageB.getByRole('button', { name: '1 comment' }).isVisible(), `page shows ${JSON.stringify(shown)}; stored ${stored.detail}`)
   }
   // Only the sign-in session and interface preferences (welcome seen, tips and first steps dismissed,
   // milestones already acknowledged; SP-UX-002); never posts, likes, comments or follows.
@@ -419,7 +497,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     for (const width of [390, 320]) {
       await pageB.setViewportSize({ width, height: 760 })
       const sideways = await pageB.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      check(`at ${width}px, Home with the Clique row has no sideways scrolling`, sideways <= 0, `${sideways}px`)
+      const culprit = sideways > 0 ? await pageB.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(-3).map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}[${e.getAttribute('data-testid') || ''}]`).join(' | ')) : ''
+      check(`at ${width}px, Home with the Clique row has no sideways scrolling`, sideways <= 0, `${sideways}px ${culprit}`)
       await pageB.screenshot({ path: `${process.env.SCREENSHOT_DIR || '/tmp'}/unseen-strip-${width}.png` })
     }
     if (desktop) await pageB.setViewportSize(desktop)
@@ -479,13 +558,17 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   )
 
   // 7. A sees B's comment on their post, and only A can delete the post.
-  // A's profile shows posts as a grid (SP-DESIGN-002, SP-UAT-001); A opens the post from it, where the owner's actions live.
+  // A opens the post from their profile; the owner's actions live on the card's menu.
   await pageA.goto(`${APP}/app/u/${userA}`)
-  await pageA.getByTestId('post-tile').filter({ hasText: postText }).click()
+  // SP-UX-001: the profile lists post cards; the card's time opens the post's own page.
+  await pageA.getByTestId('post').filter({ hasText: postText }).getByTestId('post-permalink').click()
+  await pageA.waitForURL(/\/app\/post\//)
   const postCard = pageA.getByTestId('post').filter({ hasText: postText })
   await postCard.waitFor()
+  await pageA.getByTestId('comment').first().waitFor()
   check('A sees one comment on their post', /(^|\D)1 comment(?!s)/.test(await postCard.textContent()))
   check('A sees B’s comment under it', (await pageA.getByTestId('comment').count()) === 1)
+  await postCard.getByRole('button', { name: 'More options for your post' }).click()
   await postCard.getByRole('button', { name: 'Delete post' }).click()
   await postCard.getByRole('button', { name: 'Delete', exact: true }).click()
   await postCard.waitFor({ state: 'detached' })

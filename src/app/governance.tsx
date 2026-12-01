@@ -55,7 +55,7 @@ export function BlockButton({ memberId, name, onBlocked }: { memberId: string; n
       {open && (
         <Modal open onClose={() => setOpen(false)} title={`Block ${name}?`}>
           <div className="space-y-4">
-            <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-ink-800">
+            <ul className="list-disc space-y-1.5 pl-5 text-body text-ink-800">
               <li>You won't see each other's profiles, posts or comments, and neither of you can follow or comment on the other.</li>
               <li>Any follows between you end, and they leave your Clique (and you leave theirs).</li>
               <li>{name} isn't told. You can unblock from your profile at any time; follows don't come back on their own.</li>
@@ -110,7 +110,7 @@ export function BlockedProfilePanel({ username, fallback, onUnblocked }: { usern
     <div data-testid="blocked-profile">
       <Card className="p-5">
         <h1 className="font-display text-xl font-bold text-ink-900">You blocked {blocked.displayName}</h1>
-        <p className="mt-1 text-[15px] text-ink-700">
+        <p className="mt-1 text-body text-ink-700">
           You won't see each other on Splitpost while the block is in place. Unblocking doesn't bring back follows.
         </p>
         {error !== null && (
@@ -153,7 +153,7 @@ export function BlockedMembers() {
             <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-ink-900">{b.displayName}</p>
-                <p className="text-[13px] text-ink-500">
+                <p className="text-meta text-ink-500">
                   @{b.username} · blocked <When iso={b.blockedAt} />
                 </p>
               </div>
@@ -212,7 +212,7 @@ export function GovernanceBanner() {
       data-testid="governance-banner"
       className={clsx(
         'mb-4 flex items-start gap-3 rounded-2xl px-4 py-3 text-sm ring-1',
-        standing ? 'bg-[#fff6e6] text-[#6b4300] ring-[#f3d79c]' : 'bg-brand-50 text-brand-800 ring-brand-100',
+        standing ? 'bg-warning-tint text-warning ring-warning/30' : 'bg-brand-50 text-brand-800 ring-brand-100',
       )}
     >
       {standing ? <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> : <Bell className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
@@ -323,7 +323,7 @@ function AppealForm({ notice, onDone }: { notice: MemberNotice; onDone: () => Pr
         aria-describedby={`${id}-help`}
         className="block w-full resize-none rounded-2xl border border-ink-200 bg-white px-4 py-3 text-base text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
-      <p id={`${id}-help`} className={clsx('text-sm', used > APPEAL_MAX ? 'font-semibold text-[#8a2018]' : 'text-ink-500')}>
+      <p id={`${id}-help`} className={clsx('text-sm', used > APPEAL_MAX ? 'font-semibold text-danger' : 'text-ink-500')}>
         {used}/{APPEAL_MAX}. A different moderator reviews it whenever one is available. You can appeal once.
       </p>
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
@@ -379,11 +379,11 @@ export function NoticesPage() {
                   <Card className="p-4">
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-ink-900">
                       {t.title}
-                      {!n.read && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-800">New</span>}
+                      {!n.read && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-caption font-bold text-brand-800">New</span>}
                     </p>
-                    <p className="mt-1 text-[15px] text-ink-700">{t.body}</p>
-                    {n.excerpt && <blockquote className="mt-2 border-l-4 border-ink-200 pl-3 text-[14px] text-ink-600">{n.excerpt}</blockquote>}
-                    <p className="mt-2 text-[13px] text-ink-500">
+                    <p className="mt-1 text-body text-ink-700">{t.body}</p>
+                    {n.excerpt && <blockquote className="mt-2 border-l-4 border-ink-200 pl-3 text-body text-ink-600">{n.excerpt}</blockquote>}
+                    <p className="mt-2 text-meta text-ink-500">
                       <When iso={n.createdAt} />
                     </p>
                     {n.appealStatus && <p className="mt-2 text-sm font-semibold text-ink-800">{APPEAL_TEXT[n.appealStatus]}</p>}

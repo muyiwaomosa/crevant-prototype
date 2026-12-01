@@ -20,7 +20,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
 import { ProfilePictureField } from './avatars'
-import { InviterCard, MySplitIntro } from './onboarding'
+import { InviterCard } from './onboarding'
 import { OfficialFollowCard, OfficialFollowNotice } from './official'
 
 /**
@@ -168,7 +168,7 @@ export function ShortText({
         <p id={`${id}-hint`} className="text-ink-500">
           {hint}
         </p>
-        <p id={`${id}-count`} className={clsx('shrink-0 tabular-nums', used > max ? 'font-semibold text-[#8a2018]' : 'text-ink-500')}>
+        <p id={`${id}-count`} className={clsx('shrink-0 tabular-nums', used > max ? 'font-semibold text-danger' : 'text-ink-500')}>
           {used}/{max}
         </p>
       </div>
@@ -211,31 +211,19 @@ export function useTopics() {
 // use Splitpost. One account, one experience (BL-005): nobody is asked whether
 // they create or consume; everyone can do both.
 
-export const SETUP_STEPS = ['Your name', 'Your interests', 'About you', 'People to follow', 'How My Split works'] as const
+export const SETUP_STEPS = ['Your name', 'Your interests', 'About you', 'People to follow'] as const
 
 export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: () => void }) {
   const api = useAppApi()
   const { topics } = useTopics()
-  // Steps 3 to 6 (step 2, "what brings you here", was retired by BL-005).
+  // Steps 3 to 5 (step 2, "what brings you here", was retired by BL-005; step 6,
+  // "How My Split works", by SP-UX-001 UX-01: the app tour teaches it now).
   const [step, setStep] = useState(3)
   const [draft, setDraft] = useState<ProfileDetails>(fields(initial))
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const set = (patch: Partial<ProfileDetails>) => setDraft((d) => ({ ...d, ...patch }))
   const headingId = useId()
-  // Step 6 describes points as the rules in force describe them (Rules 1.1 under the unified economy).
-  const [unified, setUnified] = useState(false)
-  useEffect(() => {
-    let live = true
-    api.connectionProgress().then(
-      (p) => live && setUnified(!!p?.unifiedEconomy),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [api])
-
   // Bring the new step into view and move focus to its heading, for keyboards and screen readers.
   useEffect(() => {
     document.getElementById(headingId)?.focus()
@@ -276,7 +264,7 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
       <>
         {topics === undefined && <Spinner label="Loading interests…" />}
         {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
-        <p className="text-[15px] leading-relaxed text-ink-700">Choose what you love so we can help you find your people.</p>
+        <p className="text-body leading-relaxed text-ink-700">Choose what you love so we can help you find your people.</p>
         {topics && <TopicPicker topics={topics} value={draft.topics} onChange={(t) => set({ topics: t })} hideLegend />}
         <div className="flex items-center justify-between gap-3">
           <span />
@@ -320,25 +308,13 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
         </div>
       </form>
     )
-  } else if (step === 5) {
+  } else {
     body = (
       <>
         <Message tone="success">Your profile is saved. You can change it any time from Profile.</Message>
         <OfficialFollowCard />
         <InviterCard />
         <SuggestedPeople heading={null} emptyText="No suggestions yet. As more members join, people who share your interests will appear here." />
-        <button type="button" onClick={() => setStep(6)} className={`${buttonClass('primary')} w-full`}>
-          Continue
-        </button>
-      </>
-    )
-  } else {
-    body = (
-      <>
-        <MySplitIntro heading={null} unified={unified} />
-        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-[14px] leading-relaxed text-ink-800 ring-1 ring-brand-100">
-          Every Splitpost account can post, discover, build a Clique, support creators and work towards earning, under the same rules.
-        </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Link to="/app/new" onClick={onDone} className={`${buttonClass('secondary')} w-full sm:w-auto`}>
             Write my first post
@@ -360,7 +336,6 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
             {step === 3 && 'What are you into?'}
             {step === 4 && 'Tell people about you'}
             {step === 5 && 'People you might like'}
-            {step === 6 && 'How My Split works'}
           </h1>
           {body}
         </Card>
@@ -484,7 +459,7 @@ function WebsiteField({ value, onChange }: { value: string; onChange: (v: string
       <label htmlFor={id} className="block text-sm font-semibold text-ink-800">
         Website
       </label>
-      <p id={`${id}-hint`} className="mt-0.5 text-[13px] text-ink-600">
+      <p id={`${id}-hint`} className="mt-0.5 text-meta text-ink-600">
         Optional. One link people can open from your profile, such as your shop or portfolio. Leave it empty to remove it.
       </p>
       <input
@@ -497,7 +472,7 @@ function WebsiteField({ value, onChange }: { value: string; onChange: (v: string
         maxLength={200}
         placeholder="https://example.com"
         aria-describedby={`${id}-hint`}
-        className="mt-2 block w-full rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+        className="mt-2 block w-full rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
     </div>
   )
@@ -515,7 +490,7 @@ export function TopicTags({ slugs, topics, highlight }: { slugs: string[]; topic
         <li
           key={s}
           className={clsx(
-            'rounded-full px-2.5 py-0.5 text-[13px] font-semibold',
+            'rounded-full px-2.5 py-0.5 text-meta font-semibold',
             highlight?.includes(s) ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-100' : 'bg-ink-100/70 text-ink-700',
           )}
         >
@@ -536,12 +511,12 @@ export function MemberAbout({ details, topics, website }: { details: ProfileDeta
   if (!bio && !followReason && slugs.length === 0 && !website) return null
   return (
     <div className="mt-4 space-y-3" data-testid="member-about">
-      {bio && <p className="text-[15px] leading-relaxed text-ink-800">{bio}</p>}
+      {bio && <p className="text-body leading-relaxed text-ink-800">{bio}</p>}
       {website && <WebsiteLink url={website} />}
       {followReason && (
         <div className="rounded-2xl bg-brand-50 px-4 py-3 ring-1 ring-brand-100">
-          <p className="text-[13px] font-semibold text-brand-800">Why follow</p>
-          <p className="text-[15px] leading-relaxed text-ink-900">{followReason}</p>
+          <p className="text-meta font-semibold text-brand-800">Why follow</p>
+          <p className="text-body leading-relaxed text-ink-900">{followReason}</p>
         </div>
       )}
       <TopicTags slugs={slugs} topics={topics} />
@@ -560,7 +535,7 @@ export function WebsiteLink({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="nofollow ugc noopener noreferrer"
-      className="inline-flex max-w-full items-center gap-1.5 text-[15px] font-semibold text-brand-700 underline underline-offset-2"
+      className="inline-flex max-w-full items-center gap-1.5 text-body font-semibold text-brand-700 underline underline-offset-2"
       data-testid="member-website"
     >
       <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -597,12 +572,12 @@ export function PersonSummary({
           {/* Name and username together, so the username is never cut off by a long reason (UX-004-02). */}
           <p className="flex min-w-0 items-baseline gap-1.5">
             <MemberLink member={member} className="min-w-0 truncate" />
-            <MemberUsername member={member} className="min-w-0 max-w-[50%] truncate text-[13px] text-ink-500" />
+            <MemberUsername member={member} className="min-w-0 max-w-[50%] truncate text-meta text-ink-500" />
           </p>
-          <p className="mt-0.5 truncate text-[13px] text-ink-600" data-testid="person-reason">
+          <p className="mt-0.5 truncate text-meta text-ink-600" data-testid="person-reason">
             {personReason(member, topics, myTopics, false)}
           </p>
-          {d?.bio && <p className="mt-0.5 truncate text-[13px] text-ink-800">{d.bio}</p>}
+          {d?.bio && <p className="mt-0.5 truncate text-meta text-ink-800">{d.bio}</p>}
         </div>
         <RelationshipButtons member={member} onChange={onChange} source={source} compact />
       </div>
@@ -614,21 +589,21 @@ export function PersonSummary({
           {/* The brand's split diagonal, as on the website heroes: designed without needing a photo. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,transparent_0_58%,rgb(255_255_255/0.07)_58%_100%)]" />
           <span aria-hidden="true" className="absolute -right-10 -top-10 -z-10 h-40 w-40 rounded-full bg-sp-accent/25" />
-          <span className="inline-block rounded-full ring-4 ring-white/90">
-            <MemberAvatarLink member={member} size={64} />
+          <span className="flex w-fit">
+            <MemberAvatarLink member={member} size={64} ring="surface" className="[--avatar-gap:rgb(255_255_255/0.9)]" />
           </span>
-          <p className="mt-3 font-display text-[26px] font-extrabold leading-tight">
+          <p className="mt-3 font-display text-title-lg font-extrabold leading-tight">
             <Link to={profile} className="hover:underline">
               {member.displayName}
             </Link>
           </p>
-          <p className="text-[13px] text-[#d3def3]">
+          <p className="text-meta text-sp-muted-on-dark">
             <MemberUsername member={member} /> · {member.postCount} {member.postCount === 1 ? 'post' : 'posts'} · {member.followerCount}{' '}
             {member.followerCount === 1 ? 'follower' : 'followers'}
           </p>
-          {d?.bio && <p className="mt-2 text-[15px] leading-relaxed text-white">{d.bio}</p>}
+          {d?.bio && <p className="mt-2 text-body leading-relaxed text-white">{d.bio}</p>}
           {(member.sharedTopics ?? 0) > 0 && (
-            <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-semibold ring-1 ring-white/30">
+            <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-meta font-semibold ring-1 ring-white/30">
               Shares {member.sharedTopics} of your interests
             </p>
           )}
@@ -649,16 +624,16 @@ export function PersonSummary({
         <MemberAvatarLink member={member} size={44} />
         <div className="min-w-0 flex-1 leading-tight">
           <MemberLink member={member} className="block truncate" />
-          <p className="truncate text-[13px] text-ink-500">
+          <p className="truncate text-meta text-ink-500">
             <MemberUsername member={member} />
             {' · '}
             {member.postCount} {member.postCount === 1 ? 'post' : 'posts'} · {member.followerCount} {member.followerCount === 1 ? 'follower' : 'followers'}
           </p>
         </div>
       </div>
-      {d?.bio && <p className="mt-3 text-[15px] leading-relaxed text-ink-800">{d.bio}</p>}
+      {d?.bio && <p className="mt-3 text-body leading-relaxed text-ink-800">{d.bio}</p>}
       {d?.followReason && (
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-800">
+        <p className="mt-2 text-body leading-relaxed text-ink-800">
           <span className="font-semibold text-brand-800">Why follow: </span>
           {d.followReason}
         </p>
@@ -666,7 +641,7 @@ export function PersonSummary({
       {d && d.topics.length > 0 && (
         <div className="mt-3">
           <TopicTags slugs={d.topics} topics={topics} highlight={myTopics} />
-          {member.sharedTopics ? <p className="mt-1.5 text-[13px] text-ink-500">Shares {member.sharedTopics} of your interests</p> : null}
+          {member.sharedTopics ? <p className="mt-1.5 text-meta text-ink-500">Shares {member.sharedTopics} of your interests</p> : null}
         </div>
       )}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

@@ -6,7 +6,6 @@ import { Message } from '../public/auth/AuthUi'
 import { SUPPORT_CHOICES, type Audience, type FollowedCreator, type Relationship, type SupportChoice } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
-import { FirstUseTip } from './split'
 import { useIsOfficial } from './officialContext'
 
 /**
@@ -62,12 +61,6 @@ export function CliquePage() {
         title="Your Clique"
         subtitle="The creators you choose to keep closest, from the people you follow. Choose as many as you like. Their unseen posts come first on Home."
       />
-      <div className="mb-4">
-        <FirstUseTip id="clique">
-          Your Clique is the creators you want closest. Their new posts come first on Home, and supporting them is recognized in My Split. Add or remove people
-          at any time.
-        </FirstUseTip>
-      </div>
       <p aria-live="polite" data-testid="clique-status" className="sr-only">
         {status}
       </p>
@@ -142,17 +135,17 @@ function StageChips({ creator }: { creator: Row }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {creator.inMyClique && (
-        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-spark-100 px-2 text-[12px] font-semibold text-[#7a3d12]">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-spark-100 px-2 text-caption font-semibold text-spark-700">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Clique Connection
         </span>
       )}
       {creator.activeSupporter && (
-        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#e7f4f1] px-2 text-[12px] font-semibold text-[#1f5e52]">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-sp-secondary-tint px-2 text-caption font-semibold text-sp-secondary-text">
           <HandHeart className="h-3.5 w-3.5" aria-hidden="true" /> Active Supporter
         </span>
       )}
       {creator.muted && (
-        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-ink-100 px-2 text-[12px] font-semibold text-ink-700">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-ink-100 px-2 text-caption font-semibold text-ink-700">
           <BellOff className="h-3.5 w-3.5" aria-hidden="true" /> Muted on Home
         </span>
       )}
@@ -196,7 +189,7 @@ function RelationshipRow({
           <MemberAvatarLink member={creator} size={40} />
           <div className="min-w-0 leading-tight">
             <MemberLink member={creator} />
-            <p className="truncate text-[13px] text-ink-500">
+            <p className="truncate text-meta text-ink-500">
               <MemberUsername member={creator} /> ·{' '}
               {creator.inMyClique && creator.cliqueAddedAt ? (
                 <>
@@ -355,14 +348,14 @@ function SupportSheet({
   return (
     <Modal open={open} onClose={onClose} title={`Show ${first} you'd support their work`}>
       <div className="space-y-4" data-testid="support-sheet">
-        <p className="text-[15px] text-ink-700" id={groupId}>
+        <p className="text-body text-ink-700" id={groupId}>
           How much would you be willing to support {first}'s work?
         </p>
         <div role="radiogroup" aria-labelledby={groupId} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {SUPPORT_CHOICES.map((c) => (
             <label
               key={c.value}
-              className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-[15px] font-semibold ${
+              className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-body font-semibold ${
                 choice === c.value ? 'border-brand-600 text-brand-700 ring-1 ring-brand-600' : 'border-ink-200 text-ink-900'
               }`}
             >
@@ -378,7 +371,7 @@ function SupportSheet({
             </label>
           ))}
         </div>
-        <p className="flex items-start gap-2 rounded-2xl bg-[#e7f4f1] px-4 py-3 text-[14px] text-[#1f5e52]" data-testid="support-disclosure">
+        <p className="flex items-start gap-2 rounded-2xl bg-sp-secondary-tint px-4 py-3 text-body text-sp-secondary-text" data-testid="support-disclosure">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             <strong>Non-binding.</strong> Nothing is charged, now or later. This tells {first} and Splitpost what people would be willing to support.

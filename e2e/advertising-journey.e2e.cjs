@@ -158,7 +158,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -196,7 +196,8 @@ async function signIn(page, email) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, f.email)
-      await page.goto(`${APP}/app/profile`)
+      // SP-UX-001 r2: the founder's tools are in Settings (the gear in the header).
+      await page.goto(`${APP}/app/settings`)
       await page.getByRole('link', { name: 'Advertising' }).click()
       await page.getByRole('heading', { name: 'Advertising' }).waitFor()
       await page.getByLabel('Advertiser name').fill(`Budgetly ${RUN}`)
@@ -216,7 +217,7 @@ async function signIn(page, email) {
       await page.getByLabel('Advertiser (approved)').selectOption({ label: `Budgetly ${RUN}` })
       await page.getByLabel('Campaign name').fill(`Spring ${RUN}`)
       await page.getByLabel('Headline').fill('Plan your month in minutes')
-      await page.getByLabel('Text').fill('Budgetly shows where your money goes.')
+      await page.getByLabel('Text', { exact: true }).fill('Budgetly shows where your money goes.')
       await page.getByLabel('Button label').fill('Try it free')
       await page.getByLabel('Landing page').fill('https://budgetly.example/start')
       await page.getByLabel('Simulated price ($)').fill('100')
@@ -297,7 +298,8 @@ async function signIn(page, email) {
     check('seeing and clicking ads earns no Connection Points', sql(`select count(*) from sim.points_ledger where member_id in ('${m}', '${n}')`) === '0')
 
     // 4. The founder reports, reconciles conversions and attributes simulated revenue.
-    // The two views are moved to two months ago (a finished month the rewards journey did not close).
+    // The two views are moved to two months ago (a finished month the rewards journey did not close). Calendar months,
+    // not 62 days: on the 1st of a month 62 days lands in the month before (Dec 1 - 62 days = Sep 30).
     const month = sql("select to_char(date_trunc('month', now()) - interval '2 months', 'YYYY-MM')")
     sql(`begin; set local session_replication_role = replica; update ads.impressions set served_at = served_at - interval '2 months', viewed_at = viewed_at - interval '2 months', clicked_at = clicked_at - interval '2 months' where member_id in ('${m}', '${n}'); commit;`)
     const shareBefore = Number(sql(`select coalesce(sum(net_cents), 0) from sim.revenue_entries where creator_id = '${c}'`))
@@ -322,7 +324,9 @@ async function signIn(page, email) {
       await rep.getByText('Conversions recorded.').waitFor()
       await rep.getByLabel('Simulated net revenue for the month ($)').fill('100')
       await rep.getByRole('button', { name: 'Attribute simulated revenue' }).click()
-      await rep.getByText(/Attributed: \$100\.00 to creators' content \(shared\), \$0\.00 to the feed \(Splitpost\)\. Simulated\./).waitFor()
+      await rep.getByText(/Attributed: \$100\.00 to creators' content \(shared\), \$0\.00 to the feed \(Splitpost\)\. Simulated\./).waitFor({ timeout: 15000 }).catch(async (e) => {
+        throw new Error(`${String(e.message).split('\n')[0]}; the report says: ${(await rep.innerText()).replace(/\s+/g, ' ').slice(-300)}`)
+      })
       await rep.getByRole('button', { name: 'Attribute simulated revenue' }).click()
       await rep.getByText('That campaign month already has its revenue recorded.').waitFor()
       check('revenue is attributed once per campaign and month', sql(`select count(*) from ads.revenue_attributions where month = '${month}-01'`) === '1')
@@ -336,7 +340,7 @@ async function signIn(page, email) {
       const page = await ctx.newPage()
       await signIn(page, email('c'))
       // Rewards live in My Split (Nov 28): the simulated creator share is there.
-      await page.goto(`${APP}/app/split`)
+      await page.goto(`${APP}/app/split#earnings`)
       const e = page.getByTestId('simulated-earnings')
       await e.waitFor()
       check('Cara sees her simulated creator share for the campaign month ($40.00)', (await e.innerText()).includes('$40.00'), await e.innerText())

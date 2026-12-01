@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronDown, ChevronRight, ChevronUp, Compass, PlayCircle } from 'lucide-react'
 import { Card, PageHeader } from '../components/ui'
-import type { GoalAudience, Me, MyDetails, MyPoints, MyProgress, ProgressJourney, Topic } from './api'
+import type { Me, MyDetails, MyPoints, Topic } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { useLoad } from './components'
-import { openSteps, useProgressContext } from './journey'
-import { GoalRing, StatusPill, goalText, journeyProgress } from './progression'
-import { HomeTourEntry, useTour } from './tour'
+import { useProgressContext } from './journey'
+import { useConnection } from './connection'
+import { HomeTourEntry, useLaunchTour } from './tour'
+import { SendFeedbackLink } from './feedback'
 
 /**
  * Getting started and your goals (unified guidance, Nov 28).
@@ -42,8 +43,8 @@ export function gettingStartedSteps(input: {
       key: 'follow',
       title: 'Follow 3 people you value',
       body: interest
-        ? `Start with people who post about ${interest.label}. Their new posts appear on Home, newest first. Nobody is added for you.`
-        : 'Their new posts appear on Home, newest first. Nobody is added for you.',
+        ? `Start with people who post about ${interest.label}. Their new posts appear on Home, newest first.`
+        : 'Their new posts appear on Home, newest first.',
       to: interest ? `/app/discover?face=creators&interest=${encodeURIComponent(interest.slug)}` : '/app/discover?face=creators',
       cta: interest ? `Discover ${interest.label}` : 'Discover people',
       done: followingCount >= 3,
@@ -102,11 +103,13 @@ export function useGettingStarted(): GuideStep[] | undefined {
   const details = useLoad<MyDetails | null>(() => api.myDetails().catch(() => null), [api])
   const points = useLoad<MyPoints | null>(() => api.myPoints().catch(() => null), [api])
   const topics = useLoad<Topic[]>(async () => (await api.topics().catch(() => null)) ?? [], [api])
+  // Rules 1.1 (UX-00): no supporter goals while the one-currency economy is on.
+  const unified = useConnection()?.progress?.unifiedEconomy === true
   if (!me.data || details.data === undefined || points.data === undefined) return undefined
   const slug = details.data?.topics[0]
   const label = slug ? topics.data?.find((t) => t.slug === slug)?.label : undefined
   const p = ctx?.progress
-  const cliqueTarget = p && p.enabled ? (p.consumer.steps.find((s) => s.metric === 'clique_creators')?.target ?? null) : null
+  const cliqueTarget = p && p.enabled && !unified ? (p.consumer.steps.find((s) => s.metric === 'clique_creators')?.target ?? null) : null
   return gettingStartedSteps({
     interest: slug && label ? { slug, label } : null,
     followingCount: me.data.followingCount,
@@ -133,40 +136,6 @@ function readMinimized(id: string) {
   }
 }
 
-// Each row names the earnings its goals count toward, never an identity: both apply to every member.
-const TITLE: Record<GoalAudience, string> = { consumer: 'Supporter earnings', creator: 'Creator earnings' }
-
-function journeyLine(j: ProgressJourney): string {
-  const { set, next } = journeyProgress(j)
-  if (j.status === 'under_review') return 'All 5 met. Eligibility review in progress; nothing unlocks until it’s approved.'
-  if (j.status === 'qualified') return 'Qualified after review.'
-  if (j.status === 'eligibility_paused') return 'Qualified. Release is paused while a review is in place.'
-  if (j.status === 'revoked') return 'Qualification revoked. See My Split.'
-  if (!set) return 'Goals are not set yet.'
-  const open = openSteps(j)[0]
-  const step = next && next.target !== null ? next : open
-  return step && step.target !== null ? `Next: ${goalText(step.metric).label.replace(/ \(last 28 days\)/, '').toLowerCase()} · ${Math.min(step.value, step.target)} of ${step.target}` : 'Every goal met. A review starts next.'
-}
-
-function JourneyRow({ audience, journey }: { audience: GoalAudience; journey: ProgressJourney }) {
-  const { set, done, total } = journeyProgress(journey)
-  return (
-    <li>
-      <Link to="/app/split#goals" className="flex items-center gap-3 rounded-2xl px-1 py-1.5 hover:bg-ink-50" data-testid={`guide-journey-${audience}`}>
-        <GoalRing done={set ? done : 0} total={total || 5} size={40} tone={audience === 'creator' ? 'brand' : 'green'} />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-[14px] font-bold text-ink-900">{TITLE[audience]}</span>
-            <StatusPill status={journey.status} />
-          </span>
-          <span className="mt-0.5 block truncate text-[12.5px] text-ink-600">{journeyLine(journey)}</span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-      </Link>
-    </li>
-  )
-}
-
 /** The checklist itself, shared by Home and Help & getting started. */
 export function Checklist({ steps }: { steps: GuideStep[] }) {
   return (
@@ -174,7 +143,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
       {steps.map((step, i) => (
         <li key={step.key} className="flex gap-3" data-done={step.done ? 'true' : 'false'} data-testid={`guide-step-${step.key}`}>
           <span
-            className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', step.done ? 'bg-[#0f7a64] text-white' : 'bg-brand-50 text-brand-700')}
+            className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', step.done ? 'bg-success text-white' : 'bg-brand-50 text-brand-700')}
             aria-hidden="true"
           >
             {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
@@ -182,7 +151,7 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
           <div className="min-w-0">
             <p className={clsx('font-semibold', step.done ? 'text-ink-500 line-through' : 'text-ink-900')}>
               {step.title}
-              {step.optional && !step.done && <span className="ml-1.5 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-bold text-ink-700 no-underline">Optional</span>}
+              {step.optional && !step.done && <span className="ml-1.5 rounded-full bg-ink-100 px-2 py-0.5 text-caption font-bold text-ink-700 no-underline">Optional</span>}
               {step.done && <span className="sr-only"> (done)</span>}
             </p>
             {!step.done && <p className="text-sm text-ink-600">{step.body}</p>}
@@ -200,23 +169,27 @@ export function Checklist({ steps }: { steps: GuideStep[] }) {
 
 function Bar({ done, total }: { done: number; total: number }) {
   return (
-    <span className="block h-1.5 overflow-hidden rounded-full bg-[#efe9de]" aria-hidden="true">
+    <span className="block h-1.5 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
       <span className="block h-full rounded-full bg-brand-600" style={{ width: `${total > 0 ? Math.round((100 * done) / total) : 0}%` }} />
     </span>
   )
 }
 
-/** Home: getting started and both journeys, in one compact component that minimizes to one line. */
+/**
+ * Home: the getting-started checklist, until every required step is done;
+ * then it is gone from Home (it stays under Help & getting started). It
+ * minimizes to one line. SP-UX-001 UX-09: Home keeps exactly one progress
+ * element, the Connection Score chip, so the checklist carries no bar and the
+ * goals stay in My Split.
+ */
 export function HomeGuide() {
   const { profile } = useMyProfile()
   const steps = useGettingStarted()
-  const progress = useProgressContext()?.progress
   const [minimized, setMinimized] = useState(() => readMinimized(profile.id))
   if (!steps) return null
-  const enabled: Extract<MyProgress, { enabled: true }> | null = progress && progress.enabled ? progress : null
   const complete = checklistComplete(steps)
   const doneCount = steps.filter((s) => s.done).length
-  if (complete && !enabled) return null
+  if (complete) return null
   function set(min: boolean) {
     try {
       window.localStorage.setItem(guideKey(profile.id), min ? 'min' : 'open')
@@ -225,32 +198,19 @@ export function HomeGuide() {
     }
     setMinimized(min)
   }
-  const journeys: Array<[GoalAudience, ProgressJourney]> = enabled
-    ? [
-        ['consumer', enabled.consumer],
-        ['creator', enabled.creator],
-      ]
-    : []
   if (minimized)
     return (
-      <section className="mb-4" aria-label={complete ? 'Your Splitpost Journey' : 'Getting started and your Splitpost Journey'} data-testid="home-guide" data-state="minimized">
+      <section className="mb-4" aria-label="Getting started" data-testid="home-guide" data-state="minimized">
         <button
           type="button"
           onClick={() => set(false)}
           aria-expanded={false}
-          className="flex w-full items-center gap-3 rounded-full bg-white px-4 py-2.5 text-left shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]"
+          className="flex min-h-11 w-full items-center gap-3 rounded-full bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-hairline"
         >
-          <span className="line-clamp-2 min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-ink-900">
-            {!complete && `Getting started ${doneCount} of ${steps.length}`}
-            {!complete && journeys.length > 0 && ' · '}
-            {journeys
-              .map(([a, j]) => {
-                const { done, total } = journeyProgress(j)
-                return j.status === 'in_progress' ? `${TITLE[a]} ${done}/${total}` : `${TITLE[a]}: ${j.status === 'under_review' ? 'under review' : j.status === 'qualified' ? 'qualified' : 'see My Split'}`
-              })
-              .join(' · ')}
+          <span className="line-clamp-2 min-w-0 flex-1 text-meta font-semibold leading-snug text-ink-900">
+            Getting started {doneCount} of {steps.length}
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-brand-700">
+          <span className="inline-flex shrink-0 items-center gap-1 text-meta font-semibold text-brand-700">
             Show <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </span>
         </button>
@@ -262,39 +222,19 @@ export function HomeGuide() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 id="home-guide-title" className="font-display text-lg font-bold text-ink-900">
-              {complete ? 'Your Splitpost Journey' : 'Getting started'}
+              Getting started
             </h2>
-            {!complete && (
-              <>
-                <p className="mt-0.5 text-[13px] text-ink-600">
-                  {doneCount} of {steps.length} done. Ticked off from what you actually do.
-                </p>
-                <div className="mt-2">
-                  <Bar done={doneCount} total={steps.length} />
-                </div>
-              </>
-            )}
+            <p className="mt-0.5 text-meta text-ink-600">
+              {doneCount} of {steps.length} done. Ticked off from what you actually do.
+            </p>
           </div>
-          <button type="button" onClick={() => set(true)} aria-expanded={true} className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold text-ink-600 hover:text-ink-900">
+          <button type="button" onClick={() => set(true)} aria-expanded={true} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-2 py-1 text-meta font-semibold text-ink-600 hover:text-ink-900">
             Minimize <ChevronUp className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        {!complete && (
-          <div className="mt-4">
-            <Checklist steps={steps} />
-          </div>
-        )}
-        {journeys.length > 0 && (
-          <div className={complete ? 'mt-2' : 'mt-4 border-t border-ink-100 pt-3'}>
-            {!complete && <h3 className="mb-1 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-600">Your Splitpost Journey</h3>}
-            <ul className="space-y-1">
-              {journeys.map(([a, j]) => (
-                <JourneyRow key={a} audience={a} journey={j} />
-              ))}
-            </ul>
-            <p className="mt-1 text-[12px] text-ink-600">Both apply to you automatically and are independent. Supporter earnings never need a post.</p>
-          </div>
-        )}
+        <div className="mt-4">
+          <Checklist steps={steps} />
+        </div>
       </Card>
     </section>
   )
@@ -312,17 +252,17 @@ export function WelcomePostSlot() {
 }
 
 /**
- * Home's onboarding, in sequence: the welcome post slot, the app tour entry
- * (above the guide, so it is never below the fold; offered first, then a
- * compact "Take the tour" that stays after it is dismissed or completed), and
- * the getting-started guide with the goals.
+ * Home's onboarding: the welcome post slot and the app tour (offered once per
+ * account as a compact "Take the tour" card, then nothing on Home after
+ * Start, Not now or Done; SP-UX-001 UX-03). Since SP-UX-001 r2 the
+ * getting-started checklist is no longer on Home: it lives under Help &
+ * getting started (HelpPage), and HomeGuide is kept for reuse.
  */
 export function HomeOnboarding() {
   return (
     <div data-testid="home-onboarding">
       <WelcomePostSlot />
       <HomeTourEntry />
-      <HomeGuide />
     </div>
   )
 }
@@ -330,11 +270,10 @@ export function HomeOnboarding() {
 /** Profile, Help & getting started: the checklist (kept after it leaves Home), the tour and the five welcome screens. */
 export function HelpPage() {
   const steps = useGettingStarted()
-  const tour = useTour()
   const done = steps ? steps.filter((s) => s.done).length : 0
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-brand-700">
+      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700">
         <ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" /> Your profile
       </Link>
       <PageHeader title="Help & getting started" subtitle="Your first steps, a quick tour of the app, and how Splitpost works." />
@@ -347,7 +286,7 @@ export function HelpPage() {
             <p className="mt-2 text-sm text-ink-600">Loading your first steps…</p>
           ) : (
             <>
-              <p className="mt-0.5 text-[13px] text-ink-600">
+              <p className="mt-0.5 text-meta text-ink-600">
                 {checklistComplete(steps) ? 'All done. Well done.' : `${done} of ${steps.length} done.`}
               </p>
               <div className="mt-2">
@@ -360,30 +299,77 @@ export function HelpPage() {
           )}
         </Card>
       </section>
-      <Card className="mt-4 divide-y divide-ink-100 p-0">
-        {tour && (
-          <button type="button" onClick={() => tour.start()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-ink-50" data-testid="help-tour">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
-              <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-ink-900">Take the app tour</span>
-              <span className="block text-[13px] text-ink-600">Five stops, about 30 seconds.</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
-          </button>
-        )}
-        <Link to="/app/welcome" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-ink-50" data-testid="help-welcome">
+      <div className="mt-4">
+        <HomeAndDiscover />
+      </div>
+      <div className="mt-4">
+        <GuideReplays feedback />
+      </div>
+    </>
+  )
+}
+
+/**
+ * The fairness guarantees, said once and positively (decision 6, Dec 1): Home
+ * is the people you follow, newest first; Discover is your interests and a
+ * fair turn for every creator, with reposts as a small, bounded nudge
+ * (docs/SP-UX-001.md, UX-26). The tour's Home and Discover stops say the same.
+ */
+export function HomeAndDiscover() {
+  return (
+    <section aria-labelledby="help-fairness" data-testid="help-home-discover">
+      <Card className="p-5">
+        <h2 id="help-fairness" className="font-display text-lg font-bold text-ink-900">
+          How Home and Discover work
+        </h2>
+        <dl className="mt-2 grid gap-2 text-sm text-ink-700">
+          <div>
+            <dt className="inline font-semibold text-ink-900">Home. </dt>
+            <dd className="inline">Posts from the people you choose to follow, newest first. Your feed, your connections.</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold text-ink-900">Discover. </dt>
+            <dd className="inline">
+              New people matched to your interests, with a fair turn for every creator. A few recent reposts can move a post up a place or two; popularity, scores and rewards never set the order.
+            </dd>
+          </div>
+        </dl>
+      </Card>
+    </section>
+  )
+}
+
+/**
+ * The tour and the welcome, again (SP-UX-001 UX-01, UX-03): on Help and on
+ * Your account. Replaying either never changes the account's record.
+ */
+export function GuideReplays({ feedback = false }: { feedback?: boolean }) {
+  const launch = useLaunchTour()
+  return (
+    <Card className="divide-y divide-ink-100 p-0">
+      {launch && (
+        <button type="button" onClick={launch} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-ink-50" data-testid="help-tour">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
-            <PlayCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+            <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-ink-900">How Splitpost works</span>
-            <span className="block text-[13px] text-ink-600">The five welcome screens.</span>
+            <span className="block text-body font-semibold text-ink-900">Take the tour</span>
+            <span className="block text-meta text-ink-600">See where everything is. Practise on an example; nothing is posted.</span>
           </span>
           <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
-        </Link>
-      </Card>
-    </>
+        </button>
+      )}
+      <Link to="/app/welcome" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-ink-50" data-testid="help-welcome">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+          <PlayCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink-900">How Splitpost works</span>
+          <span className="block text-meta text-ink-600">The five welcome cards again.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
+      </Link>
+      {feedback && <SendFeedbackLink />}
+    </Card>
   )
 }

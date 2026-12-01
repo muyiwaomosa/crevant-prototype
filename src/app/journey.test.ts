@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { MyProgress, QualificationStatus } from './api'
+import type { ConnectionProgress, MyProgress, PointsScheduleItem, QualificationStatus } from './api'
 import { openSteps, rankedNext, remainingText, suggestNext, whyItMatters, type Enabled } from './journey'
 import { milestoneText, publishedText, recognitionText } from './recognition'
 import { checklistComplete, gettingStartedSteps } from './guide'
 import { GOAL_DESCRIPTION, GOAL_TEXT, JOURNEY_CATEGORIES, NEXT_ACTION, REVIEW_RULE, categoryFor, categoryGoals, goalState, journeyAchievements, statusLine } from './progression'
-import { TOUR_STOPS } from './tour'
+import { TOUR_STEPS, type TourFigures } from './tour'
 
 // SP-UAT-001 finding 4: the progression journey reads only the server's progress.
 const steps = (xs: Array<[string, number, number | null]>) => xs.map(([metric, value, target]) => ({ metric, value, target }))
@@ -87,6 +87,19 @@ describe('the progression journey', () => {
     expect(milestoneText(before, review)).toMatchObject({ title: 'All 5 supporter goals met', detail: 'Your eligibility review has started. Nothing unlocks until it is approved.' })
     const qualified = progress(journey('qualified', steps([])), journey('in_progress', steps([])))
     expect(milestoneText(before, qualified)?.title).toBe('Qualified for creator earnings')
+  })
+
+  it('says nothing about supporter goals while the one-currency economy is on (Rules 1.1)', () => {
+    const before = { met: [], status: { consumer: 'in_progress', creator: 'in_progress' } }
+    const met = progress(journey('in_progress', steps([['followers', 0, 100]])), journey('in_progress', steps([['clique_creators', 10, 10], ['external_shares', 1, 5]])))
+    expect(milestoneText(before, met, true)).toBeNull()
+    const review = progress(journey('in_progress', steps([])), journey('under_review', steps([['clique_creators', 10, 10]])))
+    expect(milestoneText(before, review, true)).toBeNull()
+    const qualified = progress(journey('qualified', steps([])), journey('in_progress', steps([])))
+    expect(milestoneText(before, qualified, true)?.title).toBe('Qualified for creator earnings')
+    const p = progress(journey('in_progress', steps([])), journey('in_progress', steps([['meaningful_engagements', 22, 30]])))
+    const entry = { id: 1, action: 'save', points: 2, status: 'recognized', createdAt: new Date().toISOString() } as never
+    expect(recognitionText(entry, p, true)).toMatchObject({ title: 'Save recognized', detail: 'It counts toward your Connection Points.' })
   })
 
   it('states the review rule: meeting every goal starts a review and never unlocks by itself', () => {
@@ -208,22 +221,75 @@ describe('Your Splitpost Journey (UX-004-06): the same goals, grouped by activit
   })
 })
 
-describe('the app tour (UX-004-07): the five principles', () => {
-  it('uses the founder-approved messages verbatim, and Earn explains the path to a split', () => {
-    expect(TOUR_STOPS.map((s) => [s.title, s.message])).toEqual([
-      ['Discover', 'Find valuable content and people who share your interests.'],
-      ['Connect', 'Build meaningful relationships through following and your Clique.'],
-      ['Create', 'Share your knowledge, creativity and experiences.'],
-      ['Contribute', 'Help others grow through meaningful engagement, sharing and genuine referrals.'],
-      ['Earn', 'Understand how eligible contributions, qualification, review and rewards allocation work together.'],
-    ])
-    expect(TOUR_STOPS.map((s) => s.spot)).toEqual(['discover', 'home', 'create', 'home', 'split'])
-    const earn = TOUR_STOPS[4].how!.join(' ')
-    // Rules 1.1: supporters qualify by Connection Score; creators keep their goals.
-    expect(earn).toMatch(/earn Connection Points.*Connection Score.*Supporters qualify when their score reaches the target.*creators qualify through their creator goals.*review.*locked simulated amounts unlock/)
-    expect(earn).not.toMatch(/goals for supporter/)
-    // At most one plain sentence added to each approved message.
-    for (const s of TOUR_STOPS) expect((s.detail.match(/[.!?](\s|$)/g) ?? []).length).toBe(1)
+describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from the server', () => {
+  const SCHEDULE: PointsScheduleItem[] = [
+    { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'original_post', label: 'Original post', general: 0, clique: null, dailyLimit: 2 },
+    { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
+  ]
+  const progress = (over: Partial<ConnectionProgress> = {}) => ({ qualificationTarget: 2500, cliqueMultiplier: 5, dailyLimit: 200, cliqueMinAgeHours: 24, ...over }) as ConnectionProgress
+  const text = (f: TourFigures) => TOUR_STEPS.map((s) => s.body(f)).join(' ')
+  const body = (key: string, f: TourFigures) => TOUR_STEPS.find((s) => s.key === key)!.body(f)
+
+  it('covers Home, Clique, Discover, Create, Like and comment, Repost, Share, Connection Points, My Split, Boost, Insights and Settings, in order', () => {
+    expect(TOUR_STEPS.map((s) => s.key)).toEqual(['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'])
+    // Every stop either points at a real element (with a fallback) or is a practice stop on the example post.
+    for (const s of TOUR_STEPS) expect(Boolean(s.demo) !== Boolean(s.anchors && s.anchors.length > 0)).toBe(true)
+    expect(TOUR_STEPS.filter((s) => s.demo).map((s) => s.demo)).toEqual(['engage', 'repost', 'share'])
+  })
+
+  it('reads every number from the schedule and the progress', () => {
+    const f = { schedule: SCHEDULE, progress: progress(), boost: null }
+    expect(body('points', f)).toBe('Save +2 · Comment +3 · Repost +5. Likes earn nothing. Up to 200 a day. Clique ×5 after 24 hours. They add up to your Connection Score, here.')
+    expect(body('repost', f)).toContain('+5, up to 3 a day')
+    expect(body('share', f)).toContain('+5 if a member opens it and engages; nothing for sharing alone')
+    expect(body('engage', f)).toContain('they earn no points. A thoughtful comment can earn +3.')
+    expect(body('boost', f)).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
+    // Other server values, other words: nothing is fixed in the copy.
+    const g = { schedule: SCHEDULE.map((x) => (x.action === 'save' ? { ...x, general: 4 } : x)), progress: progress({ qualificationTarget: 3000, cliqueMultiplier: 3, dailyLimit: 150, cliqueMinAgeHours: 48 }), boost: null }
+    expect(body('points', g)).toMatch(/^Save \+4 · /)
+    expect(text(g)).toContain('Up to 150 a day.')
+    expect(text(g)).toContain('Clique ×3 after 48 hours.')
+    expect(text(g)).toContain('Reach 3,000')
+    expect(text(g)).not.toMatch(/2,500|\b200\b|×5/)
+  })
+
+  it('prefers app_boost_overview, which lists the zero-point actions explicitly', () => {
+    const boost = {
+      actions: [
+        { action: 'like', label: 'Like', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+        { action: 'save', label: 'Save a post', earns: true, general: 7, clique: 35, dailyLimit: 5, usedToday: 0, leftToday: 5 },
+        { action: 'original_post', label: 'Original post', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
+      ],
+      dailyIssuance: { limit: 120, usedToday: 0, leftToday: 120 },
+      clique: { multiplier: 4, minAgeHours: 12, ready: 0, waiting: 0 },
+      progress: { qualificationTarget: 2000 },
+    } as unknown as NonNullable<TourFigures['boost']>
+    const f = { schedule: SCHEDULE, progress: progress(), boost }
+    expect(body('points', f)).toBe('Save +7. Likes earn nothing. Up to 120 a day. Clique ×4 after 12 hours. They add up to your Connection Score, here.')
+    expect(body('create', f)).toContain('Posting itself earns no points.')
+    expect(body('boost', f)).toContain('Reach 2,000')
+  })
+
+  it('describes the idea without numbers when the server has no figures', () => {
+    for (const f of [
+      { schedule: null, progress: null, boost: null },
+      { schedule: undefined, progress: undefined, boost: undefined },
+    ]) {
+      const t = text(f)
+      expect(t).not.toMatch(/\d/)
+      expect(t).toContain('Reach the qualification target (points under review don’t count), stay in good standing and pass a review to qualify.')
+    }
+  })
+
+  it('promises no income, payouts, reach or ownership, guarantees nothing, and never speaks of goals', () => {
+    const t = text({ schedule: SCHEDULE, progress: progress(), boost: null })
+    expect(t).not.toMatch(/\bgoals?\b|redeemable|guarantee|income|payout|paid out|\bown(ership)?\b|\breach (more|thousands)/i)
+    expect(t).toMatch(/simulated/)
   })
 })
 

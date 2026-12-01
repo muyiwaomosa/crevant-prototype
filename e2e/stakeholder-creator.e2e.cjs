@@ -51,7 +51,7 @@ J.run(async (browser) => {
   check('the registration is an invitation, with no referrer', sql(`select kind || '|' || coalesce(referrer_id::text, 'none') from ops.registrations where user_id = '${c}'`) === 'invitation|none')
 
   // ---------------------------------------------------------------------------
-  step('2. Setup: interests, about you, and how My Split works (one experience for everyone)')
+  step('2. Setup: interests, about you, and people to follow (one experience for everyone)')
   await nameStep(cleo.page, userC, 'Cleo Creator')
   await cleo.page.getByRole('heading', { name: 'What are you into?' }).waitFor()
   check('nobody is asked whether they create or consume', (await cleo.page.getByRole('radio', { name: /Share my own work/ }).count()) === 0)
@@ -65,13 +65,10 @@ J.run(async (browser) => {
   await cleo.page.getByRole('heading', { name: 'People you might like' }).waitFor()
   check('a founder link names no inviter, so no "You\'re here because of" card', (await cleo.page.getByTestId('inviter-card').count()) === 0)
   check('nobody was followed on Cleo\'s behalf', sql(`select count(*) from social.follows where follower_id = '${c}'`) === '0')
-  await cleo.page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await cleo.page.getByRole('heading', { name: 'How My Split works' }).waitFor()
-  const intro = flat(await cleo.page.getByTestId('my-split-intro').innerText())
-  check('How My Split works: contributions are recognized, some become redeemable after review, all simulated and nothing paid',
-    /You add value/.test(intro) && /redeemable after a quick review/.test(intro) && /simulated/.test(intro) && /nothing is paid/.test(intro), intro)
-  check('How My Split works shows no allocation percentages', !/\d+\s*%/.test(intro))
-  await screenChecks(cleo.page, 'setup, how My Split works')
+  // SP-UX-001 UX-01: setup has 4 steps and ends here; the old "How My Split works" step is gone (the tour teaches it now).
+  check('setup ends on People you might like, step 4 of 4, with no third explainer',
+    (await cleo.page.getByText('Step 4 of 4: People to follow').count()) === 1 && (await cleo.page.getByRole('heading', { name: 'How My Split works' }).count()) === 0)
+  await screenChecks(cleo.page, 'setup, people you might like')
   check('the interests and bio are saved',
     sql(`select (select string_agg(topic, ',' order by topic) from social.member_topics where user_id = d.user_id) || '|' || (d.bio is not null) from social.profile_details d where d.user_id = '${c}'`) === 'books,food,travel|true')
   check('everyone is offered the same first post', (await cleo.page.getByRole('link', { name: 'Set up my creator profile' }).count()) === 0)
@@ -138,7 +135,7 @@ J.run(async (browser) => {
   // recognition points, never redeemable referral points; once per referred member.
   check('bringing Nia to her own profile earns Cleo recognition only: 20 points, not redeemable, nothing waiting for review',
     sql(`select string_agg(action || ':' || points || ':' || redeemable || ':' || status, ',') from sim.points_ledger where member_id = '${c}'`) === 'own_audience_referral:20:false:recognized')
-  await nia.page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
   await nia.page.getByRole('button', { name: 'Go to my feed' }).click()
   await nia.page.getByRole('heading', { name: 'Home' }).waitFor()
   // She keeps Cleo close, opens the post from her Following feed and comments.
@@ -147,7 +144,7 @@ J.run(async (browser) => {
   await nia.page.getByRole('button', { name: 'In your Clique (Cleo Creator, tap to remove)' }).waitFor()
   check('Nia added Cleo to her Clique', sql(`select count(*) from social.clique_members where fan_id = '${n}' and creator_id = '${c}' and removed_at is null`) === '1')
   await nia.page.goto(`${APP}/app`)
-  await nia.page.getByTestId('post').filter({ hasText: postText }).first().getByRole('link', { name: '0 comments' }).click()
+  await nia.page.getByTestId('post').filter({ hasText: postText }).first().getByTestId('post-permalink').click() // SP-UX-001: the card's time opens the post page (comments open inline on the card)
   await nia.page.waitForURL(`${APP}/app/post/${post}`)
   await nia.page.getByLabel('Write a comment').fill('Made this tonight with my kids and it was a hit, thank you Cleo!')
   await nia.page.getByRole('button', { name: 'Comment' }).click()
@@ -161,7 +158,7 @@ J.run(async (browser) => {
   await cleo.page.getByTestId('audience-insight').getByText('Followers', { exact: true }).waitFor()
   check('one person joined through her link', sql(`select count(*) from ops.registrations where referrer_id = '${c}'`) === '1')
   const audience = flat(await cleo.page.getByTestId('audience-insight').innerText())
-  check('Your audience: 1 follower, 1 in her Clique, 1 Active Supporter', /^Audience Actual 1 Followers .* 1 In your Clique 1 Active Supporters/.test(audience), audience)
+  check('Your audience: 1 follower, 1 in her Clique, 1 Active Supporter', /^Audience 1 Followers .* 1 In your Clique 1 Active supporters/.test(audience), audience)
   await cleo.page.goto(`${APP}/app/u/${userN}`)
   await cleo.page.getByRole('button', { name: 'Follow Nia New' }).click()
   await cleo.page.getByTestId('follow-confirmation').getByRole('button', { name: 'Join Clique (Nia New)' }).click()
@@ -188,14 +185,14 @@ J.run(async (browser) => {
       await cleo.page.screenshot({ path: require('node:path').join(process.env.SHOTS, `${name}-phone.png`) })
       await cleo.page.setViewportSize({ width: 1280, height: 900 })
     }
-    await shot(`${APP}/app/profile`, 'profile-own', cleo.page.getByTestId('insights-card'))
+    await shot(`${APP}/app/profile`, 'profile-own', cleo.page.getByTestId('insights-entry'))
     await shot(`${APP}/app/u/${userN}`, 'profile-public', cleo.page.getByTestId('profile-counts'))
     const main = cleo.page.locator('main').first()
     for (const [route, name] of [['/app', 'home'], ['/app/clique', 'clique'], ['/app/discover', 'discover'], ['/app/new', 'create'], ['/app/split', 'my-split']]) {
       await shot(`${APP}${route}`, name, main)
     }
     // Your Insights: one page (Nov 28).
-    await shot(`${APP}/app/insights`, 'insights', cleo.page.getByTestId('money-face'))
+    await shot(`${APP}/app/insights`, 'insights', cleo.page.getByTestId('retention-face'))
   }
   await cleo.page.goto(`${APP}/app/profile`)
   await screenChecks(cleo.page, 'Your profile (P1)')
@@ -215,10 +212,8 @@ J.run(async (browser) => {
   check('Retention: this week\'s connections match the database (1)', connections === '1' && tr.includes('1 follower connected with your posts this week'), `${connections}: ${tr.slice(0, 160)}`)
   check('Retention: 1 Active Supporter and 1 in her Clique, as in the database',
     /1 Active Supporter, 1 in your Clique/.test(tr) && sql(`select social.is_active_supporter('${n}', '${c}')`) === 't', tr.slice(0, 300))
-  const money = cleo.page.getByTestId('money-face')
-  await money.waitFor()
-  const tm0 = flat(await money.innerText())
-  check('Monetization before any ad revenue: actual income $0.00, no ads yet, "not yet measured"', /Actual income \$0\.00/.test(tm0) && /Not yet measured\. No ads have been shown with your posts yet/.test(tm0), tm0.slice(0, 240))
+  // SP-UX-001 UX-20: earnings are in My Split only; Insights links there.
+  check('Insights has no money section before or after any revenue', (await cleo.page.getByTestId('money-face').count()) === 0 && !/Actual income|Simulated/.test(flat(await cleo.page.locator('main').innerText())))
 
   // ---------------------------------------------------------------------------
   step('9. Simulated earnings: the founder records simulated revenue; Cleo understands her share')
@@ -240,18 +235,20 @@ J.run(async (browser) => {
   const share = sql(`select (sim.split('content_ad', 5000)).creator_cents`)
   check('the database gives Cleo the creator share of $50.00 (2000 cents)', share === '2000' && sql(`select sum(net_cents) from sim.revenue_entries where creator_id = '${c}'`) === '5000')
   // Nov 28: the simulated share is a reward, so it is in My Split; Insights keeps actual income.
-  await cleo.page.goto(`${APP}/app/split`)
+  await cleo.page.goto(`${APP}/app/split#earnings`)
   const earn = cleo.page.getByTestId('simulated-earnings')
   await earn.waitFor()
   const te = flat(await earn.innerText())
   await cleo.page.goto(`${APP}/app/insights`)
-  const tm = flat(await cleo.page.getByTestId('money-face').innerText())
+  await cleo.page.getByTestId('retention-face').waitFor()
+  const tm = flat(await cleo.page.locator('main').innerText())
   check('Money: her simulated share is $20.00, labelled Simulated', /Simulated/.test(te) && te.includes('$20.00') && te.includes('Your simulated creator share')
     // The total revenue is never shown beside her share, so the allocation can't be worked out (legal safeguard).
     && !te.includes('$50.00'), te)
   check('Money: a You, Fans and Splitpost bar, and "Nothing is paid during the pilot"', /You Fans Splitpost/.test(te) && te.includes('Nothing is paid during the pilot.'), te)
-  check('Money: actual income stays $0.00, apart from the simulated figure', /Actual income \$0\.00/.test(tm) && !tm.includes('$20.00'), tm.slice(-200))
-  check('Money: no allocation percentages (no 40/20/40)', !/\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
+  check('Money: the simulated share never reaches Insights', !tm.includes('$20.00') && !/Actual income|Simulated/.test(tm), tm.slice(-200))
+  // Insights has reach percentages of its own (viewers of followers); no split of money (You, Fans, Splitpost) is ever given as percentages.
+  check('Money: no allocation percentages (no 40/20/40)', !/(You|Fans|Splitpost)\s*\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
   await screenChecks(cleo.page, 'the Money face with simulated earnings')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')
 

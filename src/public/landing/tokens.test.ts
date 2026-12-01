@@ -45,6 +45,26 @@ describe('Splitpost design tokens (Modern Disruptor)', () => {
     expect(css).toMatch(/--font-display: 'Archivo Variable', 'Archivo'/)
   })
 
+  it('maps the retired ink scale onto the approved roles, so the app has one token set (SP-UX-001 6.1)', () => {
+    expect(token('ink-900')).toBe(token('sp-ink'))
+    expect(token('ink-500')).toBe(token('sp-muted'))
+    expect(token('card-edge')).toBe(token('ink-100'))
+    expect(token('hairline').toLowerCase()).toBe('#e8e3d8')
+    // Every ink step used for text still reads on white and ivory.
+    for (const step of ['ink-400', 'ink-500', 'ink-600', 'ink-700', 'ink-800', 'ink-900'])
+      for (const bg of ['#ffffff', token('paper')]) expect(contrast(token(step), bg), `${step} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('adds status colours that pass 4.5:1 on ivory, white and their own tints, and the type scale', () => {
+    expect(token('success').toLowerCase()).toBe('#24704f')
+    expect(token('warning').toLowerCase()).toBe('#8a5a00')
+    expect(token('danger').toLowerCase()).toBe('#b3261e')
+    for (const s of ['success', 'warning', 'danger'])
+      for (const bg of ['#ffffff', token('sp-bg'), token(`${s}-tint`)]) expect(contrast(token(s), bg), `${s} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    const scale = [...css.matchAll(/--text-([a-z-]+):\s*([\d.]+)rem;/g)].map((m) => [m[1], Number(m[2]) * 16])
+    expect(Object.fromEntries(scale)).toEqual({ micro: 11, wordmark: 19, caption: 12, meta: 13, body: 15, subhead: 17, title: 20, 'title-lg': 26, display: 34, hero: 40 })
+  })
+
   it('retires the earlier palettes everywhere: no orange, midnight, teal, green or gold', () => {
     expect(css).not.toMatch(/#ff6a2b|#b83c14|#10142e|#1b2152|#163d3a|#38a88a|#d6a14a|#f5f1e8|sp-(orange|midnight|teal|green|gold|cream)\b/i)
     const sources = [readFileSync(join(ROOT, 'public', 'favicon.svg'), 'utf8'), readFileSync(join(ROOT, 'src', 'components', 'Wordmark.tsx'), 'utf8')]
@@ -80,6 +100,8 @@ describe('Splitpost design tokens (Modern Disruptor)', () => {
       ['muted text on raised cobalt', 'sp-muted-on-dark', 'sp-primary-raised', 4.5],
       ['ink on the seafoam tint', 'sp-ink', 'sp-secondary-tint', 4.5],
       ['links on the seafoam tint', 'sp-link', 'sp-secondary-tint', 4.5],
+      ['the Clique chip: seafoam text on the seafoam tint', 'sp-secondary-text', 'sp-secondary-tint', 4.5],
+      ['the active navigation capsule: cobalt on brand-50', 'sp-primary', 'brand-50', 4.5],
     ]
     for (const [what, fg, bg, min] of pairs) {
       expect(contrast(token(fg), token(bg)), `${what}: ${contrast(token(fg), token(bg)).toFixed(2)}`).toBeGreaterThanOrEqual(min)

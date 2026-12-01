@@ -116,14 +116,14 @@ async function confirmAndSetUp(page, email, username, displayName) {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.waitForURL(`${APP}/app`)
   await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click({ timeout: 15000 })
-  await page.getByText('Step 1 of 5: Your name').waitFor({ timeout: 15000 })
+  await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
   await page.getByRole('button', { name: 'Skip the rest' }).click()
   await page.getByRole('heading', { name: 'People you might like' }).waitFor()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
   await page.getByRole('button', { name: 'Go to my feed' }).click()
   await page.getByRole('heading', { name: 'Home' }).waitFor()
 }
@@ -184,8 +184,9 @@ async function confirmAndSetUp(page, email, username, displayName) {
       check('Clique is no longer a primary destination', (await nav.getByTitle('Clique').count()) === 0)
       const tabs = await page.getByRole('tab').count()
       check('Home is one feed, with no tabs to choose between', tabs === 0, String(tabs))
-      await page.getByRole('link', { name: 'Your Clique' }).first().waitFor()
-      check('a new member is shown how to start a Clique', true)
+      // SP-UX-001 r2: Home's Getting started checklist became one "Take the tour" card (the tour shows the Clique); the checklist is under Help.
+      await page.getByTestId('home-tour-entry').getByRole('heading', { name: 'Take the tour' }).waitFor()
+      check('a new member is offered the tour on Home', true)
       const vh = await axe(page)
       check('Home has no WCAG 2.2 AA violations', vh.length === 0, vh.join(', '))
       await noSidewaysScroll(page, 'Home')
@@ -194,7 +195,8 @@ async function confirmAndSetUp(page, email, username, displayName) {
       await nav.getByTitle('My Split').click()
       await page.getByRole('heading', { name: 'My Split', exact: true }).waitFor()
       check('My Split always shows the simulated disclosure', /simulated/i.test(await page.getByTestId('split-disclosure').innerText()))
-      // One scrolling page (Nov 28): the invitation link is below recent activity.
+      // SP-UX-001 r2: the invitation link is under "More about My Split", Referrals; open it as a member would.
+      await page.getByTestId('split-more-referrals').locator('summary').click()
       const link = await page.getByTestId('referral-link').innerText()
       refCode = (link.match(/\/register\/([0-9a-f]{16})$/) || [])[1] || ''
       check('Opportunities shows a personal referral link on this site', !!refCode && link.startsWith(`${APP}/register/`), link)
@@ -244,7 +246,7 @@ async function confirmAndSetUp(page, email, username, displayName) {
       await page.getByRole('button', { name: 'Continue' }).click()
       // Then the value-first welcome (SP-UX-002), then the name step.
       await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
-      await page.getByText('Step 1 of 5: Your name').waitFor()
+      await page.getByText('Step 1 of 4: Your name').waitFor()
       check('after confirming, the member continues to setup', sql(`select source from ops.age_attestations where user_id = '${created.id}'`) === 'in_app')
       await ctx.close()
     }

@@ -68,7 +68,7 @@ export function OfficialBadge({ memberId, size = 'sm', className }: { memberId: 
     <span
       className={clsx(
         'inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-600 font-semibold text-white align-middle [text-shadow:none]',
-        size === 'md' ? 'px-2.5 py-0.5 text-[13px]' : 'px-1.5 py-px text-[11px]',
+        size === 'md' ? 'px-2.5 py-0.5 text-meta' : 'px-1.5 py-px text-caption',
         className,
       )}
       title="The official Splitpost account"

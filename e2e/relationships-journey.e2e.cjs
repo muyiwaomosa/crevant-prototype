@@ -131,7 +131,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -171,7 +171,7 @@ async function signIn(page, email) {
     check('the profile shows Followers, In Cliques, Active supporters and Published content', /Followers\s*1/.test(counts) && /In Cliques\s*1/.test(counts) && /Active supporters\s*0/.test(counts) && /Published content\s*0/.test(counts), counts.replace(/\s+/g, ' '))
     // UX-004-04: one profile; a visitor never sees the owner's private entries, and there is no preview mode.
     check('a visitor sees no private entries, no Edit profile and no "See as others do"',
-      (await page.getByTestId('owner-entries').count()) === 0 && (await page.getByTestId('insights-card').count()) === 0 &&
+      (await page.getByTestId('owner-entries').count()) === 0 && (await page.getByTestId('insights-entry').count()) === 0 &&
       (await page.getByRole('link', { name: 'Edit profile' }).count()) === 0 && !/See as others/.test(await page.locator('main').innerText()))
     await page.getByTestId('support-button').waitFor()
     check('the Support button is labelled', /Support/.test(await page.getByTestId('support-button').innerText()))
@@ -218,7 +218,7 @@ async function signIn(page, email) {
     await page.goto(`${APP}/app/u/${userA}`)
     await page.getByTestId('profile-counts').waitFor()
     check('a meaningful comment makes the member an Active Supporter', /Active supporters\s*1/.test(await page.getByTestId('profile-counts').innerText()))
-    await page.getByTestId('post-tile').first().waitFor()
+    await page.getByTestId('post').first().waitFor()
     const visitorLayout = await profileLayout(page)
 
     // 5. Mute Bo, then unmute.
@@ -257,17 +257,31 @@ async function signIn(page, email) {
     await insight.waitFor()
     const text = await insight.innerText()
     check('the audience insight tells What happened, What it means and What to do next', /What happened/i.test(text) && /What it means/i.test(text) && /What to do next/i.test(text))
-    check('the audience insight marks Support Intent as non-binding', /Non-binding/.test(text) && /Nothing is charged/.test(text))
-    await screenChecks(pageA, 'Your Insights with the audience insight')
+    // Decision 5 (Dec 1): no monetary support intention on Insights; My Split shows it apart, collapsed.
+    check('Insights shows no support intention or amount', !/a month|would support|Non-binding/.test(await pageA.locator('main').innerText()))
+    await screenChecks(pageA, 'Insights with the audience insight')
+    await pageA.goto(`${APP}/app/split`)
+    const potential = pageA.getByTestId('split-potential-support')
+    await potential.waitFor()
+    check('My Split has "Potential monthly support", collapsed by default',
+      (await potential.evaluate((d) => d.tagName === 'DETAILS' && !d.open)) && /^Potential monthly support\s*Non-binding$/.test((await potential.locator('summary').innerText()).trim()))
+    await potential.locator('summary').click()
+    check('opened, it shows the $5 intention and says it is not earnings or a payment',
+      /\$5 a month\s*1/.test(await potential.innerText()) && /Not earnings, a subscription, a commitment or a payment\./.test(await potential.innerText()),
+      (await potential.innerText()).replace(/\s+/g, ' '))
+    check('Actual income and Simulated earnings are named apart from it',
+      (await pageA.getByTestId('split-income-actual').count()) + (await pageA.getByTestId('split-income-simulated').count()) === 2
+      && (await pageA.getByTestId('split-rewards').locator('[data-testid="split-potential-support"]').count()) === 0)
+    await screenChecks(pageA, 'My Split with Potential monthly support open')
     // Her own profile: the same layout and counts M saw, with her own actions and private entries.
     await pageA.goto(`${APP}/app/profile`)
     await pageA.getByTestId('owner-entries').waitFor()
     const own = (await pageA.getByTestId('profile-counts').innerText()).replace(/\s+/g, ' ')
     check('her own profile shows the same four counts', /Followers 1/.test(own) && /In Cliques 1/.test(own) && /Active supporters 1/.test(own) && /Published content 1/.test(own), own)
     check('her own profile has the same layout as the one her visitor saw', JSON.stringify(await profileLayout(pageA)) === JSON.stringify(visitorLayout), JSON.stringify([await profileLayout(pageA), visitorLayout]))
-    check('her own profile offers Edit profile, Your Insights and Settings, and no Follow or "See as others do"',
-      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-card').count()) === 1 &&
-      (await pageA.getByRole('heading', { name: 'Settings' }).count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
+    check('her own profile offers Edit profile, Insights and Settings, and no Follow or "See as others do"',
+      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-entry').count()) === 1 &&
+      (await pageA.getByTestId('settings-entry').count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
       !/See as others/.test(await pageA.locator('main').innerText()))
     await screenChecks(pageA, 'your own profile')
     await ctxA.close()
