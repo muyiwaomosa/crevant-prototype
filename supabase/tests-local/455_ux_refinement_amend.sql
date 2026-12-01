@@ -86,6 +86,9 @@ create function pg_temp.counts(p text[]) returns jsonb language sql as $$
   from public.app_post_viewer_counts(array(select pg_temp.u(x) from unnest(p) x)) c;
 $$;
 grant execute on function pg_temp.counts(text[]) to authenticated;
+-- Where the viewer counts switch (20261231600000) exists, these tests describe it on;
+-- 460_viewer_counts_switch.sql tests it off. Turned off again after section 1.
+update ops.feature_switches set enabled = true where feature = 'post_viewer_counts';
 
 begin;
 select pg_temp.as_member(pg_temp.u('0002'));
@@ -160,6 +163,7 @@ begin
   end if;
   raise notice 'PASS: viewer counts: signed-in members only; the Discovery lift is server only';
 end $$;
+update ops.feature_switches set enabled = false where feature = 'post_viewer_counts';
 
 -- ===========================================================================
 -- 2. Reposts as a bounded Discovery signal (decision F4)
