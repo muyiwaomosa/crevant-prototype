@@ -143,7 +143,7 @@ J.run(async (browser) => {
   check('nobody is followed for her', sql(`select count(*) from social.follows where follower_id = '${p}'`) === '0')
   await inviter.getByRole('button', { name: 'Follow Gil Grows' }).click()
   await inviter.getByText("You're following Gil Grows.").waitFor()
-  await pat.page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
   await pat.page.getByRole('button', { name: 'Go to my feed' }).click()
   await pat.page.getByRole('heading', { name: 'Home' }).waitFor()
   await pat.page.goto(`${APP}/app/post/${posts[0]}`)
@@ -183,7 +183,7 @@ J.run(async (browser) => {
   await nameStep(rob.page, user('o'), 'Rob Referred')
   await rob.page.getByRole('button', { name: 'Skip the rest' }).click()
   await rob.page.getByTestId('inviter-card').getByRole('button', { name: 'Not now' }).click()
-  await rob.page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
   await rob.page.getByRole('button', { name: 'Go to my feed' }).click()
   await rob.page.goto(`${APP}/app/u/${user('g')}`)
   await rob.page.getByRole('button', { name: 'Follow Gil Grows' }).click()
@@ -246,7 +246,7 @@ J.run(async (browser) => {
   await fp.getByLabel('Advertiser (approved)').selectOption({ label: business })
   await fp.getByLabel('Campaign name').fill(campaign)
   await fp.getByLabel('Headline').fill(`Shoes that last the school year ${RUN}`)
-  await fp.getByLabel('Text').fill('Adjustable school shoes for growing feet.')
+  await fp.getByLabel('Text', { exact: true }).fill('Adjustable school shoes for growing feet.')
   await fp.getByLabel('Button label').fill('See the shoes')
   await fp.getByLabel('Landing page').fill('https://littlesteps.example/shoes')
   await fp.getByLabel('Simulated price ($)').fill('60')

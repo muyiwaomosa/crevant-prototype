@@ -139,25 +139,25 @@ describe('the welcome post on Home', () => {
     expect(p.outro).toEqual(['You follow Splitpost for updates. You can unfollow any time.'])
   })
 
-  it('is the first item, labelled From Splitpost, showing the visual How Splitpost works, the app tour and dismiss', async () => {
+  it('is the first item, labelled From Splitpost, showing its own text (no welcome cards, no tour button, SP-UX-001 UX-01) and dismiss', async () => {
     const api = fakeApi()
     wrap(api, <OfficialSlot />)
     const slot = await screen.findByTestId('official-slot')
     expect(within(slot).getByRole('heading', { name: /From Splitpost/ })).toBeTruthy()
     const welcome = within(slot).getByTestId('official-welcome')
-    // The existing welcome faces, inline: the first face's heading, then Continue to the next.
-    const faces = within(welcome).getByTestId('welcome-inline')
-    expect(within(faces).getByRole('heading', { name: "Don't just post. Get your split." })).toBeTruthy()
-    expect(within(welcome).queryByRole('dialog')).toBeNull()
-    expect(within(faces).queryByRole('button', { name: 'Skip' })).toBeNull()
-    fireEvent.click(within(faces).getByRole('button', { name: 'Continue' }))
-    expect(within(faces).getByRole('heading', { name: 'Your people. Your feed.' })).toBeTruthy()
-    fireEvent.click(within(faces).getByRole('button', { name: /Back/ }))
-    expect(within(faces).getByRole('heading', { name: "Don't just post. Get your split." })).toBeTruthy()
+    // The post's own words: the intro, the five principles and the outro.
+    const body = within(welcome).getByTestId('official-welcome-body')
+    expect(within(body).getByText('Welcome to Splitpost. Here is how it works:')).toBeTruthy()
+    expect([...body.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Discover', 'Connect', 'Create', 'Contribute', 'Earn'])
+    expect(within(body).getByText('Find valuable content and people who share your interests.')).toBeTruthy()
+    expect(within(body).getByText('You follow Splitpost for updates. You can unfollow any time.')).toBeTruthy()
+    // Not the welcome cards, and not a second way into the tour.
+    expect(within(welcome).queryByTestId('welcome')).toBeNull()
+    expect(within(welcome).queryByRole('heading', { name: "Don't just post. Get your split." })).toBeNull()
+    expect(within(welcome).queryByRole('button', { name: /tour/i })).toBeNull()
+    expect(start).not.toHaveBeenCalled()
     await waitFor(() => expect(within(welcome).getByText('Official')).toBeTruthy())
     expect(within(welcome).getByRole('link', { name: 'Open the post' }).getAttribute('href')).toBe('/app/post/welcome-1')
-    fireEvent.click(within(welcome).getByRole('button', { name: 'Take the app tour' }))
-    expect(start).toHaveBeenCalledTimes(1)
     fireEvent.click(within(welcome).getByRole('button', { name: 'Dismiss the welcome post' }))
     await waitFor(() => expect(api.dismissOfficial).toHaveBeenCalledWith('welcome-1'))
     expect(screen.queryByTestId('official-slot')).toBeNull()
@@ -307,13 +307,15 @@ describe('founder acceptance refinements (Nov 28)', () => {
     expect(screen.getByRole('link', { name: 'Splitpost' }).textContent).toBe('Splitpost')
   })
 
-  it('shows the official welcome post as the visual How Splitpost works on the profile and post page', async () => {
+  it('shows the official welcome post in its own words on the profile and post page, with no tour button', async () => {
     const api = fakeApi()
     const post = { ...item(), officialKind: undefined } as unknown as Post
     wrap(api, <PostItem post={post} linkToPost={false} />)
     const body = await screen.findByTestId('official-welcome-body')
-    expect(within(body).getByRole('heading', { name: "Don't just post. Get your split." })).toBeTruthy()
-    expect(within(body).getByRole('button', { name: 'Take the app tour' })).toBeTruthy()
+    expect(within(body).getByText('Find valuable content and people who share your interests.')).toBeTruthy()
+    expect(within(body).queryByRole('heading', { name: "Don't just post. Get your split." })).toBeNull()
+    expect(within(body).queryByRole('button', { name: /tour/i })).toBeNull()
+    // The principles are laid out by name, not repeated as raw "Discover: ..." lines.
     expect(screen.queryByText(/^Discover: Find valuable content/)).toBeNull()
   })
 

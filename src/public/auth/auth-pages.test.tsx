@@ -245,7 +245,7 @@ describe('show/hide password (SP-UX-001 UX-14)', () => {
     { path: '/auth/set-password', session: SESSION, fields: [['New password', 'new-password', 'new-password'], ['Type it again', 'confirm-password', 'new-password']] },
   ] as const
 
-  it('is on all five password inputs: hidden by default, a keyboard-reachable 44px toggle that shows and hides without touching the value', async () => {
+  it('is on all five password inputs: hidden by default, a keyboard-reachable 40px toggle that shows and hides without touching the value', async () => {
     let count = 0
     for (const page of PAGES) {
       const client = makeClient({ session: page.session })
@@ -259,8 +259,8 @@ describe('show/hide password (SP-UX-001 UX-14)', () => {
         expect(toggle.tagName).toBe('BUTTON')
         expect(toggle.getAttribute('type')).toBe('button')
         expect(toggle.tabIndex).toBe(0)
-        expect(toggle.className).toMatch(/\bh-11\b/)
-        expect(toggle.className).toMatch(/\bmin-w-11\b/)
+        // The approved preview's .reveal: at least 40px tall, icon and word.
+        expect(toggle.className).toMatch(/\bmin-h-10\b/)
         expect(toggle.getAttribute('aria-controls')).toBe(input.id)
         // Autofill and password managers: the same name and autocomplete.
         expect(input.name).toBe(name)

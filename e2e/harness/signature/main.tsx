@@ -17,11 +17,12 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../../../src/auth/AuthProvider'
 import MemberRoutes from '../../../src/app/MemberRoutes'
-import { PublicLayout } from '../../../src/public/PublicLayout'
+import { AuthLayout } from '../../../src/public/auth/AuthLayout'
 import { SignInPage } from '../../../src/public/auth/SignInPage'
 import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
-import { AccountNavLink } from '../../../src/public/auth/AccountNavLink'
-import type { AppApi, ConnectionProgress, Member, Post, Relationship, UnseenCreator } from '../../../src/app/api'
+import { RegisterPage } from '../../../src/public/auth/RegisterPage'
+import type { AppApi, AudienceInsights, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
+import { wpfOverrides } from './wpf'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -29,13 +30,28 @@ const PRIYA = { id: id(2), username: 'priya', displayName: 'Priya Raman' }
 const LENA = { id: id(3), username: 'lena', displayName: 'Lena Fischer' }
 const MARCUS = { id: id(4), username: 'marcus', displayName: 'Marcus Bell' }
 const JORDAN = { id: id(5), username: 'jordan', displayName: 'Jordan Ellis' }
+const NOOR = { id: id(6), username: 'noor', displayName: 'Noor Haddad' }
+const THEO = { id: id(7), username: 'theo', displayName: 'Theo Adeyemi' }
+const HANA = { id: id(8), username: 'hana', displayName: 'Hana Sato' }
+const SAM = { id: id(9), username: 'sam', displayName: 'Sam Okoro' }
 const PICTURES: Record<string, string> = {
   [ME.id]: '/media/tour/people/amara.jpg',
   [PRIYA.id]: '/media/tour/people/priya.jpg',
   [LENA.id]: '/media/tour/people/lena.jpg',
   [MARCUS.id]: '/media/tour/people/marcus.jpg',
+  [NOOR.id]: '/media/tour/people/noor.jpg',
+  [THEO.id]: '/media/tour/people/theo.jpg',
+  [HANA.id]: '/media/tour/people/hana.jpg',
   // Jordan has no picture: initials.
 }
+// SP-UX-001 work packages B and D: ?sp= picks a scenario.
+//   welcome          a brand-new account: the five welcome cards, then setup
+//   tour             the tour offered on Home (once per account)
+//   tiers            Discover: tier 1, tier 2 under its label, creators to discover
+//   tier2            Discover: only posts outside the member's interests
+//   follows_everyone | no_recent_posts | no_topics   Discover's empty reasons
+//   nofigures        the tour without the server's figures
+const SP = new URLSearchParams(window.location.search).get('sp') ?? ''
 const now = Date.now()
 const ago = (h: number) => new Date(now - h * 3600_000).toISOString()
 const post = (n: number, author: typeof ME, body: string, h: number, extra: Partial<Post> = {}): Post => ({
@@ -56,12 +72,35 @@ const photo = (p: Post, src: string): Post => {
   PHOTOS[p.id] = src
   return { ...p, media: { kind: 'photo', width: 1200, height: 900, description: 'A sample photo' } }
 }
+// SP-UX-001 C: Lena's post resurfaced on Home by Marcus's share (and two others').
+const resurfaced: ResurfacedPost[] = [
+  {
+    ...photo(post(5, LENA, 'Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.', 40, { authorInMyClique: true, commentCount: 3 }), '/media/tour/posts/hana-book.jpg'),
+    activityAt: ago(0.05),
+    resurfacedAt: ago(0.05),
+    sharedBy: MARCUS,
+    otherSharers: 2,
+  },
+]
 const feedPosts: Post[] = [
   photo(post(1, PRIYA, 'Lunch bowl today: lemon rice, beans poriyal and a quick tomato rasam. Twenty minutes, start to finish.', 0.1, { authorInMyClique: true }), '/media/tour/posts/kofi-harvest.jpg'),
   post(2, JORDAN, 'Three 20-minute strength sessions you can do in a small flat, no equipment. Which one should I film first?', 3),
   photo(post(3, MARCUS, 'A chair from one sheet of plywood, version 4. Fewer joints, less waste, and it finally holds my weight.', 9), '/media/tour/posts/theo-trail.jpg'),
   post(4, LENA, 'Finished “The Overstory” this weekend. The chapter about the fig tree has stayed with me all day.', 20, { authorInMyClique: true }),
+  post(6, ME, 'Pepper soup for a grey evening: the recipe card is in my highlights. Tell me how yours turns out.', 26, { isMine: true, commentCount: 5, likeCount: 11 }),
 ]
+const comments: Record<string, Comment[]> = {
+  [feedPosts[1].id]: [
+    { id: 'k1', postId: feedPosts[1].id, author: PRIYA, body: 'The kettlebell one, please. My flat is tiny and this is exactly what I need.', createdAt: ago(2.5), isMine: false },
+    { id: 'k2', postId: feedPosts[1].id, author: LENA, body: 'Seconding Priya. Bonus points if it works before 7am without waking the neighbours.', createdAt: ago(1.2), isMine: false },
+  ],
+}
+const insights = (n: number): AudienceInsights =>
+  n < 5
+    ? { suppressed: true, threshold: 5, uniqueViewers: null, engagedViewers: null, passiveViewers: null, engagementRate: null, followerViewers: null, nonFollowerViewers: null, cliqueViewers: null, generalViewers: null }
+    : { suppressed: false, threshold: 5, uniqueViewers: n, engagedViewers: 9, passiveViewers: n - 9, engagementRate: 9 / n, followerViewers: 31, nonFollowerViewers: n - 31, cliqueViewers: 6, generalViewers: n - 6 }
+// ?quiet=1 shows the post insights below the threshold.
+const QUIET = new URLSearchParams(window.location.search).has('quiet')
 const myPosts: Post[] = [
   photo(post(11, ME, 'Sunset over the Lagos lagoon on my last evening home.', 30, { isMine: true }), '/media/tour/posts/amara-budget.jpg'),
   post(12, ME, 'Reading list for December: "Small Things Like These", "Americanah" (again), and a cookbook I have been saving, "Jollof Road". Recommendations welcome.', 50, { isMine: true }),
@@ -79,30 +118,33 @@ const relationship = (m: typeof ME, inMyClique: boolean, latest: number): Relati
 })
 const relationships: Relationship[] = [relationship(PRIYA, true, 0.1), relationship(LENA, true, 20), relationship(MARCUS, false, 9), relationship(JORDAN, false, 3)]
 const unseen: UnseenCreator[] = [{ ...PRIYA, inMyClique: true, unseenCount: 1, latestUnseenAt: ago(0.1) }]
+// The server's six levels (sim.connection_levels, gam2-v1).
 const LEVELS = [
   { level: 1, name: 'Member', threshold: 0 },
   { level: 2, name: 'Connector', threshold: 100 },
   { level: 3, name: 'Contributor', threshold: 500 },
   { level: 4, name: 'Influencer', threshold: 2500 },
+  { level: 5, name: 'Ambassador', threshold: 10000 },
+  { level: 6, name: 'Champion', threshold: 25000 },
 ]
 const progress: ConnectionProgress = {
-  score: 22,
-  today: 22,
-  level: 1,
-  levelName: 'Member',
-  nextLevel: 2,
-  nextName: 'Connector',
-  nextThreshold: 100,
-  remaining: 78,
-  progressPct: 22,
+  score: 1240,
+  today: 18,
+  level: 3,
+  levelName: 'Contributor',
+  nextLevel: 4,
+  nextName: 'Influencer',
+  nextThreshold: 2500,
+  remaining: 1260,
+  progressPct: 37,
   qualificationTarget: 2500,
   cliqueMultiplier: 5,
   levels: LEVELS,
-  thisMonth: 22,
+  thisMonth: 340,
   dailyLimit: 200,
   meetsQualificationTarget: false,
   unifiedEconomy: true,
-  unsettled: 22,
+  unsettled: 1240,
   settled: 0,
   onHold: 0,
   qualified: false,
@@ -118,9 +160,86 @@ const members: Record<string, Member> = {
   priya: { ...PRIYA, postCount: 12, followerCount: 48, followingCount: 30, followedByMe: true, inMyClique: true, isMe: false },
 }
 
+const TOPIC_OF: Record<string, [string, string]> = {}
+const tiered = (p: Post, tier: 1 | 2, topic: [string, string], reason: string): TieredPost => {
+  TOPIC_OF[p.id] = topic
+  return { ...p, tier, reason, topic: topic[0], topicLabel: topic[1] } as TieredPost
+}
+const FOOD: [string, string] = ['food', 'Food & cooking']
+const TRAVEL: [string, string] = ['travel', 'Travel']
+const BOOKS: [string, string] = ['books', 'Books & writing']
+const FITNESS: [string, string] = ['fitness', 'Health & fitness']
+const tierOne = [
+  tiered(photo(post(31, NOOR, 'Saturday market haul: fresh okra, scotch bonnets and the first clementines of the season. Soup tonight, stew tomorrow.', 2), '/media/tour/posts/kofi-harvest.jpg'), 1, FOOD, 'Because you’re interested in Food & cooking'),
+  tiered(post(32, HANA, 'Three cookbooks that taught me more than any class: “Salt Fat Acid Heat”, “Jerusalem” and “Ottolenghi Simple”. What would you add?', 6), 1, BOOKS, 'Because you’re interested in Books & writing'),
+]
+const tierTwo = [
+  tiered(photo(post(33, THEO, 'Ridge walk before sunrise. Forty minutes up, worth every step for this light.', 4), '/media/tour/posts/theo-trail.jpg'), 2, TRAVEL, 'New on Splitpost, outside your interests: Travel'),
+  tiered(post(34, SAM, 'Ten-minute mobility routine for desk days: hips, shoulders, then a slow walk round the block.', 11), 2, FITNESS, 'New on Splitpost, outside your interests: Health & fitness'),
+]
+const DISCOVER_FEED: Record<string, TieredPost[]> = {
+  tiers: [...tierOne, ...tierTwo],
+  tier2: tierTwo,
+  follows_everyone: [],
+  no_recent_posts: [],
+  no_topics: [],
+}
+const person = (m: typeof ME, topics: string[], shared: number, postCount: number, bio: string | null): DiscoverMember =>
+  ({ ...m, postCount, followerCount: 3, followedByMe: false, inMyClique: false, details: { identity: null, bio, followReason: null, topics }, sharedTopics: shared }) as DiscoverMember
+const PEOPLE: DiscoverMember[] =
+  SP === 'follows_everyone'
+    ? []
+    : [
+        person(NOOR, ['food', 'travel'], 1, 12, 'Weeknight West African cooking, one pot at a time.'),
+        person(HANA, ['books'], 1, 5, 'Reading notes and the occasional recipe.'),
+        person(THEO, ['travel'], 0, 8, 'Hills, trails and early starts.'),
+        person(SAM, [], 0, 0, null),
+      ]
+// The gam2-v1 figures (20261230000000), labelled as in the approved preview.
+const SCHEDULE: PointsScheduleItem[] = [
+  { action: 'like', label: 'Like', general: 0, clique: 0, dailyLimit: 10 },
+  { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: 5 },
+  { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+  { action: 'video_completion', label: 'Video watched through', general: 3, clique: 15, dailyLimit: 5 },
+  { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'external_share', label: 'Share that someone engages with', general: 5, clique: 25, dailyLimit: 3 },
+  { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
+]
+const milestones: MemberMilestones = {
+  welcomeCompletedAt: SP === 'welcome' ? null : ago(30),
+  tourCompletedAt: null,
+  tourDismissedAt: SP === 'tour' || SP === 'nofigures' ? null : ago(29),
+}
+
+const OFFICIAL = { id: id(20), username: 'splitpost', displayName: 'Splitpost' }
+const WELCOME_POST: OfficialItem = {
+  ...post(40, OFFICIAL, [
+    'Welcome to Splitpost. Here is how it works:',
+    '',
+    'Discover: Find valuable content and people who share your interests.',
+    'Connect: Build meaningful relationships through following and your Clique.',
+    'Create: Share your knowledge, creativity and experiences.',
+    'Contribute: Help others grow through meaningful engagement, sharing and genuine referrals.',
+    'Earn: Understand how eligible contributions, qualification, review and rewards allocation work together.',
+    '',
+    'You follow Splitpost for updates. You can unfollow any time.',
+  ].join('\n'), 1),
+  officialKind: 'welcome',
+  deliveredAt: ago(1),
+  editedAt: null,
+}
+
 const known: Partial<AppApi> = {
   accessState: async () => ({ status: 'active', expiresAt: null }),
-  ownProfile: async () => ({ ...ME, createdAt: ago(48) }),
+  ownProfile: async () => (SP === 'welcome' ? { id: ME.id, username: null, displayName: null, createdAt: ago(0.1) } : { ...ME, createdAt: ago(48) }) as never,
+  myMilestones: async () => ({ ...milestones }),
+  officialAccount: async () => (SP === 'official' ? OFFICIAL : null),
+  officialFeed: async () => (SP === 'official' ? [WELCOME_POST] : []),
+  markMilestone: async () => ({ ...milestones }),
+  discoverFeed: async () => DISCOVER_FEED[SP] ?? [...tierOne, ...tierTwo],
+  discoverEmptyReason: async () => (SP === 'tier2' ? 'outside_interests_only' : SP in DISCOVER_FEED && DISCOVER_FEED[SP].length === 0 ? (SP as DiscoverEmptyReason) : null),
+  discover: async () => PEOPLE,
+  pointsSchedule: async () => (SP === 'nofigures' ? null : SCHEDULE),
   myDetails: async () => ({ identity: 'both', bio: null, followReason: null, topics: ['food'], onboarded: true }),
   me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 4, followerCount: 5, cliqueCount: 2, postCount: 3 }),
   feedbackAccess: async () => ({ available: true, founder: false }),
@@ -130,6 +249,11 @@ const known: Partial<AppApi> = {
   mySimulatedEarnings: async () => [],
   creatorInsights: async () => null,
   feed: async () => feedPosts,
+  feedResurfaced: async () => resurfaced,
+  comments: async (pid: string) => comments[pid] ?? [],
+  postInsights: async () => insights(QUIET ? 3 : 42),
+  myAudienceSummary: async () => ({ ...insights(QUIET ? 3 : 118), days: 30, posts: 3 }),
+  publicPreviewsAllowed: async () => true,
   homePriority: async () => [],
   following: async () => relationships,
   relationships: async () => relationships,
@@ -143,28 +267,33 @@ const known: Partial<AppApi> = {
   memberWebsite: async () => null,
   avatarLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PICTURES[i]).map((i) => [i, { url: PICTURES[i], updatedAt: null }])),
   postMeta: async (ids: string[]) =>
-    Object.fromEntries(ids.map((pid) => [pid, { topic: 'food', topicLabel: 'Food & cooking', editedAt: null, savedByMe: false, repostCount: 0, repostedByMe: false }])),
+    Object.fromEntries(ids.map((pid) => [pid, { topic: (TOPIC_OF[pid] ?? FOOD)[0], topicLabel: (TOPIC_OF[pid] ?? FOOD)[1], editedAt: null, savedByMe: false, repostCount: 0, repostedByMe: false }])),
   photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PHOTOS[i]).map((i) => [i, { feed: PHOTOS[i], full: PHOTOS[i] }])),
   photoStatus: async () => true,
   topics: async () => [
-    { id: 'food', label: 'Food & cooking' },
-    { id: 'books', label: 'Books & writing' },
-    { id: 'travel', label: 'Travel' },
-  ] as never,
+    { slug: 'food', label: 'Food & cooking' },
+    { slug: 'books', label: 'Books & writing' },
+    { slug: 'travel', label: 'Travel' },
+    { slug: 'fitness', label: 'Health & fitness' },
+  ],
   myStanding: async () => null,
   myNotices: async () => [],
   features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true }),
   adFor: async () => null,
-  connectionProgress: async () => progress,
+  connectionProgress: async () => (SP === 'nofigures' ? null : progress),
   myReferralCode: async () => null,
   myInviter: async () => null,
   myCreatorSetup: async () => null,
 }
+// SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks a state).
+Object.assign(known, wpfOverrides({ me: ME, people: [PRIYA, LENA, MARCUS], feedPosts, progress, members, ago }))
+// SP-UX-001 B: the nofigures scenario keeps the server's figures away, whatever F's states set.
+if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null })
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi
 
-const signedOut = window.location.pathname.startsWith('/sign-in')
+const signedOut = window.location.pathname.startsWith('/sign-in') || window.location.pathname.startsWith('/register')
 const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
 const auth = {
   auth: {
@@ -179,6 +308,9 @@ const auth = {
 try {
   // The first-visit guides are seen already: the photographs show the page itself.
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`, `splitpost.first-steps.${ME.id}`]) window.localStorage.setItem(k, k.includes('first-steps') ? 'hidden' : 'seen')
+  // The welcome and tour scenarios start as a new account would.
+  if (SP === 'welcome') window.localStorage.removeItem(`splitpost.welcome.${ME.id}`)
+  if (SP === 'tour' || SP === 'nofigures') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
   window.localStorage.setItem(`splitpost.guide.${ME.id}`, 'min')
 } catch {
   // Private mode: the guides may show.
@@ -189,8 +321,9 @@ createRoot(document.getElementById('root')!).render(
     <AuthProvider client={auth}>
       <BrowserRouter>
         <Routes>
-          <Route element={<PublicLayout account={<AccountNavLink />} />}>
+          <Route element={<AuthLayout />}>
             <Route path="/sign-in" element={<SignInPage />} />
+            <Route path="/register/:code?" element={<RegisterPage open />} />
             <Route path="/auth/set-password" element={<SetPasswordPage />} />
           </Route>
           <Route path="/app/*" element={<MemberRoutes api={api} />} />

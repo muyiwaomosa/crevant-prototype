@@ -20,7 +20,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
 import { ProfilePictureField } from './avatars'
-import { InviterCard, MySplitIntro } from './onboarding'
+import { InviterCard } from './onboarding'
 import { OfficialFollowCard, OfficialFollowNotice } from './official'
 
 /**
@@ -211,31 +211,19 @@ export function useTopics() {
 // use Splitpost. One account, one experience (BL-005): nobody is asked whether
 // they create or consume; everyone can do both.
 
-export const SETUP_STEPS = ['Your name', 'Your interests', 'About you', 'People to follow', 'How My Split works'] as const
+export const SETUP_STEPS = ['Your name', 'Your interests', 'About you', 'People to follow'] as const
 
 export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: () => void }) {
   const api = useAppApi()
   const { topics } = useTopics()
-  // Steps 3 to 6 (step 2, "what brings you here", was retired by BL-005).
+  // Steps 3 to 5 (step 2, "what brings you here", was retired by BL-005; step 6,
+  // "How My Split works", by SP-UX-001 UX-01: the app tour teaches it now).
   const [step, setStep] = useState(3)
   const [draft, setDraft] = useState<ProfileDetails>(fields(initial))
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const set = (patch: Partial<ProfileDetails>) => setDraft((d) => ({ ...d, ...patch }))
   const headingId = useId()
-  // Step 6 describes points as the rules in force describe them (Rules 1.1 under the unified economy).
-  const [unified, setUnified] = useState(false)
-  useEffect(() => {
-    let live = true
-    api.connectionProgress().then(
-      (p) => live && setUnified(!!p?.unifiedEconomy),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [api])
-
   // Bring the new step into view and move focus to its heading, for keyboards and screen readers.
   useEffect(() => {
     document.getElementById(headingId)?.focus()
@@ -320,25 +308,13 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
         </div>
       </form>
     )
-  } else if (step === 5) {
+  } else {
     body = (
       <>
         <Message tone="success">Your profile is saved. You can change it any time from Profile.</Message>
         <OfficialFollowCard />
         <InviterCard />
         <SuggestedPeople heading={null} emptyText="No suggestions yet. As more members join, people who share your interests will appear here." />
-        <button type="button" onClick={() => setStep(6)} className={`${buttonClass('primary')} w-full`}>
-          Continue
-        </button>
-      </>
-    )
-  } else {
-    body = (
-      <>
-        <MySplitIntro heading={null} unified={unified} />
-        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-body leading-relaxed text-ink-800 ring-1 ring-brand-100">
-          Every Splitpost account can post, discover, build a Clique, support creators and work towards earning, under the same rules.
-        </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Link to="/app/new" onClick={onDone} className={`${buttonClass('secondary')} w-full sm:w-auto`}>
             Write my first post
@@ -360,7 +336,6 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
             {step === 3 && 'What are you into?'}
             {step === 4 && 'Tell people about you'}
             {step === 5 && 'People you might like'}
-            {step === 6 && 'How My Split works'}
           </h1>
           {body}
         </Card>

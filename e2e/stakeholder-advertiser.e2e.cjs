@@ -85,7 +85,7 @@ J.run(async (browser) => {
   await fay.page.getByLabel('Advertiser (approved)').selectOption({ label: business })
   await fay.page.getByLabel('Campaign name').fill(campaign)
   await fay.page.getByLabel('Headline').fill(headline)
-  await fay.page.getByLabel('Text').fill('Simple ingredients, delivered every month.')
+  await fay.page.getByLabel('Text', { exact: true }).fill('Simple ingredients, delivered every month.')
   await fay.page.getByLabel('Button label').fill('Order a box')
   await fay.page.getByLabel('Landing page').fill('https://happypaws.example/box')
   await fay.page.getByLabel('Simulated price ($)').fill('80')

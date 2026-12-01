@@ -73,3 +73,28 @@ export async function searchPostsWithTopics(api: Pick<AppApi, 'searchPosts'>, qu
   }
   return all.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : a.id < b.id ? 1 : -1))
 }
+
+/**
+ * Progressive For you (SP-UX-001 UX-11): the server's tiers, in the server's
+ * order (recency and the daily fair rotation, never popularity). Tier 1 is in
+ * the member's interests, tier 2 outside them (labelled). When both together
+ * have fewer than DISCOVER_ENOUGH posts, a people section follows.
+ */
+export const DISCOVER_ENOUGH = 6
+export const OUTSIDE_INTERESTS_LABEL = 'New on Splitpost, outside your interests'
+
+export function forYouTiers<T extends { tier: 1 | 2 }>(feed: T[]): { inInterests: T[]; outside: T[]; wantsPeople: boolean } {
+  const inInterests = feed.filter((p) => p.tier === 1)
+  const outside = feed.filter((p) => p.tier === 2)
+  return { inInterests, outside, wantsPeople: inInterests.length + outside.length < DISCOVER_ENOUGH }
+}
+
+/**
+ * Creators to discover: people the member doesn't follow, those who share
+ * the member's interests first (the server's order within each group), then
+ * everyone else. Never ranked by followers, posts or a score.
+ */
+export function creatorsToDiscover<T extends { followedByMe: boolean; sharedTopics?: number }>(people: T[], limit = 6): T[] {
+  const open = people.filter((m) => !m.followedByMe)
+  return [...open.filter((m) => (m.sharedTopics ?? 0) > 0), ...open.filter((m) => !((m.sharedTopics ?? 0) > 0))].slice(0, limit)
+}

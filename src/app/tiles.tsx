@@ -88,3 +88,61 @@ export function PostTile({ post, className }: { post: Post; className?: string }
     </Link>
   )
 }
+
+/**
+ * The branded default cover (SP-UX-001 UX-10 step 1): the split seam over a
+ * cobalt field, as in the mark. Varied by member id with brand colours only
+ * (the cobalt field, its raised and deep shades, and the apricot seam), so each member
+ * keeps the same cover everywhere until custom covers arrive.
+ */
+export const COVER_COLOURS = {
+  field: '#2447a6',
+  raised: '#3156b5',
+  deep: '#172f70',
+  seam: '#f6b888',
+} as const
+
+export type CoverVariant = { angle: number; seamY: number; mirror: boolean; raisedX: number; raisedY: number; deepX: number }
+
+/** The preview's default cover, varied a little by member id: the seam's angle and height, the two shapes, and which way it runs. */
+export function coverFor(id: string): CoverVariant {
+  const a = hueFor(id)
+  const b = hueFor(`${id}:cover`)
+  return {
+    angle: [-8, -6, -10, -7, -9][a % 5],
+    seamY: 72 + (b % 4) * 4,
+    mirror: Math.floor(a / 5) % 2 === 1,
+    raisedX: 300 + (Math.floor(a / 10) % 4) * 20,
+    raisedY: 30 + (Math.floor(b / 4) % 3) * 10,
+    deepX: 40 + (Math.floor(b / 12) % 4) * 20,
+  }
+}
+
+/**
+ * The default cover as a decorative SVG that fills its 150px band (the
+ * approved preview's art: the apricot seam over the cobalt field, with the
+ * raised and deep cobalt shapes at 35%). No custom cover yet (January).
+ */
+export function ProfileCover({ id, className }: { id: string; className?: string }) {
+  const v = coverFor(id)
+  const c = COVER_COLOURS
+  return (
+    <svg
+      viewBox="0 0 400 150"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      focusable="false"
+      className={clsx('block h-full w-full', className)}
+      data-testid="profile-cover"
+    >
+      <rect width="400" height="150" fill={c.field} />
+      <g transform={v.mirror ? 'translate(400 0) scale(-1 1)' : undefined}>
+        <g opacity="0.35">
+          <circle cx={v.raisedX} cy={v.raisedY} r="90" fill={c.raised} />
+          <circle cx={v.deepX} cy="150" r="80" fill={c.deep} />
+        </g>
+        <rect x="-20" y={v.seamY} width="460" height="7" fill={c.seam} transform={`rotate(${v.angle} 200 ${v.seamY + 2})`} />
+      </g>
+    </svg>
+  )
+}

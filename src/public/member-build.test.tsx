@@ -79,7 +79,9 @@ describe('a member app build on a Preview address', () => {
       renderAt(path)
       await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
       expect(text()).not.toMatch(PUBLIC)
-      expect(screen.getByTestId('member-host-header')).toBeTruthy()
+      // Sign in is the approved Join screen's layout (SP-UX-001 A2): no site header.
+      expect(screen.getByTestId('auth-layout')).toBeTruthy()
+      expect(screen.queryByTestId('member-host-header')).toBeNull()
     })
   }
 

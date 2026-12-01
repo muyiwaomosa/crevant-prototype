@@ -21,6 +21,7 @@ import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
+import { AudienceSummarySection } from './postInsights'
 
 /**
  * Intelligence (IP-8, 20261210000000). Every insight answers three questions:
@@ -251,7 +252,7 @@ function Period({ days, setDays }: { days: number; setDays: (d: number) => void 
           type="button"
           aria-pressed={days === d}
           onClick={() => setDays(d)}
-          className={`min-h-9 rounded-full px-3 text-meta font-semibold ${days === d ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'bg-white text-ink-700 ring-1 ring-ink-200'}`}
+          className={`min-h-10 rounded-full px-3 text-meta font-semibold ${days === d ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'bg-white text-ink-700 ring-1 ring-ink-200'}`}
         >
           Last {d} days
         </button>
@@ -337,7 +338,7 @@ export function InsightsPage() {
   const contribution = useValue(() => api.myContributionInsights(), [api])
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700" data-testid="insights-back">
+      <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="insights-back">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
       </Link>
       <PageHeader title="Your Insights" subtitle="How your posts and your support are doing, and what to try next. Only you see this." />
@@ -348,6 +349,14 @@ export function InsightsPage() {
         <>
           {data === null && error !== null && <Message tone="error">{messageFor(error)}</Message>}
           <ReachSection i={data} />
+          {/* UX-06: who viewed your posts, as totals only (nothing below 5 viewers); absent before the migration. */}
+          <AudienceSummarySection
+            renderSection={(body) => (
+              <Section title="Audience, last 30 days" kind="Actual" testId="audience-summary-section">
+                {body}
+              </Section>
+            )}
+          />
           <ContentSection i={data} />
           <AudienceSection i={data} a={audience} />
           <ConnectionSection i={data} />
@@ -895,7 +904,7 @@ function EarlyAccessAndPilot() {
           : 'No pilot start set yet: everyone who joins now is in early access.'}{' '}
         Early-access members carry into the pilot unchanged. Test accounts excluded.
       </p>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Members by how they joined">
+      <div className="mt-3 relative overflow-x-auto" tabIndex={0} role="region" aria-label="Members by how they joined">
         <table className="w-full text-meta text-ink-800">
           <caption className="sr-only">Members by how they joined</caption>
           <thead>
@@ -927,7 +936,7 @@ function EarlyAccessAndPilot() {
           </tbody>
         </table>
       </div>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Activity by period">
+      <div className="mt-3 relative overflow-x-auto" tabIndex={0} role="region" aria-label="Activity by period">
         <table className="w-full text-meta text-ink-800">
           <caption className="sr-only">Activity by period</caption>
           <thead>

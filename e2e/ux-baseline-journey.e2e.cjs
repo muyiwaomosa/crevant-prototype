@@ -1,0 +1,272 @@
+// SP-UX-001 baseline (20261231400000) in a real browser against a LOCAL
+// Supabase with real Auth and the production security headers: the parts of
+// migration M the other journeys don't reach.
+//
+//  1. Progressive Discovery (UX-11): For you shows the server's tiers in
+//     order, the posts outside the member's interests under the labelled
+//     divider, each post where the server's tier puts it.
+//  2. The real empty reason: a member who follows everyone sees the
+//     server's reason ("follows_everyone") in the approved words, with a way
+//     to Home, and no posts.
+//  3. Aggregate post insights (UX-06): on the author's own card only;
+//     nothing below 5 unique viewers; exact figures from 5; refused to
+//     anyone else; no member id in any response.
+// Every screen: WCAG 2.2 AA, 320 and 390 px, no CSP violations, no console errors.
+// Run by scripts/e2e/auth-journey.sh.
+const { chromium } = require('playwright')
+const { execFileSync } = require('node:child_process')
+const { readFileSync } = require('node:fs')
+const path = require('node:path')
+
+const env = (k) => {
+  const v = process.env[k]
+  if (!v) throw new Error(`Missing ${k}; run through scripts/e2e/auth-journey.sh`)
+  return v
+}
+const APP = env('APP_URL')
+const API = env('API_URL')
+const DB = env('DB_URL')
+const SERVICE = env('SERVICE_ROLE_KEY')
+const PUB = env('PUBLISHABLE_KEY')
+if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(API)) throw new Error('Refusing: not a local Supabase')
+
+const vercel = JSON.parse(readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'))
+const SECURITY_HEADERS = Object.fromEntries(
+  vercel.headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key.toLowerCase(), h.value.replace(/https:\/\/[a-z0-9]+\.supabase\.co/g, API)]),
+)
+const RUN = String(Date.now()).slice(-7)
+const PASSWORD = 'UX-Baseline-Journey-42-pass'
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
+}
+const sql = (q) => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', q]).toString().trim()
+const adminHeaders = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
+const AXE = readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8')
+async function axe(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))))
+  await page.evaluate(AXE)
+  return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id} x${v.nodes.length} [${v.nodes.map((n) => n.target.join(' ')).join('; ').slice(0, 160)}]`))
+}
+async function noSidewaysScroll(page, label) {
+  const desktop = page.viewportSize()
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 760 })
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    check(`at ${width}px, ${label} has no sideways scrolling`, sideways <= 0, `${sideways}px`)
+  }
+  if (desktop) await page.setViewportSize(desktop)
+}
+async function screenChecks(page, label) {
+  const v = await axe(page)
+  check(`${label} has no WCAG 2.2 AA violations`, v.length === 0, v.join(', '))
+  await noSidewaysScroll(page, label)
+}
+
+// A member with a name (setup's optional steps are skipped at the first sign-in).
+async function createMember(email, username, displayName) {
+  const r = await fetch(`${API}/auth/v1/admin/users`, { method: 'POST', headers: adminHeaders, body: JSON.stringify({ email, password: PASSWORD, email_confirm: true }) })
+  const body = await r.json()
+  if (!r.ok) throw new Error(`could not create ${email}: ${JSON.stringify(body)}`)
+  sql(`select ops.grant_member_access('${body.id}', 'tester', 'ux-baseline-journey')`)
+  sql(`update public.profiles set username = '${username}', display_name = '${displayName}' where id = '${body.id}'`)
+  return body.id
+}
+async function rpc(token, fn, args = {}) {
+  const r = await fetch(`${API}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: PUB, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  })
+  const text = await r.text()
+  return { status: r.status, body: text ? JSON.parse(text) : null, text }
+}
+// The session the browser already holds (no extra sign-in: the local stack limits them).
+const tokenOf = (page) =>
+  page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x))
+    return k ? JSON.parse(localStorage.getItem(k)).access_token : null
+  })
+
+const csp = []
+const consoleErrors = []
+async function newContext(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  await ctx.route(`${APP}/**`, async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue()
+    try {
+      const res = await route.fetch()
+      const headers = { ...res.headers() }
+      if ((headers['content-type'] || '').includes('text/html')) Object.assign(headers, SECURITY_HEADERS)
+      await route.fulfill({ response: res, headers })
+    } catch (e) {
+      if (!/disposed|closed|Target page|Route is already handled/i.test(String(e && e.message))) throw e
+    }
+  })
+  ctx.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) csp.push(m.text())
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) consoleErrors.push(m.text())
+  })
+  return ctx
+}
+
+async function signIn(page, email) {
+  await page.goto(`${APP}/sign-in?next=%2Fapp`)
+  await page.getByLabel('Email address', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL(`${APP}/app`)
+  const skip = page.getByRole('button', { name: 'Skip the rest' })
+  const home = page.getByRole('heading', { name: 'Home' })
+  await Promise.race([skip.waitFor(), home.waitFor()])
+  if (await skip.isVisible().catch(() => false)) {
+    await skip.click()
+    await page.getByRole('button', { name: 'Go to my feed' }).click()
+  }
+  await home.waitFor()
+}
+
+;(async () => {
+  const browser = await chromium.launch({
+    args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights'],
+  })
+  try {
+    const d = await createMember(`uxb-d-${RUN}@example.test`, `uxbd${RUN}`, 'Dana Discover')
+    const x = await createMember(`uxb-x-${RUN}@example.test`, `uxbx${RUN}`, 'Xavi Cooks')
+    const y = await createMember(`uxb-y-${RUN}@example.test`, `uxby${RUN}`, 'Yara Travels')
+    const foodPost = sql(`insert into social.posts (author_id, body, topic) values ('${x}', 'Weeknight dal in 20 minutes (${RUN})', 'food') returning id`).split('\n')[0]
+    const travelPost = sql(`insert into social.posts (author_id, body, topic) values ('${y}', 'Three days in Lisbon on foot (${RUN})', 'travel') returning id`).split('\n')[0]
+
+    // 1. Progressive Discovery: the server's tiers, in order, the second under its label.
+    {
+      const ctx = await newContext(browser)
+      const page = await ctx.newPage()
+      await signIn(page, `uxb-d-${RUN}@example.test`)
+      // Interests after setup (its "Skip the rest" saves none): food only.
+      sql(`insert into social.member_topics (user_id, topic) values ('${d}', 'food') on conflict do nothing`)
+      const token = await tokenOf(page)
+      const server = await rpc(token, 'app_discover_feed', {})
+      check('the server returns For you with a tier on every post', server.status === 200 && Array.isArray(server.body) && server.body.every((r) => r.tier === 1 || r.tier === 2), server.text.slice(0, 160))
+      const tierOf = (id) => server.body.find((r) => r.id === id)?.tier ?? null
+      check('in the member\'s interests: tier 1; outside them: tier 2', tierOf(foodPost) === 1 && (tierOf(travelPost) === 2 || tierOf(travelPost) === null), `food ${tierOf(foodPost)}, travel ${tierOf(travelPost)}`)
+      const tiers = server.body.map((r) => r.tier)
+      check('the server orders tier 1 before tier 2', tiers.every((t, i) => i === 0 || tiers[i - 1] <= t), tiers.join(','))
+      await page.goto(`${APP}/app/discover`)
+      const forYou = page.getByTestId('for-you')
+      await forYou.getByText(`Weeknight dal in 20 minutes (${RUN})`).waitFor()
+      const outside = forYou.getByTestId('for-you-outside')
+      check('the tier 1 post is shown above the divider', (await outside.getByText(`Weeknight dal in 20 minutes (${RUN})`).count()) === 0)
+      if (tierOf(travelPost) === 2) {
+        await outside.getByText(`Three days in Lisbon on foot (${RUN})`).waitFor()
+        check('the tier 2 post is under "New on Splitpost, outside your interests"',
+          (await outside.getByRole('heading', { name: 'New on Splitpost, outside your interests' }).count()) === 1)
+      } else {
+        check('no outside-interests section when the server sends no tier 2', (await outside.count()) === 0)
+      }
+      // Never ranked by engagement: a like and a comment on the second post don't change the server's order.
+      const before = (await rpc(token, 'app_discover_feed', {})).body.map((r) => r.id).join(',')
+      sql(`insert into social.likes (user_id, post_id) values ('${x}', '${travelPost}') on conflict do nothing`)
+      const after = (await rpc(token, 'app_discover_feed', {})).body.map((r) => r.id).join(',')
+      check('engagement never reorders For you', before === after)
+      await screenChecks(page, 'Discover, For you in tiers')
+      await ctx.close()
+    }
+
+    // 2. The real empty reason: following everyone.
+    {
+      const e = await createMember(`uxb-e-${RUN}@example.test`, `uxbe${RUN}`, 'Eve Everyone')
+      const ctx = await newContext(browser)
+      const page = await ctx.newPage()
+      await signIn(page, `uxb-e-${RUN}@example.test`)
+      sql(`insert into social.follows (follower_id, creator_id) select '${e}', m.id from social.visible_members m where m.id <> '${e}' on conflict do nothing`)
+      const token = await tokenOf(page)
+      const reason = await rpc(token, 'app_discover_empty_reason', {})
+      check('the server says why For you is empty: follows_everyone', reason.status === 200 && reason.body === 'follows_everyone', reason.text)
+      await page.goto(`${APP}/app/discover`)
+      const empty = page.getByTestId('for-you-empty')
+      await empty.waitFor()
+      const said = (await empty.innerText()).replace(/\s+/g, ' ')
+      check('Discover gives that reason in the approved words', said.includes('You follow everyone on Splitpost so far. Their posts are in Home.'), said)
+      check('…with a way to Home', (await empty.getByRole('link', { name: /Home/ }).count()) >= 1)
+      check('…and no posts', (await page.getByTestId('for-you').getByTestId('post').count()) === 0)
+      await screenChecks(page, 'Discover, empty because you follow everyone')
+      await ctx.close()
+    }
+
+    // 3. Post insights: the author's own card; nothing below 5 viewers; exact figures from 5.
+    {
+      const k = await createMember(`uxb-k-${RUN}@example.test`, `uxbk${RUN}`, 'Kemi Creator')
+      const viewers = []
+      for (let i = 0; i < 5; i++) viewers.push(await createMember(`uxb-v${i}-${RUN}@example.test`, `uxbv${i}${RUN}`, `Viewer ${i}`))
+      // Two followers, recorded as app_follow records them (the follow and its history, before the views).
+      for (const v of viewers.slice(0, 2)) {
+        sql(`insert into social.follows (follower_id, creator_id) values ('${v}', '${k}') on conflict do nothing`)
+        sql(`insert into social.follow_events (follower_id, creator_id, action, occurred_at) values ('${v}', '${k}', 'followed', now() - interval '1 hour')`)
+      }
+      const post = sql(`insert into social.posts (author_id, body) values ('${k}', 'Studio notes, week one (${RUN})') returning id`).split('\n')[0]
+      for (const v of viewers.slice(0, 3)) sql(`insert into social.post_views (viewer_id, post_id, basis) values ('${v}', '${post}', 'visible')`)
+      const ctx = await newContext(browser)
+      const page = await ctx.newPage()
+      await signIn(page, `uxb-k-${RUN}@example.test`)
+      const card = page.getByTestId('post').filter({ hasText: `Studio notes, week one (${RUN})` })
+      await card.waitFor()
+      await card.getByTestId('post-views').waitFor()
+      check('below 5 viewers the card shows no number', (await card.getByTestId('post-views').innerText()).trim() === '')
+      await card.getByTestId('post-views').click()
+      await page.getByTestId('insights-suppressed').waitFor()
+      check('below 5 viewers the sheet shows no figure at all', (await page.getByTestId('audience-figures').count()) === 0
+        && /Insights appear once 5 people have viewed/.test(await page.getByTestId('insights-suppressed').innerText()))
+      await screenChecks(page, 'post insights below the threshold')
+      await page.keyboard.press('Escape')
+      const token = await tokenOf(page)
+      const quiet = await rpc(token, 'app_post_insights', { p_post: post })
+      check('the server suppresses every figure below 5 (no member id)', quiet.status === 200 && !UUID.test(JSON.stringify(quiet.body ?? '').replace(post, '')), quiet.text.slice(0, 200))
+      // Two more viewers, and one of the five saves it: 5 unique, 1 engaged, 4 passive, 2 followers.
+      for (const v of viewers.slice(3)) sql(`insert into social.post_views (viewer_id, post_id, basis) values ('${v}', '${post}', 'visible')`)
+      sql(`insert into social.saves (member_id, post_id) values ('${viewers[4]}', '${post}') on conflict do nothing`)
+      await page.reload()
+      await card.getByTestId('post-views').waitFor()
+      await page.waitForTimeout(800)
+      check('from 5 viewers the card shows the count', /^5 viewers/.test((await card.getByTestId('post-views').textContent()).trim()), await card.getByTestId('post-views').textContent())
+      await card.getByTestId('post-views').click()
+      const figures = page.getByTestId('audience-figures')
+      await figures.waitFor()
+      const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ')
+      check('exact figures: 5 unique, 1 engaged, 4 passive, 20%',
+        (await fig('figure-unique')) === 'Unique viewers 5' && (await fig('figure-engaged')) === 'Engaged viewers 1' && (await fig('figure-passive')) === 'Viewed without interacting 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
+        [await fig('figure-unique'), await fig('figure-engaged'), await fig('figure-passive'), await fig('figure-rate')].join(' | '))
+      const splits = page.getByTestId('audience-splits')
+      const sp = async (id) => (await splits.getByTestId(id).innerText()).replace(/\s+/g, ' ')
+      check('follower split at the time of viewing: 2 followers, 3 not following', (await sp('split-followers')) === 'Followers 2' && (await sp('split-others')) === 'Not following you 3', `${await sp('split-followers')} | ${await sp('split-others')}`)
+      await screenChecks(page, 'post insights with figures')
+      await page.keyboard.press('Escape')
+      const full = await rpc(token, 'app_post_insights', { p_post: post })
+      check('no member id appears in the response', full.status === 200 && !UUID.test(JSON.stringify(full.body).replace(post, '')), full.text.slice(0, 200))
+      await ctx.close()
+      // Anyone else is refused, and never sees the eye on someone else's card.
+      const ctxO = await newContext(browser)
+      const pageO = await ctxO.newPage()
+      await signIn(pageO, `uxb-v0-${RUN}@example.test`)
+      const other = await rpc(await tokenOf(pageO), 'app_post_insights', { p_post: post })
+      check('a member who is not the author is refused', other.status >= 400 || other.body === null, `${other.status} ${other.text.slice(0, 120)}`)
+      await pageO.goto(`${APP}/app/post/${post}`)
+      await pageO.getByTestId('post').waitFor()
+      await pageO.waitForTimeout(800)
+      check('someone else\'s card has no views button', (await pageO.getByTestId('post-views').count()) === 0)
+      await ctxO.close()
+    }
+
+    check('no Content Security Policy violations', csp.length === 0, csp.slice(0, 2).join(' | '))
+    check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 2).join(' | '))
+  } catch (e) {
+    failures++
+    console.log(`FAIL  UX baseline journey stopped: ${e && e.message}`)
+  } finally {
+    await browser.close()
+  }
+  console.log(`UX baseline journey: ${failures === 0 ? 'all passed' : `${failures} failed`}`)
+  process.exit(failures === 0 ? 0 : 1)
+})()

@@ -131,7 +131,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -218,7 +218,7 @@ async function signIn(page, email) {
     await page.goto(`${APP}/app/u/${userA}`)
     await page.getByTestId('profile-counts').waitFor()
     check('a meaningful comment makes the member an Active Supporter', /Active supporters\s*1/.test(await page.getByTestId('profile-counts').innerText()))
-    await page.getByTestId('post-tile').first().waitFor()
+    await page.getByTestId('post').first().waitFor()
     const visitorLayout = await profileLayout(page)
 
     // 5. Mute Bo, then unmute.

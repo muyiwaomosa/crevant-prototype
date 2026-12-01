@@ -270,13 +270,17 @@ const makePhoto = (page, w, h) =>
   check('Q reports the photo post', sql(`select count(*) from ops.content_reports where target_id = '${firstPost}'`) === '1')
 
   // 4. P deletes both photo posts; the reported one is kept as evidence, the other is deleted.
-  // The profile shows posts as a grid (SP-DESIGN-002, SP-UAT-001): P opens each one from it and deletes it on its own page.
+  // P opens each post from their profile and deletes it on its own page.
   const widePost = sql(`select id from social.posts where body = 'Wide one (${RUN})'`)
   for (const id of [firstPost, widePost]) {
     await pageP.goto(`${APP}/app/u/${P.username}`)
-    await pageP.locator(`[data-testid="post-tile"][href="/app/post/${id}"]`).click()
+    // SP-UX-001: the profile lists post cards; each card's time opens the post's own page.
+    await pageP.locator(`[data-testid="post-permalink"][href="/app/post/${id}"]`).click()
     await pageP.waitForURL(`${APP}/app/post/${id}`)
+    // The post page shows the one post (the profile's cards are gone once it renders).
+    await pageP.waitForFunction(() => document.querySelectorAll('[data-testid="post"]').length === 1 && !document.querySelector('[data-testid="profile"]'))
     const card = pageP.getByTestId('post')
+    await card.getByRole('button', { name: 'More options for your post' }).click()
     await card.getByRole('button', { name: 'Delete post' }).click()
     await card.getByRole('button', { name: 'Delete', exact: true }).click()
     await pageP.waitForURL(`${APP}/app`)

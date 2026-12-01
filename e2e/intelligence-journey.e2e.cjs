@@ -156,7 +156,7 @@ async function signIn(page, email) {
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Continue' }).click()
+    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
     await page.getByRole('button', { name: 'Go to my feed' }).click()
   }
   await home.waitFor()
@@ -212,8 +212,10 @@ async function signIn(page, email) {
       // Nov 28: the profile's Your Insights card opens one page with every section.
       await page.getByTestId('insights-card').click()
       await page.getByRole('heading', { name: 'Your Insights' }).waitFor()
+      // SP-UX-001 UX-06: the audience summary arrives with the server's answer (the migration is applied locally).
+      await page.getByTestId('audience-summary-section').waitFor()
       const sections = await page.getByRole('heading', { level: 2 }).allInnerTexts()
-      check('Your Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization']), JSON.stringify(sections))
+      check('Your Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Audience, last 30 days', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization']), JSON.stringify(sections))
       const att = page.getByTestId('attention-face')
       await att.waitFor()
       const ta = (await att.innerText()).replace(/\s+/g, ' ')

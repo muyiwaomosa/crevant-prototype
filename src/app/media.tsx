@@ -26,7 +26,7 @@ import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
 import { preparePhoto } from "./photoPrep";
-import { TopicSelect, useTopicList } from "./content";
+import { TopicPrompt, TopicSelect, useTopicList } from "./content";
 import {
   VIDEO_ACCEPT,
   VideoProgress,
@@ -216,18 +216,18 @@ function usePhotoLinks(postId: string): {
 // ---------------------------------------------------------------------------
 // A post's photo, and the larger view.
 
-export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean }) {
+export function PostPhoto({ post, bleed = false, frame }: { post: Post; bleed?: boolean; /** "4/3": the feed card's inset frame (SP-UX-001 6.3); the whole photo opens on tap. */ frame?: '4/3' }) {
   const media = post.media;
   const { links, retry, failed } = usePhotoLinks(post.id);
   const [open, setOpen] = useState(false);
   if (!media) return null;
   const alt = media.description ?? `Photo by ${post.author.displayName}`;
   // Tall photos are shown at 4:5 in the feed (the whole photo opens on tap).
-  const ratio = Math.max(media.width / media.height, 4 / 5);
+  const ratio = frame === '4/3' ? 4 / 3 : Math.max(media.width / media.height, 4 / 5);
   return (
     <div className={bleed ? undefined : "mt-3"}>
       <div
-        className={`relative w-full overflow-hidden bg-ink-100 ${bleed ? "" : "rounded-2xl"}`}
+        className={`relative w-full overflow-hidden bg-ink-100 ${bleed ? "" : "rounded-media"}`}
         style={{ aspectRatio: String(ratio) }}
         data-testid="post-photo"
       >
@@ -398,6 +398,7 @@ function PhotoComposer({
   const [text, setText] = useState("");
   const topics = useTopicList();
   const [topic, setTopic] = useState("");
+  const topicHint = useId();
   const [photo, setPhoto] = useState<{
     blob: Blob;
     preview: string;
@@ -650,7 +651,7 @@ function PhotoComposer({
             </button>
           )}
           {topics && topics.length > 0 && (
-            <TopicSelect value={topic} onChange={setTopic} topics={topics} />
+            <TopicSelect value={topic} onChange={setTopic} topics={topics} describedBy={topic ? undefined : topicHint} />
           )}
           <span
             className={clsx(
@@ -664,6 +665,7 @@ function PhotoComposer({
         </div>
         {full ? <span className="absolute right-0 top-0">{submitButton}</span> : submitButton}
       </div>
+      {topics && topics.length > 0 && !topic && <TopicPrompt id={topicHint} />}
       {stage === "reading" && <Spinner label="Preparing your photo…" />}
       {stage === "uploading" && (
         <p role="status" className="text-sm text-ink-600">

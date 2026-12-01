@@ -88,20 +88,22 @@ const sideways = (page) => page.evaluate(() => document.documentElement.scrollWi
   const cspViolations = []
   const MESSAGE = `The feed did not refresh after I posted (${RUN}).`
 
-  // 1. T, on a phone, sends feedback from Home's header.
+  // 1. T, on a phone, sends feedback from Help & getting started (founder decision, Dec 1: not in the header or rail).
   const ctxT = await newContext(browser, { viewport: { width: 390, height: 844 } })
   const pageT = await ctxT.newPage()
   pageT.on('console', (m) => /Content Security Policy/i.test(m.text()) && cspViolations.push(m.text()))
   await signIn(pageT, T.email)
-  const headerLink = pageT.getByRole('banner').getByRole('link', { name: 'Send feedback' })
-  await headerLink.waitFor()
-  check('on a phone, Send feedback is in the header', await headerLink.isVisible())
-  await headerLink.click()
+  check('the header has no Send feedback link', (await pageT.getByRole('banner').getByRole('link', { name: /Send feedback/ }).count()) === 0)
+  await pageT.goto(`${APP}/app/help`)
+  const helpLink = pageT.getByRole('link', { name: /^Send feedback/ })
+  await helpLink.waitFor()
+  check('on a phone, Send feedback is in Help & getting started', await helpLink.isVisible())
+  await helpLink.click()
   await pageT.getByRole('heading', { name: 'Help us improve Splitpost' }).waitFor()
   check('the page has the approved title and supporting text', await pageT.getByText('Your feedback helps us build a better experience for creators and fans.').isVisible())
   await pageT.getByText(/^Sent from:/).waitFor()
-  check('the form says, before sending, that it was opened from Home, with the approved wording',
-    (await pageT.getByText(/^Sent from:/).textContent()).replace(/\s+/g, ' ') === 'Sent from: Home. We record which part of Splitpost you were using, along with your name and pilot role, to help us understand your feedback.')
+  check('the form says, before sending, where it was opened from, with the approved wording',
+    (await pageT.getByText(/^Sent from:/).textContent()).replace(/\s+/g, ' ') === 'Sent from: Another page. We record which part of Splitpost you were using, along with your name and pilot role, to help us understand your feedback.')
   check('the page promises no personal reply', !/follow up|get back to you|reply to you|respond to you/i.test(await pageT.locator('main').textContent()))
   check('the URL carries no context (nothing in the address or query string)', new URL(pageT.url()).pathname === '/app/feedback' && new URL(pageT.url()).search === '')
   {
@@ -133,20 +135,13 @@ const sideways = (page) => page.evaluate(() => document.documentElement.scrollWi
   check('T sees the approved confirmation', true)
   check('a double tap sends one request', sends.length === 1, String(sends.length))
   check('the request names only a category, a feature from the list, the text and a request id',
-    sends.length === 1 && JSON.stringify(Object.keys(sends[0]).sort()) === JSON.stringify(['p_body', 'p_category', 'p_feature', 'p_request_id']) && sends[0].p_feature === 'home')
+    sends.length === 1 && JSON.stringify(Object.keys(sends[0]).sort()) === JSON.stringify(['p_body', 'p_category', 'p_feature', 'p_request_id']) && sends[0].p_feature === 'other')
   const row = sql(`select category || '|' || feature || '|' || cohort || '|' || status || '|' || body from ops.feedback where submitter_id = '${T.id}'`)
-  check('exactly one entry is stored: problem, from Home, with T\'s role, status new', row === `problem|home|tester|new|${MESSAGE}`, row)
+  check('exactly one entry is stored: problem, from another page (Help), with T\'s role, status new', row === `problem|other|tester|new|${MESSAGE}`, row)
   {
     const v = await axe(pageT)
     check('the confirmation has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
   }
-
-  // From Discover, the context follows the page.
-  await pageT.getByRole('link', { name: 'Discover' }).first().click()
-  await pageT.getByRole('heading', { name: 'Discover' }).first().waitFor()
-  await pageT.getByRole('banner').getByRole('link', { name: 'Send feedback' }).click()
-  await pageT.getByText(/^Sent from:/).waitFor()
-  check('opened from Discover, the form says Discover', /Sent from: Discover\./.test(await pageT.getByText(/^Sent from:/).textContent()))
 
   // T can't open the founder's inbox.
   await pageT.goto(`${APP}/app/feedback/inbox`)
@@ -159,15 +154,17 @@ const sideways = (page) => page.evaluate(() => document.documentElement.scrollWi
   const pageF = await ctxF.newPage()
   pageF.on('console', (m) => /Content Security Policy/i.test(m.text()) && cspViolations.push(m.text()))
   await signIn(pageF, F.email)
-  const side = pageF.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: 'Send feedback' })
+  check('the rail has no Send feedback link', (await pageF.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: /Send feedback/ }).count()) === 0)
+  await pageF.goto(`${APP}/app/help`)
+  const side = pageF.getByRole('link', { name: /^Send feedback/ })
   await side.waitFor()
-  check('on a laptop, Send feedback is in the sidebar', await side.isVisible())
+  check('on a laptop, Send feedback is in Help & getting started', await side.isVisible())
   await side.click()
   await pageF.getByRole('link', { name: 'Open the feedback inbox' }).click()
   await pageF.getByRole('heading', { name: 'Feedback inbox' }).waitFor()
   const item = pageF.getByRole('link').filter({ hasText: MESSAGE })
   await item.waitFor()
-  check('the founder sees T\'s feedback with name, role and where it was sent from', /Tara Tester \(@fbt_\d+\) · Tester · Home/.test(await item.textContent()))
+  check('the founder sees T\'s feedback with name, role and where it was sent from', /Tara Tester \(@fbt_\d+\) · Tester · Another page/.test(await item.textContent()))
   check('no email address is shown', !/@example\.test/.test(await pageF.locator('main').textContent()))
   {
     const v = await axe(pageF)

@@ -40,9 +40,9 @@ const RING_COLOUR: Record<Exclude<AvatarRing, 'none'>, string> = {
  */
 export function avatarRingShadow(ring: AvatarRing, size: number): string | undefined {
   if (ring === 'none') return undefined
-  const gap = size >= 64 ? 4 : size >= 28 ? 2 : 1.5
-  const width = ring === 'surface' ? 1 : size >= 64 ? 3 : size >= 28 ? 2 : 1.5
-  return `0 0 0 ${gap}px var(--avatar-gap, var(--color-card)), 0 0 0 ${gap + width}px ${RING_COLOUR[ring]}`
+  // The approved preview: 2px of surface then the ring out to 3.5px; on the profile picture 4px then out to 6px.
+  const [gap, outer] = size >= 64 ? [4, 6] : [2, 3.5]
+  return `0 0 0 ${gap}px var(--avatar-gap, var(--color-card)), 0 0 0 ${outer}px ${RING_COLOUR[ring]}`
 }
 
 export function Avatar({
@@ -157,22 +157,23 @@ export function iconButtonClass(tone: 'plain' | 'tint' | 'on-primary' = 'plain',
 }
 
 // ---------------------------------------------------------------------------
-// Buttons. One hierarchy: primary (cobalt fill, one per view), secondary
-// (white with a hairline), tint (brand-50, the quiet cobalt action), ghost
-// (text only), plus spark and danger. Small buttons keep a 40px target.
+// Buttons. One hierarchy: primary (the cobalt pill, one per view: radius
+// 999, 9px 16px, 14px at 650, at least 40px), secondary (white with a
+// hairline), tint (the preview's .btn.ghost: cobalt on the pill tint),
+// ghost (text only), plus spark and danger. Small buttons keep a 40px target.
 
 type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'ghost' | 'spark' | 'danger'
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: 'sm' | 'md' | 'lg' = 'md') {
   return clsx(
-    'relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition duration-150 ease-out motion-safe:active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100',
+    'relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-[650] transition duration-150 ease-out motion-safe:active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100',
     // A 32px button still has a 40px target.
     size === 'sm' && "h-8 px-3.5 text-sm before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
-    size === 'md' && 'h-10 px-4.5 text-sm',
-    size === 'lg' && 'h-12 px-6 text-base',
-    variant === 'primary' && 'bg-brand-600 text-white hover:bg-brand-500 active:bg-brand-700',
+    size === 'md' && 'min-h-10 px-4 py-[9px] text-sm leading-[1.5]',
+    size === 'lg' && 'min-h-[50px] px-4 py-[9px] text-base leading-[1.5]',
+    variant === 'primary' && 'bg-brand-600 text-paper hover:bg-brand-500 active:bg-brand-700',
     variant === 'secondary' && 'border border-ink-200 bg-card text-ink-800 hover:border-ink-300 hover:bg-ink-50',
-    variant === 'tint' && 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+    variant === 'tint' && 'bg-sp-secondary-tint text-brand-600 hover:brightness-95',
     variant === 'ghost' && 'text-ink-700 hover:bg-ink-100',
     variant === 'spark' && 'bg-spark-400 text-ink-900 hover:bg-spark-300',
     variant === 'danger' && 'bg-danger text-white hover:bg-danger/90',
@@ -223,7 +224,7 @@ export function DemoTag({ children = 'Demo', className }: { children?: ReactNode
 }
 
 // ---------------------------------------------------------------------------
-// Chip (6.2: radius 10): a small label. clique is the seafoam chip of the
+// Chip (the preview's .chip: 11px at 700, radius 999, 2px 7px): a small label. clique is the seafoam chip of the
 // Clique (6.3); on-media sits on a photo.
 
 export type ChipTone = 'neutral' | 'cobalt' | 'clique' | 'accent' | 'on-media'
@@ -233,7 +234,7 @@ export function Chip({ tone = 'neutral', icon, children, className }: { tone?: C
     <span
       data-chip={tone}
       className={clsx(
-        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-input px-2 text-caption font-semibold leading-none [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-[7px] py-0.5 text-micro font-bold leading-[1.5] tracking-[0.02em] [&_svg]:size-3 [&_svg]:shrink-0',
         tone === 'neutral' && 'bg-ink-100 text-ink-700',
         tone === 'cobalt' && 'bg-brand-50 text-brand-700',
         tone === 'clique' && 'bg-sp-secondary-tint text-sp-secondary-text',
@@ -266,10 +267,10 @@ export function Notice({ children, className, tone = 'neutral' }: { children: Re
 }
 
 // ---------------------------------------------------------------------------
-// Card (6.2): radius 22, the one soft cobalt-tinted shadow and a warm 1px
-// hairline (a ring, so it never changes the card's size).
+// Card (the preview's .post): white, radius 22, a 1px #ece7dc border and the
+// one soft cobalt-tinted shadow.
 
-export const cardClass = 'rounded-card bg-card shadow-card ring-1 ring-hairline'
+export const cardClass = 'rounded-card border border-card-edge bg-card shadow-card'
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={clsx(cardClass, className)}>{children}</div>
@@ -345,7 +346,7 @@ export function Tabs<T extends string>({
   label: string
 }) {
   return (
-    <div role="tablist" aria-label={label} className="no-scrollbar mb-4 flex gap-1 overflow-x-auto rounded-full bg-ink-100/80 p-1">
+    <div role="tablist" aria-label={label} className="no-scrollbar mb-4 flex gap-1 relative overflow-x-auto rounded-full bg-ink-100/80 p-1">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -367,8 +368,9 @@ export function Tabs<T extends string>({
 }
 
 // ---------------------------------------------------------------------------
-// Sheet (6.3): a bottom sheet on phones that rises (240ms, none with reduced
-// motion), a centred dialog from 640px. Focus moves in, stays in, and goes
+// Sheet (the preview's .sheet): a bottom sheet on phones, radius 26 at the
+// top, that rises (240ms, none with reduced motion); from 900px a centred
+// 440px dialog, radius 22. The scrim is rgb(15 20 27 / .42). Focus moves in, stays in, and goes
 // back where it was; Escape and the scrim close it. Modal is the same sheet.
 
 export function Sheet({
@@ -425,8 +427,8 @@ export function Sheet({
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-ink-900/45 backdrop-blur-[2px] motion-safe:animate-fade" onClick={onClose} aria-hidden="true" />
+    <div className="fixed inset-0 z-50 flex items-end justify-center desk:items-center desk:p-6">
+      <div className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
         role="dialog"
@@ -435,10 +437,10 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         data-testid="sheet"
-        className="relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-card bg-card shadow-sheet outline-none motion-safe:animate-sheet sm:max-w-[440px] sm:rounded-card"
+        className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card outline-none motion-safe:animate-sheet desk:w-[440px] desk:rounded-card"
       >
-        <span aria-hidden="true" className="mx-auto mt-2.5 block h-1.5 w-10 shrink-0 rounded-full bg-ink-200 sm:hidden" />
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-4 sm:pt-6">
+        <span aria-hidden="true" data-testid="sheet-grabber" className="mx-auto mb-1 mt-2.5 block h-[5px] w-10 shrink-0 rounded-full bg-hairline" />
+        <div className="flex shrink-0 items-start justify-between gap-4 px-[18px] pb-3 pt-2">
           <div className="min-w-0">
             <h2 id={titleId} className="font-display text-title font-bold leading-tight text-ink-900">
               {title}
@@ -453,8 +455,8 @@ export function Sheet({
             <X className={ICON_ACTION} aria-hidden="true" />
           </button>
         </div>
-        <div className={clsx('min-h-0 overflow-y-auto px-6', footer ? 'pb-4' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]')}>{children}</div>
-        {footer && <div className="shrink-0 border-t border-hairline px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
+        <div className={clsx('min-h-0 overflow-y-auto px-[18px]', footer ? 'pb-4' : 'pb-[max(22px,env(safe-area-inset-bottom))]')}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-hairline px-[18px] pb-[max(22px,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
     </div>
   )
@@ -470,9 +472,9 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 // ---------------------------------------------------------------------------
-// Toast (6.5: success uses the toast). One look everywhere: ink, ivory text,
-// radius 16; above the floating navigation on phones, bottom right on
-// desktop. ToastRegion is the live region; ToastProvider and useToast give
+// Toast (the preview's .toast). One look everywhere: ink, ivory text,
+// radius 14, 12px 14px, 14px text; 92px from the bottom on phones (above the
+// floating navigation), bottom right and 360px wide from 900px. ToastRegion is the live region; ToastProvider and useToast give
 // the members area a way to show one. src/components/Toasts.tsx (the tour)
 // renders through the same pieces.
 
@@ -484,7 +486,7 @@ export function ToastRegion({ children }: { children: ReactNode }) {
     <div
       aria-live="polite"
       data-testid="toast-region"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-[60] flex flex-col items-center gap-2 px-4 desk:inset-x-auto desk:bottom-6 desk:right-6 desk:items-end desk:px-0"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-[60] flex flex-col items-stretch gap-2 desk:inset-x-auto desk:bottom-6 desk:right-6 desk:w-[360px]"
     >
       {children}
     </div>
@@ -496,7 +498,7 @@ export function Toast({ tone = 'success', title, body, points, onDismiss }: Toas
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       data-tone={tone}
-      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-media bg-ink-900 px-4 py-3 text-paper shadow-sheet motion-safe:animate-toast desk:w-[360px]"
+      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-[14px] bg-ink-900 px-3.5 py-3 text-sm text-paper motion-safe:animate-toast"
     >
       {tone === 'earn' && (
         <span className="relative mt-0.5 shrink-0">
@@ -512,7 +514,7 @@ export function Toast({ tone = 'success', title, body, points, onDismiss }: Toas
       {tone === 'info' && <Info className="mt-0.5 h-5 w-5 shrink-0 text-ink-300" aria-hidden="true" />}
       {(tone === 'warn' || tone === 'danger') && <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-spark-300" aria-hidden="true" />}
       <div className="min-w-0 flex-1">
-        <p className={clsx('text-sm font-semibold', tone === 'earn' && 'text-spark-300')}>{title}</p>
+        <p className={clsx('text-sm', tone === 'earn' && 'text-spark-300')}>{title}</p>
         {body && <p className="mt-0.5 text-meta leading-snug text-ink-200">{body}</p>}
       </div>
       {onDismiss && (

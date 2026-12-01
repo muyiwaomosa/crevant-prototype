@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Compass, Hash, Search, Sparkles, Users } from 'lucide-react'
-import { EmptyState, PageHeader, buttonClass } from '../components/ui'
+import { Compass, Hash, Search, Users } from 'lucide-react'
+import { EmptyState, SkeletonCard, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
-import { type DiscoverMember, type Post, type Topic } from './api'
+import { type DiscoverEmptyReason, type DiscoverMember, type Post, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
-import { ErrorNote, PostItem } from './components'
+import { ErrorNote, MemberAvatarLink, PostItem } from './components'
 import { PersonSummary } from './profileDetails'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
-import { matchingTopics, searchPostsWithTopics } from './discoverSearch'
+import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopics, searchPostsWithTopics } from './discoverSearch'
 
 /**
  * Discover (SP-DESIGN-001: "find new value"), value and intent based
@@ -36,7 +36,7 @@ import { matchingTopics, searchPostsWithTopics } from './discoverSearch'
  * interest driven (people you don't follow yet).
  */
 const TABS = [
-  { key: 'for-you', label: 'For you', purpose: 'Posts picked from your interests, from people you don’t follow yet.' },
+  { key: 'for-you', label: 'For you', purpose: 'New creators matched to your interests. Never ranked by your Connection Score.' },
   { key: 'creators', label: 'People', purpose: 'People to follow. Those who share your interests come first.' },
   { key: 'content', label: 'Topics', purpose: 'Choose a topic to see its latest posts.' },
 ] as const
@@ -83,27 +83,15 @@ export function DiscoverPage() {
   const openTopic = (slug: string) => choose('content', false, { topic: slug })
   return (
     <>
-      <PageHeader title="Discover" subtitle="What are you looking for today?" />
-      <form onSubmit={search} role="search" className="mb-3 flex gap-2">
-        <label htmlFor="discover-search" className="sr-only">
-          Search people, posts and topics
-        </label>
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
-          <input
-            id="discover-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="People, posts or topics"
-            className="block h-12 w-full rounded-2xl border border-ink-200 bg-white pl-10 pr-4 text-base text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
-          />
-        </div>
-        <button type="submit" className={buttonClass('secondary')}>
-          Search
-        </button>
-      </form>
-      <div role="tablist" aria-label="Discover views" onKeyDown={onKeyDown} className="mb-4 flex border-b border-ink-200" data-testid="discover-tabs">
+      {/* The approved preview's .view-head: the title, and what the open tab is for, 16px from the edge (the column gives 12). */}
+      <div className="mb-2 grid gap-1 px-1">
+        <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Discover</h1>
+        <p className="text-body text-sp-muted" data-testid="discover-purpose">
+          {TABS.find((t) => t.key === tab)?.purpose}
+        </p>
+      </div>
+      {/* The preview's .tabs: pills, the open one filled with ink; scrolls to the column's edge, the first pill 16px in. */}
+      <div role="tablist" aria-label="Discover views" onKeyDown={onKeyDown} className="no-scrollbar -mx-3 flex gap-1.5 relative overflow-x-auto px-4 py-2" data-testid="discover-tabs">
         {TABS.map((t, i) => (
           <button
             key={t.key}
@@ -117,14 +105,34 @@ export function DiscoverPage() {
             aria-controls="discover-panel"
             tabIndex={tab === t.key ? 0 : -1}
             onClick={() => choose(t.key, false, undefined, true)}
-            className={`-mb-px min-h-11 flex-1 border-b-2 px-2 text-body font-semibold transition ${
-              tab === t.key ? 'border-brand-600 text-ink-900' : 'border-transparent text-ink-500 hover:text-ink-800'
+            className={`relative min-h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 py-[7px] text-sm font-semibold transition-colors duration-150 ease-out before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${
+              tab === t.key ? 'border-ink-900 bg-ink-900 text-paper' : 'border-ink-200 bg-transparent text-ink-900 hover:bg-card'
             }`}
           >
             {t.label}
           </button>
         ))}
       </div>
+      {/* Search (an approved feature the preview shows only as a pill): the same pill language, kept open so it is always one step away. */}
+      <form onSubmit={search} role="search" className="mb-3 mt-1 flex gap-2">
+        <label htmlFor="discover-search" className="sr-only">
+          Search people, posts and topics
+        </label>
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-sp-muted" aria-hidden="true" />
+          <input
+            id="discover-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="People, posts or topics"
+            className="block h-10 w-full rounded-full border border-ink-200 bg-card pl-10 pr-4 text-base text-ink-900 outline-none placeholder:text-sp-muted focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+          />
+        </div>
+        <button type="submit" className="min-h-10 rounded-full bg-sp-secondary-tint px-4 text-sm font-semibold text-brand-600 transition-colors duration-150 ease-out hover:bg-sp-secondary/40">
+          Search
+        </button>
+      </form>
       <div id="discover-panel" role="tabpanel" aria-labelledby={`discover-tab-${tab}`}>
         {submitted ? (
           <SearchResults
@@ -139,9 +147,6 @@ export function DiscoverPage() {
           />
         ) : (
           <>
-            <p className="mb-3 text-meta text-ink-600" data-testid="discover-purpose">
-              {TABS.find((t) => t.key === tab)?.purpose}
-            </p>
             {tab === 'creators' ? (
               <Creators topics={topics} />
             ) : tab === 'content' ? (
@@ -203,6 +208,15 @@ function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   )
 }
 
+/** The preview's spark: eight short rays. */
+function ReasonSpark() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
+    </svg>
+  )
+}
+
 function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode; onOpen?: () => void }) {
   if (posts.length === 0) return <>{empty}</>
   return (
@@ -211,8 +225,8 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
         <li key={p.id}>
           {/* Why you're seeing this, from the server's own rule (no invented signal). */}
           {p.reason && (
-            <p className="mb-1.5 flex items-center gap-1.5 text-meta font-semibold text-ink-700" data-testid="discover-reason">
-              <Sparkles className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" /> {p.reason}
+            <p className="mb-2 flex items-center gap-1.5 px-1 text-caption text-sp-muted" data-testid="discover-reason">
+              <ReasonSpark /> <span>{p.reason}</span>
             </p>
           )}
           <PostItem post={p} />
@@ -222,8 +236,226 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
   )
 }
 
-/** For you: recommended posts only. */
+/**
+ * For you (SP-UX-001 UX-11), progressive: posts in the member's interests,
+ * then, while those are fewer than 6, new posts outside them under a labelled
+ * divider, each with the server's reason; then, while both together are
+ * fewer than 6, creators to discover. An empty For you says the server's real
+ * reason. Before the migration (null), today's For you.
+ */
 function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
+  const api = useAppApi()
+  const feed = useAsync(async () => {
+    const [posts, reason] = await Promise.all([api.discoverFeed(), api.discoverEmptyReason().catch(() => null)])
+    return posts === null ? null : { posts, reason }
+  }, [api])
+  const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? null, [api])
+  if (feed.data === null) return <LegacyForYou onBrowseTopics={onBrowseTopics} />
+  const noInterests = Array.isArray(mine.data) && mine.data.length === 0
+  const tiers = feed.data ? forYouTiers(feed.data.posts) : null
+  const reason = feed.data?.reason ?? null
+  const empty = !!tiers && tiers.inInterests.length + tiers.outside.length === 0
+  return (
+    <div data-testid="for-you" data-version="tiers">
+      <DiscoverGoalHint />
+      {feed.error !== null && <Failed error={feed.error} onRetry={feed.retry} />}
+      {feed.data === undefined && feed.error === null && <PostsLoading label="Finding posts for you…" />}
+      {tiers && noInterests && !empty && <ChooseInterests />}
+      {tiers && empty && <ForYouEmpty reason={reason} noInterests={noInterests} onBrowseTopics={onBrowseTopics} />}
+      {tiers && tiers.inInterests.length > 0 && <PostResults posts={tiers.inInterests} empty={null} />}
+      {tiers && tiers.outside.length > 0 && (
+        <section aria-labelledby="for-you-outside" className={tiers.inInterests.length > 0 ? 'mt-8' : undefined} data-testid="for-you-outside">
+          <TierDivider id="for-you-outside">{OUTSIDE_INTERESTS_LABEL}</TierDivider>
+          <PostResults posts={tiers.outside} empty={null} />
+        </section>
+      )}
+      {tiers && tiers.wantsPeople && <CreatorsToDiscover spaced={!empty} />}
+    </div>
+  )
+}
+
+/** A labelled divider between the tiers: the label is the section's heading. */
+function TierDivider({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center gap-3">
+      <span aria-hidden="true" className="h-px flex-1 bg-ink-200" />
+      <h2 id={id} className="shrink-0 text-meta font-semibold text-sp-muted">
+        {children}
+      </h2>
+      <span aria-hidden="true" className="h-px flex-1 bg-ink-200" />
+    </div>
+  )
+}
+
+/** Fixed-height placeholders while posts load (no layout shift), said once. */
+function PostsLoading({ label }: { label: string }) {
+  return (
+    <div className="space-y-3" data-testid="discover-loading-posts">
+      <p role="status" className="sr-only" data-testid="discover-loading">
+        {label}
+      </p>
+      <SkeletonCard media={false} label={label} />
+      <SkeletonCard label={label} />
+    </div>
+  )
+}
+
+function ChooseInterests() {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-brand-50 px-4 py-3 text-meta text-brand-800 ring-1 ring-brand-100" data-testid="for-you-no-interests">
+      <span className="min-w-0 flex-1">You haven’t chosen any interests yet, so these are recent posts from across Splitpost.</span>
+      <Link to="/app/profile?edit=1" className={buttonClass('secondary', 'sm')}>
+        Choose your interests
+      </Link>
+    </div>
+  )
+}
+
+/** The server's reason For you is empty (app_discover_empty_reason), in the approved words. */
+export const EMPTY_REASON_TEXT: Record<Exclude<DiscoverEmptyReason, 'outside_interests_only'>, { title: string; body: string }> = {
+  follows_everyone: { title: 'You’re all caught up', body: 'You follow everyone on Splitpost so far. Their posts are in Home.' },
+  no_recent_posts: { title: 'Quiet for now', body: 'Nobody you don’t follow has posted in the last 30 days.' },
+  no_topics: { title: 'No topics yet', body: 'New posts haven’t been given a topic yet.' },
+}
+
+function ForYouEmpty({ reason, noInterests, onBrowseTopics }: { reason: DiscoverEmptyReason | null; noInterests: boolean; onBrowseTopics: () => void }) {
+  const known = reason && reason !== 'outside_interests_only' ? EMPTY_REASON_TEXT[reason] : null
+  if (known)
+    return (
+      <div data-testid="for-you-empty" data-reason={reason}>
+        <EmptyState
+          icon={reason === 'follows_everyone' ? <Users className="size-7" /> : reason === 'no_topics' ? <Hash className="size-7" /> : <Compass className="size-7" />}
+          title={known.title}
+          body={known.body}
+          action={
+            reason === 'follows_everyone' ? (
+              <Link to="/app" className={buttonClass('primary')}>
+                Go to Home
+              </Link>
+            ) : reason === 'no_topics' ? (
+              <Link to="/app/new" className={buttonClass('secondary')}>
+                Write a post with a topic
+              </Link>
+            ) : undefined
+          }
+        />
+      </div>
+    )
+  return (
+    <div data-testid="for-you-empty" data-reason="">
+      <EmptyState
+        icon={<Compass className="size-7" />}
+        title="Nothing new for you yet"
+        body={
+          noInterests
+            ? 'There are no recent posts from people you don’t follow yet. Choose your interests, or browse a topic.'
+            : 'No recent posts in your interests from people you don’t follow yet. Browse a topic, or add more interests to your profile.'
+        }
+        action={
+          <button type="button" onClick={onBrowseTopics} className={buttonClass('primary')}>
+            Browse topics
+          </button>
+        }
+      />
+    </div>
+  )
+}
+
+/**
+ * Creators to discover (UX-11 tier 3): people the member doesn't follow
+ * (app_discover_people), those who share their interests first, each with the
+ * reason and Follow. The list is fixed once loaded, so a follow doesn't move
+ * the row away; it shows "Following" in place.
+ */
+function CreatorsToDiscover({ spaced }: { spaced: boolean }) {
+  const api = useAppApi()
+  const topics = useTopicList()
+  const list = useAsync(async () => creatorsToDiscover(await api.discover('')), [api])
+  const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? [], [api])
+  if (list.error !== null || !list.data || list.data.length === 0) return null
+  return (
+    <section aria-labelledby="for-you-creators" className={spaced ? 'mt-6' : 'mt-4'} data-testid="for-you-creators">
+      <h2 id="for-you-creators" className="pt-2 font-display text-subhead font-extrabold tracking-[-0.01em] text-ink-900">
+        Creators to discover
+      </h2>
+      {/* The preview's .creator-row: 150px cards that scroll sideways and snap. */}
+      <ul className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-2.5 relative overflow-x-auto px-3 pb-3 pt-1.5 desk:mx-0 desk:px-0">
+        {list.data.map((m) => (
+          <li key={m.id} className="w-[150px] flex-none snap-start">
+            <CreatorCard member={m} reason={creatorReason(m, topics, mine.data)} onChange={(next) => list.setData((xs) => xs?.map((x) => (x.id === m.id ? { ...x, ...next } : x)))} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Why this creator: an interest you share, else what they post about, else that they are new. */
+export function creatorReason(m: DiscoverMember, topics: Topic[] | null | undefined, mine: string[] | undefined): string {
+  const label = (slug: string) => topics?.find((t) => t.slug === slug)?.label
+  const theirs = m.details?.topics ?? []
+  const shared = theirs.find((t) => mine?.includes(t))
+  const pick = (shared && label(shared)) || (theirs[0] && label(theirs[0]))
+  if (pick) return `Posts about ${pick}`
+  return m.postCount === 0 ? 'New to Splitpost' : `${m.postCount} ${m.postCount === 1 ? 'post' : 'posts'}`
+}
+
+/** The preview's .creator card: picture, name, the reason and Follow, which turns to Following. */
+function CreatorCard({ member, reason, onChange }: { member: DiscoverMember; reason: string; onChange: (next: { followedByMe: boolean; inMyClique: boolean }) => void }) {
+  const api = useAppApi()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const following = member.followedByMe
+  async function toggle() {
+    if (busy) return
+    setBusy(true)
+    setError(false)
+    try {
+      if (following) await api.unfollow(member.id)
+      else await api.follow(member.id, 'discover')
+      onChange({ followedByMe: !following, inMyClique: following ? false : member.inMyClique })
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="grid h-full justify-items-center gap-1.5 rounded-[18px] border border-hairline bg-card px-3 py-3.5 text-center" data-testid="person-row">
+      <MemberAvatarLink member={member} size={56} />
+      <div className="min-w-0 max-w-full">
+        <p className="truncate text-sm font-semibold text-ink-900">
+          <Link to={`/app/u/${member.username}`} className="hover:underline">
+            {member.displayName}
+          </Link>
+        </p>
+        <p className="line-clamp-2 text-caption text-sp-muted" data-testid="person-reason">
+          {reason}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={busy}
+        aria-pressed={following}
+        aria-label={following ? `Following ${member.displayName}, tap to unfollow` : `Follow ${member.displayName}`}
+        className={`relative min-h-[34px] rounded-full px-3.5 py-1.5 text-meta font-semibold transition-colors duration-200 ease-out before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] disabled:opacity-60 ${
+          following ? 'bg-brand-600 text-paper' : 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40'
+        }`}
+      >
+        {following ? 'Following' : 'Follow'}
+      </button>
+      {error && (
+        <p role="alert" className="text-caption text-danger">
+          Try again
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** For you before the progressive feed (20261231400000): recommended posts only. */
+function LegacyForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const api = useAppApi()
   const posts = useAsync(() => api.discoverPosts(), [api])
   // null: profile details aren't available, so whether interests are set is unknown.

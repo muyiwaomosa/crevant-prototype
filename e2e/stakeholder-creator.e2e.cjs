@@ -51,7 +51,7 @@ J.run(async (browser) => {
   check('the registration is an invitation, with no referrer', sql(`select kind || '|' || coalesce(referrer_id::text, 'none') from ops.registrations where user_id = '${c}'`) === 'invitation|none')
 
   // ---------------------------------------------------------------------------
-  step('2. Setup: interests, about you, and how My Split works (one experience for everyone)')
+  step('2. Setup: interests, about you, and people to follow (one experience for everyone)')
   await nameStep(cleo.page, userC, 'Cleo Creator')
   await cleo.page.getByRole('heading', { name: 'What are you into?' }).waitFor()
   check('nobody is asked whether they create or consume', (await cleo.page.getByRole('radio', { name: /Share my own work/ }).count()) === 0)
@@ -65,13 +65,10 @@ J.run(async (browser) => {
   await cleo.page.getByRole('heading', { name: 'People you might like' }).waitFor()
   check('a founder link names no inviter, so no "You\'re here because of" card', (await cleo.page.getByTestId('inviter-card').count()) === 0)
   check('nobody was followed on Cleo\'s behalf', sql(`select count(*) from social.follows where follower_id = '${c}'`) === '0')
-  await cleo.page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await cleo.page.getByRole('heading', { name: 'How My Split works' }).waitFor()
-  const intro = flat(await cleo.page.getByTestId('my-split-intro').innerText())
-  check('How My Split works: contributions are recognized, some become redeemable after review, all simulated and nothing paid',
-    /You add value/.test(intro) && /redeemable after a quick review/.test(intro) && /simulated/.test(intro) && /nothing is paid/.test(intro), intro)
-  check('How My Split works shows no allocation percentages', !/\d+\s*%/.test(intro))
-  await screenChecks(cleo.page, 'setup, how My Split works')
+  // SP-UX-001 UX-01: setup has 4 steps and ends here; the old "How My Split works" step is gone (the tour teaches it now).
+  check('setup ends on People you might like, step 4 of 4, with no third explainer',
+    (await cleo.page.getByText('Step 4 of 4: People to follow').count()) === 1 && (await cleo.page.getByRole('heading', { name: 'How My Split works' }).count()) === 0)
+  await screenChecks(cleo.page, 'setup, people you might like')
   check('the interests and bio are saved',
     sql(`select (select string_agg(topic, ',' order by topic) from social.member_topics where user_id = d.user_id) || '|' || (d.bio is not null) from social.profile_details d where d.user_id = '${c}'`) === 'books,food,travel|true')
   check('everyone is offered the same first post', (await cleo.page.getByRole('link', { name: 'Set up my creator profile' }).count()) === 0)
@@ -138,7 +135,7 @@ J.run(async (browser) => {
   // recognition points, never redeemable referral points; once per referred member.
   check('bringing Nia to her own profile earns Cleo recognition only: 20 points, not redeemable, nothing waiting for review',
     sql(`select string_agg(action || ':' || points || ':' || redeemable || ':' || status, ',') from sim.points_ledger where member_id = '${c}'`) === 'own_audience_referral:20:false:recognized')
-  await nia.page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
   await nia.page.getByRole('button', { name: 'Go to my feed' }).click()
   await nia.page.getByRole('heading', { name: 'Home' }).waitFor()
   // She keeps Cleo close, opens the post from her Following feed and comments.
@@ -147,7 +144,7 @@ J.run(async (browser) => {
   await nia.page.getByRole('button', { name: 'In your Clique (Cleo Creator, tap to remove)' }).waitFor()
   check('Nia added Cleo to her Clique', sql(`select count(*) from social.clique_members where fan_id = '${n}' and creator_id = '${c}' and removed_at is null`) === '1')
   await nia.page.goto(`${APP}/app`)
-  await nia.page.getByTestId('post').filter({ hasText: postText }).first().getByRole('link', { name: '0 comments' }).click()
+  await nia.page.getByTestId('post').filter({ hasText: postText }).first().getByTestId('post-permalink').click() // SP-UX-001: the card's time opens the post page (comments open inline on the card)
   await nia.page.waitForURL(`${APP}/app/post/${post}`)
   await nia.page.getByLabel('Write a comment').fill('Made this tonight with my kids and it was a hit, thank you Cleo!')
   await nia.page.getByRole('button', { name: 'Comment' }).click()
