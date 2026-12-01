@@ -3,11 +3,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronDown, ChevronRight, ChevronUp, Compass, PlayCircle } from 'lucide-react'
 import { Card, PageHeader } from '../components/ui'
-import type { GoalAudience, Me, MyDetails, MyPoints, MyProgress, ProgressJourney, Topic } from './api'
+import type { Me, MyDetails, MyPoints, Topic } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { useLoad } from './components'
-import { openSteps, useProgressContext } from './journey'
-import { GoalRing, StatusPill, goalText, journeyProgress } from './progression'
+import { useProgressContext } from './journey'
 import { HomeTourEntry, useTour } from './tour'
 import { SendFeedbackLink } from './feedback'
 
@@ -134,40 +133,6 @@ function readMinimized(id: string) {
   }
 }
 
-// Each row names the earnings its goals count toward, never an identity: both apply to every member.
-const TITLE: Record<GoalAudience, string> = { consumer: 'Supporter earnings', creator: 'Creator earnings' }
-
-function journeyLine(j: ProgressJourney): string {
-  const { set, next } = journeyProgress(j)
-  if (j.status === 'under_review') return 'All 5 met. Eligibility review in progress; nothing unlocks until it’s approved.'
-  if (j.status === 'qualified') return 'Qualified after review.'
-  if (j.status === 'eligibility_paused') return 'Qualified. Release is paused while a review is in place.'
-  if (j.status === 'revoked') return 'Qualification revoked. See My Split.'
-  if (!set) return 'Goals are not set yet.'
-  const open = openSteps(j)[0]
-  const step = next && next.target !== null ? next : open
-  return step && step.target !== null ? `Next: ${goalText(step.metric).label.replace(/ \(last 28 days\)/, '').toLowerCase()} · ${Math.min(step.value, step.target)} of ${step.target}` : 'Every goal met. A review starts next.'
-}
-
-function JourneyRow({ audience, journey }: { audience: GoalAudience; journey: ProgressJourney }) {
-  const { set, done, total } = journeyProgress(journey)
-  return (
-    <li>
-      <Link to="/app/split#goals" className="flex items-center gap-3 rounded-2xl px-1 py-1.5 hover:bg-ink-50" data-testid={`guide-journey-${audience}`}>
-        <GoalRing done={set ? done : 0} total={total || 5} size={40} tone={audience === 'creator' ? 'brand' : 'green'} />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-body font-bold text-ink-900">{TITLE[audience]}</span>
-            <StatusPill status={journey.status} />
-          </span>
-          <span className="mt-0.5 block truncate text-meta text-ink-600">{journeyLine(journey)}</span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-      </Link>
-    </li>
-  )
-}
-
 /** The checklist itself, shared by Home and Help & getting started. */
 export function Checklist({ steps }: { steps: GuideStep[] }) {
   return (
@@ -207,17 +172,21 @@ function Bar({ done, total }: { done: number; total: number }) {
   )
 }
 
-/** Home: getting started and both journeys, in one compact component that minimizes to one line. */
+/**
+ * Home: the getting-started checklist, until every required step is done;
+ * then it is gone from Home (it stays under Help & getting started). It
+ * minimizes to one line. SP-UX-001 UX-09: Home keeps exactly one progress
+ * element, the Connection Score chip, so the checklist carries no bar and the
+ * goals stay in My Split.
+ */
 export function HomeGuide() {
   const { profile } = useMyProfile()
   const steps = useGettingStarted()
-  const progress = useProgressContext()?.progress
   const [minimized, setMinimized] = useState(() => readMinimized(profile.id))
   if (!steps) return null
-  const enabled: Extract<MyProgress, { enabled: true }> | null = progress && progress.enabled ? progress : null
   const complete = checklistComplete(steps)
   const doneCount = steps.filter((s) => s.done).length
-  if (complete && !enabled) return null
+  if (complete) return null
   function set(min: boolean) {
     try {
       window.localStorage.setItem(guideKey(profile.id), min ? 'min' : 'open')
@@ -226,30 +195,17 @@ export function HomeGuide() {
     }
     setMinimized(min)
   }
-  const journeys: Array<[GoalAudience, ProgressJourney]> = enabled
-    ? [
-        ['consumer', enabled.consumer],
-        ['creator', enabled.creator],
-      ]
-    : []
   if (minimized)
     return (
-      <section className="mb-4" aria-label={complete ? 'Your Splitpost Journey' : 'Getting started and your Splitpost Journey'} data-testid="home-guide" data-state="minimized">
+      <section className="mb-4" aria-label="Getting started" data-testid="home-guide" data-state="minimized">
         <button
           type="button"
           onClick={() => set(false)}
           aria-expanded={false}
-          className="flex w-full items-center gap-3 rounded-full bg-white px-4 py-2.5 text-left shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]"
+          className="flex min-h-11 w-full items-center gap-3 rounded-full bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-hairline"
         >
           <span className="line-clamp-2 min-w-0 flex-1 text-meta font-semibold leading-snug text-ink-900">
-            {!complete && `Getting started ${doneCount} of ${steps.length}`}
-            {!complete && journeys.length > 0 && ' · '}
-            {journeys
-              .map(([a, j]) => {
-                const { done, total } = journeyProgress(j)
-                return j.status === 'in_progress' ? `${TITLE[a]} ${done}/${total}` : `${TITLE[a]}: ${j.status === 'under_review' ? 'under review' : j.status === 'qualified' ? 'qualified' : 'see My Split'}`
-              })
-              .join(' · ')}
+            Getting started {doneCount} of {steps.length}
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 text-meta font-semibold text-brand-700">
             Show <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -263,39 +219,19 @@ export function HomeGuide() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 id="home-guide-title" className="font-display text-lg font-bold text-ink-900">
-              {complete ? 'Your Splitpost Journey' : 'Getting started'}
+              Getting started
             </h2>
-            {!complete && (
-              <>
-                <p className="mt-0.5 text-meta text-ink-600">
-                  {doneCount} of {steps.length} done. Ticked off from what you actually do.
-                </p>
-                <div className="mt-2">
-                  <Bar done={doneCount} total={steps.length} />
-                </div>
-              </>
-            )}
+            <p className="mt-0.5 text-meta text-ink-600">
+              {doneCount} of {steps.length} done. Ticked off from what you actually do.
+            </p>
           </div>
-          <button type="button" onClick={() => set(true)} aria-expanded={true} className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-meta font-semibold text-ink-600 hover:text-ink-900">
+          <button type="button" onClick={() => set(true)} aria-expanded={true} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-2 py-1 text-meta font-semibold text-ink-600 hover:text-ink-900">
             Minimize <ChevronUp className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        {!complete && (
-          <div className="mt-4">
-            <Checklist steps={steps} />
-          </div>
-        )}
-        {journeys.length > 0 && (
-          <div className={complete ? 'mt-2' : 'mt-4 border-t border-ink-100 pt-3'}>
-            {!complete && <h3 className="mb-1 text-caption font-bold uppercase tracking-[0.1em] text-ink-600">Your Splitpost Journey</h3>}
-            <ul className="space-y-1">
-              {journeys.map(([a, j]) => (
-                <JourneyRow key={a} audience={a} journey={j} />
-              ))}
-            </ul>
-            <p className="mt-1 text-caption text-ink-600">Both apply to you automatically and are independent. Supporter earnings never need a post.</p>
-          </div>
-        )}
+        <div className="mt-4">
+          <Checklist steps={steps} />
+        </div>
       </Card>
     </section>
   )

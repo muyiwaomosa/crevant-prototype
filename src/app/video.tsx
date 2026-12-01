@@ -195,7 +195,7 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
   const label = media.description ?? `Video by ${post.author.displayName}`
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-2xl'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
+      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
         {links === undefined && <div className="absolute inset-0 animate-pulse bg-ink-800" aria-hidden="true" />}
         {links === null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink-100 p-4 text-center text-sm text-ink-700">

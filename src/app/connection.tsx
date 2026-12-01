@@ -1,8 +1,9 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Check, ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
-import { Card } from '../components/ui'
+import { Check } from 'lucide-react'
+import { Card, Sheet, buttonClass } from '../components/ui'
+import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsScheduleItem, Post, ReferralJourney } from './api'
 import { useAppApi } from './AppApiContext'
 
@@ -115,16 +116,6 @@ function ProgressBar({ pct, label, tone = 'brand', size = 'normal' }: { pct: num
   )
 }
 
-/** The visible name of the bar under it (UX-17), so the two bars can't be confused. */
-function BarLabel({ label, value }: { label: string; value?: string }) {
-  return (
-    <p className="flex items-baseline justify-between gap-3 pt-1 text-caption font-semibold text-ink-600" data-testid="connection-bar-label">
-      <span>{label}</span>
-      {value && <span className="tabular-nums text-ink-700">{value}</span>}
-    </p>
-  )
-}
-
 /** The score that counts toward qualification: points on integrity hold don't, until the review clears them. */
 export const qualifyingScore = (p: ConnectionProgress) => Math.max(0, p.score - p.onHold)
 
@@ -151,118 +142,141 @@ function nextLine(p: ConnectionProgress) {
   return `${fmt(p.remaining ?? Math.max(0, (p.nextThreshold ?? 0) - p.score))} points to Level ${p.nextLevel}, ${p.nextName}`
 }
 
-const COLLAPSED_KEY = 'splitpost.connectionCard.collapsed'
-
-function readCollapsed() {
-  try {
-    return window.localStorage.getItem(COLLAPSED_KEY) === '1'
-  } catch {
-    return false
+/** The next milestone on the chip's seam: the qualification target before qualifying, then the next level. */
+export function nextMilestone(p: ConnectionProgress): { pct: number; label: string; name: string } {
+  if (toQualification(p) !== null) {
+    const q = qualifyingScore(p)
+    return { pct: (q / p.qualificationTarget) * 100, label: `${Math.floor(Math.min(100, (q / p.qualificationTarget) * 100))}% of ${fmt(p.qualificationTarget)} to qualify`, name: 'Progress to qualification' }
+  }
+  if (p.nextLevel === null || p.nextName === null) return { pct: 100, label: `${p.levelName}, the top level`, name: `${p.levelName}, the top level` }
+  return {
+    pct: p.progressPct,
+    label: `${fmt(p.remaining ?? Math.max(0, (p.nextThreshold ?? 0) - p.score))} to ${p.nextName}`,
+    name: `Progress to ${p.nextName}`,
   }
 }
 
 /**
- * Home: the compact progression card. It stays on Home for good (never
- * dismissed after onboarding); collapsing only shortens it, remembered on this
- * device. It sits above the feed and never changes the feed's order.
+ * Home (SP-UX-001 UX-09): the Connection Score chip, the one cobalt component
+ * at the top of Home. One tappable row, at most 80px tall at 375px: the split
+ * mark, the lifetime score, the level, one labelled apricot seam to the next
+ * milestone and the points earned today. Score and points are labelled as
+ * different things. Tapping opens a sheet with today, this month, the Clique
+ * multiplier and the daily limit (all the server's), and a link to My Split.
+ * It sits above the feed and never changes the feed's order.
  */
-export function ConnectionCard() {
+export function ConnectionScoreChip() {
   const ctx = useConnection()
-  const [collapsed, setCollapsed] = useState(readCollapsed)
-  const bodyId = useId()
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
   const p = ctx?.progress
   if (!p) return null
-  const top = p.nextLevel === null
+  const m = nextMilestone(p)
+  const pct = Math.round(Math.max(0, Math.min(100, m.pct)))
+  return (
+    <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card">
+      {/* The preview's .score: cobalt, radius 18, 9px 12px; mark | label, value, level, seam, sub | today. */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] bg-brand-600 px-3 py-[9px] text-left text-paper transition-colors duration-150 ease-out hover:bg-brand-500"
+        data-testid="score-chip"
+      >
+        <SplitpostLogo className="size-8" />
+        <span className="min-w-0">
+          <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+            <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80">Connection Score</span>
+            <span className="font-display text-title font-extrabold leading-none tabular-nums" data-testid="connection-score">
+              {fmt(p.score)}
+            </span>
+            <span className="shrink-0 rounded-full bg-sp-accent/25 px-2 py-0.5 text-caption font-semibold" data-testid="connection-level">
+              <span className="sr-only">Level {p.level}, </span>
+              {p.levelName}
+            </span>
+          </span>
+          <span
+            role="progressbar"
+            aria-label={m.name}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            aria-valuetext={m.label}
+            className="relative mt-[7px] block h-1.5 overflow-hidden rounded-full bg-paper/15"
+            data-testid="connection-bar"
+          >
+            <span className="absolute inset-y-0 left-0 rounded-full bg-sp-accent" style={{ width: `${pct}%` }} />
+          </span>
+          <span className="mt-1 block truncate text-caption opacity-85" data-testid="connection-bar-label">
+            {m.label}
+          </span>
+        </span>
+        <span className="text-right text-caption" data-testid="connection-today-chip">
+          <b className="block font-display text-subhead font-extrabold tabular-nums">+{fmt(p.today)}</b>
+          today<span className="sr-only"> (points earned today)</span>
+        </span>
+      </button>
+      <ConnectionSheet p={p} open={open} onClose={close} />
+    </section>
+  )
+}
+
+function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: boolean; onClose: () => void }) {
   const toQualify = toQualification(p)
   const limitReached = p.dailyLimit > 0 && p.today >= p.dailyLimit
-  function toggle() {
-    const next = !collapsed
-    setCollapsed(next)
-    try {
-      window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0')
-    } catch {
-      // Remembered for this visit only.
-    }
-  }
+  const levels = p.levels.length
+  // The preview's score sheet: lede, a 2 x 2 .stat-grid, fine print, then "Open My Split".
   return (
-    <section aria-labelledby={`${bodyId}-title`} className="mb-3" data-testid="connection-card" data-collapsed={collapsed ? 'true' : 'false'}>
-      <Card className="p-0">
-        <h2 id={`${bodyId}-title`} className="m-0">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={!collapsed}
-            aria-controls={bodyId}
-            className="flex min-h-12 w-full items-center gap-3 rounded-[inherit] px-4 py-2.5 text-left hover:bg-ink-50"
-          >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700" aria-hidden="true">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-caption font-semibold text-ink-600">Connection Score</span>
-              <span className="block truncate font-display text-subhead font-extrabold text-ink-900">
-                <span className="tabular-nums" data-testid="connection-score">{fmt(p.score)}</span>
-                <span className="font-sans text-meta font-semibold text-ink-600"> · Level {p.level}, {p.levelName}</span>
-              </span>
-            </span>
-            <ChevronDown className={clsx('h-4 w-4 shrink-0 text-ink-500 transition motion-reduce:transition-none', !collapsed && 'rotate-180')} aria-hidden="true" />
-          </button>
-        </h2>
-        {!collapsed && (
-          <div id={bodyId} className="space-y-2 px-4 pb-4" data-testid="connection-card-body">
-            {/* UX-17 (stopgap until UX-09 replaces this card): each bar says what it measures. */}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-meta text-ink-700">
-              {p.dailyLimit > 0 && (
-                <p className="text-caption font-semibold text-ink-600" data-testid="connection-bar-label">
-                  Today's points
-                </p>
-              )}
-              <p data-testid="connection-today">
-                <strong className="tabular-nums text-ink-900">+{fmt(p.today)}</strong>
-                {p.dailyLimit > 0 ? ` of ${fmt(p.dailyLimit)} today` : ' earned today'}
-              </p>
-            </div>
-            {p.dailyLimit > 0 && <ProgressBar pct={(p.today / p.dailyLimit) * 100} label="Today's Connection Points" size="thin" />}
-            {p.dailyLimit > 0 && (
-              <p className="text-meta text-ink-700" data-testid="connection-month">
-                <strong className="tabular-nums text-ink-900">+{fmt(p.thisMonth)}</strong> this month
-              </p>
-            )}
-            {limitReached && (
-              <p className="rounded-xl bg-paper px-3 py-2 text-meta text-ink-800" data-testid="connection-limit">
-                You've reached today's points limit. You can keep engaging; points start again tomorrow.
-              </p>
-            )}
-            {toQualify !== null ? (
-              <>
-                <BarLabel label="Progress to qualification" value={`${fmt(qualifyingScore(p))} of ${fmt(p.qualificationTarget)}`} />
-                <ProgressBar pct={(qualifyingScore(p) / p.qualificationTarget) * 100} label="Progress to qualification" />
-                <p className="text-meta text-ink-700" data-testid="connection-next">
-                  {fmt(toQualify)} points to {fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards
-                </p>
-                <OnHoldNote p={p} />
-              </>
-            ) : (
-              <>
-                <BarLabel label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
-                <ProgressBar pct={top ? 100 : p.progressPct} label={top ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
-                <p className="text-meta text-ink-700" data-testid="connection-next">
-                  {nextLine(p)}
-                </p>
-              </>
-            )}
-            {p.cliqueMultiplier > 1 && (
-              <p className="text-meta font-semibold text-brand-800" data-testid="connection-clique-tip">
-                Earn {p.cliqueMultiplier}× Connection Points when you engage with your Clique.
-              </p>
-            )}
-            <Link to="/app/split#connection" className="inline-flex min-h-6 items-center gap-1 text-meta font-semibold text-brand-700 underline underline-offset-2">
-              See it in My Split <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Connection Score"
+      description="Your score is every Connection Point you've earned, for life, after any reversals. Points today and this month are what you earned in those periods."
+    >
+      <div className="grid gap-3" data-testid="connection-card-body">
+        <dl className="grid grid-cols-2 gap-2.5">
+          <ScoreStat label="Score (lifetime)" value={fmt(p.score)} />
+          <ScoreStat label={p.dailyLimit > 0 ? `Points today, of ${fmt(p.dailyLimit)}` : 'Points today'} value={`+${fmt(p.today)}`} testId="connection-today" />
+          <ScoreStat label="Points this month" value={`+${fmt(p.thisMonth)}`} testId="connection-month" />
+          <ScoreStat label={levels > 0 ? `Level ${p.level} of ${levels}` : `Level ${p.level}`} value={p.levelName} />
+        </dl>
+        <p className="m-0 text-caption text-sp-muted" data-testid="connection-next">
+          {toQualify !== null
+            ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, when Splitpost reviews your account to unlock your settled rewards`
+            : nextLine(p)}
+        </p>
+        <OnHoldNote p={p} className="m-0 text-caption text-sp-muted" />
+        {limitReached && (
+          <p className="m-0 text-caption font-semibold text-sp-ink" data-testid="connection-limit">
+            You've reached today's points limit. You can keep engaging; points start again tomorrow.
+          </p>
         )}
-      </Card>
-    </section>
+        {p.cliqueMultiplier > 1 && (
+          <p className="m-0 text-caption text-sp-muted" data-testid="connection-clique-tip">
+            Clique ×{p.cliqueMultiplier}: earn {p.cliqueMultiplier}× Connection Points when you engage with your Clique.
+          </p>
+        )}
+        {p.dailyLimit > 0 && (
+          <p className="m-0 text-caption text-sp-muted" data-testid="connection-daily-limit">
+            At most {fmt(p.dailyLimit)} Connection Points a day in all.
+          </p>
+        )}
+        <p className="m-0 text-caption text-sp-muted">Levels are recognition only. Connection Points are not money and have no cash value.</p>
+        <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('primary'), 'w-full')}>
+          Open My Split
+        </Link>
+      </div>
+    </Sheet>
+  )
+}
+
+function ScoreStat({ label, value, testId }: { label: string; value: string; testId?: string }) {
+  // The preview's .stat: the number above a 12px muted label (dt first, in the list's order).
+  return (
+    <div className="flex min-w-0 flex-col-reverse justify-end rounded-[14px] border border-hairline px-3 py-2.5" data-testid={testId}>
+      <dt className="text-caption text-sp-muted">{label}</dt>
+      <dd className="truncate font-display text-title font-extrabold tabular-nums text-sp-ink">{value}</dd>
+    </div>
   )
 }
 
