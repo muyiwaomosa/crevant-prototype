@@ -4644,7 +4644,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
       "Because you're interested in Money & business",
     ])
     // UX-004-02: For you is posts only. Topics and people have their own tabs.
-    expect(screen.getByTestId('discover-purpose').textContent).toBe('New creators matched to your interests.')
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('New creators matched to your interests. Never ranked by score.')
     expect(screen.queryByRole('group')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Food & cooking' })).toBeNull()
     expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
