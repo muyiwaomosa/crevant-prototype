@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { Link } from 'react-router-dom'
 import { BadgeCheck, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
 import type { Creator } from '../types'
+import { useSwipeToDismiss } from './swipeDismiss'
 
 // ---------------------------------------------------------------------------
 // Avatar (SP-UX-001 UX-08): the one avatar in the app. A fixed square box
@@ -371,7 +372,9 @@ export function Tabs<T extends string>({
 // Sheet (the preview's .sheet): a bottom sheet on phones, radius 26 at the
 // top, that rises (240ms, none with reduced motion); from 900px a centred
 // 440px dialog, radius 22. The scrim is rgb(15 20 27 / .42). Focus moves in, stays in, and goes
-// back where it was; Escape and the scrim close it. Modal is the same sheet.
+// back where it was; Escape, the close button and the scrim close it. Modal is the same sheet.
+// On phones the handle area (the grabber and the title row) drags: swipe down
+// to dismiss, as in familiar apps (swipeDismiss.ts).
 
 export function Sheet({
   open,
@@ -391,8 +394,10 @@ export function Sheet({
   footer?: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descriptionId = useId()
+  const swipe = useSwipeToDismiss({ sheet: ref, scrim: scrimRef, onDismiss: onClose })
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
@@ -428,7 +433,7 @@ export function Sheet({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center desk:items-center desk:p-6">
-      <div className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={onClose} aria-hidden="true" />
+      <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
         role="dialog"
@@ -439,7 +444,9 @@ export function Sheet({
         data-testid="sheet"
         className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card outline-none motion-safe:animate-sheet desk:w-[440px] desk:rounded-card"
       >
-        <span aria-hidden="true" data-testid="sheet-grabber" className="mx-auto mb-1 mt-2.5 block h-[5px] w-10 shrink-0 rounded-full bg-hairline" />
+        {/* The handle area: the grabber and the title row drag the sheet down on phones (no page scroll while dragging). */}
+        <div {...swipe} data-testid="sheet-handle" className="shrink-0 touch-none select-none desk:touch-auto desk:select-auto">
+        <span aria-hidden="true" data-testid="sheet-grabber" className="mx-auto mb-1 mt-2.5 block h-[5px] w-10 shrink-0 rounded-full bg-ink-200 desk:hidden" />
         <div className="flex shrink-0 items-start justify-between gap-4 px-[18px] pb-3 pt-2">
           <div className="min-w-0">
             <h2 id={titleId} className="font-display text-title font-bold leading-tight text-ink-900">
@@ -454,6 +461,7 @@ export function Sheet({
           <button type="button" onClick={onClose} className={clsx(iconButtonClass(), '-mr-2 -mt-1.5 text-ink-500')} aria-label="Close">
             <X className={ICON_ACTION} aria-hidden="true" />
           </button>
+        </div>
         </div>
         <div className={clsx('min-h-0 overflow-y-auto px-[18px]', footer ? 'pb-4' : 'pb-[max(22px,env(safe-area-inset-bottom))]')}>{children}</div>
         {footer && <div className="shrink-0 border-t border-hairline px-[18px] pb-[max(22px,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
@@ -479,7 +487,8 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 // renders through the same pieces.
 
 export type ToastTone = 'success' | 'info' | 'warn' | 'danger' | 'earn'
-export type ToastInput = { tone?: ToastTone; title: string; body?: ReactNode; points?: number }
+/** `action`: one short button in the toast (Undo), which also dismisses it. */
+export type ToastInput = { tone?: ToastTone; title: string; body?: ReactNode; points?: number; action?: { label: string; onClick: () => void } }
 
 export function ToastRegion({ children }: { children: ReactNode }) {
   return (
@@ -493,7 +502,7 @@ export function ToastRegion({ children }: { children: ReactNode }) {
   )
 }
 
-export function Toast({ tone = 'success', title, body, points, onDismiss }: ToastInput & { onDismiss?: () => void }) {
+export function Toast({ tone = 'success', title, body, points, action, onDismiss }: ToastInput & { onDismiss?: () => void }) {
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
@@ -517,6 +526,19 @@ export function Toast({ tone = 'success', title, body, points, onDismiss }: Toas
         <p className={clsx('text-sm', tone === 'earn' && 'text-spark-300')}>{title}</p>
         {body && <p className="mt-0.5 text-meta leading-snug text-ink-200">{body}</p>}
       </div>
+      {action && (
+        <button
+          type="button"
+          onClick={() => {
+            action.onClick()
+            onDismiss?.()
+          }}
+          className="-my-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-3 text-sm font-bold text-sp-secondary hover:bg-white/10"
+          data-testid="toast-action"
+        >
+          {action.label}
+        </button>
+      )}
       {onDismiss && (
         <button type="button" onClick={onDismiss} className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-200 hover:bg-white/10" aria-label="Dismiss">
           <X className="h-4 w-4" aria-hidden="true" />
@@ -545,7 +567,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const timer = setTimeout(() => {
         timers.current.delete(timer)
         dismiss(id)
-      }, 4000)
+      }, toast.action ? 6000 : 4000)
       timers.current.add(timer)
     },
     [dismiss],

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { Eye, RefreshCw } from 'lucide-react'
-import { Sheet, Skeleton, buttonClass } from '../components/ui'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, Eye, Lock, RefreshCw } from 'lucide-react'
+import { Skeleton, buttonClass, cardClass } from '../components/ui'
 import type { AudienceInsights, AudienceSummary, Post } from './api'
 import { useAppApi } from './AppApiContext'
 import { messageFor } from './api'
+import { actionClass } from './content'
 
 /**
  * Aggregate post intelligence (SP-UX-001 UX-06, package E). Counts only: the
@@ -29,7 +31,7 @@ export function compactCount(n: number) {
 export const ratePct = (r: number) => `${Math.round(Math.max(0, Math.min(1, r)) * 100)}%`
 
 /** Undefined while loading; null where insights don't exist yet (or the read failed). */
-function useCardInsights(post: Post): [AudienceInsights | null | undefined, (v: AudienceInsights) => void] {
+function useCardInsights(post: Post): [AudienceInsights | null | undefined] {
   const api = useAppApi()
   const [v, setV] = useState<AudienceInsights | null | undefined>(post.isMine ? undefined : null)
   useEffect(() => {
@@ -43,77 +45,127 @@ function useCardInsights(post: Post): [AudienceInsights | null | undefined, (v: 
       live = false
     }
   }, [api, post.id, post.isMine])
-  return [v, setV]
+  return [v]
 }
 
-/** On your own post cards only: the eye count that opens "How this post is doing". */
+/** Post Insights, a page of its own (SP-UX-001 r2): reached from the eye on your own post. */
+export const postInsightsPath = (postId: string) => `/app/post/${postId}/insights`
+
+/**
+ * The eye at the right of the action row, on your own posts only: the
+ * verified unique-viewer count (app_post_insights) and, on tap, Post Insights.
+ * The server answers only for the creator, so other people's posts show no
+ * eye at all. Below the threshold, or where the figure is missing, the eye
+ * shows no number: never a 0 for something not counted.
+ */
 export function PostViewsButton({ post }: { post: Post }) {
-  const [card, setCard] = useCardInsights(post)
-  const [open, setOpen] = useState(false)
+  const [card] = useCardInsights(post)
   if (!post.isMine || !card) return null
   const count = !card.suppressed && card.uniqueViewers !== null ? card.uniqueViewers : null
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-label={count === null ? 'How this post is doing' : undefined}
-        className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full px-2.5 text-meta font-semibold tabular-nums text-ink-600 transition-colors duration-150 ease-out hover:bg-ink-100 hover:text-ink-900"
-        data-testid="post-views"
-      >
-        <Eye className="size-5" aria-hidden="true" />
-        {count !== null && (
-          <>
-            <span>{compactCount(count)}</span>
-            <span className="sr-only">{` ${count === 1 ? 'viewer' : 'viewers'}, see how this post is doing`}</span>
-          </>
-        )}
-      </button>
-      <PostInsightsSheet postId={post.id} open={open} onClose={() => setOpen(false)} onLoaded={setCard} />
-    </>
+    <Link
+      to={postInsightsPath(post.id)}
+      aria-label={count === null ? 'Post insights: how this post is doing' : undefined}
+      title="Post insights"
+      className={clsx(actionClass, 'ml-auto tabular-nums')}
+      data-testid="post-views"
+    >
+      <Eye className="size-5" aria-hidden="true" />
+      {count !== null && (
+        <>
+          <span>{compactCount(count)}</span>
+          <span className="sr-only">{` ${count === 1 ? 'viewer' : 'viewers'}, see Post insights`}</span>
+        </>
+      )}
+    </Link>
   )
 }
 
-/** Reads the figures afresh each time it opens, and keeps the card's count in step with them. */
-function PostInsightsSheet({ postId, open, onClose, onLoaded }: { postId: string; open: boolean; onClose: () => void; onLoaded: (v: AudienceInsights) => void }) {
+/**
+ * Post Insights (/app/post/:id/insights): "How this post is doing", for the
+ * post's creator only. The figures are read afresh on every visit. Anyone
+ * else, or a post that is gone, gets a plain reason and no figures; the
+ * server refuses them too.
+ */
+export function PostInsightsPage() {
   const api = useAppApi()
+  const { id = '' } = useParams()
+  const [post, setPost] = useState<{ data?: Post | null; error?: unknown }>({})
   const [state, setState] = useState<{ data?: AudienceInsights | null; error?: unknown }>({})
+  useEffect(() => {
+    let live = true
+    setPost({})
+    api.post(id).then(
+      (data) => live && setPost({ data }),
+      (error) => live && setPost({ error }),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, id])
+  const mine = post.data?.isMine === true
   const load = useCallback(() => {
     setState({})
-    api.postInsights(postId).then(
-      (data) => {
-        setState({ data })
-        if (data) onLoaded(data)
-      },
+    api.postInsights(id).then(
+      (data) => setState({ data }),
       (error) => setState({ error }),
     )
-  }, [api, postId, onLoaded])
+  }, [api, id])
   useEffect(() => {
-    if (open) load()
-  }, [open, load])
+    if (mine) load()
+  }, [mine, load])
+  const excerpt = post.data ? post.data.body.trim().split(/\n/)[0] : ''
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="How this post is doing"
-      description={VIEW_DEFINITION}
-    >
-      <div className="grid gap-3" data-testid="post-insights">
-        {state.error !== undefined ? (
-          <LoadFailed what="this post's insights" error={state.error} retry={load} />
-        ) : state.data === undefined ? (
-          <FiguresSkeleton />
-        ) : state.data === null ? (
-          <p className="rounded-media bg-paper px-4 py-3 text-body text-ink-700">Insights aren't available for this post yet.</p>
-        ) : (
-          <AudienceFigures insights={state.data} subject="this post" />
-        )}
-        <button type="button" onClick={onClose} className={clsx(buttonClass('tint'), 'w-full')}>
-          Close
-        </button>
+    <>
+      <Link to={`/app/post/${id}`} className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="post-insights-back">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the post
+      </Link>
+      <div className="grid gap-1 pb-3">
+        <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Post insights</h1>
+        <p className="text-sm text-ink-500">How this post is doing. Only you see this.</p>
       </div>
-    </Sheet>
+      <div className={clsx(cardClass, "grid gap-3 p-4")} data-testid="post-insights">
+        {post.error !== undefined ? (
+          <LoadFailed what="this post" error={post.error} retry={() => window.location.reload()} />
+        ) : post.data === undefined ? (
+          <FiguresSkeleton />
+        ) : post.data === null ? (
+          <p className="rounded-media bg-paper px-4 py-3 text-body text-ink-700" data-testid="post-insights-gone">
+            This post isn't available. It may have been deleted.
+          </p>
+        ) : !mine ? (
+          <p className="flex items-start gap-2 rounded-media bg-paper px-4 py-3 text-body text-ink-700" data-testid="post-insights-not-yours">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            Only the person who posted it can see a post's insights.
+          </p>
+        ) : (
+          <>
+            {excerpt && (
+              <p className="m-0 line-clamp-2 text-meta text-sp-muted" data-testid="post-insights-excerpt">
+                {excerpt}
+              </p>
+            )}
+            <p className="m-0 text-meta text-ink-600">{VIEW_DEFINITION}</p>
+            {state.error !== undefined ? (
+              <LoadFailed what="this post's insights" error={state.error} retry={load} />
+            ) : state.data === undefined ? (
+              <FiguresSkeleton />
+            ) : state.data === null ? (
+              <p className="rounded-media bg-paper px-4 py-3 text-body text-ink-700">Insights aren't available for this post yet.</p>
+            ) : (
+              <AudienceFigures insights={state.data} subject="this post" />
+            )}
+          </>
+        )}
+      </div>
+      <p className="mt-4 text-meta text-ink-600">
+        All your posts together, and your audience, are in{' '}
+        <Link to="/app/insights" className="font-semibold text-brand-700 underline">
+          Insights
+        </Link>
+        .
+      </p>
+    </>
   )
 }
 

@@ -15,7 +15,7 @@ import { ReportButton } from './moderation'
 import { PictureAvatar } from './avatars'
 import { PostPhoto } from './media'
 import { PostVideo } from './video'
-import { EditPost, PostMetaLine, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
+import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
 import { PostViewsButton } from './postInsights'
 import { OfficialBadge, useIsOfficial } from './officialContext'
@@ -110,10 +110,13 @@ export function ErrorNote({ error }: { error: unknown }) {
  * 22, a 1px hairline and the soft card shadow, padding 14px 16px 6px; the
  * byline (40px avatar with the Clique ring, name and Clique chip, handle ·
  * time · topic, and "···"), the text at 15/1.55, media inset at radius 16 and
- * 4:3, then the actions: Save, Comment (inline, UX-07), Share (the sheet,
- * UX-05), the existing Like (it earns nothing) and, on your own posts only,
- * the view count at the right (UX-06). Likes update straight away and roll
- * back on failure.
+ * 4:3, then the actions in the order every social app uses (SP-UX-001 r2):
+ * Like (it earns nothing), Comment (inline, UX-07), Repost (to your
+ * followers' Home), Share (outside Splitpost: the sheet), Save and, at the
+ * right on your own posts only, the eye with the unique-viewer count, which
+ * opens the post's insights (UX-06). The same row on every format (text,
+ * photo, video, resurfaced shares) and on the post's own page. Likes update
+ * straight away and roll back on failure.
  */
 export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; onDeleted?: (id: string) => void; linkToPost?: boolean }) {
   const api = useAppApi()
@@ -255,14 +258,34 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
             </span>
           </div>
         )}
-        <footer className="-mx-2 mt-2 flex items-center gap-0.5">
-          <SaveButton post={post} />
+        <footer className="-mx-2 mt-2 flex items-center gap-0.5" data-testid="post-actions">
+          {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
+          <button
+            type="button"
+            onClick={toggleLike}
+            disabled={busy}
+            aria-pressed={liked}
+            title={liked ? 'Unlike' : 'Like'}
+            className={clsx(actionClass, liked && 'text-danger')}
+            data-testid="like-action"
+          >
+            <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+            <span className="sr-only">{liked ? 'Unlike' : 'Like'}</span>
+            {likes > 0 && (
+              <>
+                <span className="sr-only">, </span>
+                <span className="tabular-nums">{likes}</span>
+                <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
+              </>
+            )}
+          </button>
           {linkToPost ? (
             <button
               type="button"
               onClick={toggleComments}
               aria-expanded={commentsOpen}
               aria-controls={commentsOpen ? commentsId : undefined}
+              title="Comment"
               className={clsx(actionClass, commentsOpen && 'text-brand-600')}
               data-testid="comment-toggle"
             >
@@ -274,25 +297,20 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
                   <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
                 </>
               ) : (
-                <span>Comment</span>
+                <span className="sr-only">Comment</span>
               )}
             </button>
           ) : (
-            <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')}>
+            // The post's own page: the comments are below, so the count is a label, not a button.
+            <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
               <MessageSquare className="size-5" aria-hidden="true" />
               <span className="tabular-nums">{comments}</span>
               <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
             </span>
           )}
+          <RepostButton post={post} />
           <ShareAction post={post} />
-          {/* The existing like, unchanged in behaviour (it earns nothing). */}
-          <button type="button" onClick={toggleLike} disabled={busy} aria-pressed={liked} className={clsx(actionClass, liked && 'text-danger')}>
-            <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
-            {/* Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
-            <span className="sr-only">{liked ? 'Unlike, ' : 'Like, '}</span>
-            <span className="tabular-nums">{likes}</span>
-            <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
-          </button>
+          <SaveButton post={post} />
           <PostViewsButton post={post} />
         </footer>
         {error !== null && (

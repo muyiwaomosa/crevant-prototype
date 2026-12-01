@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Download, Lightbulb } from 'lucide-react'
+import { Download, Eye, Lightbulb } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
@@ -202,7 +202,7 @@ export function founderStory(o: FounderOverview): Story {
 }
 
 // ---------------------------------------------------------------------------
-// Your Insights (unified, Nov 28): one page, reached from Profile, for every
+// Insights (unified, Nov 28; the one hub since SP-UX-001 r2): one page, reached from the header and Profile, for every
 // member, with no creator or consumer identity to pick. It explains
 // performance and what to try next; rewards and progression stay in My Split.
 // Every core section is always shown: where there is nothing to count yet it
@@ -338,10 +338,12 @@ export function InsightsPage() {
   const contribution = useValue(() => api.myContributionInsights(), [api])
   return (
     <>
-      <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="insights-back">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
-      </Link>
-      <PageHeader title="Your Insights" subtitle="How your posts and your support are doing, and what to try next. Only you see this." />
+      {/* SP-UX-001 r2: the one Insights hub, opened from the chart in the header (and from your profile). */}
+      <PageHeader title="Insights" subtitle="How your posts and your support are doing, and what to try next. Only you see this." />
+      <p className="-mt-2 mb-3 flex items-center gap-1.5 text-meta text-ink-600" data-testid="insights-post-hint">
+        <Eye className="size-4 shrink-0" aria-hidden="true" />
+        For one post, tap the eye on it.
+      </p>
       <Period days={days} setDays={setDays} />
       {data === undefined ? (
         <Spinner label="Loading your insights…" />

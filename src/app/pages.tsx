@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
@@ -1212,26 +1212,23 @@ export function ProfilePage() {
 }
 
 /**
- * The owner's private entries, after the profile everyone sees: Your Insights
- * (PR #144), Help & getting started, and Settings with account management.
- * Rendered, and loaded, only on your own profile.
+ * The owner's private entries, after the profile everyone sees (SP-UX-001
+ * r2): one row each for Insights (/app/insights, the one Insights hub, also
+ * in the header), Help & getting started, and Settings (/app/settings, also in
+ * the header). Rendered only on your own profile; nothing is duplicated here.
  */
 function OwnerEntries() {
-  const api = useAppApi()
-  const insight = useLoad(() => api.creatorInsights(7).catch(() => null), [api])
   const guide = useGettingStarted()
-  const { moderator } = useModeration()
-  const { founder } = useFeedbackAccess()
-  const settings: Array<[string, string]> = [
-    ['/app/clique', 'Your Clique'],
-    ['/app/saved', 'Saved posts'],
-    ['/app/notices', 'Notices'],
-    ['/app/account', 'Your account'],
-    ['/app/settings/privacy', 'Privacy, sharing and ads'],
-    ['/app/privacy', 'Your data and privacy'],
-    ['/app/advertise', 'Advertise with Splitpost'],
-    ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
-    ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
+  const rows: Array<{ to: string; icon: ReactNode; title: string; detail: string; testId: string }> = [
+    { to: '/app/insights', icon: <BarChart3 className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Insights', detail: 'Your posts, audience and connections', testId: 'insights-entry' },
+    {
+      to: '/app/help',
+      icon: <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />,
+      title: 'Help & getting started',
+      detail: `${guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'} · App tour · How Splitpost works`,
+      testId: 'help-entry',
+    },
+    { to: '/app/settings', icon: <Settings className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Settings', detail: 'Your account, privacy, Clique, saved posts and notices', testId: 'settings-entry' },
   ]
   return (
     <section aria-labelledby="only-you-title" className="mt-8" data-testid="owner-entries">
@@ -1239,55 +1236,49 @@ function OwnerEntries() {
         Only you see this
       </h2>
       <p className="mb-3 text-meta text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
-      <Link
-        to="/app/insights"
-        className="relative block overflow-hidden rounded-[22px] bg-brand-600 p-5 text-white shadow-[0_18px_30px_-22px_rgba(23,47,112,0.9)] transition hover:bg-brand-700"
-        data-testid="insights-card"
-      >
-        <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(118deg,transparent_0_60%,rgb(255_255_255/0.06)_60%_100%)]" />
-        <span className="relative flex items-center justify-between">
-          <span className="flex items-center gap-2 font-display text-title font-extrabold">
-            <BarChart3 className="h-5 w-5" aria-hidden="true" /> Your Insights
-          </span>
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="relative mt-3 grid grid-cols-3 gap-2">
-          {[
-            ['Reached', insight.data ? String(insight.data.attention.reached) : '–'],
-            ['Followers', insight.data ? String(insight.data.attention.followers) : '–'],
-            ['Connections', insight.data ? String(insight.data.retention.connections_this_week) : '–'],
-          ].map(([label, value]) => (
-            <span key={label} className="flex flex-col rounded-2xl bg-white/12 px-3 py-2.5">
-              <span className="text-caption text-sp-muted-on-dark">{label}</span>
-              <span className="font-display text-xl font-extrabold tabular-nums">{value}</span>
-            </span>
-          ))}
-        </span>
-        <span className="relative mt-2 block text-caption text-sp-muted-on-dark">
-          How your posts and your support are doing, and what to try next. Only you see this. Last 7 days.
-        </span>
-      </Link>
-      <Link
-        to="/app/help"
-        className="mt-3 flex min-h-14 items-center gap-3 rounded-[22px] bg-white px-4 py-3 shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)] hover:bg-ink-50"
-        data-testid="help-entry"
-      >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
-          <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body font-semibold text-ink-900">Help & getting started</span>
-          <span className="block truncate text-meta text-ink-600">
-            {guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'}
-            {' · App tour · How Splitpost works'}
-          </span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-      </Link>
-      <nav aria-labelledby="settings-title" className="mt-6">
-        <h2 id="settings-title" className="mb-2 font-display text-lg font-bold text-ink-900">
-          Settings
-        </h2>
+      <ul className="divide-y divide-ink-100 overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]">
+        {rows.map((r) => (
+          <li key={r.to}>
+            <Link to={r.to} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-ink-50" data-testid={r.testId}>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">{r.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-ink-900">{r.title}</span>
+                <span className="block truncate text-meta text-ink-600">{r.detail}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * Settings (/app/settings, SP-UX-001 r2): the gear in the header opens it.
+ * The same list that lived at the foot of your profile, now one screen:
+ * account, privacy, your Clique, saved posts, notices, and the moderator's
+ * and founder's tools for those who have them.
+ */
+export function SettingsPage() {
+  const { moderator } = useModeration()
+  const { founder } = useFeedbackAccess()
+  const settings: Array<[string, string]> = [
+    ['/app/account', 'Your account'],
+    ['/app/settings/privacy', 'Privacy, sharing and ads'],
+    ['/app/privacy', 'Your data and privacy'],
+    ['/app/clique', 'Your Clique'],
+    ['/app/saved', 'Saved posts'],
+    ['/app/notices', 'Notices'],
+    ['/app/help', 'Help & getting started'],
+    ['/app/advertise', 'Advertise with Splitpost'],
+    ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
+    ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
+  ]
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
+      <nav aria-label="Settings" data-testid="settings-list">
         <ul className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
           {settings.map(([to, label]) => (
             <li key={to}>
@@ -1297,9 +1288,9 @@ function OwnerEntries() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 px-1 text-meta text-ink-600">Your Clique, saved posts, notices, blocked members and privacy are all here.</p>
+        <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
-    </section>
+    </>
   )
 }
 
