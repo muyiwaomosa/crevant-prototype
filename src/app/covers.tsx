@@ -389,12 +389,10 @@ export function CoverEditor({ status, onClose }: { status: CoverStatus; onClose:
 
   const progress = busy === 'preparing' ? 35 : busy === 'uploading' ? 75 : 0
   const working = busy !== null
-  // One stable close for the sheet (a new function each render would move focus back to the sheet on every key).
-  const closeRef = useRef({ working, onClose })
-  closeRef.current = { working, onClose }
-  const dismiss = useCallback(() => {
-    if (!closeRef.current.working) closeRef.current.onClose()
-  }, [])
+  // The sheet takes focus only when it opens, so an inline close is fine here (ui.tsx Sheet).
+  const dismiss = () => {
+    if (!working) onClose()
+  }
 
   return (
     <Modal open onClose={dismiss} title="Profile cover">

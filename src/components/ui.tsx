@@ -397,12 +397,20 @@ export function Sheet({
   const scrimRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descriptionId = useId()
-  const swipe = useSwipeToDismiss({ sheet: ref, scrim: scrimRef, onDismiss: onClose })
+  // The latest onClose, read at the moment it is needed. Callers often pass a
+  // new function on every render; keeping it out of the open effect's
+  // dependencies means a parent re-render never re-runs that effect, so focus
+  // moves to the sheet only when it opens (and back only when it closes), never
+  // mid-interaction (for example while arrow keys crop a picture).
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const close = useCallback(() => onCloseRef.current(), [])
+  const swipe = useSwipeToDismiss({ sheet: ref, scrim: scrimRef, onDismiss: close })
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose()
+      if (e.key === 'Escape') return onCloseRef.current()
       // Keep keyboard focus inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return
       const focusables = ref.current.querySelectorAll<HTMLElement>(
@@ -428,12 +436,12 @@ export function Sheet({
       document.body.style.overflow = ''
       prev?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center desk:items-center desk:p-6">
-      <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={onClose} aria-hidden="true" />
+      <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={close} aria-hidden="true" />
       <div
         ref={ref}
         role="dialog"
@@ -458,7 +466,7 @@ export function Sheet({
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} className={clsx(iconButtonClass(), '-mr-2 -mt-1.5 text-ink-500')} aria-label="Close">
+          <button type="button" onClick={close} className={clsx(iconButtonClass(), '-mr-2 -mt-1.5 text-ink-500')} aria-label="Close">
             <X className={ICON_ACTION} aria-hidden="true" />
           </button>
         </div>

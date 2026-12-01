@@ -45,6 +45,41 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     opener.remove()
   })
 
+  it('Sheet: focuses itself only when it opens, not when its parent re-renders with a new onClose (arrow-key cropping regression)', () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const calls: string[] = []
+    // A parent that passes a new inline onClose on every render, as the picture editors do.
+    const view = (n: number) => (
+      <Sheet open onClose={() => calls.push(`close ${n}`)} title="Profile picture">
+        <div role="slider" aria-valuenow={n} tabIndex={0} data-testid="crop">
+          Crop
+        </div>
+      </Sheet>
+    )
+    const { rerender } = render(view(0))
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
+    const crop = screen.getByTestId('crop')
+    crop.focus()
+    // Each arrow key re-renders the parent with a new onClose: focus stays on the crop area every time.
+    for (let n = 1; n <= 3; n++) {
+      rerender(view(n))
+      expect(document.activeElement).toBe(crop)
+    }
+    // Escape still reaches the latest onClose, and focus only goes back when the sheet closes.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(calls).toEqual(['close 3'])
+    expect(document.activeElement).toBe(crop)
+    rerender(
+      <Sheet open={false} onClose={() => {}} title="Profile picture">
+        <span />
+      </Sheet>,
+    )
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
   describe('Sheet: swipe down to dismiss (SP-UX-001 r2)', () => {
     // jsdom has no PointerEvent: a MouseEvent with a pointer id and type stands in.
     class FakePointer extends MouseEvent {

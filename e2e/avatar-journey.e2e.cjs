@@ -129,6 +129,17 @@ const pictureShown = (page, scope = page) =>
   await dialog.getByRole('slider').fill('2')
   await cropper.focus()
   await pageP.keyboard.press('ArrowLeft')
+  // Regression (r2): the sheet used to pull focus back to itself on every re-render, so only the first key moved the crop.
+  {
+    const cropImg = cropper.locator('img').first()
+    const pos = () => cropImg.evaluate((el) => `${el.style.left}|${el.style.top}|${el.style.transform}`)
+    const p1 = await pos()
+    await pageP.keyboard.press('ArrowUp')
+    const p2 = await pos()
+    await pageP.keyboard.press('ArrowUp')
+    const p3 = await pos()
+    check('each arrow key keeps moving the crop (focus stays in the crop area)', p1 !== p2 && p2 !== p3 && (await cropper.evaluate((el) => el === document.activeElement)), `${p1} ${p2} ${p3}`)
+  }
   const upload = pageP.waitForResponse((r) => r.url().includes('/functions/v1/avatar/upload'))
   await dialog.getByRole('button', { name: 'Save picture' }).click()
   const uploaded = await upload
