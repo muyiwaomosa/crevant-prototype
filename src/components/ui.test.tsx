@@ -6,10 +6,10 @@ import { Card, Chip, Sheet, Skeleton, SkeletonCard, ToastProvider, buttonClass, 
 afterEach(cleanup)
 
 describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
-  it('Card: radius 22, the one card shadow and a warm hairline', () => {
+  it('Card: radius 22, the one card shadow and a 1px #ece7dc border (the approved preview)', () => {
     render(<Card className="p-4">Hello</Card>)
     const card = screen.getByText('Hello')
-    for (const c of ['rounded-card', 'shadow-card', 'ring-1', 'ring-hairline', 'bg-card', 'p-4']) expect(card.classList.contains(c)).toBe(true)
+    for (const c of ['rounded-card', 'shadow-card', 'border', 'border-card-edge', 'bg-card', 'p-4']) expect(card.classList.contains(c)).toBe(true)
   })
 
   it('Sheet: a named modal dialog that takes focus, closes on Escape and gives focus back', () => {
@@ -26,9 +26,11 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent).toBe('It stays credited to its creator.')
     expect(document.activeElement).toBe(dialog)
-    // A bottom sheet on phones that rises (not with reduced motion), a centred dialog from 640px.
-    expect(dialog.className).toContain('rounded-t-card')
-    expect(dialog.className).toContain('sm:rounded-card')
+    // A bottom sheet on phones (radius 26 at the top) that rises (not with reduced motion), a centred 440px dialog from 900px.
+    expect(dialog.className).toContain('rounded-t-[26px]')
+    expect(dialog.className).toContain('desk:rounded-card')
+    expect(dialog.className).toContain('desk:w-[440px]')
+    expect(screen.getByTestId('sheet-grabber').className).toContain('bg-hairline')
     expect(dialog.className).toContain('motion-safe:animate-sheet')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -82,10 +84,12 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy()
   })
 
-  it('Chip: radius 10; the Clique chip is seafoam', () => {
+  it('Chip: a pill (11px at 700); the Clique chip is seafoam', () => {
     render(<Chip tone="clique">Clique</Chip>)
     const chip = screen.getByText('Clique')
-    expect(chip.classList.contains('rounded-input')).toBe(true)
+    expect(chip.classList.contains('rounded-full')).toBe(true)
+    expect(chip.classList.contains('text-micro')).toBe(true)
+    expect(chip.classList.contains('font-bold')).toBe(true)
     expect(chip.classList.contains('bg-sp-secondary-tint')).toBe(true)
     expect(chip.classList.contains('text-sp-secondary-text')).toBe(true)
   })
@@ -94,6 +98,9 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     expect(buttonClass('primary', 'sm')).toContain('before:-inset-y-1')
     expect(buttonClass('primary')).toContain('bg-brand-600')
     expect(buttonClass('primary')).toContain('hover:bg-brand-500')
-    expect(buttonClass('tint')).toContain('bg-brand-50')
+    expect(buttonClass('primary')).toContain('min-h-10')
+    // The preview's .btn.ghost: cobalt on the pill tint (seafoam in Cobalt Signature).
+    expect(buttonClass('tint')).toContain('bg-sp-secondary-tint')
+    expect(buttonClass('tint')).toContain('text-brand-600')
   })
 })

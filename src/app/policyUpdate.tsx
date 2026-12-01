@@ -86,7 +86,7 @@ function PolicyUpdate({ status, policies, onAccepted }: { status: PolicyStatus; 
     navigate('/sign-in', { replace: true })
   }
   return (
-    <main id="main" className="px-4 py-12 sm:py-16">
+    <main id="main">
       <AuthCard
         title="Updated Splitpost policies"
         intro={<p>We've updated {docs.length === 1 ? 'a document' : 'documents'} you agreed to. Please read what changed and accept to continue using Splitpost.</p>}

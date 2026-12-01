@@ -26,6 +26,8 @@ const SCREENS = {
   home: { url: '/app', ready: '[data-testid="clique-row"]' },
   profile: { url: '/app/profile', ready: '[data-testid="profile-header"]' },
   signin: { url: '/sign-in', ready: 'form' },
+  register: { url: '/register/0123456789abcdef', ready: 'form' },
+  setpassword: { url: '/auth/set-password', ready: 'form' },
   account: { url: '/app/account', ready: 'h1' },
   split: { url: '/app/split', ready: 'h1' },
   discover: { url: '/app/discover', ready: 'h1' },

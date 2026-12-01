@@ -17,10 +17,10 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../../../src/auth/AuthProvider'
 import MemberRoutes from '../../../src/app/MemberRoutes'
-import { PublicLayout } from '../../../src/public/PublicLayout'
+import { AuthLayout } from '../../../src/public/auth/AuthLayout'
 import { SignInPage } from '../../../src/public/auth/SignInPage'
 import { SetPasswordPage } from '../../../src/public/auth/SetPasswordPage'
-import { AccountNavLink } from '../../../src/public/auth/AccountNavLink'
+import { RegisterPage } from '../../../src/public/auth/RegisterPage'
 import type { AppApi, ConnectionProgress, Member, Post, Relationship, UnseenCreator } from '../../../src/app/api'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -156,6 +156,14 @@ const known: Partial<AppApi> = {
   features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true }),
   adFor: async () => null,
   connectionProgress: async () => progress,
+  pointsSchedule: async () => [
+    { action: 'save', label: 'Save', general: 2, clique: 10, dailyLimit: null },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: null },
+    { action: 'video_completion', label: 'Video watched through', general: 3, clique: 15, dailyLimit: null },
+    { action: 'repost', label: 'Share with followers', general: 5, clique: 25, dailyLimit: null },
+    { action: 'external_share', label: 'Share that someone engages with', general: 5, clique: 25, dailyLimit: null },
+    { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: null },
+  ],
   myReferralCode: async () => null,
   myInviter: async () => null,
   myCreatorSetup: async () => null,
@@ -164,7 +172,7 @@ const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi
 
-const signedOut = window.location.pathname.startsWith('/sign-in')
+const signedOut = window.location.pathname.startsWith('/sign-in') || window.location.pathname.startsWith('/register')
 const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
 const auth = {
   auth: {
@@ -189,8 +197,9 @@ createRoot(document.getElementById('root')!).render(
     <AuthProvider client={auth}>
       <BrowserRouter>
         <Routes>
-          <Route element={<PublicLayout account={<AccountNavLink />} />}>
+          <Route element={<AuthLayout />}>
             <Route path="/sign-in" element={<SignInPage />} />
+            <Route path="/register/:code?" element={<RegisterPage open />} />
             <Route path="/auth/set-password" element={<SetPasswordPage />} />
           </Route>
           <Route path="/app/*" element={<MemberRoutes api={api} />} />

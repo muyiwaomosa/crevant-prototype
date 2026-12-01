@@ -53,7 +53,7 @@ export function SignInPage() {
       {status === 'loading' ? (
         <Spinner label="Checking your sign-in…" />
       ) : (
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate>
           {error && <Message tone="error">{error}</Message>}
           <Field id="email" label="Email address" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />

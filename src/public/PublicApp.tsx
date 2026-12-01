@@ -1,5 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { ExternalLink } from 'lucide-react'
+import { PUBLIC_SITE_URL } from './member-host'
 import { AuthProvider } from '../auth/AuthProvider'
 import { PublicLayout } from './PublicLayout'
 import { MemberHostLayout } from './MemberHostLayout'
@@ -22,6 +24,7 @@ import { ForgotPasswordPage } from './auth/ForgotPasswordPage'
 import { ConfirmPage } from './auth/ConfirmPage'
 import { SetPasswordPage } from './auth/SetPasswordPage'
 import { RequireAuth } from './auth/AuthUi'
+import { AuthLayout } from './auth/AuthLayout'
 import { MemberAreaBoundary, MemberAreaLoading } from './MemberAreaLoading'
 import { loadMemberRoutes, loadedMemberRoutes } from './memberAreaChunk'
 
@@ -100,10 +103,53 @@ function policyRoutes(backTo: string, policies: ApprovedPolicy[] | null = regist
   return (policies ?? []).map((p) => <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage policy={p} backTo={backTo} />} />)
 }
 
+/** Under the account screens on Previews and local builds: the privacy notice and the way back to the site. */
+function PublicAuthLinks() {
+  return (
+    <>
+      <Link to="/privacy">Privacy</Link>
+      <Link to="/">Back to Splitpost</Link>
+    </>
+  )
+}
+
+/** Under the account screens on the member app address: what its footer offered (privacy, the member documents, the public website). */
+function MemberHostAuthLinks() {
+  return (
+    <>
+      <Link to="/privacy">Privacy</Link>
+      {registrationPolicies()?.map((p) => (
+        <Link key={p.key} to={p.path}>
+          {p.title}
+        </Link>
+      ))}
+      <a href={PUBLIC_SITE_URL} data-testid="public-site-link">
+        Splitpost website <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="sr-only"> (www.splitpost.ca)</span>
+      </a>
+    </>
+  )
+}
+
 /** Previews and local builds: the public site pages, the account pages and the members area. */
 function AllRoutes() {
   return (
     <Routes>
+      {/* The account screens: the approved Join screen's layout, no site header or footer (SP-UX-001 A2). */}
+      <Route element={<AuthLayout links={<PublicAuthLinks />} />}>
+        <Route path="sign-in" element={<SignInPage />} />
+        <Route path="register/:code?" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="auth/confirm" element={<ConfirmPage />} />
+        <Route
+          path="auth/set-password"
+          element={
+            <RequireAuth>
+              <SetPasswordPage />
+            </RequireAuth>
+          }
+        />
+      </Route>
       <Route element={<PublicLayout account={<AccountNavLink />} />}>
         <Route index element={<LandingPage />} />
         <Route path="request-invite" element={<RequestInvitePage />} />
@@ -115,19 +161,7 @@ function AllRoutes() {
         {/* The earlier creator and supporter pages now point to the one waitlist. */}
         <Route path="join/creator" element={<Navigate to="/join" replace />} />
         <Route path="join/supporter" element={<Navigate to="/join" replace />} />
-        <Route path="sign-in" element={<SignInPage />} />
-        <Route path="register/:code?" element={<RegisterPage />} />
         <Route path="p/:id" element={<PublicPostPage />} />
-        <Route path="forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="auth/confirm" element={<ConfirmPage />} />
-        <Route
-          path="auth/set-password"
-          element={
-            <RequireAuth>
-              <SetPasswordPage />
-            </RequireAuth>
-          }
-        />
         <Route path="*" element={<PublicNotFound />} />
       </Route>
       {memberAreaRoute()}
@@ -146,10 +180,10 @@ function AllRoutes() {
 function MemberHostRoutes() {
   return (
     <Routes>
-      <Route element={<MemberHostLayout account={<AccountNavLink />} />}>
+      {/* The account screens: the approved Join screen's layout, no site header or footer (SP-UX-001 A2). */}
+      <Route element={<AuthLayout links={<MemberHostAuthLinks />} />}>
         <Route path="sign-in" element={<SignInPage />} />
         <Route path="register/:code?" element={<RegisterPage />} />
-        <Route path="p/:id" element={<PublicPostPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="auth/confirm" element={<ConfirmPage />} />
         <Route
@@ -160,6 +194,9 @@ function MemberHostRoutes() {
             </RequireAuth>
           }
         />
+      </Route>
+      <Route element={<MemberHostLayout account={<AccountNavLink />} />}>
+        <Route path="p/:id" element={<PublicPostPage />} />
         <Route path="privacy" element={<PrivacyPage backTo="/app" />} />
         {policyRoutes('/app')}
         <Route path="*" element={<Navigate to="/app" replace />} />

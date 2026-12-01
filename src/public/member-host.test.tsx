@@ -110,7 +110,7 @@ describe('client-side navigation cannot show a public page', () => {
     }
   })
 
-  it('the header and footer offer only member links, plus one labelled link to the public website', async () => {
+  it('sign in offers only member links, plus one labelled link to the public website (the approved Join screen: no header or footer, SP-UX-001 A2)', async () => {
     renderAt('/sign-in')
     await screen.findByRole('heading', { level: 1 })
     const links = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'))
@@ -122,7 +122,9 @@ describe('client-side navigation cannot show a public page', () => {
     const site = screen.getByTestId('public-site-link')
     expect(site.getAttribute('href')).toBe('https://www.splitpost.ca')
     expect(site.textContent).toMatch(/Splitpost website/)
-    expect(screen.getByRole('link', { name: 'Splitpost home' }).getAttribute('href')).toBe('/app')
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy')
+    expect(screen.queryByTestId('member-host-header')).toBeNull()
+    expect(screen.queryByTestId('member-host-footer')).toBeNull()
     expect(document.querySelector('[data-testid="header-waitlist-cta"]')).toBeNull()
   })
 
