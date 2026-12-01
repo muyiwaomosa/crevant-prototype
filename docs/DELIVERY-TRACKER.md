@@ -151,6 +151,24 @@ post-media and avatar function updates are deployed first; the member checks
 include the new `052_ux_refinement.sql`. The release on Dec 22 needs M2
 recorded on Production.
 
+**Production release prepared (Dec 1): founder and test accounts only.**
+`docs/SP-UX-001-PRODUCTION-RELEASE.md` has three gates:
+1. Read-only state query, backup, and `check` and `plan` runs.
+2. post-media and avatar from `d15e148`, then M and M2 applied.
+3. r2 merged to `main`, then the smoke test.
+
+What the evidence shows:
+* Member Production has every migration through 20261231300000 (run
+  46327825527).
+* Pending: exactly 20261231400000 and 20261231500000.
+* Functions: post-media v3 (`1fa2e7a`) and avatar v1 (`d278415`).
+* app.splitpost.ca serves `d15e148`.
+
+View counts on other members' posts have no switch. They stay inert while at
+most 5 accounts can exist; the query checks this. A server-side
+`post_viewer_counts` switch (a small migration) or notice v1.1 is needed
+before registration is raised. Covers stay off. Nothing has been run yet.
+
 **Threats to the dates (flagged):**
 1. **Interactive tour (K)** is L effort, touches every screen and depends on
    H, I and J. If it isn't Tested by Dec 15, the existing inline tour ships on
