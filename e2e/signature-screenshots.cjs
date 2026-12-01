@@ -29,6 +29,17 @@ const SCREENS = {
   account: { url: '/app/account', ready: 'h1' },
   split: { url: '/app/split', ready: 'h1' },
   discover: { url: '/app/discover', ready: 'h1' },
+  // SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks the harness state).
+  'profile-own': { url: '/app/profile', ready: '[data-testid="profile-header"]', full: true },
+  'profile-other': { url: '/app/u/priya', ready: '[data-testid="profile-header"]', full: true },
+  'profile-shared': { url: '/app/profile?tab=shared', ready: '[data-testid="shared-item"]', full: true },
+  'profile-shared-empty': { url: '/app/profile?tab=shared&h=early', ready: '[data-testid="profile-shared-empty"]', prep: "document.querySelector('[data-testid=\"profile-tabs\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80)" },
+  'split-unified': { url: '/app/split', ready: '[data-testid="split-points-hero"]', full: true },
+  'split-early': { url: '/app/split?h=early', ready: '[data-testid="split-points-hero"]', full: true },
+  'split-legacy': { url: '/app/split?h=legacy', ready: '[data-testid="split-points-hero"]', full: true },
+  'split-panel-1': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[0]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
+  'split-panel-2': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[1]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
+  'split-panel-3': { url: '/app/split', ready: '[data-testid="split-insights"]', prep: "(() => { const c = document.querySelector('[data-testid=\"split-insights\"]'); c.scrollIntoView({ block: 'center' }); const k = c.children[2]; c.scrollLeft = k.offsetLeft - c.offsetLeft - 16; })()" },
 }
 const WIDTHS = [
   { label: '390', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -49,6 +60,7 @@ const WIDTHS = [
       await page.goto(BASE + s.url)
       await page.waitForSelector(s.ready, { timeout: 15000 }).catch(() => errors.push(`not ready: ${s.ready}`))
       await page.waitForLoadState('networkidle').catch(() => {})
+      if (s.prep) await page.evaluate(s.prep)
       await page.waitForTimeout(700)
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
       // UX-08: every rendered avatar box is square (within 0.5px).
@@ -60,6 +72,7 @@ const WIDTHS = [
       )
       if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
       await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}.png`) })
+      if (s.full) await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${label}-full.png`), fullPage: true })
       await page.addScriptTag({ content: AXE })
       const violations = await page.evaluate(async () => {
         // eslint-disable-next-line no-undef
