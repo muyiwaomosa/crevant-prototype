@@ -247,7 +247,8 @@ J.run(async (browser) => {
     && !te.includes('$50.00'), te)
   check('Money: a You, Fans and Splitpost bar, and "Nothing is paid during the pilot"', /You Fans Splitpost/.test(te) && te.includes('Nothing is paid during the pilot.'), te)
   check('Money: the simulated share never reaches Insights', !tm.includes('$20.00') && !/Actual income|Simulated/.test(tm), tm.slice(-200))
-  check('Money: no allocation percentages (no 40/20/40)', !/\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
+  // Insights has reach percentages of its own (viewers of followers); no split of money (You, Fans, Splitpost) is ever given as percentages.
+  check('Money: no allocation percentages (no 40/20/40)', !/(You|Fans|Splitpost)\s*\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
   await screenChecks(cleo.page, 'the Money face with simulated earnings')
   check('nothing is paid: the only money is in the simulated schema', sql("select count(*) from pg_namespace where nspname = 'finance'") === '0')
 
