@@ -29,6 +29,9 @@
 //   /avatar/remove
 //   /avatar/urls     body: {"ids": [member ids, at most 100]}
 //   /avatar/cleanup  body: {"plan": <dry run id>, "confirm": <exact phrase>} (moderators)
+//   /avatar/cover-upload  body: the cropped 1500 x 600 JPEG (profile covers, 20261231500000)
+//   /avatar/cover-remove
+//   /avatar/cover-links   body: {"ids": [member ids, at most 100]}
 import { handle, type Deps, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
@@ -93,9 +96,10 @@ const deps: Deps = {
   verifyUser,
   userRpc: (token, fn, body, key) => rpc(key ?? anon, token, fn, body),
   serviceRpc: (fn, body) => rpc(service, service, fn, body),
-  async upload(path, bytes) {
+  async upload(path, bytes, bucket = 'avatars') {
     try {
-      const res = await storage(`/object/avatars/${path}`, {
+      // Only the two private buckets, spelled out.
+      const res = await storage(bucket === 'profile-covers' ? `/object/profile-covers/${path}` : `/object/avatars/${path}`, {
         method: 'POST',
         // Never overwrite: every upload has a new path.
         headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'max-age=3600' },
@@ -116,9 +120,9 @@ const deps: Deps = {
       return false
     }
   },
-  async sign(paths, seconds) {
+  async sign(paths, seconds, bucket = 'avatars') {
     try {
-      const res = await storage('/object/sign/avatars', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: seconds, paths }) })
+      const res = await storage(bucket === 'profile-covers' ? '/object/sign/profile-covers' : '/object/sign/avatars', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: seconds, paths }) })
       if (!res.ok) {
         await res.body?.cancel()
         return null

@@ -299,7 +299,7 @@ async function signIn(page, email) {
     // 4. The founder reports, reconciles conversions and attributes simulated revenue.
     // The two views are moved to two months ago (a finished month the rewards journey did not close).
     const month = sql("select to_char(date_trunc('month', now()) - interval '2 months', 'YYYY-MM')")
-    sql(`begin; set local session_replication_role = replica; update ads.impressions set served_at = served_at - interval '62 days', viewed_at = viewed_at - interval '62 days', clicked_at = clicked_at - interval '62 days' where member_id in ('${m}', '${n}'); commit;`)
+    sql(`begin; set local session_replication_role = replica; update ads.impressions set served_at = served_at - interval '2 months', viewed_at = viewed_at - interval '2 months', clicked_at = clicked_at - interval '2 months' where member_id in ('${m}', '${n}'); commit;`)
     const shareBefore = Number(sql(`select coalesce(sum(net_cents), 0) from sim.revenue_entries where creator_id = '${c}'`))
     {
       const ctx = await newContext(browser)
