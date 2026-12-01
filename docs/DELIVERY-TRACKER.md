@@ -116,10 +116,58 @@ staging).
 | Text post, text post with a topic, sign-in | Pass | Pass | Deployed | **Accepted** Nov 26 | Done |
 | Video readiness | Video journey passes | Pass | Bucket private, 110 MB, MP4 and JPEG; device-test page `/app/video-test` for the founder and testers only; video posts off and refused until both phone results and the cap are recorded; playback on. Staging post-media runs 74d41d7 (v3, deployed by the founder and verified Nov 26, run 45862869246: 454 checks). Staging moved to Pro and the global upload limit is 110 MB (Nov 26): **ready for the real-device test** | Founder: action 5 (device test, in progress), then 6 (switch on, staging only). Video storage cap of 50 GB approved for the pilot (Nov 26), with storage and bandwidth monitored in Control Center. **Not accepted** until both phone results are recorded as passed |
 
-## Critical path to December 23 (updated Nov 30)
+## Critical path to December 23 (updated Dec 1, SP-UX-001 revision 4)
 
 External onboarding (PB-4) stays at **December 23**, subject to every gate
 below. This section supersedes the Nov 26 path that follows it.
+
+**Dec 1 changes.** The founder granted **visual acceptance of Cobalt
+Signature** (functional acceptance pending, Dec 17 to 19) and asked for an
+experience refinement, assessed in `docs/SP-UX-001.md` section 10 (UX-19 to
+UX-29). Phase 1 adds packages to the baseline and **a second baseline
+migration**, `20261231500000_ux_refinement.sql` (M2: covers, Boost your score
+read model, insights additions, repost resurfacing once, tour progress;
+proposed, not yet written).
+
+| Package | Contents | Register | Target |
+|---|---|---|---|
+| L | Swipe-down bottom sheets | UX-27 | Dec 3 |
+| H | Header Insights and Settings icons; Insights and My Split without duplicates | UX-20 | Dec 4 |
+| M2 | Migration `20261231500000`: built and tested | UX-19, 21, 22, 24, 25 | Built Dec 9; **staging Dec 11; member Production Dec 16 (founder gate)** |
+| I | Engagement order, Repost separate from Share, the eye, Post Insights (Overview, Audience, Attention) | UX-23, 24, 25 | Dec 11 |
+| J | Boost your score; My Split simplification | UX-22, 28 | Dec 12 |
+| N | Custom covers (frontend); avatar and post-media Edge Function updates | UX-19 | Dec 12; functions on staging Dec 11, on Production Dec 16 **before** M2 |
+| K | Interactive tour (sandboxed demo actions) | UX-21 | Dec 15 |
+| Q | Copy register applied (`docs/sp-ux-001/copy-register.md`) | UX-29 | Dec 16 |
+| G | Final states, desktop and accessibility pass, now including H to N | UX-15 | Dec 16 |
+| S | Integrated staging acceptance; fixes Dec 21 | All | **Dec 17 to 19** |
+| P | Production frontend release (integration branch to main) | All | **Dec 22**, needs M and M2 on member Production |
+| PB-4 | Pilot | — | **Dec 23** |
+
+**M2 Production apply gate.** Member Production apply on Dec 16, after a
+backup and after M (Dec 10), using the existing workflow: plan shows exactly
+`20261231500000` pending with the five held migrations still held; the
+post-media and avatar function updates are deployed first; the member checks
+include the new `052_ux_refinement.sql`. The release on Dec 22 needs M2
+recorded on Production.
+
+**Threats to the dates (flagged):**
+1. **Interactive tour (K)** is L effort, touches every screen and depends on
+   H, I and J. If it isn't Tested by Dec 15, the existing inline tour ships on
+   Dec 22 and the interactive tour moves to January.
+2. **A third migration gate** (M2: staging Dec 11, Production Dec 16) in the
+   same weeks as M (Dec 8 and 10), M1, PB-1 and M8. A slip of M2 past Dec 18
+   removes I, J, N and K's server parts from the Dec 22 release (they fall
+   back to existing reads), and a slip past Dec 21 moves the release.
+3. **Covers** need two Edge Function deploys per environment (founder steps)
+   and a privacy notice line before the switch is on in Production
+   (decision F2). Without the notice by Dec 19, covers ship switched off.
+4. **Compressed final pass:** G and the copy register (Q) both land on Dec 16,
+   with frontend packages B to F still in flight; there's no contingency day
+   left before acceptance.
+5. Phase 2 (attention instrumentation, total views, viewing time) and Phase 3
+   (viewer identities) are **not** in the Dec 23 scope and need a privacy
+   notice version (Phase 2) or privacy review and founder approval (Phase 3).
 
 **Product.**
 * SP-GAM-003, the Connection Economy: steps 1 to 8 are done. Steps 9 to 12
@@ -140,7 +188,9 @@ below. This section supersedes the Nov 26 path that follows it.
   depends on working email.
 * **PB-2** migrations and functions: the SP-UX-001 baseline migration
   `20261231400000`. Staging apply Dec 8, member Production Dec 10 (moved
-  forward from Dec 16).
+  forward from Dec 16). Then **`20261231500000`** (M2, revision 4): staging
+  Dec 11, member Production Dec 16, with the post-media and avatar function
+  updates deployed before it in each environment.
 * **PB-3** release candidate fixes, Dec 21 to 22.
 * **PB-4** open external access, Dec 23. Separate authorization.
 
@@ -150,7 +200,7 @@ below. This section supersedes the Nov 26 path that follows it.
 |---|---|---|---|---|
 | Legal | M1: founder approval of the interim policies, with the FOUNDER TO CONFIRM fields and residual risks recorded in `docs/LEGAL-GOVERNANCE.md` §7 | Founder | Open | Dec 12 |
 | Legal | Rewards Rules 1.1 published and required, with member re-acceptance | Founder, engineering | **Done** (Nov 29 to 30) | — |
-| Legal | Privacy notice: no change needed for the baseline. The Shared tab stays on your own profile, there are no custom covers, and insights are aggregate. The notice revision is bundled with Rules 1.2 in January (D11) | Engineering | Planned | Jan |
+| Legal | Privacy notice: no change needed for the baseline as first planned. **Revision 4 (decision F2):** custom covers, the Reposts tab visible to others and view counts on other members' posts each need a notice line. Either a v1.1 approved with M1 by Dec 12 (recommended), or the January bundle with Rules 1.2 (D11), with covers switched off on Production, the tab own-only and the eye creator-only until then. Attention data (Phase 2) needs its own notice version in January | Founder, engineering | Open (F2) | Dec 12 or Jan |
 | Operational | PB-1 operations; the Auth email templates (confirm signup and reset password); the backup confirmation at activation (M10) | Founder | PB-1 open; templates open | Dec 12 |
 | Operational | Video: device test and switch (photos and text can open first if video slips) | Founder | In progress | Dec 16 |
 | Operational | Staging recovery exercise; the member photo and video backup is accepted as absent for the controlled pilot | Founder authorizes | Open | Dec 16 |
@@ -162,8 +212,9 @@ below. This section supersedes the Nov 26 path that follows it.
 | Acceptance | Integrated end-to-end and regression testing on staging | Founder | Planned | Dec 17 to 19 |
 
 **Schedule risks:**
-1. The two migration gates (Dec 8 and Dec 10). A slip of more than two days
-   moves acceptance.
+1. The migration gates (M: Dec 8 and Dec 10; M2: Dec 11 and Dec 16). A slip
+   of more than two days in M moves acceptance; for M2, see the threats in
+   the Dec 1 changes above.
 2. The founder-owned legal and operational items: M1, PB-1 and M8 all fall
    in the same weeks as progressive acceptance.
 3. Video, which can follow without blocking PB-4.
