@@ -219,7 +219,7 @@ async function signIn(page, email) {
       check('the eye links to the post\'s Post insights', (await card.getByTestId('post-views').getAttribute('href')) === `/app/post/${post}/insights`)
       await card.getByTestId('post-views').click()
       await page.getByRole('heading', { name: 'Post insights', level: 1 }).waitFor()
-      await page.getByTestId('insights-suppressed').waitFor()
+      await page.getByTestId('insights-suppressed').first().waitFor()
       check('below 5 viewers the sheet shows no figure at all', (await page.getByTestId('audience-figures').count()) === 0
         && /Insights show after 5 viewers/.test(await page.getByTestId('insights-suppressed').first().innerText()))
       await screenChecks(page, 'post insights below the threshold')
