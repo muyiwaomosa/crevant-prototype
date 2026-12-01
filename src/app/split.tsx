@@ -9,7 +9,7 @@ import { useFeedbackAccess } from './feedback'
 import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
-import { ConnectionJourneySection, ReferralStages, WaysToEarnSection, fmt, qualifyingScore, useConnection } from './connection'
+import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
@@ -25,7 +25,7 @@ import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enable
  *      dollar figure labelled Simulated, no value per point;
  *   4. What you can do to earn more: Boost your score (/app/boost).
  * Then the recent contribution activity, and "More about My Split": where
- * points came from, Ways to Earn, the Connection Journey, the detailed
+ * points came from, the Connection Journey, the detailed
  * simulated earnings, referrals and How My Split works, each expandable. The
  * pilot disclosure stays on the page. Both economy settings work: with the
  * one-currency economy off, the goal-based eligibility and earnings show.
@@ -88,7 +88,6 @@ export function MySplitPage() {
             <h2 id="boost-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
               Earn more Connection Points
             </h2>
-            <p className="text-sm text-ink-900">Comment thoughtfully, save, repost and share the posts you value. Your Clique counts for more.</p>
             <BoostButton className="w-full" />
           </section>
           <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 pt-2" data-testid="split-activity-section">
@@ -103,11 +102,6 @@ export function MySplitPage() {
               <More id="sources" title="Where your points came from" testId="split-more-sources">
                 <SourcesPanel rows={history.rows} />
               </More>
-              {connection?.schedule && (
-                <More id="earn-more" title="Ways to Earn" testId="split-more-earn">
-                  <WaysToEarnSection />
-                </More>
-              )}
               {p && p.levels.length > 0 && (
                 <More id="journey-more" title="Levels" testId="split-more-journey">
                   <ConnectionJourneySection />
@@ -510,9 +504,9 @@ export const HOW_IT_WORKS: Array<{ key: string; title: string; body: string[] }>
   },
 ]
 
-/** With the points schedule live (SP-GAM-002), the old list of what earns points gives way to Ways to Earn above. */
+/** With the points schedule live (SP-GAM-002), the old list of what earns points gives way to Boost your score (SP-UX-001 UX-22). */
 export const RECOGNIZED_WITH_SCHEDULE = [
-  'What earns Connection Points, and how many, is listed under Ways to Earn above, and engaging with your Clique earns more.',
+  'What earns Connection Points, and how many, is in Boost your score, and engaging with your Clique earns more.',
   'Only what Splitpost’s servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
 ]
 

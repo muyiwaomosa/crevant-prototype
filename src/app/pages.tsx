@@ -286,7 +286,7 @@ function HomeFeed({
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Your feed is quiet"
-          body="Follow people to see their posts here, newest first. Nobody is added to your feed for you."
+          body="Follow people to see their posts here, newest first."
           action={
             <Link to="/app/discover" className={buttonClass('primary')}>
               Discover people
@@ -579,7 +579,7 @@ function QuietFeed() {
         <h2 id="quiet-title" className="font-display text-lg font-bold text-ink-900">
           Your feed is quiet
         </h2>
-        <p className="mt-1 text-sm text-ink-600">Follow people to see their posts here, newest first. Nobody is added to your feed for you.</p>
+        <p className="mt-1 text-sm text-ink-600">Follow people to see their posts here, newest first.</p>
         <div className="mt-4">
           <SuggestedPeople heading="People you might like" limit={3} variant="row" />
         </div>

@@ -36,7 +36,7 @@ import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopic
  * interest driven (people you don't follow yet).
  */
 const TABS = [
-  { key: 'for-you', label: 'For you', purpose: 'New creators matched to your interests. Never ranked by your Connection Score.' },
+  { key: 'for-you', label: 'For you', purpose: 'New creators matched to your interests.' },
   { key: 'creators', label: 'People', purpose: 'People to follow. Those who share your interests come first.' },
   { key: 'content', label: 'Topics', purpose: 'Choose a topic to see its latest posts.' },
 ] as const

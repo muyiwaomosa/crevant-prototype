@@ -2,11 +2,12 @@ import clsx from 'clsx'
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { buttonClass } from '../components/ui'
-import type { Me, PointsScheduleItem } from './api'
+import type { Me } from './api'
 import { useAppApi } from './AppApiContext'
 import { useLoad } from './components'
-import { earning, fmt, useConnection } from './connection'
+import { fmt, useConnection } from './connection'
 import { useLaunchTour } from './tour'
+import { BoostButton } from './boost'
 
 /**
  * The Cobalt Signature app shell (SP-UX-001 A2), shared by the layout in
@@ -133,48 +134,26 @@ export function ContextRail({ slotRef }: { slotRef: (el: HTMLDivElement | null) 
   )
 }
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
-const times = (m: number) => (m < WORDS.length ? WORDS[m] : fmt(m))
-
-/** Your Clique: how many creators are in it and the Clique multiplier, both from the server; no numbers without them. */
+/** Your Clique: how many creators are in it, from the server. The multiplier and its wait are explained in the tour and Boost your score. */
 function CliqueCard() {
   const api = useAppApi()
   const me = useLoad<Me | null>(() => api.me().catch(() => null), [api])
-  const progress = useConnection()?.progress
-  const m = progress?.cliqueMultiplier ?? 0
-  const hours = progress?.cliqueMinAgeHours
-  // The server's wait (clique_min_age_hours); otherwise the published Rules' 24 hours (Rewards Rules 1.1).
-  const wait = `once they've been in your Clique for ${fmt(hours && hours > 0 ? hours : 24)} hours`
   const n = me.data?.cliqueCount
-  const count = n === undefined ? '' : n === 0 ? 'No creators yet. ' : `${fmt(n)} ${n === 1 ? 'creator' : 'creators'}. `
   return (
     <SideCard title="Your Clique" testId="side-clique">
-      <p className={sideText}>
-        {m > 1
-          ? `${count}Interactions with ${n === 0 ? 'creators you add' : 'them'} count ${times(m)} times ${wait}.`
-          : `${count}The creators you support most, in one place.`}
-      </p>
+      <p className={sideText}>{n === undefined || n === 0 ? 'The creators you support most, in one place.' : `${fmt(n)} ${n === 1 ? 'creator' : 'creators'}.`}</p>
     </SideCard>
   )
 }
 
-/** The schedule in one line, from the server: "Save 2 · Meaningful comment 3 · …". */
-export function pointsSummary(schedule: PointsScheduleItem[]): string {
-  const items = earning(schedule)
-  const line = items.map((s) => `${s.label} ${fmt(s.general)}`).join(' · ')
-  const free = !items.some((s) => s.action === 'like' || s.action === 'post')
-  return line ? `${line}.${free ? ' Likes and posting earn nothing.' : ''}` : ''
-}
-
-/** How points work: the points summary from the server's schedule, and the tour again. Hidden where points aren't on. */
+/** Earn more: Boost your score (where the schedule and its rules now live) and the tour again. Hidden where points aren't on. */
 function PointsCard() {
   const ctx = useConnection()
   const launch = useLaunchTour()
-  const summary = ctx?.schedule ? pointsSummary(ctx.schedule) : ''
-  if (!summary) return null
+  if (!ctx?.schedule) return null
   return (
-    <SideCard title="How points work" testId="side-points">
-      <p className={sideText}>{summary}</p>
+    <SideCard title="Earn more" testId="side-points">
+      <BoostButton tone="tint" className="w-full" />
       {launch && (
         <button type="button" onClick={launch} className={clsx(buttonClass('tint'), 'w-full')} data-testid="side-tour">
           Take the tour again

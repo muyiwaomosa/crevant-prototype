@@ -4644,7 +4644,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
       "Because you're interested in Money & business",
     ])
     // UX-004-02: For you is posts only. Topics and people have their own tabs.
-    expect(screen.getByTestId('discover-purpose').textContent).toBe('New creators matched to your interests. Never ranked by your Connection Score.')
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('New creators matched to your interests.')
     expect(screen.queryByRole('group')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Food & cooking' })).toBeNull()
     expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
@@ -8149,11 +8149,11 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     fireEvent.click(chip)
     const sheet = within(await screen.findByRole('dialog', { name: 'Connection Score' }))
     // SP-UX-001 r2: "cumulative" said in words, without "lifetime"; Boost your score first, then My Split.
-    expect(sheet.getByText(/after any reversals, and never resets\. Points today and this month are what you earned/)).toBeTruthy()
+    expect(sheet.getByText('All the points you keep, added up. It never resets.')).toBeTruthy()
     expect(document.querySelector('[role="dialog"]')!.textContent).not.toMatch(/lifetime/i)
     expect(sheet.getByTestId('connection-today').textContent).toBe('Points today+12')
     expect(sheet.getByTestId('connection-next').textContent).toBe('1,266 points to Level 4, Influencer')
-    expect(sheet.getByTestId('connection-clique-tip').textContent).toBe('Clique ×5: earn 5× Connection Points when you engage with a creator who has been in your Clique for 24 hours.')
+    expect(sheet.getByTestId('connection-clique-tip').textContent).toBe('Clique ×5 after 24 hours.')
     expect(sheet.getByRole('link', { name: 'Open My Split' }).getAttribute('href')).toBe('/app/split#connection')
     const boost = sheet.getByRole('link', { name: 'Boost your score' })
     expect(boost.getAttribute('href')).toBe('/app/boost')
@@ -8307,7 +8307,6 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       'split-boost',
       'split-activity-section',
       'split-more',
-      'split-ways-to-earn',
       'split-connection-journey',
       'split-earnings-detail',
       'split-referrals-section',
@@ -8316,11 +8315,11 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const id of ['split-flow', 'split-insights', 'split-insight-dots']) expect(within(page).queryByTestId(id)).toBeNull()
     expect(within(page).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['Connection Score', 'How close you are to qualifying', "What you've earned", 'Earn more Connection Points', 'Recent activity', 'Connection Journey', 'Ways to Earn', 'Referrals']),
+      expect.arrayContaining(['Connection Score', 'How close you are to qualifying', "What you've earned", 'Earn more Connection Points', 'Recent activity', 'Connection Journey', 'Referrals']),
     )
     // The detail is one tap away: folded by default.
     const folds = [...screen.getByTestId('split-more').querySelectorAll<HTMLDetailsElement>(':scope > div > details')]
-    expect(folds.map((d) => d.querySelector('summary')!.textContent)).toEqual(['Where your points came from', 'Ways to Earn', 'Levels', 'Your simulated earnings in detail', 'Referrals', 'How My Split works'])
+    expect(folds.map((d) => d.querySelector('summary')!.textContent)).toEqual(['Where your points came from', 'Levels', 'Your simulated earnings in detail', 'Referrals', 'How My Split works'])
     for (const d of folds) expect(d.open).toBe(false)
     expect(within(screen.getByTestId('split-boost')).getByRole('link', { name: 'Boost your score' }).getAttribute('href')).toBe('/app/boost')
     // One score display: the hero, not a second Connection Score section.
@@ -8362,21 +8361,15 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       '6Level 6, ChampionFrom 25,000 points',
     ])
     expect(levels[2].getAttribute('aria-current')).toBe('step')
-    // (4) The server's schedule; a qualified referral is 20 Connection Points.
-    const rows = within(screen.getByTestId('split-ways-to-earn')).getAllByTestId('earn-row').map((r) => r.textContent)
-    // Only actions that earn something: likes and original posts (0) are not ways to earn.
-    expect(rows).toHaveLength(6)
-    expect(rows.join(' ')).not.toMatch(/Like a post|Original post/)
-    expect(rows[0]).toBe('Save a post+2 · +10 in your CliqueRewarded up to 5 times a day')
-    expect(rows[2]).toMatch(/^Qualified video completion\+3 · \+15 in your CliqueRewarded up to 5 times a dayOnce per video, when at least nine tenths of it has played/)
-    expect(rows[4]).toMatch(/^Verified share\+5 · \+25 in your CliqueRewarded up to 3 times a daySharing a link earns nothing by itself/)
-    expect(rows[5]).toBe('Qualified referral+20Rewarded up to 2 times a dayReviewed by Splitpost before the points are awarded.')
+    // (4) The schedule moved to Boost your score (SP-UX-001 UX-22): My Split keeps the button, not a second list.
+    expect(screen.queryByTestId('split-ways-to-earn')).toBeNull()
+    expect(screen.getByTestId('split-boost').textContent).toBe('Earn more Connection PointsBoost your score')
     // The rules text follows the schedule instead of the old list of what earns nothing.
-    expect(screen.getByTestId('explain-recognized').textContent).toMatch(/listed under Ways to Earn above/)
+    expect(screen.getByTestId('explain-recognized').textContent).toMatch(/is in Boost your score/)
     expect(screen.getByTestId('explain-recognized').textContent).not.toMatch(/Likes, follows/)
     // No goal lists, no percentages, no value per point in the new sections.
     for (const id of ['splitpost-journey', 'journey-goal', 'split-next-actions', 'split-achievements']) expect(within(page).queryAllByTestId(id)).toHaveLength(0)
-    for (const id of ['split-connection-journey', 'split-ways-to-earn', 'split-referrals-section'])
+    for (const id of ['split-connection-journey', 'split-referrals-section'])
       expect(screen.getByTestId(id).textContent).not.toMatch(/\d\s*%|\$|cents?\b|per point/i)
   })
 
