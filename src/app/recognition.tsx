@@ -41,8 +41,16 @@ const ACTION_GOAL: Record<string, string> = {
 
 type Shown = { id: number; title: string; detail: string; bar?: { value: number; target: number } }
 export type AwardTarget = { postId: string; action: AwardAction }
+/** What the server confirmed for a contribution: the same words the toast would say, and the points (0 for a limit or nothing). */
+export type Confirmed = { title: string; detail: string; points: number; status: LatestAward['status'] | 'recognized_entry' }
+/**
+ * silent: the caller shows the confirmation itself (inline under a comment, or
+ * in its own toast), so nothing is shown here. Resolves with what the server
+ * confirmed, or null when it confirmed nothing (never inferred on the device).
+ */
+export type RecognizeOptions = { silent?: boolean }
 type Api = {
-  recognize: (target?: AwardTarget) => void
+  recognize: (target?: AwardTarget, options?: RecognizeOptions) => Promise<Confirmed | null>
   published: () => void
   progressed: (metric: string, title: string) => Promise<void>
   /** An award the server already returned (a video completion report): said, then the score is refreshed. */
@@ -50,7 +58,7 @@ type Api = {
   /** A plain message with no points (a shared link). */
   say: (title: string, detail: string) => void
 }
-const Ctx = createContext<Api>({ recognize: () => {}, published: () => {}, progressed: async () => {}, announce: () => {}, say: () => {} })
+const Ctx = createContext<Api>({ recognize: async () => null, published: () => {}, progressed: async () => {}, announce: () => {}, say: () => {} })
 
 /** Says an award the server returned elsewhere (the video completion report). */
 export function useAnnounceAward() {
@@ -207,36 +215,42 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
   )
   const say = useCallback((title: string, detail: string) => show({ id: -6, title, detail }), [show])
 
-  const recognize = useCallback((target?: AwardTarget) => {
-    const asked = Date.now()
-    void (async () => {
-      try {
-        if (target) {
-          const award = await api.latestAward(target.postId, target.action)
-          if (award !== null) {
-            const text = awardText(award)
-            if (!text) return
-            show({ id: -4, ...text })
-            await Promise.all([connection?.refresh(), progressCtx?.refresh()])
-            return
+  const recognize = useCallback(
+    (target?: AwardTarget, options?: RecognizeOptions): Promise<Confirmed | null> => {
+      const asked = Date.now()
+      const silent = options?.silent === true
+      return (async () => {
+        try {
+          if (target) {
+            const award = await api.latestAward(target.postId, target.action)
+            if (award !== null) {
+              const text = awardText(award)
+              if (!text) return null
+              if (!silent) show({ id: -4, ...text })
+              await Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
+              return { ...text, points: award.status === 'limit_reached' ? 0 : award.points, status: award.status }
+            }
+            // Before app_latest_award: likes earned nothing, so nothing is said.
+            if (target.action === 'like') return null
           }
-          // Before app_latest_award: likes earned nothing, so nothing is said.
-          if (target.action === 'like') return
+          const rows = await api.myPointsHistory()
+          const latest = rows.find((r) => !announced.current.has(r.id) && Math.abs(asked - Date.parse(r.createdAt)) < WINDOW_MS)
+          if (!latest) return null
+          announced.current.add(latest.id)
+          // Refreshing the shared progress also moves the goal strip and the rest of the app.
+          const progress = progressCtx ? await progressCtx.refresh() : await api.myProgress().catch(() => null)
+          const text = recognitionText(latest, progress)
+          if (!text) return null
+          if (!silent) show(text)
+          return { title: text.title, detail: text.detail, points: latest.points, status: 'recognized_entry' as const }
+        } catch {
+          // Recognition is a courtesy: never interrupt the member over it.
+          return null
         }
-        const rows = await api.myPointsHistory()
-        const latest = rows.find((r) => !announced.current.has(r.id) && Math.abs(asked - Date.parse(r.createdAt)) < WINDOW_MS)
-        if (!latest) return
-        announced.current.add(latest.id)
-        // Refreshing the shared progress also moves the goal strip and the rest of the app.
-        const progress = progressCtx ? await progressCtx.refresh() : await api.myProgress().catch(() => null)
-        const text = recognitionText(latest, progress)
-        if (!text) return
-        show(text)
-      } catch {
-        // Recognition is a courtesy: never interrupt the member over it.
-      }
-    })()
-  }, [api, progressCtx, connection, show])
+      })()
+    },
+    [api, progressCtx, connection, show],
+  )
 
   const published = useCallback(() => {
     void (async () => {

@@ -21,6 +21,7 @@ import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
+import { AudienceSummarySection } from './postInsights'
 
 /**
  * Intelligence (IP-8, 20261210000000). Every insight answers three questions:
@@ -348,6 +349,14 @@ export function InsightsPage() {
         <>
           {data === null && error !== null && <Message tone="error">{messageFor(error)}</Message>}
           <ReachSection i={data} />
+          {/* UX-06: who viewed your posts, as totals only (nothing below 5 viewers); absent before the migration. */}
+          <AudienceSummarySection
+            renderSection={(body) => (
+              <Section title="Audience, last 30 days" kind="Actual" testId="audience-summary-section">
+                {body}
+              </Section>
+            )}
+          />
           <ContentSection i={data} />
           <AudienceSection i={data} a={audience} />
           <ConnectionSection i={data} />

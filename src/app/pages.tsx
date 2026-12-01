@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users } from 'lucide-react'
-import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
+import { Card, EmptyState, PageHeader, SkeletonCard, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
@@ -26,7 +26,7 @@ import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
-import { ConnectionCard, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
+import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -36,6 +36,29 @@ function Loading({ label }: { label: string }) {
   )
 }
 
+const activity = (p: Post) => Date.parse(p.activityAt ?? p.createdAt)
+
+/**
+ * The feed as shown: the loaded pages plus resurfaced posts, newest activity
+ * first, each post once (a seen-set; posts shown above the list count as seen).
+ * A resurfaced post older than the last loaded post waits for its page, so it
+ * never lands out of order at the bottom.
+ */
+export function mergeFeed(feed: Post[], resurfaced: ResurfacedPost[], hide: Set<string> | undefined, done: boolean): Post[] {
+  const last = feed[feed.length - 1]
+  const floor = done || !last ? -Infinity : activity(last)
+  const extra = resurfaced.filter((r) => activity(r) >= floor)
+  const merged = extra.length === 0 ? feed : [...feed, ...extra].sort((a, b) => activity(b) - activity(a) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
+  const seen = new Set(hide)
+  const shown: Post[] = []
+  for (const p of merged) {
+    if (seen.has(p.id)) continue
+    seen.add(p.id)
+    shown.push(p)
+  }
+  return shown
+}
+
 /** Posts with "Show older posts", newest first. */
 function PostList({
   posts,
@@ -43,6 +66,7 @@ function PostList({
   onDeleted,
   hide,
   grid = false,
+  resurfaced,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -51,13 +75,20 @@ function PostList({
   hide?: Set<string>
   /** Profiles (SP-DESIGN-002): a three-column grid that opens each post, with the same paging. */
   grid?: boolean
+  /**
+   * Home's "all" view only (UX-04): posts resurfaced by followed members' shares,
+   * merged in by activity time. Each post shows once: the first (newest)
+   * occurrence wins across every page, and paging continues after the feed's
+   * own last post, so none is skipped.
+   */
+  resurfaced?: ResurfacedPost[]
 }) {
   const [older, setOlder] = useState<Post[]>([])
   const [done, setDone] = useState(posts.length < 20)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const all = [...posts, ...older]
-  const shown = hide ? all.filter((p) => !hide.has(p.id)) : all
+  const shown = mergeFeed(all, resurfaced ?? [], hide, done)
   useEffect(() => {
     setOlder([])
     setDone(posts.length < 20)
@@ -160,15 +191,17 @@ function HomeFeed({
   const api = useAppApi()
   const feed = useLoad(() => api.feed(undefined, filter), [api, filter])
   const group = useLoad(async () => (cliqueFirst ? api.homePriority() : []), [api, cliqueFirst])
+  // UX-04: shares by people the member follows, resurfaced once; never in My Clique. Null before the migration.
+  const resurfaced = useLoad(async () => (filter === 'all' ? api.feedResurfaced().catch(() => null) : null), [api, filter])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
-  const rest = (feed.data ?? []).filter((p) => !groupIds.has(p.id))
+  const rest = mergeFeed(feed.data ?? [], resurfaced.data ?? [], groupIds, true)
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
   const me = useLoad(async () => (feed.data && feed.data.length === 0 ? api.me() : null), [api, feed.data?.length === 0])
   return (
     <>
       {withStrip && <CliqueRow />}
-      {/* SP-GAM-002: the member's own progression, above the feed; it never reorders the feed. */}
-      {filter === 'all' && <ConnectionCard />}
+      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
+      {filter === 'all' && <ConnectionScoreChip />}
       {filter === 'all' && <HomeOnboarding />}
       {filter === 'clique' && (
         <div className="mb-3 flex justify-end">
@@ -194,7 +227,12 @@ function HomeFeed({
           />
         </Card>
       )}
-      {feed.loading && !feed.data && <Loading label="Loading your feed…" />}
+      {feed.loading && !feed.data && (
+        <div className="space-y-3">
+          <SkeletonCard label="Loading your feed…" />
+          <SkeletonCard media={false} label="Loading your feed…" />
+        </div>
+      )}
       {feed.error !== null && <ErrorNote error={feed.error} />}
       {filter === 'clique' && feed.data && feed.data.length === 0 && (
         <EmptyState
@@ -238,6 +276,8 @@ function HomeFeed({
           }
         />
       )}
+      {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
+      <div className="-mx-1 pt-2 desk:mx-0">
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
       {group.data && group.data.length > 0 && (
@@ -253,10 +293,15 @@ function HomeFeed({
         <PostList
           posts={feed.data}
           hide={groupIds}
+          resurfaced={filter === 'all' ? (resurfaced.data ?? undefined) : undefined}
           loadOlder={(before) => api.feed(before, filter)}
-          onDeleted={(id) => feed.setData((d) => d?.filter((p) => p.id !== id))}
+          onDeleted={(id) => {
+            feed.setData((d) => d?.filter((p) => p.id !== id))
+            resurfaced.setData((d) => d?.filter((p) => p.id !== id))
+          }}
         />
       )}
+      </div>
     </>
   )
 }
@@ -308,55 +353,56 @@ function CliqueRow() {
       y.latestUnseenAt.localeCompare(x.latestUnseenAt) ||
       (y.latestPostAt ?? '').localeCompare(x.latestPostAt ?? ''),
     )
+  // Founder decision (Dec 1): a compact strip in the preview's language, not Stories. A white card
+  // (radius 18, hairline) labelled "Your Clique" in the 11px uppercase style, 40px avatars with the
+  // seafoam ring and a seafoam count chip for unseen posts (a hairline ring when caught up), names
+  // for assistive technology, and Edit Clique as a 40px dashed circle. About 64px tall on a phone.
   return (
-    <section aria-labelledby="clique-row-title" className="mb-4" data-testid="clique-row">
-      <h2 id="clique-row-title" className="sr-only">
+    <section aria-labelledby="clique-row-title" className="flex items-center gap-3 rounded-[18px] bg-card py-3 pl-3 ring-1 ring-hairline" data-testid="clique-row">
+      <h2 id="clique-row-title" className="w-12 shrink-0 text-caption font-bold uppercase leading-tight tracking-[0.06em] text-sp-muted">
         Your Clique
       </h2>
-      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <ul className="no-scrollbar -my-1 flex min-w-0 flex-1 snap-x snap-mandatory gap-2.5 overflow-x-auto py-1 pl-1 pr-3 [scrollbar-width:none]">
         {clique.map((c) => {
           const fresh = c.unseenCount > 0
           const count = c.unseenCount > 9 ? 'more than 9' : String(c.unseenCount)
           return (
-            <li key={c.id} className="shrink-0">
-              {/* The name is visible; screen readers also hear whether there is something new (WCAG 2.5.3). */}
+            <li key={c.id} className="shrink-0 snap-start">
+              {/* Named from its text: the name, and whether there is something new (WCAG 2.5.3). */}
               <Link
                 to={`/app/catch-up/${c.username}`}
                 data-unseen={fresh ? 'true' : 'false'}
-                // relative: keeps the screen-reader text inside the scrolling row (an absolutely
-                // positioned element would otherwise widen the whole page on a phone).
-                className="relative flex w-[68px] flex-col items-center gap-1 rounded-2xl py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+                title={c.displayName}
+                // relative: keeps the screen-reader text inside the scrolling row.
+                className="relative flex size-10 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
               >
-                {/* SP-DESIGN-002: an apricot-to-seafoam ring and a count (9+ at most) for new posts; a plain ring when caught up. */}
-                <span aria-hidden="true" className="relative flex">
-                  {/* UX-08: the Clique's seafoam ring for something new, a hairline when caught up; drawn on the avatar itself. */}
-                  <MemberAvatar member={c} size={52} ring={fresh ? 'clique' : 'surface'} className="[--avatar-gap:var(--color-paper)]" />
-                  {fresh && (
-                    <span
-                      data-testid="unseen-badge"
-                      className="absolute -right-1 -top-1 min-w-[22px] rounded-full bg-brand-600 px-1.5 text-center text-caption font-bold leading-[22px] text-white ring-2 ring-paper"
-                    >
-                      {unseenBadge(c.unseenCount)}
-                    </span>
-                  )}
-                </span>
-                <span className="w-full truncate text-center text-caption text-ink-700">
+                {/* UX-08: the seafoam ring for something new, a hairline when caught up; drawn on the avatar itself. */}
+                <MemberAvatar member={c} size={40} ring={fresh ? 'clique' : 'surface'} />
+                {fresh && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="unseen-badge"
+                    className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-sp-secondary px-1 text-caption font-bold leading-none text-sp-ink ring-2 ring-card"
+                  >
+                    {unseenBadge(c.unseenCount)}
+                  </span>
+                )}
+                <span className="sr-only">
                   {c.displayName}
-                  <span className="sr-only">{fresh ? ` has ${count} new ${c.unseenCount === 1 ? 'post' : 'posts'}` : ' has nothing new'}</span>
+                  {fresh ? ` has ${count} new ${c.unseenCount === 1 ? 'post' : 'posts'}` : ' has nothing new'}
                 </span>
               </Link>
             </li>
           )
         })}
-        <li className="shrink-0">
+        <li className="shrink-0 snap-start">
           <Link
             to="/app/clique"
-            className="flex w-[68px] flex-col items-center gap-1 rounded-2xl py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+            title={clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}
+            className="grid size-10 place-items-center rounded-full border border-dashed border-ink-300 text-sp-muted transition-colors hover:border-brand-500 hover:text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
           >
-            <span aria-hidden="true" className="flex h-[60px] w-[60px] items-center justify-center rounded-full border-2 border-dashed border-ink-200 text-ink-500">
-              {clique.length === 0 ? <UserPlus className="h-6 w-6" /> : <Users className="h-6 w-6" />}
-            </span>
-            <span className="w-full text-center text-caption leading-tight text-ink-700">{clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}</span>
+            {clique.length === 0 ? <UserPlus className="size-5" aria-hidden="true" /> : <Users className="size-5" aria-hidden="true" />}
+            <span className="sr-only">{clique.length === 0 ? 'Add to Clique' : 'Edit Clique'}</span>
           </Link>
         </li>
       </ul>
@@ -811,13 +857,14 @@ export function PostPage() {
         <Card className="mb-3 p-4">
           <TextComposer
             label="Write a comment"
-            placeholder="Add a thoughtful comment…"
+            placeholder={p.isMine ? 'Add a comment…' : `Reply to ${p.author.displayName.split(/\s+/)[0] || p.author.displayName}…`}
             max={LIMITS.comment}
             submitLabel="Comment"
             rows={2}
+            counter={false}
             onSubmit={async (text, requestId) => {
               await api.addComment(p.id, text, requestId)
-              recognize({ postId: p.id, action: 'meaningful_comment' })
+              void recognize({ postId: p.id, action: 'meaningful_comment' })
               await Promise.all([comments.reload(), post.reload()])
             }}
           />
