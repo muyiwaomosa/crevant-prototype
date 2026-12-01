@@ -194,7 +194,8 @@ async function confirmAndSetUp(page, email, username, displayName) {
       await nav.getByTitle('My Split').click()
       await page.getByRole('heading', { name: 'My Split', exact: true }).waitFor()
       check('My Split always shows the simulated disclosure', /simulated/i.test(await page.getByTestId('split-disclosure').innerText()))
-      // One scrolling page (Nov 28): the invitation link is below recent activity.
+      // SP-UX-001 r2: the invitation link is under "More about My Split", Referrals; open it as a member would.
+      await page.getByTestId('split-more-referrals').locator('summary').click()
       const link = await page.getByTestId('referral-link').innerText()
       refCode = (link.match(/\/register\/([0-9a-f]{16})$/) || [])[1] || ''
       check('Opportunities shows a personal referral link on this site', !!refCode && link.startsWith(`${APP}/register/`), link)

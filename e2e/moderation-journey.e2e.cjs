@@ -175,7 +175,7 @@ async function signIn(page, email) {
   await pageA.goto(`${APP}/app/u/${A.username}`)
   // SP-UX-001 UX-10: the profile lists full post cards (the preview), not a grid of tiles.
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
-  await pageA.goto(`${APP}/app/profile`)
+  await pageA.goto(`${APP}/app/settings`)
   await pageA.getByRole('heading', { name: 'Settings' }).waitFor()
   check('the reported member sees no Moderation link', (await pageA.getByRole('link', { name: 'Moderation' }).count()) === 0)
   const leaks = seenByA.filter((t) => t.includes(B.id) || t.includes(B.username) || t.includes('content_reports') || t.includes('They threatened'))
@@ -185,7 +185,7 @@ async function signIn(page, email) {
   const ctxM = await newContext(browser)
   const pageM = await ctxM.newPage()
   await signIn(pageM, M.email)
-  await pageM.goto(`${APP}/app/profile`)
+  await pageM.goto(`${APP}/app/settings`)
   await pageM.getByRole('link', { name: 'Moderation' }).click()
   const queue = pageM.getByRole('list', { name: 'Open reports' })
   await queue.waitFor()

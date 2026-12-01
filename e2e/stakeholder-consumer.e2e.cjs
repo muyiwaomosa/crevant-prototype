@@ -157,7 +157,8 @@ J.run(async (browser) => {
   // ---------------------------------------------------------------------------
   step('6. He contributes: comment, save, repost, share (and a like earns nothing)')
   const pts = () => sql(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`)
-  await kai.page.getByRole('button', { name: /^Like, / }).first().click()
+  // SP-UX-001 r2: icons with counts; with no likes yet the button is named just "Like".
+  await kai.page.getByRole('button', { name: /^Like(, |$)/ }).first().click()
   await kai.page.getByRole('button', { name: /^Unlike, / }).first().waitFor()
   check('a like earns no Connection Points', await sqlEventually(`select count(*) from social.likes where user_id = '${k}'`, '1') === '1' && pts() === '0')
   await kai.page.getByLabel('Write a comment').fill('I made these last night and added peanuts, so good. Thanks for the clear steps!')
@@ -173,9 +174,9 @@ J.run(async (browser) => {
   check('the shared link is the post preview carrying his referral code', shared.startsWith(`${APP}/p/${ola.posts[0]}?r=`), shared)
   await screenChecks(kai.page, 'a post after commenting, saving and sharing')
   await kai.page.goto(`${APP}/app/post/${bo.posts[0]}`)
-  await kai.page.getByTestId('share-action').click()
-  await kai.page.getByTestId('share-followers').click()
-  await kai.page.getByTestId('toast-region').getByText("Shared. It now appears in your followers' Home feeds.").waitFor()
+  // SP-UX-001 r2: Repost is its own action on the card (the same server path as the Share sheet's old option).
+  await kai.page.getByTestId('repost-action').click()
+  await kai.page.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.").waitFor()
   check('comment 3 + save 2 + repost 5 = 10 recognized points in the ledger (gam2-v1)', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '10')) === '10', pts())
   check('copying a share link alone earns nothing: a share counts only once verified', sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'external_share'`) === '0')
   check('each contribution is credited to the creator it helped',
@@ -186,6 +187,8 @@ J.run(async (browser) => {
   // ---------------------------------------------------------------------------
   step('7. He refers Lu with his personal link; her own first follow qualifies it')
   await nav(kai.page).getByTitle('My Split').click()
+  // SP-UX-001 r2: Referrals is folded under "More about My Split"; open it as a member would.
+  await kai.page.getByTestId('split-more-referrals').locator('summary').click()
   await kai.page.getByTestId('referral-link').scrollIntoViewIfNeeded()
   const refLink = await kai.page.getByTestId('referral-link').innerText()
   check('Opportunities shows his personal link', /\/register\/[0-9a-f]{16}$/.test(refLink) && refLink.startsWith(`${APP}/register/`))
@@ -216,7 +219,7 @@ J.run(async (browser) => {
 
   // ---------------------------------------------------------------------------
   step('8. My Split: recognized versus waiting for review, how it works, all simulated')
-  await kai.page.goto(`${APP}/app/split`)
+  await kai.page.goto(`${APP}/app/split#points`)
   const box = kai.page.getByTestId('split-points')
   await box.waitFor()
   const t8 = flat(await box.innerText())
@@ -229,7 +232,8 @@ J.run(async (browser) => {
   await kai.page.getByTestId('contribution-insight').getByText('What happened').waitFor()
   const week = flat(await kai.page.getByTestId('contribution-insight').innerText())
   check('Your support: what happened, what it means, what to do next, and the referral waiting', /What happened.*What it means.*What to do next/i.test(week) && week.includes('Referrals: 1 joined · 1 waiting for review · 0 qualified'), week)
-  await kai.page.goto(`${APP}/app/split`)
+  // SP-UX-001 r2: How My Split works is folded under "More about My Split"; its link opens it.
+  await kai.page.goto(`${APP}/app/split#how-more`)
   const intro = kai.page.getByTestId('my-split-intro')
   await intro.waitFor()
   const ti = flat(await intro.innerText())

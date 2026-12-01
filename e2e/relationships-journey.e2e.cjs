@@ -171,7 +171,7 @@ async function signIn(page, email) {
     check('the profile shows Followers, In Cliques, Active supporters and Published content', /Followers\s*1/.test(counts) && /In Cliques\s*1/.test(counts) && /Active supporters\s*0/.test(counts) && /Published content\s*0/.test(counts), counts.replace(/\s+/g, ' '))
     // UX-004-04: one profile; a visitor never sees the owner's private entries, and there is no preview mode.
     check('a visitor sees no private entries, no Edit profile and no "See as others do"',
-      (await page.getByTestId('owner-entries').count()) === 0 && (await page.getByTestId('insights-card').count()) === 0 &&
+      (await page.getByTestId('owner-entries').count()) === 0 && (await page.getByTestId('insights-entry').count()) === 0 &&
       (await page.getByRole('link', { name: 'Edit profile' }).count()) === 0 && !/See as others/.test(await page.locator('main').innerText()))
     await page.getByTestId('support-button').waitFor()
     check('the Support button is labelled', /Support/.test(await page.getByTestId('support-button').innerText()))
@@ -258,16 +258,16 @@ async function signIn(page, email) {
     const text = await insight.innerText()
     check('the audience insight tells What happened, What it means and What to do next', /What happened/i.test(text) && /What it means/i.test(text) && /What to do next/i.test(text))
     check('the audience insight marks Support Intent as non-binding', /Non-binding/.test(text) && /Nothing is charged/.test(text))
-    await screenChecks(pageA, 'Your Insights with the audience insight')
+    await screenChecks(pageA, 'Insights with the audience insight')
     // Her own profile: the same layout and counts M saw, with her own actions and private entries.
     await pageA.goto(`${APP}/app/profile`)
     await pageA.getByTestId('owner-entries').waitFor()
     const own = (await pageA.getByTestId('profile-counts').innerText()).replace(/\s+/g, ' ')
     check('her own profile shows the same four counts', /Followers 1/.test(own) && /In Cliques 1/.test(own) && /Active supporters 1/.test(own) && /Published content 1/.test(own), own)
     check('her own profile has the same layout as the one her visitor saw', JSON.stringify(await profileLayout(pageA)) === JSON.stringify(visitorLayout), JSON.stringify([await profileLayout(pageA), visitorLayout]))
-    check('her own profile offers Edit profile, Your Insights and Settings, and no Follow or "See as others do"',
-      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-card').count()) === 1 &&
-      (await pageA.getByRole('heading', { name: 'Settings' }).count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
+    check('her own profile offers Edit profile, Insights and Settings, and no Follow or "See as others do"',
+      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-entry').count()) === 1 &&
+      (await pageA.getByTestId('settings-entry').count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
       !/See as others/.test(await pageA.locator('main').innerText()))
     await screenChecks(pageA, 'your own profile')
     await ctxA.close()

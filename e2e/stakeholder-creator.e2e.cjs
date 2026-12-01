@@ -185,7 +185,7 @@ J.run(async (browser) => {
       await cleo.page.screenshot({ path: require('node:path').join(process.env.SHOTS, `${name}-phone.png`) })
       await cleo.page.setViewportSize({ width: 1280, height: 900 })
     }
-    await shot(`${APP}/app/profile`, 'profile-own', cleo.page.getByTestId('insights-card'))
+    await shot(`${APP}/app/profile`, 'profile-own', cleo.page.getByTestId('insights-entry'))
     await shot(`${APP}/app/u/${userN}`, 'profile-public', cleo.page.getByTestId('profile-counts'))
     const main = cleo.page.locator('main').first()
     for (const [route, name] of [['/app', 'home'], ['/app/clique', 'clique'], ['/app/discover', 'discover'], ['/app/new', 'create'], ['/app/split', 'my-split']]) {
@@ -237,7 +237,7 @@ J.run(async (browser) => {
   const share = sql(`select (sim.split('content_ad', 5000)).creator_cents`)
   check('the database gives Cleo the creator share of $50.00 (2000 cents)', share === '2000' && sql(`select sum(net_cents) from sim.revenue_entries where creator_id = '${c}'`) === '5000')
   // Nov 28: the simulated share is a reward, so it is in My Split; Insights keeps actual income.
-  await cleo.page.goto(`${APP}/app/split`)
+  await cleo.page.goto(`${APP}/app/split#earnings`)
   const earn = cleo.page.getByTestId('simulated-earnings')
   await earn.waitFor()
   const te = flat(await earn.innerText())

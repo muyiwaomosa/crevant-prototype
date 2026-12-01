@@ -40,7 +40,8 @@ J.run(async (browser) => {
   step('1. Ada, an ordinary member, asks to advertise from her own account')
   const ada = await person(browser)
   await signIn(ada.page, email('a'))
-  await nav(ada.page).getByTitle('Profile').click()
+  // SP-UX-001 r2: Settings is the gear in the header.
+  await ada.page.getByTestId('member-header').getByRole('link', { name: 'Settings' }).click()
   await ada.page.getByRole('link', { name: 'Advertise with Splitpost' }).click()
   await ada.page.getByRole('heading', { name: 'Advertise with Splitpost' }).waitFor()
   check('advertising needs no new account: the same member, same sign-in', (await ada.page.getByText('Same account, nothing new to sign up for.').count()) === 1)
@@ -102,7 +103,7 @@ J.run(async (browser) => {
   step('3. Cy chose Pets in her ad preferences and sees the ad, labelled Sponsored')
   const cyp = await person(browser)
   await signIn(cyp.page, email('c'))
-  await nav(cyp.page).getByTitle('Profile').click()
+  await cyp.page.getByTestId('member-header').getByRole('link', { name: 'Settings' }).click()
   await cyp.page.getByRole('link', { name: 'Privacy, sharing and ads' }).first().click()
   const prefs = cyp.page.getByTestId('ad-preferences')
   await prefs.waitFor()

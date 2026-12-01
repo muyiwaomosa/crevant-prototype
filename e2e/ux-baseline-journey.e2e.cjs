@@ -215,12 +215,16 @@ async function signIn(page, email) {
       await card.waitFor()
       await card.getByTestId('post-views').waitFor()
       check('below 5 viewers the card shows no number', (await card.getByTestId('post-views').innerText()).trim() === '')
+      // SP-UX-001 r2: the eye opens Post insights, a page of its own.
+      check('the eye links to the post\'s Post insights', (await card.getByTestId('post-views').getAttribute('href')) === `/app/post/${post}/insights`)
       await card.getByTestId('post-views').click()
+      await page.getByRole('heading', { name: 'Post insights', level: 1 }).waitFor()
       await page.getByTestId('insights-suppressed').waitFor()
       check('below 5 viewers the sheet shows no figure at all', (await page.getByTestId('audience-figures').count()) === 0
         && /Insights appear once 5 people have viewed/.test(await page.getByTestId('insights-suppressed').innerText()))
       await screenChecks(page, 'post insights below the threshold')
-      await page.keyboard.press('Escape')
+      await page.goBack()
+      await card.waitFor()
       const token = await tokenOf(page)
       const quiet = await rpc(token, 'app_post_insights', { p_post: post })
       check('the server suppresses every figure below 5 (no member id)', quiet.status === 200 && !UUID.test(JSON.stringify(quiet.body ?? '').replace(post, '')), quiet.text.slice(0, 200))
@@ -232,6 +236,7 @@ async function signIn(page, email) {
       await page.waitForTimeout(800)
       check('from 5 viewers the card shows the count', /^5 viewers/.test((await card.getByTestId('post-views').textContent()).trim()), await card.getByTestId('post-views').textContent())
       await card.getByTestId('post-views').click()
+      await page.waitForURL(`**/app/post/${post}/insights`)
       const figures = page.getByTestId('audience-figures')
       await figures.waitFor()
       const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ')
@@ -242,7 +247,6 @@ async function signIn(page, email) {
       const sp = async (id) => (await splits.getByTestId(id).innerText()).replace(/\s+/g, ' ')
       check('follower split at the time of viewing: 2 followers, 3 not following', (await sp('split-followers')) === 'Followers 2' && (await sp('split-others')) === 'Not following you 3', `${await sp('split-followers')} | ${await sp('split-others')}`)
       await screenChecks(page, 'post insights with figures')
-      await page.keyboard.press('Escape')
       const full = await rpc(token, 'app_post_insights', { p_post: post })
       check('no member id appears in the response', full.status === 200 && !UUID.test(JSON.stringify(full.body).replace(post, '')), full.text.slice(0, 200))
       await ctx.close()
@@ -256,6 +260,9 @@ async function signIn(page, email) {
       await pageO.getByTestId('post').waitFor()
       await pageO.waitForTimeout(800)
       check('someone else\'s card has no views button', (await pageO.getByTestId('post-views').count()) === 0)
+      await pageO.goto(`${APP}/app/post/${post}/insights`)
+      await pageO.getByTestId('post-insights-not-yours').waitFor()
+      check('someone else\'s Post insights page shows no figures, only the reason', (await pageO.getByTestId('audience-figures').count()) === 0 && (await pageO.getByTestId('insights-suppressed').count()) === 0)
       await ctxO.close()
     }
 
