@@ -62,6 +62,8 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/auth-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/registration-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/relationships-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/content-journey.e2e.cjs
+# SP-UX-001 baseline (20261231400000): Discover tiers and empty reasons, aggregate post insights.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ux-baseline-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/preview-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/governance-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/rewards-journey.e2e.cjs

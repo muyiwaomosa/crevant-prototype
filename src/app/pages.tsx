@@ -379,7 +379,7 @@ function CliqueRow() {
       <h2 id="clique-row-title" className="w-12 shrink-0 text-caption font-bold uppercase leading-tight tracking-[0.06em] text-sp-muted">
         Your Clique
       </h2>
-      <ul className="no-scrollbar -my-1 flex min-w-0 flex-1 snap-x snap-mandatory gap-2.5 overflow-x-auto py-1 pl-1 pr-3 [scrollbar-width:none]">
+      <ul className="no-scrollbar -my-1 flex min-w-0 flex-1 snap-x snap-mandatory gap-2.5 relative overflow-x-auto py-1 pl-1 pr-3 [scrollbar-width:none]">
         {clique.map((c) => {
           const fresh = c.unseenCount > 0
           const count = c.unseenCount > 9 ? 'more than 9' : String(c.unseenCount)

@@ -52,7 +52,7 @@ export function splitStage(p: ConnectionProgress | null | undefined, progress: E
  */
 export function SplitFlow({ stage }: { stage: SplitStage }) {
   return (
-    <div role="region" aria-label="How My Split works, step by step" tabIndex={0} className="no-scrollbar -mx-3 overflow-x-auto px-3 desk:mx-0 desk:px-0">
+    <div role="region" aria-label="How My Split works, step by step" tabIndex={0} className="no-scrollbar -mx-3 relative overflow-x-auto px-3 desk:mx-0 desk:px-0">
       <ol className="flex w-max items-center gap-1 text-caption font-semibold text-ink-500" data-testid="split-flow">
         {STAGES.map(([key, label], i) => (
           <li key={key} className="flex items-center gap-1" aria-current={key === stage ? 'step' : undefined}>
@@ -183,7 +183,7 @@ export function InsightPanels({ children, testId }: { children: ReactNode[]; tes
         role="region"
         aria-label="Your insights: swipe for more"
         tabIndex={0}
-        className="no-scrollbar -mx-3 grid snap-x snap-mandatory auto-cols-[86%] grid-flow-col gap-3 overflow-x-auto scroll-px-3 px-3 pb-1.5 pt-3.5 desk:auto-cols-[48%]"
+        className="no-scrollbar -mx-3 grid snap-x snap-mandatory auto-cols-[86%] grid-flow-col gap-3 relative overflow-x-auto scroll-px-3 px-3 pb-1.5 pt-3.5 desk:auto-cols-[48%]"
         data-testid="split-insights"
       >
         {children}

@@ -220,9 +220,10 @@ async function signIn(page, email) {
   await pageB.getByText("This post isn't available").waitFor()
   check("the hidden post's own page is not available", true)
   await pageA.goto(`${APP}/app/u/${A.username}`)
-  await pageA.getByRole('heading', { name: 'Posts' }).waitFor()
-  await pageA.waitForTimeout(500)
-  check("the hidden post is gone from the author's own page", (await pageA.getByTestId('post-tile').filter({ hasText: postText }).count()) === 0 && (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 0)
+  // SP-UX-001 UX-10: the profile's identity block, then its post cards (no "Posts" heading, no tiles).
+  await pageA.getByTestId('profile-header').waitFor()
+  await pageA.waitForTimeout(1000)
+  check("the hidden post is gone from the author's own page", (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 0)
 
   // 5. Restore brings it back.
   await pageM.getByRole('button', { name: 'Restore' }).click()

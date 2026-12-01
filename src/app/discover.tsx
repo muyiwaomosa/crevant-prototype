@@ -91,7 +91,7 @@ export function DiscoverPage() {
         </p>
       </div>
       {/* The preview's .tabs: pills, the open one filled with ink; scrolls to the column's edge, the first pill 16px in. */}
-      <div role="tablist" aria-label="Discover views" onKeyDown={onKeyDown} className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-4 py-2" data-testid="discover-tabs">
+      <div role="tablist" aria-label="Discover views" onKeyDown={onKeyDown} className="no-scrollbar -mx-3 flex gap-1.5 relative overflow-x-auto px-4 py-2" data-testid="discover-tabs">
         {TABS.map((t, i) => (
           <button
             key={t.key}
@@ -379,7 +379,7 @@ function CreatorsToDiscover({ spaced }: { spaced: boolean }) {
         Creators to discover
       </h2>
       {/* The preview's .creator-row: 150px cards that scroll sideways and snap. */}
-      <ul className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-3 pt-1.5 desk:mx-0 desk:px-0">
+      <ul className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-2.5 relative overflow-x-auto px-3 pb-3 pt-1.5 desk:mx-0 desk:px-0">
         {list.data.map((m) => (
           <li key={m.id} className="w-[150px] flex-none snap-start">
             <CreatorCard member={m} reason={creatorReason(m, topics, mine.data)} onChange={(next) => list.setData((xs) => xs?.map((x) => (x.id === m.id ? { ...x, ...next } : x)))} />

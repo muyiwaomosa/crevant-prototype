@@ -213,7 +213,7 @@ async function signIn(page, email) {
       await page.getByTestId('insights-card').click()
       await page.getByRole('heading', { name: 'Your Insights' }).waitFor()
       const sections = await page.getByRole('heading', { level: 2 }).allInnerTexts()
-      check('Your Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization']), JSON.stringify(sections))
+      check('Your Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Audience, last 30 days', 'Content', 'Audience', 'Connection', 'Your support', 'Monetization']), JSON.stringify(sections))
       const att = page.getByTestId('attention-face')
       await att.waitFor()
       const ta = (await att.innerText()).replace(/\s+/g, ' ')

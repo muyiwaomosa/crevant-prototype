@@ -346,7 +346,7 @@ export function Tabs<T extends string>({
   label: string
 }) {
   return (
-    <div role="tablist" aria-label={label} className="no-scrollbar mb-4 flex gap-1 overflow-x-auto rounded-full bg-ink-100/80 p-1">
+    <div role="tablist" aria-label={label} className="no-scrollbar mb-4 flex gap-1 relative overflow-x-auto rounded-full bg-ink-100/80 p-1">
       {tabs.map((t) => (
         <button
           key={t.id}

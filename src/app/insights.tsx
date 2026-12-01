@@ -904,7 +904,7 @@ function EarlyAccessAndPilot() {
           : 'No pilot start set yet: everyone who joins now is in early access.'}{' '}
         Early-access members carry into the pilot unchanged. Test accounts excluded.
       </p>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Members by how they joined">
+      <div className="mt-3 relative overflow-x-auto" tabIndex={0} role="region" aria-label="Members by how they joined">
         <table className="w-full text-meta text-ink-800">
           <caption className="sr-only">Members by how they joined</caption>
           <thead>
@@ -936,7 +936,7 @@ function EarlyAccessAndPilot() {
           </tbody>
         </table>
       </div>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Activity by period">
+      <div className="mt-3 relative overflow-x-auto" tabIndex={0} role="region" aria-label="Activity by period">
         <table className="w-full text-meta text-ink-800">
           <caption className="sr-only">Activity by period</caption>
           <thead>

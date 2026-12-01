@@ -242,8 +242,11 @@ async function splitBreakdown(page, APP) {
       const page = await ctx.newPage()
       await signIn(page, email('c'))
       const e = await splitBreakdown(page, APP)
-      const hero = (await page.getByTestId('split-hero').innerText()).replace(/\s+/g, ' ')
-      check('My Split opens on her split: $40.00 in creator earnings, locked, Simulated', /Simulated/.test(hero) && /\$40\.00/.test(hero) && /Locked \$40\.00/.test(hero) && /Creator earnings \$40\.00/.test(hero), hero)
+      // SP-UX-001 UX-12: points and eligibility come before any dollar amount; the Rewards panel carries the simulated split.
+      const hero = (await page.getByTestId('split-points-hero').innerText()).replace(/\s+/g, ' ')
+      check('My Split opens on points, never a dollar figure', !/\$/.test(hero), hero)
+      const rewards = (await page.getByTestId('split-rewards').innerText()).replace(/\s+/g, ' ')
+      check('her split: $40.00 in creator earnings, locked, Simulated', /Simulated/i.test(rewards) && /Creator, locked \$40\.00/.test(rewards), rewards)
       // SP-GAM-002: My Split no longer lists the task goals; the goals and their server records are unchanged.
       check('My Split lists no task goals (SP-GAM-002)', (await page.getByTestId('journey-goal').count()) === 0 && (await page.getByTestId('split-next-actions').count()) === 0)
       const mine = await rpc(await tokenFor(email('c')), 'app_my_progress')

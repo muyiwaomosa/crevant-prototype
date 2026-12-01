@@ -150,7 +150,7 @@ J.run(async (browser) => {
   check('Home shows his Clique\'s posts', [ola.text[1], ola.text[0], bo.text[0]].some((t) => top.includes(t)), flat(top).slice(0, 120))
   check('a creator he doesn\'t follow is not in his Home', (await kai.page.getByText(max.text[0]).count()) === 0)
   await screenChecks(kai.page, 'Home, Clique first')
-  await feed.filter({ hasText: ola.text[0] }).first().getByRole('link', { name: '0 comments' }).click()
+  await feed.filter({ hasText: ola.text[0] }).first().getByTestId('post-permalink').click() // SP-UX-001: the card's time opens the post page (comments open inline on the card)
   await kai.page.waitForURL(`${APP}/app/post/${ola.posts[0]}`)
   check('opening the post is recorded once', await sqlEventually(`select count(*) from social.post_opens where viewer_id = '${k}' and post_id = '${ola.posts[0]}'`, '1') === '1')
 
@@ -202,7 +202,7 @@ J.run(async (browser) => {
   await inviter.getByRole('button', { name: 'Not now' }).click()
   await inviter.getByText('No problem. You can follow them from their profile any time.').waitFor()
   check('joining alone earns Kai nothing: no follow, no referral yet', sql(`select count(*) from social.follows where follower_id = '${l}'`) === '0' && sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'qualified_referral'`) === '0')
-  await lu.page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
   await lu.page.getByRole('button', { name: 'Go to my feed' }).click()
   await lu.page.goto(`${APP}/app/u/${ola.username}`)
   await lu.page.getByRole('button', { name: 'Follow Ola Cooks' }).click()
