@@ -3698,7 +3698,7 @@ describe('the members area', () => {
     expect(document.body.textContent).not.toMatch(/waitlist/i)
   })
 
-  it('the shell: a cobalt header band, the floating bar with the current page on the brand-50 capsule, and the desktop rails (SP-UX-001 6.2)', async () => {
+  it('the shell, as the approved preview: the cobalt band with Create, the floating bar (#EEF2FB capsule), the seafoam rail and the context rail (SP-UX-001 A2)', async () => {
     const { api } = fakeApi()
     renderApp('/app/discover', api)
     await screen.findByRole('heading', { level: 1 })
@@ -3707,29 +3707,36 @@ describe('the members area', () => {
     const shell = screen.getByTestId('member-shell')
     expect(shell.firstElementChild!.textContent).toBe('Skip to content')
     expect(shell.firstElementChild!.getAttribute('href')).toBe('#main')
+    // The header: the logo and wordmark, and Create on the right; no feedback, no bell.
+    const header = screen.getByTestId('member-header')
+    expect(within(header).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/app', '/app/new'])
     const [rail, bar] = screen.getAllByRole('navigation', { name: 'Main' })
+    const tint = { [rail.className]: 'bg-sp-secondary-tint', [bar.className]: 'bg-brand-50' }
     for (const nav of [rail, bar]) {
       const current = within(nav).getByRole('link', { current: 'page' })
       expect(current.getAttribute('href')).toBe('/app/discover')
-      expect(current.classList.contains('bg-brand-50')).toBe(true)
+      expect(current.classList.contains(tint[nav.className])).toBe(true)
       expect(current.classList.contains('text-brand-600')).toBe(true)
-      for (const other of within(nav).getAllByRole('link').filter((l) => l !== current)) expect(other.classList.contains('bg-brand-50')).toBe(false)
+      for (const other of within(nav).getAllByRole('link').filter((l) => l !== current)) expect(other.classList.contains(tint[nav.className])).toBe(false)
+      // Exactly the five destinations, as plain items (Create is not a filled pill).
+      const links = within(nav).getAllByRole('link')
+      expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app', '/app/discover', '/app/new', '/app/split', '/app/profile'])
+      expect(links.map((l) => l.textContent)).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
+      for (const l of links) expect(l.className).not.toMatch(/bg-brand-600/)
     }
-    // Create is the centre action of the floating bar, and every destination is a 48px target.
-    const links = within(bar).getAllByRole('link')
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app', '/app/discover', '/app/new', '/app/split', '/app/profile'])
-    for (const l of links) expect(l.className).toMatch(/\bmin-h-12\b/)
-    expect(bar.firstElementChild!.className).toContain('rounded-card')
-    expect(bar.firstElementChild!.className).toContain('shadow-nav')
-    // From 900px: a left rail with labels, the 600px column and the right context rail.
-    expect(rail.className).toContain('desk:flex')
-    expect(within(rail).getByText('Discover')).toBeTruthy()
-    expect(document.getElementById('main')!.className).toContain('max-w-[600px]')
+    // Every destination in the bar is a 48px target; the bar floats, radius 22, with the nav shadow.
+    for (const l of within(bar).getAllByRole('link')) expect(l.className).toMatch(/\bmin-h-12\b/)
+    expect(bar.className).toContain('rounded-[22px]')
+    expect(bar.className).toContain('shadow-nav')
+    // From 900px: the full-bleed grid (232px rail, content, 300px context rail) and the 600px column.
+    expect(rail.className).toContain('desk:grid')
+    expect(rail.parentElement!.className).toContain('desk:grid-cols-[232px_minmax(0,1fr)_300px]')
+    expect(screen.getByTestId('member-column').className).toContain('max-w-[600px]')
     expect(screen.getByRole('complementary', { name: 'Context' })).toBeTruthy()
     expect(screen.getByTestId('context-rail-slot')).toBeTruthy()
   })
 
-  it('names every phone tab by its purpose; Profile shows your picture and is still named "Profile" (WCAG 2.5.3, SP-UAT-001)', async () => {
+  it('names every phone tab by its purpose; Profile (the person icon, SP-UX-001 A2) is named "Profile" (WCAG 2.5.3, SP-UAT-001)', async () => {
     const { api } = fakeApi()
     renderApp('/app', api)
     await screen.findByRole('heading', { name: 'Home' })
@@ -3740,7 +3747,7 @@ describe('the members area', () => {
     expect(profile.getAttribute('href')).toBe('/app/profile')
     expect(profile.getAttribute('aria-label')).toBeNull()
     expect(profile.querySelector('[aria-hidden="true"]')).toBeTruthy()
-    // Create has no visible words, so it keeps an explicit name.
+    // Create is a plain item: its visible word is its name.
     expect(within(phone).getByRole('link', { name: 'Create' }).getAttribute('href')).toBe('/app/new')
     for (const name of ['Home', 'Discover', 'My Split']) expect(within(phone).getByRole('link', { name })).toBeTruthy()
   })
@@ -3759,7 +3766,7 @@ describe('the members area', () => {
 })
 
 describe('feedback (Build 5.2c)', () => {
-  const sendLinks = () => screen.getAllByRole('link', { name: 'Send feedback' })
+  const sendLinks = () => screen.getAllByRole('link', { name: /^Send feedback/ })
 
   it('names the part of the app from a fixed list, never the address, a post or a person', () => {
     expect(featureFor('/app')).toBe('home')
@@ -3777,15 +3784,16 @@ describe('feedback (Build 5.2c)', () => {
     expect(featureFor('/app/feedback/inbox/x')).toBeNull()
   })
 
-  it('Send feedback is in the phone header and the sidebar, and the form says where it came from', async () => {
+  it('Send feedback is in Help & getting started (not the header or rail: founder decision, Dec 1), and the form says where it came from', async () => {
     const f = fakeApi()
-    renderApp('/app/discover?face=creators', f.api)
-    await waitFor(() => expect(sendLinks()).toHaveLength(2))
+    renderApp('/app/help', f.api)
+    await waitFor(() => expect(sendLinks()).toHaveLength(1))
+    expect(within(screen.getByTestId('member-header')).queryByRole('link', { name: /Send feedback/ })).toBeNull()
     fireEvent.click(sendLinks()[0])
     expect(await screen.findByRole('heading', { name: 'Help us improve Splitpost' })).toBeTruthy()
     expect(screen.getByText('Your feedback helps us build a better experience for creators and fans.')).toBeTruthy()
     expect((await screen.findByText(/^Sent from:/)).textContent?.replace(/\s+/g, ' ')).toBe(
-      'Sent from: Discover. We record which part of Splitpost you were using, along with your name and pilot role, to help us understand your feedback.',
+      'Sent from: Another page. We record which part of Splitpost you were using, along with your name and pilot role, to help us understand your feedback.',
     )
     // No promise of a personal reply (not part of this build).
     expect(document.body.textContent).not.toMatch(/follow up|get back to you|reply to you|respond to you/i)
@@ -3797,9 +3805,9 @@ describe('feedback (Build 5.2c)', () => {
 
   it('validates before sending, sends once, and shows the approved confirmation', async () => {
     const f = fakeApi()
-    renderApp('/app', f.api)
-    await waitFor(() => expect(sendLinks()).toHaveLength(2))
-    fireEvent.click(sendLinks()[1])
+    renderApp('/app/help', f.api)
+    await waitFor(() => expect(sendLinks()).toHaveLength(1))
+    fireEvent.click(sendLinks()[0])
     await screen.findByRole('heading', { name: 'Help us improve Splitpost' })
     const submit = screen.getByRole('button', { name: 'Submit feedback' })
     fireEvent.click(submit)
@@ -3821,15 +3829,15 @@ describe('feedback (Build 5.2c)', () => {
     fireEvent.click(submit)
     expect(await screen.findByText('Thanks for sharing! Your feedback has been received.')).toBeTruthy()
     expect(f.feedbackCalls).toHaveLength(1)
-    expect(f.feedbackCalls[0]).toMatchObject({ category: 'praise', feature: 'home', body: 'Catch up makes it easy to see what I missed.' })
+    expect(f.feedbackCalls[0]).toMatchObject({ category: 'praise', feature: 'other', body: 'Catch up makes it easy to see what I missed.' })
     expect(f.feedback).toHaveLength(1)
   })
 
   it('a retry after a failed send reuses the same request id (stored once); the next message gets a new one', async () => {
     const f = fakeApi()
     f.failures.sendFeedback = new AppApiError('network')
-    renderApp('/app/clique', f.api)
-    await waitFor(() => expect(sendLinks()).toHaveLength(2))
+    renderApp('/app/help', f.api)
+    await waitFor(() => expect(sendLinks()).toHaveLength(1))
     fireEvent.click(sendLinks()[0])
     await screen.findByRole('heading', { name: 'Help us improve Splitpost' })
     fireEvent.click(screen.getByRole('radio', { name: 'Suggest an improvement' }))
@@ -3839,7 +3847,7 @@ describe('feedback (Build 5.2c)', () => {
     delete f.failures.sendFeedback
     fireEvent.click(screen.getByRole('button', { name: 'Submit feedback' }))
     await screen.findByText('Thanks for sharing! Your feedback has been received.')
-    expect(f.feedbackCalls.map((c) => c.feature)).toEqual(['clique', 'clique'])
+    expect(f.feedbackCalls.map((c) => c.feature)).toEqual(['other', 'other'])
     expect(f.feedbackCalls[1].requestId).toBe(f.feedbackCalls[0].requestId)
     fireEvent.click(screen.getByRole('button', { name: 'Send more feedback' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Report a problem' }))
@@ -3853,8 +3861,8 @@ describe('feedback (Build 5.2c)', () => {
   it("the server's limits are explained plainly (rate limit)", async () => {
     const f = fakeApi()
     f.failures.sendFeedback = new AppApiError('rate_limited')
-    renderApp('/app', f.api)
-    await waitFor(() => expect(sendLinks()).toHaveLength(2))
+    renderApp('/app/help', f.api)
+    await waitFor(() => expect(sendLinks()).toHaveLength(1))
     fireEvent.click(sendLinks()[0])
     await screen.findByRole('heading', { name: 'Help us improve Splitpost' })
     fireEvent.click(screen.getByRole('radio', { name: 'Report a problem' }))
@@ -3881,7 +3889,7 @@ describe('feedback (Build 5.2c)', () => {
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'Home' })
     await act(async () => {})
-    expect(screen.queryByRole('link', { name: 'Send feedback' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Send feedback/ })).toBeNull()
     cleanup()
     renderApp('/app/feedback', f.api)
     expect(await screen.findByText("This isn't available yet. Please try again later.")).toBeTruthy()

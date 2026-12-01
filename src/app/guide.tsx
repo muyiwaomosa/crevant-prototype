@@ -9,6 +9,7 @@ import { useLoad } from './components'
 import { openSteps, useProgressContext } from './journey'
 import { GoalRing, StatusPill, goalText, journeyProgress } from './progression'
 import { HomeTourEntry, useTour } from './tour'
+import { SendFeedbackLink } from './feedback'
 
 /**
  * Getting started and your goals (unified guidance, Nov 28).
@@ -383,6 +384,7 @@ export function HelpPage() {
           </span>
           <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
         </Link>
+        <SendFeedbackLink />
       </Card>
     </>
   )

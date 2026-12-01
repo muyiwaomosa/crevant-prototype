@@ -1,9 +1,8 @@
 import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Inbox, MessageSquarePlus } from 'lucide-react'
-import { Card, EmptyState, PageHeader, buttonClass, iconButtonClass } from '../components/ui'
-import { navIconClass, railItemClass } from './shell'
+import { ArrowLeft, ChevronRight, Inbox, MessageSquarePlus } from 'lucide-react'
+import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -131,24 +130,23 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 }
 
 /** "Send feedback": in the phone header ("compact") and the sidebar. Remembers the part of the app it's opened from. */
-export function SendFeedbackLink({ variant }: { variant: 'header' | 'sidebar' }) {
+export function SendFeedbackLink() {
   const { available } = useFeedbackAccess()
   const location = useLocation()
   if (!available) return null
   const here = featureFor(location.pathname)
   const state = { feedbackFrom: here ?? featureFromState(location.state) }
-  if (variant === 'header') {
-    // On the cobalt header band (SP-UX-001): an ivory icon on a 44px target.
-    return (
-      <Link to="/app/feedback" state={state} aria-label="Send feedback" title="Send feedback" className={clsx(iconButtonClass('on-primary'), 'size-11')}>
-        <MessageSquarePlus className="size-5.5" aria-hidden="true" />
-      </Link>
-    )
-  }
+  // Founder decision (Dec 1): not in the header or the rail; a row in Help & getting started, like its neighbours.
   return (
-    <Link to="/app/feedback" state={state} title="Send feedback" aria-label="Send feedback" className={railItemClass(here === null)}>
-      <MessageSquarePlus className={navIconClass} strokeWidth={2} aria-hidden="true" />
-      <span>Send feedback</span>
+    <Link to="/app/feedback" state={state} className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-ink-50" data-testid="help-feedback">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+        <MessageSquarePlus className="h-[18px] w-[18px]" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-semibold text-ink-900">Send feedback</span>
+        <span className="block text-meta text-ink-600">Report a problem, suggest an improvement or share something you like.</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
     </Link>
   )
 }

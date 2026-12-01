@@ -9,6 +9,9 @@ import { DISCLOSURES, findMisleadingClaims, mentionsProvisionalAllocation } from
 import { PRODUCT_IMAGES_DISCLOSURE } from './landing/shared'
 
 const PUBLIC_PATHS = ['/', '/join', '/request-invite', '/sign-in', '/forgot-password', '/auth/confirm', '/no-such-page']
+// The account screens use the approved Join screen's layout (SP-UX-001 A2): no site header or footer.
+const AUTH_PATHS = ['/sign-in', '/forgot-password', '/auth/confirm']
+const SITE_PATHS = PUBLIC_PATHS.filter((p) => !AUTH_PATHS.includes(p))
 // Pages that must never collect anything until the privacy notice is approved.
 // (Sign-in and password reset are for invited members and are tested in src/public/auth.)
 const FORM_FREE_PATHS = ['/', '/join', '/join/creator', '/join/supporter', '/request-invite', '/no-such-page']
@@ -482,7 +485,7 @@ describe('claims safeguards across the whole page', () => {
 
 describe('header and footer', () => {
   it('has the Splitpost header on every page: wordmark, Discover Splitpost and Join the Waitlist', () => {
-    for (const path of PUBLIC_PATHS) {
+    for (const path of SITE_PATHS) {
       const { container } = renderAt(path)
       const header = container.querySelector('header')!
       expect(header.querySelector('a[aria-label="Splitpost home"]'), path).toBeTruthy()
@@ -502,8 +505,17 @@ describe('header and footer', () => {
       cleanup()
     }
   })
+  it('shows the account screens without the site header or footer, as the approved Join screen (SP-UX-001 A2)', () => {
+    for (const path of AUTH_PATHS) {
+      const { container } = renderAt(path)
+      expect(container.querySelector('header'), path).toBeNull()
+      expect(container.querySelector('footer'), path).toBeNull()
+      expect(container.querySelector('[data-testid="auth-layout"]'), path).toBeTruthy()
+      cleanup()
+    }
+  })
   it('has the Splitpost footer on every page, with no Privacy or Terms links', () => {
-    for (const path of PUBLIC_PATHS) {
+    for (const path of SITE_PATHS) {
       const { container } = renderAt(path)
       const footer = container.querySelector('footer')!
       expect(norm(footer), path).toContain('Every Post. A Better Split.')

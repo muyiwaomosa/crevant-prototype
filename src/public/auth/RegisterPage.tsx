@@ -247,7 +247,7 @@ export function RegisterPage({
       title="Join Splitpost"
       intro={<p>You've been invited to a controlled pilot for adults. Create your account with your email address and a password.</p>}
     >
-      <form onSubmit={onSubmit} className="space-y-4" noValidate data-testid="register-form">
+      <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate data-testid="register-form">
         {error && <Message tone="error">{error}</Message>}
         <Field id="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />

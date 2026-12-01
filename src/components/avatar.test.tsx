@@ -75,9 +75,10 @@ describe('Avatar (UX-08: one square avatar, the ring on itself)', () => {
     expect(avatarRingShadow('surface', 40)).toContain('var(--color-hairline)')
     expect(avatarRingShadow('none', 40)).toBeUndefined()
     // The ring scales with the avatar: thicker on the profile picture than in a byline.
-    expect(avatarRingShadow('clique', 88)).toBe('0 0 0 4px var(--avatar-gap, var(--color-card)), 0 0 0 7px var(--color-sp-secondary)')
-    expect(avatarRingShadow('clique', 40)).toBe('0 0 0 2px var(--avatar-gap, var(--color-card)), 0 0 0 4px var(--color-sp-secondary)')
-    expect(avatarRingShadow('cobalt', 24)).toBe('0 0 0 1.5px var(--avatar-gap, var(--color-card)), 0 0 0 3px var(--color-brand-600)')
+    // The approved preview: 0 0 0 2px surface, 0 0 0 3.5px ring; on the profile picture 4px, then out to 6px.
+    expect(avatarRingShadow('clique', 88)).toBe('0 0 0 4px var(--avatar-gap, var(--color-card)), 0 0 0 6px var(--color-sp-secondary)')
+    expect(avatarRingShadow('clique', 40)).toBe('0 0 0 2px var(--avatar-gap, var(--color-card)), 0 0 0 3.5px var(--color-sp-secondary)')
+    expect(avatarRingShadow('cobalt', 24)).toBe('0 0 0 2px var(--avatar-gap, var(--color-card)), 0 0 0 3.5px var(--color-brand-600)')
   })
 
   it('can be the rounded-square profile picture (radius 28 at 88px), still square', () => {

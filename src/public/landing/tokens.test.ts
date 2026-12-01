@@ -48,7 +48,8 @@ describe('Splitpost design tokens (Modern Disruptor)', () => {
   it('maps the retired ink scale onto the approved roles, so the app has one token set (SP-UX-001 6.1)', () => {
     expect(token('ink-900')).toBe(token('sp-ink'))
     expect(token('ink-500')).toBe(token('sp-muted'))
-    expect(token('hairline')).toBe(token('ink-100'))
+    expect(token('card-edge')).toBe(token('ink-100'))
+    expect(token('hairline').toLowerCase()).toBe('#e8e3d8')
     // Every ink step used for text still reads on white and ivory.
     for (const step of ['ink-400', 'ink-500', 'ink-600', 'ink-700', 'ink-800', 'ink-900'])
       for (const bg of ['#ffffff', token('paper')]) expect(contrast(token(step), bg), `${step} on ${bg}`).toBeGreaterThanOrEqual(4.5)
@@ -61,7 +62,7 @@ describe('Splitpost design tokens (Modern Disruptor)', () => {
     for (const s of ['success', 'warning', 'danger'])
       for (const bg of ['#ffffff', token('sp-bg'), token(`${s}-tint`)]) expect(contrast(token(s), bg), `${s} on ${bg}`).toBeGreaterThanOrEqual(4.5)
     const scale = [...css.matchAll(/--text-([a-z-]+):\s*([\d.]+)rem;/g)].map((m) => [m[1], Number(m[2]) * 16])
-    expect(Object.fromEntries(scale)).toEqual({ caption: 12, meta: 13, body: 15, subhead: 17, title: 20, 'title-lg': 26, display: 34, hero: 40 })
+    expect(Object.fromEntries(scale)).toEqual({ micro: 11, wordmark: 19, caption: 12, meta: 13, body: 15, subhead: 17, title: 20, 'title-lg': 26, display: 34, hero: 40 })
   })
 
   it('retires the earlier palettes everywhere: no orange, midnight, teal, green or gold', () => {
