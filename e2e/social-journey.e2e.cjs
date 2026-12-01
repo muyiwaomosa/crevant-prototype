@@ -355,6 +355,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('B\'s feed is empty before following anyone', (await pageB.getByTestId('post').count()) === 0)
   // SP-UX-001 r2: Home no longer holds the Getting started checklist (it is under Help & getting started).
   check('Home shows no Getting started checklist', (await pageB.getByTestId('home-guide').count()) === 0)
+  // Decision 6 (Dec 1): the empty Home says it in one line and keeps the way to find people.
+  check('the empty Home says "Your feed. Your connections." with Discover people',
+    /Your feed\. Your connections\./.test(await pageB.getByTestId('quiet-feed').innerText()) && !/Nobody is added/.test(await pageB.getByTestId('quiet-feed').innerText()))
   await pageB.getByTestId('quiet-feed').getByRole('link', { name: 'Discover people' }).click()
   await pageB.getByLabel('Search people, posts and topics').fill(userA)
   await pageB.getByRole('button', { name: 'Search', exact: true }).click()

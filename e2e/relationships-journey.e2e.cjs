@@ -257,8 +257,22 @@ async function signIn(page, email) {
     await insight.waitFor()
     const text = await insight.innerText()
     check('the audience insight tells What happened, What it means and What to do next', /What happened/i.test(text) && /What it means/i.test(text) && /What to do next/i.test(text))
-    check('the audience insight marks Support Intent as non-binding', /Non-binding/.test(text) && /Nothing is charged/.test(text))
+    // Decision 5 (Dec 1): no monetary support intention on Insights; My Split shows it apart, collapsed.
+    check('Insights shows no support intention or amount', !/a month|would support|Non-binding/.test(await pageA.locator('main').innerText()))
     await screenChecks(pageA, 'Insights with the audience insight')
+    await pageA.goto(`${APP}/app/split`)
+    const potential = pageA.getByTestId('split-potential-support')
+    await potential.waitFor()
+    check('My Split has "Potential monthly support", collapsed by default',
+      (await potential.evaluate((d) => d.tagName === 'DETAILS' && !d.open)) && /^Potential monthly support\s*Non-binding$/.test((await potential.locator('summary').innerText()).trim()))
+    await potential.locator('summary').click()
+    check('opened, it shows the $5 intention and says it is not earnings or a payment',
+      /\$5 a month\s*1/.test(await potential.innerText()) && /Not earnings, a subscription, a commitment or a payment\./.test(await potential.innerText()),
+      (await potential.innerText()).replace(/\s+/g, ' '))
+    check('Actual income and Simulated earnings are named apart from it',
+      (await pageA.getByTestId('split-income-actual').count()) + (await pageA.getByTestId('split-income-simulated').count()) === 2
+      && (await pageA.getByTestId('split-rewards').locator('[data-testid="split-potential-support"]').count()) === 0)
+    await screenChecks(pageA, 'My Split with Potential monthly support open')
     // Her own profile: the same layout and counts M saw, with her own actions and private entries.
     await pageA.goto(`${APP}/app/profile`)
     await pageA.getByTestId('owner-entries').waitFor()

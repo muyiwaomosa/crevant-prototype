@@ -171,6 +171,8 @@ async function signIn(page, email) {
       sql(`insert into social.likes (user_id, post_id) values ('${x}', '${travelPost}') on conflict do nothing`)
       const after = (await rpc(token, 'app_discover_feed', {})).body.map((r) => r.id).join(',')
       check('engagement never reorders For you', before === after)
+      // Decision 6 (Dec 1): the purpose line.
+      check('For you says "Discover content that matches your interests."', (await page.getByTestId('discover-purpose').innerText()).trim() === 'Discover content that matches your interests.')
       await screenChecks(page, 'Discover, For you in tiers')
       await ctx.close()
     }
@@ -273,10 +275,35 @@ async function signIn(page, email) {
       check('a member who is not the author is refused', other.status >= 400 || other.body === null, `${other.status} ${other.text.slice(0, 120)}`)
       const otherDetail = await rpc(await tokenOf(pageO), 'app_post_insights_detail', { p_post: post })
       check('a member who is not the author is refused the detail', otherDetail.status >= 400, `${otherDetail.status} ${otherDetail.text.slice(0, 120)}`)
+      // Decision F3 (Dec 1): everyone who may see the post sees its viewers from 5, as a label (Post insights stays the author's).
+      const counts = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [post] })
+      check('another member reads the post\'s 5 viewers, and nothing else (no member id)',
+        counts.status === 200 && counts.body.length === 1 && counts.body[0].post_id === post && counts.body[0].viewers === 5 && Object.keys(counts.body[0]).join() === 'post_id,viewers',
+        counts.text.slice(0, 160))
+      const quietPost = sql(`insert into social.posts (author_id, body) values ('${k}', 'Quiet studio notes (${RUN})') returning id`).split('\n')[0]
+      for (const v of viewers.slice(0, 4)) sql(`insert into social.post_views (viewer_id, post_id, basis) values ('${v}', '${quietPost}', 'visible')`)
+      const quietCounts = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [quietPost] })
+      check('below 5 viewers nothing is returned (never 0)', quietCounts.status === 200 && quietCounts.body.length === 0, quietCounts.text.slice(0, 120))
+      const anonCounts = await fetch(`${API}/rest/v1/rpc/app_post_viewer_counts`, { method: 'POST', headers: { apikey: PUB, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_posts: [post] }) })
+      check('visitors without an account are refused', anonCounts.status >= 400, String(anonCounts.status))
       await pageO.goto(`${APP}/app/post/${post}`)
       await pageO.getByTestId('post').waitFor()
+      const eyeO = pageO.getByTestId('post-views')
+      await eyeO.waitFor()
+      check('someone else\'s post shows the eye with "5 viewers", not a link or a button',
+        (await eyeO.evaluate((e) => e.tagName)) === 'SPAN' && (await eyeO.getAttribute('title')) === '5 viewers'
+          && (await eyeO.innerText()).trim() === '5' && (await pageO.getByRole('link', { name: /viewers/ }).count()) === 0,
+        `${await eyeO.evaluate((e) => e.outerHTML.slice(0, 200))}`)
+      await screenChecks(pageO, 'someone else\'s post with its viewer count')
+      await pageO.goto(`${APP}/app/post/${quietPost}`)
+      await pageO.getByTestId('post').waitFor()
       await pageO.waitForTimeout(800)
-      check('someone else\'s card has no views button', (await pageO.getByTestId('post-views').count()) === 0)
+      check('below 5 viewers someone else\'s post shows no eye', (await pageO.getByTestId('post-views').count()) === 0)
+      // A block either way: the count goes with the post.
+      sql(`insert into social.blocks (blocker_id, blocked_id) values ('${k}', '${viewers[0]}') on conflict do nothing`)
+      const blocked = await rpc(await tokenOf(pageO), 'app_post_viewer_counts', { p_posts: [post] })
+      check('a member the author blocked gets no count', blocked.status === 200 && blocked.body.length === 0, blocked.text.slice(0, 120))
+      sql(`delete from social.blocks where blocker_id = '${k}' and blocked_id = '${viewers[0]}'`)
       await pageO.goto(`${APP}/app/post/${post}/insights`)
       await pageO.getByTestId('post-insights-not-yours').waitFor()
       check('someone else\'s Post insights page shows no figures, only the reason', (await pageO.getByTestId('audience-figures').count()) === 0 && (await pageO.getByTestId('insights-suppressed').count()) === 0)
