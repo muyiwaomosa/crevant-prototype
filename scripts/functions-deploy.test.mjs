@@ -242,6 +242,12 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', '74d41d7e12c211d7f08c3aace5a51fab1fba4052', 3, '74d41d7e12c211d7f08c3aace5a51fab1fba4052.ded92eff6f22f8d5622cfc422358ee2f4233b2d409be43a48bb1bdbe60881c11', 45862869246],
     // post-media at 1fa2e7a (PB-2, founder-only Production), member Production v3 (verify run 46051971520).
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '1fa2e7aa4b243019d69ec8ded901a1a40b3117c8', 3, '1fa2e7aa4b243019d69ec8ded901a1a40b3117c8.ded92eff6f22f8d5622cfc422358ee2f4233b2d409be43a48bb1bdbe60881c11', 46051971520],
+    // SP-UX-001 M2 (Dec 1): staging post-media v10 and avatar v11 at d15e148 (PR #190's merge); member Production
+    // post-media v4 and avatar v4 at a49e48c (PR #192's merge, the same function source), Gate 2.
+    ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', 'd15e14829c44b18ff303c4ed0e907247a86b77e2', 10, 'd15e14829c44b18ff303c4ed0e907247a86b77e2.fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c', 46699006587],
+    ['staging', 'kpudeppgokpjhvaqrprn', 'avatar', 'd15e14829c44b18ff303c4ed0e907247a86b77e2', 11, 'd15e14829c44b18ff303c4ed0e907247a86b77e2.885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', 46699081203],
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4, 'a49e48c7229f569927ef745061bf2e935ed324e8.fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c', 46743426995],
+    ['member-production', 'brfdqkondnnzsguailcc', 'avatar', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4, 'a49e48c7229f569927ef745061bf2e935ed324e8.885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', 46744550950],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)

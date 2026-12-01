@@ -94,6 +94,9 @@ test('member Production is recorded (one valid project, not staging or the waitl
   assert.deepEqual(member.map((e) => [e.ref, e.function, e.commit, e.version]), [
     [p.memberProduction.ref, 'avatar', 'd2784151ef162e5967851f9d7a8849b7c8a617ef', 1],
     [p.memberProduction.ref, 'post-media', '1fa2e7aa4b243019d69ec8ded901a1a40b3117c8', 3],
+    // SP-UX-001 Gate 2 (Dec 1): both at a49e48c.
+    [p.memberProduction.ref, 'post-media', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4],
+    [p.memberProduction.ref, 'avatar', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4],
   ])
   assert.ok(ledger.deployments.every((e) => ['avatar', 'post-media'].includes(e.function)), 'only avatar and post-media are in the ledger (never join-waitlist)')
   assert.match(read('docs/function-evidence-log.md'), /\| Time \(UTC\) \| Action \| Target \| Project \| Function \| Commit \| Version \| Operator \| Reason \| Result \|/)
