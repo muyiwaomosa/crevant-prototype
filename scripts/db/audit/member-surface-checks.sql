@@ -351,6 +351,10 @@ begin
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
                                   'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
+  -- SP-UX-002 M4 (20261231700000): Home, one card per original post.
+  if to_regprocedure('public.app_home_feed_page(text, timestamp with time zone, uuid, integer)') is not null then
+    expected := expected || array['public.app_home_feed_page(text,timestamp with time zone,uuid,integer)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
