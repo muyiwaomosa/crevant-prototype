@@ -1168,9 +1168,17 @@ begin
       where (s.would_exclude in ('daily_limit', 'daily_issuance_limit') and not s.aggregate_enforced)
          or (s.would_exclude = 'creator_daily_limit' and not s.creator_enforced)
       group by 1, 2),
+    -- Points reversed (a separate series): every reversal, and those of an undone repost (repost-undone:).
+    reversed as (
+      select (l.created_at at time zone v_tz)::date as day, l.action, count(*) as n, -sum(l.points) as cp,
+             count(*) filter (where l.source_key like 'repost-undone:%') as repost_undone
+      from sim.points_ledger l
+      where l.created_at >= w.from_at and l.created_at < w.to_at and l.status = 'reversal' and sim.pilot_counted(l.member_id)
+      group by 1, 2),
     keys as (
       select p.day, p.action from performed p union select a.day, a.action from awarded a
-      union select u.day, u.action from unrewarded u union select s.day, s.action from shadow s)
+      union select u.day, u.action from unrewarded u union select s.day, s.action from shadow s
+      union select r.day, r.action from reversed r)
     select pg_catalog.jsonb_build_object(
       'label', 'performed: the event stream (written by triggers whether or not an award follows), video sessions and share opens; awarded: the ledger; would-be excluded: derived replay',
       'rows', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -1179,7 +1187,9 @@ begin
                  'awarded', coalesce((select a.n from awarded a where a.day = k.day and a.action = k.action), 0),
                  'awarded_cp', coalesce((select a.cp from awarded a where a.day = k.day and a.action = k.action), 0),
                  'unrewarded', coalesce((select pg_catalog.jsonb_object_agg(u.reason, u.n) from unrewarded u where u.day = k.day and u.action = k.action), '{}'::jsonb),
-                 'would_be_excluded', coalesce((select s.n from shadow s where s.day = k.day and s.action = k.action), 0))
+                 'would_be_excluded', coalesce((select s.n from shadow s where s.day = k.day and s.action = k.action), 0),
+                 'reversed', coalesce((select pg_catalog.jsonb_build_object('count', r.n, 'cp', r.cp, 'repost_undone', r.repost_undone)
+                                       from reversed r where r.day = k.day and r.action = k.action), '{}'::jsonb))
                order by k.day, k.action) from keys k), '[]'::jsonb),
       'days', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                  'day', d.day, 'actions', d.n, 'active_members', d.m,
@@ -1188,7 +1198,7 @@ begin
   );
 end;
 $$;
-comment on function public.app_founder_engagement_vs_issuance(timestamptz, timestamptz) is 'Founder (SP-UX-002 M5): per day and action, actions performed (analytics.events, video sessions, share opens; recorded whether or not an award follows) against awards, unrewarded by reason and would-be exclusions; actions per active member. Aggregates only; testers and the founder excluded.';
+comment on function public.app_founder_engagement_vs_issuance(timestamptz, timestamptz) is 'Founder (SP-UX-002 M5): per day and action, actions performed (analytics.events, video sessions, share opens; recorded whether or not an award follows) against awards, unrewarded by reason, would-be exclusions and reversals (repost undos apart); actions per active member. Aggregates only; testers and the founder excluded.';
 
 -- 5.6 Cohort trends: acquisition cohort by join week.
 create function public.app_founder_cohort_trends(p_from timestamptz default null, p_to timestamptz default null)
@@ -1228,11 +1238,11 @@ begin
     select pg_catalog.jsonb_build_object(
       'cohorts', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                    'acquisition_cohort', g.cohort, 'join_week', g.join_week, 'members', g.members,
-                   'weekly_active_rate_pct', (select pg_catalog.jsonb_agg(case when g.join_week + pg_catalog.make_interval(weeks => n) < w.to_at
+                   'weekly_active_rate_pct', (select pg_catalog.jsonb_agg(case when g.join_week + pg_catalog.make_interval(weeks => wk.k) < w.to_at
                                                  then round(100.0 * (select count(distinct a.member_id) from activity a
-                                                                     where a.member_id = any (g.ids) and a.ws = g.join_week + pg_catalog.make_interval(weeks => n)) / g.members, 1) end
-                                                 order by n)
-                                               from pg_catalog.generate_series(1, 8) n),
+                                                                     where a.member_id = any (g.ids) and a.ws = g.join_week + pg_catalog.make_interval(weeks => wk.k)) / g.members, 1) end
+                                                 order by wk.k)
+                                               from pg_catalog.generate_series(1, 8) wk (k)),
                    'actions_per_member', round((select coalesce(sum(a.n), 0) from activity a where a.member_id = any (g.ids) and a.ws >= ops.week_start(w.from_at))::numeric / g.members, 2),
                    'cp_per_member', round((select coalesce(sum(c.cp), 0) from cp c where c.member_id = any (g.ids) and c.ws >= ops.week_start(w.from_at))::numeric / g.members, 1),
                    'north_star_pairs', (select count(*) from ops.connections(w.from_at, w.to_at) x where not x.test and x.consumer = any (g.ids)))
@@ -1311,6 +1321,10 @@ begin
               where a.occurred_at < m.granted_at + interval '14 days'
               group by 1, 2),
     newconc as (select y.creator_id, count(*) as accounts from young y where y.n >= 0.8 * y.total group by 1 having count(*) >= 3),
+    undos as (select e.actor_id, (e.occurred_at at time zone v_conn.time_zone)::date as day, count(*) as n
+              from sim.pilot_events(w.from_at, w.to_at) e
+              where e.name = 'post_unreposted' and e.actor_id is not null
+              group by 1, 2 having count(*) >= 5),
     single as (select a.actor_id, min(a.creator_id::text)::uuid as creator_id, count(*) as n
                from acts a group by a.actor_id
                having count(distinct a.creator_id) = 1 and count(*) >= 5),
@@ -1349,7 +1363,11 @@ begin
       from single s
       where sim.pilot_counted(s.actor_id)
         and not exists (select 1 from social.posts p where p.author_id = s.actor_id)
-        and not exists (select 1 from social.follows f where f.follower_id = s.actor_id and f.creator_id <> s.creator_id))
+        and not exists (select 1 from social.follows f where f.follower_id = s.actor_id and f.creator_id <> s.creator_id)
+      union all
+      select 'repeated_repost_undo', u.actor_id, null, u.day::text, u.n, 'at least 5 reposts undone in a day', 'repeated repost and undo',
+             pg_catalog.jsonb_build_object('undone', u.n)
+      from undos u)
     select pg_catalog.jsonb_build_object(
       'label', 'observation only: nothing is flagged, held, restricted or reinstated automatically; concentrated engagement alone is never treated as suspicious',
       'indicators', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -1362,7 +1380,7 @@ begin
   );
 end;
 $$;
-comment on function public.app_founder_pilot_patterns(timestamptz, timestamptz) is 'Founder (SP-UX-002 M5, decisions D13 and D14): indicator rows {indicator, username, other, window, metric, threshold, reason, context} for abnormal volume, reciprocity rings, bursts, identical comment text (hash and count, never the text), new accounts concentrating on one creator and single-target accounts. Derived on read; observation only, never an automatic flag, hold, restriction or reinstatement.';
+comment on function public.app_founder_pilot_patterns(timestamptz, timestamptz) is 'Founder (SP-UX-002 M5, decisions D13 and D14): indicator rows {indicator, username, other, window, metric, threshold, reason, context} for abnormal volume, reciprocity rings, bursts, identical comment text (hash and count, never the text), new accounts concentrating on one creator, single-target accounts and repeated repost and undo. Derived on read; observation only, never an automatic flag, hold, restriction or reinstatement.';
 
 -- 5.8 Operations: rows written per day (function call volume is not measured: track_functions is off).
 create function public.app_founder_pilot_operations(p_from timestamptz default null, p_to timestamptz default null)

@@ -211,6 +211,13 @@ function conditions(r: EarnRow, v: BoostView): string[] {
   return out
 }
 
+// The daily limits the server reports, as one sentence; nothing for a limit it reports as none (observed, SP-UX-002 M5).
+function limitsLine(v: BoostView): string {
+  const creator = v.creatorDailyLimit !== null ? fmt(v.creatorDailyLimit) : null
+  if (v.dailyLimit !== null) return `Up to ${fmt(v.dailyLimit)} points a day${creator !== null ? `, ${creator} from one creator` : ''}. `
+  return creator !== null ? `Up to ${creator} points a day from one creator. ` : ''
+}
+
 function statusText(s: string): string {
   if (s === 'pending_review' || s === 'pending') return 'Pending review'
   if (s === 'held') return 'On hold for review'
@@ -462,10 +469,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           </p>
         )}
         <p className="text-meta text-sp-muted" data-testid="boost-limits">
-          {[v.dailyLimit !== null && `Up to ${fmt(v.dailyLimit)} points a day`, v.creatorDailyLimit !== null && `${fmt(v.creatorDailyLimit)} from one creator`]
-            .filter(Boolean)
-            .join(', ')}
-          {v.dailyLimit !== null ? '. ' : ''}
+          {limitsLine(v)}
           Only what Splitpost records counts.
         </p>
       </section>

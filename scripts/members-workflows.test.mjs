@@ -210,6 +210,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231500000'))
   // SP-UX-001 M3 (the viewer counts switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231600000'))
+  // SP-UX-002 M5 (the pilot cap configuration): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231800000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -243,8 +245,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000'])
+  // and the viewer counts switch (20261231600000, M3); then SP-UX-002's pilot cap configuration (20261231800000, M5).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231800000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -303,6 +305,20 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.match(m3sql, /and \(s\.author_id = v_uid or ops\.feature_on\('post_viewer_counts'\)\);/)
   assert.match(m3sql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_viewer_counts', false\);/)
   assert.ok(!/sim\.|ads\.|app_feed_items_page|app_founder_set_switch|app_features/.test(m3sql.replace(/--.*$/gm, '')))
+  // M5 (the pilot cap configuration) replaces only the award path, the economy switch, three member reads and the repost
+  // undo (same signatures), none defined by a held migration; creates its own objects; never replaces the founder overview.
+  const m5sql = read(`supabase/migrations/${file('20261231800000')}`)
+  const m5 = definedObjects(m5sql)
+  assert.deepEqual(m5.filter((o) => o.replace).map((o) => o.name).sort(), [
+    'ops.set_economy_setting', 'public.app_boost_overview', 'public.app_connection_progress', 'public.app_points_schedule', 'public.app_unrepost', 'sim.award', 'sim.award_core',
+  ])
+  for (const o of m5) assert.ok(!heldNames.has(o.name), `20261231800000 defines ${o.name}, which a held migration defines or replaces`)
+  assert.ok(!/app_founder_overview|app_founder_program|app_feed_items_page/.test(m5sql.replace(/--.*$/gm, '')))
+  // Nothing is switched on apply: both caps are created enforced, no version reverses reposts, the active version stays.
+  assert.match(m5sql, /add column aggregate_caps_enforced boolean not null default true,\n\s+add column creator_cap_enforced boolean not null default true;/)
+  assert.match(m5sql, /alter table sim\.connection_rules add column repost_undo_reverses boolean not null default false;/)
+  assert.ok(!/update sim\.reward_settings set (rule_version|aggregate_caps_enforced|creator_cap_enforced)[^;]*;\s*$/m.test(m5sql.split('create function ops.set_rule_version')[0].replace(/\$\$[\s\S]*?\$\$/g, '')))
+  assert.ok(!/insert into sim\.(point_rules|connection_rules|connection_levels)\b/.test(m5sql), 'M5 creates no rule version')
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })
