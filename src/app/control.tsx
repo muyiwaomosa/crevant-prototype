@@ -224,6 +224,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   video_posts: { title: 'New video uploads', body: 'New video posts. Turns on only once the video storage cap is set (see Video posts below).' },
   video_playback: { title: 'Video playback', body: 'Playing videos already published. Separate from uploads, so pausing uploads never hides existing videos.' },
   progression: { title: 'Progression', body: 'Goals and simulated locked earnings in My Split. Nobody qualifies while it is off or until you set every goal value.' },
+  profile_covers: {
+    title: 'Profile covers',
+    body: 'Members add, reposition, replace and remove their own cover image. Keep it off until Member Privacy Notice 1.1 (cover images) is published and required. Removing a cover always stays possible.',
+  },
 }
 
 export function SwitchesPanel() {

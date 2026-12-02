@@ -8280,7 +8280,8 @@ describe('one consolidated member profile (UX-004-04)', () => {
     return f
   }
   /** The page's structure, in document order: what is shown and where, never the actions inside. */
-  const SECTIONS = ['profile-header', 'profile-cover', 'profile-actions', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-posts']
+  // UX-50: cover, picture, identity, bio and link, counts, then the actions, then the content.
+  const SECTIONS = ['profile-header', 'profile-cover', 'profile-picture', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts']
   function layout() {
     const page = screen.getByTestId('profile')
     return [...page.querySelectorAll<HTMLElement>('[data-testid]')].map((el) => el.dataset.testid!).filter((id) => SECTIONS.includes(id))

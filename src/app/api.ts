@@ -728,7 +728,7 @@ export type Features = {
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
 export type FollowListEntry = MemberSummary & { followedAt: string; followedByMe: boolean }
-export type SwitchFeature = 'ads' | 'sharing' | 'video_posts' | 'video_playback' | 'progression'
+export type SwitchFeature = 'ads' | 'sharing' | 'video_posts' | 'video_playback' | 'progression' | 'profile_covers'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -790,7 +790,8 @@ export interface FounderProgram {
 /** Governance (20261206000000). */
 export type EnforcementLevel = 'warning' | 'restriction' | 'suspension'
 export type Standing = { standing: 'restricted' | 'suspended'; endsAt: string | null }
-export type NoticeKind = 'content_hidden' | 'content_restored' | EnforcementLevel | 'enforcement_lifted' | 'appeal_upheld' | 'appeal_reversed'
+/** cover_removed: a moderator removed the member's profile cover (app_mod_cover_remove, 20261231500000). */
+export type NoticeKind = 'content_hidden' | 'content_restored' | EnforcementLevel | 'enforcement_lifted' | 'appeal_upheld' | 'appeal_reversed' | 'cover_removed'
 export interface MemberNotice {
   id: number
   kind: NoticeKind

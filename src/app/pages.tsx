@@ -862,16 +862,14 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
 function ProfileSkeleton() {
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
-      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1]" />
-      <div className="relative -mt-11 grid gap-2.5 px-1">
-        <div className="flex items-end justify-between gap-3">
-          <span className="block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
-          <Skeleton height={40} width={150} round={false} className="rounded-full" />
-        </div>
-        <Skeleton height={24} width="50%" />
+      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1] desk:rounded-b-card" />
+      <div className="relative grid gap-3 px-1">
+        <span className="-mt-11 block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
+        <Skeleton height={28} width="55%" />
         <Skeleton height={14} width="30%" />
         <Skeleton height={14} />
-        <Skeleton height={14} width="70%" />
+        <Skeleton height={64} round={false} className="rounded-card" />
+        <Skeleton height={40} round={false} className="rounded-full" />
       </div>
       <TilesSkeleton />
     </div>
@@ -900,13 +898,15 @@ function profileCounts(member: Member): Array<[string, number]> {
 }
 
 function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
-  // SP-UX-001 UX-10 step 1, as the approved preview (direction B): the 150px
-  // cover across the column under the header band (the default art, UX-37
-  // option A: a soft cobalt gradient with one fine split line), then the identity
-  // with margin-top -44px: the 88px picture (radius 28, a 4px ring in the
-  // page colour, plus the Clique ring) and the actions on one row; the name
-  // (24px), the handle (14px), the bio and about (15px), and the counts with
-  // bold numbers. Report and block are in the "···" menu. No custom cover yet.
+  // UX-50, the Cobalt Signature profile header (SP-UX-001 UX-10, UX-19): the
+  // cover across the full column (the member's own cover at its focal point,
+  // or the branded default, the split line of DD-01 option A), a soft cobalt
+  // fade at its foot; the 88px picture (radius 28, a 4px ring in the page
+  // colour, plus the Clique ring) overlapping the cover's lower edge; the
+  // name (26px Archivo) with its badges and the @username; the bio and link;
+  // the relationship counts as one hairline stat card (Followers and
+  // Following open their lists where the member may see them); then the
+  // actions across the width, and the content tabs below the header.
   const counts = profileCounts(member)
   // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
   // never on a database without the lists (before 20261231700000), where the counts stay plain numbers.
@@ -918,48 +918,46 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   const clique = !member.isMe && member.inMyClique
   return (
     <header data-testid="profile-header" className="relative">
-      {/* Full bleed under the header band, as in the preview: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
-      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Edit cover on your own while covers are on. */}
-      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1]" data-testid="profile-cover-band">
+      {/* Full bleed under the header band: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
+      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Add or Edit cover on your own while covers are on. */}
+      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1] desk:rounded-b-card" data-testid="profile-cover-band">
         <MemberCover id={member.id} name={member.displayName} />
+        {/* A soft cobalt fade at the foot, so the overlapping picture always sits on a calm edge (decorative). */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-brand-900/30 to-transparent" />
         {member.isMe && <OwnCoverButton />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
-      <div className="relative -mt-11 grid gap-2.5 px-1">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="shrink-0 [--avatar-gap:var(--color-paper)]">
+      <div className="relative grid gap-3 px-1">
+        <div className="-mt-11 flex items-end justify-between gap-3">
+          <div className="shrink-0 rounded-picture shadow-card [--avatar-gap:var(--color-paper)]" data-testid="profile-picture">
             <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
-          </div>
-          {/* On phones someone else's actions (Follow, Clique, Support, and their messages) take the full width under the picture. */}
-          <div
-            className={clsx('flex min-w-0 flex-1', member.isMe ? 'justify-end' : 'basis-full justify-start sm:basis-0 sm:justify-end')}
-            data-testid="profile-actions"
-          >
-            {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
           </div>
         </div>
         <div className="min-w-0 max-w-full" data-testid="profile-identity">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {/* 24px, the preview's profile name (between the 20 and 26 titles of the scale). */}
-            <h1 className="min-w-0 truncate font-display font-extrabold leading-[1.1] tracking-[-0.01em] text-ink-900" style={{ fontSize: 24 }}>
-              {member.displayName}
-            </h1>
+            <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.015em] text-ink-900">{member.displayName}</h1>
             <OfficialBadge memberId={member.id} size="md" />
             <LevelBadge c={connection} />
           </div>
-          <p className="text-sm text-ink-500">@{member.username}</p>
+          <p className="mt-0.5 break-all text-body text-ink-500">@{member.username}</p>
           <MemberConnectionPanel c={connection} name={member.displayName} />
         </div>
         {about && <div className="-mt-4 [&_[data-testid=member-about]>p]:leading-normal">{about}</div>}
-        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="profile-counts">
+        <dl
+          className={clsx(
+            'grid grid-cols-3 gap-y-3 rounded-card bg-card px-2 py-3 ring-1 ring-hairline',
+            counts.length > 3 && 'sm:grid-cols-5',
+          )}
+          data-testid="profile-counts"
+        >
           {counts.map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-row-reverse items-baseline gap-1">
-              <dt className="text-ink-500">{label}</dt>
-              <dd className="font-bold tabular-nums text-ink-900">
+            <div key={label} className="flex min-w-0 flex-col-reverse items-center gap-0.5 px-1 text-center">
+              <dt className="text-caption leading-tight text-ink-500">{label}</dt>
+              <dd className="font-display text-subhead font-extrabold tabular-nums leading-none text-ink-900">
                 {listsOpen && listOf[label] ? (
                   <Link
                     to={`/app/u/${member.username}/${listOf[label]}`}
-                    className="-mx-1 -my-0.5 inline-block min-w-6 rounded px-1 py-0.5 text-center text-brand-700 underline underline-offset-2 hover:text-brand-800"
+                    className="-mx-2 -my-1 inline-block min-w-8 rounded-input px-2 py-1 text-brand-700 underline decoration-brand-300 underline-offset-4 hover:bg-brand-50 hover:text-brand-800"
                     aria-label={`${value} ${label.toLowerCase()}, see the list`}
                     data-testid={`profile-${listOf[label]}-link`}
                   >
@@ -972,6 +970,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
             </div>
           ))}
         </dl>
+        {/* The actions, across the width: Edit and Share for you; Follow, Clique and Support for someone else. */}
+        <div className="flex min-w-0" data-testid="profile-actions">
+          {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+        </div>
       </div>
     </header>
   )
@@ -1007,7 +1009,7 @@ function OwnProfileActions({ member }: { member: Member }) {
   const pill =
     'inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-4 py-[9px] text-sm font-semibold transition-colors duration-150 ease-out'
   return (
-    <div className="flex flex-wrap justify-end gap-2">
+    <div className="grid w-full grid-cols-2 gap-2">
       <Link to="/app/profile?edit=1" className={clsx(pill, 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40')}>
         Edit profile
       </Link>
@@ -1022,7 +1024,7 @@ function ProfileActions({ member, onChange }: { member: Member; onChange: () => 
   // The official account (20261225000000) is not a creator: follow or unfollow only.
   if (useIsOfficial(member.id)) return <OfficialProfileActions memberId={member.id} followedByMe={member.followedByMe} onChange={onChange} />
   return (
-    <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+    <div className="flex w-full flex-wrap items-start gap-2">
       <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
       <SupportButton creator={member} />
     </div>

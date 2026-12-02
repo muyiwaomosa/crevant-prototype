@@ -403,6 +403,97 @@ describe('UX-19: profile covers', () => {
 
 // ---------------------------------------------------------------------------
 
+describe('UX-50: covers switched on, end to end in the members area', () => {
+  it('the profile header: the cover across the column, the picture over its edge, then name, bio, counts and the actions; Add cover sits on the cover', async () => {
+    const { api } = makeApi({ coverStatus: async () => STATUS(), coverLinks: async () => ({}) })
+    renderAt('/app/profile', api)
+    const band = await screen.findByTestId('profile-cover-band')
+    const header = screen.getByTestId('profile-header')
+    const order = [...header.querySelectorAll<HTMLElement>('[data-testid]')]
+      .map((e) => e.dataset.testid)
+      .filter((t) => ['profile-cover-band', 'profile-picture', 'profile-identity', 'profile-counts', 'profile-actions'].includes(t!))
+    expect(order).toEqual(['profile-cover-band', 'profile-picture', 'profile-identity', 'profile-counts', 'profile-actions'])
+    const add = await within(band).findByRole('button', { name: 'Add cover' })
+    expect(add.className).toMatch(/bottom-3/)
+    // Keyboard reachable: a real button, in the tab order.
+    add.focus()
+    expect(document.activeElement).toBe(add)
+  })
+
+  it('a moderator removes a reported profile’s cover from the report (only while covers are on), and the member’s notice says so', async () => {
+    const report = {
+      id: 'r1',
+      targetType: 'profile',
+      targetId: PRIYA.id,
+      reason: 'spam',
+      priority: false,
+      openReportsForTarget: 1,
+      status: 'open',
+      createdAt: ago(2),
+      resolvedAt: null,
+      details: null,
+      snapshot: { display_name: PRIYA.displayName, username: PRIYA.username },
+      dataPurged: false,
+      targetState: 'live',
+      currentBody: null,
+      targetOwnerId: PRIYA.id,
+    }
+    const removed: Array<[string, string]> = []
+    let enabled = false
+    const { api } = makeApi({
+      moderationAccess: async () => ({ available: true, moderator: true }),
+      modReport: async () => report as never,
+      modMemberRecord: async () => null,
+      coverStatus: async () => STATUS({ enabled }),
+      coverLinks: async () => ({}),
+      modRemoveCover: async (id: string, reason: string) => {
+        removed.push([id, reason])
+        return true
+      },
+    })
+    renderAt('/app/moderation/r1', api)
+    await screen.findByRole('button', { name: 'Dismiss' })
+    await settle()
+    expect(screen.queryByTestId('mod-cover-panel')).toBeNull()
+    cleanup()
+    resetCoverCache()
+    enabled = true
+    renderAt('/app/moderation/r1', api)
+    const panel = within(await screen.findByTestId('mod-cover-panel'))
+    fireEvent.click(panel.getByRole('button', { name: 'Remove cover' }))
+    expect(await panel.findByText('Cover removed. The member gets a notice with the reason.')).toBeTruthy()
+    expect(removed).toEqual([[PRIYA.id, 'spam']])
+    cleanup()
+    const notice = { id: 1, kind: 'cover_removed', targetType: 'profile', targetId: ME.id, reason: 'spam', excerpt: null, endsAt: null, createdAt: ago(1), read: false, appealStatus: null, canAppeal: true, sameModerator: false }
+    const odd = { ...notice, id: 2, kind: 'something_new' }
+    const { api: member } = makeApi({ myNotices: async () => [notice, odd] as never, coverStatus: async () => STATUS(), coverLinks: async () => ({}) })
+    renderAt('/app/notices', member)
+    expect(await screen.findByText('We removed your cover image')).toBeTruthy()
+    expect(screen.getByText(/broke our community guidelines \(.+\)\. Your profile shows the Splitpost cover\./)).toBeTruthy()
+    // A kind this version doesn't know never breaks the page.
+    expect(screen.getByText('A notice about your account')).toBeTruthy()
+  })
+
+  it('the founder’s Control Center names the profile covers switch and why it stays off', async () => {
+    const { api } = makeApi({
+      feedbackAccess: async () => ({ available: true, founder: true }),
+      founderSwitches: async () => ({
+        switches: [{ feature: 'profile_covers', enabled: false, updatedAt: ago(5) }],
+        registrationPaused: true,
+        externalAccessApproved: false,
+        rewardsPaused: false,
+        photosEnabled: true,
+        recent: [],
+      }),
+    })
+    renderAt('/app/control', api)
+    const panel = within(await screen.findByTestId('switches-panel'))
+    expect(panel.getByText('Profile covers: Off')).toBeTruthy()
+    expect(panel.getByText(/Keep it off until Member Privacy Notice 1\.1/)).toBeTruthy()
+    expect(panel.getByRole('button', { name: 'Turn profile covers on' })).toBeTruthy()
+  })
+})
+
 describe('UX-24: Post insights in three views', () => {
   it('Overview: every figure from the detail read; taps on Share are named as taps; not measured is words, never 0', async () => {
     const { api, calls } = makeApi()
