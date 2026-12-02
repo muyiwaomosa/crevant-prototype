@@ -421,6 +421,22 @@ const WIDTHS = (process.env.WIDTHS || '390,1440').split(',').map((w) => width(Nu
           .map((r) => `${r.width.toFixed(1)}x${r.height.toFixed(1)}`),
       )
       if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
+      // UX-37: the default cover fills its band exactly (no layout of its own), is hidden from
+      // assistive technology, and the picture overlaps the band's lower edge.
+      const cover = await page.evaluate(() => {
+        const band = document.querySelector('[data-testid="profile-cover-band"]')
+        const svg = band?.querySelector('[data-testid="profile-cover"]')
+        if (!band || !svg) return null
+        const b = band.getBoundingClientRect()
+        const s = svg.getBoundingClientRect()
+        const problems = []
+        if (Math.abs(b.width - s.width) > 0.5 || Math.abs(b.height - s.height) > 0.5) problems.push(`cover ${s.width}x${s.height} in band ${b.width}x${b.height}`)
+        if (svg.getAttribute('aria-hidden') !== 'true') problems.push('cover not aria-hidden')
+        const av = document.querySelector('[data-testid="profile-header"] [data-avatar]')?.getBoundingClientRect()
+        if (av && !(av.top < b.bottom && av.bottom > b.bottom)) problems.push('picture does not overlap the cover edge')
+        return problems.join(', ') || null
+      })
+      if (cover) errors.push(cover)
       // UX-21: the tour's card never covers the element it spotlights.
       const covered = await page.evaluate(() => {
         const s = document.querySelector('[data-testid="tour-spotlight"]')

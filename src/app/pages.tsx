@@ -871,8 +871,8 @@ function profileCounts(member: Member): Array<[string, number]> {
 
 function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
   // SP-UX-001 UX-10 step 1, as the approved preview (direction B): the 150px
-  // cover across the column under the header band (the default art: the
-  // split seam over a cobalt field, varied by member id), then the identity
+  // cover across the column under the header band (the default art, UX-37
+  // option A: a soft cobalt gradient with one fine split line), then the identity
   // with margin-top -44px: the 88px picture (radius 28, a 4px ring in the
   // page colour, plus the Clique ring) and the actions on one row; the name
   // (24px), the handle (14px), the bio and about (15px), and the counts with

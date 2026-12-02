@@ -8157,7 +8157,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(own.getByRole('link', { name: 'Edit profile' })).toBeTruthy()
     expect(own.getByRole('button', { name: 'Share profile' })).toBeTruthy()
     cleanup()
-    // Another member: a different cover, and Share profile is yours only.
+    // Another member: the same default cover (UX-37 option A), and Share profile is yours only.
     await ready('/app/u/creator_1', f.api)
     expect(within(screen.getByTestId('profile-header')).getByTestId('profile-cover')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Share profile' })).toBeNull()
