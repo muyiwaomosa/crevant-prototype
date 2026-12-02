@@ -94,7 +94,6 @@ const feedPosts: Post[] = [
   post(2, JORDAN, 'Three 20-minute strength sessions you can do in a small flat, no equipment. Which one should I film first?', 3),
   photo(post(3, MARCUS, 'A chair from one sheet of plywood, version 4. Fewer joints, less waste, and it finally holds my weight.', 9), '/media/tour/posts/theo-trail.jpg'),
   post(4, LENA, 'Finished “The Overstory” this weekend. The chapter about the fig tree has stayed with me all day.', 20, { authorInMyClique: true }),
-  post(6, ME, 'Pepper soup for a grey evening: the recipe card is in my highlights. Tell me how yours turns out.', 26, { isMine: true, commentCount: 5, likeCount: 11 }),
 ]
 const comments: Record<string, Comment[]> = {
   [feedPosts[1].id]: [
@@ -109,6 +108,8 @@ const insights = (n: number): AudienceInsights =>
 // ?quiet=1 shows the post insights below the threshold.
 const QUIET = new URLSearchParams(window.location.search).has('quiet')
 const myPosts: Post[] = [
+  // UX-43: Ada's own posts are on her Profile, never on her own Home.
+  post(6, ME, 'Pepper soup for a grey evening: the recipe card is in my highlights. Tell me how yours turns out.', 26, { isMine: true, commentCount: 5, likeCount: 11 }),
   photo(post(11, ME, 'Sunset over the Lagos lagoon on my last evening home.', 30, { isMine: true }), '/media/tour/posts/amara-budget.jpg'),
   post(12, ME, 'Reading list for December: "Small Things Like These", "Americanah" (again), and a cookbook I have been saving, "Jollof Road". Recommendations welcome.', 50, { isMine: true }),
   post(13, ME, 'Found Scotch bonnets at the Saturday market for the first time this year, so of course it became a pot of pepper soup. Nothing warms a grey London evening faster.', 70, { isMine: true }),
@@ -136,7 +137,8 @@ const LEVELS = [
 ]
 const progress: ConnectionProgress = {
   score: 1240,
-  today: 18,
+  // The store's today matches the overview's (UX-41 derives what is left today from both), so ?sp=boostlimit is at the limit everywhere.
+  today: SP === 'boostlimit' ? 200 : 18,
   level: 3,
   levelName: 'Contributor',
   nextLevel: 4,

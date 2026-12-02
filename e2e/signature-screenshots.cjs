@@ -56,8 +56,9 @@ const SCREENS = {
     },
     after: '[data-testid="inline-comments"] textarea',
   },
-  'post-insights': { url: '/app', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="audience-figures"]' },
-  'post-insights-quiet': { url: '/app?quiet=1', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="insights-suppressed"]' },
+  // UX-43: your own posts are on your Profile, never on your own Home.
+  'post-insights': { url: '/app/profile', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="audience-figures"]' },
+  'post-insights-quiet': { url: '/app/profile?quiet=1', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="insights-suppressed"]' },
   audience: {
     url: '/app/insights',
     ready: '[data-testid="audience-summary"]',
@@ -157,7 +158,8 @@ const SCREENS = {
   card: { url: '/app', ready: '[data-testid="post-actions"]', element: () => '[data-testid="post"]', prep: "document.querySelector('[data-testid=\"post\"]').scrollIntoView({ block: 'center' })" },
   // Acceptance set: the engagement row on your own post, and on another member's post with its viewer count.
   'card-mine': {
-    url: '/app',
+    // UX-43: your own posts are on your Profile, never on your own Home.
+    url: '/app/profile',
     ready: '[data-testid="post-actions"]',
     element: () => '[data-testid="post"]:has-text("Pepper soup")',
     prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Pepper soup'))?.scrollIntoView({ block: 'center' })",
