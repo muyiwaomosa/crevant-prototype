@@ -8967,7 +8967,10 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(said.getAttribute('aria-live')).toBe('polite')
     await waitFor(() => expect(said.textContent).toBe('+10 Connection Points, Clique.'))
     expect(f.gam.awardCalls).toEqual([{ postId: id, action: 'save' }])
-    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'))
+    // The confirmed score comes from the server's read; the shown number then counts up to it (600 ms per change,
+    // which a busy CI runner can stretch past waitFor's default second).
+    await waitFor(() => expect(screen.getByTestId('connection-score').getAttribute('data-value')).toBe('1239'))
+    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'), { timeout: 4000 })
     expect(f.gam.progressCalls).toBeGreaterThan(before)
     expect(screen.queryByTestId('recognition')).toBeNull()
   })
@@ -10416,7 +10419,8 @@ describe('SP-UX-002 UX-41: real-time Connection Points feedback', () => {
     expect(float.textContent).toBe(`+${s.ledger()[0].points} CP`)
     expect(float.getAttribute('aria-hidden')).toBe('true')
     await waitFor(() => expect(chipScore()).toBe(1242))
-    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,242'))
+    // The shown number counts up (600 ms), which a busy CI runner can stretch past waitFor's default second.
+    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,242'), { timeout: 4000 })
     expect(screen.getByTestId('connection-today-chip').textContent).toContain('+20')
     expect(session()).toBe('+2 this session2 Connection Points earned this session.')
     expect(screen.getByTestId('points-live').textContent).toBe('+2 Connection Points.')
