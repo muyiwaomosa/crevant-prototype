@@ -129,7 +129,7 @@ export function InlineComments({ post, id, onCount }: { post: Post; id: string; 
           const commentId = await api.addComment(post.id, text, requestId)
           await load()
           // Only what the server confirms is said, beside the comment it is for.
-          void recognize({ postId: post.id, action: 'meaningful_comment' }, { silent: true }).then((c) => {
+          void recognize({ postId: post.id, action: 'meaningful_comment' }, { silent: true, speak: true }).then((c) => {
             if (c && c.points > 0) setConfirmed((m) => ({ ...m, [commentId]: c }))
           })
         }}

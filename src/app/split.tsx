@@ -12,6 +12,7 @@ import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, RE
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
+import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
 /**
@@ -69,7 +70,9 @@ export function MySplitPage() {
       ) : (
         <div data-testid={enabled ? 'split-progression' : 'split-basic'} className="grid gap-3">
           {/* 1. Points earned. */}
-          <div className="mt-1">{p ? <PointsHero p={p} /> : points ? <PointsHeroBasic points={points} /> : null}</div>
+          <div className="mt-1">{p ? <PointsHero p={p} paused={connection?.paused === true} /> : points ? <PointsHeroBasic points={points} /> : null}</div>
+          {/* UX-41: points recorded but not counted yet, apart from the score. */}
+          <PendingNote />
           <div className="grid gap-3" data-testid={unified ? 'split-unified' : 'split-goals'}>
             {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
             <div id="split" className="scroll-mt-20" data-testid="split-qualify">
@@ -286,6 +289,10 @@ function SimulatedTag() {
 function useMyPoints() {
   const api = useAppApi()
   const [points, setPoints] = useState<MyPoints | null | undefined>(undefined)
+  // UX-41: one balance everywhere: read again whenever the shared score moves.
+  const progress = useConnection()?.progress
+  const score = progress?.score
+  const today = progress?.today
   useEffect(() => {
     let live = true
     api.myPoints().then(
@@ -295,7 +302,7 @@ function useMyPoints() {
     return () => {
       live = false
     }
-  }, [api])
+  }, [api, score, today])
   return points
 }
 

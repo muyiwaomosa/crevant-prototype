@@ -17,6 +17,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
 import { useAnnounceAward } from './recognition'
+import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 
 /**
@@ -154,7 +155,9 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
   const api = useAppApi()
   const ref = useRef<HTMLVideoElement>(null)
   // SP-GAM-003: qualified video completion; only the server's result is ever said.
-  const completion = useVideoCompletion(api, post, ref, useAnnounceAward())
+  const announce = useAnnounceAward()
+  // UX-41: the award is counted once in the shared store and shown on the player (the float), by the server's amount.
+  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }))
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -197,6 +200,9 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
         {links === undefined && <div className="absolute inset-0 animate-pulse bg-ink-800" aria-hidden="true" />}
+        <span className="pointer-events-none absolute inset-x-0 bottom-1/3 h-0" aria-hidden="true">
+          <PointsFloat target={{ postId: post.id, action: 'video_completion' }} />
+        </span>
         {links === null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink-100 p-4 text-center text-sm text-ink-700">
             <VideoOff className="h-6 w-6" aria-hidden="true" />

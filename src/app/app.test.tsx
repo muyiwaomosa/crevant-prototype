@@ -138,6 +138,7 @@ import { TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sand
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 /** A brand-new account first sees the value-first welcome (SP-UX-002); these tests then skip it. */
@@ -8348,13 +8349,15 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const before = f.gam.progressCalls
     f.gam.progress = progressAt(1239)
     fireEvent.click(card.getByRole('button', { name: 'Save' }))
-    const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+10 Connection PointsThanks for supporting someone in your Clique!/)
-    expect(msg.closest('[aria-live="polite"]')).toBeTruthy()
+    // SP-UX-002 UX-41: the confirmed amount rises beside Save (no separate message), and is said once, politely.
+    expect((await card.findByTestId('cp-float')).textContent).toBe('+10 CP')
+    const said = screen.getByTestId('points-live')
+    expect(said.getAttribute('aria-live')).toBe('polite')
+    await waitFor(() => expect(said.textContent).toBe('+10 Connection Points, Clique.'))
     expect(f.gam.awardCalls).toEqual([{ postId: id, action: 'save' }])
     await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'))
     expect(f.gam.progressCalls).toBeGreaterThan(before)
-    expect(screen.getAllByTestId('recognition')).toHaveLength(1)
+    expect(screen.queryByTestId('recognition')).toBeNull()
   })
 
   it('a save pending review says so; an action with no award says nothing; a general award has no Clique thanks', async () => {
@@ -8744,8 +8747,9 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     state.paused = true
     state.ended = true
     fireEvent.ended(player)
-    const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+15 Connection PointsThanks for supporting someone in your Clique!/)
+    // SP-UX-002 UX-41: the server's amount rises on the player and is said once.
+    expect((await screen.findByTestId('cp-float')).textContent).toBe('+15 CP')
+    await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+15 Connection Points, Clique.'))
     const last = f.gam.videoReports[f.gam.videoReports.length - 1]
     expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000]], final: true })
     // Done for this video: playing again opens no new session.
@@ -9072,7 +9076,9 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     fireEvent.click(repost)
     expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
     expect(screen.getByTestId('toast-action').textContent).toBe('Undo')
-    expect(await screen.findByText('+5 Connection Points')).toBeTruthy()
+    // SP-UX-002 UX-41: the confirmed points rise beside Repost, not in a second message.
+    expect((await within(repost).findByTestId('cp-float')).textContent).toBe('+5 CP')
+    expect(screen.queryByText('+5 Connection Points')).toBeNull()
     expect(f.gam.awardCalls).toEqual([{ postId: expect.any(String), action: 'repost' }])
     expect(document.body.textContent).not.toMatch(/\d+ (people|followers|members) (will )?see/)
   })
