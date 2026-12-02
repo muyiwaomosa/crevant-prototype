@@ -1,61 +1,70 @@
 # SP-UX-002 founder handover
 
-Prepared under delegated implementation authority while the founder was away.
-Nothing here is a founder approval. Production is unchanged: `main` e302159,
+Updated Dec 2, 2026. Prepared under delegated implementation authority; nothing
+here is a founder approval. Production today: frontend `main` dddcfc9 live
+(PR #193 and the PR #194 compatibility fix), database through 20261231600000,
 rewards paused, unified economy off, advertising off, registration closed, no
-Production database applies, no new policies published.
+new policies published.
 
 ## 1. Where things stand
 
 | Priority | Scope | State |
 |---|---|---|
-| 1 | M4 Home feed and UX-43, UX-44 lists, M5 pilot settings, package A, UX-41 live points, six-stop tour, UX-46 toast, default cover | Built, integrated, verified |
-| 2 | UX-45 Post Connection Score (M6b) | Built, switch off |
-| 3 | UX-47 founder-managed advertising, lifecycle A and B | Built on the existing engine, ads off |
-| 4 | UX-42 messaging | Database layer prepared on its own branch, switch off, no UI |
-| Extra | M6 Discover affinity and member controls | Built, switch off |
+| 1 | M4 Home feed and UX-43, UX-44 lists, M5 pilot settings, package A, UX-41 live points, six-stop tour, UX-46 toast, default cover | Frontend live; database pending (release below) |
+| 2 | UX-45 Post Connection Score (M6b) | Built, switch off; database pending |
+| 3 | UX-47 founder-managed advertising, lifecycle A and B | Built, ads off; database pending |
+| 4 | UX-42 messaging | Database layer prepared on `claude/sp-ux-002-dm`, switch off, no UI; not in this release |
+| Extra | M6 Discover affinity and member controls | Built, switch off; database pending |
 
-Integrated build: branch `claude/sp-ux-002-impl` at 723fe41, open as draft PR #193
-marked do not merge, CI green on every check. Local verification: rollback chain
-201/0, member workflow 101/0, integration 135/0, guards 154/0, node 314/0,
-vitest 1351, 26 of 26 browser journeys, 108 screenshot scenarios at 360 to 1440
-with accessibility checks, restore drill and recovery exercise. The December 8
-integrated verification target is met.
+Immediate objective: the integrated database release, so you can test the
+fully integrated app. Exact steps: **DATABASE-RELEASE.md**.
 
-## 2. What needs you, in order
+## 2. Release blockers (needed for the database release, nothing else)
 
-1. **Member Production check-mode run (DD-16).** The new ads safeguard stops every
-   member workflow if the ads switch is on while ads are not approved. Migration
-   20261212000000 created that switch on, and no release record printed its value.
-   If the check stops on ads, switch advertising off in the Control Center.
-2. **Staging environment approval (DD-08)** so the five migrations can be applied
-   and checked on hosted staging.
-3. **Review the delegated decisions** that ask for ratification (DD-01, 06, 07, 09,
-   12, 16, 18 in DELEGATED-DECISIONS.md).
-4. **Founder-reserved decisions** FR-01 to FR-08: Discover rules, repost reversal
-   details, the post score calculation and indicator, Rules 1.2 and notice v1.1,
-   advertising policy and activation, follow-list notice line, messaging D1 to D11.
-5. **Release gates:** database applies to member Production, then the frontend
-   merge of PR #193, then any switch or economic activation. Each is yours to
-   authorize.
+| # | Decision or action | Where |
+|---|---|---|
+| R1 | Dispatch the staging apply and approve the `staging` environment (G1) | DATABASE-RELEASE.md S1 |
+| R2 | Production check run (G2). If it stops on ads, switch Advertising off in the Control Center (DD-16) and rerun | P1 |
+| R3 | Record backup time T (the Dec 2 scheduled backup is valid until about Dec 3 10:00 UTC); optional native dumps | Section 4 |
+| R4 | Production apply with the phrase and backup confirmation (G3) | P2 |
 
-## 3. Things to know
+No Edge Function deployment, switch, policy or activation is part of this
+release.
 
-- The repo's ads check was renumbered 054 to 057 during integration.
-- With `discover_affinity` on, For you shows the server order in one grid with
-  exploration posts mixed in at positions 7, 14, 21 and 28.
-- Known gaps carried from before: Post Insights shows 0 verified shares while
-  points are paused, and viewer counts miss video watches completed while paused.
-  Both need replacing approved M2 functions, so they wait for you.
-- Messaging recommends: a message from someone the recipient follows goes straight
-  in, anyone else's arrives as a request; Realtime Broadcast on private channels
-  carrying only a conversation id, with polling as the fallback. Realtime quota
-  figures should be checked on the billing page before launch.
+## 3. Governance (before the next frontend merge, not a release blocker)
 
-## 4. Schedule
+| # | Item | State |
+|---|---|---|
+| GV1 | Lessons of PR #193 and #194: merging to `main` deploys the frontend; frontend must work with the database Production has now | `docs/RELEASE-GOVERNANCE.md` on `claude/release-compat-guard` |
+| GV2 | Automated checks on every PR: a static guard (every RPC the app calls exists on Production or is declared with its tested fallback) and a browser sweep against a Production-shaped database | Same branch, in progress; then a PR for your merge (CI only, no app change) |
 
-December 8 integrated verification: done. December 17 to 19 acceptance and
-December 23 launch: no new implementation risk. The critical path is your
-approvals, the hosted staging run, and the policy and counsel items.
+## 4. Decisions that can wait until after deployment
 
-See STATUS.md and DELEGATED-DECISIONS.md for detail.
+None of these blocks the release; all their features stay off.
+
+| # | Decision | Recommendation | Affects |
+|---|---|---|---|
+| FR-01 | Discover affinity rules and exploration layout | Approve as proposed; exploration mixed in | `discover_affinity` |
+| FR-02 | Repost reversal details | Literal rule; follow the paused recommendation | M5 (inert flag) |
+| FR-03 | Post Connection Score calculation and public indicator | Approve calculation; author only at launch | `post_connection_scores` |
+| FR-04 | Rules 1.2 / gam2-v2 and privacy notice v1.1: counsel review, publication | Review drafts in policy-drafts/ | Activation of the above |
+| FR-05 | Advertising policy texts and Production ads activation | One founder-managed campaign around Jan 5 | `ads`, `adsApproved` |
+| FR-06 | Economic activation and pilot launch | Gates in SP-UX-002 section 6c | Rewards, registration |
+| FR-07 | UX-42 messaging, D1 to D11 (messaging-architecture.md) | Approve the recommended model; launch pilot week 3 or 4 | `claude/sp-ux-002-dm` |
+| FR-08 | Notice line for other members' Followers/Following lists | Add to notice v1.1 | `follow_lists_public` |
+| DD ratifications | DD-01, 06, 07, 09, 12, 16, 18 | See DELEGATED-DECISIONS.md | Already built |
+
+## 5. Known gaps (unchanged, after deployment)
+
+Post Insights shows 0 verified shares while points are paused, and viewer counts
+miss video watches completed while paused. Both need replacing approved M2
+functions, so they wait for you.
+
+## 6. Schedule
+
+December 8 integrated verification: done. Database release: as soon as R1 to R4
+are done (the Dec 2 backup window favours applying before Dec 3 10:00 UTC).
+December 17 to 19 acceptance and December 23 launch: critical path is your
+approvals and the policy and counsel items.
+
+See STATUS.md, DATABASE-RELEASE.md and DELEGATED-DECISIONS.md for detail.

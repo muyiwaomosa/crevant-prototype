@@ -46,9 +46,9 @@ Fresh reset ends at 20261231920000 (61 migrations). Held migrations untouched.
 
 ## Next
 
-1. Done: CI green on draft PR #193 at 723fe41 (one test timing fix). Do not merge: a merge to `main` deploys Production.
-2. Founder on return: a check-mode run of the member Production workflow (DD-16), staging environment approval, then the release gates.
-3. UX-42: founder decisions D1 to D11, then the member UI on `claude/sp-ux-002-dm`.
+1. Integrated database release: DATABASE-RELEASE.md (staging apply, Production check, Production apply; founder gates G1 to G3). Staging frontend moved to `main` dddcfc9 (8167c9e).
+2. Release governance and automated compatibility checks on `claude/release-compat-guard`, then a CI-only PR.
+3. After deployment: decisions in HANDOVER.md section 4.
 
 ## Schedule
 
