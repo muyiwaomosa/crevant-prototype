@@ -351,6 +351,10 @@ begin
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
                                   'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
+  -- SP-UX-002 M6b (20261231910000): the Post Connection Score (cards and the author's Insights section).
+  if to_regprocedure('public.app_post_connection_scores(uuid[])') is not null then
+    expected := expected || array['public.app_post_connection_scores(uuid[])', 'public.app_post_connection_score_detail(uuid)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

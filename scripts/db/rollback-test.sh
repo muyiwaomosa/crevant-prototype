@@ -16,8 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the viewer counts switch
-# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh, the newest, first),
+# Later migrations follow the waitlist: the Post Connection Score
+# (20261231910000, scripts/db/rollback-post-connection-score-test.sh, the newest, first),
+# the viewer counts switch
+# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh),
 # the SP-UX-001 refinement
 # (20261231500000, scripts/db/rollback-ux-refinement-test.sh),
 # the SP-UX-001 baseline
@@ -164,8 +166,23 @@ ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.sche
 UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231400000')")
 UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231500000')")
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
+POSTSCORE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231910000')")
+if [ "$POSTSCORE" = t ]; then
+  # The newest migration (the Post Connection Score, SP-UX-002 M6b) goes first.
+  if [ "$VIEWSW" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the viewer counts switch rollback refuses while the Post Connection Score is recorded" \
+      || bad "the viewer counts switch rollback did not refuse while the Post Connection Score is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-post-connection-score-test.sh; then
+    ok "post connection score: the rollback refuses while a later migration exists or the switch was changed, and otherwise removes only its functions, indexes and switch"
+  else
+    bad "the post connection score rollback tests failed"
+  fi
+fi
 if [ "$VIEWSW" = t ]; then
-  # The newest migration (the viewer counts switch, SP-UX-001 M3) goes first.
+  # Then the viewer counts switch (SP-UX-001 M3).
   if [ "$UXREF" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-refinement.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1230,9 +1247,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$VIEWSW" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+                                                          if [ "$POSTSCORE" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback refuses while the Post Connection Score is recorded" \
+                                                              || bad "the viewer counts switch rollback did not refuse after reapply while the Post Connection Score is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback check passes again" \
+                                                              || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$POSTSCORE" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-post-connection-score.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the viewer counts switch rollback check passes again" \
-                                                            || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the post connection score rollback check passes again" \
+                                                            || bad "post connection score rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \

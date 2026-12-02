@@ -167,6 +167,8 @@ declare
   ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
                                 'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
                                 'app_post_viewer_counts'];
+  -- SP-UX-002 M6b (20261231910000): the Post Connection Score (cards and the author's Insights section).
+  post_score text[] := array['app_post_connection_score_detail', 'app_post_connection_scores'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -253,6 +255,9 @@ begin
   if to_regclass('social.profile_covers') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_refinement) x);
   end if;
+  if to_regprocedure('public.app_post_connection_scores(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || post_score) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -321,9 +326,10 @@ begin
      <> (case when to_regclass('social.profile_covers') is null then 0 else 6 end) then
     raise exception 'FAIL: the 20261231500000 social helpers must exist exactly when that migration is applied';
   end if;
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
-             'post_viewer_counts'), 'discover_repost_lift')
+             'post_viewer_counts'), 'discover_repost_lift'), 'post_connection_scores')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -472,7 +478,7 @@ begin
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
-                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification)\M)') then
+                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|normalized_text)\M)') then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
   if exists (
