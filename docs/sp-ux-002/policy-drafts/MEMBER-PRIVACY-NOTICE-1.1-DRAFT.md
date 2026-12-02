@@ -1,4 +1,4 @@
-> **DRAFT for founder review, December 1, 2026. Not published, not approved, not reviewed by legal counsel.** Proposed replacement for `docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md` (1.0-interim). Clause-by-clause comparison: [MEMBER-PRIVACY-NOTICE-1.1-CHANGES.md](MEMBER-PRIVACY-NOTICE-1.1-CHANGES.md). Before it is dropped in, remove this box, fill the effective date and the pilot dates, remove "(DRAFT)" from the version line, and either complete or remove section 13 (see the CHANGES file). Until then the app's policy registry treats this text as not publishable.
+> **DRAFT for founder review, December 1, 2026. Not published, not approved, not reviewed by legal counsel.** Proposed replacement for `docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md` (1.0-interim). Clause-by-clause comparison: [MEMBER-PRIVACY-NOTICE-1.1-CHANGES.md](MEMBER-PRIVACY-NOTICE-1.1-CHANGES.md). Before it is dropped in, remove this box, fill the effective date and the pilot dates, remove "(DRAFT)" from the version line, and resolve every "[to be confirmed]" note (see the CHANGES file). Until then the app's policy registry treats this text as not publishable.
 
 > **Interim Early Access Policy v1.1. Not reviewed by legal counsel.**
 
@@ -13,7 +13,7 @@ This notice covers the Splitpost member app (app.splitpost.ca) during controlled
 * **Cover images:** you can add a cover image to your profile. We keep only a copy our server makes, without location or camera details (sections 2, 5, 7 and 10).
 * **View counts:** members who can see a post see how many different people viewed it, once at least 5 have. Nobody sees who viewed a post (section 5).
 * **Your Reposts:** the posts you repost are listed on your profile for signed-in members who can see it (section 5).
-* **Discover:** besides the interests you choose, Discover uses the topics of posts you saved, commented on or reposted in the last 30 days. Never likes, views, watch time, points or your Connection Score (section 3).
+* **Discover:** besides the interests you choose, Discover uses the topics of posts you saved, commented on or reposted in the last 30 days. Never likes, views, watch time, points or your Connection Score. You can turn this off or reset it in Settings (sections 3 and 8).
 * **Rewards pilot:** we look at how points are earned and how members engage, in totals and trends, to evaluate the 60-day pilot of the Rewards Rules (section 3).
 
 ## 1. Who we are
@@ -49,7 +49,7 @@ We never collect payment details. We don't sell personal information.
 ## 3. How we use it
 
 * To run Splitpost: your account and profile (including your profile picture and cover image), Home, Discover, Following, Clique, posts, comments, sharing and notices.
-* To suggest posts in Discover. Discover starts from the interests you choose. It also uses the topics of posts you saved, commented on or reposted in the last 30 days, and gives a small lift to posts that several members reposted (counted, never named). It never uses your likes, views, watch time, points or Connection Score. The topics are worked out each time you open Discover: we don't store them as a profile, and nobody else sees them.
+* To suggest posts in Discover. Discover starts from the interests you choose. It also uses the topics of posts you saved, commented on or reposted in the last 30 days, and gives a small lift to posts that several members reposted (counted, never named). It never uses your likes, views, watch time, points or Connection Score, and it never works out an interest in health, faith or family from your activity [to be confirmed]. The topics are worked out each time you open Discover: we don't store them as a profile, and nobody else sees them. In Settings, Discover and interests, you can turn this off, so Discover uses only the interests you choose, and you can reset what Discover has learned, so it ignores your earlier saves, comments and reposts. We keep only your choice and when you last reset.
 * To recognize contributions: Connection Points, simulated earnings, goals and referral eligibility.
 * To evaluate the 60-day pilot of the Rewards Rules (version 1.2, from [Pilot start date: FOUNDER TO CONFIRM] to [Pilot end date: FOUNDER TO CONFIRM]). From the points ledger and activity records we already keep, we look at how points are earned and how members engage: for example points per day and per week, the kinds of contributions, how many points the paused daily limits would have held back, how points are spread across members and creators, and whether members keep coming back. This is reported inside Splitpost, in totals and trends. Unusually high activity can be shown to a person at Splitpost for review under the Rewards Rules (section 8); it never leads to an automatic decision about you. We don't collect anything new for this.
 * To keep Splitpost safe: moderation, blocking, preventing fake accounts, self-referrals and abuse, and security.
@@ -94,6 +94,7 @@ If a breach of security safeguards involving your information creates a real ris
 
 * **A copy of your data, or a correction:** Profile, privacy requests, or email privacy@splitpost.ca. We reply within 30 days.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
+* **Discover:** turn off the use of your activity, or reset what Discover has learned, in Settings, Discover and interests. Discover then uses only the interests you choose, or starts learning again.
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
 * **Complain:** if you aren't satisfied with our answer, you can contact the Office of the Privacy Commissioner of Canada.
 
@@ -107,7 +108,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 
 | Information | How long |
 |---|---|
-| Account, profile (including your cover image's focal point), follows, Clique, likes, saves, blocks | While your account exists |
+| Account, profile (including your cover image's focal point), follows, Clique, likes, saves, blocks, your Discover settings | While your account exists |
 | Posts, comments, photos and videos | Until you delete them or your account (files removed shortly after) |
 | Your cover image | Until you replace or remove it, or delete your account. The old file is removed by the server, usually within 15 minutes. If someone reported your profile, the cover shown at the time is kept with that report until the report's own period ends (see "Reports you send" below) |
 | A record of when you added, changed, repositioned or removed a cover (no image) | 30 days, then removed automatically. Removed with your account, unless someone reported your profile and the report still keeps the cover shown at the time: then until that report's period ends (see "Reports you send" below) |
@@ -125,19 +126,8 @@ When you delete your account, we remove your profile, posts, comments, follows a
 
 We publish every new version with a new version number and date. If a change affects how we use information you've already given us, we'll ask you to accept it first.
 
-**Version 1.1-interim ([Effective date]):** adds cover images (sections 2, 5, 7 and 10), view counts and your Reposts list shown to other members (section 5), Discover's use of your own saves, comments and reposts, and the evaluation of the Rewards Rules pilot (section 3).
+**Version 1.1-interim ([Effective date]):** adds cover images (sections 2, 5, 7 and 10), view counts and your Reposts list shown to other members (section 5), Discover's use of your own saves, comments and reposts (which you can turn off or reset), and the evaluation of the Rewards Rules pilot (section 3).
 
 ## 12. Contact
 
 Privacy: privacy@splitpost.ca. 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada.
-
-## 13. Direct messages [PENDING UX-42 DECISION]
-
-> **Placeholder. FOUNDER TO CONFIRM: complete this section if direct messages ship with this version, or remove it entirely if they don't.** Splitpost has no messaging today.
-
-If Splitpost adds direct messages:
-
-* **What they are:** text-only messages between two members. No photos, videos, files or group conversations.
-* **Who can see them:** only the two members in the conversation. Splitpost staff don't read messages, except that a moderator can see a message that one of the two members reports, to review the report.
-* **How long we keep them:** [Retention period for messages, reported messages and their copies, and what deletion of a message or an account does: FOUNDER TO CONFIRM].
-* **What they're never used for:** messages never earn Connection Points, and they are never used for Discover, for insights shown to creators, or for advertising.

@@ -1,4 +1,4 @@
-> **DRAFT for founder review, December 1, 2026. Not published, not approved, not reviewed by legal counsel.** Proposed replacement for `docs/policies/interim-1.0/REWARDS-RULES.md` (1.1-interim). Clause-by-clause comparison: [REWARDS-RULES-1.2-CHANGES.md](REWARDS-RULES-1.2-CHANGES.md). Before it is dropped in, remove this box, fill every FOUNDER TO CONFIRM field and the effective date, and remove "(DRAFT)" from the version line (see the CHANGES file, "Dropping it in"). Until then the app's policy registry treats this text as not publishable.
+> **DRAFT for founder review, December 1, 2026. Not published, not approved, not reviewed by legal counsel.** Proposed replacement for `docs/policies/interim-1.0/REWARDS-RULES.md` (1.1-interim). Clause-by-clause comparison: [REWARDS-RULES-1.2-CHANGES.md](REWARDS-RULES-1.2-CHANGES.md). Before it is dropped in, remove this box, fill every FOUNDER TO CONFIRM field and the effective date, resolve every "[To be confirmed]" note, and remove "(DRAFT)" from the version line (see the CHANGES file, "Dropping it in"). Until then the app's policy registry treats this text as not publishable.
 
 > **Interim Early Access Policy v1.2. Not reviewed by legal counsel.**
 
@@ -19,10 +19,10 @@ Version: 1.2-interim (DRAFT) | Effective date: [Effective date] | Operator: 1000
 
 * **During the 60-day pilot, the overall daily limit (200 points) and the daily count for each activity are not applied.** Legitimate activity keeps earning points. Splitpost still works out what those limits would have held back, only to evaluate the pilot.
 * **The limit of 100 points a day from one creator's content still applies.** So do the hourly action limits, the eligibility rules, referral review, holds and moderation.
-* **Undoing a repost before its points are settled now removes those points.** Settled points are never taken back, and reposting the same post again never earns twice.
+* **Undoing a repost made from [Effective date] removes its points if they haven't been settled yet.** Settled points, and points for reposts made before [Effective date], are never taken back, and reposting the same post again never earns twice.
 * **If limits come back or change,** you'll be told in advance. It applies going forward only and never removes points already confirmed.
 * The monthly simulated pool stays fixed, so when more points take part, each point is worth less in the simulation.
-* Point values, the 2,500-point qualification target, the Clique ×5 and its 24-hour rule don't change. Likes still earn nothing, and private messages, if Splitpost adds them, will never earn points.
+* Point values, the 2,500-point qualification target, the Clique ×5 and its 24-hour rule don't change. Likes still earn nothing.
 * Points you earned before this version keep the values and states they were given. Nothing is converted.
 
 ## 1. Connection Points
@@ -43,7 +43,7 @@ Connection Points ("points") are how Splitpost recognizes contributions to the c
 | Repost | 5 | 25 | 3 |
 | Share a post outside Splitpost that someone opens and engages with | 5 | 25 | 3 |
 | Qualified referral (section 4) | 20 | | 2 |
-| Liking a post, publishing a post, following, joining a Clique, opening a post, viewing or clicking an ad, sending a private message | 0 | | |
+| Liking a post, publishing a post, following, joining a Clique, opening a post, viewing or clicking an ad | 0 | | |
 
 * **Your Clique: five times the points.** The higher amount applies when the creator has been in your Clique **continuously for at least 24 hours**. Removing a creator and adding them again starts the 24 hours again. It never applies to earlier activity.
 * **Daily limits.**
@@ -57,8 +57,7 @@ Connection Points ("points") are how Splitpost recognizes contributions to the c
   * Your own content never earns you points.
   * Each post earns once per activity: undoing and redoing never earns again.
   * The same comment text earns once in 7 days.
-  * Private messages, if Splitpost adds them, never earn points.
-* **Undoing a repost.** If you undo a repost before its points are settled (section 5), its points are removed, including points under review. Once they're settled, they stay. Reposting the same post again never earns a second time. Points for a share outside Splitpost (above) aren't affected by this.
+* **Undoing a repost.** This applies to reposts whose points were given under these rules (rule version gam2-v2), from [Effective date]. If you undo such a repost before its points are settled (section 5), its points are removed as a reversal (section 8), including the Clique ×5 amount and points under review, whose review then ends. Your Connection Score, level and progress toward qualification go down by the same amount; a qualification already recorded stays. Once the points are settled, they stay, and undoing removes only the repost. A repost you undo still counts toward that day's limits. Reposting the same post again never earns a second time. Undoing a repost whose points were given before [Effective date] never removes them. Points for a share outside Splitpost (above) aren't affected. [To be confirmed: while the monthly rewards settle nothing, for example without a funded pool, every undo is before settlement.]
 * **Points under review.** Points that Splitpost holds for an integrity review stay in your lifetime score, but count toward neither qualification nor the monthly rewards until the review ends.
 * **Removed content.** Content you delete, or content removed under the Community Standards, loses its points. Points restored after a successful appeal come back.
 
@@ -102,7 +101,7 @@ A referral **qualifies** when a person joins through your personal link, confirm
 | 5 | Ambassador | 10,000 |
 | 6 | Champion | 25,000 |
 
-* **Levels are recognition only.** They give no privileges and no different reward percentages. Only verified integrity corrections change your score or level.
+* **Levels are recognition only.** They give no privileges and no different reward percentages. Only reversals under section 8, including an undone repost (section 2), change your score or level. [To be confirmed: counsel]
 * **Supporters qualify** when their lifetime score reaches **2,500 points**, not counting points under review, while they are in good standing, and Splitpost approves it after an integrity review (manual during early access). There are no content or referral quotas.
 * **Creators qualify** for their simulated creator earnings with a one-time set of goals: 20 original posts; posts in 3 different weeks within 28 days; 100 genuine followers; 5 members keeping you in their Clique; 5 returning active supporters. Meeting every goal while in good standing puts you **Under review**, and you become **Qualified** only after an integrity review and Splitpost's approval.
 * Qualification is one-time, is never automatic, and has a recorded reason. Falling below the target later doesn't remove it. Advertising revenue or minimum earnings are never a requirement.
@@ -115,7 +114,7 @@ Your settled simulated rewards are recorded every month but shown as **Locked** 
 ## 8. Reviews, holds and reversals
 
 * Suspicious activity leads to a review, not an assumption of guilt. Unusually high activity, for example during the pilot, can also lead to a review by a person at Splitpost; it never leads to an automatic decision. A hold pauses only the affected points or simulated figures where possible; an account-wide hold needs a documented reason.
-* We may reverse points given in error, for activity found ineligible or fraudulent, for content hidden under the Community Standards, or for a repost undone before its points were settled (section 2). Reversals are new entries in your history, with a reason, and you can appeal.
+* We may reverse points given in error, for activity found ineligible or fraudulent, for content hidden under the Community Standards, or for a repost made under these rules and undone before its points were settled (section 2). Reversals are new entries in your history, with a reason, and you can appeal.
 * Qualification can be revoked only by a documented, appealable decision when confirmed fraud was essential to it.
 
 ## 9. Support Intent
