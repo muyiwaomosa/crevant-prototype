@@ -9,7 +9,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches } from './sessionCaches'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
-import { useAppApi, useMyProfile } from './AppApiContext'
+import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { TourReplayRow } from './tour'
@@ -44,6 +44,11 @@ function Loading({ label }: { label: string }) {
 const activity = (p: Post) => Date.parse(p.activityAt ?? p.createdAt)
 /** UX-43: Home never lists the member's own posts (they are on Profile, in Insights and at their own links). */
 const notMine = (posts: Post[]) => posts.filter((p) => !p.isMine)
+/**
+ * UX-43 before 20261231700000 (no app_home_feed_page): the older feed and the resurfaced shares can still hold the
+ * member's own posts, so they are dropped here by author (the signed-in member's id).
+ */
+export const notByMember = <T extends Post>(posts: T[], memberId: string | undefined): T[] => (memberId ? posts.filter((p) => p.author.id !== memberId) : posts)
 
 /**
  * The feed as shown: the loaded pages plus resurfaced posts, newest activity
@@ -76,12 +81,15 @@ function PostList({
   resurfaced,
   sharedAt = false,
   sharer,
+  skip,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
   onDeleted?: (id: string) => void
   /** Posts already shown elsewhere on the page (Clique first): skipped here, but paging still continues after them. */
   hide?: Set<string>
+  /** Posts never shown here (Home's UX-43 fallback: the member's own); paging still counts them, so no page ends early. */
+  skip?: (p: Post) => boolean
   /** Profiles (SP-DESIGN-002): a three-column grid that opens each post, with the same paging. */
   grid?: boolean
   /**
@@ -101,7 +109,8 @@ function PostList({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const all = [...posts, ...older]
-  const shown = mergeFeed(all, resurfaced ?? [], hide, done)
+  const merged = mergeFeed(all, resurfaced ?? [], hide, done)
+  const shown = skip ? merged.filter((p) => !skip(p)) : merged
   useEffect(() => {
     setOlder([])
     setDone(posts.length < 20)
@@ -281,6 +290,7 @@ function HomeFeed({
   cliqueFirst?: boolean
 }) {
   const api = useAppApi()
+  const memberId = useMaybeMyProfile()?.profile.id
   // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
   // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
   // (UX-04) shares by people the member follows, resurfaced once; never in My Clique.
@@ -288,8 +298,9 @@ function HomeFeed({
     const posts = await api.homeFeed(undefined, filter)
     if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, filter), filter !== 'clique' ? api.feedResurfaced().catch(() => null) : null])
-    return { posts: older, home: false, resurfaced }
-  }, [api, filter])
+    // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
+    return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
+  }, [api, filter, memberId])
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -297,11 +308,14 @@ function HomeFeed({
   }
   const home = page.data?.home === true
   const resurfaced = page.data?.resurfaced ?? null
+  // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
+  const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
+  const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
   const group = useLoad(async () => (cliqueFirst ? api.homePriority() : []), [api, cliqueFirst])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
-  const rest = mergeFeed(feed.data ?? [], resurfaced ?? [], groupIds, true)
+  const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
-  const me = useLoad(async () => (feed.data && feed.data.length === 0 ? api.me() : null), [api, feed.data?.length === 0])
+  const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
     <>
       {filter === 'clique' && (
@@ -335,7 +349,7 @@ function HomeFeed({
         </div>
       )}
       {feed.error !== null && <ErrorNote error={feed.error} />}
-      {filter === 'clique' && feed.data && feed.data.length === 0 && (
+      {filter === 'clique' && visible && visible.length === 0 && (
         <EmptyState
           icon={<Users className="h-7 w-7" />}
           title="Your Clique is quiet"
@@ -347,7 +361,7 @@ function HomeFeed({
           }
         />
       )}
-      {filter !== 'clique' && feed.data && feed.data.length === 0 && me.data && me.data.followingCount > 0 && (
+      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Nothing new yet"
@@ -364,8 +378,8 @@ function HomeFeed({
           }
         />
       )}
-      {filter !== 'clique' && feed.data && feed.data.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
-      {filter !== 'clique' && feed.data && feed.data.length === 0 && me.error !== null && (
+      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
+      {filter !== 'clique' && visible && visible.length === 0 && me.error !== null && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Your feed is quiet"
@@ -390,11 +404,12 @@ function HomeFeed({
       )}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
-      {feed.data && rest.length > 0 && (
+      {feed.data && (rest.length > 0 || (skip !== undefined && feed.data.length >= 20)) && (
         <PostList
           posts={feed.data}
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
+          skip={skip}
           loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, filter)) ?? []) : api.feed(before, filter))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))

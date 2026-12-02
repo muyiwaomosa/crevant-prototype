@@ -129,7 +129,7 @@ vi.mock('./videoPrep', async (importOriginal) => {
   }
 })
 import { clampOffset, coverScale, sourceRect } from './avatars'
-import { AppNotFound, CatchUpPage, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed } from './pages'
+import { AppNotFound, CatchUpPage, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed, notByMember } from './pages'
 import { GuideReplays, HelpPage } from './guide'
 import { AccountPage } from '../public/auth/AccountPage'
 import { Achievements, MySplitPage, NextActions, RewardsReviewPage } from './split'
@@ -2730,16 +2730,21 @@ describe('reporting and moderation (20261124000000)', () => {
     f.seedPost('c1', 'Something unkind')
     f.follows.add(f.key('me', 'c1'))
     const mine = await f.api.createPost('My own post')
-    renderApp('/app', f.api)
-    await screen.findByText('Something unkind')
-    const theirs = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Something unkind'))!
+    expect(mine).toBeTruthy()
+    // Your own post (on its own page: never on your own Home, UX-43): no Report, and its "···" menu has none.
+    renderApp(`/app/post/${mine}`, f.api)
+    await screen.findByText('My own post')
     const own = screen.getAllByTestId('post').find((p) => p.textContent?.includes('My own post'))!
     expect(within(own).queryByRole('button', { name: /^Report/ })).toBeNull()
-    expect(mine).toBeTruthy()
-    // Report is in the post's "···" menu; your own post's menu has none.
     expect(within(own).queryByRole('button', { name: /^More options for this post/ })).toBeNull()
     fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
     expect(within(own).queryByRole('button', { name: /^Report/ })).toBeNull()
+    cleanup()
+    renderApp('/app', f.api)
+    await screen.findByText('Something unkind')
+    expect(screen.queryByText('My own post')).toBeNull()
+    const theirs = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Something unkind'))!
+    // Report is in the post's "···" menu.
     fireEvent.click(within(theirs).getByRole('button', { name: 'More options for this post by Creator 1' }))
     fireEvent.click(within(theirs).getByRole('button', { name: 'Report this post by Creator 1' }))
     const dialog = await screen.findByRole('dialog', { name: 'Report this post' })
@@ -3140,6 +3145,8 @@ describe('feed and posting', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
+    // Publishing returns to Home (UX-46), where your own posts never show (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post')).toBeTruthy()
     expect(sent).toEqual(['Only once, please'])
     expect(screen.getAllByTestId('post')).toHaveLength(1)
@@ -3169,6 +3176,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(ids).toHaveLength(2))
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/)
     expect(ids[1]).toBe(ids[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post')).toBeTruthy()
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
@@ -3208,15 +3216,23 @@ describe('feed and posting', () => {
     seedPost('c1', 'Older post from Creator 1')
     seedPost('c2', 'Not followed, never shown')
     follows.add(key('me', 'c1'))
-    await api.createPost('My newest post')
+    seedPost('c1', 'Newer post from Creator 1')
+    const mine = await api.createPost('My newest post')
     renderApp('/app', api)
+    await screen.findByText('Older post from Creator 1')
     const articles = await screen.findAllByTestId('post')
-    expect(articles.map((a) => within(a).getByText(/ post/i).textContent)).toEqual(['My newest post', 'Older post from Creator 1'])
+    // Your own post is on your Profile and its own page, never on your own Home (UX-43).
+    expect(articles.map((a) => within(a).getByText(/ post/i).textContent)).toEqual(['Newer post from Creator 1', 'Older post from Creator 1'])
     expect(screen.queryByText('Not followed, never shown')).toBeNull()
+    expect(within(articles[0]).queryByRole('button', { name: 'More options for your post' })).toBeNull()
     expect(within(articles[1]).queryByRole('button', { name: 'More options for your post' })).toBeNull()
-    fireEvent.click(within(articles[0]).getByRole('button', { name: 'More options for your post' }))
-    fireEvent.click(within(articles[0]).getByRole('button', { name: 'Delete post' }))
-    fireEvent.click(within(articles[0]).getByRole('button', { name: 'Delete' }))
+    cleanup()
+    renderApp(`/app/post/${mine}`, api)
+    const own = await screen.findByTestId('post')
+    expect(own.textContent).toContain('My newest post')
+    fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.queryByText('My newest post')).toBeNull())
   })
 
@@ -4263,6 +4279,8 @@ describe('photo posts (Build 5.3)', () => {
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
+    // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     const photo = await screen.findByRole('img', { name: /^Photo by / })
     expect(photo.getAttribute('src')).toMatch(/-feed\.jpg$/)
     expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(1)
@@ -4427,7 +4445,7 @@ describe('photo posts (Build 5.3)', () => {
     const f = fakeApi('me', { photos: true })
     const id = f.seedPost('me', 'My photo')
     f.posts.find((p) => p.id === id)!.media = { kind: 'photo', width: 1600, height: 1067, description: null }
-    renderApp('/app', f.api)
+    renderApp(`/app/post/${id}`, f.api)
     await screen.findByText('My photo')
     fireEvent.click(screen.getByRole('button', { name: 'More options for your post' }))
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }))
@@ -4470,6 +4488,8 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'My weekly budget, explained' } })
     fireEvent.change(await screen.findByLabelText('Topic (optional)'), { target: { value: 'money' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post-topic')).toBeTruthy()
     expect(screen.getByTestId('post-topic').textContent).toBe('Money & business')
     expect([...fake.postTopics.values()]).toEqual(['money'])
@@ -4497,7 +4517,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const fake = fakeApi()
     fake.follows.add(fake.key('me', 'c1'))
     fake.seedPost('c1', 'Share this one')
-    fake.seedPost('me', 'My own post')
+    const mineId = fake.seedPost('me', 'My own post')
     renderApp('/app?face=following', fake.api)
     const others = within((await screen.findAllByTestId('post')).find((p) => p.textContent?.includes('Share this one'))!)
     const calls: string[] = []
@@ -4541,8 +4561,12 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     expect(sheet.getAllByRole('button', { name: /^(Share outside Splitpost|Copy link)/ })).toHaveLength(2)
     expect(sheet.getByTestId('share-repost-hint').textContent).toMatch(/use Repost/)
     fireEvent.click(sheet.getByRole('button', { name: 'Close' }))
-    // Your own post: Repost keeps its place but isn't a button (the server refuses reposting your own).
-    const mine = within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('My own post'))!)
+    // Your own post (on its own page; never on your own Home, UX-43): Repost keeps its place but isn't a button
+    // (the server refuses reposting your own).
+    expect(screen.queryByText('My own post')).toBeNull()
+    cleanup()
+    renderApp(`/app/post/${mineId}`, fake.api)
+    const mine = within((await screen.findAllByTestId('post')).find((p) => p.textContent?.includes('My own post'))!)
     expect(mine.getByTestId('repost-action').tagName).toBe('SPAN')
     expect(mine.queryByRole('button', { name: /^Repost/ })).toBeNull()
     fireEvent.click(mine.getByRole('button', { name: 'Share' }))
@@ -4564,6 +4588,9 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const find = async (text: string) => (await screen.findAllByTestId('post')).find((p) => p.textContent?.includes(text))!
     // UX-41: Save sits in save-action, with its points float beside the button.
     await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action']))
+    // Your own cards are on your Profile (never on your own Home, UX-43).
+    cleanup()
+    renderApp('/app/profile', fake.api)
     await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action', 'post-views']))
     cleanup()
     renderApp(`/app/post/${mineId}`, fake.api)
@@ -7945,6 +7972,8 @@ describe('video posts (20261213000000)', () => {
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
+    // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     const player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
     expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
     expect(player.getAttribute('src')).toMatch(/^https:\/\/videos\.test\/p\d+\.mp4$/)
@@ -7993,6 +8022,7 @@ describe('video posts (20261213000000)', () => {
     chooseVideo()
     expect(await screen.findByText(/Ready to post: 0:20/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     let player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
     // Only the start of the file (metadata) loads, so the browser can draw the first frame; never autoplay.
     expect(player.getAttribute('src')).toMatch(/^https:\/\/videos\.test\/p\d+\.mp4#t=0\.1$/)
@@ -8594,6 +8624,36 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
 
+  it('UX-43 without app_home_feed_page: the older feed and resurfaced shares drop the member’s own posts by author, and paging still continues', async () => {
+    const f = setup()
+    const now = Date.now()
+    // A full first page of the older feed (20 rows), two of them the member's own; the server's is_mine is not relied on.
+    const followed = Array.from({ length: 18 }, (_, i) => f.seedPost('c2', `Followed post ${i}`, now - (i + 1) * H))
+    const mine = f.seedPost('me', 'My own post in the older feed', now - 30 * 60_000)
+    const mineToo = f.seedPost('me', 'My second own post', now - 19 * H - 30 * 60_000)
+    const older = f.seedPost('c3', 'An older followed post', now - 40 * H)
+    const mineOlder = f.seedPost('me', 'My own older post', now - 41 * H)
+    const page1 = [asPost(f, mine, { isMine: false }), ...followed.slice(0, 18).map((id) => asPost(f, id)), asPost(f, mineToo, { isMine: false })]
+    const page2 = [asPost(f, older), asPost(f, mineOlder, { isMine: false })]
+    const feed = vi.fn(async (before?: PostCursor) => (before ? page2 : page1))
+    f.api.feed = feed
+    f.api.feedResurfaced = async () => [{ ...asPost(f, mine, { isMine: false }), activityAt: new Date(now).toISOString(), resurfacedAt: new Date(now).toISOString(), sharedBy: A, otherSharers: 0 }]
+    expect(await f.api.homeFeed()).toBeNull()
+    renderApp('/app', f.api)
+    await screen.findByText('Followed post 0')
+    expect(screen.queryByText('My own post in the older feed')).toBeNull()
+    expect(screen.queryByText('My second own post')).toBeNull()
+    expect(bodies()).toHaveLength(18)
+    // The next page still loads (the server sent a full page), starting after the last row it sent, and drops them too.
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
+    await screen.findByText('An older followed post')
+    expect(feed).toHaveBeenLastCalledWith({ createdAt: new Date(now - 19 * H - 30 * 60_000).toISOString(), id: mineToo }, 'all')
+    expect(screen.queryByText('My own older post')).toBeNull()
+    expect(bodies()).toHaveLength(19)
+    expect(notByMember([asPost(f, mine), asPost(f, older)], 'me').map((p) => p.id)).toEqual([older])
+    expect(notByMember([asPost(f, mine)], undefined).map((p) => p.id)).toEqual([mine])
+  })
+
   it('the attribution line reads "A reposted", "A and B reposted" (both linked) or "A and N others reposted"', async () => {
     const f = setup()
     const one = f.seedPost('c4', 'One reposter')
@@ -8810,7 +8870,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     live(f)
     f.follows.add(f.key('me', 'c1'))
     f.seedPost('c1', 'General post')
-    f.seedPost('me', 'My own post')
+    const mineId = f.seedPost('me', 'My own post')
     renderApp('/app', f.api)
     await screen.findAllByTestId('post')
     const byText = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
@@ -8825,7 +8885,11 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       'Nothing for copying. Earns 5 Connection Points only when another signed-in member opens it and engages with the post.',
     ])
     fireEvent.click(sheet.getByRole('button', { name: 'Close' }))
-    // Your own post: no points claims at all.
+    // Your own post (on its own page; never on your own Home, UX-43): no points prompt and no points claims at all.
+    cleanup()
+    renderApp(`/app/post/${mineId}`, f.api)
+    await screen.findByText('My own post')
+    expect(screen.queryByTestId('potential-points')).toBeNull()
     fireEvent.click(within(byText('My own post')).getByRole('button', { name: 'Share' }))
     const own = within(await screen.findByRole('dialog', { name: 'Share your post' }))
     expect(own.queryAllByTestId('share-points')).toHaveLength(0)
@@ -9699,8 +9763,12 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     renderApp('/app', f.api)
     await screen.findByText('Not mine')
     const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
-    // Only on your own posts.
+    // Only on your own posts, which are on your Profile (never on your own Home, UX-43).
     expect(byText('Not mine').queryByTestId('post-views')).toBeNull()
+    expect(screen.queryByText('My post with views')).toBeNull()
+    cleanup()
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My post with views')
     const views = await byText('My post with views').findByRole('link', { name: '12 viewers, see Post insights' })
     expect(views.getAttribute('href')).toBe(`/app/post/${id}/insights`)
     expect(views.className).toContain('ml-auto')
@@ -9732,7 +9800,8 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const f = fakeApi()
     f.seedPost('me', 'A quiet post')
     f.api.postInsights = async () => figures({ suppressed: true, uniqueViewers: null, engagedViewers: null, passiveViewers: null, engagementRate: null, followerViewers: null, nonFollowerViewers: null, cliqueViewers: null, generalViewers: null })
-    renderApp('/app', f.api)
+    // Your own cards are on your Profile (never on your own Home, UX-43).
+    renderApp('/app/profile', f.api)
     // Below the threshold the eye shows no number (never a 0), and still opens Post insights.
     const eye = await screen.findByRole('link', { name: 'Post insights: how this post is doing' })
     expect(eye.textContent).toBe('')
@@ -9745,7 +9814,7 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(screen.getByTestId('insight-views').textContent).not.toMatch(/\d+%|Viewers\d/)
     cleanup()
     f.api.postInsights = async () => null
-    renderApp('/app', f.api)
+    renderApp('/app/profile', f.api)
     await screen.findByText('A quiet post')
     await settle()
     expect(screen.queryByTestId('post-views')).toBeNull()
@@ -9775,14 +9844,23 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(eye.querySelector('a, button')).toBeNull()
     // Below 5 on someone else's post: no eye at all (never a 0, never a made-up figure).
     expect(byText('Their quiet post').queryByTestId('post-views')).toBeNull()
+    // One batched read for every card on screen, never a read per card; and the word is viewers, never views.
+    expect(f.ux.viewerCountCalls.length).toBe(1)
+    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([theirs, quiet].sort())
+    expect(screen.getAllByTestId('post-views').map((e) => `${e.textContent} ${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`).join(' ')).not.toMatch(/\bviews?\b/i)
+    // Your own posts are on your Profile (never on your own Home, UX-43).
+    expect(screen.queryByText('My busy post')).toBeNull()
+    cleanup()
+    f.ux.viewerCountCalls.length = 0
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My quiet post')
     // Your own: the eye opens Post insights, with the number from 5 and without one below.
     const own = await byText('My busy post').findByRole('link', { name: '1.2k viewers, see Post insights' })
     expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
     const ownQuiet = byText('My quiet post').getByRole('link', { name: 'Post insights: how this post is doing' })
     expect(ownQuiet.textContent).toBe('')
-    // One batched read for every card on screen, never a read per card; and the word is viewers, never views.
     expect(f.ux.viewerCountCalls.length).toBe(1)
-    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([mine, quietMine, theirs, quiet].sort())
+    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([mine, quietMine].sort())
     expect(insightReads).toBe(0)
     expect(screen.getAllByTestId('post-views').map((e) => `${e.textContent} ${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`).join(' ')).not.toMatch(/\bviews?\b/i)
     cleanup()
@@ -9818,10 +9896,16 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(chip.closest('[data-testid="post-actions"]')).toBeNull()
     // Never a 0 or a placeholder below the threshold.
     expect(byText('Their unscored post').queryByTestId('post-score')).toBeNull()
-    // Your own: a link to Post insights.
+    // One batched read for every card on screen.
+    expect(f.ux.postScoreCalls.length).toBe(1)
+    // Your own posts are on your Profile (never on your own Home, UX-43): there, a link to Post insights.
+    expect(screen.queryByText('My scored post')).toBeNull()
+    cleanup()
+    f.ux.postScoreCalls.length = 0
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My scored post')
     const own = await byText('My scored post').findByRole('link', { name: 'Post Connection Score 12' })
     expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
-    // One batched read for every card on screen.
     expect(f.ux.postScoreCalls.length).toBe(1)
     cleanup()
     // Post insights: the section only where the server returns it; breakdown and unique contributors, no identities.
@@ -10009,7 +10093,7 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))
     f.seedPost('c1', 'Worth sharing')
-    f.seedPost('me', 'My own post')
+    const mineId = f.seedPost('me', 'My own post')
     renderApp('/app', f.api)
     const theirs = (await screen.findByText('Worth sharing')).closest('[data-testid="post"]') as HTMLElement
     const repost = (await within(theirs).findByTestId('repost-action')) as HTMLButtonElement
@@ -10017,7 +10101,11 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     fireEvent.click(repost)
     expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(screen.queryByText(/followers' Home feeds/)).toBeNull()
-    const mine = screen.getByText('My own post').closest('[data-testid="post"]') as HTMLElement
+    // Your own post (on its own page; never on your own Home, UX-43).
+    expect(screen.queryByText('My own post')).toBeNull()
+    cleanup()
+    renderApp(`/app/post/${mineId}`, f.api)
+    const mine = (await screen.findByText('My own post')).closest('[data-testid="post"]') as HTMLElement
     expect(within(mine).getByTestId('repost-action').dataset.state).toBe('own')
     expect(within(mine).getByTestId('repost-action').tagName).not.toBe('BUTTON')
     cleanup()
@@ -10112,12 +10200,15 @@ describe('UX-46: after publishing from Create', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     await waitFor(() => expect(where()).toBe('/app'))
     expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
-    expect(await screen.findByText('Published from Create')).toBeTruthy()
+    await screen.findByTestId('home-feed')
+    // Home never lists your own post (UX-43): the confirmation's View post is the way to it.
+    expect(screen.queryByText('Published from Create')).toBeNull()
     // Any composer on Home starts empty: the completed post is not kept as a draft.
     for (const box of screen.queryAllByLabelText('Write a post')) expect((box as HTMLTextAreaElement).value).toBe('')
     // View post opens it; Back returns to Home, and Back again to where Create was opened from, never to Create.
     fireEvent.click(screen.getByTestId('toast-action'))
     await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
+    expect(await screen.findByText('Published from Create')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
     await waitFor(() => expect(where()).toBe('/app'))
     fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
@@ -10141,7 +10232,12 @@ describe('UX-46: after publishing from Create', () => {
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     await waitFor(() => expect(where()).toBe('/app'))
+    // Home never lists your own post (UX-43): the newest confirmation's View post opens the second one.
+    const actions = await screen.findAllByTestId('toast-action')
+    fireEvent.click(actions[actions.length - 1])
+    await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
     expect(await screen.findByText('Second')).toBeTruthy()
+    expect(screen.queryByText('First')).toBeNull()
     expect(sent.map((s) => s[0])).toEqual(['First', 'Second'])
     expect(new Set(sent.map((s) => s[1])).size).toBe(2)
   })
