@@ -1,11 +1,14 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Check } from 'lucide-react'
+import { Check, Pause } from 'lucide-react'
 import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
-import type { ConnectionProgress, LatestAward, MemberConnection, PointsScheduleItem, Post, ReferralJourney } from './api'
-import { useAppApi } from './AppApiContext'
+import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
+import { useAppApi, useMaybeMyProfile } from './AppApiContext'
+import { initialPoints, pointsReducer, postKey, type AwardTarget, type Float, type Milestone, type Pending, type PointsAction, type PointsState } from './pointsStore'
+import { PausedNote, PausedTag, PendingPill, PointsLiveRegion, SessionPill, useCountUp, useGain } from './points'
+import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
 
 /**
@@ -25,22 +28,102 @@ type Ctx = {
   progress: ConnectionProgress | null | undefined
   schedule: PointsScheduleItem[] | null | undefined
   refresh: () => Promise<void>
+  /** SP-UX-002 UX-41: the shared points store (pointsStore.ts). Rewards paused for everyone: no points indicator anywhere. */
+  paused: boolean
+  /** Recorded but not counted yet (referral review, integrity hold): never in the score or progress. */
+  pending: Pending
+  /** Points the server confirmed since this visit began. */
+  session: number
+  milestone: Milestone | null
+  floats: Float[]
+  notice: PointsState['notice']
+  spoken: PointsState['spoken']
+  /**
+   * A server-confirmed award for one of the member's own actions. Counted once
+   * (by its ledger row, else the post and action); fresh is false when it was
+   * an earlier award (an unsave and save again), so nothing is said.
+   * floated: shown beside the action, so no other message is needed.
+   */
+  confirm: (target: AwardTarget, award: LatestAward, rows: PointsEntry[] | null, options?: { speak?: boolean }) => { fresh: boolean; floated: boolean }
+  /** While an action's award is being read, the background read leaves its ledger row to it. */
+  begin: (target: AwardTarget) => () => void
+  /** A place beside an action where its float can show (PointsFloat). */
+  anchor: (key: string) => () => void
+  dismissFloat: (id: number) => void
 }
 const ConnectionCtx = createContext<Ctx | null>(null)
 
+/** Reduced motion: no float, numbers change at once. */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Background reconciliation only (delayed awards, other devices): never the primary path, which is the action's own confirmed award. */
+export const RECONCILE_MS = 60_000
+const FOCUS_THROTTLE_MS = 20_000
+
+function savedSession(id: string | undefined): Partial<PointsState> | null {
+  if (!id) return null
+  try {
+    const raw = window.sessionStorage.getItem(`splitpost.points.${id}`)
+    const v = raw ? (JSON.parse(raw) as { session?: unknown }) : null
+    // Only the counter: after a reload the ledger read sets a new starting point, so nothing earlier is counted again.
+    return v && typeof v.session === 'number' && Number.isFinite(v.session) && v.session >= 0 ? { session: v.session } : null
+  } catch {
+    return null
+  }
+}
+
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const api = useAppApi()
-  const [progress, setProgress] = useState<ConnectionProgress | null | undefined>(undefined)
+  const memberId = useMaybeMyProfile()?.profile.id
   const [schedule, setSchedule] = useState<PointsScheduleItem[] | null | undefined>(undefined)
-  const last = useRef(0)
-  const refresh = useCallback(async () => {
-    last.current = Date.now()
-    try {
-      setProgress(await api.connectionProgress())
-    } catch {
-      setProgress(null)
+  // One store, changed synchronously so an award's result is known at once (confirm returns it).
+  const store = useRef<PointsState | null>(null)
+  if (store.current === null) store.current = initialPoints(savedSession(memberId))
+  const [state, setState] = useState<PointsState>(store.current)
+  const apply = useCallback((a: PointsAction) => {
+    const next = pointsReducer(store.current!, a)
+    if (next !== store.current) {
+      store.current = next
+      setState(next)
     }
-  }, [api])
+    return next
+  }, [])
+  const last = useRef(0)
+  const reads = useRef(0)
+  const staleBefore = useRef(0)
+  const inFlight = useRef<Map<string, number>>(new Map())
+  const anchors = useRef<Map<string, number>>(new Map())
+  const refresh = useCallback(async () => {
+    const id = ++reads.current
+    last.current = Date.now()
+    const [progress, features, rows] = await Promise.all([
+      api.connectionProgress().then(
+        (p) => ({ p }),
+        () => null,
+      ),
+      Promise.resolve()
+        .then(() => api.features())
+        .catch(() => null),
+      Promise.resolve()
+        .then(() => api.myPointsHistory())
+        .catch(() => null),
+    ])
+    // A read that began before an award was applied would undo it for a moment: the next read is newer.
+    if (id < staleBefore.current) return
+    if (!progress) {
+      apply({ type: 'unavailable' })
+      return
+    }
+    apply({
+      type: 'loaded',
+      progress: progress.p,
+      paused: features ? features.rewards === false : false,
+      rows: Array.isArray(rows) ? rows : null,
+      inFlight: [...inFlight.current.keys()],
+    })
+  }, [api, apply])
   useEffect(() => {
     void refresh()
     let live = true
@@ -52,15 +135,89 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       live = false
     }
   }, [api, refresh])
-  // Points also move on other pages and devices: read again when the member comes back, at most every 20 seconds.
+  // Background reconciliation: points also move on other pages and devices, and some arrive later (a verified share,
+  // an approved referral). Read again when the member comes back (at most every 20 seconds) and every 60 seconds while visible.
   useEffect(() => {
     const again = () => {
-      if (document.visibilityState === 'visible' && Date.now() - last.current > 20_000) void refresh()
+      if (document.visibilityState === 'visible' && Date.now() - last.current > FOCUS_THROTTLE_MS) void refresh()
     }
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - last.current >= RECONCILE_MS - 1000) void refresh()
+    }, RECONCILE_MS)
     document.addEventListener('visibilitychange', again)
-    return () => document.removeEventListener('visibilitychange', again)
+    window.addEventListener('focus', again)
+    return () => {
+      window.clearInterval(tick)
+      document.removeEventListener('visibilitychange', again)
+      window.removeEventListener('focus', again)
+    }
   }, [refresh])
-  return <ConnectionCtx.Provider value={{ progress, schedule, refresh }}>{children}</ConnectionCtx.Provider>
+  // "This session" survives a reload of the same tab (the balance itself is always the server's).
+  useEffect(() => {
+    if (!memberId) return
+    try {
+      window.sessionStorage.setItem(`splitpost.points.${memberId}`, JSON.stringify({ session: state.session }))
+    } catch {
+      // A courtesy only.
+    }
+  }, [memberId, state.session])
+  const milestoneId = state.milestone?.id
+  useEffect(() => {
+    if (milestoneId === undefined) return
+    const t = window.setTimeout(() => apply({ type: 'milestone-done', id: milestoneId }), 6000)
+    return () => window.clearTimeout(t)
+  }, [milestoneId, apply])
+  const confirm = useCallback<Ctx['confirm']>(
+    (target, award, rows, options) => {
+      const before = store.current
+      const float = anchors.current.has(postKey(target)) && !prefersReducedMotion() && award.status === 'recognized'
+      const after = apply({ type: 'award', target, award, rows, float, speak: float || options?.speak === true })
+      const fresh = after !== before
+      if (fresh) staleBefore.current = reads.current + 1
+      return { fresh, floated: fresh && float }
+    },
+    [apply],
+  )
+  const begin = useCallback((target: AwardTarget) => {
+    const key = postKey(target)
+    inFlight.current.set(key, (inFlight.current.get(key) ?? 0) + 1)
+    return () => {
+      const n = (inFlight.current.get(key) ?? 1) - 1
+      if (n <= 0) inFlight.current.delete(key)
+      else inFlight.current.set(key, n)
+    }
+  }, [])
+  const anchor = useCallback((key: string) => {
+    anchors.current.set(key, (anchors.current.get(key) ?? 0) + 1)
+    return () => {
+      const n = (anchors.current.get(key) ?? 1) - 1
+      if (n <= 0) anchors.current.delete(key)
+      else anchors.current.set(key, n)
+    }
+  }, [])
+  const dismissFloat = useCallback((id: number) => void apply({ type: 'float-done', id }), [apply])
+  const value: Ctx = {
+    progress: state.progress,
+    schedule,
+    refresh,
+    paused: state.paused,
+    pending: state.pending,
+    session: state.session,
+    milestone: state.milestone,
+    floats: state.floats,
+    notice: state.notice,
+    spoken: state.spoken,
+    confirm,
+    begin,
+    anchor,
+    dismissFloat,
+  }
+  return (
+    <ConnectionCtx.Provider value={value}>
+      {children}
+      <PointsLiveRegion spoken={state.spoken} />
+    </ConnectionCtx.Provider>
+  )
 }
 
 /** The shared Connection Score, or null outside the members area (the surfaces then show nothing). */
@@ -173,9 +330,15 @@ export function ConnectionScoreChip() {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const p = ctx?.progress
-  if (!p) return null
-  const m = nextMilestone(p)
-  const pct = Math.round(Math.max(0, Math.min(100, m.pct)))
+  const m = p ? nextMilestone(p) : null
+  const pct = m ? Math.round(Math.max(0, Math.min(100, m.pct))) : 0
+  // UX-41: the score counts up to the confirmed value, the bar extends with a brief seafoam segment.
+  const shownScore = useCountUp(p?.score ?? undefined)
+  const gain = useGain(pct)
+  if (!p || !m || !ctx) return null
+  const paused = ctx.paused
+  const milestone = paused ? null : ctx.milestone
+  const meta = !paused && (ctx.session > 0 || ctx.pending.points > 0 || ctx.pending.referrals > 0)
   return (
     <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
       {/* The preview's .score: cobalt, radius 18, 9px 12px; mark | label, value, level, seam, sub | today. */}
@@ -183,19 +346,35 @@ export function ConnectionScoreChip() {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] bg-brand-600 px-3 py-[9px] text-left text-paper transition-colors duration-150 ease-out hover:bg-brand-500"
+        className={clsx(
+          'relative grid w-full items-center gap-3 overflow-hidden rounded-[18px] bg-brand-600 px-3 py-[9px] text-left text-paper transition-colors duration-150 ease-out hover:bg-brand-500',
+          paused ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[auto_minmax(0,1fr)_auto]',
+        )}
         data-testid="score-chip"
+        data-paused={paused ? 'true' : undefined}
+        data-milestone={milestone ? milestone.key : undefined}
       >
+        {milestone && (
+          <span
+            key={milestone.id}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(100deg,transparent_30%,rgb(255_255_255/.22)_50%,transparent_70%)] motion-safe:block motion-safe:animate-shimmer"
+            data-testid="score-shimmer"
+          />
+        )}
         <SplitpostLogo className="size-8" />
         <span className="min-w-0">
           <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
             <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80">Connection Score</span>
-            <span className="font-display text-title font-extrabold leading-none tabular-nums" data-testid="connection-score">
-              {fmt(p.score)}
+            <span className="font-display text-title font-extrabold leading-none tabular-nums" data-testid="connection-score" data-value={p.score}>
+              {fmt(shownScore)}
             </span>
-            <span className="shrink-0 rounded-full bg-sp-accent/25 px-2 py-0.5 text-caption font-semibold" data-testid="connection-level">
+            <span
+              className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-ink-900' : 'bg-sp-accent/25')}
+              data-testid="connection-level"
+            >
               <span className="sr-only">Level {p.level}, </span>
-              {p.levelName}
+              {milestone?.key.startsWith('level:') ? milestone.title : p.levelName}
             </span>
           </span>
           <span
@@ -208,32 +387,63 @@ export function ConnectionScoreChip() {
             className="relative mt-[7px] block h-1.5 overflow-hidden rounded-full bg-paper/15"
             data-testid="connection-bar"
           >
-            <span className="absolute inset-y-0 left-0 rounded-full bg-sp-accent" style={{ width: `${pct}%` }} />
-          </span>
-          {/* One line: when the tail doesn't fit it wraps onto a hidden second line, so it never cuts mid-word. */}
-          <span className="mt-1 flex h-[1lh] flex-wrap gap-x-[0.3em] overflow-hidden text-caption opacity-85" data-testid="connection-bar-label">
-            <span className="min-w-0 truncate">{m.tail ? m.label.slice(0, -m.tail.length - 1) : m.label}</span>
-            {m.tail && (
-              <>
-                {' '}
-                <span className="whitespace-nowrap">{m.tail}</span>
-              </>
+            <span className="absolute inset-y-0 left-0 rounded-full bg-sp-accent motion-safe:transition-[width] motion-safe:duration-[600ms] motion-safe:ease-out" style={{ width: `${pct}%` }} />
+            {gain && !paused && (
+              <span
+                key={gain.id}
+                aria-hidden="true"
+                className="absolute inset-y-0 rounded-full bg-sp-secondary motion-safe:animate-gain"
+                style={{ left: `${gain.from}%`, width: `max(4px, ${pct - gain.from}%)` }}
+                data-testid="connection-gain"
+              />
             )}
           </span>
+          {paused ? (
+            <span className="mt-1 flex items-center gap-1 truncate text-caption font-semibold" data-testid="connection-paused">
+              <Pause className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate" aria-hidden="true">
+                {POINTS_COPY.pausedChip}
+              </span>
+              <span className="sr-only">{POINTS_COPY.pausedScore}</span>
+            </span>
+          ) : milestone ? (
+            <span className="mt-1 block truncate text-caption font-semibold" data-testid="connection-milestone">
+              {milestone.detail}
+            </span>
+          ) : (
+            // One line: when the tail doesn't fit it wraps onto a hidden second line, so it never cuts mid-word.
+            <span className="mt-1 flex h-[1lh] flex-wrap gap-x-[0.3em] overflow-hidden text-caption opacity-85" data-testid="connection-bar-label">
+              <span className="min-w-0 truncate">{m.tail ? m.label.slice(0, -m.tail.length - 1) : m.label}</span>
+              {m.tail && (
+                <>
+                  {' '}
+                  <span className="whitespace-nowrap">{m.tail}</span>
+                </>
+              )}
+            </span>
+          )}
+          {meta && (
+            <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="connection-chip-meta">
+              <SessionPill n={ctx.session} />
+              <PendingPill pending={ctx.pending} />
+            </span>
+          )}
         </span>
-        <span className="text-right text-caption" data-testid="connection-today-chip">
-          <b className="block font-display text-subhead font-extrabold tabular-nums">+{fmt(p.today)}</b>
-          today<span className="sr-only"> (points earned today)</span>
-        </span>
+        {!paused && (
+          <span className="text-right text-caption" data-testid="connection-today-chip">
+            <b className="block font-display text-subhead font-extrabold tabular-nums">+{fmt(p.today)}</b>
+            today<span className="sr-only"> (points earned today)</span>
+          </span>
+        )}
       </button>
-      <ConnectionSheet p={p} open={open} onClose={close} />
+      <ConnectionSheet p={p} paused={paused} pending={ctx.pending} session={ctx.session} open={open} onClose={close} />
     </section>
   )
 }
 
-function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: boolean; onClose: () => void }) {
+function ConnectionSheet({ p, paused, pending, session, open, onClose }: { p: ConnectionProgress; paused: boolean; pending: Pending; session: number; open: boolean; onClose: () => void }) {
   const toQualify = toQualification(p)
-  const limitReached = p.dailyLimit > 0 && p.today >= p.dailyLimit
+  const limitReached = !paused && p.dailyLimit > 0 && p.today >= p.dailyLimit
   const levels = p.levels.length
   // The preview's score sheet: lede, a 2 x 2 .stat-grid, fine print, then "Open My Split".
   return (
@@ -244,33 +454,52 @@ function ConnectionSheet({ p, open, onClose }: { p: ConnectionProgress; open: bo
       description="All the points you keep, added up. It never resets."
     >
       <div className="grid gap-3" data-testid="connection-card-body">
+        {paused && <PausedNote text={POINTS_COPY.pausedScore} testId="connection-sheet-paused" />}
         <dl className="grid grid-cols-2 gap-2.5">
           <ScoreStat label="Connection Score" value={fmt(p.score)} />
-          <ScoreStat label={p.dailyLimit > 0 ? `Points today, of ${fmt(p.dailyLimit)}` : 'Points today'} value={`+${fmt(p.today)}`} testId="connection-today" />
-          <ScoreStat label="Points this month" value={`+${fmt(p.thisMonth)}`} testId="connection-month" />
+          {!paused && (
+            <ScoreStat label={p.dailyLimit > 0 ? `Points today, of ${fmt(p.dailyLimit)}` : 'Points today'} value={`+${fmt(p.today)}`} testId="connection-today" />
+          )}
+          {!paused && <ScoreStat label="Points this month" value={`+${fmt(p.thisMonth)}`} testId="connection-month" />}
           <ScoreStat label={levels > 0 ? `Level ${p.level} of ${levels}` : `Level ${p.level}`} value={p.levelName} />
         </dl>
+        {!paused && (session > 0 || pending.points > 0 || pending.referrals > 0) && (
+          <p className="m-0 flex flex-wrap gap-1.5" data-testid="connection-sheet-session">
+            {session > 0 && (
+              <span className="inline-flex items-center rounded-full bg-sp-secondary-tint px-2 py-px text-caption font-semibold text-sp-secondary-text">{POINTS_COPY.session(fmt(session))}</span>
+            )}
+            <PendingPill pending={pending} tone="light" />
+          </p>
+        )}
         <p className="m-0 text-caption text-sp-muted" data-testid="connection-next">
           {toQualify !== null
             ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, not counting points under review. Then, in good standing, Splitpost reviews your account before it qualifies.`
             : nextLine(p)}
         </p>
-        <OnHoldNote p={p} className="m-0 text-caption text-sp-muted" />
+        {!paused && <OnHoldNote p={p} className="m-0 text-caption text-sp-muted" />}
         {limitReached && (
           <p className="m-0 text-caption font-semibold text-sp-ink" data-testid="connection-limit">
             You've reached today's points limit. You can keep engaging; points start again tomorrow.
           </p>
         )}
-        {p.cliqueMultiplier > 1 && (
-          <p className="m-0 text-caption text-sp-muted" data-testid="connection-clique-tip">
-            Clique ×{p.cliqueMultiplier} after {fmt(p.cliqueMinAgeHours && p.cliqueMinAgeHours > 0 ? p.cliqueMinAgeHours : 24)} hours.
-          </p>
-        )}
-        {p.dailyLimit > 0 && (
-          <p className="m-0 text-caption text-sp-muted" data-testid="connection-daily-limit">
-            At most {fmt(p.dailyLimit)} Connection Points a day in all.
-          </p>
-        )}
+        {/* The rules stay visible; while paused they are labelled so nothing reads as points building up. */}
+        <div className="grid gap-1" data-testid="connection-rules" data-paused={paused ? 'true' : undefined}>
+          {paused && (
+            <p className="m-0 text-caption text-sp-muted">
+              <PausedTag /> {POINTS_COPY.pausedRulesNote}
+            </p>
+          )}
+          {p.cliqueMultiplier > 1 && (
+            <p className="m-0 text-caption text-sp-muted" data-testid="connection-clique-tip">
+              Clique ×{p.cliqueMultiplier} after {fmt(p.cliqueMinAgeHours && p.cliqueMinAgeHours > 0 ? p.cliqueMinAgeHours : 24)} hours.
+            </p>
+          )}
+          {p.dailyLimit > 0 && (
+            <p className="m-0 text-caption text-sp-muted" data-testid="connection-daily-limit">
+              At most {fmt(p.dailyLimit)} Connection Points a day in all.
+            </p>
+          )}
+        </div>
         <p className="m-0 text-caption text-sp-muted">Levels are recognition only. Connection Points are not money and have no cash value.</p>
         {/* SP-UX-001 r2: the chip offers what to do next first. */}
         <BoostButton onClick={onClose} className="w-full" />
@@ -312,8 +541,10 @@ export function earning(schedule: PointsScheduleItem[]): PointsScheduleItem[] {
  * line; the points themselves come only from the server after the action.
  */
 export function PotentialPoints({ post }: { post: Post }) {
-  const schedule = useConnection()?.schedule
-  if (!schedule || post.isMine) return null
+  const ctx = useConnection()
+  const schedule = ctx?.schedule
+  // UX-41: while points are paused, no amounts are offered on posts.
+  if (!schedule || post.isMine || ctx?.paused) return null
   const clique = post.authorInMyClique
   const video = post.media?.kind === 'video'
   const items = earning(schedule)

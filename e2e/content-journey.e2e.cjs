@@ -196,7 +196,7 @@ async function signIn(page, email) {
     await pageF.getByRole('button', { name: 'Saved (tap to remove)' }).waitFor()
     {
       const ids = await pageF.getByTestId('post-actions').locator(':scope > [data-testid]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
-      check('the actions read Like, Comment, Repost, Share, Save', JSON.stringify(ids) === JSON.stringify(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-button']), ids.join(','))
+      check('the actions read Like, Comment, Repost, Share, Save', JSON.stringify(ids) === JSON.stringify(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-action']), ids.join(','))
     }
     await pageF.getByTestId('share-action').click()
     const sheet = pageF.getByTestId('share-sheet')

@@ -10,6 +10,7 @@ import { useFeatures } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
 import { useConnection } from './connection'
+import { PointsFloat } from './points'
 
 /**
  * Content (IP-4a, 20261202000000): post topics, saves, reposts and editing.
@@ -132,19 +133,23 @@ export function SaveButton({ post }: { post: Post }) {
   }
   return (
     <>
-      <button
-        type="button"
-        disabled={busy}
-        aria-pressed={saved}
-        aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
-        title={saved ? 'Saved' : 'Save'}
-        onClick={() => void toggle()}
-        className={clsx(actionClass, saved && 'text-brand-600')}
-        data-testid="save-button"
-      >
-        {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
-        <Bookmark key={popped} className={clsx('size-5', saved && 'fill-current', popped > 0 && saved && 'motion-safe:animate-pop')} aria-hidden="true" />
-      </button>
+      {/* The float sits beside the button, not in it, so the button's visible text stays its name (WCAG 2.5.3). */}
+      <span className="relative inline-flex" data-testid="save-action">
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={saved}
+          aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
+          title={saved ? 'Saved' : 'Save'}
+          onClick={() => void toggle()}
+          className={clsx(actionClass, 'relative', saved && 'text-brand-600')}
+          data-testid="save-button"
+        >
+          {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
+          <Bookmark key={popped} className={clsx('size-5', saved && 'fill-current', popped > 0 && saved && 'motion-safe:animate-pop')} aria-hidden="true" />
+        </button>
+        <PointsFloat target={{ postId: post.id, action: 'save' }} />
+      </span>
       {error !== null && (
         <span className="sr-only" role="alert">
           {messageFor(error)}
@@ -428,9 +433,9 @@ export function RepostButton({ post }: { post: Post }) {
           return
         }
         toast({ tone: 'success', title: REPOSTED_TOAST, action: { label: 'Undo', onClick: () => void toggleRef.current(false) } })
-        // Points only once the server confirms the award, in their own toast.
+        // Points only once the server confirms the award: beside the button (UX-41), or in their own toast where it can't float.
         const confirmed = await recognize({ postId: post.id, action: 'repost' }, { silent: true })
-        if (confirmed)
+        if (confirmed && !confirmed.floated)
           toast(
             confirmed.points > 0
               ? { tone: 'earn', title: confirmed.title, body: confirmed.detail || undefined, points: confirmed.points }
@@ -464,10 +469,11 @@ export function RepostButton({ post }: { post: Post }) {
         aria-pressed={reposted}
         onClick={() => void toggle(!reposted)}
         title={reposted ? 'Reposted (tap to undo)' : 'Repost to your followers'}
-        className={clsx(actionClass, reposted && 'text-brand-600')}
+        className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
         data-testid="repost-action"
         data-state={reposted ? 'reposted' : 'not-reposted'}
       >
+        <PointsFloat target={{ postId: post.id, action: 'repost' }} />
         <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
         {/* Named "Reposted, 2 reposts" or "Repost" (WCAG 2.5.3: the visible count is in the name). */}
         <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
@@ -517,7 +523,8 @@ export function ShareAction({ post }: { post: Post }) {
   }, [open, post.isMine, api])
   // Before the content migration the card had no Share (today's behaviour); without public links there is nothing to share outside.
   if (!available || !features.sharing) return null
-  const points = post.isMine ? { followers: null, outside: null, copy: null } : sharePointsText(schedule, connection?.progress?.cliqueMinAgeHours)
+  // UX-41: no points claims while points are paused.
+  const points = post.isMine || connection?.paused ? { followers: null, outside: null, copy: null } : sharePointsText(schedule, connection?.progress?.cliqueMinAgeHours)
   const first = post.author.displayName.split(/\s+/)[0] || post.author.displayName
 
   /** The tokenized link for this share (null token before the function exists, or on your own post). */
@@ -546,7 +553,7 @@ export function ShareAction({ post }: { post: Post }) {
   function afterShare(token: string | null, channel: 'copy_link' | 'share_sheet') {
     const title = channel === 'copy_link' ? 'Link copied' : 'Link shared'
     if (token) {
-      toast({ tone: 'success', title, body: SHARE_POINTS_NOTE })
+      toast({ tone: 'success', title, body: connection?.paused ? undefined : SHARE_POINTS_NOTE })
       return
     }
     toast({ tone: 'success', title })

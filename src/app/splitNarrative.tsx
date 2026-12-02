@@ -5,7 +5,8 @@ import { Bookmark, ChevronDown, Heart, Info, MessageCircle, PenLine, PlayCircle,
 import { Skeleton, buttonClass } from '../components/ui'
 import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
-import { OnHoldNote, fmt, qualifyingScore } from './connection'
+import { OnHoldNote, fmt, qualifyingScore, useConnection } from './connection'
+import { PausedNote, useCountUp } from './points'
 import { ENTITLEMENT, StatusPill } from './progression'
 import type { Enabled } from './journey'
 import { actionLabel, entryTags, recentSources } from './pointsLabels'
@@ -124,9 +125,11 @@ function HeroLabel({ children, help }: { children: ReactNode; help?: string }) {
 }
 
 function HeroValue({ value }: { value: number }) {
+  // UX-41: counts up to a newly confirmed value (at once with reduced motion).
+  const shown = useCountUp(value)
   return (
-    <p className="font-display text-hero font-extrabold leading-none tabular-nums" data-testid="split-connection-total">
-      {fmt(value)}
+    <p className="font-display text-hero font-extrabold leading-none tabular-nums" data-testid="split-connection-total" data-value={value}>
+      {fmt(shown)}
     </p>
   )
 }
@@ -136,7 +139,7 @@ function HeroValue({ value }: { value: number }) {
  * Score, then today and this month, as on the Score chip. No seam graphic,
  * no dollar figure; how close to qualifying is the next section.
  */
-export function PointsHero({ p }: { p: ConnectionProgress }) {
+export function PointsHero({ p, paused = false }: { p: ConnectionProgress; paused?: boolean }) {
   const stats: Array<[string, string, string]> = [
     // Points, as on the Score chip ("+18 today"); screen readers hear "points".
     ['today', 'today', `+${fmt(p.today)}`],
@@ -146,19 +149,24 @@ export function PointsHero({ p }: { p: ConnectionProgress }) {
     <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero">
       <HeroLabel help={SCORE_HELP}>Connection Score</HeroLabel>
       <HeroValue value={p.score} />
-      <dl className="relative flex flex-wrap gap-x-[18px] gap-y-1 text-meta" data-testid="split-hero-stats">
-        {stats.map(([key, label, value]) => (
-          <div key={key} className="flex flex-col-reverse" data-testid={`split-hero-${key}`}>
-            <dt>
-              {label}
-              {(key === 'today' || key === 'month') && <span className="sr-only"> (points earned)</span>}
-            </dt>
-            <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {/* UX-41: while points are paused, no points counters: one plain line instead. */}
+      {paused ? (
+        <PausedNote tone="dark" className="relative" />
+      ) : (
+        <dl className="relative flex flex-wrap gap-x-[18px] gap-y-1 text-meta" data-testid="split-hero-stats">
+          {stats.map(([key, label, value]) => (
+            <div key={key} className="flex flex-col-reverse" data-testid={`split-hero-${key}`}>
+              <dt>
+                {label}
+                {(key === 'today' || key === 'month') && <span className="sr-only"> (points earned)</span>}
+              </dt>
+              <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   )
 }
@@ -657,6 +665,10 @@ export function usePointsHistory() {
   const [error, setError] = useState<unknown>(null)
   const [more, setMore] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  // UX-41: read again whenever the shared score moves, so the list agrees with the score at the top.
+  const progress = useConnection()?.progress
+  const score = progress?.score
+  const today = progress?.today
   useEffect(() => {
     let live = true
     api.myPointsHistory().then(
@@ -666,7 +678,7 @@ export function usePointsHistory() {
     return () => {
       live = false
     }
-  }, [api])
+  }, [api, score, today])
   async function older() {
     if (!rows || rows.length === 0) return
     setLoadingOlder(true)

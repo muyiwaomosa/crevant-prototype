@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { PublicPostPage } from '../public/PublicPostPage'
+import { POINTS_COPY } from './pointsCopy'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../auth/AuthProvider'
 import {
@@ -138,6 +139,7 @@ import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isS
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 /** A brand-new account first sees the value-first welcome (SP-UX-002); these tests then skip it. */
@@ -4515,11 +4517,12 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const order = (card: HTMLElement) =>
       [...within(card).getByTestId('post-actions').children].filter((el) => el.getAttribute('data-testid')).map((el) => el.getAttribute('data-testid'))
     const find = async (text: string) => (await screen.findAllByTestId('post')).find((p) => p.textContent?.includes(text))!
-    await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-button']))
-    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-button', 'post-views']))
+    // UX-41: Save sits in save-action, with its points float beside the button.
+    await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action']))
+    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action', 'post-views']))
     cleanup()
     renderApp(`/app/post/${mineId}`, fake.api)
-    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-button', 'post-views']))
+    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-action', 'post-views']))
   })
 
   it('the author edits their post: the text and topic change, "Edited" shows, and the earlier version is kept', async () => {
@@ -8397,13 +8400,15 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const before = f.gam.progressCalls
     f.gam.progress = progressAt(1239)
     fireEvent.click(card.getByRole('button', { name: 'Save' }))
-    const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+10 Connection PointsThanks for supporting someone in your Clique!/)
-    expect(msg.closest('[aria-live="polite"]')).toBeTruthy()
+    // SP-UX-002 UX-41: the confirmed amount rises beside Save (no separate message), and is said once, politely.
+    expect((await card.findByTestId('cp-float')).textContent).toBe('+10 CP')
+    const said = screen.getByTestId('points-live')
+    expect(said.getAttribute('aria-live')).toBe('polite')
+    await waitFor(() => expect(said.textContent).toBe('+10 Connection Points, Clique.'))
     expect(f.gam.awardCalls).toEqual([{ postId: id, action: 'save' }])
     await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'))
     expect(f.gam.progressCalls).toBeGreaterThan(before)
-    expect(screen.getAllByTestId('recognition')).toHaveLength(1)
+    expect(screen.queryByTestId('recognition')).toBeNull()
   })
 
   it('a save pending review says so; an action with no award says nothing; a general award has no Clique thanks', async () => {
@@ -8793,8 +8798,9 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     state.paused = true
     state.ended = true
     fireEvent.ended(player)
-    const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+15 Connection PointsThanks for supporting someone in your Clique!/)
+    // SP-UX-002 UX-41: the server's amount rises on the player and is said once.
+    expect((await screen.findByTestId('cp-float')).textContent).toBe('+15 CP')
+    await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+15 Connection Points, Clique.'))
     const last = f.gam.videoReports[f.gam.videoReports.length - 1]
     expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000]], final: true })
     // Done for this video: playing again opens no new session.
@@ -9121,7 +9127,9 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     fireEvent.click(repost)
     expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(screen.getByTestId('toast-action').textContent).toBe('Undo')
-    expect(await screen.findByText('+5 Connection Points')).toBeTruthy()
+    // SP-UX-002 UX-41: the confirmed points rise beside Repost, not in a second message.
+    expect((await within(repost).findByTestId('cp-float')).textContent).toBe('+5 CP')
+    expect(screen.queryByText('+5 Connection Points')).toBeNull()
     expect(f.gam.awardCalls).toEqual([{ postId: expect.any(String), action: 'repost' }])
     expect(document.body.textContent).not.toMatch(/\d+ (people|followers|members) (will )?see/)
   })
@@ -9626,5 +9634,431 @@ describe('UX-46: after publishing from Create', () => {
     expect(where()).toBe('/app/new')
     expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Keep me')
     expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+  })
+})
+
+describe('SP-UX-002 UX-41: real-time Connection Points feedback', () => {
+  const LEVELS = [
+    { level: 1, name: 'Member', threshold: 0 },
+    { level: 2, name: 'Connector', threshold: 100 },
+    { level: 3, name: 'Contributor', threshold: 500 },
+    { level: 4, name: 'Influencer', threshold: 2500 },
+    { level: 5, name: 'Ambassador', threshold: 10000 },
+    { level: 6, name: 'Champion', threshold: 25000 },
+  ]
+  const SCHEDULE: PointsScheduleItem[] = [
+    { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+  ]
+  const at = (score: number, today: number, onHold = 0): ConnectionProgress => {
+    const i = [...LEVELS].reverse().find((l) => score >= l.threshold)!
+    const next = LEVELS.find((l) => l.level === i.level + 1) ?? null
+    return {
+      score,
+      today,
+      level: i.level,
+      levelName: i.name,
+      nextLevel: next?.level ?? null,
+      nextName: next?.name ?? null,
+      nextThreshold: next?.threshold ?? null,
+      remaining: next ? next.threshold - score : null,
+      progressPct: next ? Math.floor(((score - i.threshold) * 100) / (next.threshold - i.threshold)) : 100,
+      qualificationTarget: 2500,
+      cliqueMultiplier: 5,
+      levels: LEVELS,
+      thisMonth: today + 300,
+      dailyLimit: 200,
+      meetsQualificationTarget: score - onHold >= 2500,
+      unifiedEconomy: true,
+      unsettled: 0,
+      settled: 0,
+      onHold,
+      qualified: false,
+      qualificationState: 'not_eligible',
+      eligibilityPaused: false,
+      settledLockedCents: 0,
+      settledUnlockedCents: 0,
+      onHoldCents: 0,
+    }
+  }
+  const RULES: Record<string, [number, number]> = { save: [2, 10], meaningful_comment: [3, 15], repost: [5, 25] }
+  /**
+   * A stand-in for the server's award path (sim.award, gam2-v1): each rewarded action writes one ledger row, once per
+   * member, post and action, and moves the score; app_latest_award reads that row back. Likes earn nothing.
+   */
+  function server(f: ReturnType<typeof fakeApi>, start = 1240, opts: { clique?: boolean } = {}) {
+    let id = 100
+    let score = start
+    let today = 18
+    const awards = new Map<string, LatestAward>()
+    f.rewards.history = [{ id: 99, action: 'save', points: 2, redeemable: false, status: 'recognized', createdAt: '2026-11-30T10:00:00Z', creator: null, postId: 'earlier' }]
+    f.gam.progress = at(score, today)
+    f.gam.schedule = SCHEDULE
+    const write = (postId: string, action: string) => {
+      if (awards.has(`${postId}:${action}`)) return
+      const points = RULES[action][opts.clique ? 1 : 0]
+      id += 1
+      score += points
+      today += points
+      f.rewards.history = [{ id, action, points, redeemable: false, status: 'recognized', createdAt: new Date().toISOString(), creator: null, postId }, ...f.rewards.history]
+      awards.set(`${postId}:${action}`, { status: 'recognized', points, clique: opts.clique === true })
+      f.gam.progress = at(score, today)
+    }
+    const save = f.api.save.bind(f.api)
+    f.api.save = async (p) => {
+      await save(p)
+      write(p, 'save')
+    }
+    const repost = f.api.repost.bind(f.api)
+    f.api.repost = async (p) => {
+      await repost(p)
+      write(p, 'repost')
+    }
+    const comment = f.api.addComment.bind(f.api)
+    f.api.addComment = async (p, body, requestId) => {
+      const c = await comment(p, body, requestId)
+      if (body.trim().length >= 20) write(p, 'meaningful_comment')
+      return c
+    }
+    f.api.latestAward = async (postId, action) => {
+      f.gam.awardCalls.push({ postId, action })
+      return awards.get(`${postId}:${action}`) ?? { status: 'none', points: 0, clique: false }
+    }
+    return { ledger: () => f.rewards.history.filter((r) => r.id > 99), score: () => score }
+  }
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+  const chipScore = () => Number(screen.getByTestId('connection-score').getAttribute('data-value'))
+  const session = () => screen.queryByTestId('points-session')?.textContent ?? null
+  async function home(f: ReturnType<typeof fakeApi>) {
+    renderApp('/app', f.api)
+    await screen.findByTestId('connection-card')
+    const card = within(await screen.findByTestId('post'))
+    await waitFor(() => expect((card.getByRole('button', { name: 'Repost' }) as HTMLButtonElement).disabled).toBe(false))
+    return card
+  }
+
+  it('shows the exact amount the server recorded beside Save, then the score counts up and the session counter appears', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Worth keeping')
+    const s = server(f)
+    const card = await home(f)
+    expect(chipScore()).toBe(1240)
+    expect(session()).toBeNull()
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    const float = await within(card.getByTestId('save-action')).findByTestId('cp-float')
+    // The float is the ledger row's amount, never an estimate.
+    expect(s.ledger()).toHaveLength(1)
+    expect(float.textContent).toBe(`+${s.ledger()[0].points} CP`)
+    expect(float.getAttribute('aria-hidden')).toBe('true')
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,242'))
+    expect(screen.getByTestId('connection-today-chip').textContent).toContain('+20')
+    expect(session()).toBe('+2 this session2 Connection Points earned this session.')
+    expect(screen.getByTestId('points-live').textContent).toBe('+2 Connection Points.')
+    // No second message: the float and the chip say it.
+    expect(screen.queryByTestId('recognition')).toBeNull()
+  })
+
+  it('accumulates across several actions (save, repost, a meaningful comment), each by its ledger amount', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Worth supporting')
+    const s = server(f)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+    expect((await within(card.getByTestId('repost-action')).findByTestId('cp-float')).textContent).toBe('+5 CP')
+    await waitFor(() => expect(chipScore()).toBe(1247))
+    fireEvent.click(card.getByRole('button', { name: 'Comment' }))
+    fireEvent.change(await card.findByLabelText('Reply to Creator 1'), { target: { value: 'This is a genuinely useful thread, thank you.' } })
+    fireEvent.click(card.getByRole('button', { name: 'Post' }))
+    expect((await card.findByTestId('comment-confirmed')).textContent).toBe('+3 Connection Points')
+    await waitFor(() => expect(chipScore()).toBe(1250))
+    const total = s.ledger().reduce((n, r) => n + r.points, 0)
+    expect(total).toBe(10)
+    expect(chipScore()).toBe(s.score())
+    await waitFor(() => expect(session()).toBe(`+${total} this session${total} Connection Points earned this session.`))
+    // The bar moved with it (toward the 2,500 qualification target: 1,250 = 50%).
+    expect(screen.getByTestId('connection-bar').getAttribute('aria-valuenow')).toBe('50')
+  })
+
+  it('a like gets its normal confirmation and no Connection Points', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Nice')
+    server(f)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Like' }))
+    await card.findByRole('button', { name: 'Unlike, 1 like' })
+    await settle()
+    expect(f.gam.awardCalls).toEqual([])
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    expect(session()).toBeNull()
+    expect(chipScore()).toBe(1240)
+    expect(screen.getByTestId('points-live').textContent).toBe('')
+  })
+
+  it('never shows an award twice: an unsave and save again, and a reload, show nothing new (award key from the ledger)', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Keep this')
+    const s = server(f)
+    let card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await card.findByTestId('cp-float')
+    await waitFor(() => expect(card.queryByTestId('cp-float')).toBeNull(), { timeout: 2500 })
+    fireEvent.click(card.getByRole('button', { name: 'Saved (tap to remove)' }))
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Saved (tap to remove)' })
+    await settle()
+    await settle()
+    expect(f.gam.awardCalls).toHaveLength(2)
+    expect(card.queryByTestId('cp-float')).toBeNull()
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(s.ledger()).toHaveLength(1)
+    expect(session()).toBe('+2 this session2 Connection Points earned this session.')
+    expect(chipScore()).toBe(1242)
+    // After a reload the same award is still known (it is in the ledger read), so nothing is said again.
+    cleanup()
+    card = await home(f)
+    expect(chipScore()).toBe(1242)
+    fireEvent.click(card.getByRole('button', { name: 'Saved (tap to remove)' }))
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Saved (tap to remove)' })
+    await settle()
+    await settle()
+    expect(card.queryByTestId('cp-float')).toBeNull()
+    expect(chipScore()).toBe(1242)
+    expect(session()).toBe('+2 this session2 Connection Points earned this session.')
+  })
+
+  it('a refresh or a new sign-in keeps the confirmed balance (always the server read)', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Keep this too')
+    server(f)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    cleanup()
+    await home(f)
+    expect(chipScore()).toBe(1242)
+    expect(screen.getByTestId('connection-score').textContent).toBe('1,242')
+    // A new sign-in (a fresh tab): the same balance, and the session counter starts again.
+    cleanup()
+    window.sessionStorage.clear()
+    await home(f)
+    expect(chipScore()).toBe(1242)
+    expect(session()).toBeNull()
+  })
+
+  it('with reduced motion there is no float: the score changes at once and the award is said in the message', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
+    try {
+      const f = fakeApi()
+      f.follows.add(f.key('me', 'c1'))
+      f.seedPost('c1', 'Calm')
+      server(f)
+      const card = await home(f)
+      fireEvent.click(card.getByRole('button', { name: 'Save' }))
+      const msg = await screen.findByTestId('recognition')
+      expect(msg.textContent).toMatch(/^\+2 Connection Points/)
+      expect(screen.queryByTestId('cp-float')).toBeNull()
+      // Never mid-count: the text is the value itself.
+      await waitFor(() => expect(chipScore()).toBe(1242))
+      expect(screen.getByTestId('connection-score').textContent).toBe('1,242')
+      expect(screen.queryByTestId('connection-gain')).toBeNull()
+      expect(screen.getByTestId('points-live').textContent).toBe('')
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it('the Score chip, My Split and Boost your score show the same confirmed balance from one store', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'One balance')
+    server(f)
+    // Boost's own read lags behind (an older score): the store's confirmed figures still win.
+    f.ux.boost = {
+      ruleVersion: 'gam2-v1', rewardsPaused: false, timeZone: 'America/Toronto',
+      actions: [{ action: 'save', label: 'Save a post', earns: true, general: 2, clique: 10, dailyLimit: 5, usedToday: 0, leftToday: 5 }],
+      dailyIssuance: { limit: 200, usedToday: 18, leftToday: 182 }, creatorDailyLimit: 100,
+      clique: { multiplier: 5, minAgeHours: 24, ready: 0, waiting: 0 }, video: { minSeconds: 10, requiredShare: 0.9 },
+      shareRequiresVerification: true, duplicateWindowDays: 7, commentMinChars: 20,
+      progress: { score: 1240, qualifyingScore: 1240, qualificationTarget: 2500, meetsQualificationTarget: false, level: 3, levelName: 'Contributor', nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 1260, progressPct: 37, today: 18, thisMonth: 318 },
+      levels: [], recent: [],
+    }
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    fireEvent.click(screen.getByTestId('score-chip'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Open My Split' }))
+    const total = await screen.findByTestId('split-connection-total')
+    expect(total.getAttribute('data-value')).toBe('1242')
+    expect(total.textContent).toBe('1,242')
+    expect(screen.getByTestId('split-hero-today').textContent).toContain('+20')
+    fireEvent.click(screen.getAllByRole('link', { name: 'Boost your score' })[0])
+    const boost = await screen.findByTestId('boost-score')
+    expect(boost.getAttribute('data-value')).toBe('1242')
+    expect(boost.textContent).toBe('1,242')
+    expect(screen.getByTestId('boost-today').textContent).toContain('+20')
+    expect(screen.getByTestId('boost-today').textContent).toContain('180 of 200 left')
+  })
+
+  it('pending points (review, integrity hold) are shown apart and never added to the score or progress', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Pending')
+    server(f)
+    f.gam.progress = at(1240, 18, 0)
+    f.rewards.history = [
+      { id: 120, action: 'qualified_referral', points: 20, redeemable: true, status: 'pending_review', createdAt: '2026-12-01T10:00:00Z', creator: null, postId: null },
+      ...f.rewards.history,
+    ]
+    await home(f)
+    const pill = await screen.findByTestId('points-pending')
+    expect(pill.textContent).toContain('+20 CP pending review')
+    expect(chipScore()).toBe(1240)
+    expect(screen.getByTestId('connection-today-chip').textContent).toContain('+18')
+    // 1,240 of 2,500, unchanged by the pending 20.
+    expect(screen.getByTestId('connection-bar').getAttribute('aria-valuenow')).toBe('50')
+    expect(screen.getByTestId('connection-score').textContent).toBe('1,240')
+    fireEvent.click(screen.getByTestId('score-chip'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Open My Split' }))
+    expect((await screen.findByTestId('split-connection-total')).textContent).toBe('1,240')
+    expect(screen.getByTestId('points-pending-note').textContent).toBe('+20 CP pending review. Shown separately. Added to your score only if the review confirms it.')
+  })
+
+  it('a pending award from an action is said as pending, kept apart, and nothing floats', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Review me')
+    server(f)
+    f.api.latestAward = async () => ({ status: 'pending_review', points: 2, clique: false })
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByTestId('recognition')).textContent).toMatch(/^\+2 Connection Points pending review/)
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    await settle()
+    expect(session()).toBeNull()
+  })
+
+  it('while points are paused: no CP indicator, no pending, the paused wording on the chip, the sheet, My Split and Boost', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Paused')
+    server(f)
+    f.onb.features = { ...f.onb.features, rewards: false }
+    f.ux.boost = null
+    f.rewards.history = [
+      { id: 120, action: 'qualified_referral', points: 20, redeemable: true, status: 'pending_review', createdAt: '2026-12-01T10:00:00Z', creator: null, postId: null },
+      ...f.rewards.history,
+    ]
+    // While paused the server writes nothing: app_latest_award says none.
+    f.api.latestAward = async (postId, action) => {
+      f.gam.awardCalls.push({ postId, action })
+      return { status: 'none', points: 0, clique: false }
+    }
+    f.api.save = async () => undefined
+    const card = await home(f)
+    const chip = await screen.findByTestId('connection-paused')
+    expect(chip.textContent).toContain(POINTS_COPY.pausedChip)
+    expect(chip.textContent).toContain(POINTS_COPY.pausedScore)
+    expect(screen.queryByTestId('connection-today-chip')).toBeNull()
+    expect(screen.queryByTestId('points-pending')).toBeNull()
+    expect(screen.queryByTestId('potential-points')).toBeNull()
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Saved (tap to remove)' })
+    await settle()
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\+\d+ CP|\+\d+ Connection Points/)
+    fireEvent.click(screen.getByTestId('score-chip'))
+    expect((await screen.findByTestId('connection-sheet-paused')).textContent).toBe(POINTS_COPY.pausedScore)
+    expect(screen.queryByTestId('connection-today')).toBeNull()
+    expect(screen.getByTestId('connection-rules').getAttribute('data-paused')).toBe('true')
+    fireEvent.click(await screen.findByRole('link', { name: 'Open My Split' }))
+    expect((await screen.findByTestId('points-paused')).textContent).toBe(POINTS_COPY.pausedPage)
+    expect(screen.queryByTestId('split-hero-stats')).toBeNull()
+    expect(screen.queryByTestId('points-pending-note')).toBeNull()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Boost your score' })[0])
+    expect((await screen.findByTestId('boost-hero-paused')).textContent).toBe(POINTS_COPY.pausedPage)
+    expect(screen.getByTestId('boost-paused').textContent).toBe(POINTS_COPY.pausedPage)
+    expect(screen.getByTestId('points-paused-tag').textContent).toBe('Paused')
+    expect(screen.queryByTestId('boost-today')).toBeNull()
+    // Never implies points building up (simulated earnings' "Accumulated" label is money, not points).
+    expect(document.body.textContent).not.toMatch(/pending review|will be added|points? (are )?(building|accumulating)|accumulated points/i)
+  })
+
+  it('a level reached gets brief recognition on the chip (no modal), said once', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Big moment')
+    server(f, 495)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+    await waitFor(() => expect(screen.getByTestId('score-chip').getAttribute('data-milestone')).toBe('level:3'))
+    expect(screen.getByTestId('connection-level').textContent).toBe('Level 3, Contributor reached')
+    expect(screen.getByTestId('connection-milestone').textContent).toBe('Level 3, Contributor. Levels are recognition only.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+5 Connection Points. Contributor reached. Level 3, Contributor. Levels are recognition only.'))
+  })
+
+  it('reaching the qualification target gets brief recognition on the chip (no modal)', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Target')
+    server(f, 2495)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+    await waitFor(() => expect(screen.getByTestId('score-chip').getAttribute('data-milestone')).toBe('qualification'))
+    expect(screen.getByTestId('connection-milestone').textContent).toBe('2,500 reached. Splitpost reviews your account next.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a delayed award (a verified share) surfaces on the background re-read, once, and counts in the session', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Shared')
+    server(f)
+    await home(f)
+    await settle()
+    // Someone opened the member's link and engaged: the server wrote the sharer's award in another session.
+    f.rewards.history = [
+      { id: 130, action: 'external_share', points: 5, redeemable: false, status: 'recognized', createdAt: new Date().toISOString(), creator: null, postId: 'shared-post' },
+      ...f.rewards.history,
+    ]
+    f.gam.progress = at(1245, 23)
+    const now = Date.now()
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(now + 30_000)
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('focus'))
+      })
+      expect((await screen.findByTestId('recognition')).textContent).toMatch(/^Your share was verified: \+5 Connection Points/)
+      await waitFor(() => expect(chipScore()).toBe(1245))
+      expect(session()).toBe('+5 this session5 Connection Points earned this session.')
+      // The next re-read finds nothing new.
+      spy.mockReturnValue(now + 60_000)
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      act(() => {
+        window.dispatchEvent(new Event('focus'))
+      })
+      await settle()
+      expect(screen.queryByTestId('recognition')).toBeNull()
+      expect(session()).toBe('+5 this session5 Connection Points earned this session.')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
