@@ -167,6 +167,9 @@ declare
   ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
                                 'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
                                 'app_post_viewer_counts'];
+  -- SP-UX-002 ads lifecycle (20261231920000): the founder's delivery and status history, and the
+  -- three-argument status change (with a reason) beside the two-argument one.
+  ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -252,6 +255,9 @@ begin
   end if;
   if to_regclass('social.profile_covers') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_refinement) x);
+  end if;
+  if to_regclass('ads.campaign_status_events') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ads_lifecycle) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

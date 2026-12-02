@@ -16,8 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the viewer counts switch
-# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh, the newest, first),
+# Later migrations follow the waitlist: the ads lifecycle
+# (20261231920000, scripts/db/rollback-ads-lifecycle-test.sh, the newest, first),
+# the viewer counts switch
+# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh),
 # the SP-UX-001 refinement
 # (20261231500000, scripts/db/rollback-ux-refinement-test.sh),
 # the SP-UX-001 baseline
@@ -164,8 +166,23 @@ ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.sche
 UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231400000')")
 UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231500000')")
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
+ADSLC=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231920000')")
+if [ "$ADSLC" = t ]; then
+  # The newest migration (the ads lifecycle, SP-UX-002 UX-47 build B) goes first.
+  if [ "$VIEWSW" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the viewer counts switch rollback refuses while the ads lifecycle is recorded" \
+      || bad "the viewer counts switch rollback did not refuse while the ads lifecycle is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-ads-lifecycle-test.sh; then
+    ok "ads lifecycle: the rollback refuses while a later migration, a delivery limit or a status log entry exists, and otherwise restores ads.choose, saving and status changes and removes only the lifecycle"
+  else
+    bad "the ads lifecycle rollback tests failed"
+  fi
+fi
 if [ "$VIEWSW" = t ]; then
-  # The newest migration (the viewer counts switch, SP-UX-001 M3) goes first.
+  # Then the viewer counts switch (SP-UX-001 M3).
   if [ "$UXREF" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-refinement.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1230,9 +1247,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$VIEWSW" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+                                                          if [ "$ADSLC" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback refuses while the ads lifecycle is recorded" \
+                                                              || bad "the viewer counts switch rollback did not refuse after reapply while the ads lifecycle is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback check passes again" \
+                                                              || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$ADSLC" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ads-lifecycle.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the viewer counts switch rollback check passes again" \
-                                                            || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the ads lifecycle rollback check passes again" \
+                                                            || bad "ads lifecycle rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \

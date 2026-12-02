@@ -351,6 +351,10 @@ begin
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
                                   'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
+  -- SP-UX-002 ads lifecycle (20261231920000): the founder's status change with a reason, and delivery and status history.
+  if to_regclass('ads.campaign_status_events') is not null then
+    expected := expected || array['public.app_founder_set_campaign_status(uuid,text,text)', 'public.app_founder_ads_lifecycle()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
