@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
@@ -673,8 +673,8 @@ export function MemberPage() {
  * you; Follow, Join Clique and Support for someone else. On your own profile
  * a Reposts tab (SP-UX-001 r2; "Shared" before) lists the posts you reposted
  * to your followers (UX-04), for you only, where the database has it, and
- * on someone else's profile only while profile_reposts is on (UX-33). Your private entries (Your Insights, Help, Settings)
- * follow under the Posts tab only, for you only (UX-34: the Reposts tab is content only).
+ * on someone else's profile only while profile_reposts is on (UX-33). UX-51: no navigation rows here; Insights
+ * and Settings are in the header on every page, Help & getting started and Sign out in Settings.
  */
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
@@ -764,8 +764,6 @@ function MemberProfile({ username }: { username: string }) {
           {postsBody}
         </section>
       )}
-      {/* UX-34: the Reposts tab is content only. Insights and Settings stay in the header, Help & getting started in Settings. */}
-      {m.isMe && (!sharedTab || tab === 'posts') && <OwnerEntries />}
     </div>
   )
 }
@@ -1282,7 +1280,7 @@ export { CliquePage } from './relationships'
 
 /**
  * Your profile (SP-DESIGN-002, P1; UX-004-04): the same profile everyone sees
- * at /app/u/<your username>, with Edit profile and your private entries.
+ * at /app/u/<your username>, with Edit profile and Share profile.
  * Your Insights has its own page (/app/insights); old links to the insight
  * faces (?insights, ?face=…) go there.
  */
@@ -1305,57 +1303,16 @@ export function ProfilePage() {
 }
 
 /**
- * The owner's private entries, after the profile everyone sees (SP-UX-001
- * r2): one row each for Insights (/app/insights, the one Insights hub, also
- * in the header), Help & getting started, and Settings (/app/settings, also in
- * the header). Rendered only on your own profile; nothing is duplicated here.
- */
-function OwnerEntries() {
-  const guide = useGettingStarted()
-  const rows: Array<{ to: string; icon: ReactNode; title: string; detail: string; testId: string }> = [
-    { to: '/app/insights', icon: <BarChart3 className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Insights', detail: 'Your posts, audience and connections', testId: 'insights-entry' },
-    {
-      to: '/app/help',
-      icon: <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />,
-      title: 'Help & getting started',
-      detail: `${guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'} · App tour · How Splitpost works`,
-      testId: 'help-entry',
-    },
-    { to: '/app/settings', icon: <Settings className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Settings', detail: 'Your account, privacy, Clique, saved posts and notices', testId: 'settings-entry' },
-  ]
-  return (
-    <section aria-labelledby="only-you-title" className="mt-8" data-testid="owner-entries">
-      <h2 id="only-you-title" className="mb-1 font-display text-lg font-bold text-ink-900">
-        Only you see this
-      </h2>
-      <p className="mb-3 text-meta text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
-      <ul className="divide-y divide-ink-100 overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]">
-        {rows.map((r) => (
-          <li key={r.to}>
-            <Link to={r.to} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-ink-50" data-testid={r.testId}>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">{r.icon}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-semibold text-ink-900">{r.title}</span>
-                <span className="block truncate text-meta text-ink-600">{r.detail}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/**
  * Settings (/app/settings, SP-UX-001 r2): the gear in the header opens it.
- * The same list that lived at the foot of your profile, now one screen:
- * account, privacy, your Clique, saved posts, notices, and the moderator's
- * and founder's tools for those who have them.
+ * One screen: account, privacy, your Clique, saved posts, notices, the
+ * moderator's and founder's tools for those who have them, and (UX-51, moved
+ * from the profile) Help & getting started with its progress. Sign out is the
+ * last thing on the page.
  */
 export function SettingsPage() {
   const { moderator } = useModeration()
   const { founder } = useFeedbackAccess()
+  const guide = useGettingStarted()
   const settings: Array<[string, string]> = [
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
@@ -1364,7 +1321,6 @@ export function SettingsPage() {
     ['/app/clique', 'Your Clique'],
     ['/app/saved', 'Saved posts'],
     ['/app/notices', 'Notices'],
-    ['/app/help', 'Help & getting started'],
     ['/app/advertise', 'Advertise with Splitpost'],
     ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
     ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
@@ -1373,6 +1329,23 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
       <nav aria-label="Settings" data-testid="settings-list">
+        {/* UX-51: Help & getting started lives here (it left the profile), first, with its progress. */}
+        <Link
+          to="/app/help"
+          className="mb-3 flex min-h-14 items-center gap-3 rounded-3xl bg-white px-4 py-3 ring-1 ring-ink-100 hover:bg-ink-50"
+          data-testid="settings-help"
+        >
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+            <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-semibold text-ink-900">Help & getting started</span>
+            <span className="block truncate text-meta text-ink-600">
+              {guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'} · App tour · How Splitpost works
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+        </Link>
         <ul className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
           {settings.map(([to, label]) => (
             <li key={to}>

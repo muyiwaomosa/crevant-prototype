@@ -278,13 +278,16 @@ async function signIn(page, email) {
     await screenChecks(pageA, 'My Split with Potential monthly support open')
     // Her own profile: the same layout and counts M saw, with her own actions and private entries.
     await pageA.goto(`${APP}/app/profile`)
-    await pageA.getByTestId('owner-entries').waitFor()
+    await pageA.getByTestId('profile-header').waitFor()
     const own = (await pageA.getByTestId('profile-counts').innerText()).replace(/\s+/g, ' ')
     check('her own profile shows the same four counts', /Followers 1/.test(own) && /In Cliques 1/.test(own) && /Active supporters 1/.test(own) && /Published content 1/.test(own), own)
     check('her own profile has the same layout as the one her visitor saw', JSON.stringify(await profileLayout(pageA)) === JSON.stringify(visitorLayout), JSON.stringify([await profileLayout(pageA), visitorLayout]))
-    check('her own profile offers Edit profile, Insights and Settings, and no Follow or "See as others do"',
-      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-entry').count()) === 1 &&
-      (await pageA.getByTestId('settings-entry').count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
+    // UX-51: no Insights / Help / Settings rows on the profile; Insights and Settings are in the header.
+    check('her own profile offers Edit profile, no navigation rows, and no Follow or "See as others do"; Insights and Settings are in the header',
+      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('owner-entries').count()) === 0 &&
+      (await pageA.getByTestId('insights-entry').count()) === 0 && (await pageA.getByTestId('settings-entry').count()) === 0 &&
+      (await pageA.getByTestId('header-insights').getAttribute('href')) === '/app/insights' && (await pageA.getByTestId('header-settings').getAttribute('href')) === '/app/settings' &&
+      (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
       !/See as others/.test(await pageA.locator('main').innerText()))
     await screenChecks(pageA, 'your own profile')
     await ctxA.close()
