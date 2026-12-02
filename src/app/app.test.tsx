@@ -133,7 +133,7 @@ import { PostInsightsPage } from './postInsights'
 import { BoostPage } from './boost'
 import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
-import { TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
+import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
 
 afterEach(() => {
   cleanup()
@@ -5798,7 +5798,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     return Array.from(body.matchAll(/^ {2}([a-zA-Z]+)\(/gm)).map((m) => m[1])
   }
 
-  it('is offered once on Home; Start opens a labelled dialog that spotlights the real Home navigation and walks every stop across the real screens; Done is recorded once', async () => {
+  it('is offered once on Home; Start opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -5815,7 +5815,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(d.getAttribute('aria-labelledby')).toBe('tour-title')
     expect(screen.getByRole('dialog', { name: 'Home' })).toBe(d)
     expect(d.getAttribute('aria-describedby')).toBe('tour-message')
-    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 12')
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 6')
     expect(document.activeElement).toBe(card().getByRole('heading', { level: 2 }))
     // The spotlight is on the real navigation item, not a picture of it.
     expect(d.getAttribute('data-anchor')).toBe('home')
@@ -5823,18 +5823,25 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
     const seen: string[] = []
     const screens: Record<string, string> = {}
-    for (let i = 0; i < 12; i++) {
-      await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
+    for (let i = 0; i < 6; i++) {
+      await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'), { timeout: 3000 })
       seen.push(stop() ?? '')
       screens[stop()!] = (document.querySelector('#main h1')?.textContent ?? '').trim()
-      if (i < 11) next()
+      // The same controls on every stop: Back (hidden on the first), Next (Finish on the last), and Exit tour apart.
+      expect((card().getByTestId('tour-back') as HTMLButtonElement).disabled).toBe(i === 0)
+      expect(card().getByTestId('tour-back').textContent).toBe('Back')
+      expect(card().getByTestId('tour-next').textContent).toBe(i === 5 ? 'Finish' : 'Next')
+      expect(card().getByTestId('tour-exit').textContent).toBe('Exit tour')
+      expect(card().getByTestId('tour-count').textContent).toBe(`Tour · ${i + 1} of 6`)
+      expect(screen.getByTestId('app-tour').textContent).not.toMatch(/Skip/)
+      if (i < 5) next()
     }
-    expect(seen).toEqual(['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'])
+    expect(seen).toEqual(['home', 'discover', 'connect', 'engage', 'points', 'split'])
     // It moved between the real screens.
     expect(screens.discover).toBe('Discover')
     expect(screens.points).toBe('Home')
     expect(screens.split).toBe('My Split')
-    expect(card().getByTestId('tour-next').textContent).toBe('Done')
+    expect(card().getByTestId('tour-next').textContent).toBe('Finish')
     next()
     expect(screen.queryByTestId('app-tour')).toBeNull()
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
@@ -5848,22 +5855,26 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(screen.queryByTestId('app-tour')).toBeNull()
   })
 
-  it('anchors fall back sensibly: the Clique row, else Profile; the Score chip, else My Split', async () => {
+  it('anchors fall back sensibly: the Clique row, else centred with no "isn’t showing" note; the Score chip, else My Split', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     renderApp('/app', fake.api)
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
     next()
-    await waitFor(() => expect(stop()).toBe('clique'))
-    // A new member has no Clique row yet: the stop points at Profile, where the Clique is managed.
-    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('profile'))
-    for (let i = 0; i < 6; i++) next()
+    next()
+    await waitFor(() => expect(stop()).toBe('connect'))
+    // A new member follows nobody yet, so there is no Clique row: the stop reads on its own, centred.
+    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('missing'), { timeout: 3000 })
+    expect(card().queryByTestId('tour-missing')).toBeNull()
+    expect(screen.getByTestId('tour-message').textContent).toMatch(/^Follow creators you enjoy\./)
+    next()
+    next()
     await waitFor(() => expect(stop()).toBe('points'))
     // Without a Connection Score on this database, the points stop points at My Split.
     await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('split'))
   })
 
-  it('practice on the example post never reaches the server: a whole run with a like, a comment, a repost and a share makes no write but the tour’s own progress', async () => {
+  it('practice on the example post never reaches the server: a whole run with a like, a comment and a repost makes no write but the tour’s own progress', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -5877,13 +5888,15 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const entry = await screen.findByTestId('home-tour-entry')
     const before = rec.calls.length
     fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
       const s = stop()
       if (s === 'engage') {
         const practice = within(screen.getByTestId('tour-practice'))
         expect(within(screen.getByTestId('tour-example-post')).getByText('Example')).toBeTruthy()
-        expect(card().getByTestId('tour-next').textContent).toBe('Skip this step')
+        // Optional: Next reads Next before and after practice.
+        expect(card().getByTestId('tour-next').textContent).toBe('Next')
+        expect(practice.queryByTestId('tour-share')).toBeNull()
         fireEvent.click(practice.getByTestId('tour-like'))
         expect(practice.getByTestId('tour-like').getAttribute('aria-pressed')).toBe('true')
         fireEvent.click(practice.getByTestId('tour-comment'))
@@ -5891,15 +5904,10 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
         fireEvent.click(practice.getByTestId('tour-comment-send'))
         expect(practice.getByTestId('tour-example-comment').textContent).toContain('Lovely light')
         expect(practice.getByTestId('tour-practice-feedback').textContent).toMatch(/wasn’t posted/)
+        fireEvent.click(practice.getByTestId('tour-repost'))
+        expect(practice.getByTestId('tour-repost').getAttribute('aria-pressed')).toBe('true')
+        expect(practice.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing went to your followers/)
         expect(card().getByTestId('tour-next').textContent).toBe('Next')
-      }
-      if (s === 'repost') {
-        fireEvent.click(within(screen.getByTestId('tour-practice')).getByTestId('tour-repost'))
-        expect(screen.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing went to your followers/)
-      }
-      if (s === 'share') {
-        fireEvent.click(within(screen.getByTestId('tour-practice')).getByTestId('tour-share'))
-        expect(screen.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing was shared/)
       }
       next()
     }
@@ -5979,8 +5987,8 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     next()
     next()
     next()
-    await waitFor(() => expect(stop()).toBe('create'))
-    await waitFor(() => expect(fake.ux.tourProgress?.tourStep).toBe('create'))
+    await waitFor(() => expect(stop()).toBe('engage'))
+    await waitFor(() => expect(fake.ux.tourProgress?.tourStep).toBe('engage'))
     expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION)
     // Leave mid-way (no Skip): sign in on another device.
     cleanup()
@@ -5989,10 +5997,10 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const entry = await screen.findByTestId('home-tour-entry')
     await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
     expect(within(entry).getByRole('heading', { name: 'Resume the tour' })).toBeTruthy()
-    expect(entry.textContent).toContain('Pick up at stop 4 of 12.')
+    expect(entry.textContent).toContain('Pick up at stop 4 of 6.')
     fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
-    expect(stop()).toBe('create')
-    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 4 of 12')
+    expect(stop()).toBe('engage')
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 4 of 6')
     expect(fake.ux.marks).toEqual([])
     cleanup()
     // Without the migration: this device remembers.
@@ -6002,16 +6010,16 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
     next()
     next()
-    await waitFor(() => expect(stop()).toBe('discover'))
+    await waitFor(() => expect(stop()).toBe('connect'))
     cleanup()
     renderApp('/app', g.api)
     const again = await screen.findByTestId('home-tour-entry')
     expect(again.getAttribute('data-state')).toBe('resume')
     fireEvent.click(within(again).getByRole('button', { name: 'Resume' }))
-    expect(stop()).toBe('discover')
+    expect(stop()).toBe('connect')
   })
 
-  it('Skip and Escape record one dismissal; it is not offered again; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
+  it('Exit tour and Escape record one dismissal; it is not offered again; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -6033,10 +6041,10 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     renderApp('/app/settings', fake.api)
     fireEvent.click(await screen.findByTestId('settings-tour'))
     expect(await screen.findByTestId('app-tour')).toBeTruthy()
-    fireEvent.click(card().getByTestId('tour-skip'))
+    fireEvent.click(card().getByRole('button', { name: 'Exit tour' }))
     expect(screen.queryByTestId('app-tour')).toBeNull()
     await settle()
-    // Dismissed once: the replay's Skip records nothing more.
+    // Dismissed once: the replay's Exit records nothing more.
     expect(fake.ux.marks).toEqual(['tour_dismissed'])
     expect(fake.ux.milestones.tourDismissedAt).toBe(dismissedAt)
     cleanup()
@@ -6044,7 +6052,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     renderApp('/app/help', fake.api)
     fireEvent.click(await screen.findByTestId('help-tour'))
     await screen.findByTestId('app-tour')
-    while (card().getByTestId('tour-next').textContent !== 'Done') next()
+    while (card().getByTestId('tour-next').textContent !== 'Finish') next()
     next()
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_dismissed', 'tour_completed']))
     expect(fake.ux.milestones.tourDismissedAt).toBe(dismissedAt)
@@ -6053,7 +6061,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     renderApp('/app/help', fake.api)
     fireEvent.click(await screen.findByTestId('help-tour'))
     expect(stop()).toBe('home')
-    while (card().getByTestId('tour-next').textContent !== 'Done') next()
+    while (card().getByTestId('tour-next').textContent !== 'Finish') next()
     next()
     await settle()
     expect(fake.ux.marks).toEqual(['tour_dismissed', 'tour_completed'])
@@ -6089,11 +6097,11 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
     const heading = () => card().getByRole('heading', { level: 2 })
     expect(document.activeElement).toBe(heading())
-    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 1 of 12: Home')
+    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 1 of 6: Home')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
-    expect(stop()).toBe('clique')
+    expect(stop()).toBe('discover')
     expect(document.activeElement).toBe(heading())
-    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 2 of 12: Your Clique')
+    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 2 of 6: Discover')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })
     expect(stop()).toBe('home')
     // Back is not offered on the first stop.
@@ -6106,11 +6114,11 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     next.focus()
     fireEvent.keyDown(next, { key: 'Tab' })
     expect(screen.getByTestId('app-tour').contains(document.activeElement)).toBe(true)
-    expect(document.activeElement).toBe(card().getByTestId('tour-skip'))
+    expect(document.activeElement).toBe(card().getByTestId('tour-exit'))
     fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(next)
     // Typing in the practice comment doesn't move the tour.
-    for (let i = 0; i < 4; i++) fireEvent.click(card().getByTestId('tour-next'))
+    for (let i = 0; i < 3; i++) fireEvent.click(card().getByTestId('tour-next'))
     expect(stop()).toBe('engage')
     fireEvent.click(card().getByTestId('tour-comment'))
     const input = card().getByLabelText('Practice comment (not posted)')
@@ -6134,7 +6142,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
       expect(card().getByTestId('tour-missing')).toBeTruthy()
       expect(card().getByRole('heading', { level: 2 }).textContent).toBe('Home')
       next()
-      expect(stop()).toBe('clique')
+      expect(stop()).toBe('discover')
     } finally {
       TOUR_STEPS[0].anchors = saved
     }
@@ -6156,20 +6164,55 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
   })
 
-  it('the Boost stop opens Boost your score when the spotlight’s action is used', async () => {
+  it('resumes members saved part way through the twelve-stop tour (interactive-1) at the matching stop of six, from the account and from this device', async () => {
+    const expected: Record<string, string> = {
+      home: 'home', clique: 'connect', discover: 'discover', create: 'connect', engage: 'engage', repost: 'engage', share: 'engage',
+      points: 'points', boost: 'points', split: 'split', insights: 'split', settings: 'split',
+    }
+    expect(LEGACY_STEPS['interactive-1']).toEqual(expected)
+    expect(TOUR_VERSION).toBe('interactive-2')
+    const order = TOUR_STEPS.map((s) => s.key)
+    for (const [old, now] of Object.entries(expected)) {
+      for (const where of ['account', 'device'] as const) {
+        window.localStorage.clear()
+        const fake = fakeApi()
+        fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+        if (where === 'account') fake.ux.tourProgress = { tourVersion: 'interactive-1', tourStep: old, tourStepAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+        else window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: old }))
+        renderApp('/app', fake.api)
+        const entry = await screen.findByTestId('home-tour-entry')
+        const at = order.indexOf(now)
+        if (at === 0) {
+          // Saved at the first stop: nothing to resume, the tour starts from the beginning.
+          await settle()
+          expect(entry.getAttribute('data-state')).toBe('offer')
+          fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+        } else {
+          await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
+          expect(entry.textContent).toContain(`Pick up at stop ${at + 1} of 6.`)
+          fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
+        }
+        expect(stop()).toBe(now)
+        // The next save is in this version, on the account and on this device.
+        expect(JSON.parse(window.localStorage.getItem('splitpost.tour-step.me') ?? 'null')).toEqual({ version: TOUR_VERSION, step: now })
+        if (where === 'account') {
+          await waitFor(() => expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION))
+          expect(fake.ux.tourProgress?.tourStep).toBe(now)
+        }
+        cleanup()
+      }
+    }
+  })
+
+  it('an unknown version or step is ignored: the tour is offered from the start', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
-    fake.gam.progress = PROGRESS
-    fake.gam.schedule = SCHEDULE
-    renderApp('/app/help', fake.api)
-    fireEvent.click(await screen.findByTestId('help-tour'))
-    await screen.findByTestId('app-tour')
-    while (stop() !== 'boost') next()
-    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('boost'))
-    expect(screen.getByTestId('tour-message').textContent).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
-    fireEvent.click(card().getByTestId('tour-try'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Boost your score' })).toBeTruthy()
-    expect(stop()).toBe('insights')
+    fake.ux.tourProgress = { tourVersion: 'interactive-0', tourStep: 'share', tourStepAt: null, tourCompletedAt: null, tourDismissedAt: null }
+    window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: 'nowhere' }))
+    renderApp('/app', fake.api)
+    const entry = await screen.findByTestId('home-tour-entry')
+    await settle()
+    expect(entry.getAttribute('data-state')).toBe('offer')
   })
 })
 
