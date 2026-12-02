@@ -39,21 +39,37 @@ release.
 | GV1 | Lessons of PR #193 and #194: merging to `main` deploys the frontend; frontend must work with the database Production has now | `docs/RELEASE-GOVERNANCE.md` on `claude/release-compat-guard` |
 | GV2 | Automated checks on every PR: a static guard (every RPC the app calls exists on Production or is declared with its tested fallback) and a browser sweep against a Production-shaped database | Same branch, in progress; then a PR for your merge (CI only, no app change) |
 
-## 4. Decisions that can wait until after deployment
+## 4. After deployment: feature activation and policy (separate from the release)
 
-None of these blocks the release; all their features stay off.
+The database release turns nothing on. Each item below needs its own founder
+authorization, and most depend on a policy publication first.
 
-| # | Decision | Recommendation | Affects |
+### 4a. Feature activation (switches and settings, all created off or unchanged)
+
+| Switch or setting | Turns on | Depends on | Recommendation |
 |---|---|---|---|
-| FR-01 | Discover affinity rules and exploration layout | Approve as proposed; exploration mixed in | `discover_affinity` |
-| FR-02 | Repost reversal details | Literal rule; follow the paused recommendation | M5 (inert flag) |
-| FR-03 | Post Connection Score calculation and public indicator | Approve calculation; author only at launch | `post_connection_scores` |
-| FR-04 | Rules 1.2 / gam2-v2 and privacy notice v1.1: counsel review, publication | Review drafts in policy-drafts/ | Activation of the above |
-| FR-05 | Advertising policy texts and Production ads activation | One founder-managed campaign around Jan 5 | `ads`, `adsApproved` |
-| FR-06 | Economic activation and pilot launch | Gates in SP-UX-002 section 6c | Rewards, registration |
-| FR-07 | UX-42 messaging, D1 to D11 (messaging-architecture.md) | Approve the recommended model; launch pilot week 3 or 4 | `claude/sp-ux-002-dm` |
-| FR-08 | Notice line for other members' Followers/Following lists | Add to notice v1.1 | `follow_lists_public` |
-| DD ratifications | DD-01, 06, 07, 09, 12, 16, 18 | See DELEGATED-DECISIONS.md | Already built |
+| `follow_lists_public` | Other members' Followers/Following lists | FR-08 notice line (privacy notice v1.1) | After notice v1.1 |
+| `profile_reposts` | Visitor Reposts tab | Notice v1.1 | After notice v1.1 |
+| `discover_affinity` | Affinity ranking and member Discover controls | FR-01 rules approval, notice v1.1 | Approve rules, then switch on with v1.1 |
+| `post_connection_scores` | Post Connection Score (author view) | FR-03 calculation approval; public indicator also needs notice v1.1 | Author only first |
+| `ads` + `adsApproved` | Founder-managed advertising | FR-05 policy texts, privacy notice and Terms covering ads, counsel decision | One campaign around Jan 5 |
+| Rewards pause, cap settings (M5), unified economy | Points issuance and pilot caps | FR-02, FR-04 (Rules 1.2), FR-06 | At pilot launch |
+| External access / registration | Pilot registration | FR-06 | Dec 23 target |
+| `direct_messages` (not in this release) | Messaging | FR-07 D1 to D11, apply of 20261231930000 | Pilot week 3 or 4 |
+
+### 4b. Policy and governance decisions
+
+| # | Decision | Recommendation |
+|---|---|---|
+| FR-01 | Discover affinity rules and exploration layout | Approve as proposed |
+| FR-02 | Repost reversal details | Literal rule; paused recommendation |
+| FR-03 | Post Connection Score calculation and public indicator | Approve; author only at launch |
+| FR-04 | Rules 1.2 / gam2-v2 and privacy notice v1.1: counsel review and publication | Review drafts in policy-drafts/ |
+| FR-05 | Advertising policy texts | With counsel |
+| FR-06 | Economic activation and pilot launch | Gates in SP-UX-002 section 6c |
+| FR-07 | Messaging D1 to D11 | Approve the recommended model |
+| FR-08 | Notice line for others' follow lists | Add to notice v1.1 |
+| DD ratifications | DD-01, 06, 07, 09, 12, 16, 18 | DELEGATED-DECISIONS.md |
 
 ## 5. Known gaps (unchanged, after deployment)
 

@@ -172,8 +172,28 @@ Approve `members-production` when asked. Expected: plan lists exactly the five,
 apply records them, nothing left pending, every check passes with
 `--require-all`.
 
+**Main freeze.** From the moment P1 is dispatched until P3 is complete, nothing
+merges to `main` (no PR, no docs-only change). A merge changes the commit P2 must
+match and redeploys the frontend mid-release. If one happens anyway, run P1 again
+at the new commit before P2.
+
+**P2 post-deployment verification (Claude, read from the run log):** plan lists
+exactly 20261231700000, 800000, 900000, 910000, 920000; "Still not applied" is
+empty; checks run with `--require-all`, 0 skipped, including 054 to 058 and the
+member check 001 (ads off, external access closed, photos as approved).
+
 **P3. Production smoke** (founder) on app.splitpost.ca, as S2. Rewards paused,
 ads off, registration closed, every new switch off in the Control Center.
+
+P3 steps on app.splitpost.ca (about 5 minutes, nothing changes a setting):
+1. Own profile: Followers and Following counts are links and open lists.
+2. Create a post: "Your post is live." toast, View post opens it; it is not on Home.
+3. Home, Discover (For you, People, Topics), My Split and Boost load without errors;
+   My Split shows the paused wording.
+4. Insights on your own post: no Post Connection Score.
+5. Control Center: rewards paused, Advertising off, registration closed;
+   profile_reposts, follow_lists_public, discover_affinity, post_connection_scores off.
+6. Control Center, Ads: the delivery limit field shows (do not publish anything).
 
 **After P3** (Claude): update `config/member-production-schema.json`
 `appliedThrough` to 20261231920000 and remove the five migrations' entries from
