@@ -339,7 +339,8 @@ async function main() {
   {
     const s = await session('member', `ca-${RUN}@example.test`)
     await s.visit('Home', '/app', { extra: async (body) => (body.includes(`Ben post ${RUN}`) ? '' : 'a followed post is missing') })
-    for (const label of ['Following', 'My Clique']) await s.clickControl('Home', label)
+    // UX-49: Home is one default feed, with no All / Following / My Clique strip.
+    rec('member', 'Home has no filter strip', (await s.page.getByRole('radiogroup').count()) === 0 && (await s.page.getByTestId('home-filter').count()) === 0, 'a filter strip is shown')
     await s.visit('Discover', '/app/discover')
     for (const label of ['For you', 'People', 'Topics']) await s.clickControl('Discover', label)
     await s.visit('Post (another member)', `/app/post/${catPost}`)
