@@ -68,6 +68,11 @@ refinement, **R** business-rule change, **B** backend or data dependency,
 | UX-39 | Standalone Sign out in Settings | F | No | Sign-out exists only on `/app/account`. Add at the bottom of Settings, local scope, back to sign-in; clear in-memory caches. Deletion stays in Privacy. |
 | UX-40 | One Home entry per original post, consolidated attribution, no repeated resurfacing | D + B | Yes | New `app_home_feed_page` (section 3). |
 | UX-41 | Real-time Connection Points and progress | S (server) + F | No | Section 5. Plus decisions on paused wording and a 60-second re-read. |
+| UX-43 | Own posts excluded from the viewer's Home; reposts still distribute to the reposter's followers and Clique | D + B | In M4 | Founder-corrected Dec 2: my originals never in my Home (even when reposted); my repost never adds or resurfaces anything in my Home; my reposts still reach my followers and Clique; coverage = every eligible post from relationships exactly once. |
+| UX-44 | Clickable Followers / Following lists | F (+ B if no safe list query exists) | Only if needed (into M4) | Avatars, names, usernames, Follow/Following, search and paging; blocks and moderation respected; Clique membership never shown. |
+| UX-45 | Post Connection Score and unique meaningful contributors | B + P | Yes (M6b) | [post-connection-score.md](post-connection-score.md). Fixed weights independent of rules, caps, Clique, pause. Author-only in Post Insights at launch; public indicator behind a switch after notice v1.1, from 5 contributors. About 4.5 days. |
+| UX-46 | Return to Home after publishing; no Back into a finished composer | D + F | No | In package A. Confirmation with "View post"; no duplicate publish; failed publish keeps content. |
+| UX-47 | Founder-managed advertising, full journey | S (mostly) + F + B + **P (gate)** | Small (ads lifecycle) | [founder-advertising-assessment.md](founder-advertising-assessment.md). Most of the journey exists; gaps are preview, edit, resume/end, a total delivery limit, status log, and creative upload from the Control Center. Policy is the real gate. |
 | UX-42 | Private direct messaging | **New functional capability** + B + P | Yes (own migration) | Section 5b. Recommended after launch (pilot week 3 or 4). Never earns points, never used for Discover or ads. |
 | UX-41a | Uncapped aggregate accumulation for the 60-day pilot, shadow caps, pilot intelligence | **R** (proposed pilot economic rule change) + B + P | Yes (M5) | Section 5a. Needs rule version gam2-v2 and Rules 1.2. |
 
@@ -265,6 +270,55 @@ session, so this scope is a **proposal to reconcile** with them.
   Dec 23 launch.** Build Dec 29 to Jan 15 and switch on in pilot week 3 or 4;
   optionally include its notice lines in v1.1 now so members accept once.
 
+## 5c. UX-45 Post Connection Score (for approval)
+
+Score = for each distinct eligible member other than the author, the fixed
+weight of each action they currently have on the post (save 2, meaningful
+comment 3, qualified watch 3, repost 5, verified share 5), counted once per
+member per action, over the post's lifetime; likes 0 (still shown as the like
+count); reposts at any depth credit the original; no self-engagement; suspended,
+inactive or blocked-with-author contributors excluded. Repeated actions:
+save/unsave/save = 2, several comments = 3, repost/undo/repost = 5, several
+watches = 3; at most 18 from one member. Computed from the social tables, not
+the points ledger, so it works while rewards are paused and is independent of
+rule versions, caps, Clique multipliers and financial eligibility.
+**Unique meaningful contributors** (members with at least one qualifying
+contribution) shown to the author in Post Insights under the 5-person
+threshold, no identities. Build: batch read function, two indexes,
+`post_connection_scores` switch (off), its own migration M6b; about 4.5 days;
+approval by about Dec 4 to make Dec 17 to 19. Two existing gaps it found: Post
+Insights shows 0 verified shares while paused, and viewer counts miss watches
+completed while paused.
+
+## 5d. UX-47 Founder-managed advertising (for approval)
+
+Works today in the Control Center (`/app/ads`) without SQL: advertiser
+onboarding and approval, campaign create (headline, text, button, https link,
+categories, placement, dates), draft, publish ("Activate"), pause, report,
+conversions and simulated revenue attribution. Delivery and measurement work:
+interest matching, both placements, frequency caps (6 a day per member, 3 per
+campaign, 20 s spacing), the Sponsored label, impressions, reach, clicks, CTR,
+video plays and completions; creator attribution (simulated, for a finished
+month). M4 keeps the client-side Home ad slot (`pages.tsx:310`) and its rules.
+
+Gaps and the smallest build: **A** (about 2 days, frontend) preview, edit,
+Resume and End, report additions; **B** (about 1.5 days, small migration) total
+delivery limit, edit lock on live campaigns, allowed status transitions and a
+status log, avoiding the two held-migration functions; **C** (optional) creative
+upload from the Control Center. Fallback: A only (flat simulated price, manual
+pausing; budget delivery not validated).
+
+**Policy is the gate:** the notice and Terms say advertising is off and promise a
+new notice version first; the Advertising Policy is an unapproved draft; counsel
+classification keeps ads off pending advice; add `adsApproved: false` to the
+Production config with a check; retire or hide the member advertising request
+page (founder-managed only). Recommendation: build A and B by Dec 8, draft the
+policy text in parallel, accept the full journey on staging Dec 17 to 19
+(creation, relevant delivery to a matching test member, frequency, no
+displacement of originals, measured impressions and clicks, attribution and a
+simulated allocation that reconciles), launch Dec 23 with ads off, switch on one
+founder-managed campaign around Jan 5 after your sign-off.
+
 ## 6. Decision register
 
 ### 6a. Founder-approved strategic direction (Dec 1)
@@ -288,8 +342,10 @@ session, so this scope is a **proposal to reconcile** with them.
 5. **Tour:** the 9-stop list. **Default cover:** option A, B or C.
 6. **Points data while paused (from the M5 design):** while rewards are paused, `sim.award_core` writes nothing, so there are no points, shadow-cap or per-creator figures, only engagement. Decide whether the pilot runs unpaused from day 1 (needed for points intelligence) as part of the D15 activation.
 7. **Rules 1.2 and notice v1.1 drafts** (`policy-drafts/`): approve or amend the wording, with counsel. Open points the drafts raise: a definition of "points already confirmed"; the pilot dates; no Discover opt-out; a retention line for reposts; Terms and Community Standards can stay 1.0-interim (changes listed, not drafted). Note: public viewer counts are **not** live in Production (`post_viewer_counts` is off since M3), so the notice is not behind the product.
-8. **UX-42:** reconcile the MVP with your original requirements; who may message whom; the 15-minute unsend window; whether any message counts are collected; whether its notice lines go into v1.1 now; launch timing (recommended pilot week 3 or 4).
-9. **Unchanged:** likes stay at 0; the 24-hour rule needs no change.
+8. **UX-45:** approve the calculation in 5c and the author-only launch with the public indicator after notice v1.1.
+9. **UX-47:** approve builds A and B (and optionally C), the policy drafting, and the target of one campaign around Jan 5 after sign-off.
+10. **UX-42:** reconcile the MVP with your original requirements; who may message whom; the 15-minute unsend window; whether any message counts are collected; whether its notice lines go into v1.1 now; launch timing (recommended pilot week 3 or 4).
+11. **Unchanged:** likes stay at 0; the 24-hour rule needs no change.
 
 ### 6c. Authorization levels (each separate)
 

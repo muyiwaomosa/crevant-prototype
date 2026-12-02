@@ -25,8 +25,12 @@ rewards, no ranking of Home or Discover.
   contribution can be **derived from the social tables**, using the award
   rules but applied to current state.
 * **Proposal.** Post CS = the sum, over distinct eligible members other than
-  the author, of the active rule version's **base** points (`sim.point_rules.points`,
-  never `clique_points`) for each action they currently have on the post,
+  the author, of **fixed Post Connection Score weights** (save 2, meaningful
+  comment 3, qualified video watch 3, repost 5, verified share 5; the same
+  numbers as today's gam2-v1 base points, but defined inside the post score
+  function and never read from `sim.point_rules`, the active rule version,
+  Clique multipliers, earning caps, financial eligibility or the rewards pause;
+  founder decision Dec 2) for each action they currently have on the post,
   once per member per action, over the post's lifetime. Likes count 0.
 * **Build.** Compute it on read with a batch SQL function, like
   `app_post_viewer_counts`. One small, non-economic migration (**M6b**) with
@@ -92,7 +96,8 @@ Post CS(p) = Σ over members m ≠ author(p), m eligible:
    + w(repost)              [m currently reposts p]
    + w(external_share)      [m's share link for p was opened by another eligible member
                              who then made a counted contribution above, and it still stands]
-w(a) = sim.point_rules.points for (reward_settings.rule_version, a); never clique_points
+w(a) = fixed post-score weight: save 2, comment 3, video 3, repost 5, external_share 5
+       (constants in the function; independent of sim.point_rules, rule version, Clique, caps, pause)
 ```
 
 | Element | Recommendation | Why |
@@ -171,7 +176,7 @@ writes nothing, and can't drift.
   only, returns `(post_id, score, contributors, saves, comments, videos,
   reposts, verified_shares)`. It's shaped like `social.post_viewer_counts`: one
   CTE per type, filtered by `post_id = any(p_posts)`, joined to the
-  author-side eligibility, with the weights read once from `sim.point_rules`.
+  author-side eligibility, with the fixed weights as constants in the function (changing them is a separate, documented founder decision).
 * `public.app_post_connection_scores(p_posts uuid[])`: at most 100, the
   caller's visibility rules (as in `app_post_viewer_counts`), returning
   `(post_id, score)` only, and only when `contributors ≥ 5`. Another member's
