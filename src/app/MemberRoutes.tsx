@@ -12,6 +12,7 @@ import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
+import { DiscoverSettingsPage } from './discoverSettings'
 import { BoostPage } from './boost'
 import { FollowListPage } from './followLists'
 import type { AppApi } from './api'
@@ -53,6 +54,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="privacy" element={<MemberPrivacyPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
+          <Route path="settings/discover" element={<DiscoverSettingsPage />} />
           {/* A stub for now: the Boost package builds this page. */}
           <Route path="boost" element={<BoostPage />} />
           {/* SP-UX-001 UX-16: your account, inside the members area's shell. */}

@@ -76,7 +76,9 @@ after=$(kept)
 out=$(rollback check ""); code=$?
 [ $code -ne 0 ] && grep -q 'expected objects are missing' <<<"$out" && ok "a second run refuses" || bad "a second run did not refuse (exit $code)"
 # The next newest migration still recorded: its rollback check then passes (newest first).
-if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231800000')")" = t ]; then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231900000')")" = t ]; then
+  next_sql=scripts/db/staging-rollback-discover-affinity.sql; next_label='Discover affinity'
+elif [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231800000')")" = t ]; then
   next_sql=scripts/db/staging-rollback-pilot-caps-config.sql; next_label='the pilot cap configuration'
 elif [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231700000')")" = t ]; then
   next_sql=scripts/db/staging-rollback-home-feed-reposts.sql; next_label='the Home reposts'

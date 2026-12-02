@@ -378,6 +378,10 @@ begin
   if to_regclass('ads.campaign_status_events') is not null then
     expected := expected || array['public.app_founder_set_campaign_status(uuid,text,text)', 'public.app_founder_ads_lifecycle()'];
   end if;
+  -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
+  if to_regprocedure('public.app_discover_settings()') is not null then
+    expected := expected || array['public.app_discover_settings()', 'public.app_set_discover_personalised(boolean)', 'public.app_reset_discover_learning()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

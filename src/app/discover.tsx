@@ -14,7 +14,7 @@ import { VideoThumb } from './video'
 import { formatDuration } from './videoPrep'
 import { excerpt } from './tiles'
 import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
-import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopics, searchPostsWithTopics } from './discoverSearch'
+import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, isActivityReason, matchingTopics, searchPostsWithTopics } from './discoverSearch'
 
 /**
  * Discover (SP-DESIGN-001: "find new value"), value and intent based
@@ -238,6 +238,12 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
           {p.reason && (
             <p className="mb-2 flex items-center gap-1.5 px-1 text-caption text-sp-muted" data-testid="discover-reason">
               <ReasonSpark /> <span>{p.reason}</span>
+              {/* SP-UX-002 M6: a post chosen from the member's own activity says where to change that. */}
+              {isActivityReason(p.reason) && (
+                <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2" data-testid="discover-reason-why">
+                  Why am I seeing this?
+                </Link>
+              )}
             </p>
           )}
           <PostItem post={p} />
@@ -263,8 +269,10 @@ function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const [cached] = useState(() => (back ? cachedForYou(api) : undefined))
   const feed = useAsync(
     async () => {
-      const [posts, reason] = await Promise.all([api.discoverFeed(), api.discoverEmptyReason().catch(() => null)])
-      const data = posts === null ? null : { posts, reason }
+      const [posts, reason, settings] = await Promise.all([api.discoverFeed(), api.discoverEmptyReason().catch(() => null), api.discoverSettings().catch(() => null)])
+      // SP-UX-002 M6: while discover_affinity is on, the server mixes exploration posts in at fixed places (7, 14, 21, 28),
+      // so its order is shown as returned; while it is off (or before 20261231900000), the tiers as before.
+      const data = posts === null ? null : { posts, reason, serverOrder: settings?.available === true }
       rememberForYou(api, data)
       return data
     },
@@ -298,8 +306,9 @@ function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
       {feed.data === undefined && feed.error === null && <PostsLoading label="Finding posts for you…" />}
       {tiers && noInterests && !empty && <ChooseInterests />}
       {tiers && empty && <ForYouEmpty reason={reason} noInterests={noInterests} onBrowseTopics={onBrowseTopics} />}
-      {tiers && tiers.inInterests.length > 0 && <PostGrid posts={tiers.inInterests} onOpen={keepPlace} />}
-      {tiers && tiers.outside.length > 0 && (
+      {tiers && feed.data?.serverOrder && !empty && <PostGrid posts={feed.data.posts} onOpen={keepPlace} />}
+      {tiers && !feed.data?.serverOrder && tiers.inInterests.length > 0 && <PostGrid posts={tiers.inInterests} onOpen={keepPlace} />}
+      {tiers && !feed.data?.serverOrder && tiers.outside.length > 0 && (
         <section aria-labelledby="for-you-outside" className={tiers.inInterests.length > 0 ? 'mt-6' : undefined} data-testid="for-you-outside">
           <TierDivider id="for-you-outside">{OUTSIDE_INTERESTS_LABEL}</TierDivider>
           <PostGrid posts={tiers.outside} onOpen={keepPlace} />
@@ -313,7 +322,7 @@ function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
 // ---------------------------------------------------------------------------
 // UX-38: For you as a grid.
 
-type ForYouData = { posts: TieredPost[]; reason: DiscoverEmptyReason | null } | null
+type ForYouData = { posts: TieredPost[]; reason: DiscoverEmptyReason | null; serverOrder?: boolean } | null
 /** The last For you this tab loaded: for this account (api) and this UTC day only; cleared on sign-out. */
 let forYouCache: { api: AppApi; day: string; data: ForYouData } | null = null
 registerSessionCache(() => {

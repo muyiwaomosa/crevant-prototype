@@ -1191,6 +1191,12 @@ export interface AppApi {
   discoverFeed(topic?: string): Promise<TieredPost[] | null>
   /** Why For you is empty or outside the member's interests only; null when there's nothing to explain or before the migration. */
   discoverEmptyReason(): Promise<DiscoverEmptyReason | null>
+  /** SP-UX-002 M6 (20261231900000): the member's own Discover choices and what Discover has learned; null before the migration. */
+  discoverSettings(): Promise<DiscoverSettings | null>
+  /** Turns the use of the member's saves, comments and reposts in Discover on or off (on again also resets what was learned). */
+  setDiscoverPersonalised(on: boolean): Promise<DiscoverSettings>
+  /** Makes Discover ignore the member's earlier saves, comments and reposts and start learning again. */
+  resetDiscoverLearning(): Promise<DiscoverSettings>
   /** The author's aggregate insights for one of their posts; null before the migration. */
   postInsights(postId: string): Promise<AudienceInsights | null>
   /**
@@ -1764,6 +1770,30 @@ export type DiscoverTier = 1 | 2
 export type TieredPost = Post & { tier: DiscoverTier }
 /** Why For you is empty (or outside the member's interests only), from the server's real counts. */
 export type DiscoverEmptyReason = 'follows_everyone' | 'no_recent_posts' | 'no_topics' | 'outside_interests_only'
+
+/**
+ * The member's own Discover choices (SP-UX-002 M6, 20261231900000).
+ * `available` is whether Discover may use activity at all (the
+ * discover_affinity switch); while it is false the choices are kept but
+ * change nothing, and `learnedTopics` is empty.
+ */
+export interface DiscoverSettings {
+  available: boolean
+  personalised: boolean
+  learningResetAt: string | null
+  /** Topic labels, at most 3, never health, faith or family. */
+  learnedTopics: string[]
+}
+
+export function toDiscoverSettings(raw: unknown): DiscoverSettings {
+  const r = (raw ?? {}) as Record<string, unknown>
+  return {
+    available: r.available === true,
+    personalised: r.personalised !== false,
+    learningResetAt: typeof r.learning_reset_at === 'string' ? r.learning_reset_at : null,
+    learnedTopics: Array.isArray(r.learned_topics) ? r.learned_topics.filter((t): t is string => typeof t === 'string') : [],
+  }
+}
 
 /**
  * Aggregate post insights (UX-06): counts only, never who. Every figure is
@@ -3565,6 +3595,20 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return typeof data === 'string' ? (data as DiscoverEmptyReason) : null
+    },
+    async discoverSettings() {
+      const { data, error } = await client.rpc('app_discover_settings')
+      if (error) {
+        if (isMissingFunction(error, 'app_discover_settings')) return null
+        throw toAppError(error)
+      }
+      return toDiscoverSettings(data)
+    },
+    async setDiscoverPersonalised(on) {
+      return toDiscoverSettings(await rpc<unknown>('app_set_discover_personalised', { p_on: on }))
+    },
+    async resetDiscoverLearning() {
+      return toDiscoverSettings(await rpc<unknown>('app_reset_discover_learning'))
     },
     async postInsights(postId) {
       const { data, error } = await client.rpc('app_post_insights', { p_post: postId })

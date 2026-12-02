@@ -90,6 +90,8 @@ out=$(rollback check ""); code=$?
 # The next newest migration still recorded: its rollback check then passes (newest first).
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231910000')")" = t ]; then
   next_sql=scripts/db/staging-rollback-post-connection-score.sql; next_label='the Post Connection Score'
+elif [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231900000')")" = t ]; then
+  next_sql=scripts/db/staging-rollback-discover-affinity.sql; next_label='Discover affinity'
 elif [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231800000')")" = t ]; then
   next_sql=scripts/db/staging-rollback-pilot-caps-config.sql; next_label='the pilot cap configuration'
 elif [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231700000')")" = t ]; then

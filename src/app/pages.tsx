@@ -17,6 +17,7 @@ import { PostTile } from './tiles'
 import { MemberCover, OwnCoverButton } from './covers'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
+import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
 import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profileDetails'
@@ -1217,6 +1218,15 @@ export function PostPage() {
       {fromDiscover && discoverReason && (
         <p className="mb-2 px-1 text-caption text-sp-muted" data-testid="post-discover-reason">
           {discoverReason}
+          {/* SP-UX-002 M6: a post chosen from the member's own activity says where to change that. */}
+          {isActivityReason(discoverReason) && (
+            <>
+              {' '}
+              <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2" data-testid="discover-reason-why">
+                Why am I seeing this?
+              </Link>
+            </>
+          )}
         </p>
       )}
       <PostItem post={p} linkToPost={false} onDeleted={() => navigate('/app', { replace: true })} />
@@ -1436,6 +1446,7 @@ export function SettingsPage() {
   const settings: Array<[string, string]> = [
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
+    ['/app/settings/discover', 'Discover and interests'],
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
     ['/app/saved', 'Saved posts'],

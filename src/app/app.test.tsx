@@ -1812,6 +1812,15 @@ function fakeApi(
     async discoverEmptyReason() {
       return ux.feed === null ? null : ux.reason
     },
+    async discoverSettings() {
+      return null
+    },
+    async setDiscoverPersonalised() {
+      throw new Error('not in this fake')
+    },
+    async resetDiscoverLearning() {
+      throw new Error('not in this fake')
+    },
     async postInsights() {
       return null
     },
@@ -5056,6 +5065,35 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     }
     return out
   }
+
+  it('SP-UX-002 M6: with discover_affinity on, the grid keeps the server’s order (exploration at 7, 14, …) with no tier divider; off, the tiers as before', async () => {
+    const fake = fakeApi()
+    fake.setDetails('me', { topics: ['money'] })
+    const rows: [string, string, string, 1 | 2, string][] = []
+    for (let i = 1; i <= 15; i++) {
+      const exploring = i === 7 || i === 14
+      rows.push([`c${(i % 5) + 2}`, exploring ? `Exploration ${i}` : `Interest ${i}`, exploring ? 'food' : 'money', exploring ? 2 : 1, exploring ? 'New on Splitpost, outside your interests: Food & cooking' : 'Because you’re interested in Money & business'])
+    }
+    fake.ux.feed = await tiered(fake, rows)
+    const order = () => screen.getAllByTestId('discover-tile').map((tile) => (tile.textContent?.match(/(Exploration|Interest) \d+/) ?? [''])[0])
+    const settings = { available: true, personalised: true, learningResetAt: null, learnedTopics: [] }
+    fake.api.discoverSettings = async () => settings
+    renderApp('/app/discover', fake.api)
+    await screen.findByText('Interest 1')
+    expect(order()).toEqual(rows.map((r) => r[1]))
+    expect(order()[6]).toBe('Exploration 7')
+    expect(order()[13]).toBe('Exploration 14')
+    expect(screen.getAllByTestId('discover-grid')).toHaveLength(1)
+    expect(screen.queryByTestId('for-you-outside')).toBeNull()
+    cleanup()
+    // Switched off (available false): tier 1 first, then tier 2 under its divider, as before.
+    fake.api.discoverSettings = async () => ({ ...settings, available: false })
+    renderApp('/app/discover', fake.api)
+    await screen.findByText('Interest 1')
+    const outside = within(await screen.findByTestId('for-you-outside'))
+    expect(outside.getAllByTestId('discover-tile')).toHaveLength(2)
+    expect(order()).toEqual([...rows.filter((r) => r[3] === 1), ...rows.filter((r) => r[3] === 2)].map((r) => r[1]))
+  })
 
   it('shows tier 1, then tier 2 under the labelled divider, the server’s reason with every tile, then creators to discover (interests first) with Follow', async () => {
     const fake = fakeApi()

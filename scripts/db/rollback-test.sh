@@ -19,7 +19,8 @@
 # Later migrations follow the waitlist: SP-UX-002's migrations, newest first
 # (the UX2_CHAIN list below: the ads lifecycle 20261231920000,
 # scripts/db/rollback-ads-lifecycle-test.sh; the Post Connection Score 20261231910000,
-# scripts/db/rollback-post-connection-score-test.sh; the pilot cap configuration
+# scripts/db/rollback-post-connection-score-test.sh; Discover affinity 20261231900000,
+# scripts/db/rollback-discover-affinity-test.sh; the pilot cap configuration
 # 20261231800000, scripts/db/rollback-pilot-caps-config-test.sh; Home reposts
 # 20261231700000, scripts/db/rollback-home-feed-reposts-test.sh),
 # the viewer counts switch
@@ -174,6 +175,7 @@ VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schem
 UX2_CHAIN=(
   "20261231920000|scripts/db/staging-rollback-ads-lifecycle.sql|scripts/db/rollback-ads-lifecycle-test.sh|the ads lifecycle|the rollback refuses while a later migration, a delivery limit or a status log entry exists, and otherwise restores ads.choose, saving and status changes and removes only the lifecycle"
   "20261231910000|scripts/db/staging-rollback-post-connection-score.sql|scripts/db/rollback-post-connection-score-test.sh|the Post Connection Score|the rollback refuses while a later migration exists or the switch was changed, and otherwise removes only its functions, indexes and switch"
+  "20261231900000|scripts/db/staging-rollback-discover-affinity.sql|scripts/db/rollback-discover-affinity-test.sh|Discover affinity|the rollback refuses while a later migration exists, the switch was changed or members' choices are recorded, and otherwise restores M2's app_discover_feed and removes only its own objects"
   "20261231800000|scripts/db/staging-rollback-pilot-caps-config.sql|scripts/db/rollback-pilot-caps-config-test.sh|the pilot cap configuration|the rollback refuses while a later migration exists or anything was recorded under it, and otherwise restores the award functions, member reads, economy switch and repost undo and removes only its own objects"
   "20261231700000|scripts/db/staging-rollback-home-feed-reposts.sql|scripts/db/rollback-home-feed-reposts-test.sh|the Home reposts migration|the rollback refuses while a later migration exists or the switch was changed, and otherwise removes app_home_feed_page and the switch and restores M's Reposts list and app_features"
 )
