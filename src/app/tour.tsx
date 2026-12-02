@@ -12,7 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Bookmark, Check, Compass, Eye, Heart, MessageSquare, Repeat2, Share as ShareIcon, X } from 'lucide-react'
+import { Bookmark, Check, Compass, Eye, Heart, MessageSquare, Repeat2, X } from 'lucide-react'
 import type { AppApi, BoostOverview, ConnectionProgress, PointsScheduleItem } from './api'
 import { AppApiProvider, useAppApi, useMyProfile } from './AppApiContext'
 import { useConnection } from './connection'
@@ -21,9 +21,12 @@ import { prefersReducedMotion } from '../components/swipeDismiss'
 /**
  * The interactive tour (SP-UX-001 UX-21). It replaces the inline tour card:
  * each stop spotlights a real part of the interface (the rest dimmed), moves
- * between the real screens through the router, and the practice stops let the
- * member try Like, Comment, Repost and Share on an example post the tour
- * draws itself.
+ * between the real screens through the router, and one optional practice
+ * stop lets the member try Like, Comment and Repost on an example post the
+ * tour draws itself. SP-UX-002 UX-30/31 shortened it to six stops
+ * (interactive-2) with the same Back / Next / Finish on every stop and a
+ * separate Exit tour; a stop saved by interactive-1 resumes at its place
+ * here (LEGACY_STEPS).
  *
  * Nothing in the tour writes to the server except its own progress:
  *   - the practice card is local state only (it has no access to the API);
@@ -46,7 +49,7 @@ import { prefersReducedMotion } from '../components/swipeDismiss'
  * available, the stop says the idea without numbers.
  */
 
-export const TOUR_VERSION = 'interactive-1'
+export const TOUR_VERSION = 'interactive-2'
 
 export type TourFigures = {
   schedule: PointsScheduleItem[] | null | undefined
@@ -54,7 +57,7 @@ export type TourFigures = {
   boost: BoostOverview | null | undefined
 }
 
-export type DemoKind = 'engage' | 'repost' | 'share'
+export type DemoKind = 'engage'
 
 export type TourStepDef = {
   key: string
@@ -64,7 +67,9 @@ export type TourStepDef = {
   route?: string
   /** data-tour anchors, in order of preference: the first one shown on screen is spotlighted. */
   anchors?: string[]
-  /** A practice stop: the example post, with the action to try. */
+  /** Without any of its anchors on screen, the stop shows centred with no "isn't showing" note (the text stands alone). */
+  centredWithout?: boolean
+  /** A practice stop: the example post, with the actions to try. */
   demo?: DemoKind
   /** Tapping the spotlight goes here and on to the next stop (navigation only, never a write). */
   tryIt?: { label: string; go: string }
@@ -72,47 +77,10 @@ export type TourStepDef = {
 
 const n = (x: number) => x.toLocaleString('en-US')
 const positive = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+const times = (m: number) => (Number.isInteger(m) && m < WORDS.length ? `${WORDS[m]} times` : `${n(m)} times`)
 
-type Rule = { action: string; label: string; general: number; clique: number | null; dailyLimit: number | null }
-
-/** The earning rules of the version in force: app_boost_overview first, else the points schedule. */
-export function earningRules(f: TourFigures): Rule[] {
-  if (f.boost) return f.boost.actions.filter((a) => a.earns && a.general > 0)
-  return (f.schedule ?? []).filter((s) => s.general > 0 || (s.clique ?? 0) > 0)
-}
-
-/** Whether the server says a like earns nothing (an explicit 0, or absent from a schedule that lists only earning actions). */
-export function likesEarnNothing(f: TourFigures): boolean {
-  if (f.boost) {
-    const like = f.boost.actions.find((a) => a.action === 'like')
-    return !!like && !like.earns
-  }
-  return !!f.schedule && f.schedule.length > 0 && !f.schedule.some((s) => s.action === 'like' && s.general > 0)
-}
-
-function postsEarnNothing(f: TourFigures): boolean {
-  const post = f.boost?.actions.find((a) => a.action === 'original_post' || a.action === 'post')
-  return !!post && !post.earns
-}
-
-const SHORT: Record<string, string> = {
-  save: 'Save',
-  meaningful_comment: 'Comment',
-  video_completion: 'Watch through',
-  repost: 'Repost',
-  external_share: 'Share',
-  qualified_referral: 'Invite',
-}
-
-function rule(f: TourFigures, action: string): Rule | undefined {
-  return earningRules(f).find((r) => r.action === action)
-}
-
-function dailyLimit(f: TourFigures): number | null {
-  if (f.boost && positive(f.boost.dailyIssuance.limit)) return f.boost.dailyIssuance.limit
-  return positive(f.progress?.dailyLimit) ? f.progress!.dailyLimit : null
-}
-
+/** The Clique multiplier and its wait, from the server (app_boost_overview, else app_connection_progress). */
 function clique(f: TourFigures): { m: number; hours: number | null } | null {
   const m = f.boost?.clique.multiplier ?? f.progress?.cliqueMultiplier
   if (!positive(m) || m <= 1) return null
@@ -120,130 +88,102 @@ function clique(f: TourFigures): { m: number; hours: number | null } | null {
   return { m, hours: positive(h) ? h : null }
 }
 
-function target(f: TourFigures): number | null {
-  const t = f.boost?.progress.qualificationTarget ?? f.progress?.qualificationTarget
-  return positive(t) ? t : null
+/** Whether the server says a like earns points (then the tour doesn't say they don't). */
+function likesEarn(f: TourFigures): boolean {
+  if (f.boost) return !!f.boost.actions.find((a) => a.action === 'like' && a.earns && a.general > 0)
+  return !!f.schedule?.some((s) => s.action === 'like' && s.general > 0)
 }
 
-/** "Save +2 · Comment +3 · Watch through +3 · Repost +5. Likes earn nothing. Up to 200 a day." Server figures only. */
-export function pointsLine(f: TourFigures): string {
-  const rows = earningRules(f)
-  const core = ['save', 'meaningful_comment', 'video_completion', 'repost']
-  const shown = rows.filter((r) => core.includes(r.action))
-  const list = (shown.length > 0 ? shown : rows.slice(0, 4)).map((r) => `${SHORT[r.action] ?? r.label} +${n(r.general)}`).join(' · ')
-  const parts: string[] = []
-  parts.push(list ? `${list}.` : 'Saving, a thoughtful comment, watching a video through and reposting earn Connection Points.')
-  if (likesEarnNothing(f)) parts.push('Likes earn nothing.')
-  const d = dailyLimit(f)
-  if (d) parts.push(`Up to ${n(d)} a day.`)
-  return parts.join(' ')
-}
+/**
+ * SP-UX-002 UX-30/31: every word of the tour, in one place. PROPOSED COPY,
+ * SUBJECT TO FOUNDER APPROVAL: change it here. Figures in the Clique line are
+ * the server's; without them the line says the idea without numbers.
+ */
+export const TOUR_COPY = {
+  stops: {
+    home: {
+      title: 'Home',
+      body: 'Home is your people: posts and reposts from the members you follow, with your Clique first. Use Following and My Clique to choose what you see.',
+    },
+    discover: {
+      title: 'Discover',
+      body: 'Discover is your interests: posts and creators you don’t follow yet, starting from the interests you chose.',
+    },
+    connect: {
+      title: 'Follow and Clique',
+      body: (c: { m: number; hours: number | null } | null) =>
+        `Follow creators you enjoy. Add the people who matter most to your Clique: ${
+          c ? `${c.hours ? `after ${n(c.hours)} hours` : 'after a short wait'}, your contributions to them count ${times(c.m)}.` : 'after a short wait, your contributions to them count for more.'
+        }`,
+    },
+    engage: {
+      title: 'Engage and repost',
+      body: 'Like and comment to respond. Repost content you want others to discover. It appears on your profile and can reach people who follow you.',
+    },
+    points: {
+      title: 'Connection Points and progress',
+      body: (likesEarnPoints: boolean) =>
+        `Saves, meaningful comments, reposts and watched videos earn Connection Points.${likesEarnPoints ? '' : ' Likes don’t.'} Your score and progress update as points are confirmed. Tap the chip to Boost your score.`,
+    },
+    split: {
+      title: 'My Split',
+      body: 'My Split shows your points, how close you are to qualifying, and your simulated rewards.',
+    },
+  },
+  controls: { back: 'Back', next: 'Next', finish: 'Finish', exit: 'Exit tour', count: (i: number, of: number) => `Tour · ${i} of ${of}` },
+  offer: {
+    title: 'New here? Take the tour',
+    line: 'One minute. Learn by doing.',
+    start: 'Start',
+    resumeTitle: 'Resume the tour',
+    resumeLine: (i: number, of: number) => `Pick up at stop ${i} of ${of}.`,
+    resume: 'Resume',
+    notNow: 'Not now',
+  },
+  missing: 'This part of the screen isn’t showing right now.',
+  practice: {
+    start: 'Optional: try Like, Comment or Repost on the example. Nothing is posted.',
+    liked: 'Liked, on the example only.',
+    commented: 'Example only: your comment wasn’t posted.',
+    reposted: 'Reposted, on the example only. Nothing went to your followers.',
+  },
+} as const
+
+const S = TOUR_COPY.stops
 
 export const TOUR_STEPS: TourStepDef[] = [
-  {
-    key: 'home',
-    title: 'Home',
-    route: '/app',
-    anchors: ['home'],
-    body: () => 'Posts from the people you choose to follow, newest first. Your feed, your connections.',
-  },
-  {
-    key: 'clique',
-    title: 'Your Clique',
-    route: '/app',
-    anchors: ['clique-row', 'profile'],
-    body: (f) => {
-      const c = clique(f)
-      const boost = c ? ` Points for supporting them count ${n(c.m)}×${c.hours ? ` after ${n(c.hours)} hours` : ' after a short wait'}.` : ''
-      return `Add your favourite creators to your Clique. Their new posts come first on Home, and you manage it from your profile.${boost}`
-    },
-  },
-  {
-    key: 'discover',
-    title: 'Discover',
-    route: '/app/discover',
-    anchors: ['discover'],
-    body: () => 'New people, matched to your interests. Every creator gets a fair turn, and every post says why you’re seeing it.',
-  },
-  {
-    key: 'create',
-    title: 'Create',
-    anchors: ['create'],
-    body: (f) => `Share text, a photo or a video with the people who follow you.${postsEarnNothing(f) ? ' Posting itself earns no points.' : ''}`,
-  },
-  {
-    key: 'engage',
-    title: 'Like and comment',
-    demo: 'engage',
-    body: (f) => {
-      const c = rule(f, 'meaningful_comment')
-      const like = likesEarnNothing(f) ? 'Likes show you enjoyed something; they earn no points.' : 'Likes show you enjoyed something.'
-      return `Try it on this example. ${like} ${c ? `A thoughtful comment can earn +${n(c.general)}.` : 'A thoughtful comment is recognized with points.'}`
-    },
-  },
-  {
-    key: 'repost',
-    title: 'Repost',
-    demo: 'repost',
-    body: (f) => {
-      const r = rule(f, 'repost')
-      const pts = r ? ` +${n(r.general)}${r.dailyLimit ? `, up to ${n(r.dailyLimit)} a day` : ''}.` : ''
-      return `Repost puts a post in your followers’ Home once, credited to the creator.${pts}`
-    },
-  },
-  {
-    key: 'share',
-    title: 'Share',
-    demo: 'share',
-    body: (f) => {
-      const s = rule(f, 'external_share')
-      return s
-        ? `Share sends a link outside Splitpost. +${n(s.general)} if a member opens it and engages; nothing for sharing alone.`
-        : 'Share sends a link outside Splitpost. Sharing alone earns nothing.'
-    },
-  },
-  {
-    key: 'points',
-    title: 'Connection Points',
-    route: '/app',
-    anchors: ['score', 'split'],
-    body: (f) => {
-      const c = clique(f)
-      const cl = c ? ` Clique ×${n(c.m)}${c.hours ? ` after ${n(c.hours)} hours` : ''}.` : ''
-      return `${pointsLine(f)}${cl} They add up to your Connection Score, here.`
-    },
-  },
-  {
-    key: 'split',
-    title: 'My Split',
-    route: '/app/split',
-    anchors: ['split'],
-    body: () => 'Your points, how close you are to qualifying, and your rewards. Rewards are simulated.',
-  },
-  {
-    key: 'boost',
-    title: 'Boost your score',
-    route: '/app/split',
-    anchors: ['boost', 'split'],
-    tryIt: { label: 'Open Boost your score', go: '/app/boost' },
-    body: (f) => {
-      const t = target(f)
-      return `Every way to earn, what’s left today, and what to do next. ${t ? `Reach ${n(t)} points` : 'Reach the qualification target'} (points under review don’t count), stay in good standing and pass a review to qualify.`
-    },
-  },
-  {
-    key: 'insights',
-    title: 'Insights',
-    anchors: ['insights'],
-    body: () => 'How your posts are doing: viewers, engagement and your audience. Totals only; never who viewed.',
-  },
-  {
-    key: 'settings',
-    title: 'Settings',
-    anchors: ['settings'],
-    body: () => 'Your account, privacy and notices. You can take this tour again here, or from Help.',
-  },
+  { key: 'home', title: S.home.title, route: '/app', anchors: ['home'], body: () => S.home.body },
+  { key: 'discover', title: S.discover.title, route: '/app/discover', anchors: ['discover'], body: () => S.discover.body },
+  { key: 'connect', title: S.connect.title, route: '/app', anchors: ['clique-row'], centredWithout: true, body: (f) => S.connect.body(clique(f)) },
+  { key: 'engage', title: S.engage.title, demo: 'engage', body: () => S.engage.body },
+  { key: 'points', title: S.points.title, route: '/app', anchors: ['score', 'split'], body: (f) => S.points.body(likesEarn(f)) },
+  { key: 'split', title: S.split.title, route: '/app/split', anchors: ['split'], body: () => S.split.body },
 ]
+
+/** Where a stop saved by an earlier version of the tour resumes now (SP-UX-002: 12 stops became 6). */
+export const LEGACY_STEPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'interactive-1': {
+    home: 'home',
+    clique: 'connect',
+    discover: 'discover',
+    create: 'connect',
+    engage: 'engage',
+    repost: 'engage',
+    share: 'engage',
+    points: 'points',
+    boost: 'points',
+    split: 'split',
+    insights: 'split',
+    settings: 'split',
+  },
+}
+
+/** A saved (version, step) as a stop of this version, or null. */
+export function currentStep(version: string | null | undefined, step: string | null | undefined): string | null {
+  if (!version || !step) return null
+  const key = version === TOUR_VERSION ? step : LEGACY_STEPS[version]?.[step]
+  return key && TOUR_STEPS.some((s) => s.key === key) ? key : null
+}
 
 const stepIndex = (key: string | null | undefined) => (key ? TOUR_STEPS.findIndex((s) => s.key === key) : -1)
 
@@ -340,7 +280,8 @@ export function markTourSeen(id: string) {
 function readLocalStep(id: string): string | null {
   try {
     const v = JSON.parse(window.localStorage.getItem(stepKey(id)) ?? 'null') as { version?: string; step?: string } | null
-    return v && v.version === TOUR_VERSION && typeof v.step === 'string' ? v.step : null
+    // A stop saved by an earlier version resumes at its place in this one.
+    return v && typeof v.version === 'string' && typeof v.step === 'string' ? currentStep(v.version, v.step) : null
   } catch {
     return null
   }
@@ -409,7 +350,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
       const dismissed = !!(m?.tourDismissedAt || p?.tourDismissedAt)
       // An earlier tour seen on this device (the inline tour recorded "seen" on Start) counts as answered.
       setRecord({ completed, dismissed: dismissed || (local && !completed) })
-      if (p && p.tourVersion === TOUR_VERSION && p.tourStep && stepIndex(p.tourStep) >= 0) setSaved(p.tourStep)
+      const fromAccount = currentStep(p?.tourVersion, p?.tourStep)
+      if (fromAccount) setSaved(fromAccount)
     })
     return () => {
       live = false
@@ -525,18 +467,18 @@ export function HomeTourEntry() {
       </span>
       <div className="min-w-0">
         <h2 id="tour-offer-title" className="font-display text-body font-extrabold leading-tight text-ink-900">
-          {resume !== null ? 'Resume the tour' : 'New here? Take the tour'}
+          {resume !== null ? TOUR_COPY.offer.resumeTitle : TOUR_COPY.offer.title}
         </h2>
-        <p className="truncate text-meta text-sp-muted">{resume !== null ? `Pick up at stop ${resume + 1} of ${TOUR_STEPS.length}.` : 'One minute. Learn by doing.'}</p>
+        <p className="truncate text-meta text-sp-muted">{resume !== null ? TOUR_COPY.offer.resumeLine(resume + 1, TOUR_STEPS.length) : TOUR_COPY.offer.line}</p>
       </div>
       <button type="button" onClick={launch} className={tourButton('primary')}>
-        {resume !== null ? 'Resume' : 'Start'}
+        {resume !== null ? TOUR_COPY.offer.resume : TOUR_COPY.offer.start}
       </button>
       <button
         type="button"
         onClick={tour.dismiss}
-        aria-label="Not now"
-        title="Not now"
+        aria-label={TOUR_COPY.offer.notNow}
+        title={TOUR_COPY.offer.notNow}
         className="grid size-10 place-items-center rounded-full text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100"
       >
         <X className="size-4" aria-hidden="true" />
@@ -697,14 +639,14 @@ function TourOverlay({ step }: { step: number }) {
 
   const next = useCallback(() => (last ? tour.finish(true) : tour.go(step + 1)), [last, step, tour])
   const back = useCallback(() => step > 0 && tour.go(step - 1), [step, tour])
-  const skip = useCallback(() => tour.finish(false), [tour])
+  const exit = useCallback(() => tour.finish(false), [tour])
 
-  // Escape skips; the arrow keys move between stops; Tab stays in the dialog.
+  // Escape exits (resumable); the arrow keys move between stops; Tab stays in the dialog.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        return skip()
+        return exit()
       }
       const t = e.target as HTMLElement | null
       const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
@@ -737,7 +679,7 @@ function TourOverlay({ step }: { step: number }) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [back, next, skip])
+  }, [back, exit, next])
 
   const tryIt = def.tryIt
   function onSpotlight() {
@@ -746,8 +688,8 @@ function TourOverlay({ step }: { step: number }) {
     next()
   }
 
+  // The practice is optional: it never relabels or holds back Next.
   const practice = def.demo
-  const done = practice ? practised.size >= (practice === 'engage' ? 2 : 1) : true
   const spot = anchor && box && box.el === anchor.el ? box.box : null
   const mode: 'anchor' | 'missing' | 'demo' | 'searching' = practice ? 'demo' : searching || (anchor && !spot) ? 'searching' : spot ? 'anchor' : 'missing'
   // Below the target when it sits in the top half of the screen, above it otherwise; centred without one. If the
@@ -762,6 +704,7 @@ function TourOverlay({ step }: { step: number }) {
   }
   const body = def.body(figures)
   const count = `${step + 1} of ${TOUR_STEPS.length}`
+  const C = TOUR_COPY.controls
 
   return createPortal(
     <div className="fixed inset-0 z-[80]" data-testid="tour-overlay" data-mode={mode}>
@@ -808,10 +751,10 @@ function TourOverlay({ step }: { step: number }) {
       >
         <div className="flex items-center justify-between gap-2">
           <p className="text-caption font-bold uppercase tracking-[0.06em] text-brand-600" data-testid="tour-count">
-            Tour · {count}
+            {C.count(step + 1, TOUR_STEPS.length)}
           </p>
-          <button type="button" onClick={skip} className={tourButton('quiet')} data-testid="tour-skip">
-            Skip tour
+          <button type="button" onClick={exit} className={tourButton('quiet')} data-testid="tour-exit">
+            {C.exit}
           </button>
         </div>
         <h2 ref={heading} id="tour-title" tabIndex={-1} className="font-display text-subhead font-extrabold leading-tight tracking-[-0.01em] text-ink-900 outline-none">
@@ -820,10 +763,10 @@ function TourOverlay({ step }: { step: number }) {
         <p id="tour-message" className="text-body leading-normal text-ink-900" data-testid="tour-message">
           {body}
         </p>
-        {practice && <PracticePost kind={practice} practised={practised} onPractise={(a) => setPractised((s) => new Set(s).add(a))} />}
-        {mode === 'missing' && (
+        {practice && <PracticePost practised={practised} onPractise={(a) => setPractised((s) => new Set(s).add(a))} />}
+        {mode === 'missing' && !def.centredWithout && (
           <p className="text-meta text-sp-muted" data-testid="tour-missing">
-            This part of the screen isn't showing right now.
+            {TOUR_COPY.missing}
           </p>
         )}
         {tryIt && mode === 'anchor' && (
@@ -833,10 +776,10 @@ function TourOverlay({ step }: { step: number }) {
         )}
         <div className="mt-1 flex items-center justify-between gap-2">
           <button type="button" onClick={back} disabled={step === 0} className={clsx(tourButton('ghost'), 'disabled:invisible')} data-testid="tour-back">
-            Back
+            {C.back}
           </button>
           <button type="button" onClick={next} className={tourButton('primary')} data-testid="tour-next">
-            {last ? 'Done' : practice && !done ? 'Skip this step' : 'Next'}
+            {last ? C.finish : C.next}
           </button>
         </div>
       </div>
@@ -852,34 +795,22 @@ function TourOverlay({ step }: { step: number }) {
 const ACTION = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl px-1.5 text-meta font-semibold text-sp-muted transition-colors duration-150 ease-out'
 const LIVE = 'ring-2 ring-sp-accent bg-sp-accent/15 text-ink-900'
 
-export function PracticePost({ kind, practised, onPractise }: { kind: DemoKind; practised: Set<string>; onPractise: (action: string) => void }) {
+export function PracticePost({ practised, onPractise }: { practised: Set<string>; onPractise: (action: string) => void }) {
   const [liked, setLiked] = useState(false)
   const [commenting, setCommenting] = useState(false)
   const [draft, setDraft] = useState('')
   const [comment, setComment] = useState<string | null>(null)
   const [reposted, setReposted] = useState(false)
-  const [shared, setShared] = useState(false)
+  const [latest, setLatest] = useState<'liked' | 'commented' | 'reposted' | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     if (commenting) input.current?.focus()
   }, [commenting])
-  const live = (a: string) => (kind === 'engage' ? (a === 'like' || a === 'comment') && !practised.has(a) : kind === a && !practised.has(a))
-  const feedback =
-    kind === 'engage'
-      ? comment !== null
-        ? 'Example only: your comment wasn’t posted.'
-        : liked
-          ? 'Liked, on the example. Now try Comment.'
-          : 'Tap the heart to like the example.'
-      : kind === 'repost'
-        ? reposted
-          ? 'Reposted, on the example only. Nothing went to your followers.'
-          : 'Tap Repost on the example.'
-        : shared
-          ? 'Here your phone’s share sheet would open. Nothing was shared.'
-          : 'Tap Share on the example.'
+  const live = (a: string) => !practised.has(a)
+  const P = TOUR_COPY.practice
+  const feedback = latest ? P[latest] : P.start
   return (
-    <div className="grid gap-2" data-testid="tour-practice" data-kind={kind}>
+    <div className="grid gap-2" data-testid="tour-practice" data-kind="engage">
       <article aria-label="Example post" className="rounded-[18px] border border-hairline bg-paper px-3.5 pb-1 pt-3" data-testid="tour-example-post">
         <header className="flex items-center gap-2.5">
           <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-brand-600 font-display text-sm font-extrabold text-paper">
@@ -903,6 +834,7 @@ export function PracticePost({ kind, practised, onPractise }: { kind: DemoKind; 
             aria-pressed={liked}
             onClick={() => {
               setLiked((v) => !v)
+              setLatest('liked')
               onPractise('like')
             }}
             className={clsx(ACTION, liked && 'text-danger', live('like') && LIVE)}
@@ -914,9 +846,8 @@ export function PracticePost({ kind, practised, onPractise }: { kind: DemoKind; 
           <button
             type="button"
             aria-expanded={commenting}
-            onClick={() => kind === 'engage' && setCommenting((v) => !v)}
+            onClick={() => setCommenting((v) => !v)}
             className={clsx(ACTION, live('comment') && LIVE)}
-            disabled={kind !== 'engage'}
             data-testid="tour-comment"
           >
             <MessageSquare className="size-5" aria-hidden="true" />
@@ -926,30 +857,15 @@ export function PracticePost({ kind, practised, onPractise }: { kind: DemoKind; 
             type="button"
             aria-pressed={reposted}
             onClick={() => {
-              if (kind !== 'repost') return
               setReposted((v) => !v)
+              setLatest('reposted')
               onPractise('repost')
             }}
-            disabled={kind !== 'repost'}
             className={clsx(ACTION, reposted && 'text-brand-600', live('repost') && LIVE)}
             data-testid="tour-repost"
           >
             <Repeat2 className="size-5" aria-hidden="true" />
             <span className="sr-only">Repost the example</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (kind !== 'share') return
-              setShared(true)
-              onPractise('share')
-            }}
-            disabled={kind !== 'share'}
-            className={clsx(ACTION, live('share') && LIVE)}
-            data-testid="tour-share"
-          >
-            <ShareIcon className="size-5" aria-hidden="true" />
-            <span className="sr-only">Share the example</span>
           </button>
           <span className={clsx(ACTION, 'opacity-60')} aria-hidden="true">
             <Bookmark className="size-5" />
@@ -958,13 +874,14 @@ export function PracticePost({ kind, practised, onPractise }: { kind: DemoKind; 
             <Eye className="size-5" />
           </span>
         </div>
-        {kind === 'engage' && commenting && comment === null && (
+        {commenting && comment === null && (
           <form
             className="mb-2 mt-1 flex gap-2"
             onSubmit={(e) => {
               e.preventDefault()
               setComment(draft.trim() || 'What a view!')
               setCommenting(false)
+              setLatest('commented')
               onPractise('comment')
             }}
           >
@@ -987,7 +904,7 @@ export function PracticePost({ kind, practised, onPractise }: { kind: DemoKind; 
         )}
       </article>
       <p className="flex items-center gap-1.5 text-meta text-ink-900" role="status" data-testid="tour-practice-feedback">
-        {(kind === 'engage' ? practised.size >= 2 : practised.size >= 1) && <Check className="size-4 text-success" aria-hidden="true" />}
+        {latest && <Check className="size-4 shrink-0 text-success" aria-hidden="true" />}
         {feedback}
       </p>
     </div>

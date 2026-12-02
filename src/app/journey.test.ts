@@ -4,7 +4,7 @@ import { openSteps, rankedNext, remainingText, suggestNext, whyItMatters, type E
 import { milestoneText, publishedText, recognitionText } from './recognition'
 import { checklistComplete, gettingStartedSteps } from './guide'
 import { GOAL_DESCRIPTION, GOAL_TEXT, JOURNEY_CATEGORIES, NEXT_ACTION, REVIEW_RULE, categoryFor, categoryGoals, goalState, journeyAchievements, statusLine } from './progression'
-import { TOUR_STEPS, type TourFigures } from './tour'
+import { TOUR_COPY, TOUR_STEPS, type TourFigures } from './tour'
 
 // SP-UAT-001 finding 4: the progression journey reads only the server's progress.
 const steps = (xs: Array<[string, number, number | null]>) => xs.map(([metric, value, target]) => ({ metric, value, target }))
@@ -221,7 +221,7 @@ describe('Your Splitpost Journey (UX-004-06): the same goals, grouped by activit
   })
 })
 
-describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from the server', () => {
+describe('the interactive tour (SP-UX-002 UX-30/31): six stops, the Clique figures from the server', () => {
   const SCHEDULE: PointsScheduleItem[] = [
     { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
     { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
@@ -235,44 +235,45 @@ describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from t
   const text = (f: TourFigures) => TOUR_STEPS.map((s) => s.body(f)).join(' ')
   const body = (key: string, f: TourFigures) => TOUR_STEPS.find((s) => s.key === key)!.body(f)
 
-  it('covers Home, Clique, Discover, Create, Like and comment, Repost, Share, Connection Points, My Split, Boost, Insights and Settings, in order', () => {
-    expect(TOUR_STEPS.map((s) => s.key)).toEqual(['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'])
-    // Every stop either points at a real element (with a fallback) or is a practice stop on the example post.
+  it('covers Home, Discover, Follow and Clique, one optional practice, Connection Points and My Split, in order (SP-UX-002)', () => {
+    expect(TOUR_STEPS.map((s) => s.key)).toEqual(['home', 'discover', 'connect', 'engage', 'points', 'split'])
+    expect(TOUR_STEPS.map((s) => s.title)).toEqual(['Home', 'Discover', 'Follow and Clique', 'Engage and repost', 'Connection Points and progress', 'My Split'])
+    // Every stop either points at a real element or is the one practice stop on the example post.
     for (const s of TOUR_STEPS) expect(Boolean(s.demo) !== Boolean(s.anchors && s.anchors.length > 0)).toBe(true)
-    expect(TOUR_STEPS.filter((s) => s.demo).map((s) => s.demo)).toEqual(['engage', 'repost', 'share'])
+    expect(TOUR_STEPS.filter((s) => s.demo).map((s) => s.demo)).toEqual(['engage'])
+    expect(TOUR_STEPS.find((s) => s.key === 'connect')?.anchors).toEqual(['clique-row'])
+    expect(TOUR_STEPS.find((s) => s.key === 'points')?.anchors?.[0]).toBe('score')
+    // The controls never change wording, and nothing says Skip.
+    expect(TOUR_COPY.controls).toMatchObject({ back: 'Back', next: 'Next', finish: 'Finish', exit: 'Exit tour' })
+    expect(JSON.stringify(TOUR_COPY)).not.toMatch(/Skip/)
   })
 
-  it('reads every number from the schedule and the progress', () => {
+  it('says the proposed copy, with the server’s Clique figures', () => {
     const f = { schedule: SCHEDULE, progress: progress(), boost: null }
-    expect(body('points', f)).toBe('Save +2 · Comment +3 · Repost +5. Likes earn nothing. Up to 200 a day. Clique ×5 after 24 hours. They add up to your Connection Score, here.')
-    expect(body('repost', f)).toContain('+5, up to 3 a day')
-    expect(body('share', f)).toContain('+5 if a member opens it and engages; nothing for sharing alone')
-    expect(body('engage', f)).toContain('they earn no points. A thoughtful comment can earn +3.')
-    expect(body('boost', f)).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
-    // Other server values, other words: nothing is fixed in the copy.
-    const g = { schedule: SCHEDULE.map((x) => (x.action === 'save' ? { ...x, general: 4 } : x)), progress: progress({ qualificationTarget: 3000, cliqueMultiplier: 3, dailyLimit: 150, cliqueMinAgeHours: 48 }), boost: null }
-    expect(body('points', g)).toMatch(/^Save \+4 · /)
-    expect(text(g)).toContain('Up to 150 a day.')
-    expect(text(g)).toContain('Clique ×3 after 48 hours.')
-    expect(text(g)).toContain('Reach 3,000')
-    expect(text(g)).not.toMatch(/2,500|\b200\b|×5/)
+    expect(body('home', f)).toBe('Home is your people: posts and reposts from the members you follow, with your Clique first. Use Following and My Clique to choose what you see.')
+    expect(body('discover', f)).toBe('Discover is your interests: posts and creators you don’t follow yet, starting from the interests you chose.')
+    expect(body('connect', f)).toBe('Follow creators you enjoy. Add the people who matter most to your Clique: after 24 hours, your contributions to them count five times.')
+    expect(body('engage', f)).toBe('Like and comment to respond. Repost content you want others to discover. It appears on your profile and can reach people who follow you.')
+    expect(body('points', f)).toBe(
+      'Saves, meaningful comments, reposts and watched videos earn Connection Points. Likes don’t. Your score and progress update as points are confirmed. Tap the chip to Boost your score.',
+    )
+    expect(body('split', f)).toBe('My Split shows your points, how close you are to qualifying, and your simulated rewards.')
+    // Other server values, other words: the Clique figures are never fixed in the copy.
+    const g = { schedule: SCHEDULE, progress: progress({ cliqueMultiplier: 3, cliqueMinAgeHours: 48 }), boost: null }
+    expect(body('connect', g)).toContain('after 48 hours, your contributions to them count three times.')
+    expect(text(g)).not.toMatch(/five|\b24\b/)
   })
 
-  it('prefers app_boost_overview, which lists the zero-point actions explicitly', () => {
+  it('prefers app_boost_overview, and never says likes earn nothing when the server says they do', () => {
     const boost = {
-      actions: [
-        { action: 'like', label: 'Like', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
-        { action: 'save', label: 'Save a post', earns: true, general: 7, clique: 35, dailyLimit: 5, usedToday: 0, leftToday: 5 },
-        { action: 'original_post', label: 'Original post', earns: false, general: 0, clique: null, dailyLimit: null, usedToday: null, leftToday: null },
-      ],
+      actions: [{ action: 'like', label: 'Like', earns: true, general: 1, clique: null, dailyLimit: null, usedToday: null, leftToday: null }],
       dailyIssuance: { limit: 120, usedToday: 0, leftToday: 120 },
       clique: { multiplier: 4, minAgeHours: 12, ready: 0, waiting: 0 },
       progress: { qualificationTarget: 2000 },
     } as unknown as NonNullable<TourFigures['boost']>
     const f = { schedule: SCHEDULE, progress: progress(), boost }
-    expect(body('points', f)).toBe('Save +7. Likes earn nothing. Up to 120 a day. Clique ×4 after 12 hours. They add up to your Connection Score, here.')
-    expect(body('create', f)).toContain('Posting itself earns no points.')
-    expect(body('boost', f)).toContain('Reach 2,000')
+    expect(body('connect', f)).toContain('after 12 hours, your contributions to them count four times.')
+    expect(body('points', f)).not.toMatch(/Likes don’t/)
   })
 
   it('describes the idea without numbers when the server has no figures', () => {
@@ -281,8 +282,8 @@ describe('the interactive tour (SP-UX-001 UX-21): the stops, every figure from t
       { schedule: undefined, progress: undefined, boost: undefined },
     ]) {
       const t = text(f)
-      expect(t).not.toMatch(/\d/)
-      expect(t).toContain('Reach the qualification target (points under review don’t count), stay in good standing and pass a review to qualify.')
+      expect(t).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten) times/)
+      expect(body('connect', f)).toBe('Follow creators you enjoy. Add the people who matter most to your Clique: after a short wait, your contributions to them count for more.')
     }
   })
 
