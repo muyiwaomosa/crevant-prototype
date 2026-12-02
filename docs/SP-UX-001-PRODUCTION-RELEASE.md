@@ -41,7 +41,21 @@ the five held excluded.
   21:30, 21:45 and 22:00, after the apply), 0 pending and 0 retrying deletions.
 
 **Follow-up (not release-blocking):** have `verify-functions.yml` compare `deployed_version` with the
-platform's version, so a typed number can't stand in for evidence.
+platform's version, so a typed number can't stand in for evidence. Addressed on branch
+`claude/sp-ux-002-maint` without a new secret: the deploy script records the platform version it
+observed as a commit status, and the workflow fails when `deployed_version` differs
+(`docs/FUNCTIONS-DEPLOYMENT.md`, "Deployment version evidence").
+
+**Gate 3 (frontend) record.**
+* PR #191 ("SP-UX-001 refined build to Production", `claude/sp-ux-001-r2`) merged into `main` as
+  `e302159e740525cd58987004069cc9b0ce8d2e60` (Dec 1, 22:15 UTC).
+* Vercel `splitpost-app` Production deployment for `e302159`: success.
+* app.splitpost.ca serves `e302159`.
+* Public smoke checks passed: S1 (build tag `e302159`; `/rewards-rules` shows 1.1-interim) and
+  founder sign-in. The remaining smoke checks (S2 to S14) and the step 4 record in
+  `docs/MEMBER-PRODUCTION.md` are not recorded here.
+* S12's expectation is corrected below: the invalid-link message appears after submitting the
+  Join form, not on load.
 
 ## 1. Production state today
 
@@ -411,7 +425,7 @@ Recommended first: SP-GAM-003 steps 9 to 11 (section 2).
 | S9 | Tour from Help: two steps, then reload | Resumes at the step; the demo creates no post, like or follow |
 | S10 | A posts a photo, then deletes it | Posts and deletes. Within 15 minutes, `select count(*) from ops.media_deletions where deleted_at is null and attempts > 0;` is 0 |
 | S11 | B changes the profile picture | Uploads (avatar new version) |
-| S12 | `/register/0000000000000000` in a private window | "This invitation or referral link isn't valid"; no account created |
+| S12 | `/register/0000000000000000` in a private window: fill in the Join Splitpost form and submit it (Create account) | The form loads normally (the link isn't checked on load); **after submitting**, "This invitation or referral link isn't valid. Ask the person who shared it for a new one."; no account created |
 | S13 | Anywhere | Nothing says payment, cash or withdrawal; amounts say Simulated |
 | S14 | The Gate 1 query once more | Unchanged from Gate 2 step 4 (`profile_covers` and `post_viewer_counts` false) |
 

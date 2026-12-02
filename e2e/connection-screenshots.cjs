@@ -38,7 +38,22 @@ async function topOf(page, locator) {
 }
 const SHOTS = [
   { name: 'home-card', url: '/app', ready: '[data-testid="connection-card"]', shot: 'viewport' },
-  { name: 'home-card-limit-reached', url: '/app?limit=1', ready: '[data-testid="connection-limit"]', shot: 'viewport' },
+  {
+    // SP-UX-001 moved the limit line from Home into the score sheet: open the
+    // chip's sheet, then check the line is there and says the limit is reached.
+    name: 'home-card-limit-reached',
+    url: '/app?limit=1',
+    ready: '[data-testid="score-chip"]',
+    shot: 'viewport',
+    act: async (page) => {
+      await page.locator('[data-testid="score-chip"]').click()
+      const sheet = page.getByRole('dialog', { name: 'Connection Score' })
+      const limit = sheet.locator('[data-testid="connection-limit"]')
+      await limit.waitFor({ timeout: 15000 })
+      const text = (await limit.textContent()) || ''
+      if (!/reached today's points limit/.test(text)) throw new Error(`home-card-limit-reached: the score sheet's limit line reads "${text}"`)
+    },
+  },
   {
     name: 'feedback-save-clique',
     url: '/app',
@@ -81,7 +96,18 @@ const SHOTS = [
   },
   { name: 'my-split-unified-locked', url: '/app/split', ready: '[data-testid="split-unified"]', shot: 'full' },
   { name: 'my-split-unified-unlocked', url: '/app/split?qualified=1', ready: '[data-testid="split-unified"]', shot: 'full' },
-  { name: 'my-split-production', url: '/app/split?unified=0', ready: '[data-testid="split-points"]', shot: 'full' },
+  {
+    // SP-UX-001 moved the member Production points into "Your simulated
+    // earnings in detail", collapsed by default: open it, then wait for them.
+    name: 'my-split-production',
+    url: '/app/split?unified=0',
+    ready: '[data-testid="split-more-earnings"]',
+    shot: 'full',
+    act: async (page) => {
+      await page.locator('[data-testid="split-more-earnings"] > summary').click()
+      await page.waitForSelector('[data-testid="split-points"]', { state: 'visible', timeout: 15000 })
+    },
+  },
   { name: 'profile-level', url: '/app/u/daniel_trains', ready: '[data-testid="profile-level-badge"]', shot: 'main' },
 ]
 const WIDTHS = [
@@ -112,7 +138,13 @@ const WIDTHS = [
       await page.waitForSelector(s.ready, { timeout: 15000 })
       await page.waitForTimeout(500)
       if (s.act) {
-        await s.act(page)
+        try {
+          await s.act(page)
+        } catch (e) {
+          fail(`${s.name} at ${w.width}px: ${e.message}`)
+          await page.close()
+          continue
+        }
         await page.waitForTimeout(300)
       }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -142,7 +174,7 @@ const WIDTHS = [
   const page = await context.newPage()
   for (const [url, ready] of [
     ['/app?gam=off', '[data-testid="post"]'],
-    ['/app/split?gam=off', '[data-testid="split-referrals-section"]'],
+    ['/app/split?gam=off', '[data-testid="split-more"]'], // the referrals section is inside a collapsed "More" since SP-UX-001
     ['/app/u/daniel_trains?gam=off', '[data-testid="profile-header"]'],
   ]) {
     await page.goto(BASE + url)
