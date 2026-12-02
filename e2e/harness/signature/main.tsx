@@ -52,6 +52,7 @@ const PICTURES: Record<string, string> = {
 //   tier2            Discover: only posts outside the member's interests
 //   follows_everyone | no_recent_posts | no_topics   Discover's empty reasons
 //   nofigures        the tour without the server's figures
+//   tourlegacy       SP-UX-002: a member left the twelve-stop tour (interactive-1) at Share; it resumes at Engage and repost
 //   noboost          Boost your score before app_boost_overview (the schedule and progress)
 //   boostlimit       Boost your score at the daily limit
 const SP = new URLSearchParams(window.location.search).get('sp') ?? ''
@@ -244,7 +245,7 @@ const boost = (): BoostOverview => ({
 const milestones: MemberMilestones = {
   welcomeCompletedAt: SP === 'welcome' ? null : ago(30),
   tourCompletedAt: null,
-  tourDismissedAt: SP === 'tour' || SP === 'nofigures' ? null : ago(29),
+  tourDismissedAt: SP === 'tour' || SP === 'nofigures' || SP === 'tourlegacy' ? null : ago(29),
 }
 
 const OFFICIAL = { id: id(20), username: 'splitpost', displayName: 'Splitpost' }
@@ -361,9 +362,10 @@ try {
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`, `splitpost.first-steps.${ME.id}`]) window.localStorage.setItem(k, k.includes('first-steps') ? 'hidden' : 'seen')
   // The welcome and tour scenarios start as a new account would.
   if (SP === 'welcome') window.localStorage.removeItem(`splitpost.welcome.${ME.id}`)
-  if (SP === 'tour' || SP === 'nofigures') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
+  if (SP === 'tour' || SP === 'nofigures' || SP === 'tourlegacy') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
   // Each photograph starts the interactive tour afresh (no stop remembered from the last one).
   window.localStorage.removeItem(`splitpost.tour-step.${ME.id}`)
+  if (SP === 'tourlegacy') window.localStorage.setItem(`splitpost.tour-step.${ME.id}`, JSON.stringify({ version: 'interactive-1', step: 'share' }))
   window.localStorage.setItem(`splitpost.guide.${ME.id}`, 'min')
 } catch {
   // Private mode: the guides may show.

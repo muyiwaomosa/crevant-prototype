@@ -31,7 +31,7 @@ const openPostControl = (text, testId) => async (page) => {
 // SP-UX-001 UX-21: starts the tour and moves on until the stop is showing (and its anchor found, or given up on).
 const tourTo = (stop) => async (page) => {
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.waitForFunction(() => document.querySelector('[data-testid="app-tour"]')?.getAttribute('data-anchor') !== 'searching', null, { timeout: 5000 })
     if ((await page.getAttribute('[data-testid="app-tour"]', 'data-stop')) === stop) return
     await page.click('[data-testid="tour-next"]')
@@ -78,9 +78,9 @@ const SCREENS = {
   'welcome-5': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
   setup: { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['skip'], then: 'form' },
   'tour-offer': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]' },
-  // SP-UX-001 UX-21: the interactive tour, one shot per stop (the spotlight on the real element, or the practice card).
+  // SP-UX-002 UX-30/31: the six-stop tour, one shot per stop (the spotlight on the real element, or the practice card).
   ...Object.fromEntries(
-    ['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'].map((stop) => [
+    ['home', 'discover', 'connect', 'engage', 'points', 'split'].map((stop) => [
       `tour-${stop}`,
       { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', act: tourTo(stop), after: `[data-testid="app-tour"][data-stop="${stop}"]` },
     ]),
@@ -94,8 +94,19 @@ const SCREENS = {
       await page.click('[data-testid="tour-comment"]')
       await page.fill('#tour-comment-input', 'That light is unreal.')
       await page.click('[data-testid="tour-comment-send"]')
+      await page.click('[data-testid="tour-repost"]')
     },
     after: '[data-testid="tour-example-comment"]',
+  },
+  // SP-UX-002: Exit tour on every stop; a member saved at interactive-1's Share is offered stop 4 of 6 and resumes there.
+  'tour-resume-legacy': {
+    url: '/app?sp=tourlegacy',
+    ready: '[data-testid="home-tour-entry"][data-state="resume"]',
+    act: async (page) => {
+      if (!(await page.getByTestId('home-tour-entry').innerText()).includes('stop 4 of 6')) throw new Error('not offered at stop 4 of 6')
+      await page.getByRole('button', { name: 'Resume', exact: true }).click()
+    },
+    after: '[data-testid="app-tour"][data-stop="engage"]',
   },
   'tour-points-nofigures': { url: '/app?sp=nofigures', ready: '[data-testid="home-tour-entry"]', act: tourTo('points'), after: '[data-testid="app-tour"][data-stop="points"]' },
   'tour-done': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['notnow'] },
