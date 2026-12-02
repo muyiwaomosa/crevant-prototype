@@ -181,6 +181,10 @@ declare
   ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
   -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
   discover_controls text[] := array['app_discover_settings', 'app_reset_discover_learning', 'app_set_discover_personalised'];
+  -- UX-42 direct messages (20261231930000, built off): the member's messages and a moderator's message reports.
+  direct_messages text[] := array['app_dm_accept', 'app_dm_can_listen', 'app_dm_clear', 'app_dm_decline', 'app_dm_delete_for_me', 'app_dm_inbox',
+                                  'app_dm_mark_read', 'app_dm_mute', 'app_dm_report', 'app_dm_send', 'app_dm_set_who', 'app_dm_state',
+                                  'app_dm_thread', 'app_dm_unsend', 'app_mod_message_report', 'app_mod_remove_message'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -281,6 +285,9 @@ begin
   end if;
   if to_regclass('ads.campaign_status_events') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ads_lifecycle) x);
+  end if;
+  if to_regclass('msg.messages') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || direct_messages) x);
   end if;
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_controls) x);

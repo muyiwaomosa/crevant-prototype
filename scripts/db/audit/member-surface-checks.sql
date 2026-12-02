@@ -378,6 +378,15 @@ begin
   if to_regclass('ads.campaign_status_events') is not null then
     expected := expected || array['public.app_founder_set_campaign_status(uuid,text,text)', 'public.app_founder_ads_lifecycle()'];
   end if;
+  -- UX-42 direct messages (20261231930000, built off behind direct_messages): the member's messages, Realtime topic
+  -- authorization, and a moderator's message reports.
+  if to_regclass('msg.messages') is not null then
+    expected := expected || array['public.app_dm_state()', 'public.app_dm_can_listen(text)', 'public.app_dm_inbox(text,timestamp with time zone,integer)',
+                                  'public.app_dm_thread(uuid,timestamp with time zone,timestamp with time zone,integer)', 'public.app_dm_send(uuid,text,uuid)',
+                                  'public.app_dm_accept(uuid)', 'public.app_dm_decline(uuid)', 'public.app_dm_mark_read(uuid)', 'public.app_dm_mute(uuid,boolean)',
+                                  'public.app_dm_delete_for_me(uuid)', 'public.app_dm_clear(uuid)', 'public.app_dm_unsend(uuid)', 'public.app_dm_set_who(text)',
+                                  'public.app_dm_report(uuid,text,text)', 'public.app_mod_message_report(uuid)', 'public.app_mod_remove_message(uuid,text)'];
+  end if;
   -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := expected || array['public.app_discover_settings()', 'public.app_set_discover_personalised(boolean)', 'public.app_reset_discover_learning()'];
@@ -419,7 +428,7 @@ begin
     into actual
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads')
+  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads', 'msg')
     and pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE');
   -- Normalise argument lists to the same spelling as the allow-list (no spaces after commas).
   actual := (select coalesce(array_agg(replace(a, ', ', ',') order by 1), '{}') from unnest(actual) a);
@@ -436,7 +445,7 @@ begin
     into anon_fns
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads')
+  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads', 'msg')
     and pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE');
   anon_fns := (select coalesce(array_agg(a), '{}') from unnest(anon_fns) a where a <> all (anon_allowed));
   if cardinality(anon_fns) > 0 then
@@ -570,7 +579,7 @@ declare
 begin
   select coalesce(array_agg(c.oid::regclass::text), '{}') into rel_anon
   from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-  where n.nspname in ('public', 'ops', 'social', 'waitlist_api') and c.relkind in ('r', 'v', 'm', 'f', 'p', 'S')
+  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'msg') and c.relkind in ('r', 'v', 'm', 'f', 'p', 'S')
     and (pg_catalog.has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
       or exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
                  and pg_catalog.has_column_privilege('anon', c.oid, a.attnum, 'SELECT,INSERT,UPDATE,REFERENCES')));
@@ -580,7 +589,7 @@ begin
 
   select coalesce(array_agg(c.oid::regclass::text), '{}') into rel_auth
   from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-  where n.nspname in ('public', 'ops', 'social', 'waitlist_api') and c.relkind in ('r', 'v', 'm', 'f', 'p', 'S')
+  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'msg') and c.relkind in ('r', 'v', 'm', 'f', 'p', 'S')
     and c.oid <> 'public.profiles'::regclass
     and (pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
       or exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -648,7 +657,7 @@ declare
   r text;
   off text[];
 begin
-  foreach s in array array['ops', 'social', 'waitlist_api', 'ads'] loop
+  foreach s in array array['ops', 'social', 'waitlist_api', 'ads', 'msg'] loop
     if exists (select 1 from pg_catalog.pg_namespace where nspname = s) then
       foreach r in array array['anon', 'authenticated'] loop
         if pg_catalog.has_schema_privilege(r, s, 'USAGE') then
@@ -659,11 +668,11 @@ begin
   end loop;
   select coalesce(array_agg(c.oid::regclass::text), '{}') into off
   from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-  where n.nspname in ('public', 'ops', 'social', 'ads') and c.relkind in ('r', 'p') and not c.relrowsecurity;
+  where n.nspname in ('public', 'ops', 'social', 'ads', 'msg') and c.relkind in ('r', 'p') and not c.relrowsecurity;
   if cardinality(off) > 0 then
     raise exception 'FAIL: row level security is off on: %', off;
   end if;
-  raise notice 'PASS: ops, social, waitlist_api and ads are closed to members and visitors; row level security is on everywhere';
+  raise notice 'PASS: ops, social, waitlist_api, ads and msg are closed to members and visitors; row level security is on everywhere';
 end;
 $$;
 
