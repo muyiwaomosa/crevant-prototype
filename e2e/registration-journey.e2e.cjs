@@ -184,8 +184,8 @@ async function confirmAndSetUp(page, email, username, displayName) {
       check('Clique is no longer a primary destination', (await nav.getByTitle('Clique').count()) === 0)
       const tabs = await page.getByRole('tab').count()
       check('Home has no tabs to choose between', tabs === 0, String(tabs))
-      // SP-UX-002 (Dec 2): All (the default), Following and My Clique are one choice on Home, not tabs.
-      check('Home opens on All, with Following and My Clique one choice away', (await page.getByRole('radiogroup', { name: 'Show on Home' }).getByRole('radio', { name: 'All' }).getAttribute('aria-checked')) === 'true')
+      // UX-49: Home is one default feed, with no All / Following / My Clique strip.
+      check('Home has no filter strip', (await page.getByRole('radiogroup').count()) === 0)
       // SP-UX-001 r2: Home's Getting started checklist became one "Take the tour" card (the tour shows the Clique); the checklist is under Help.
       await page.getByTestId('home-tour-entry').getByRole('heading', { name: 'Take the tour' }).waitFor()
       check('a new member is offered the tour on Home', true)

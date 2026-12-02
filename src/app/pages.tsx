@@ -7,7 +7,7 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches } from './sessionCaches'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
@@ -186,22 +186,12 @@ function PostList({
 }
 
 // ---------------------------------------------------------------------------
-// Home (founder decisions Nov 26 and Dec 2): by default one feed of the people
-// the member follows, their Clique and their reposts, newest first with unseen
-// Clique posts first; Following (the same, in time order only) and My Clique
-// are a tap away. Each original post appears once.
-
-const HOME_FILTERS: Array<[FeedFilter, string]> = [
-  ['all', 'All'],
-  ['following', 'Following'],
-  ['clique', 'My Clique'],
-]
+// Home (founder decisions Nov 26 and Dec 2; UX-49): one feed of the people the
+// member follows, their Clique and their reposts, newest first with unseen
+// Clique posts first. No filter strip: the Clique row above the feed opens
+// each Clique member's unseen posts (catch-up). Each original post appears once.
 
 export function FeedPage() {
-  const [params, setParams] = useSearchParams()
-  const requested = params.get('feed')
-  // ?feed=following or ?feed=clique keeps the choice across a refresh and Back.
-  const filter: FeedFilter = requested === 'following' || requested === 'clique' ? requested : 'all'
   return (
     <>
       {/* Approved design (V1): Home opens on content. The logo is in the
@@ -216,92 +206,33 @@ export function FeedPage() {
       {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
       <ConnectionScoreChip />
       <HomeOnboarding />
-      <HomeFilter
-        value={filter}
-        onChange={(next) => {
-          const p = new URLSearchParams(params)
-          if (next === 'all') p.delete('feed')
-          else p.set('feed', next)
-          setParams(p, { replace: true })
-        }}
-      />
-      <HomeFeed key={filter} filter={filter} withAd cliqueFirst={filter === 'all'} />
+      <HomeFeed withAd />
     </>
   )
 }
 
 /**
- * All, Following or My Clique: a segmented control (one choice, the WAI-ARIA
- * radio group pattern: Tab reaches the chosen option, the arrow keys move
- * the choice). It changes only what Home lists, never the order within it.
+ * Home's one face (UX-49): everyone followed and their reposts, chronological
+ * (the server's default 'all' list). From 20261231700000 one server list
+ * (app_home_feed_page) gives one entry per original post with its reposters;
+ * before it, the feed and the resurfaced shares are merged here. Clique first
+ * (20261201000000) shows the member's unseen recent Clique posts at the top,
+ * then everything else newest first: each post appears once, and the group
+ * empties as its posts are seen.
  */
-function HomeFilter({ value, onChange }: { value: FeedFilter; onChange: (f: FeedFilter) => void }) {
-  const options = useRef<Array<HTMLButtonElement | null>>([])
-  return (
-    <div role="radiogroup" aria-label="Show on Home" className="mb-3 flex rounded-full bg-ink-100 p-1" data-testid="home-filter">
-      {HOME_FILTERS.map(([key, label], i) => (
-        <button
-          key={key}
-          ref={(el) => {
-            options.current[i] = el
-          }}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          tabIndex={value === key ? 0 : -1}
-          data-filter={key}
-          onClick={() => onChange(key)}
-          onKeyDown={(e) => {
-            const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-            if (step === 0) return
-            e.preventDefault()
-            const n = (i + step + HOME_FILTERS.length) % HOME_FILTERS.length
-            onChange(HOME_FILTERS[n][0])
-            options.current[n]?.focus()
-          }}
-          className={clsx(
-            'min-h-[40px] flex-1 whitespace-nowrap rounded-full px-2 text-meta font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none',
-            value === key ? 'bg-brand-600 text-white shadow-[0_4px_12px_-4px_rgba(36,71,166,0.6)]' : 'text-ink-600 hover:text-ink-900',
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/**
- * One Home face: everyone followed, or only My Clique (20261130000000),
- * chronological either way. From 20261231700000 one server list (app_home_feed_page)
- * gives one entry per original post with its reposters; before it, the feed and
- * the resurfaced shares are merged here. Clique first (20261201000000) shows
- * the member's unseen recent Clique posts at the top, then everything else
- * newest first: each post appears once, and the group empties as its posts are seen.
- */
-function HomeFeed({
-  filter,
-  withComposer = false,
-  withAd = false,
-  cliqueFirst = false,
-}: {
-  filter: FeedFilter
-  withComposer?: boolean
-  withAd?: boolean
-  cliqueFirst?: boolean
-}) {
+function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boolean; withAd?: boolean }) {
   const api = useAppApi()
   const memberId = useMaybeMyProfile()?.profile.id
   // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
   // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
-  // (UX-04) shares by people the member follows, resurfaced once; never in My Clique.
+  // (UX-04) shares by people the member follows, resurfaced once.
   const page = useLoad(async () => {
-    const posts = await api.homeFeed(undefined, filter)
+    const posts = await api.homeFeed(undefined, 'all')
     if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
-    const [older, resurfaced] = await Promise.all([api.feed(undefined, filter), filter !== 'clique' ? api.feedResurfaced().catch(() => null) : null])
+    const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
     return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
-  }, [api, filter, memberId])
+  }, [api, memberId])
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -312,20 +243,13 @@ function HomeFeed({
   // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
-  const group = useLoad(async () => (cliqueFirst ? api.homePriority() : []), [api, cliqueFirst])
+  const group = useLoad(() => api.homePriority(), [api])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
   const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
     <>
-      {filter === 'clique' && (
-        <div className="mb-3 flex justify-end">
-          <Link to="/app/clique" className="text-meta font-semibold text-brand-700 underline underline-offset-2">
-            Manage Clique
-          </Link>
-        </div>
-      )}
       {withComposer && (
         <Card className="mb-4 p-4 sm:p-5">
           <PostComposer
@@ -350,19 +274,7 @@ function HomeFeed({
         </div>
       )}
       {feed.error !== null && <ErrorNote error={feed.error} />}
-      {filter === 'clique' && visible && visible.length === 0 && (
-        <EmptyState
-          icon={<Users className="h-7 w-7" />}
-          title="Your Clique is quiet"
-          body="My Clique shows posts from the creators you chose for your Clique, newest first. Add creators you follow to see them here."
-          action={
-            <Link to="/app/clique" className={buttonClass('primary')}>
-              Choose your Clique
-            </Link>
-          }
-        />
-      )}
-      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
+      {visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Nothing new yet"
@@ -379,8 +291,8 @@ function HomeFeed({
           }
         />
       )}
-      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
-      {filter !== 'clique' && visible && visible.length === 0 && me.error !== null && (
+      {visible && visible.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
+      {visible && visible.length === 0 && me.error !== null && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Your feed is quiet"
@@ -393,7 +305,7 @@ function HomeFeed({
         />
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
-      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-filter={filter} data-loaded={feed.data ? 'true' : 'false'}>
+      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data ? 'true' : 'false'}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
       {group.data && group.data.length > 0 && (
@@ -411,7 +323,7 @@ function HomeFeed({
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
-          loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, filter)) ?? []) : api.feed(before, filter))}
+          loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
             page.setData((d) => d && { ...d, resurfaced: d.resurfaced?.filter((p) => p.id !== id) ?? null })

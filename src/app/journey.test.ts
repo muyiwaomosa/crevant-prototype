@@ -250,7 +250,7 @@ describe('the interactive tour (SP-UX-002 UX-30/31): six stops, the Clique figur
 
   it('says the proposed copy, with the server’s Clique figures', () => {
     const f = { schedule: SCHEDULE, progress: progress(), boost: null }
-    expect(body('home', f)).toBe('Home is your people: posts and reposts from the members you follow, with your Clique first. Use Following and My Clique to choose what you see.')
+    expect(body('home', f)).toBe('Home is your people: posts and reposts from the members you follow, with your Clique first. Tap someone in Your Clique to catch up on what you missed.')
     expect(body('discover', f)).toBe('Discover is your interests: posts and creators you don’t follow yet, starting from the interests you chose.')
     expect(body('connect', f)).toBe('Follow creators you enjoy. Add the people who matter most to your Clique: after 24 hours, your contributions to them count five times.')
     expect(body('engage', f)).toBe('Like and comment to respond. Repost content you want others to discover. It appears on your profile and can reach people who follow you.')

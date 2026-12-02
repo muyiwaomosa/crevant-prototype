@@ -8766,42 +8766,48 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(line('Five reposters').textContent).toBe('Creator 2 and 4 others reposted')
   })
 
-  it('restores All, Following and My Clique as one accessible choice: the Clique first only on All, the choice kept in the address', async () => {
+  it('UX-49: Home shows no filter strip; the default feed is the relationship feed (followed posts, their reposts, Clique first), never the member’s own, each post once', async () => {
     const f = setup()
     const clique = f.seedPost('c1', 'From my Clique')
     const other = f.seedPost('c2', 'From someone I follow')
-    const home = vi.fn(async (_before?: PostCursor, filter: FeedFilter = 'all') => (filter === 'clique' ? [asPost(f, clique)] : [asPost(f, other), asPost(f, clique)]))
+    const reposted = f.seedPost('c4', 'Reposted by someone I follow')
+    const mine = f.seedPost('me', 'My own post')
+    const home = vi.fn(async (_before?: PostCursor, _filter: FeedFilter = 'all') => [
+      asPost(f, other),
+      asPost(f, reposted, { reposters: [A], reposterCount: 1 }),
+      asPost(f, mine),
+      asPost(f, clique),
+      // A defensive repeat of the same original post: shown once.
+      asPost(f, reposted, { reposters: [B], reposterCount: 1 }),
+    ])
     f.api.homeFeed = home
-    const priority = vi.fn(async () => [asPost(f, clique)])
-    f.api.homePriority = priority
+    f.api.homePriority = vi.fn(async () => [asPost(f, clique)])
     renderApp('/app', f.api)
-    const group = await screen.findByRole('radiogroup', { name: 'Show on Home' })
-    const options = within(group).getAllByRole('radio')
-    expect(options.map((o) => o.textContent)).toEqual(['All', 'Following', 'My Clique'])
-    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
-    expect(options.map((o) => o.tabIndex)).toEqual([0, -1, -1])
-    // All: the Clique first, each post once.
-    await waitFor(() => expect(bodies()).toHaveLength(2))
+    await waitFor(() => expect(bodies()).toHaveLength(3))
+    // No All / Following / My Clique strip, and nothing in its place.
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByTestId('home-filter')).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    // The default relationship list, with no filter chosen.
+    expect(home).toHaveBeenCalledWith(undefined, 'all')
+    expect(home.mock.calls.every(([, filter]) => filter === 'all')).toBe(true)
     expect(bodies()[0]).toContain('From my Clique')
     expect(screen.getByTestId('clique-first-group')).toBeTruthy()
-    // Following: the same posts in time order, no Clique-first group.
-    fireEvent.click(options[1])
-    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'following'))
-    await waitFor(() => expect(bodies()).toHaveLength(2))
-    expect(bodies()[0]).toContain('From someone I follow')
-    expect(screen.queryByTestId('clique-first-group')).toBeNull()
-    expect(within(group).getAllByRole('radio')[1].getAttribute('aria-checked')).toBe('true')
-    // Arrow keys move the choice (and focus) to My Clique.
-    fireEvent.keyDown(within(group).getAllByRole('radio')[1], { key: 'ArrowRight' })
-    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
-    expect(document.activeElement?.textContent).toBe('My Clique')
-    await waitFor(() => expect(bodies()).toEqual([expect.stringContaining('From my Clique')]))
+    expect(bodies().some((b) => b.includes('From someone I follow'))).toBe(true)
+    const card = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Reposted by someone I follow'))!
+    expect(within(card).getByTestId('reposted-by').textContent).toBe('Creator 1 reposted')
+    expect(screen.getAllByText('Reposted by someone I follow')).toHaveLength(1)
+    expect(screen.queryByText('My own post')).toBeNull()
+    // Unseen Clique content stays a tap away in the Clique row (catch-up).
+    expect(within(screen.getByTestId('clique-row')).getAllByRole('link').some((l) => l.getAttribute('href')?.startsWith('/app/catch-up/'))).toBe(true)
     cleanup()
-    // The choice is in the address: a refresh on ?feed=clique opens My Clique.
+    // An old ?feed= address (from before UX-49) opens the same default feed.
+    home.mockClear()
     renderApp('/app?feed=clique', f.api)
-    const again = await screen.findByRole('radiogroup', { name: 'Show on Home' })
-    expect(within(again).getByRole('radio', { name: 'My Clique' }).getAttribute('aria-checked')).toBe('true')
-    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
+    await waitFor(() => expect(bodies()).toHaveLength(3))
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(home.mock.calls.every(([, filter]) => filter === 'all')).toBe(true)
   })
 
   it('defends against a repeated original post across pages and a refresh: each post shows once', async () => {
@@ -8821,10 +8827,10 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(screen.getAllByTestId('post')).toHaveLength(21)
   })
 
-  it('before the migration (null), Home merges the feed and the resurfaced shares as before, in Following too', async () => {
+  it('before the migration (null), Home merges the feed and the resurfaced shares as before (the default feed, even on an old ?feed= address)', async () => {
     const f = setup()
     const id = f.seedPost('c2', 'The original, shared')
-    f.seedPost('c1', 'A newer post')
+    f.seedPost('c3', 'A newer post')
     const original = (await f.api.feed()).find((p) => p.id === id)!
     f.api.feedResurfaced = async () => [{ ...original, activityAt: new Date(Date.now() + 60_000).toISOString(), resurfacedAt: new Date().toISOString(), sharedBy: A, otherSharers: 1 }]
     const feed = vi.spyOn(f.api, 'feed')
@@ -8833,7 +8839,8 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     await waitFor(() => expect(screen.getAllByTestId('post')[0].textContent).toContain('The original, shared'))
     expect(within(screen.getAllByTestId('post')[0]).getByTestId('reposted-by').textContent).toBe('Creator 1 and 1 other reposted')
     expect(screen.getAllByTestId('post')).toHaveLength(2)
-    expect(feed).toHaveBeenCalledWith(undefined, 'following')
+    expect(feed).toHaveBeenCalledWith(undefined, 'all')
+    expect(feed).not.toHaveBeenCalledWith(undefined, 'following')
   })
 })
 
