@@ -355,6 +355,10 @@ begin
   if to_regprocedure('public.app_home_feed_page(text, timestamp with time zone, uuid, integer)') is not null then
     expected := expected || array['public.app_home_feed_page(text,timestamp with time zone,uuid,integer)'];
   end if;
+  -- UX-44 (the same migration): Followers / Following lists.
+  if to_regprocedure('public.app_member_follow_list(uuid, text, text, timestamp with time zone, integer)') is not null then
+    expected := expected || array['public.app_member_follow_list(uuid,text,text,timestamp with time zone,integer)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

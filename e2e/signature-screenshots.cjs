@@ -158,6 +158,45 @@ const SCREENS = {
     prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Golden hour'))?.scrollIntoView({ block: 'center' })",
   },
   'home-empty': { url: '/app?sp=emptyhome', ready: '[data-testid="quiet-feed"]' },
+  // SP-UX-002 M4: Home from app_home_feed_page (one card per original post, "A and 2 others reposted"),
+  // the All / Following / My Clique choice (arrow keys move it), and another member's Reposts with profile_reposts on.
+  'home-reposts': { url: '/app?sp=reposts', ready: '[data-testid="reposted-by"]', full: true },
+  'home-following': { url: '/app?sp=reposts&feed=following', ready: '[data-testid="home-filter"] [data-filter="following"][aria-checked="true"]', full: true },
+  'home-clique': { url: '/app?sp=reposts&feed=clique', ready: '[data-testid="home-filter"] [data-filter="clique"][aria-checked="true"]', full: true },
+  'home-filter-keys': {
+    url: '/app?sp=reposts',
+    ready: '[data-testid="reposted-by"]',
+    act: async (page) => {
+      await page.focus('[data-testid="home-filter"] [data-filter="all"]')
+      await page.keyboard.press('ArrowRight')
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-filter') === 'following' && new URL(location.href).searchParams.get('feed') === 'following')
+      // Following loads afresh: wait for its cards before reading them.
+      await page.waitForSelector('[data-testid="home-feed"][data-filter="following"][data-loaded="true"]')
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="reposted-by"]').length === 3 && document.querySelectorAll('[data-testid="post"]').length === 7)
+      const lines = await page.locator('[data-testid="reposted-by"]').allInnerTexts()
+      const want = ['Marcus Bell and 2 others reposted', 'Lena Fischer and Jordan Ellis reposted', 'Priya Raman reposted']
+      if (JSON.stringify(lines.map((l) => l.trim())) !== JSON.stringify(want)) throw new Error(`attribution lines: ${JSON.stringify(lines)}`)
+      if ((await page.locator('[data-testid="post"]', { hasText: 'Market morning in Marrakech' }).count()) !== 1) throw new Error('the reposted post is not shown exactly once')
+      if ((await page.locator('[data-testid="post"]', { hasText: 'Pepper soup' }).count()) !== 0) throw new Error('Home lists the member\'s own post (UX-43)')
+    },
+    after: '[data-testid="home-filter"] [data-filter="following"][aria-checked="true"]',
+  },
+  // SP-UX-002 M4 (UX-44): the Followers / Following lists (your own; someone else's with follow_lists_public on), and the count links.
+  'follow-list-own': { url: '/app/u/ada/followers', ready: '[data-testid="follow-row"]', full: true },
+  'follow-list-following': { url: '/app/u/ada/following', ready: '[data-testid="follow-row"]', full: true },
+  'follow-list-other': { url: '/app/u/priya/following?sp=lists', ready: '[data-testid="follow-row"]', full: true },
+  'follow-list-search': {
+    url: '/app/u/ada/followers',
+    ready: '[data-testid="follow-row"]',
+    act: async (page) => {
+      await page.fill('#follow-list-search', 'zz')
+      await page.waitForSelector('[data-testid="follow-list-empty"]')
+    },
+    after: '[data-testid="follow-list-empty"]',
+  },
+  'follow-list-off': { url: '/app/u/priya/following', ready: 'text=This list isn\'t available' },
+  'profile-count-links': { url: '/app/u/priya?sp=lists', ready: '[data-testid="profile-followers-link"]' },
+  'profile-visitor-reposts': { url: '/app/u/priya?sp=reposts&tab=reposts', ready: '[data-testid="shared-item"]', full: true },
   'card-own': {
     url: '/app',
     ready: '[data-testid="post-views"]',

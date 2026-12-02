@@ -1,6 +1,6 @@
 -- Staging-safe, read-only: SP-UX-002 migration M4 (20261231700000). Home is
--- one card per original post (app_home_feed_page: own and followed posts at
--- their own time, reposts introduce other creators' posts at the earliest
+-- one card per original post (app_home_feed_page: followed posts at their
+-- own time, never the member's own posts or reposts (UX-43); reposts introduce other creators' posts at the earliest
 -- first repost by someone followed, attribution limited to reposters the
 -- member may see); visitor Reposts behind the profile_reposts switch (its
 -- state is reported, not required). Catalog reads only. Skipped until applied.
@@ -15,6 +15,7 @@ declare
   f regprocedure := to_regprocedure('public.app_home_feed_page(text, timestamp with time zone, uuid, integer)');
   sh regprocedure := to_regprocedure('public.app_member_shares_page(uuid, timestamp with time zone, integer)');
   fe regprocedure := to_regprocedure('public.app_features()');
+  fl regprocedure;
   src text;
 begin
   -- Home: the shape, members only, owner-run with an empty search path.
@@ -42,9 +43,32 @@ begin
      or position('social.mutes mu' in src) = 0
      or position('s.deleted_at is null' in src) = 0
      or position('s.author_id <> v_uid' in src) = 0
+     or position('f.creator_id <> v_uid' in src) = 0
+     or position('s.author_id = v_uid or' in src) > 0
      or position('official_account' in src) = 0
      or position('a.n <= 2' in src) = 0 then
-    bad := bad || 'app_home_feed_page: a rule is missing (filters, cursor, first-repost anchor, eligible reposters, visibility, mutes, deletion, own posts, official posts, two names)'::text;
+    bad := bad || 'app_home_feed_page: a rule is missing (filters, cursor, first-repost anchor, eligible reposters, visibility, mutes, deletion, never the member''s own posts or reposts, official posts, two names)'::text;
+  end if;
+  -- UX-44: Followers / Following, behind follow_lists_public for other members' lists; no Clique, support or score field.
+  fl := to_regprocedure('public.app_member_follow_list(uuid, text, text, timestamp with time zone, integer)');
+  if fl is null then
+    bad := bad || 'app_member_follow_list is missing'::text;
+  else
+    if pg_get_function_result(fl) <> 'TABLE(id uuid, username text, display_name text, followed_at timestamp with time zone, followed_by_me boolean)'
+       or not (select prosecdef from pg_proc where oid = fl)
+       or has_function_privilege('anon', fl, 'EXECUTE') or not has_function_privilege('authenticated', fl, 'EXECUTE') then
+      bad := bad || 'app_member_follow_list: columns, security definer or grants differ'::text;
+    end if;
+    if position('ops.feature_on(''follow_lists_public'')' in (select prosrc from pg_proc where oid = fl)) = 0
+       or position('social.visible_members' in (select prosrc from pg_proc where oid = fl)) = 0
+       or position('d.hidden_at is not null' in (select prosrc from pg_proc where oid = fl)) = 0
+       or position('b.blocker_id = p_member' in (select prosrc from pg_proc where oid = fl)) = 0
+       or (select prosrc from pg_proc where oid = fl) ~* '(insert|update|delete)\s|clique|support|score' then
+      bad := bad || 'app_member_follow_list: a rule is missing (switch, visibility, hidden, owner blocks) or it writes or reads Clique, support or score data'::text;
+    end if;
+  end if;
+  if not exists (select 1 from ops.feature_switches where feature = 'follow_lists_public') then
+    bad := bad || 'the follow_lists_public switch is missing'::text;
   end if;
   -- Read-only: nothing economic, nothing written.
   if src ~* '(insert|update|delete)\s' or position('sim.' in src) > 0 or position('ads.' in src) > 0 then
@@ -81,8 +105,9 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: home feed and visitor reposts rules: %', bad;
   end if;
-  raise notice 'PASS: home feed and visitor reposts rules: one card per original post, own and followed posts at their own time, reposted posts at the earliest followed first repost, reposters the member may see, read-only; app_feed_items_page untouched; another member''s Reposts only while profile_reposts is on (now %), visible and not hidden',
-    case when (select enabled from ops.feature_switches where feature = 'profile_reposts') then 'on' else 'off' end;
+  raise notice 'PASS: home feed and visitor reposts rules: one card per original post, followed posts at their own time and never the member''s own posts or reposts (UX-43), reposted posts at the earliest followed first repost, reposters the member may see, read-only; app_feed_items_page untouched; another member''s Reposts only while profile_reposts is on (now %), visible and not hidden; Followers / Following lists (UX-44), others'' only while follow_lists_public is on (now %)',
+    case when (select enabled from ops.feature_switches where feature = 'profile_reposts') then 'on' else 'off' end,
+    case when (select enabled from ops.feature_switches where feature = 'follow_lists_public') then 'on' else 'off' end;
 end $$;
 
 \else

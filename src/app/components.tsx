@@ -180,13 +180,20 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
   }
 
   const resurfaced = post as Partial<ResurfacedPost>
-  const sharer = resurfaced.sharedBy ?? post.repostedBy ?? null
+  // Home (20261231700000) names up to two reposters and their count; before it, one sharer and the others' count.
+  const reposters = post.reposters && post.reposters.length > 0 ? post.reposters : null
+  const sharer = reposters?.[0] ?? resurfaced.sharedBy ?? post.repostedBy ?? null
   const ownMenu = post.isMine && !!onDeleted
 
   return (
     <Card className="px-4 pb-1.5 pt-3.5">
       <article ref={trackView} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
-        {sharer && <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />}
+        {sharer &&
+          (reposters ? (
+            <SharedBy by={sharer} second={reposters[1]} others={Math.max(post.reposterCount ?? 0, reposters.length) - 1} />
+          ) : (
+            <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
+          ))}
         <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
           <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
@@ -338,19 +345,29 @@ function EditMenuItem({ post, onEdit }: { post: Post; onEdit: () => void }) {
 
 /**
  * Who shared a post into Home, apart from its original author (who stays in
- * the card's byline): "[Name] reposted", or "[Name] and 2 others reposted" when
- * more people the member follows shared it (UX-04). The sharer links to their
- * own profile; one the app can't link to is never named.
+ * the card's byline), on one line: "[Name] reposted", "[Name] and [Name]
+ * reposted" when exactly two people the member follows reposted it, or
+ * "[Name] and 2 others reposted" (UX-04, UX-40). Each named reposter links to
+ * their own profile; one the app can't link to is never named.
  */
-function SharedBy({ by, others }: { by: MemberSummary; others: number }) {
-  const rest = others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'}` : ''
+function SharedBy({ by, second, others }: { by: MemberSummary; second?: MemberSummary; others: number }) {
+  const named = others === 1 && second && profilePath(second) ? second : null
+  const rest = named ? null : others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'}` : ''
   return (
     <p className="mb-2.5 flex min-w-0 items-center gap-1.5 text-meta font-medium text-sp-muted" data-testid="reposted-by">
       <Repeat2 className="size-[15px] shrink-0" aria-hidden="true" />
       {profilePath(by) ? (
         <span className="min-w-0 truncate">
           <MemberLink member={by} className="text-meta font-bold text-sp-muted" />
-          {rest} reposted
+          {named ? (
+            <>
+              {' and '}
+              <MemberLink member={named} className="text-meta font-bold text-sp-muted" />
+            </>
+          ) : (
+            rest
+          )}{' '}
+          reposted
         </span>
       ) : (
         <span>Reposted</span>

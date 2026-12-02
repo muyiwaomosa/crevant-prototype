@@ -1,5 +1,6 @@
 -- Staging only: undoes 20261231700000 (SP-UX-002 migration M4, Home with
--- one card per original post and the profile_reposts switch). Never run it
+-- one card per original post, the profile_reposts switch, and the Followers /
+-- Following lists with the follow_lists_public switch). Never run it
 -- against a Production project. Tested locally by
 -- scripts/db/rollback-home-feed-reposts-test.sh.
 --
@@ -7,17 +8,18 @@
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING HOME FEED REPOSTS' -f ...
 --
 -- Removes public.app_home_feed_page (the app falls back to app_feed_items_page
--- and app_feed_resurfaced), restores public.app_member_shares_page exactly as
+-- and app_feed_resurfaced) and public.app_member_follow_list (the app shows
+-- the counts without lists), restores public.app_member_shares_page exactly as
 -- 20261231400000 wrote it (own list only) and public.app_features exactly as
 -- 20261217000000 wrote it (with their comments and privileges), removes the
--- profile_reposts switch, restores the switch list as 20261231600000 left
+-- profile_reposts and follow_lists_public switches, restores the switch list as 20261231600000 left
 -- it, and removes the migration record. The migration stored nothing else, so
 -- every member, post, repost, first-repost record and switch history entry is
 -- kept.
 --
 -- Refuses, changing nothing, if the record or the objects are missing, a
--- later migration is recorded, or the profile_reposts switch is on or was
--- ever changed (its history is kept).
+-- later migration is recorded, or either switch is on or was ever changed
+-- (its history is kept).
 
 \set ON_ERROR_STOP on
 \pset footer off
@@ -44,7 +46,9 @@ begin
   if not exists (select 1 from supabase_migrations.schema_migrations where version = '20261231700000')
      or to_regclass('ops.feature_switches') is null
      or not exists (select 1 from ops.feature_switches where feature = 'profile_reposts')
+     or not exists (select 1 from ops.feature_switches where feature = 'follow_lists_public')
      or to_regprocedure('public.app_home_feed_page(text, timestamptz, uuid, integer)') is null
+     or to_regprocedure('public.app_member_follow_list(uuid, text, text, timestamptz, integer)') is null
      or to_regprocedure('public.app_member_shares_page(uuid, timestamptz, integer)') is null
      or to_regprocedure('public.app_features()') is null
      or position('ops.feature_on(''profile_reposts'')' in (select prosrc from pg_proc where oid = to_regprocedure('public.app_member_shares_page(uuid, timestamptz, integer)'))) = 0 then
@@ -57,11 +61,16 @@ begin
      or exists (select 1 from ops.feature_switch_events where feature = 'profile_reposts') then
     raise exception 'refused, nothing changed: the profile_reposts switch was changed (its history is kept)';
   end if;
+  if coalesce((select enabled from ops.feature_switches where feature = 'follow_lists_public'), false)
+     or exists (select 1 from ops.feature_switch_events where feature = 'follow_lists_public') then
+    raise exception 'refused, nothing changed: the follow_lists_public switch was changed (its history is kept)';
+  end if;
 end $$;
 
 lock table ops.feature_switches in share row exclusive mode;
 
 drop function public.app_home_feed_page(text, timestamptz, uuid, integer);
+drop function public.app_member_follow_list(uuid, text, text, timestamptz, integer);
 
 -- The Reposts list exactly as 20261231400000 wrote it (the member's own only).
 create or replace function public.app_member_shares_page(p_member uuid, p_before timestamptz default null, p_limit integer default 20)
@@ -134,7 +143,7 @@ revoke all on function public.app_features() from public, anon;
 grant execute on function public.app_features() to authenticated;
 
 -- The switch and the switch list as 20261231600000 left them.
-delete from ops.feature_switches where feature = 'profile_reposts';
+delete from ops.feature_switches where feature in ('profile_reposts', 'follow_lists_public');
 alter table ops.feature_switches drop constraint feature_switches_feature_check;
 alter table ops.feature_switches add constraint feature_switches_feature_check
   check (feature in ('ads', 'sharing', 'video_posts', 'video_playback', 'progression', 'profile_scores', 'profile_covers', 'post_viewer_counts'));
@@ -144,7 +153,7 @@ delete from supabase_migrations.schema_migrations where version = '2026123170000
 select current_setting('crevant.rollback_mode') = 'apply' as apply \gset
 \if :apply
   commit;
-  \echo 'Applied: app_home_feed_page and the profile_reposts switch are removed; app_member_shares_page is 20261231400000''s and app_features 20261217000000''s again; every other record was kept, and the migration record was removed.'
+  \echo 'Applied: app_home_feed_page, app_member_follow_list and the profile_reposts and follow_lists_public switches are removed; app_member_shares_page is 20261231400000''s and app_features 20261217000000''s again; every other record was kept, and the migration record was removed.'
 \else
   rollback;
   \echo 'Check only: every check and the removal succeeded inside the transaction, and all of it was rolled back. Nothing changed.'

@@ -311,12 +311,14 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const m4sql = read(`supabase/migrations/${file('20261231700000')}`)
   assert.deepEqual(definedObjects(m4sql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
     'replace function public.app_features', 'function public.app_home_feed_page', 'replace function public.app_member_shares_page',
+    'function public.app_member_follow_list',
   ])
-  assert.ok(!heldNames.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page'))
+  assert.ok(!heldNames.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
   const m4code = m4sql.replace(/--.*$/gm, '')
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
   assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
-  assert.match(m4sql, /insert into ops\.feature_switches \(feature, enabled\) values \('profile_reposts', false\);/)
+  // Both switches are created off (UX-33 visitor Reposts; UX-44 others' Followers / Following lists).
+  assert.match(m4sql, /insert into ops\.feature_switches \(feature, enabled\) values \('profile_reposts', false\), \('follow_lists_public', false\);/)
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

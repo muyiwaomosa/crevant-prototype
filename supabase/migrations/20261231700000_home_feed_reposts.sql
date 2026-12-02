@@ -14,14 +14,19 @@
 --      Home is relationships, newest first, one row per ORIGINAL post (the
 --      original post's id is the card's id).
 --        * Filters: 'all' (the default) and 'following' are the posts of the
---          people the member follows plus their own (the app puts unseen
---          Clique posts first on 'all', app_home_priority, as today);
---          'clique' is the Clique creators' posts. Each also carries reposts
---          (below) by the people it covers: everyone followed, or the Clique.
---        * An original post is placed at its own created_at when it is the
---          member's own or its creator is followed: reposts never move or
---          displace it, and every own and followed post appears exactly once
---          (the coverage commitment).
+--          people the member follows (the app puts unseen Clique posts first
+--          on 'all', app_home_priority, as today); 'clique' is the Clique
+--          creators' posts. Each also carries reposts (below) by the people it
+--          covers: everyone followed, or the Clique.
+--        * Never the member's own content (UX-43): no post they wrote, even
+--          when someone they follow reposts it, and their own reposts are
+--          never a source. Their posts stay on their Profile, in Insights and
+--          at the post's own link.
+--        * An original post by a followed creator is placed at its own
+--          created_at: reposts never move or displace it, and every eligible
+--          post by a followed (or, with 'clique', Clique) member appears
+--          exactly once (the coverage commitment; the member's own posts are
+--          left out by design, never a coverage gap).
 --        * A post by a creator the member does not follow is introduced by
 --          reposts of people the member follows (eligible reposters: visible
 --          to the member, so no block either way and not suspended, profile
@@ -56,15 +61,30 @@
 --      by a creator visible to the caller; liked_by_me and the Clique flag are
 --      the caller's.
 --   3. public.app_features() gains `profile_reposts`, so the app shows the
---      Reposts tab on other members' profiles only while it is on.
+--      Reposts tab on other members' profiles only while it is on, and
+--      `follow_lists_public` (4).
+--   4. Followers / Following lists (UX-44): public.app_member_follow_list. The
+--      member's own lists always; another member's only while the
+--      `follow_lists_public` switch (created OFF, founder only, reason
+--      recorded; decision DD-09: who follows whom on someone else's profile
+--      is a new disclosure that needs the notice line) is on, and only when
+--      that member is visible to the caller with a profile not hidden.
+--      Rows: members in social.visible_members (no block either way with the
+--      caller, not suspended), profile not hidden by moderation, no block
+--      either way with the list's owner; nothing when the caller and the
+--      owner block each other. Name, username, when the follow began and
+--      whether the caller follows them; no Clique, support or score field
+--      (pictures come from the existing avatar read by id). Optional
+--      case-insensitive search on username and display name; paged on the
+--      follow time, at most 50 a page; members only.
 
 -- ---------------------------------------------------------------------------
 -- 1. The switch, off.
 
 alter table ops.feature_switches drop constraint feature_switches_feature_check;
 alter table ops.feature_switches add constraint feature_switches_feature_check
-  check (feature in ('ads', 'sharing', 'video_posts', 'video_playback', 'progression', 'profile_scores', 'profile_covers', 'post_viewer_counts', 'profile_reposts'));
-insert into ops.feature_switches (feature, enabled) values ('profile_reposts', false);
+  check (feature in ('ads', 'sharing', 'video_posts', 'video_playback', 'progression', 'profile_scores', 'profile_covers', 'post_viewer_counts', 'profile_reposts', 'follow_lists_public'));
+insert into ops.feature_switches (feature, enabled) values ('profile_reposts', false), ('follow_lists_public', false);
 
 -- As 20261217000000 wrote it, plus profile_reposts.
 create or replace function public.app_features()
@@ -84,6 +104,7 @@ begin
     'video_playback', ops.feature_on('video_playback'),
     'progression', ops.feature_on('progression'),
     'profile_reposts', ops.feature_on('profile_reposts'),
+    'follow_lists_public', ops.feature_on('follow_lists_public'),
     'photos', coalesce((select m.photos_enabled from ops.media_settings m where m.id), false),
     'rewards', not coalesce((select r.paused from sim.reward_settings r limit 1), false));
 end;
@@ -135,6 +156,7 @@ begin
     from social.follows f
     join social.visible_members vm on vm.id = f.creator_id
     where f.follower_id = v_uid
+      and f.creator_id <> v_uid  -- UX-43: the member's own reposts are never a source
       and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = f.creator_id)
       and not exists (select 1 from social.profile_details d where d.user_id = f.creator_id and d.hidden_at is not null)
   ),
@@ -150,18 +172,20 @@ begin
     group by rf.post_id
   ),
   items as (
-    -- Originals: own and followed (or the Clique's) posts at their publishing time, never moved by reposts.
+    -- Originals: followed (or the Clique's) posts at their publishing time, never moved by reposts. Never the
+    -- member's own (UX-43).
     select s.id as post_id, s.created_at as at, false as via_repost
     from social.posts s
     where s.deleted_at is null
+      and s.author_id <> v_uid
       and (v_official is null or s.author_id <> v_official)
       and case when v_filter = 'clique'
                then exists (select 1 from social.clique_members m where m.fan_id = v_uid and m.creator_id = s.author_id and m.removed_at is null)
-               else (s.author_id = v_uid or exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id))
+               else exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id)
           end
       and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = s.author_id)
     union all
-    -- Reposted: creators the member does not follow (never their own posts), at the introduction time.
+    -- Reposted: creators the member does not follow (never the member's own posts, UX-43), at the introduction time.
     select i.post_id, i.at, true
     from introduced i
     join social.posts s on s.id = i.post_id
@@ -217,7 +241,7 @@ begin
   order by pg.at desc, pg.post_id desc;
 end;
 $$;
-comment on function public.app_home_feed_page(text, timestamptz, uuid, integer) is 'Home (SP-UX-002 M4, 20261231700000): one row per original post, newest first, paged on (activity_at, id). Own and followed (or, with ''clique'', the Clique''s) posts at their publishing time, never moved by reposts; posts by creators the member does not follow, introduced by reposts of people the member follows (or the Clique) at the earliest first-ever repost among them, never moved again; up to two reposter names the member may see and the reposter count. No muted, blocked, suspended, hidden, deleted or official posts.';
+comment on function public.app_home_feed_page(text, timestamptz, uuid, integer) is 'Home (SP-UX-002 M4, 20261231700000): one row per original post, newest first, paged on (activity_at, id). Never the member''s own posts or reposts (UX-43). Followed (or, with ''clique'', the Clique''s) posts at their publishing time, never moved by reposts; posts by creators the member does not follow, introduced by reposts of people the member follows (or the Clique) at the earliest first-ever repost among them, never moved again; up to two reposter names the member may see and the reposter count. No muted, blocked, suspended, hidden, deleted or official posts.';
 revoke all on function public.app_home_feed_page(text, timestamptz, uuid, integer) from public, anon;
 grant execute on function public.app_home_feed_page(text, timestamptz, uuid, integer) to authenticated;
 
@@ -271,3 +295,53 @@ $$;
 comment on function public.app_member_shares_page(uuid, timestamptz, integer) is 'A member''s Reposts, newest first, each the original post attributed to its creator: active reposts only, no deleted or hidden posts, no creators blocked either way or suspended. Paged on the repost time. Your own always; another member''s only while the profile_reposts switch is on and they are visible to you with a profile not hidden (20261231400000; visitors, 20261231700000).';
 revoke all on function public.app_member_shares_page(uuid, timestamptz, integer) from public, anon;
 grant execute on function public.app_member_shares_page(uuid, timestamptz, integer) to authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- 4. Followers / Following (UX-44): your own lists always; another member's only while follow_lists_public is on.
+
+create function public.app_member_follow_list(
+  p_member uuid, p_kind text, p_query text default null, p_before timestamptz default null, p_limit integer default 30
+)
+returns table (id uuid, username text, display_name text, followed_at timestamptz, followed_by_me boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+  v_query text := pg_catalog.lower(pg_catalog.btrim(coalesce(p_query, '')));
+begin
+  if p_kind is null or p_kind not in ('followers', 'following') then
+    raise exception 'invalid_kind' using errcode = 'P0001';
+  end if;
+  -- Your own lists always. Another member's only while the follow_lists_public switch is on.
+  if p_member is null or (p_member <> v_uid and not ops.feature_on('follow_lists_public')) then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  -- Nothing when you and the owner block each other, or the owner is suspended or their profile hidden.
+  if p_member <> v_uid
+     and (not exists (select 1 from social.visible_members vm where vm.id = p_member)
+          or exists (select 1 from social.profile_details d where d.user_id = p_member and d.hidden_at is not null)) then
+    return;
+  end if;
+  return query
+  select vm.id, vm.username, vm.display_name, f.followed_at,
+         exists (select 1 from social.follows m where m.follower_id = v_uid and m.creator_id = vm.id)
+  from social.follows f
+  join social.visible_members vm on vm.id = case when p_kind = 'followers' then f.follower_id else f.creator_id end
+  where (case when p_kind = 'followers' then f.creator_id else f.follower_id end) = p_member
+    and not exists (select 1 from social.profile_details d where d.user_id = vm.id and d.hidden_at is not null)
+    and not exists (select 1 from social.blocks b
+                    where (b.blocker_id = p_member and b.blocked_id = vm.id) or (b.blocker_id = vm.id and b.blocked_id = p_member))
+    and (v_query = '' or pg_catalog.strpos(pg_catalog.lower(vm.username), v_query) > 0
+         or pg_catalog.strpos(pg_catalog.lower(vm.display_name), v_query) > 0)
+    and (p_before is null or f.followed_at < p_before)
+  order by f.followed_at desc, vm.id desc
+  limit least(greatest(coalesce(p_limit, 30), 1), 50);
+end;
+$$;
+comment on function public.app_member_follow_list(uuid, text, text, timestamptz, integer) is 'Followers or Following of a member (UX-44, 20261231700000), newest follow first, paged on the follow time, at most 50 a page, optional case-insensitive search on username and display name. Your own lists always; another member''s only while the follow_lists_public switch is on, and nothing when you and they block each other or they are suspended or hidden. Rows: visible members (no block either way with you or with the owner, not suspended, profile not hidden), name, username, follow time and whether you follow them; no Clique, support or score fields.';
+revoke all on function public.app_member_follow_list(uuid, text, text, timestamptz, integer) from public, anon;
+grant execute on function public.app_member_follow_list(uuid, text, text, timestamptz, integer) to authenticated;

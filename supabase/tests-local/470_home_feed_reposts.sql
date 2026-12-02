@@ -2,7 +2,9 @@
 -- Home is one card per original post; reposts by people the member follows
 -- introduce posts by creators they don't follow, at the earliest first repost
 -- among them, never moved again; attribution "A and 2 others reposted";
--- the coverage commitment; the Following and My Clique filters; visitor
+-- the coverage commitment (every eligible post by followed or Clique members
+-- exactly once; the member's own posts left out by design, UX-43); never the
+-- member's own posts or reposts; the Following and My Clique filters; visitor
 -- Reposts behind the profile_reposts switch (off).
 --
 --   F  = ...0b470001 founder (for the switch)
@@ -313,7 +315,8 @@ begin
 end $$;
 
 -- ===========================================================================
--- 4. The coverage commitment: every own and followed post (live, creator visible, not muted) exactly once, at its own time.
+-- 4. The coverage commitment: every eligible post by a followed member (live, creator visible, not muted) exactly once, at its
+--    own time. The member's own posts are left out by design (UX-43), never counted as missing.
 do $$
 declare
   missing integer;
@@ -323,19 +326,80 @@ begin
   select count(*) into missing
   from social.posts s
   where s.deleted_at is null
-    and (s.author_id = pg_temp.u('0010') or exists (select 1 from social.follows f where f.follower_id = pg_temp.u('0010') and f.creator_id = s.author_id))
+    and s.author_id <> pg_temp.u('0010')
+    and exists (select 1 from social.follows f where f.follower_id = pg_temp.u('0010') and f.creator_id = s.author_id)
     and s.author_id not in (pg_temp.u('0015'), pg_temp.u('0016'), pg_temp.u('0017'))  -- muted, blocks D, suspended
     and (to_regclass('social.official_account') is null or not exists (select 1 from social.official_account o where o.user_id = s.author_id))
     and not exists (select 1 from hfr_rows h where h.post_id = s.id and h.at = s.created_at and h.cnt = 0);
   select count(*) into twice from (select post_id from hfr_rows group by post_id having count(*) > 1) t;
   if missing <> 0 or twice <> 0 then
-    raise exception 'FAIL: home reposts: coverage: % own or followed posts missing or moved, % posts twice', missing, twice;
+    raise exception 'FAIL: home reposts: coverage: % followed posts missing or moved, % posts twice', missing, twice;
   end if;
   if (select count(*) from hfr_rows) <> (select count(*) from hfr_rows h where h.cnt = 0) + 2 then
-    raise exception 'FAIL: home reposts: coverage: Home has rows beyond the own and followed posts and the two reposted posts';
+    raise exception 'FAIL: home reposts: coverage: Home has rows beyond the followed posts and the two reposted posts';
   end if;
-  raise notice 'PASS: home reposts: coverage: every own and followed post appears exactly once at its own time; the rest are the two reposted posts';
+  raise notice 'PASS: home reposts: coverage: every eligible followed post appears exactly once at its own time; the rest are the two reposted posts; D''s own posts are left out by design';
 end $$;
+
+-- ===========================================================================
+-- 4b. UX-43: never the member's own content. D's own original (0c01), D's own post reposted by A (followed) and by C
+--     (Clique), and D's own reposts (of X's post 0a05, reposted otherwise only by Z, and of 0a01) surface nothing to D.
+insert into social.posts (id, author_id, body, created_at) values (pg_temp.u('0c02'), pg_temp.u('0010'), 'Hfr D own post, reposted by A and C', now() - interval '2 hours');
+create temp table hfr_before as select pg_temp.d_ids('all', 50) as all_ids, pg_temp.d_card('all', '0a01') as card;
+insert into social.reposts (reposter_id, post_id, created_at) values
+  (pg_temp.u('0011'), pg_temp.u('0c02'), now()),
+  (pg_temp.u('0013'), pg_temp.u('0c02'), now()),
+  (pg_temp.u('0010'), pg_temp.u('0a05'), now()),
+  (pg_temp.u('0010'), pg_temp.u('0a01'), now());
+do $$
+declare
+  f text;
+  ids uuid[];
+begin
+  foreach f in array array['all', 'following', 'clique'] loop
+    ids := pg_temp.d_ids(f, 50);
+    if ids && array[pg_temp.u('0c01'), pg_temp.u('0c02')] then
+      raise exception 'FAIL: home reposts: UX-43: D''s own post is on D''s Home (%): %', f, ids;
+    end if;
+    if ids && array[pg_temp.u('0a05')] then
+      raise exception 'FAIL: home reposts: UX-43: D''s own repost surfaced X''s post to D (%)', f;
+    end if;
+  end loop;
+  if pg_temp.d_ids('all', 50) is distinct from (select all_ids from hfr_before)
+     or pg_temp.d_card('all', '0a01') is distinct from (select card from hfr_before) then
+    raise exception 'FAIL: home reposts: UX-43: D''s own reposts changed D''s Home or a card''s attribution: % / %', pg_temp.d_card('all', '0a01'), (select card from hfr_before);
+  end if;
+  -- Followed originals and reposts stay in All and Following; Clique-only items in My Clique.
+  foreach f in array array['all', 'following'] loop
+    ids := pg_temp.d_ids(f, 50);
+    if not (ids @> array[pg_temp.u('0b01'), pg_temp.u('0b02'), pg_temp.u('0b03'), pg_temp.u('0a01'), pg_temp.u('0a07')]) then
+      raise exception 'FAIL: home reposts: UX-43: a followed original or a repost is missing from %: %', f, ids;
+    end if;
+  end loop;
+  ids := pg_temp.d_ids('clique', 50);
+  if ids is distinct from array[pg_temp.u('0a01'), pg_temp.u('0b03')] then
+    raise exception 'FAIL: home reposts: UX-43: My Clique shows % (expected only the Clique''s post and the Clique''s repost)', ids;
+  end if;
+  raise notice 'PASS: home reposts: UX-43: D''s own originals (also when A or C reposts them) are on none of D''s Home views, D''s own reposts surface nothing and name no one; followed originals and reposts stay in All and Following, Clique items in My Clique, each once';
+end $$;
+-- The other members still get D's post through A's repost (it is only D's own Home that leaves it out).
+insert into social.follows (follower_id, creator_id)
+select pg_temp.u('0012'), pg_temp.u('0011') where not exists (select 1 from social.follows where follower_id = pg_temp.u('0012') and creator_id = pg_temp.u('0011'));
+begin;
+select pg_temp.as_member('0012');
+set local role authenticated;
+do $$
+begin
+  if (select count(*) from public.app_home_feed_page('all', null, null, 50) h where h.id = pg_temp.u('0c02') and h.reposted_by_id = pg_temp.u('0011')) <> 1 then
+    raise exception 'FAIL: home reposts: UX-43: B (follows A) does not see D''s post through A''s repost';
+  end if;
+  raise notice 'PASS: home reposts: UX-43: another follower of A still sees D''s post through A''s repost, once';
+end $$;
+commit;
+delete from social.follows where follower_id = pg_temp.u('0012') and creator_id = pg_temp.u('0011');
+delete from social.reposts where post_id = pg_temp.u('0c02') or (reposter_id = pg_temp.u('0010') and post_id in (pg_temp.u('0a05'), pg_temp.u('0a01')));
+update social.posts set deleted_at = now() where id = pg_temp.u('0c02');
+drop table hfr_before;
 
 -- ===========================================================================
 -- 5. D later follows X: X's post shows once, at its own time, with no attribution.
