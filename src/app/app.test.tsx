@@ -4513,11 +4513,12 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const order = (card: HTMLElement) =>
       [...within(card).getByTestId('post-actions').children].filter((el) => el.getAttribute('data-testid')).map((el) => el.getAttribute('data-testid'))
     const find = async (text: string) => (await screen.findAllByTestId('post')).find((p) => p.textContent?.includes(text))!
-    await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-button']))
-    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-button', 'post-views']))
+    // UX-41: Save sits in save-action, with its points float beside the button.
+    await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action']))
+    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action', 'post-views']))
     cleanup()
     renderApp(`/app/post/${mineId}`, fake.api)
-    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-button', 'post-views']))
+    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-action', 'post-views']))
   })
 
   it('the author edits their post: the text and topic change, "Edited" shows, and the earlier version is kept', async () => {
@@ -9483,7 +9484,7 @@ describe('SP-UX-002 UX-41: real-time Connection Points feedback', () => {
     expect(chipScore()).toBe(1240)
     expect(session()).toBeNull()
     fireEvent.click(card.getByRole('button', { name: 'Save' }))
-    const float = await within(card.getByTestId('save-button')).findByTestId('cp-float')
+    const float = await within(card.getByTestId('save-action')).findByTestId('cp-float')
     // The float is the ledger row's amount, never an estimate.
     expect(s.ledger()).toHaveLength(1)
     expect(float.textContent).toBe(`+${s.ledger()[0].points} CP`)
@@ -9727,8 +9728,8 @@ describe('SP-UX-002 UX-41: real-time Connection Points feedback', () => {
     expect(screen.getByTestId('boost-paused').textContent).toBe(POINTS_COPY.pausedPage)
     expect(screen.getByTestId('points-paused-tag').textContent).toBe('Paused')
     expect(screen.queryByTestId('boost-today')).toBeNull()
-    // Never implies points building up.
-    expect(document.body.textContent).not.toMatch(/pending review|will be added|accumulat/i)
+    // Never implies points building up (simulated earnings' "Accumulated" label is money, not points).
+    expect(document.body.textContent).not.toMatch(/pending review|will be added|points? (are )?(building|accumulating)|accumulated points/i)
   })
 
   it('a level reached gets brief recognition on the chip (no modal), said once', async () => {

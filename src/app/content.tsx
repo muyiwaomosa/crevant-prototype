@@ -133,20 +133,23 @@ export function SaveButton({ post }: { post: Post }) {
   }
   return (
     <>
-      <button
-        type="button"
-        disabled={busy}
-        aria-pressed={saved}
-        aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
-        title={saved ? 'Saved' : 'Save'}
-        onClick={() => void toggle()}
-        className={clsx(actionClass, 'relative', saved && 'text-brand-600')}
-        data-testid="save-button"
-      >
+      {/* The float sits beside the button, not in it, so the button's visible text stays its name (WCAG 2.5.3). */}
+      <span className="relative inline-flex" data-testid="save-action">
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={saved}
+          aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
+          title={saved ? 'Saved' : 'Save'}
+          onClick={() => void toggle()}
+          className={clsx(actionClass, 'relative', saved && 'text-brand-600')}
+          data-testid="save-button"
+        >
+          {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
+          <Bookmark key={popped} className={clsx('size-5', saved && 'fill-current', popped > 0 && saved && 'motion-safe:animate-pop')} aria-hidden="true" />
+        </button>
         <PointsFloat target={{ postId: post.id, action: 'save' }} />
-        {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
-        <Bookmark key={popped} className={clsx('size-5', saved && 'fill-current', popped > 0 && saved && 'motion-safe:animate-pop')} aria-hidden="true" />
-      </button>
+      </span>
       {error !== null && (
         <span className="sr-only" role="alert">
           {messageFor(error)}
