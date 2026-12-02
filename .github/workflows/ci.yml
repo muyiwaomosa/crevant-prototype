@@ -22,6 +22,13 @@ jobs:
       - name: Fetch the demo branch (a test proves the demo never runs main's build guard)
         run: git fetch --no-tags --depth=1 origin demo:refs/remotes/origin/demo
       - run: npm run typecheck
+      # Merging to main deploys this frontend to member Production, whatever
+      # migrations it has: every database function the app calls must exist
+      # there (config/member-production-schema.json) or be listed, with its
+      # fallback and test, in config/rpc-ahead-of-production.json
+      # (docs/RELEASE-GOVERNANCE.md).
+      - name: Every RPC the app calls exists on member Production or degrades (static guard)
+        run: node scripts/check-rpc-compat.mjs
       - run: npm test
       - run: npm run build
       - run: npm run check:secrets
