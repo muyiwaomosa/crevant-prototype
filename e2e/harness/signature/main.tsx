@@ -413,7 +413,7 @@ if (SP === 'reposts') {
   })
   if (SP === 'lists' || SP === 'reposts') {
     const features = known.features
-    Object.assign(known, { features: async () => ({ ...(await features!()), profileReposts: SP === 'reposts', followListsPublic: true }) })
+    Object.assign(known, { features: async () => ({ ...(await features!()), profileReposts: SP === 'reposts', followLists: true, followListsPublic: true }) })
   }
 }
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })

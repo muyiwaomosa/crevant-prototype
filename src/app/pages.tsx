@@ -928,10 +928,9 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
       <div className="relative grid gap-3 px-1">
-        <div className="-mt-11 flex items-end justify-between gap-3">
-          <div className="shrink-0 rounded-picture shadow-card [--avatar-gap:var(--color-paper)]" data-testid="profile-picture">
-            <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
-          </div>
+        {/* Only the picture overlaps the cover (w-fit), so the cover's own controls stay tappable beside it. */}
+        <div className="-mt-11 w-fit justify-self-start rounded-picture shadow-card [--avatar-gap:var(--color-paper)]" data-testid="profile-picture">
+          <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
         </div>
         <div className="min-w-0 max-w-full" data-testid="profile-identity">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
