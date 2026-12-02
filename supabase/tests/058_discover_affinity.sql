@@ -50,7 +50,11 @@ begin
      or position('interval ''30 days''' in src) = 0 or position('x.nth <= 2' in src) = 0
      or position('v_limit / 7' in src) = 0 or position('pg_catalog.floor(0.4 * v_limit)' in src) = 0
      or position('3 * (v_aff_n + 1) > v_t1_n + 1' in src) = 0 or position('v_pos % 7 = 0' in src) = 0
-     or position('social.discover_repost_lift(' in src) = 0 then
+     or position('social.discover_repost_lift(' in src) = 0
+     -- The exploration places are reserved from tier 2 before the creator cap is used up.
+     or position('order by (k.post_id = any (v_reserved)) desc, k.t, k.src_rank' in src) = 0
+     or position('pg_catalog.array_position(v_reserved, q.post_id) nulls last' in src) = 0
+     or position('limit v_floor' in src) = 0 then
     bad := bad || 'app_discover_feed: a rule of the switch-on order is missing'::text;
   end if;
   -- Never read: likes outside the two display columns, views, opens, outside shares, video sessions,

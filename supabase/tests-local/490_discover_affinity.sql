@@ -667,6 +667,68 @@ begin
 end $$;
 
 -- ===========================================================================
+-- 4 at pilot scale. 2000 members, 40000 posts in 30 days, every creator posting in every
+-- topic (so each creator's two places could be taken by posts in the member's interests);
+-- the member has 3 interests, 200 saves and follows 299 creators. The exploration places
+-- are still filled: they are reserved from tier 2 before the creator cap is used up.
+
+savepoint pilot_scale;
+update social.posts set created_at = created_at - interval '60 days' where created_at > now() - interval '30 days';
+create temp table m6_scale as select n, 'd' || lpad(to_hex(n), 7, '0') as k from generate_series(1, 2000) n;
+grant select on m6_scale to supabase_auth_admin;
+set role supabase_auth_admin;
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+select pg_temp.u(k), 'm6-scale-' || n || '@example.test', now(), '{}' from m6_scale;
+reset role;
+update public.profiles p set username = 'm6s_' || s.n, display_name = 'M6 scale ' || s.n from m6_scale s where p.id = pg_temp.u(s.k);
+select count(ops.grant_member_access(pg_temp.u(k), 'fan', 'm6-scale')) as scale_members from m6_scale;
+insert into social.posts (author_id, body, topic, created_at)
+select pg_temp.u('d' || lpad(to_hex(2 + (k % 1999)), 7, '0')), 'M6 scale post ' || k,
+       (array['food','money','tech','learning','music','film','comedy','gaming','art','style','books','fitness','sports','wellness','faith','travel','family'])[1 + k % 17],
+       now() - make_interval(mins => k)
+from generate_series(1, 40000) k;
+insert into social.member_topics (user_id, topic) values (pg_temp.u('d0000001'), 'food'), (pg_temp.u('d0000001'), 'tech'), (pg_temp.u('d0000001'), 'music');
+insert into social.saves (member_id, post_id, saved_at)
+select pg_temp.u('d0000001'), id, now() - interval '1 day' from social.posts where topic in ('travel', 'art') and created_at > now() - interval '30 days' order by created_at desc limit 200;
+insert into social.follows (follower_id, creator_id) select pg_temp.u('d0000001'), pg_temp.u('d' || lpad(to_hex(n), 7, '0')) from generate_series(2, 300) n on conflict do nothing;
+-- Fresh statistics, as a live database has.
+analyze social.posts; analyze social.follows; analyze social.saves; analyze auth.users; analyze public.profiles; analyze ops.member_access;
+select pg_temp.snap('scale', 'd0000001');
+select pg_temp.snap('scale50', 'd0000001', null, 50);
+do $$
+begin
+  if (select count(*) from m6_pages where name = 'scale') <> 30
+     or (select array_agg(pos order by pos) from m6_pages where name = 'scale' and tier = 2) <> array[7, 14, 21, 28]
+     or (select count(distinct topic) from m6_pages where name = 'scale' and tier = 2) <> 4
+     or exists (select 1 from m6_pages where name = 'scale' and tier = 2 and topic in ('food', 'tech', 'music')) then
+    raise exception 'FAIL: discover affinity at pilot scale: exploration is not 4 different new topics at 7, 14, 21 and 28: %',
+      (select array_agg(pos || ':' || tier || ':' || topic order by pos) from m6_pages where name = 'scale');
+  end if;
+  if (select array_agg(pos order by pos) from m6_pages where name = 'scale50' and tier = 2) <> array[7, 14, 21, 28, 35, 42, 49] then
+    raise exception 'FAIL: discover affinity at pilot scale: 50 posts do not have 7 exploration places';
+  end if;
+  if (select max(c) from (select count(*) c from m6_pages where name in ('scale', 'scale50') group by name, author) x) > 2
+     or (select max(c) from (select count(*) c from m6_pages where name = 'scale' group by topic) x) > 12
+     or exists (select 1 from m6_pages where name = 'scale' and reason ~ 'engaged' and topic not in ('travel', 'art'))
+     or (select count(*) from m6_pages where name = 'scale' and reason ~ 'engaged') > (select count(*) from m6_pages where name = 'scale' and tier = 1) / 3 then
+    raise exception 'FAIL: discover affinity at pilot scale: the creator cap, topic cap or affinity bound is broken';
+  end if;
+  raise notice 'PASS: discover affinity at pilot scale (2000 members, 40000 posts, creators in every topic): 4 exploration posts from 4 new topics at 7, 14, 21 and 28 (7 in 50), still at most 2 per creator, 12 per topic, affinity at most a third of tier 1';
+end $$;
+-- With the switch off the same member still gets 20261231500000's page.
+select pg_temp.switch(false);
+select pg_temp.snap('scale_off', 'd0000001');
+select pg_temp.snap('scale_off', 'd0000001', null, 30, 'pg_temp.m2_discover_feed');
+do $$
+begin
+  if pg_temp.page('scale_off') <> pg_temp.page('scale_off', 'pg_temp.m2_discover_feed') or jsonb_array_length(pg_temp.page('scale_off')) <> 30 then
+    raise exception 'FAIL: discover affinity at pilot scale: switch off differs from 20261231500000';
+  end if;
+  raise notice 'PASS: discover affinity at pilot scale: switch off, the page is 20261231500000''s';
+end $$;
+rollback to savepoint pilot_scale;
+
+-- ===========================================================================
 -- 11 (switch). Off again: nobody gets affinity, the settings say so, and the feed is 20261231500000's
 -- for everyone, whatever they engaged with or chose (personalisation off, resets).
 

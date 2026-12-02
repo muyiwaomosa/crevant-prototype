@@ -39,7 +39,8 @@
 --   5. public.app_discover_feed: switch off (or a chosen topic): 20261231500000.
 --      Switch on, For you: the proposal's section 4. Declared first, then
 --      affinity (at most a third of tier 1), exploration at positions 7, 14,
---      21 and 28 (floor(L / 7) places), at most floor(0.4 L) per topic
+--      21 and 28 (floor(L / 7) places, reserved from tier 2 before a
+--      creator's two places go to their tier 1 posts), at most floor(0.4 L) per topic
 --      (deferred to the end, never emptying a page), posts the member saved,
 --      commented on or ever reposted left out; 2 per creator, rounds, the
 --      daily rotation and the repost lift as before.
@@ -190,6 +191,7 @@ declare
   pg_id uuid[] := '{}'; pg_src text[] := '{}'; pg_tier integer[] := '{}';
   v_counts jsonb := '{}';
   v_floor integer;
+  v_reserved uuid[] := '{}';
   v_cap integer;
   v_explored integer := 0;
   v_t1_n integer := 0;
@@ -307,12 +309,59 @@ begin
                      union select rf.post_id from social.repost_firsts rf where rf.reposter_id = v_uid
                      union select r.post_id from social.reposts r where r.reposter_id = v_uid);
 
-  -- The two queues, each in its order (proposal 4.4, 4.5).
+  v_floor := case when v_has_d then v_limit / 7 else 0 end;
+
+  -- The exploration places are reserved first (proposal 3, at least floor(L / 7)
+  -- of a page): the first tier 2 posts in tier 2's own order (each topic's
+  -- first post before any topic's second; at most 2 per creator; the daily
+  -- rotation, recency and the repost lift), chosen BEFORE a creator's two
+  -- places are taken by their tier 1 posts, so a creator who posts both in
+  -- the member's topics and in others still yields exploration. Fewer tier 2
+  -- posts than places: tier 1 fills the rest, as before.
+  if v_floor > 0 then
+    v_reserved := array(
+      with c as (
+        select s.id as post_id, s.author_id as creator_id, s.created_at as posted_at, s.topic as post_topic,
+               pg_catalog.row_number() over (partition by s.author_id order by s.created_at desc, s.id desc) as nth2
+        from social.posts s
+        join social.visible_members vm on vm.id = s.author_id
+        join social.topics tp on tp.slug = s.topic
+        where s.deleted_at is null
+          and s.topic is not null
+          and s.author_id <> v_uid
+          and s.created_at > pg_catalog.now() - interval '30 days'
+          and not (s.id = any (v_engaged))
+          and not (s.topic = any (v_declared))
+          and not (s.topic = any (v_affinity))
+          and not exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id)
+          and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = s.author_id)
+      ),
+      b as (
+        select c.*,
+               pg_catalog.row_number() over (partition by c.nth2
+                                             order by pg_catalog.md5(c.creator_id::text || v_day), c.posted_at desc, c.post_id) as band_pos,
+               c.posted_at > pg_catalog.now() - interval '7 days' as recent
+        from c
+        where c.nth2 <= 2
+      ),
+      r as (
+        select b.post_id, b.nth2, b.band_pos,
+               case when b.recent then coalesce(l.places, 0) else 0 end as lift,
+               pg_catalog.row_number() over (partition by b.post_topic order by b.nth2, b.band_pos) as topic_round
+        from b
+        left join social.discover_repost_lift((select pg_catalog.array_agg(z.post_id) from b z)) l on l.post_id = b.post_id
+      )
+      select r.post_id from r
+      order by r.topic_round, r.nth2, r.band_pos - r.lift, r.lift desc, r.band_pos
+      limit v_floor);
+  end if;
+
+  -- The two queues, each in its order (proposal 4.4, 4.5); the reserved exploration posts lead tier 2.
   select pg_catalog.array_agg(q.post_id order by q.nth, q.src_rank * v_has_d::integer, q.band_pos - q.lift - q.nudge, q.lift desc, q.band_pos) filter (where q.t = 1),
          pg_catalog.array_agg(q.post_topic order by q.nth, q.src_rank * v_has_d::integer, q.band_pos - q.lift - q.nudge, q.lift desc, q.band_pos) filter (where q.t = 1),
          pg_catalog.array_agg(q.src order by q.nth, q.src_rank * v_has_d::integer, q.band_pos - q.lift - q.nudge, q.lift desc, q.band_pos) filter (where q.t = 1),
-         pg_catalog.array_agg(q.post_id order by q.topic_round, q.nth, q.band_pos - q.lift, q.lift desc, q.band_pos) filter (where q.t = 2),
-         pg_catalog.array_agg(q.post_topic order by q.topic_round, q.nth, q.band_pos - q.lift, q.lift desc, q.band_pos) filter (where q.t = 2)
+         pg_catalog.array_agg(q.post_id order by pg_catalog.array_position(v_reserved, q.post_id) nulls last, q.topic_round, q.nth, q.band_pos - q.lift, q.lift desc, q.band_pos) filter (where q.t = 2),
+         pg_catalog.array_agg(q.post_topic order by pg_catalog.array_position(v_reserved, q.post_id) nulls last, q.topic_round, q.nth, q.band_pos - q.lift, q.lift desc, q.band_pos) filter (where q.t = 2)
     into t1_id, t1_topic, t1_src, t2_id, t2_topic
   from (
     -- The eligibility of 20261231500000 (live, with a topic, under 30 days
@@ -339,9 +388,11 @@ begin
       select c.*, case when c.src = 'explore' then 2 else 1 end as t, case when c.src = 'affinity' then 1 else 0 end as src_rank
       from candidates c
     ),
-    -- At most two per creator across the page: their tier 1 posts first, declared before affinity, newest first.
+    -- At most two per creator across the page: a reserved exploration post first, then their tier 1 posts
+    -- (declared before affinity), newest first.
     capped as (
-      select k.*, pg_catalog.row_number() over (partition by k.creator_id order by k.t, k.src_rank, k.posted_at desc, k.post_id desc) as nth
+      select k.*, pg_catalog.row_number() over (partition by k.creator_id
+                                                order by (k.post_id = any (v_reserved)) desc, k.t, k.src_rank, k.posted_at desc, k.post_id desc) as nth
       from classed k
     ),
     -- Inside each band (tier and round): the daily rotation, then recency.
@@ -373,7 +424,6 @@ begin
   -- floor(0.4 L) posts per topic (a post over it is deferred to the end),
   -- affinity at most a third of tier 1 (a post that doesn't fit yet waits in
   -- its queue; one that never fits is left out, never moved to tier 2).
-  v_floor := case when v_has_d then v_limit / 7 else 0 end;
   v_cap := pg_catalog.floor(0.4 * v_limit)::integer;
   for v_pos in 1 .. v_limit loop
     v_pick := null;
