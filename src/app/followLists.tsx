@@ -27,7 +27,7 @@ export function FollowListPage() {
   if (!kind) return <Unavailable />
   if (member.loading && m === undefined) return <ListSkeleton />
   if (member.error !== null) return <ErrorNote error={member.error} />
-  if (!m || (!m.isMe && features.followListsPublic !== true)) return <Unavailable />
+  if (!m || (!m.isMe && features.followListsPublic !== true)) return <Unavailable own={m?.isMe === true} />
   return <FollowList member={m} kind={kind} />
 }
 
@@ -98,7 +98,7 @@ function FollowList({ member, kind }: { member: Member; kind: FollowListKind }) 
   const own = member.isMe
   const title = kind === 'followers' ? 'Followers' : 'Following'
   const other: FollowListKind = kind === 'followers' ? 'following' : 'followers'
-  if (missing) return <Unavailable />
+  if (missing) return <Unavailable own={member.isMe} />
   return (
     <div data-testid="follow-list" data-kind={kind}>
       <Link
@@ -244,12 +244,13 @@ function ListSkeleton({ rowsOnly = false }: { rowsOnly?: boolean }) {
   )
 }
 
-function Unavailable() {
+/** own: your own list on a database without the lists yet (before 20261231700000), so not "only the member can see". */
+function Unavailable({ own = false }: { own?: boolean }) {
   return (
     <EmptyState
       icon={<Users className="h-7 w-7" />}
       title="This list isn't available"
-      body="Only the member can see who follows them and who they follow."
+      body={own ? 'Followers and Following lists aren’t available yet.' : 'Only the member can see who follows them and who they follow.'}
       action={
         <Link to="/app" className={buttonClass('primary')}>
           Back to your feed

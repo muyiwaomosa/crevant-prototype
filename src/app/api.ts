@@ -717,6 +717,12 @@ export type Features = {
   profileReposts?: boolean
   /** 20261231700000 (UX-44): other members' Followers / Following lists (off until the notice covers it; absent means off). */
   followListsPublic?: boolean
+  /**
+   * 20261231700000 (UX-44): the database has the Followers / Following lists at all
+   * (app_features names follow_lists_public). Absent before that migration, so a
+   * database without app_member_follow_list never shows links to a list it can't load.
+   */
+  followLists?: boolean
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -4296,7 +4302,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followListsPublic: r.follow_lists_public === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true }
     },
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')

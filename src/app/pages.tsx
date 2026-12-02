@@ -998,9 +998,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   // (24px), the handle (14px), the bio and about (15px), and the counts with
   // bold numbers. Report and block are in the "···" menu. No custom cover yet.
   const counts = profileCounts(member)
-  // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on.
+  // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
+  // never on a database without the lists (before 20261231700000), where the counts stay plain numbers.
   const features = useFeatures()
-  const listsOpen = member.isMe || features.followListsPublic === true
+  const listsOpen = features.followLists === true && (member.isMe || features.followListsPublic === true)
   const listOf: Record<string, string> = { Followers: 'followers', Following: 'following' }
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
