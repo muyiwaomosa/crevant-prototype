@@ -8,7 +8,10 @@
 # one of them can briefly take a port Supabase needs, so start-up fails with
 # "address already in use". This script:
 #   1. on CI runners, reserves those ports so temporary connections never use
-#      them (net.ipv4.ip_local_reserved_ports), before any image is pulled;
+#      them (net.ipv4.ip_local_reserved_ports), before any image is pulled,
+#      together with every private test port the later e2e scripts bind
+#      (PRIVATE_PORTS_ALL in scripts/e2e/lib/private-ports.sh), so no
+#      connection opened during the job can be holding one when they start;
 #   2. waits until no live connection holds them;
 #   3. starts Supabase, with one retry for start-up problems only. On failure
 #      it prints which ports were busy. Tests themselves are never retried.
@@ -55,14 +58,11 @@ wait_for_free_ports() {
   echo "::warning::Ports still in use after 30 seconds: $busy"
 }
 
+# shellcheck source=../e2e/lib/private-ports.sh
+. scripts/e2e/lib/private-ports.sh
 reserve_ports() {
-  # Only on CI runners: a developer's machine is left alone.
-  [ "${GITHUB_ACTIONS:-}" = true ] || return 0
-  local current sudo=""
-  [ "$(id -u)" -eq 0 ] || sudo=sudo
-  current=$(sysctl -n net.ipv4.ip_local_reserved_ports)
-  $sudo sysctl -q -w net.ipv4.ip_local_reserved_ports="${current:+$current,}$PORTS"
-  echo "Reserved from temporary connections: $(sysctl -n net.ipv4.ip_local_reserved_ports)"
+  # Only on CI runners: a developer's machine is left alone (see private_ports_reserve).
+  private_ports_reserve "$PORTS,$PRIVATE_PORTS_ALL"
 }
 
 start() {

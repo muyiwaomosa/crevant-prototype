@@ -43,28 +43,19 @@ if [ -n "${HTTPS_PROXY:-}" ]; then EXTRA+=(-e HTTPS_PROXY -e HTTP_PROXY -e NO_PR
 if [ -n "${EDGE_CA_FILE:-}" ]; then EXTRA+=(-v "${EDGE_CA_FILE}:/extra-ca.crt:ro" -e DENO_CERT=/extra-ca.crt); fi
 
 # The function's port (54410) is inside Linux's range for temporary outgoing
-# connections (32768 to 60999), and pulling the image opens many of those: one
-# can take the port first ("Address already in use"). As for the Supabase
-# ports (scripts/ci/start-local-supabase.sh): on CI runners reserve it before
-# the pull, pull before binding, then wait until nothing holds it.
-if [ "${GITHUB_ACTIONS:-}" = true ]; then
-  sudo_cmd=""; [ "$(id -u)" -eq 0 ] || sudo_cmd=sudo
-  reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
-  $sudo_cmd sysctl -q -w net.ipv4.ip_local_reserved_ports="${reserved:+$reserved,}$EDGE_PORT"
-fi
-docker image inspect "$EDGE_IMAGE" >/dev/null 2>&1 || docker pull -q "$EDGE_IMAGE" >/dev/null
-port_busy() {
-  local hex t tables=()
-  hex=$(printf '%04X' "$EDGE_PORT")
-  for t in /proc/net/tcp /proc/net/tcp6; do [ -r "$t" ] && tables+=("$t"); done
-  # Any socket on the port that is not merely waiting to close (TIME_WAIT, state 06).
-  awk -v h=":$hex" 'FNR > 1 && substr($2, length($2) - 4) == h && $4 != "06" { found = 1 } END { exit !found }' "${tables[@]}"
-}
-for _ in $(seq 1 30); do port_busy || break; sleep 1; done
-port_busy && echo "::warning::Port $EDGE_PORT is still in use after 30 seconds"
+# connections (32768 to 60999). On CI it is reserved from them at job start
+# (scripts/ci/start-local-supabase.sh), and again here; the image is pulled
+# before binding; a copy left by an earlier run is removed; then the script
+# waits until no socket holds the port, and fails naming the holder if one
+# still does (scripts/e2e/lib/private-ports.sh), instead of starting anyway
+# and failing later with "Address already in use".
+# shellcheck source=lib/private-ports.sh
+. scripts/e2e/lib/private-ports.sh
+export PRIVATE_PORTS_REDACT="$WRITER_PW $ADMIN_PW $SALT"
+private_ports_stop crevant-waitlist-journey "$EDGE_PORT"
+private_ports_prepare "$EDGE_IMAGE" "$EDGE_PORT"
 
 # The function, accepting the harness's origin and hostname only.
-docker rm -f crevant-waitlist-journey >/dev/null 2>&1 || true
 docker run -d --name crevant-waitlist-journey --network host "${EXTRA[@]}" \
   -e WAITLIST_DB_URL="postgresql://waitlist_writer:${WRITER_PW}@127.0.0.1:${DB_PORT}/postgres" \
   -e WAITLIST_RATE_SALT="$SALT" -e SUPABASE_URL="http://127.0.0.1:54321" -e WAITLIST_TRUSTED_PROXY_HOPS=1 \
@@ -73,8 +64,9 @@ docker run -d --name crevant-waitlist-journey --network host "${EXTRA[@]}" \
   -v "$PWD/supabase/functions/_shared:/home/deno/functions/_shared:ro" \
   -v "$PWD/e2e/edge/waitlist-e2e:/home/deno/functions/waitlist-e2e:ro" \
   "$EDGE_IMAGE" start --main-service /home/deno/functions/waitlist-e2e --ip 127.0.0.1 --port "$EDGE_PORT" >/dev/null
+private_ports_wait_http crevant-waitlist-journey "$EDGE_PORT" "${ENDPOINT}__config" 180
 for _ in $(seq 1 90); do curl -fs "${ENDPOINT}__config" >/dev/null 2>&1 && break; sleep 2; done
-curl -fs "${ENDPOINT}__config" | grep -q '"ok":true' || { echo "The test function did not start" >&2; docker logs crevant-waitlist-journey 2>&1 | tail -5 >&2; exit 1; }
+curl -fs "${ENDPOINT}__config" | grep -q '"ok":true' || { echo "The test function did not start" >&2; private_ports_explain crevant-waitlist-journey "$EDGE_PORT"; exit 1; }
 
 # The harness: built on its own into e2e-dist/ (never into dist/), served locally.
 VITE_E2E_WAITLIST_ENDPOINT="$ENDPOINT" node_modules/.bin/vite build --config e2e/harness/vite.config.ts --logLevel error
