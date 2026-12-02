@@ -60,15 +60,11 @@ refuses_with "once the switch has a recorded change" \
   "insert into ops.feature_switch_events (feature, enabled, reason, changed_by) values ('direct_messages', false, 'rollback test', 'test');" "switch was changed"
 # Stored messages are never erased by a rollback (any member account will do; created and rolled back here).
 refuses_with "while a message exists" \
-  "set local role supabase_auth_admin;
-   insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-0000000d0001', 'dm-rb-1@example.test', now()), ('00000000-0000-4000-8000-0000000d0002', 'dm-rb-2@example.test', now());
-   reset role;
+  "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-0000000d0001', 'dm-rb-1@example.test', now()), ('00000000-0000-4000-8000-0000000d0002', 'dm-rb-2@example.test', now());
    insert into msg.conversations (id, member_lo, member_hi, status, requested_by) values ('00000000-0000-4000-8000-0000000dc001', '00000000-0000-4000-8000-0000000d0001', '00000000-0000-4000-8000-0000000d0002', 'active', '00000000-0000-4000-8000-0000000d0001');
    insert into msg.messages (conversation_id, sender_id, body) values ('00000000-0000-4000-8000-0000000dc001', '00000000-0000-4000-8000-0000000d0001', 'hello');" "messages, settings"
 refuses_with "while a messaging setting exists" \
-  "set local role supabase_auth_admin;
-   insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-0000000d0001', 'dm-rb-1@example.test', now());
-   reset role;
+  "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-0000000d0001', 'dm-rb-1@example.test', now());
    insert into msg.settings (member_id, who) values ('00000000-0000-4000-8000-0000000d0001', 'no_one');" "messages, settings"
 refuses_with "while a message report exists" \
   "insert into ops.content_reports (target_type, target_id, reason, priority) values ('message', gen_random_uuid(), 'spam', false);" "message reports"
