@@ -261,6 +261,15 @@ const SCREENS = {
   'pi-attention': { url: `/app/post/${PEPPER}/insights`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="insight-view-attention"][aria-hidden="false"]' },
   'pi-video': { url: `/app/post/${PEPPER}/insights?ih=video`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-retention"]', full: true },
   'pi-fewvideo': { url: `/app/post/${PEPPER}/insights?ih=fewvideo`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-suppressed"]' },
+  // SP-UX-002 UX-45: the Post Connection Score chip on cards and its Post insights section (?ps=, harness insights.ts).
+  'post-score-cards': { url: '/app?ps=on', ready: '[data-testid="post-score-chip"]', full: true },
+  'pi-post-score': {
+    url: `/app/post/${PEPPER}/insights?ps=on`,
+    ready: '[data-testid="post-score-section"]',
+    prep: "document.querySelector('[data-testid=\"post-score-section\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)",
+    full: true,
+  },
+  'pi-post-score-quiet': { url: `/app/post/${PEPPER}/insights?ps=quiet`, ready: '[data-testid="post-score-suppressed"]' },
   'pi-quiet': { url: `/app/post/${PEPPER}/insights?quiet=1`, ready: '[data-testid="insights-suppressed"]' },
   'pi-basic': { url: `/app/post/${PEPPER}/insights?ih=basic`, ready: '[data-testid="insight-views"][data-source="basic"]' },
   'pi-swipe': {

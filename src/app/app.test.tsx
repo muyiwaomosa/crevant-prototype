@@ -74,6 +74,7 @@ import {
   type MemberMilestones,
   type TourProgress,
   type BoostOverview,
+  type PostConnectionScoreDetail,
   type TieredPost,
   type DiscoverEmptyReason,
 } from './api'
@@ -259,6 +260,10 @@ function fakeApi(
     /** Unique viewers by post (decision F3); null means app_post_viewer_counts is not deployed. */
     viewerCounts: null as Record<string, number> | null,
     viewerCountCalls: [] as string[][],
+    /** Post Connection Scores by post (UX-45); null means app_post_connection_scores is not deployed. */
+    postScores: null as Record<string, number> | null,
+    postScoreCalls: [] as string[][],
+    postScoreDetail: null as PostConnectionScoreDetail | null,
   }
   const gam = {
     progress: null as ConnectionProgress | null,
@@ -1830,6 +1835,15 @@ function fakeApi(
     },
     async postInsightsDetail() {
       return null
+    },
+    async postConnectionScores(ids) {
+      ux.postScoreCalls.push(ids)
+      if (!ux.postScores) return null
+      const scores = ux.postScores
+      return Object.fromEntries(ids.filter((id) => (scores[id] ?? 0) > 0).map((id) => [id, scores[id]]))
+    },
+    async postConnectionScoreDetail() {
+      return ux.postScoreDetail
     },
     async postViewerCounts(ids) {
       ux.viewerCountCalls.push(ids)
@@ -9644,6 +9658,71 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const pageEye = await screen.findByTestId('post-views')
     expect(pageEye.tagName).toBe('SPAN')
     expect(pageEye.textContent).toBe('4848 viewers')
+  })
+
+  it('UX-45: the post score chip shows only where the server sends a score, in the meta area, the same on every card of the post; the author gets an Insights section', async () => {
+    const f = fakeApi()
+    const mine = f.seedPost('me', 'My scored post')
+    f.follows.add(f.key('me', 'c1'))
+    const theirs = f.seedPost('c1', 'Their scored post')
+    f.seedPost('c1', 'Their unscored post')
+    // Before the migration (or switched off, which returns nothing): no chip anywhere.
+    renderApp('/app', f.api)
+    await screen.findByText('Their unscored post')
+    await settle()
+    expect(screen.queryByTestId('post-score')).toBeNull()
+    cleanup()
+    f.ux.postScores = { [mine]: 12, [theirs]: 1042 }
+    f.ux.postScoreCalls.length = 0
+    renderApp('/app', f.api)
+    await screen.findByText('Their unscored post')
+    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    const chip = await byText('Their scored post').findByTestId('post-score-chip')
+    // A plain label on someone else's post, named "Post Connection Score 1,042", outside the action row.
+    expect(chip.tagName).toBe('SPAN')
+    expect(chip.querySelector('.sr-only')!.textContent).toBe('Post Connection Score 1,042')
+    expect(chip.textContent).not.toMatch(/CP|points|\+/i)
+    expect(chip.closest('[data-testid="post-actions"]')).toBeNull()
+    // Never a 0 or a placeholder below the threshold.
+    expect(byText('Their unscored post').queryByTestId('post-score')).toBeNull()
+    // Your own: a link to Post insights.
+    const own = await byText('My scored post').findByRole('link', { name: 'Post Connection Score 12' })
+    expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
+    // One batched read for every card on screen.
+    expect(f.ux.postScoreCalls.length).toBe(1)
+    cleanup()
+    // Post insights: the section only where the server returns it; breakdown and unique contributors, no identities.
+    f.ux.postScoreDetail = {
+      suppressed: false,
+      threshold: 5,
+      score: 12,
+      contributors: 2,
+      scorePerContributor: 6,
+      breakdown: [
+        { type: 'save', count: 2, weight: 2, points: 4 },
+        { type: 'meaningful_comment', count: 1, weight: 3, points: 3 },
+        { type: 'video_watch', count: 0, weight: 3, points: 0 },
+        { type: 'repost', count: 1, weight: 5, points: 5 },
+        { type: 'verified_share', count: 0, weight: 5, points: 0 },
+      ],
+    }
+    renderApp(`/app/post/${mine}/insights`, f.api)
+    const section = within(await screen.findByTestId('post-score-section'))
+    expect(section.getByRole('heading', { name: 'Post Connection Score' })).toBeTruthy()
+    expect(section.getByTestId('post-score-total').textContent).toBe('12')
+    expect(section.getByTestId('post-score-save').textContent).toBe('Saves24')
+    expect(section.getByTestId('post-score-video_watch').textContent).toBe('Qualified video watchesNot a video—')
+    expect(section.getByTestId('post-score-contributors').textContent).toBe('Unique meaningful contributors2')
+    cleanup()
+    f.ux.postScoreDetail = { suppressed: true, threshold: 5, score: null, contributors: null, scorePerContributor: null, breakdown: [] }
+    renderApp(`/app/post/${mine}/insights`, f.api)
+    expect((await screen.findByTestId('post-score-suppressed')).textContent).toBe('Shown once at least 5 people have seen this post.')
+    cleanup()
+    f.ux.postScoreDetail = null
+    renderApp(`/app/post/${mine}/insights`, f.api)
+    await screen.findByTestId('no-identities')
+    await settle()
+    expect(screen.queryByTestId('post-score-section')).toBeNull()
   })
 
   it('UX-06: Insights has "Viewers, last 30 days" with the same figures and threshold, and nothing before the migration', async () => {

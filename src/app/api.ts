@@ -1215,6 +1215,14 @@ export interface AppApi {
   boostOverview(): Promise<BoostOverview | null>
   /** Post Insights (UX-24 Phase 1): Overview, Audience and Attention for one of the author's posts; figures not measured are null. */
   postInsightsDetail(postId: string): Promise<PostInsightsDetail | null>
+  /**
+   * Post Connection Score (UX-45, 20261231910000) of the given posts: {post id: score}, only where the server
+   * returns one (the post_connection_scores switch is on, and 5 or more contributors, or the author's own post at
+   * 5 or more viewers). Null before the migration.
+   */
+  postConnectionScores(postIds: string[]): Promise<Record<string, number> | null>
+  /** The author's Post Connection Score section of Post Insights; null before the migration or while switched off. */
+  postConnectionScoreDetail(postId: string): Promise<PostConnectionScoreDetail | null>
   /** The creator's top posts of the last `days` (default 30), only those at or above the viewer threshold. */
   myTopPosts(days?: number): Promise<TopPosts | null>
   /** Interactive tour progress (UX-21), for resuming on any device. */
@@ -1971,6 +1979,36 @@ export type PostInsightsDetail = {
   }
   attention: { video: VideoAttention | null; viewingTimeMs: number | null }
   notMeasured: string[]
+}
+
+/** The author's Post Connection Score (UX-45): counts only, never an identity. */
+export type PostConnectionScoreType = 'meaningful_comment' | 'save' | 'repost' | 'verified_share' | 'video_watch'
+export type PostConnectionScoreDetail = {
+  suppressed: boolean
+  threshold: number
+  score: number | null
+  contributors: number | null
+  scorePerContributor: number | null
+  breakdown: Array<{ type: PostConnectionScoreType; count: number; weight: number; points: number }>
+}
+
+const SCORE_TYPES: readonly PostConnectionScoreType[] = ['meaningful_comment', 'save', 'repost', 'verified_share', 'video_watch']
+
+export function toPostConnectionScoreDetail(x: unknown): PostConnectionScoreDetail | null {
+  if (x === null || x === undefined || typeof x !== 'object') return null
+  const r = objOf(x)
+  const rows = Array.isArray(r.breakdown) ? (r.breakdown as unknown[]) : []
+  return {
+    suppressed: r.suppressed !== false,
+    threshold: Number(r.threshold ?? 5),
+    score: nullableNumber(r.score),
+    contributors: nullableNumber(r.contributors),
+    scorePerContributor: nullableNumber(r.score_per_contributor),
+    breakdown: rows
+      .map((e) => objOf(e))
+      .filter((e) => SCORE_TYPES.includes(e.type as PostConnectionScoreType))
+      .map((e) => ({ type: e.type as PostConnectionScoreType, count: Number(e.count) || 0, weight: Number(e.weight) || 0, points: Number(e.points) || 0 })),
+  }
 }
 
 export function toPostInsightsDetail(x: unknown): PostInsightsDetail {
@@ -3535,6 +3573,33 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         }
       }
       return out
+    },
+    async postConnectionScores(postIds) {
+      // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
+      const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      if (ids.length === 0) return {}
+      const out: Record<string, number> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_connection_scores', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          if (isMissingFunction(error, 'app_post_connection_scores')) return null
+          throw toAppError(error)
+        }
+        for (const r of (data ?? []) as Array<{ post_id?: unknown; score?: unknown }>) {
+          const n = Number(r.score)
+          // The server never sends 0; anything that isn't a positive whole number is ignored rather than shown.
+          if (typeof r.post_id === 'string' && Number.isInteger(n) && n > 0) out[r.post_id] = n
+        }
+      }
+      return out
+    },
+    async postConnectionScoreDetail(postId) {
+      const { data, error } = await client.rpc('app_post_connection_score_detail', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_connection_score_detail')) return null
+        throw toAppError(error)
+      }
+      return toPostConnectionScoreDetail(data)
     },
     async myAudienceSummary(days) {
       const { data, error } = await client.rpc('app_my_audience_summary', { p_days: days ?? 30 })
