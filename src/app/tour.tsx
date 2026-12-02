@@ -103,7 +103,7 @@ export const TOUR_COPY = {
   stops: {
     home: {
       title: 'Home',
-      body: 'Home is your people: posts and reposts from the members you follow, with your Clique first. Use Following and My Clique to choose what you see.',
+      body: 'Home is your people: posts and reposts from the members you follow, with your Clique first. Tap someone in Your Clique to catch up on what you missed.',
     },
     discover: {
       title: 'Discover',

@@ -207,8 +207,9 @@ async function signIn(page, email) {
       const page = await ctx.newPage()
       await signIn(page, email('c'))
       await page.goto(`${APP}/app/profile`)
-      // SP-UX-001 r2: the profile links to the one Insights hub, as does the chart in the header.
-      check('the profile links to the Insights hub', (await page.getByTestId('insights-entry').getAttribute('href')) === '/app/insights')
+      // UX-51: the chart in the header is the way to the Insights hub (no second row on the profile).
+      await page.getByTestId('profile-header').waitFor()
+      check('the header links to the Insights hub from the profile, and the profile has no Insights row', (await page.getByTestId('header-insights').getAttribute('href')) === '/app/insights' && (await page.getByTestId('insights-entry').count()) === 0)
       await page.getByTestId('member-header').getByRole('link', { name: 'Insights' }).click()
       await page.getByRole('heading', { name: 'Insights', level: 1 }).waitFor()
       // SP-UX-001 UX-06: the audience summary arrives with the server's answer (the migration is applied locally).

@@ -924,3 +924,43 @@ describe('Followers / Following (UX-44, 20261231700000)', () => {
     expect((await fakeClient([{ data: { ads: true } }]).api.features())?.followLists).toBe(false)
   })
 })
+
+// config/rpc-ahead-of-production.json: every function the app calls that member
+// Production does not have yet (scripts/check-rpc-compat.mjs) degrades on the
+// exact "function not found" answer. Those without their own test elsewhere are here.
+describe('functions ahead of member Production degrade when missing', () => {
+  it('Discover settings, the ads lifecycle, the waitlist and the official account read as absent', async () => {
+    const { api } = fakeClient([
+      { error: missing('app_discover_settings') },
+      { error: missing('app_founder_ads_lifecycle') },
+      { error: missing('app_founder_waitlist_overview') },
+      { error: missing('app_official_account') },
+      { error: missing('app_official_feed') },
+      { error: missing('app_founder_official_status') },
+      // Another function missing is not this one.
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.discoverSettings()).toBeNull()
+    expect(await api.founderAdsLifecycle()).toBeNull()
+    expect(await api.founderWaitlist()).toBeNull()
+    expect(await api.officialAccount()).toBeNull()
+    expect(await api.officialFeed()).toEqual([])
+    expect(await api.founderOfficial()).toBeNull()
+    await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('a campaign status change with a reason falls back to the two-argument function before 20261231920000', async () => {
+    const { api, calls } = fakeClient([
+      { error: missing('app_founder_set_campaign_status', 'p_campaign, p_reason, p_status') },
+      { data: null },
+    ])
+    await api.founderSetCampaignStatus('c1', 'paused', '  Paused for review ')
+    expect(calls).toEqual([
+      { fn: 'app_founder_set_campaign_status', args: { p_campaign: 'c1', p_status: 'paused', p_reason: 'Paused for review' } },
+      { fn: 'app_founder_set_campaign_status', args: { p_campaign: 'c1', p_status: 'paused' } },
+    ])
+    // Any other refusal is not swallowed.
+    const other = fakeClient([{ error: { code: 'P0001', message: 'not_allowed', details: '', hint: '' } }])
+    await expect(other.api.founderSetCampaignStatus('c1', 'paused', 'why')).rejects.toBeInstanceOf(AppApiError)
+  })
+})

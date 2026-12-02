@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, Flag, ShieldCheck } from 'lucide-react'
-import { Card, EmptyState, Modal, PageHeader, buttonClass } from '../components/ui'
+import { Card, EmptyState, Modal, PageHeader, buttonClass, cardClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -26,6 +26,7 @@ import { StorageCleanupPanel } from './avatars'
 import { PhotoStoragePanel, ReportPhoto } from './media'
 import { ReportVideo } from './video'
 import { useFeedbackAccess } from './feedback'
+import { useCoverStatus } from './covers'
 
 /**
  * Reporting and founder-only moderation (Build 5, Stage 5.2a).
@@ -481,8 +482,48 @@ export function ModerationReportPage() {
           Hide removes it for every member until restored. Dismiss closes the reports and changes nothing. Every action is recorded.
         </p>
       </Card>
+      {r.targetType === 'profile' && r.targetOwnerId && <RemoveCoverPanel memberId={r.targetOwnerId} reason={r.reason} />}
       {r.targetOwnerId && <MemberActionsPanel memberId={r.targetOwnerId} reportId={r.id} defaultReason={r.reason} />}
     </>
+  )
+}
+
+/**
+ * UX-50: a reported profile's cover, removed under the Community Standards
+ * (app_mod_cover_remove: recorded as a moderation action, the member gets a
+ * notice with the reason). Shown only while covers are on; the reported
+ * cover stays held with the report as before.
+ */
+function RemoveCoverPanel({ memberId, reason }: { memberId: string; reason: ReportReason }) {
+  const api = useAppApi()
+  const [status] = useCoverStatus()
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  if (!status?.enabled) return null
+  async function remove() {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api.modRemoveCover(memberId, reason)
+      if (r === null) throw new AppApiError('covers_unavailable')
+      setDone(r ? 'Cover removed. The member gets a notice with the reason.' : 'This member has no cover to remove.')
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className={clsx(cardClass, 'mt-4 space-y-3 p-5')} data-testid="mod-cover-panel" aria-labelledby="mod-cover-title">
+      <h2 id="mod-cover-title" className="font-display text-lg font-bold text-ink-900">Profile cover</h2>
+      <p className="text-meta text-ink-600">Removes the member's cover image only. Their profile and picture stay as they are.</p>
+      {done && <Message tone="success">{done}</Message>}
+      {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+      <button type="button" disabled={busy || done !== null} onClick={() => void remove()} className={buttonClass('danger')}>
+        {busy ? 'Removing…' : 'Remove cover'}
+      </button>
+    </section>
   )
 }
 

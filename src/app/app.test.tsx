@@ -2369,10 +2369,10 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
   it('the welcome can be replayed from Help & getting started and Your account, without changing the record', async () => {
     const f = fakeApi()
     f.ux.milestones = { welcomeCompletedAt: '2026-11-01T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app/profile', f.api)
-    const entry = await screen.findByTestId('help-entry')
+    // UX-51: Help & getting started is in Settings (it left the profile).
+    renderApp('/app/settings', f.api)
+    const entry = await screen.findByTestId('settings-help')
     expect(entry.getAttribute('href')).toBe('/app/help')
-    // One entry on Profile, not a second Settings row.
     expect(screen.queryByRole('link', { name: 'How Splitpost works' })).toBeNull()
     cleanup()
     renderApp('/app/help', f.api)
@@ -3987,8 +3987,11 @@ describe('the members area', () => {
     await screen.findByRole('heading', { name: 'Settings' })
     expect(screen.getByRole('link', { name: 'Your account' }).getAttribute('href')).toBe('/app/account')
     cleanup()
+    // UX-51: from Profile too, through the header's gear (no second Settings row on the profile).
     renderApp('/app/profile', api)
-    expect((await screen.findByTestId('settings-entry')).getAttribute('href')).toBe('/app/settings')
+    await screen.findByTestId('profile-header')
+    expect(screen.queryByTestId('settings-entry')).toBeNull()
+    expect(screen.getByTestId('header-settings').getAttribute('href')).toBe('/app/settings')
   })
 
   it('shows "Your account" inside the members area, with its navigation and no marketing header or footer (SP-UX-001 UX-16)', async () => {
@@ -7521,9 +7524,12 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     await screen.findAllByTestId('campaign-row')
     expect(screen.queryByLabelText('Delivery limit (ads served in total, optional)')).toBeNull()
     expect(screen.queryByTestId('campaign-delivery')).toBeNull()
+    // Nor a hint explaining a delivery limit the form has no field for.
+    expect(screen.getByTestId('campaign-new').textContent).not.toMatch(/Delivery limit/)
     fireEvent.click(screen.getByRole('button', { name: 'Edit Spring' }))
     const edit = await screen.findByTestId('campaign-edit')
     expect(within(edit).queryByLabelText('Delivery limit (ads served in total, optional)')).toBeNull()
+    expect(edit.textContent).not.toMatch(/Delivery limit/)
     fireEvent.change(within(edit).getByLabelText('Headline'), { target: { value: 'Bake slower' } })
     fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(f.ads.savedCampaigns[0]).toMatchObject({ id: 'k1', headline: 'Bake slower' }))
@@ -7612,14 +7618,13 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     ).toBe("Share Kofi's new post with someone who'd value it.")
   })
 
-  it('Insights is one hub, from the header and from Profile, for every member; Reach keeps being in Home and being seen apart', async () => {
+  it('Insights is one hub, from the header on every page (Profile included), for every member; Reach keeps being in Home and being seen apart', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
     renderApp('/app/profile', f.api)
-    // SP-UX-001 r2: Profile links to the hub (no second copy of its figures), as does the chart in the header.
-    const entry = await screen.findByTestId('insights-entry')
-    expect(entry.getAttribute('href')).toBe('/app/insights')
-    expect(entry.textContent).not.toMatch(/\d|Earnings|\$/)
+    // UX-51: no Insights row on the profile (and no copy of its figures); the chart in the header opens the hub.
+    await screen.findByTestId('profile-header')
+    expect(screen.queryByTestId('insights-entry')).toBeNull()
     expect(screen.queryByTestId('insights-card')).toBeNull()
     fireEvent.click(within(screen.getByTestId('member-header')).getByRole('link', { name: 'Insights' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Insights' })).toBeTruthy()
@@ -8275,7 +8280,8 @@ describe('one consolidated member profile (UX-004-04)', () => {
     return f
   }
   /** The page's structure, in document order: what is shown and where, never the actions inside. */
-  const SECTIONS = ['profile-header', 'profile-cover', 'profile-actions', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-posts']
+  // UX-50: cover, picture, identity, bio and link, counts, then the actions, then the content.
+  const SECTIONS = ['profile-header', 'profile-cover', 'profile-picture', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts']
   function layout() {
     const page = screen.getByTestId('profile')
     return [...page.querySelectorAll<HTMLElement>('[data-testid]')].map((el) => el.dataset.testid!).filter((id) => SECTIONS.includes(id))
@@ -8313,7 +8319,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(screen.getByTestId('profile').dataset.context).toBe('owner')
     const there = layout()
     expect(screen.getByRole('link', { name: 'Edit profile' })).toBeTruthy()
-    expect(screen.getByTestId('owner-entries')).toBeTruthy()
+    expect(screen.queryByTestId('owner-entries')).toBeNull()
     cleanup()
     await ready('/app/profile', f.api)
     expect(layout()).toEqual(there)
@@ -8366,34 +8372,59 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
   })
 
-  it('your insights, help and settings are on your profile only, never on anyone else’s, and are not even loaded there', async () => {
+  it('UX-51: the profile has no Insights, Help or Settings rows (yours or anyone else’s), and does not load insight figures', async () => {
     const f = profiled()
     f.intel.creator = creatorInsightsFixture()
     const insights = vi.spyOn(f.api, 'creatorInsights')
     await ready('/app/profile', f.api)
-    const mine = within(screen.getByTestId('owner-entries'))
-    // SP-UX-001 r2: one row each, linking to the one Insights hub and the Settings screen (no duplicates of either here).
-    expect(mine.getByTestId('insights-entry').getAttribute('href')).toBe('/app/insights')
-    expect(mine.getByTestId('help-entry').getAttribute('href')).toBe('/app/help')
-    expect(mine.getByTestId('settings-entry').getAttribute('href')).toBe('/app/settings')
-    expect(mine.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/app/insights', '/app/help', '/app/settings'])
-    // After the profile everyone sees, never inside it.
-    expect(screen.getByTestId('profile-posts').compareDocumentPosition(screen.getByTestId('owner-entries')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // The figures live on the hub only, so the profile doesn't load them.
+    for (const id of ['owner-entries', 'insights-entry', 'help-entry', 'settings-entry']) expect(screen.queryByTestId(id)).toBeNull()
+    expect(screen.queryByText('Only you see this')).toBeNull()
+    expect(screen.queryByText(/Getting started/)).toBeNull()
+    const profile = within(screen.getByTestId('profile'))
+    for (const href of ['/app/insights', '/app/help', '/app/settings']) expect(profile.queryAllByRole('link').some((l) => l.getAttribute('href') === href)).toBe(false)
+    // Identity, counts, actions and content stay.
+    expect(screen.getByTestId('profile-header')).toBeTruthy()
+    expect(screen.getByTestId('profile-counts')).toBeTruthy()
+    expect(profile.getByRole('link', { name: 'Edit profile' })).toBeTruthy()
+    expect(screen.getByTestId('profile-posts')).toBeTruthy()
     expect(insights).not.toHaveBeenCalled()
-    cleanup()
-    // Settings lists the account and privacy pages.
-    renderApp('/app/settings', f.api)
-    const settings = within(await screen.findByTestId('settings-list'))
-    expect(settings.getByRole('link', { name: /Your account/ }).getAttribute('href')).toBe('/app/account')
-    expect(settings.getByRole('link', { name: /Privacy, sharing and ads/ }).getAttribute('href')).toBe('/app/settings/privacy')
     cleanup()
     await ready('/app/u/creator_1', f.api)
     for (const id of ['owner-entries', 'insights-entry', 'help-entry', 'settings-entry']) expect(screen.queryByTestId(id)).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull()
-    expect(screen.queryByText('Only you see this')).toBeNull()
     for (const name of [/Your account/, /Privacy, sharing and ads/, /Your data and privacy/, /Saved posts/]) expect(within(screen.getByTestId('profile')).queryByRole('link', { name })).toBeNull()
     expect(insights).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a member', {}],
+    ['a moderator', { moderator: true }],
+    ['the founder', { moderator: true, founder: true }],
+  ] as const)('UX-51: every destination removed from the profile stays reachable for %s: Insights and Settings in the header, Help & getting started in Settings, Sign out last in Settings', async (_who, opts) => {
+    const f = fakeApi('me', opts)
+    f.intel.creator = creatorInsightsFixture()
+    renderApp('/app/profile', f.api)
+    await screen.findByTestId('profile-header')
+    const header = within(screen.getByTestId('member-header'))
+    expect(header.getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
+    expect(header.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/app/settings')
+    // Insights opens the hub.
+    fireEvent.click(header.getByRole('link', { name: 'Insights' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Insights' })).toBeTruthy()
+    // Settings: Help & getting started (with its progress), then the list, then Sign out at the very end.
+    fireEvent.click(within(screen.getByTestId('member-header')).getByRole('link', { name: 'Settings' }))
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    const help = await screen.findByTestId('settings-help')
+    expect(help.getAttribute('href')).toBe('/app/help')
+    expect(help.textContent).toMatch(/Help & getting started.*Getting started.*App tour/)
+    const signOut = screen.getByTestId('settings-sign-out')
+    expect(within(signOut).getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    const column = screen.getByTestId('member-column')
+    const last = [...column.querySelectorAll('a, button')].pop()!
+    expect(signOut.contains(last)).toBe(true)
+    expect(help.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Help opens.
+    fireEvent.click(help)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Help & getting started' })).toBeTruthy()
   })
 
   it('the link in bio is a clickable, safe link on both', async () => {
@@ -8763,42 +8794,48 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(line('Five reposters').textContent).toBe('Creator 2 and 4 others reposted')
   })
 
-  it('restores All, Following and My Clique as one accessible choice: the Clique first only on All, the choice kept in the address', async () => {
+  it('UX-49: Home shows no filter strip; the default feed is the relationship feed (followed posts, their reposts, Clique first), never the member’s own, each post once', async () => {
     const f = setup()
     const clique = f.seedPost('c1', 'From my Clique')
     const other = f.seedPost('c2', 'From someone I follow')
-    const home = vi.fn(async (_before?: PostCursor, filter: FeedFilter = 'all') => (filter === 'clique' ? [asPost(f, clique)] : [asPost(f, other), asPost(f, clique)]))
+    const reposted = f.seedPost('c4', 'Reposted by someone I follow')
+    const mine = f.seedPost('me', 'My own post')
+    const home = vi.fn(async (_before?: PostCursor, _filter: FeedFilter = 'all') => [
+      asPost(f, other),
+      asPost(f, reposted, { reposters: [A], reposterCount: 1 }),
+      asPost(f, mine),
+      asPost(f, clique),
+      // A defensive repeat of the same original post: shown once.
+      asPost(f, reposted, { reposters: [B], reposterCount: 1 }),
+    ])
     f.api.homeFeed = home
-    const priority = vi.fn(async () => [asPost(f, clique)])
-    f.api.homePriority = priority
+    f.api.homePriority = vi.fn(async () => [asPost(f, clique)])
     renderApp('/app', f.api)
-    const group = await screen.findByRole('radiogroup', { name: 'Show on Home' })
-    const options = within(group).getAllByRole('radio')
-    expect(options.map((o) => o.textContent)).toEqual(['All', 'Following', 'My Clique'])
-    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
-    expect(options.map((o) => o.tabIndex)).toEqual([0, -1, -1])
-    // All: the Clique first, each post once.
-    await waitFor(() => expect(bodies()).toHaveLength(2))
+    await waitFor(() => expect(bodies()).toHaveLength(3))
+    // No All / Following / My Clique strip, and nothing in its place.
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByTestId('home-filter')).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    // The default relationship list, with no filter chosen.
+    expect(home).toHaveBeenCalledWith(undefined, 'all')
+    expect(home.mock.calls.every(([, filter]) => filter === 'all')).toBe(true)
     expect(bodies()[0]).toContain('From my Clique')
     expect(screen.getByTestId('clique-first-group')).toBeTruthy()
-    // Following: the same posts in time order, no Clique-first group.
-    fireEvent.click(options[1])
-    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'following'))
-    await waitFor(() => expect(bodies()).toHaveLength(2))
-    expect(bodies()[0]).toContain('From someone I follow')
-    expect(screen.queryByTestId('clique-first-group')).toBeNull()
-    expect(within(group).getAllByRole('radio')[1].getAttribute('aria-checked')).toBe('true')
-    // Arrow keys move the choice (and focus) to My Clique.
-    fireEvent.keyDown(within(group).getAllByRole('radio')[1], { key: 'ArrowRight' })
-    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
-    expect(document.activeElement?.textContent).toBe('My Clique')
-    await waitFor(() => expect(bodies()).toEqual([expect.stringContaining('From my Clique')]))
+    expect(bodies().some((b) => b.includes('From someone I follow'))).toBe(true)
+    const card = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Reposted by someone I follow'))!
+    expect(within(card).getByTestId('reposted-by').textContent).toBe('Creator 1 reposted')
+    expect(screen.getAllByText('Reposted by someone I follow')).toHaveLength(1)
+    expect(screen.queryByText('My own post')).toBeNull()
+    // Unseen Clique content stays a tap away in the Clique row (catch-up).
+    expect(within(screen.getByTestId('clique-row')).getAllByRole('link').some((l) => l.getAttribute('href')?.startsWith('/app/catch-up/'))).toBe(true)
     cleanup()
-    // The choice is in the address: a refresh on ?feed=clique opens My Clique.
+    // An old ?feed= address (from before UX-49) opens the same default feed.
+    home.mockClear()
     renderApp('/app?feed=clique', f.api)
-    const again = await screen.findByRole('radiogroup', { name: 'Show on Home' })
-    expect(within(again).getByRole('radio', { name: 'My Clique' }).getAttribute('aria-checked')).toBe('true')
-    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
+    await waitFor(() => expect(bodies()).toHaveLength(3))
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(home.mock.calls.every(([, filter]) => filter === 'all')).toBe(true)
   })
 
   it('defends against a repeated original post across pages and a refresh: each post shows once', async () => {
@@ -8818,10 +8855,10 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(screen.getAllByTestId('post')).toHaveLength(21)
   })
 
-  it('before the migration (null), Home merges the feed and the resurfaced shares as before, in Following too', async () => {
+  it('before the migration (null), Home merges the feed and the resurfaced shares as before (the default feed, even on an old ?feed= address)', async () => {
     const f = setup()
     const id = f.seedPost('c2', 'The original, shared')
-    f.seedPost('c1', 'A newer post')
+    f.seedPost('c3', 'A newer post')
     const original = (await f.api.feed()).find((p) => p.id === id)!
     f.api.feedResurfaced = async () => [{ ...original, activityAt: new Date(Date.now() + 60_000).toISOString(), resurfacedAt: new Date().toISOString(), sharedBy: A, otherSharers: 1 }]
     const feed = vi.spyOn(f.api, 'feed')
@@ -8830,7 +8867,8 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     await waitFor(() => expect(screen.getAllByTestId('post')[0].textContent).toContain('The original, shared'))
     expect(within(screen.getAllByTestId('post')[0]).getByTestId('reposted-by').textContent).toBe('Creator 1 and 1 other reposted')
     expect(screen.getAllByTestId('post')).toHaveLength(2)
-    expect(feed).toHaveBeenCalledWith(undefined, 'following')
+    expect(feed).toHaveBeenCalledWith(undefined, 'all')
+    expect(feed).not.toHaveBeenCalledWith(undefined, 'following')
   })
 })
 
@@ -10167,8 +10205,8 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? [{ ...(await f.api.post(id))!, activityAt: new Date().toISOString() }] : [])
     renderApp('/app/profile', f.api)
     const reposts = await screen.findByRole('tab', { name: 'Reposts' })
-    // Posts tab: your private rows, as before.
-    expect(await screen.findByTestId('owner-entries')).toBeTruthy()
+    // UX-51: no private rows on either tab.
+    expect(screen.queryByTestId('owner-entries')).toBeNull()
     fireEvent.click(reposts)
     expect(await within(screen.getByTestId('profile-shared')).findByText('A post worth passing on')).toBeTruthy()
     for (const t of ['owner-entries', 'insights-entry', 'help-entry', 'settings-entry']) expect(screen.queryByTestId(t)).toBeNull()
@@ -10180,6 +10218,7 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     cleanup()
     renderApp('/app/settings', f.api)
     expect(within(await screen.findByTestId('settings-list')).getByRole('link', { name: /Help & getting started/ }).getAttribute('href')).toBe('/app/help')
+    expect(screen.getAllByRole('link', { name: /Help & getting started/ })).toHaveLength(1)
   })
 
   it('repost copy: the approved toast, Help explains what a repost does, and your own post still can’t be reposted', async () => {

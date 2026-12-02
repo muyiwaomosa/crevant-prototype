@@ -208,25 +208,9 @@ async function signIn(page, email) {
     const bo = bodies.filter((t) => t.includes(`from Bo ${RUN}`)).length
     check('every eligible post appears exactly once on Home', amara === 1 && bo === 2, `Amara ${amara}, Bo ${bo}`)
     await screenChecks(page, 'Home, Clique first')
-    // SP-UX-002 (Dec 2): Following is the same posts in time order, without the Clique first; My Clique only the Clique.
-    {
-      const choice = page.getByRole('radiogroup', { name: 'Show on Home' })
-      await choice.getByRole('radio', { name: 'Following' }).click()
-      await page.waitForURL(/[?&]feed=following/)
-      // Following loads afresh, without the Clique-first group.
-      await page.getByTestId('clique-first-group').waitFor({ state: 'detached', timeout: 10000 }).catch(() => null)
-      await page.getByText(`A new post from Bo ${RUN}`).waitFor()
-      const list = await page.getByTestId('post').allInnerTexts()
-      const at = (text) => list.findIndex((t) => t.includes(text))
-      check('Following has no Clique-first group', (await page.getByTestId('clique-first-group').count()) === 0)
-      check('Following lists every eligible post once, newest first', list.filter((t) => t.includes(`A new post from Amara ${RUN}`)).length === 1 && list.filter((t) => t.includes(`from Bo ${RUN}`)).length === 2 && at(`A new post from Amara ${RUN}`) < at(`A new post from Bo ${RUN}`), list.length + ' posts')
-      await choice.getByRole('radio', { name: 'My Clique' }).click()
-      await page.waitForURL(/[?&]feed=clique/)
-      await page.getByText(`from Bo ${RUN}`).first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => null)
-      await page.getByText(`A new post from Amara ${RUN}`).waitFor()
-      check('My Clique lists the Clique\'s posts only', (await page.getByText(`from Bo ${RUN}`).count()) === 0)
-      await screenChecks(page, 'Home, My Clique')
-    }
+    // UX-49: no All / Following / My Clique strip; the Clique row keeps unseen Clique posts a tap away.
+    check('Home has no filter strip', (await page.getByRole('radiogroup').count()) === 0 && (await page.getByTestId('home-filter').count()) === 0)
+    check('the Clique row opens catch-up for a Clique member', (await page.getByTestId('clique-row').locator('a[href^="/app/catch-up/"]').count()) > 0)
 
     // 4. A meaningful comment makes M an Active Supporter.
     const postA = sql(`select id from social.posts where author_id = '${a}' and body like 'A new post from Amara%'`)
@@ -294,13 +278,16 @@ async function signIn(page, email) {
     await screenChecks(pageA, 'My Split with Potential monthly support open')
     // Her own profile: the same layout and counts M saw, with her own actions and private entries.
     await pageA.goto(`${APP}/app/profile`)
-    await pageA.getByTestId('owner-entries').waitFor()
+    await pageA.getByTestId('profile-header').waitFor()
     const own = (await pageA.getByTestId('profile-counts').innerText()).replace(/\s+/g, ' ')
     check('her own profile shows the same four counts', /Followers 1/.test(own) && /In Cliques 1/.test(own) && /Active supporters 1/.test(own) && /Published content 1/.test(own), own)
     check('her own profile has the same layout as the one her visitor saw', JSON.stringify(await profileLayout(pageA)) === JSON.stringify(visitorLayout), JSON.stringify([await profileLayout(pageA), visitorLayout]))
-    check('her own profile offers Edit profile, Insights and Settings, and no Follow or "See as others do"',
-      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('insights-entry').count()) === 1 &&
-      (await pageA.getByTestId('settings-entry').count()) === 1 && (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
+    // UX-51: no Insights / Help / Settings rows on the profile; Insights and Settings are in the header.
+    check('her own profile offers Edit profile, no navigation rows, and no Follow or "See as others do"; Insights and Settings are in the header',
+      (await pageA.getByRole('link', { name: 'Edit profile' }).count()) === 1 && (await pageA.getByTestId('owner-entries').count()) === 0 &&
+      (await pageA.getByTestId('insights-entry').count()) === 0 && (await pageA.getByTestId('settings-entry').count()) === 0 &&
+      (await pageA.getByTestId('header-insights').getAttribute('href')) === '/app/insights' && (await pageA.getByTestId('header-settings').getAttribute('href')) === '/app/settings' &&
+      (await pageA.getByRole('button', { name: /^Follow / }).count()) === 0 &&
       !/See as others/.test(await pageA.locator('main').innerText()))
     await screenChecks(pageA, 'your own profile')
     await ctxA.close()

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches } from './sessionCaches'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
@@ -186,22 +186,12 @@ function PostList({
 }
 
 // ---------------------------------------------------------------------------
-// Home (founder decisions Nov 26 and Dec 2): by default one feed of the people
-// the member follows, their Clique and their reposts, newest first with unseen
-// Clique posts first; Following (the same, in time order only) and My Clique
-// are a tap away. Each original post appears once.
-
-const HOME_FILTERS: Array<[FeedFilter, string]> = [
-  ['all', 'All'],
-  ['following', 'Following'],
-  ['clique', 'My Clique'],
-]
+// Home (founder decisions Nov 26 and Dec 2; UX-49): one feed of the people the
+// member follows, their Clique and their reposts, newest first with unseen
+// Clique posts first. No filter strip: the Clique row above the feed opens
+// each Clique member's unseen posts (catch-up). Each original post appears once.
 
 export function FeedPage() {
-  const [params, setParams] = useSearchParams()
-  const requested = params.get('feed')
-  // ?feed=following or ?feed=clique keeps the choice across a refresh and Back.
-  const filter: FeedFilter = requested === 'following' || requested === 'clique' ? requested : 'all'
   return (
     <>
       {/* Approved design (V1): Home opens on content. The logo is in the
@@ -216,92 +206,33 @@ export function FeedPage() {
       {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
       <ConnectionScoreChip />
       <HomeOnboarding />
-      <HomeFilter
-        value={filter}
-        onChange={(next) => {
-          const p = new URLSearchParams(params)
-          if (next === 'all') p.delete('feed')
-          else p.set('feed', next)
-          setParams(p, { replace: true })
-        }}
-      />
-      <HomeFeed key={filter} filter={filter} withAd cliqueFirst={filter === 'all'} />
+      <HomeFeed withAd />
     </>
   )
 }
 
 /**
- * All, Following or My Clique: a segmented control (one choice, the WAI-ARIA
- * radio group pattern: Tab reaches the chosen option, the arrow keys move
- * the choice). It changes only what Home lists, never the order within it.
+ * Home's one face (UX-49): everyone followed and their reposts, chronological
+ * (the server's default 'all' list). From 20261231700000 one server list
+ * (app_home_feed_page) gives one entry per original post with its reposters;
+ * before it, the feed and the resurfaced shares are merged here. Clique first
+ * (20261201000000) shows the member's unseen recent Clique posts at the top,
+ * then everything else newest first: each post appears once, and the group
+ * empties as its posts are seen.
  */
-function HomeFilter({ value, onChange }: { value: FeedFilter; onChange: (f: FeedFilter) => void }) {
-  const options = useRef<Array<HTMLButtonElement | null>>([])
-  return (
-    <div role="radiogroup" aria-label="Show on Home" className="mb-3 flex rounded-full bg-ink-100 p-1" data-testid="home-filter">
-      {HOME_FILTERS.map(([key, label], i) => (
-        <button
-          key={key}
-          ref={(el) => {
-            options.current[i] = el
-          }}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          tabIndex={value === key ? 0 : -1}
-          data-filter={key}
-          onClick={() => onChange(key)}
-          onKeyDown={(e) => {
-            const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-            if (step === 0) return
-            e.preventDefault()
-            const n = (i + step + HOME_FILTERS.length) % HOME_FILTERS.length
-            onChange(HOME_FILTERS[n][0])
-            options.current[n]?.focus()
-          }}
-          className={clsx(
-            'min-h-[40px] flex-1 whitespace-nowrap rounded-full px-2 text-meta font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none',
-            value === key ? 'bg-brand-600 text-white shadow-[0_4px_12px_-4px_rgba(36,71,166,0.6)]' : 'text-ink-600 hover:text-ink-900',
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/**
- * One Home face: everyone followed, or only My Clique (20261130000000),
- * chronological either way. From 20261231700000 one server list (app_home_feed_page)
- * gives one entry per original post with its reposters; before it, the feed and
- * the resurfaced shares are merged here. Clique first (20261201000000) shows
- * the member's unseen recent Clique posts at the top, then everything else
- * newest first: each post appears once, and the group empties as its posts are seen.
- */
-function HomeFeed({
-  filter,
-  withComposer = false,
-  withAd = false,
-  cliqueFirst = false,
-}: {
-  filter: FeedFilter
-  withComposer?: boolean
-  withAd?: boolean
-  cliqueFirst?: boolean
-}) {
+function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boolean; withAd?: boolean }) {
   const api = useAppApi()
   const memberId = useMaybeMyProfile()?.profile.id
   // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
   // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
-  // (UX-04) shares by people the member follows, resurfaced once; never in My Clique.
+  // (UX-04) shares by people the member follows, resurfaced once.
   const page = useLoad(async () => {
-    const posts = await api.homeFeed(undefined, filter)
+    const posts = await api.homeFeed(undefined, 'all')
     if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
-    const [older, resurfaced] = await Promise.all([api.feed(undefined, filter), filter !== 'clique' ? api.feedResurfaced().catch(() => null) : null])
+    const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
     return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
-  }, [api, filter, memberId])
+  }, [api, memberId])
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -312,20 +243,13 @@ function HomeFeed({
   // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
-  const group = useLoad(async () => (cliqueFirst ? api.homePriority() : []), [api, cliqueFirst])
+  const group = useLoad(() => api.homePriority(), [api])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
   const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
     <>
-      {filter === 'clique' && (
-        <div className="mb-3 flex justify-end">
-          <Link to="/app/clique" className="text-meta font-semibold text-brand-700 underline underline-offset-2">
-            Manage Clique
-          </Link>
-        </div>
-      )}
       {withComposer && (
         <Card className="mb-4 p-4 sm:p-5">
           <PostComposer
@@ -350,19 +274,7 @@ function HomeFeed({
         </div>
       )}
       {feed.error !== null && <ErrorNote error={feed.error} />}
-      {filter === 'clique' && visible && visible.length === 0 && (
-        <EmptyState
-          icon={<Users className="h-7 w-7" />}
-          title="Your Clique is quiet"
-          body="My Clique shows posts from the creators you chose for your Clique, newest first. Add creators you follow to see them here."
-          action={
-            <Link to="/app/clique" className={buttonClass('primary')}>
-              Choose your Clique
-            </Link>
-          }
-        />
-      )}
-      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
+      {visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Nothing new yet"
@@ -379,8 +291,8 @@ function HomeFeed({
           }
         />
       )}
-      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
-      {filter !== 'clique' && visible && visible.length === 0 && me.error !== null && (
+      {visible && visible.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
+      {visible && visible.length === 0 && me.error !== null && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Your feed is quiet"
@@ -393,7 +305,7 @@ function HomeFeed({
         />
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
-      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-filter={filter} data-loaded={feed.data ? 'true' : 'false'}>
+      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data ? 'true' : 'false'}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
       {group.data && group.data.length > 0 && (
@@ -411,7 +323,7 @@ function HomeFeed({
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
-          loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, filter)) ?? []) : api.feed(before, filter))}
+          loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
             page.setData((d) => d && { ...d, resurfaced: d.resurfaced?.filter((p) => p.id !== id) ?? null })
@@ -761,8 +673,8 @@ export function MemberPage() {
  * you; Follow, Join Clique and Support for someone else. On your own profile
  * a Reposts tab (SP-UX-001 r2; "Shared" before) lists the posts you reposted
  * to your followers (UX-04), for you only, where the database has it, and
- * on someone else's profile only while profile_reposts is on (UX-33). Your private entries (Your Insights, Help, Settings)
- * follow under the Posts tab only, for you only (UX-34: the Reposts tab is content only).
+ * on someone else's profile only while profile_reposts is on (UX-33). UX-51: no navigation rows here; Insights
+ * and Settings are in the header on every page, Help & getting started and Sign out in Settings.
  */
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
@@ -852,8 +764,6 @@ function MemberProfile({ username }: { username: string }) {
           {postsBody}
         </section>
       )}
-      {/* UX-34: the Reposts tab is content only. Insights and Settings stay in the header, Help & getting started in Settings. */}
-      {m.isMe && (!sharedTab || tab === 'posts') && <OwnerEntries />}
     </div>
   )
 }
@@ -952,16 +862,14 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
 function ProfileSkeleton() {
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
-      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1]" />
-      <div className="relative -mt-11 grid gap-2.5 px-1">
-        <div className="flex items-end justify-between gap-3">
-          <span className="block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
-          <Skeleton height={40} width={150} round={false} className="rounded-full" />
-        </div>
-        <Skeleton height={24} width="50%" />
+      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1] desk:rounded-b-card" />
+      <div className="relative grid gap-3 px-1">
+        <span className="-mt-11 block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
+        <Skeleton height={28} width="55%" />
         <Skeleton height={14} width="30%" />
         <Skeleton height={14} />
-        <Skeleton height={14} width="70%" />
+        <Skeleton height={64} round={false} className="rounded-card" />
+        <Skeleton height={40} round={false} className="rounded-full" />
       </div>
       <TilesSkeleton />
     </div>
@@ -990,13 +898,15 @@ function profileCounts(member: Member): Array<[string, number]> {
 }
 
 function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
-  // SP-UX-001 UX-10 step 1, as the approved preview (direction B): the 150px
-  // cover across the column under the header band (the default art, UX-37
-  // option A: a soft cobalt gradient with one fine split line), then the identity
-  // with margin-top -44px: the 88px picture (radius 28, a 4px ring in the
-  // page colour, plus the Clique ring) and the actions on one row; the name
-  // (24px), the handle (14px), the bio and about (15px), and the counts with
-  // bold numbers. Report and block are in the "···" menu. No custom cover yet.
+  // UX-50, the Cobalt Signature profile header (SP-UX-001 UX-10, UX-19): the
+  // cover across the full column (the member's own cover at its focal point,
+  // or the branded default, the split line of DD-01 option A), a soft cobalt
+  // fade at its foot; the 88px picture (radius 28, a 4px ring in the page
+  // colour, plus the Clique ring) overlapping the cover's lower edge; the
+  // name (26px Archivo) with its badges and the @username; the bio and link;
+  // the relationship counts as one hairline stat card (Followers and
+  // Following open their lists where the member may see them); then the
+  // actions across the width, and the content tabs below the header.
   const counts = profileCounts(member)
   // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
   // never on a database without the lists (before 20261231700000), where the counts stay plain numbers.
@@ -1008,48 +918,45 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   const clique = !member.isMe && member.inMyClique
   return (
     <header data-testid="profile-header" className="relative">
-      {/* Full bleed under the header band, as in the preview: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
-      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Edit cover on your own while covers are on. */}
-      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1]" data-testid="profile-cover-band">
+      {/* Full bleed under the header band: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
+      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Add or Edit cover on your own while covers are on. */}
+      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1] desk:rounded-b-card" data-testid="profile-cover-band">
         <MemberCover id={member.id} name={member.displayName} />
+        {/* A soft cobalt fade at the foot, so the overlapping picture always sits on a calm edge (decorative). */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-brand-900/30 to-transparent" />
         {member.isMe && <OwnCoverButton />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
-      <div className="relative -mt-11 grid gap-2.5 px-1">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="shrink-0 [--avatar-gap:var(--color-paper)]">
-            <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
-          </div>
-          {/* On phones someone else's actions (Follow, Clique, Support, and their messages) take the full width under the picture. */}
-          <div
-            className={clsx('flex min-w-0 flex-1', member.isMe ? 'justify-end' : 'basis-full justify-start sm:basis-0 sm:justify-end')}
-            data-testid="profile-actions"
-          >
-            {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
-          </div>
+      <div className="relative grid gap-3 px-1">
+        {/* Only the picture overlaps the cover (w-fit), so the cover's own controls stay tappable beside it. */}
+        <div className="-mt-11 w-fit justify-self-start rounded-picture shadow-card [--avatar-gap:var(--color-paper)]" data-testid="profile-picture">
+          <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
         </div>
         <div className="min-w-0 max-w-full" data-testid="profile-identity">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {/* 24px, the preview's profile name (between the 20 and 26 titles of the scale). */}
-            <h1 className="min-w-0 truncate font-display font-extrabold leading-[1.1] tracking-[-0.01em] text-ink-900" style={{ fontSize: 24 }}>
-              {member.displayName}
-            </h1>
+            <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.015em] text-ink-900">{member.displayName}</h1>
             <OfficialBadge memberId={member.id} size="md" />
             <LevelBadge c={connection} />
           </div>
-          <p className="text-sm text-ink-500">@{member.username}</p>
+          <p className="mt-0.5 break-all text-body text-ink-500">@{member.username}</p>
           <MemberConnectionPanel c={connection} name={member.displayName} />
         </div>
         {about && <div className="-mt-4 [&_[data-testid=member-about]>p]:leading-normal">{about}</div>}
-        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="profile-counts">
+        <dl
+          className={clsx(
+            'grid grid-cols-3 gap-y-3 rounded-card bg-card px-2 py-3 ring-1 ring-hairline',
+            counts.length > 3 && 'sm:grid-cols-5',
+          )}
+          data-testid="profile-counts"
+        >
           {counts.map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-row-reverse items-baseline gap-1">
-              <dt className="text-ink-500">{label}</dt>
-              <dd className="font-bold tabular-nums text-ink-900">
+            <div key={label} className="flex min-w-0 flex-col-reverse items-center gap-0.5 px-1 text-center">
+              <dt className="text-caption leading-tight text-ink-500">{label}</dt>
+              <dd className="font-display text-subhead font-extrabold tabular-nums leading-none text-ink-900">
                 {listsOpen && listOf[label] ? (
                   <Link
                     to={`/app/u/${member.username}/${listOf[label]}`}
-                    className="-mx-1 -my-0.5 inline-block min-w-6 rounded px-1 py-0.5 text-center text-brand-700 underline underline-offset-2 hover:text-brand-800"
+                    className="-mx-2 -my-1 inline-block min-w-8 rounded-input px-2 py-1 text-brand-700 underline decoration-brand-300 underline-offset-4 hover:bg-brand-50 hover:text-brand-800"
                     aria-label={`${value} ${label.toLowerCase()}, see the list`}
                     data-testid={`profile-${listOf[label]}-link`}
                   >
@@ -1062,6 +969,10 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
             </div>
           ))}
         </dl>
+        {/* The actions, across the width: Edit and Share for you; Follow, Clique and Support for someone else. */}
+        <div className="flex min-w-0" data-testid="profile-actions">
+          {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+        </div>
       </div>
     </header>
   )
@@ -1097,7 +1008,7 @@ function OwnProfileActions({ member }: { member: Member }) {
   const pill =
     'inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-4 py-[9px] text-sm font-semibold transition-colors duration-150 ease-out'
   return (
-    <div className="flex flex-wrap justify-end gap-2">
+    <div className="grid w-full grid-cols-2 gap-2">
       <Link to="/app/profile?edit=1" className={clsx(pill, 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40')}>
         Edit profile
       </Link>
@@ -1112,7 +1023,7 @@ function ProfileActions({ member, onChange }: { member: Member; onChange: () => 
   // The official account (20261225000000) is not a creator: follow or unfollow only.
   if (useIsOfficial(member.id)) return <OfficialProfileActions memberId={member.id} followedByMe={member.followedByMe} onChange={onChange} />
   return (
-    <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+    <div className="flex w-full flex-wrap items-start gap-2">
       <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
       <SupportButton creator={member} />
     </div>
@@ -1370,7 +1281,7 @@ export { CliquePage } from './relationships'
 
 /**
  * Your profile (SP-DESIGN-002, P1; UX-004-04): the same profile everyone sees
- * at /app/u/<your username>, with Edit profile and your private entries.
+ * at /app/u/<your username>, with Edit profile and Share profile.
  * Your Insights has its own page (/app/insights); old links to the insight
  * faces (?insights, ?face=…) go there.
  */
@@ -1393,57 +1304,16 @@ export function ProfilePage() {
 }
 
 /**
- * The owner's private entries, after the profile everyone sees (SP-UX-001
- * r2): one row each for Insights (/app/insights, the one Insights hub, also
- * in the header), Help & getting started, and Settings (/app/settings, also in
- * the header). Rendered only on your own profile; nothing is duplicated here.
- */
-function OwnerEntries() {
-  const guide = useGettingStarted()
-  const rows: Array<{ to: string; icon: ReactNode; title: string; detail: string; testId: string }> = [
-    { to: '/app/insights', icon: <BarChart3 className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Insights', detail: 'Your posts, audience and connections', testId: 'insights-entry' },
-    {
-      to: '/app/help',
-      icon: <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />,
-      title: 'Help & getting started',
-      detail: `${guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'} · App tour · How Splitpost works`,
-      testId: 'help-entry',
-    },
-    { to: '/app/settings', icon: <Settings className="h-[18px] w-[18px]" aria-hidden="true" />, title: 'Settings', detail: 'Your account, privacy, Clique, saved posts and notices', testId: 'settings-entry' },
-  ]
-  return (
-    <section aria-labelledby="only-you-title" className="mt-8" data-testid="owner-entries">
-      <h2 id="only-you-title" className="mb-1 font-display text-lg font-bold text-ink-900">
-        Only you see this
-      </h2>
-      <p className="mb-3 text-meta text-ink-600">Your insights, help and settings. Other members never see this part of your profile.</p>
-      <ul className="divide-y divide-ink-100 overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgb(19_25_27/0.06),0_0_0_1px_rgb(19_25_27/0.05)]">
-        {rows.map((r) => (
-          <li key={r.to}>
-            <Link to={r.to} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-ink-50" data-testid={r.testId}>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">{r.icon}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-semibold text-ink-900">{r.title}</span>
-                <span className="block truncate text-meta text-ink-600">{r.detail}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/**
  * Settings (/app/settings, SP-UX-001 r2): the gear in the header opens it.
- * The same list that lived at the foot of your profile, now one screen:
- * account, privacy, your Clique, saved posts, notices, and the moderator's
- * and founder's tools for those who have them.
+ * One screen: account, privacy, your Clique, saved posts, notices, the
+ * moderator's and founder's tools for those who have them, and (UX-51, moved
+ * from the profile) Help & getting started with its progress. Sign out is the
+ * last thing on the page.
  */
 export function SettingsPage() {
   const { moderator } = useModeration()
   const { founder } = useFeedbackAccess()
+  const guide = useGettingStarted()
   const settings: Array<[string, string]> = [
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
@@ -1452,7 +1322,6 @@ export function SettingsPage() {
     ['/app/clique', 'Your Clique'],
     ['/app/saved', 'Saved posts'],
     ['/app/notices', 'Notices'],
-    ['/app/help', 'Help & getting started'],
     ['/app/advertise', 'Advertise with Splitpost'],
     ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
     ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
@@ -1461,6 +1330,23 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
       <nav aria-label="Settings" data-testid="settings-list">
+        {/* UX-51: Help & getting started lives here (it left the profile), first, with its progress. */}
+        <Link
+          to="/app/help"
+          className="mb-3 flex min-h-14 items-center gap-3 rounded-3xl bg-white px-4 py-3 ring-1 ring-ink-100 hover:bg-ink-50"
+          data-testid="settings-help"
+        >
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+            <LifeBuoy className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-semibold text-ink-900">Help & getting started</span>
+            <span className="block truncate text-meta text-ink-600">
+              {guide ? (checklistComplete(guide) ? 'Getting started done' : `Getting started ${guide.filter((g) => g.done).length} of ${guide.length}`) : 'Getting started'} · App tour · How Splitpost works
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+        </Link>
         <ul className="divide-y divide-ink-100 overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
           {settings.map(([to, label]) => (
             <li key={to}>

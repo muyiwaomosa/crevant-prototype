@@ -292,7 +292,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post is on their own Profile, once', (await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).count()) === 1)
   await pageA.goto(`${APP}/app`)
-  await pageA.getByRole('radiogroup', { name: 'Show on Home' }).waitFor()
+  await pageA.getByTestId('home-feed').and(pageA.locator('[data-loaded="true"]')).waitFor()
   await pageA.waitForTimeout(800)
   check('…and never on their own Home (UX-43)', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 0)
   {
@@ -527,53 +527,25 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('after reading, the Clique member is no longer marked as new', (await after.getAttribute('data-unseen')) === 'false')
   }
 
-  // 4c. SP-UX-002 (founder decision Dec 2): Home's All / Following / My Clique choice, one accessible control,
-  //     kept in the address across a reload; each view lists every post once.
+  // 4c. UX-49 (founder acceptance): Home has no All / Following / My Clique strip and nothing in its
+  //     place; the default feed lists every post once, and an old ?feed= address opens the same feed.
   {
     await pageB.goto(`${APP}/app`)
-    const choice = pageB.getByRole('radiogroup', { name: 'Show on Home' })
-    await choice.waitFor()
-    const options = await choice.getByRole('radio').evaluateAll((els) => els.map((e) => `${e.textContent}:${e.getAttribute('aria-checked')}`))
-    check('Home offers All, Following and My Clique, with All chosen', JSON.stringify(options) === JSON.stringify(['All:true', 'Following:false', 'My Clique:false']), options.join(','))
+    await pageB.getByTestId('post').first().waitFor()
+    check('Home shows no filter strip', (await pageB.getByRole('radiogroup').count()) === 0 && (await pageB.getByTestId('home-filter').count()) === 0)
     const ids = async () => pageB.getByTestId('post-permalink').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
     const once = (list) => new Set(list).size === list.length
-    await pageB.getByTestId('post').first().waitFor()
     const all = await ids()
-    check('All lists each post once', all.length > 0 && once(all), String(all.length))
-    await choice.getByRole('radio', { name: 'My Clique' }).click()
-    await pageB.waitForURL(/[?&]feed=clique/)
-    await pageB.getByTestId('post').first().waitFor()
-    // All's cards stay on screen until My Clique's answer arrives: read once the list has settled.
-    const cliqueAuthors = () => pageB.getByTestId('post').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('aria-label')))])
-    let authors = await cliqueAuthors()
-    for (let i = 0; i < 10 && JSON.stringify(authors) !== JSON.stringify(['Post by Aye Teacher']); i++) {
-      await pageB.waitForTimeout(500)
-      authors = await cliqueAuthors()
-    }
-    check('My Clique lists only the Clique\'s posts', JSON.stringify(authors) === JSON.stringify(['Post by Aye Teacher']), authors.join(','))
+    check('the default Home lists each post once', all.length > 0 && once(all), String(all.length))
     {
-      // Let the choice's colour change settle (150 ms) before reading contrast.
-      await pageB.waitForTimeout(400)
       const v = await axe(pageB)
-      check('Home, My Clique, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+      check('Home has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     }
-    await pageB.reload()
-    await choice.waitFor()
-    check('a reload keeps My Clique', (await choice.getByRole('radio', { name: 'My Clique' }).getAttribute('aria-checked')) === 'true')
-    // The keyboard: the arrow keys move the choice (radio group pattern).
-    await choice.getByRole('radio', { name: 'My Clique' }).focus()
-    await pageB.keyboard.press('ArrowLeft')
-    await pageB.waitForURL(/[?&]feed=following/)
-    const moved = await pageB
-      .waitForFunction(() => document.activeElement?.getAttribute('data-filter') === 'following' && document.activeElement?.getAttribute('aria-checked') === 'true', null, { timeout: 5000 })
-      .then(() => true, () => false)
-    check('the arrow keys move the choice (and focus) to Following', moved)
-    // Following loads afresh: wait for its list before reading it.
+    await pageB.goto(`${APP}/app?feed=clique`)
+    await pageB.getByTestId('post').first().waitFor()
     await pageB.waitForFunction((n) => document.querySelectorAll('[data-testid="post-permalink"]').length >= n, all.length, { timeout: 10000 }).catch(() => null)
-    const following = await ids()
-    check('Following lists the same posts as All, each once', once(following) && JSON.stringify([...following].sort()) === JSON.stringify([...all].sort()), `${following.length} vs ${all.length}`)
-    await choice.getByRole('radio', { name: 'All' }).click()
-    await pageB.waitForURL((u) => !u.searchParams.has('feed'))
+    const again = await ids()
+    check('an old ?feed=clique address opens the same default feed', (await pageB.getByRole('radiogroup').count()) === 0 && JSON.stringify([...again].sort()) === JSON.stringify([...all].sort()), `${again.length} vs ${all.length}`)
   }
 
   // 5. Following and the Clique are both unlimited (20261201000000). The

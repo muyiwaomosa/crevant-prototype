@@ -1,0 +1,137 @@
+// Tests for the static RPC Production compatibility guard. Run with: node --test scripts/*.test.mjs
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ALLOWLIST, ROOT, accepts, appliedSet, callsInSource, check, definedFunctions, objectKeys, run } from './check-rpc-compat.mjs'
+
+const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rpcs
+const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
+
+test('the current repository passes: every call member Production lacks is allowlisted, and no entry is stale', () => {
+  const r = run()
+  assert.deepEqual(r.problems, [])
+  assert.ok(r.calls.length > 150, `found only ${r.calls.length} calls`)
+  assert.deepEqual(r.ahead, Object.keys(realAllowlist).sort())
+})
+
+test('an unlisted call to a function member Production lacks fails', () => {
+  const r = run(ROOT, { allowlist: without('app_member_follow_list') })
+  assert.equal(r.problems.length, 1)
+  assert.match(r.problems[0], /^app_member_follow_list is called \(src\/app\/api\.ts:\d+\) but member Production \(applied through 20261231600000\) doesn't have it/)
+})
+
+test('an unlisted call whose argument names member Production does not take fails', () => {
+  const key = 'app_founder_set_campaign_status(p_campaign, p_reason, p_status)'
+  const r = run(ROOT, { allowlist: without(key) })
+  assert.equal(r.problems.length, 1)
+  assert.match(r.problems[0], /has no overload taking those argument names/)
+})
+
+test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
+  const now = run(ROOT, { allowlist: { ...realAllowlist, app_feed: { migration: '20261231700000_home_feed_reposts.sql', note: 'pretend this were still ahead of Production' } } })
+  assert.ok(now.problems.some((p) => /stale entry app_feed: member Production now supports this call/.test(p)), now.problems.join('\n'))
+  const gone = run(ROOT, { allowlist: { ...realAllowlist, app_never_called: { migration: '20261231700000_home_feed_reposts.sql', note: 'a function the app stopped calling long ago' } } })
+  assert.ok(gone.problems.some((p) => /stale entry app_never_called: the client no longer makes this call/.test(p)), gone.problems.join('\n'))
+})
+
+test('recording a member Production apply makes the entries it covers stale', () => {
+  // Through the ads lifecycle: M4 to the ads lifecycle are applied, the held migrations still never are.
+  const r = run(ROOT, { appliedThrough: '20261231920000' })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(realAllowlist).filter((k) => /^202612317|^202612318|^202612319/.test(realAllowlist[k].migration)).sort())
+  assert.ok(!stale.includes('app_official_account') && !stale.includes('app_founder_waitlist_overview'))
+  assert.equal(r.problems.length, stale.length)
+})
+
+test('an entry needs its migration and a note; a wrong or already applied migration fails', () => {
+  const k = 'app_home_feed_page'
+  for (const [entry, re] of [
+    [{ migration: '20261231700000_home_feed_reposts.sql' }, /needs "migration".*"note"/],
+    [{ migration: '20261231400000_ux_baseline.sql', note: 'applied already, so this entry is wrong' }, /already in member Production's applied set|does not define/],
+    [{ migration: '20261231900000_discover_affinity.sql', note: 'this migration does not define the function' }, /does not define public\.app_home_feed_page/],
+    [{ migration: '20991231000000_nope.sql', note: 'this migration does not exist anywhere' }, /not in supabase\/migrations/],
+  ]) {
+    const r = run(ROOT, { allowlist: { ...realAllowlist, [k]: entry } })
+    assert.ok(r.problems.some((p) => re.test(p)), `${JSON.stringify(entry)}\n${r.problems.join('\n')}`)
+  }
+})
+
+test('the applied set is the member subset through appliedThrough: never a held migration', () => {
+  const a = appliedSet(ROOT, '20261231600000').map((f) => f.slice(0, 14))
+  assert.equal(a.at(-1), '20261231600000')
+  for (const held of ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000']) assert.ok(!a.includes(held), held)
+  for (const independent of ['20261228000000', '20261231000000', '20261231600000']) assert.ok(a.includes(independent), independent)
+  assert.ok(!a.includes('20261231700000'))
+  assert.throws(() => appliedSet(ROOT, '20261231650000'), /not a migration/)
+  assert.throws(() => appliedSet(ROOT, 'latest'), /14-digit/)
+})
+
+test('client calls: nested type arguments, writeOnce, argument names, and dynamic names', () => {
+  const src = `
+    const a = await rpc<Array<Record<string, unknown>>>('app_one', { p_a: 1, p_b: x ? 'y' : 'z' })
+    await client.rpc('app_two')
+    writeOnce('app_three', { p_body: b, p_request_id: id }, { p_body: b })
+    rpc<void>('app_four', args)
+    rpc('app_five', { ...spread })
+    client.rpc(
+      'app_six', // a comment
+      { p_x: [1, 2], 'p_y': { nested: true }, p_z },
+    )
+    async function rpc<T>(fn: string) { return client.rpc(fn) }
+    const DELETION_REGISTER_RPCS = new Set(['app_x'])
+  `
+  const { calls, dynamic } = callsInSource(src)
+  assert.deepEqual(calls.map((c) => [c.name, c.keys]), [
+    ['app_one', ['p_a', 'p_b']],
+    ['app_two', []],
+    ['app_three', ['p_body', 'p_request_id']],
+    ['app_three', ['p_body']],
+    ['app_four', null],
+    ['app_five', null],
+    ['app_six', ['p_x', 'p_y', 'p_z']],
+  ])
+  assert.deepEqual(dynamic.map((d) => d.expr), ['fn'])
+  assert.equal(objectKeys('args'), null)
+})
+
+test('migrations: replacements, overloads, defaults and drops are followed in order', () => {
+  const { functions, problems } = definedFunctions([
+    { name: '1.sql', sql: 'create function public.f(p_a uuid, p_b text default null)\nreturns void as $$ select 1 $$;\ncreate function public.g(p_x integer) returns int as $$ select 1 $$;' },
+    { name: '2.sql', sql: "create or replace function public.f(p_a uuid, p_b text default 'x', p_c timestamp with time zone = now()) returns void as $$ $$;\ndrop function public.g(int);\ncreate function ops.h() returns void as $$ $$;" },
+    { name: '3.sql', sql: 'drop function if exists public.nothing(uuid);\ndrop function public.f(uuid, text, timestamptz);' },
+  ])
+  assert.deepEqual(problems, [])
+  assert.deepEqual([...functions.keys()], ['f'])
+  assert.ok(accepts(functions.get('f'), ['p_a']))
+  assert.ok(accepts(functions.get('f'), ['p_a', 'p_b']))
+  assert.ok(!accepts(functions.get('f'), ['p_a', 'p_c']), 'the three-argument version was dropped')
+  assert.ok(!accepts(functions.get('f'), ['p_b']), 'p_a has no default')
+  assert.ok(!accepts(functions.get('f'), ['p_a', 'p_zzz']))
+  assert.ok(accepts(functions.get('f'), null))
+  assert.ok(!accepts(functions.get('g'), null))
+  const bad = definedFunctions([{ name: '4.sql', sql: 'create function public.k(p uuid) returns void as $$ $$;\ndrop function public.k(text);' }])
+  assert.match(bad.problems[0], /drops public\.k\(text\), which matches no overload/)
+})
+
+test('check: the key is the name when the function is absent, name(arguments) when only the arguments are new', () => {
+  const one = '20990101000000_one.sql'
+  const two = '20990102000000_two.sql'
+  const production = definedFunctions([{ name: one, sql: 'create function public.s(p_id uuid, p_status text) returns void as $$ $$;' }]).functions
+  const everywhere = definedFunctions([
+    { name: one, sql: 'create function public.s(p_id uuid, p_status text) returns void as $$ $$;' },
+    { name: two, sql: 'create function public.s(p_id uuid, p_status text, p_reason text) returns void as $$ $$;\ncreate function public.n() returns void as $$ $$;' },
+  ]).functions
+  const calls = [
+    { name: 's', keys: ['p_id', 'p_status'], file: 'a.ts', line: 1 },
+    { name: 's', keys: ['p_id', 'p_reason', 'p_status'], file: 'a.ts', line: 2 },
+    { name: 'n', keys: [], file: 'a.ts', line: 3 },
+    { name: 'typo', keys: [], file: 'a.ts', line: 4 },
+  ]
+  const note = 'falls back; covered by a test somewhere'
+  const r = check({ calls, production, everywhere, applied: [one], allowlist: { 's(p_id, p_reason, p_status)': { migration: two, note }, n: { migration: two, note } } })
+  assert.deepEqual(r.ahead, ['n', 's(p_id, p_reason, p_status)', 'typo'])
+  assert.equal(r.problems.length, 2, r.problems.join('\n'))
+  assert.match(r.problems[0], /^typo is called .* but no migration defines it/)
+  assert.match(r.problems[1], /^typo is called .* doesn't have it/)
+})
