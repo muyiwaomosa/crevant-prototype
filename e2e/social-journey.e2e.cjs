@@ -280,11 +280,21 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageA.getByLabel('Write a post').fill(postText)
   const postStatus = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).click())
   check('the server accepted A\'s post', postStatus === 200, String(postStatus))
+  // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
+  await pageA.waitForURL(`${APP}/app`)
+  await pageA.getByTestId('toast-region').getByText('Your post is live.').waitFor()
+  await pageA.getByRole('button', { name: 'View post' }).click()
+  await pageA.waitForURL(/\/app\/post\//)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
-  check('A\'s post opens on its own page once published', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
+  check('A\'s post: Home after publishing, then View post opens it on its own page', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
+  // UX-43 (SP-UX-002 M4): your own posts are on your Profile, never on your own Home.
+  await pageA.goto(`${APP}/app/profile`)
+  await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).waitFor()
+  check('A\'s post is on their own Profile, once', (await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).count()) === 1)
   await pageA.goto(`${APP}/app`)
-  await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
-  check('A\'s post appears in their own feed', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1)
+  await pageA.getByRole('radiogroup', { name: 'Show on Home' }).waitFor()
+  await pageA.waitForTimeout(800)
+  check('…and never on their own Home (UX-43)', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 0)
   {
     const posts = rowsReport('social.posts', `author_id = '${idA}' and body = '${postText}' and deleted_at is null`)
     const all = rowsReport('social.posts', `author_id = '${idA}'`)
@@ -517,6 +527,55 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('after reading, the Clique member is no longer marked as new', (await after.getAttribute('data-unseen')) === 'false')
   }
 
+  // 4c. SP-UX-002 (founder decision Dec 2): Home's All / Following / My Clique choice, one accessible control,
+  //     kept in the address across a reload; each view lists every post once.
+  {
+    await pageB.goto(`${APP}/app`)
+    const choice = pageB.getByRole('radiogroup', { name: 'Show on Home' })
+    await choice.waitFor()
+    const options = await choice.getByRole('radio').evaluateAll((els) => els.map((e) => `${e.textContent}:${e.getAttribute('aria-checked')}`))
+    check('Home offers All, Following and My Clique, with All chosen', JSON.stringify(options) === JSON.stringify(['All:true', 'Following:false', 'My Clique:false']), options.join(','))
+    const ids = async () => pageB.getByTestId('post-permalink').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
+    const once = (list) => new Set(list).size === list.length
+    await pageB.getByTestId('post').first().waitFor()
+    const all = await ids()
+    check('All lists each post once', all.length > 0 && once(all), String(all.length))
+    await choice.getByRole('radio', { name: 'My Clique' }).click()
+    await pageB.waitForURL(/[?&]feed=clique/)
+    await pageB.getByTestId('post').first().waitFor()
+    // All's cards stay on screen until My Clique's answer arrives: read once the list has settled.
+    const cliqueAuthors = () => pageB.getByTestId('post').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('aria-label')))])
+    let authors = await cliqueAuthors()
+    for (let i = 0; i < 10 && JSON.stringify(authors) !== JSON.stringify(['Post by Aye Teacher']); i++) {
+      await pageB.waitForTimeout(500)
+      authors = await cliqueAuthors()
+    }
+    check('My Clique lists only the Clique\'s posts', JSON.stringify(authors) === JSON.stringify(['Post by Aye Teacher']), authors.join(','))
+    {
+      // Let the choice's colour change settle (150 ms) before reading contrast.
+      await pageB.waitForTimeout(400)
+      const v = await axe(pageB)
+      check('Home, My Clique, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+    }
+    await pageB.reload()
+    await choice.waitFor()
+    check('a reload keeps My Clique', (await choice.getByRole('radio', { name: 'My Clique' }).getAttribute('aria-checked')) === 'true')
+    // The keyboard: the arrow keys move the choice (radio group pattern).
+    await choice.getByRole('radio', { name: 'My Clique' }).focus()
+    await pageB.keyboard.press('ArrowLeft')
+    await pageB.waitForURL(/[?&]feed=following/)
+    const moved = await pageB
+      .waitForFunction(() => document.activeElement?.getAttribute('data-filter') === 'following' && document.activeElement?.getAttribute('aria-checked') === 'true', null, { timeout: 5000 })
+      .then(() => true, () => false)
+    check('the arrow keys move the choice (and focus) to Following', moved)
+    // Following loads afresh: wait for its list before reading it.
+    await pageB.waitForFunction((n) => document.querySelectorAll('[data-testid="post-permalink"]').length >= n, all.length, { timeout: 10000 }).catch(() => null)
+    const following = await ids()
+    check('Following lists the same posts as All, each once', once(following) && JSON.stringify([...following].sort()) === JSON.stringify([...all].sort()), `${following.length} vs ${all.length}`)
+    await choice.getByRole('radio', { name: 'All' }).click()
+    await pageB.waitForURL((u) => !u.searchParams.has('feed'))
+  }
+
   // 5. Following and the Clique are both unlimited (20261201000000). The
   //    replace function stays for older pages and still needs a member.
   {
@@ -586,6 +645,10 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     const twice = `Pressed twice (${RUN})`
     await pageA.getByLabel('Write a post').fill(twice)
     await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).dblclick())
+    // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
+    await pageA.waitForURL(`${APP}/app`)
+    await pageA.getByRole('button', { name: 'View post' }).last().click()
+    await pageA.waitForURL(/\/app\/post\//)
     await pageA.getByTestId('post').filter({ hasText: twice }).waitFor()
     await pageA.waitForTimeout(500) // room for a second request, if one had been sent
     const dbl = countWhere('social.posts', `author_id = '${idA}' and body = '${twice}'`)
@@ -606,14 +669,16 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageA.getByText("We couldn't reach Splitpost. Check your connection and try again.").waitFor()
     check('when the answer is lost, the server has already stored the post', countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`).n === 1)
     const retried = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).click())
+    // Publishing returned to Home (UX-46); View post opens the post's own page, where comments are.
+    await pageA.waitForURL(`${APP}/app`)
+    await pageA.getByRole('button', { name: 'View post' }).last().click()
+    await pageA.waitForURL(/\/app\/post\//)
     await pageA.getByTestId('post').filter({ hasText: lost }).waitFor()
     const once = countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`)
     check('a retry after a lost answer is accepted and the post is stored once', retried === 200 && once.n === 1, `status ${retried}; ${once.detail}; page sent app_create_post: ${writesTo('app_create_post')}`)
     await pageA.unroute('**/rest/v1/rpc/app_create_post')
 
     // The same for a comment, on that post.
-    // Publishing opened the post's own page, where comments are.
-    await pageA.waitForURL(/\/app\/post\//)
     const said = `Said once (${RUN})`
     let droppedComment = false
     await pageA.route('**/rest/v1/rpc/app_add_comment', async (route) => {

@@ -184,10 +184,20 @@ export function Unavailable() {
   )
 }
 
+// UX-39: a sign-out the member chose. Supabase reports it before signOut()
+// returns, so the page they were on may be gone by then: RequireAuth takes
+// them to sign in with the confirmation, not back to that page afterwards.
+let chosenSignOutAt = 0
+export function noteChosenSignOut(on = true) {
+  chosenSignOutAt = on ? Date.now() : 0
+}
+export const chosenSignOutPending = () => Date.now() - chosenSignOutAt < 15_000
+
 /** Pages for signed-in members only. Others are sent to sign in, then back. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   const location = useLocation()
+  if (status === 'signed-out' && chosenSignOutPending()) return <Navigate to="/sign-in" replace state={{ signedOut: true }} />
   if (status === 'unavailable') return <Unavailable />
   if (status === 'loading')
     return (

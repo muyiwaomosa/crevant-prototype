@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { checkDbRun, checkProjectIdentity, checkVerifyEvidence, checkVerifyRun, compareWithCommit, configFileRefs, exportProblems, gitBlobId, parseLsTree, phraseFor, servedBuild, targetProject } from './functions/deploy.mjs'
 import { importClosure } from './functions/source-digest.mjs'
 import { ledgerProblems } from './functions/ledger.mjs'
+import { checkRecordedVersion, parseRecord, recordContext, recordDescription, runCheck } from './functions/deploy-record.mjs'
 
 const SRC = new URL('..', import.meta.url).pathname
 const MEMBER = 'membersprodtestrefab'
@@ -82,6 +83,15 @@ const fs = require('fs')
 const st = JSON.parse(fs.readFileSync(process.env.FAKE_STATE, 'utf8'))
 const a = process.argv.slice(2)
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(['gh', ...a]) + '\\n')
+// The deploy record: gh api --method POST repos/<slug>/statuses/<sha> -f state=... -f context=... -f description=...
+if (a[0] === 'api' && a[1] === '--method' && a[2] === 'POST' && /^repos\\/[^/]+\\/[^/]+\\/statuses\\/[0-9a-f]{40}$/.test(a[3])) {
+  if (st.statusPost === 'fail') { console.error('HTTP 403: Resource not accessible'); process.exit(1) }
+  const f = {}
+  for (let i = 4; i < a.length; i += 2) if (a[i] === '-f') { const j = a[i + 1].indexOf('='); f[a[i + 1].slice(0, j)] = a[i + 1].slice(j + 1) }
+  st.posted = [...(st.posted || []), { sha: a[3].split('/').pop(), ...f }]
+  fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st))
+  console.log('{}'); process.exit(0)
+}
 if (a[0] === 'api' && st.gh[a[1]] !== undefined) { console.log(JSON.stringify(st.gh[a[1]])); process.exit(0) }
 console.error('HTTP 404'); process.exit(1)
 `
@@ -242,6 +252,12 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', '74d41d7e12c211d7f08c3aace5a51fab1fba4052', 3, '74d41d7e12c211d7f08c3aace5a51fab1fba4052.ded92eff6f22f8d5622cfc422358ee2f4233b2d409be43a48bb1bdbe60881c11', 45862869246],
     // post-media at 1fa2e7a (PB-2, founder-only Production), member Production v3 (verify run 46051971520).
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '1fa2e7aa4b243019d69ec8ded901a1a40b3117c8', 3, '1fa2e7aa4b243019d69ec8ded901a1a40b3117c8.ded92eff6f22f8d5622cfc422358ee2f4233b2d409be43a48bb1bdbe60881c11', 46051971520],
+    // SP-UX-001 M2 (Dec 1): staging post-media v10 and avatar v11 at d15e148 (PR #190's merge); member Production
+    // post-media v4 and avatar v4 at a49e48c (PR #192's merge, the same function source), Gate 2.
+    ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', 'd15e14829c44b18ff303c4ed0e907247a86b77e2', 10, 'd15e14829c44b18ff303c4ed0e907247a86b77e2.fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c', 46699006587],
+    ['staging', 'kpudeppgokpjhvaqrprn', 'avatar', 'd15e14829c44b18ff303c4ed0e907247a86b77e2', 11, 'd15e14829c44b18ff303c4ed0e907247a86b77e2.885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', 46699081203],
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4, 'a49e48c7229f569927ef745061bf2e935ed324e8.fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c', 46743426995],
+    ['member-production', 'brfdqkondnnzsguailcc', 'avatar', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4, 'a49e48c7229f569927ef745061bf2e935ed324e8.885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', 46744550950],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)
@@ -281,6 +297,10 @@ test('staging: deploys exactly the HEAD commit export, stamped, with the exact C
     assert.equal(out.served, `${c}.${digest}`, 'the endpoint was seen serving the new build')
     assert.match(out.next, /verify-functions\.yml/)
     assert.match(t.evidence(), /deploy started \| staging/); assert.match(t.evidence(), /deployed, unverified \| staging/)
+    // The platform version it observed, recorded on the commit for the verify workflow.
+    assert.deepEqual(t.st().posted, [{ sha: c, state: 'success', context: 'functions-deploy/staging/avatar', description: `deploy.mjs observed platform version 5 on ${STAGING}, digest ${digest.slice(0, 16)}` }])
+    assert.deepEqual(out.versionRecord, { context: 'functions-deploy/staging/avatar', description: t.st().posted[0].description })
+    assert.match(t.evidence(), /version record posted \(functions-deploy\/staging\/avatar: v5\)/)
     assert.deepEqual(t.st().exported, ['config.toml', 'functions', 'templates'], 'the export holds the config and the templates it references, nothing else')
     assert.equal(sh(t.repo, 'git', ['show', 'HEAD:supabase/functions/_shared/build-info.ts']).includes("'unstamped'"), true, 'the repository copy is never stamped')
   } finally { t.cleanup() }
@@ -596,6 +616,7 @@ test('rollback: only to a recorded, founder-approved deployment whose verificati
     const out = JSON.parse(r.out.slice(r.out.indexOf('{')))
     assert.equal(out.state, 'deployed, unverified'); assert.equal(out.cliVersion, 6)
     assert.match(t.evidence(), /rollback started .*avatar upload regression/)
+    assert.deepEqual(t.st().posted.map((x) => [x.sha, x.context, parseRecord(x.description)?.version]), [[old, 'functions-deploy/member-production/avatar', 6]], 'the rollback records the version it observed on the rolled-back commit')
     assert.ok(noPrune(r.calls))
   } finally { t.cleanup() }
 })
@@ -685,4 +706,125 @@ test('the deploy script never passes --prune, never deploys without a name, and 
   assert.match(code, /attempt\('supabase', \['functions', 'deploy', fn, '--project-ref', p\.ref, '--no-verify-jwt', '--use-api', '--workdir', out\]\)/)
   assert.ok(!/['"]--prune['"]/.test(code.replace(/--prune least of all/g, '')), 'no --prune anywhere in the calls')
   assert.ok(existsSync(join(SRC, 'docs/function-evidence-log.md')))
+})
+
+test('a deployment whose version record cannot be posted is refused, and recorded as such (verification would fail)', () => {
+  const t = setup()
+  try {
+    t.state({ statusPost: 'fail' })
+    const c = t.head()
+    const r = t.run(deployArgs('avatar', STAGING, c))
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /REFUSED: deployed v5, serving build .* but the platform version could not be recorded for the verify workflow/)
+    assert.match(r.out, /gh api --method POST repos\/test\/repo\/statuses\//)
+    assert.match(t.evidence(), /deployed, unverified \| staging .*version record NOT posted/)
+    assert.equal(t.st().posted, undefined)
+  } finally { t.cleanup() }
+})
+
+test('unit: the deploy record, and the verify workflow\'s check of deployed_version against it', () => {
+  const c = 'c'.repeat(40)
+  const build = `${c}.${'d'.repeat(16)}${'e'.repeat(48)}`
+  assert.equal(recordContext('member-production', 'avatar'), 'functions-deploy/member-production/avatar')
+  const d = recordDescription({ version: 12, ref: MEMBER, build })
+  assert.equal(d, `deploy.mjs observed platform version 12 on ${MEMBER}, digest ${'d'.repeat(16)}`)
+  assert.ok(d.length <= 140)
+  assert.deepEqual(parseRecord(d), { version: 12, ref: MEMBER, digest16: 'd'.repeat(16) })
+  assert.equal(parseRecord('v12'), null)
+  assert.throws(() => recordDescription({ version: 0, ref: MEMBER, build }), /positive integer/)
+  assert.throws(() => recordDescription({ version: 3, ref: MEMBER, build: c }), /build stamp/)
+  const st = (version, over = {}) => ({ id: version, context: 'functions-deploy/member-production/avatar', state: 'success', description: recordDescription({ version, ref: MEMBER, build }), creator: { login: 'founder' }, created_at: `2026-12-0${version % 9 + 1}T00:00:00Z`, ...over })
+  const opts = { target: 'member-production', ref: MEMBER, fn: 'avatar', owner: 'founder', digest: 'd'.repeat(16) + 'e'.repeat(48) }
+  // Matches: the latest record by the owner names exactly this version.
+  assert.equal(checkRecordedVersion([st(4)], { ...opts, version: '4' }).ok, true)
+  assert.equal(checkRecordedVersion([st(3), st(4)], { ...opts, version: 4 }).ok, true, 'order does not matter: the newest record counts')
+  // The Dec 1 case: v1 typed, the platform was at v4.
+  let r = checkRecordedVersion([st(4)], { ...opts, version: '1' })
+  assert.equal(r.ok, false); assert.match(r.message, /recorded platform version 4 .* not 1/)
+  r = checkRecordedVersion([st(3), st(4)], { ...opts, version: 3 })
+  assert.equal(r.ok, false, 'an older record does not count once a newer deploy of the commit was recorded')
+  r = checkRecordedVersion([], { ...opts, version: 4 })
+  assert.equal(r.ok, false); assert.match(r.message, /no deploy record/)
+  r = checkRecordedVersion([st(4, { creator: { login: 'someone' } })], { ...opts, version: 4 })
+  assert.equal(r.ok, false); assert.match(r.message, /1 by someone else, ignored/)
+  r = checkRecordedVersion([st(4, { context: 'functions-deploy/staging/avatar' })], { ...opts, version: 4 })
+  assert.equal(r.ok, false, 'another target\'s record does not count')
+  r = checkRecordedVersion([st(4, { description: `deploy.mjs observed platform version 4 on ${STAGING}, digest ${'d'.repeat(16)}` })], { ...opts, version: 4 })
+  assert.equal(r.ok, false); assert.match(r.message, /names project/)
+  r = checkRecordedVersion([st(4)], { ...opts, digest: 'f'.repeat(64), version: 4 })
+  assert.equal(r.ok, false); assert.match(r.message, /source digest/)
+  r = checkRecordedVersion([st(4, { description: 'v4 deployed' })], { ...opts, version: 4 })
+  assert.equal(r.ok, false); assert.match(r.message, /not one the deploy script writes/)
+  for (const v of ['0', 'x', '', '4.0', '-4']) assert.equal(checkRecordedVersion([st(4)], { ...opts, version: v }).ok, false, `version ${JSON.stringify(v)}`)
+  assert.equal(checkRecordedVersion(null, { ...opts, version: 4 }).ok, false)
+
+  // The command the workflow runs: the project from config, the digest from the exported commit.
+  const dir = mkdtempSync(join(tmpdir(), 'deploy-record-'))
+  try {
+    const digest = sh(SRC, 'node', ['scripts/functions/source-digest.mjs', '.', 'avatar'])
+    const realBuild = `${c}.${digest}`
+    const stagingRef = JSON.parse(readFileSync(join(SRC, 'config/supabase-projects.json'), 'utf8')).staging.ref
+    const file = join(dir, 'statuses.json')
+    writeFileSync(file, JSON.stringify([{ id: 1, context: 'functions-deploy/staging/avatar', description: recordDescription({ version: 11, ref: stagingRef, build: realBuild }), creator: { login: 'founder' }, created_at: '2026-12-01T00:00:00Z' }]))
+    const base = { statuses: file, target: 'staging', function: 'avatar', commit: c, owner: 'founder', 'source-root': SRC, 'config-root': SRC }
+    assert.equal(runCheck({ ...base, version: '11' }).ok, true)
+    assert.equal(runCheck({ ...base, version: '10' }).ok, false)
+    const cli = spawnSync('node', [join(SRC, 'scripts/functions/deploy-record.mjs'), 'check', '--statuses', file, '--target', 'staging', '--function', 'avatar', '--commit', c, '--version', '1', '--owner', 'founder', '--source-root', SRC], { cwd: SRC, encoding: 'utf8' })
+    assert.equal(cli.status, 1); assert.match(cli.stdout, /::error title=Deployed version::the deploy script recorded platform version 11 .* not 1/)
+    const ok = spawnSync('node', [join(SRC, 'scripts/functions/deploy-record.mjs'), 'check', '--statuses', file, '--target', 'staging', '--function', 'avatar', '--commit', c, '--version', '11', '--owner', 'founder', '--source-root', SRC], { cwd: SRC, encoding: 'utf8' })
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /^PASS/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('unit: with no deploy record, the reviewed ledger stands in (deployments made before the record existed)', () => {
+  const ledger = JSON.parse(readFileSync(join(SRC, 'config/function-deployments.json'), 'utf8'))
+  const PROD = 'brfdqkondnnzsguailcc'
+  const a49 = 'a49e48c7229f569927ef745061bf2e935ed324e8'
+  const opts = (over = {}) => ({ target: 'member-production', ref: PROD, fn: 'avatar', owner: 'founder', commit: a49, digest: '885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', ledger, ...over })
+  // Existing approved deployments verify without a redeploy.
+  assert.equal(checkRecordedVersion([], { ...opts(), version: '4' }).ok, true)
+  assert.equal(checkRecordedVersion([], { ...opts({ fn: 'post-media', digest: 'fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c' }), version: '4' }).ok, true)
+  const d15 = 'd15e14829c44b18ff303c4ed0e907247a86b77e2'
+  assert.equal(checkRecordedVersion([], { ...opts({ target: 'staging', ref: STAGING, fn: 'post-media', commit: d15, digest: 'fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c' }), version: '10' }).ok, true)
+  assert.equal(checkRecordedVersion([], { ...opts({ target: 'staging', ref: STAGING, commit: d15 }), version: '11' }).ok, true)
+  // Without a digest (not given), the version alone must match.
+  assert.equal(checkRecordedVersion([], { ...opts({ digest: undefined }), version: '4' }).ok, true)
+  // Otherwise it fails as before.
+  let r = checkRecordedVersion([], { ...opts(), version: '1' })
+  assert.equal(r.ok, false); assert.match(r.message, /ledger has only v4 .* not v1/)
+  r = checkRecordedVersion([], { ...opts({ target: 'staging', ref: STAGING }), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /no entry/)
+  r = checkRecordedVersion([], { ...opts({ commit: 'c'.repeat(40) }), version: '4' })
+  assert.equal(r.ok, false, 'another commit')
+  r = checkRecordedVersion([], { ...opts({ fn: 'post-media' }), version: '4' })
+  assert.equal(r.ok, false, 'the entry\'s build must be this commit\'s source digest'); assert.match(r.message, /for build/)
+  r = checkRecordedVersion([], { ...opts({ ledger: { deployments: [{ ...ledger.deployments[0], extra: 1 }] } }), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /ledger is invalid/)
+  r = checkRecordedVersion([], { ...opts({ ledger: undefined }), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /no deploy record/)
+  // A record by someone else does not count, and does not block the ledger fallback.
+  const foreign = { id: 9, context: 'functions-deploy/member-production/avatar', description: `deploy.mjs observed platform version 1 on ${PROD}, digest 885b46b8cdec0b73`, creator: { login: 'someone' }, created_at: '2026-12-02T00:00:00Z' }
+  assert.equal(checkRecordedVersion([foreign], { ...opts(), version: '4' }).ok, true)
+  // Once the deploy script has recorded a version on the commit, the record decides, not the ledger.
+  const own = { ...foreign, creator: { login: 'founder' }, description: `deploy.mjs observed platform version 5 on ${PROD}, digest 885b46b8cdec0b73` }
+  r = checkRecordedVersion([own], { ...opts(), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /recorded platform version 5 .* not 4/)
+  assert.equal(checkRecordedVersion([own], { ...opts(), version: '5' }).ok, true)
+
+  // The workflow's command: the ledger and project from config, the digest from the exported source
+  // (here the working tree, with a ledger written for it: CI checks out one commit only).
+  const dir = mkdtempSync(join(tmpdir(), 'deploy-record-ledger-'))
+  try {
+    const file = join(dir, 'statuses.json')
+    writeFileSync(file, '[]')
+    mkdirSync(join(dir, 'config'))
+    cpSync(join(SRC, 'config/supabase-projects.json'), join(dir, 'config/supabase-projects.json'))
+    const c = 'c'.repeat(40)
+    const digest = sh(SRC, 'node', ['scripts/functions/source-digest.mjs', '.', 'avatar'])
+    const entry = { ...ledger.deployments.find((e) => e.target === 'member-production' && e.function === 'avatar'), commit: c, version: 7, build: `${c}.${digest}` }
+    writeFileSync(join(dir, 'config/function-deployments.json'), JSON.stringify({ deployments: [entry] }))
+    const base = { statuses: file, target: 'member-production', function: 'avatar', commit: c, owner: 'founder', 'source-root': SRC, 'config-root': dir }
+    assert.equal(runCheck({ ...base, version: '7' }).ok, true)
+    assert.equal(runCheck({ ...base, version: '6' }).ok, false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

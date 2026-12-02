@@ -351,6 +351,37 @@ begin
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
                                   'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
+  -- SP-UX-002 M5 (20261231800000): the founder's pilot economy observation, read only (founder check inside).
+  if to_regprocedure('sim.pilot_shadow(timestamp with time zone, timestamp with time zone)') is not null then
+    expected := expected || array['public.app_founder_pilot_caps(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_creator_cap(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_pilot_concentration(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_time_to_qualify(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_engagement_vs_issuance(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_cohort_trends(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_pilot_patterns(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_pilot_operations(timestamp with time zone,timestamp with time zone)'];
+  end if;
+  -- SP-UX-002 M4 (20261231700000): Home, one card per original post.
+  if to_regprocedure('public.app_home_feed_page(text, timestamp with time zone, uuid, integer)') is not null then
+    expected := expected || array['public.app_home_feed_page(text,timestamp with time zone,uuid,integer)'];
+  end if;
+  -- UX-44 (the same migration): Followers / Following lists.
+  if to_regprocedure('public.app_member_follow_list(uuid, text, text, timestamp with time zone, integer)') is not null then
+    expected := expected || array['public.app_member_follow_list(uuid,text,text,timestamp with time zone,integer)'];
+  end if;
+  -- SP-UX-002 M6b (20261231910000): the Post Connection Score (cards and the author's Insights section).
+  if to_regprocedure('public.app_post_connection_scores(uuid[])') is not null then
+    expected := expected || array['public.app_post_connection_scores(uuid[])', 'public.app_post_connection_score_detail(uuid)'];
+  end if;
+  -- SP-UX-002 ads lifecycle (20261231920000): the founder's status change with a reason, and delivery and status history.
+  if to_regclass('ads.campaign_status_events') is not null then
+    expected := expected || array['public.app_founder_set_campaign_status(uuid,text,text)', 'public.app_founder_ads_lifecycle()'];
+  end if;
+  -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
+  if to_regprocedure('public.app_discover_settings()') is not null then
+    expected := expected || array['public.app_discover_settings()', 'public.app_set_discover_personalised(boolean)', 'public.app_reset_discover_learning()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

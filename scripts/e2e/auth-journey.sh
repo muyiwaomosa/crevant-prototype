@@ -66,6 +66,8 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/relationships-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/content-journey.e2e.cjs
 # SP-UX-001 baseline (20261231400000): Discover tiers and empty reasons, aggregate post insights.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ux-baseline-journey.e2e.cjs
+# SP-UX-002 M4 (20261231700000): Home, one card per original post; the multi-account repost acceptance journey.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/home-reposts-journey.e2e.cjs
 # SP-UX-001 refinement (20261231500000): the interactive tour with no demonstration write, and Boost your score.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/tour-boost-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/preview-journey.e2e.cjs
@@ -84,6 +86,7 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-creator.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-consumer.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-advertiser.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-founder.e2e.cjs
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ads-lifecycle-journey.e2e.cjs
 # With every journey's data in place: back it up, restore it into a new
 # database, and check counts, the financial and advertising reconciliation and
 # the member authorization audit on the restored copy.

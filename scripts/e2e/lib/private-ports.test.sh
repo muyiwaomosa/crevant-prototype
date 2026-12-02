@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Tests for scripts/e2e/lib/private-ports.sh: a busy port, a container that
 # stops, and one that never answers all fail at once with an explanation, and
-# secret values never reach that explanation. Needs Docker and the pinned Edge
-# runtime image (pulled if missing). Local only; uses ports 54480 to 54482.
+# secret values never reach that explanation; every private port the scripts
+# bind is reserved at job start, reservation adds only what is missing, and a
+# stopped copy's port is waited for before the next script binds it. Needs
+# Docker and the pinned Edge runtime image (pulled if missing). Local only;
+# uses ports 54480 to 54482.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 . scripts/e2e/lib/private-ports.sh
@@ -111,6 +114,91 @@ if [ -z "$leaked" ] && grep -q 'status=exited exit=4' "$tmp/leaky" && grep -q 'S
 else
   fail "secret masking in container output" "leaked:${leaked:- none}; output: $(head -c 600 "$tmp/leaky" | private_ports_redact crevant-ports-test-leaky)"
 fi
+
+# 7. Every fixed host port the e2e and recovery scripts bind by default is in
+# PRIVATE_PORTS_ALL, which start-local-supabase.sh reserves at job start.
+all="$(private_ports_expand "$PRIVATE_PORTS_ALL")"
+supabase_ports="$(private_ports_expand "$(scripts/ci/start-local-supabase.sh --ports)")"
+read -r lo hi </proc/sys/net/ipv4/ip_local_port_range
+defaults="$(grep -hoE '(PORT[A-Z_]*:-|^PORT=)[0-9]{4,5}' scripts/e2e/*.sh scripts/db/recovery-exercise.sh | grep -oE '[0-9]+$' | sort -un)"
+# waitlist-edge.sh uses its port and the eight after it; functions-policy-edge.sh the sixty after its base.
+edge_base=$(grep -oE 'EDGE_PORT:-[0-9]+' scripts/e2e/waitlist-edge.sh | grep -oE '[0-9]+$')
+fn_base=$(grep -oE '^PORT=[0-9]+' scripts/e2e/functions-policy-edge.sh | grep -oE '[0-9]+$')
+expected="$( { grep -vx "$fn_base" <<<"$defaults"; seq "$edge_base" $((edge_base + 8)); seq $((fn_base + 1)) $((fn_base + 60)); seq 54480 54482; } | sort -un)"
+missing=""
+for p in $expected; do
+  [ "$p" -ge "$lo" ] && [ "$p" -le "$hi" ] || continue
+  grep -qx "$p" <<<"$all"$'\n'"$supabase_ports" || missing="$missing $p"
+done
+for p in 54390 54397 54398 54410 55433; do grep -qx "$p" <<<"$expected" || missing="$missing (no default $p found)"; done
+grep -q 'PRIVATE_PORTS_ALL' scripts/ci/start-local-supabase.sh || missing="$missing (start-local-supabase.sh does not reserve PRIVATE_PORTS_ALL)"
+if [ -z "$missing" ]; then pass "every default private port in the scripts ($(wc -l <<<"$expected") ports) is reserved at job start"; else fail "private ports not reserved at job start" "$missing"; fi
+
+# 8. Reservation adds only the ports not yet reserved (ranges understood) and
+# fails if the kernel does not then report them; tried with a stand-in sysctl.
+cat >"$tmp/sysctl" <<'SH'
+#!/usr/bin/env bash
+state="$(dirname "$0")/reserved"
+if [ "$1" = -n ]; then cat "$state"; exit 0; fi
+[ "$1" = -q ] && shift
+[ "$1" = -w ] && shift
+echo "${1#*=}" >>"$state.writes"
+[ -f "$(dirname "$0")/refuse" ] || echo "${1#*=}" >"$state"
+SH
+chmod +x "$tmp/sysctl"
+echo "54320-54329,54397-54400" >"$tmp/reserved"
+if PRIVATE_PORTS_FORCE_RESERVE=1 PRIVATE_PORTS_SYSCTL="$tmp/sysctl" private_ports_reserve "54398,54399-54401,54410" >"$tmp/res" 2>&1 \
+   && [ "$(cat "$tmp/reserved.writes")" = "54320-54329,54397-54400,54401,54410" ] \
+   && PRIVATE_PORTS_FORCE_RESERVE=1 PRIVATE_PORTS_SYSCTL="$tmp/sysctl" private_ports_reserve "54398,54410" >>"$tmp/res" 2>&1 \
+   && [ "$(wc -l <"$tmp/reserved.writes")" -eq 1 ]; then
+  pass "reservation adds only unreserved ports, and nothing when all are reserved"
+else
+  fail "reservation" "$(cat "$tmp/res" "$tmp/reserved.writes" 2>&1)"
+fi
+touch "$tmp/refuse"
+if PRIVATE_PORTS_FORCE_RESERVE=1 PRIVATE_PORTS_SYSCTL="$tmp/sysctl" private_ports_reserve "54411" >"$tmp/res" 2>&1; then
+  fail "a reservation the kernel did not apply fails" "it passed"
+elif grep -q 'Port 54411 could not be reserved' "$tmp/res"; then
+  pass "a reservation the kernel did not apply fails, naming the port"
+else
+  fail "a refused reservation's explanation" "$(cat "$tmp/res")"
+fi
+if GITHUB_ACTIONS='' PRIVATE_PORTS_SYSCTL="$tmp/no-such-sysctl" private_ports_reserve "54412" >"$tmp/res" 2>&1; then
+  pass "off CI, a developer's machine is left alone"
+else
+  fail "off CI reservation" "$(cat "$tmp/res")"
+fi
+
+# 9. On CI (after scripts/ci/start-local-supabase.sh), the kernel reports every
+# private port as reserved from temporary connections.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  notres=""
+  for p in $all; do private_ports_is_reserved "$p" || notres="$notres $p"; done
+  if [ -z "$notres" ]; then pass "on this runner every private port is reserved from temporary connections"; else fail "private ports reserved on this runner" "not reserved:$notres"; fi
+fi
+
+# 10. Stopping a copy waits until its port is released: a socket that closes
+# within the wait passes; one held longer fails, naming the port and holder.
+hold() { python3 -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 54480)); s.listen(); time.sleep(float(sys.argv[1]))' "$1" & holder_pid=$!
+  for _ in $(seq 1 20); do private_ports_holders 54480 >/dev/null && break; sleep 0.2; done; }
+hold 3
+start=$(date +%s)
+if PRIVATE_PORTS_WAIT=15 private_ports_stop crevant-ports-test-gone 54480 >"$tmp/stop" 2>&1 && ! private_ports_holders 54480 >/dev/null; then
+  took=$(( $(date +%s) - start ))
+  if [ "$took" -ge 1 ]; then pass "stopping a copy waits until its port is released (${took}s)"; else fail "stopping waits for the port" "returned in ${took}s"; fi
+else
+  fail "stopping waits for the port" "$(cat "$tmp/stop")"
+fi
+wait "$holder_pid" 2>/dev/null || true; holder_pid=""
+hold 60
+if PRIVATE_PORTS_WAIT=2 private_ports_stop crevant-ports-test-gone 54480 >"$tmp/stop" 2>&1; then
+  fail "a port still held after stopping fails" "it passed"
+elif grep -q 'still in use after 2 seconds: 54480' "$tmp/stop" && grep -q 'Port 54480 is held by:' "$tmp/stop"; then
+  pass "a port still held after stopping fails, naming the port and its holder"
+else
+  fail "a held port after stopping" "$(cat "$tmp/stop")"
+fi
+kill "$holder_pid" 2>/dev/null || true; wait "$holder_pid" 2>/dev/null || true; holder_pid=""
 
 echo
 [ "$failures" -eq 0 ] && echo "ALL CHECKS PASSED" || { echo "$failures CHECK(S) FAILED"; exit 1; }

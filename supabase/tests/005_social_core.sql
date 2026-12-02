@@ -167,6 +167,20 @@ declare
   ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
                                 'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
                                 'app_post_viewer_counts'];
+  -- SP-UX-002 M5 (20261231800000): the founder's pilot economy observation (read only).
+  pilot_caps text[] := array['app_founder_cohort_trends', 'app_founder_creator_cap', 'app_founder_engagement_vs_issuance', 'app_founder_pilot_caps',
+                             'app_founder_pilot_concentration', 'app_founder_pilot_operations', 'app_founder_pilot_patterns', 'app_founder_time_to_qualify'];
+  -- SP-UX-002 M4 (20261231700000): Home, one card per original post.
+  home_feed text[] := array['app_home_feed_page'];
+  -- UX-44 (the same migration): Followers / Following lists.
+  follow_list text[] := array['app_member_follow_list'];
+  -- SP-UX-002 M6b (20261231910000): the Post Connection Score (cards and the author's Insights section).
+  post_score text[] := array['app_post_connection_score_detail', 'app_post_connection_scores'];
+  -- SP-UX-002 ads lifecycle (20261231920000): the founder's delivery and status history, and the
+  -- three-argument status change (with a reason) beside the two-argument one.
+  ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
+  -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
+  discover_controls text[] := array['app_discover_settings', 'app_reset_discover_learning', 'app_set_discover_personalised'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -253,6 +267,24 @@ begin
   if to_regclass('social.profile_covers') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_refinement) x);
   end if;
+  if to_regprocedure('sim.pilot_shadow(timestamp with time zone, timestamp with time zone)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pilot_caps) x);
+  end if;
+  if to_regprocedure('public.app_home_feed_page(text, timestamp with time zone, uuid, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || home_feed) x);
+  end if;
+  if to_regprocedure('public.app_member_follow_list(uuid, text, text, timestamp with time zone, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || follow_list) x);
+  end if;
+  if to_regprocedure('public.app_post_connection_scores(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || post_score) x);
+  end if;
+  if to_regclass('ads.campaign_status_events') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ads_lifecycle) x);
+  end if;
+  if to_regprocedure('public.app_discover_settings()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_controls) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -321,9 +353,17 @@ begin
      <> (case when to_regclass('social.profile_covers') is null then 0 else 6 end) then
     raise exception 'FAIL: the 20261231500000 social helpers must exist exactly when that migration is applied';
   end if;
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- SP-UX-002 M6 (20261231900000) adds the inferable topic allowlist and the learned topics (caller's privileges,
+  -- like the rest), whichever held migrations are applied.
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('discover_inferable_topics', 'discover_learned_topics'))
+     <> (case when to_regprocedure('public.app_discover_settings()') is null then 0 else 2 end) then
+    raise exception 'FAIL: the 20261231900000 social helpers must exist exactly when that migration is applied';
+  end if;
+  -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
-             'post_viewer_counts'), 'discover_repost_lift')
+             'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -472,7 +512,9 @@ begin
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
-                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification)\M)') then
+                  -- SP-UX-002 M5 (20261231800000): the founder's pilot observation helpers, read only (check 055);
+                  -- the event stream only through sim.pilot_events.
+                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text)\M)') then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
   if exists (

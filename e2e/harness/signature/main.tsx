@@ -52,8 +52,12 @@ const PICTURES: Record<string, string> = {
 //   tier2            Discover: only posts outside the member's interests
 //   follows_everyone | no_recent_posts | no_topics   Discover's empty reasons
 //   nofigures        the tour without the server's figures
+//   tourlegacy       SP-UX-002: a member left the twelve-stop tour (interactive-1) at Share; it resumes at Engage and repost
 //   noboost          Boost your score before app_boost_overview (the schedule and progress)
 //   boostlimit       Boost your score at the daily limit
+//   lists            SP-UX-002 M4 (UX-44): others' Followers / Following lists switched on
+//   reposts          SP-UX-002 M4: Home from app_home_feed_page (one card per original post, consolidated
+//                    attribution, All / Following / My Clique) and visitor Reposts with profile_reposts on
 const SP = new URLSearchParams(window.location.search).get('sp') ?? ''
 const now = Date.now()
 const ago = (h: number) => new Date(now - h * 3600_000).toISOString()
@@ -90,7 +94,6 @@ const feedPosts: Post[] = [
   post(2, JORDAN, 'Three 20-minute strength sessions you can do in a small flat, no equipment. Which one should I film first?', 3),
   photo(post(3, MARCUS, 'A chair from one sheet of plywood, version 4. Fewer joints, less waste, and it finally holds my weight.', 9), '/media/tour/posts/theo-trail.jpg'),
   post(4, LENA, 'Finished “The Overstory” this weekend. The chapter about the fig tree has stayed with me all day.', 20, { authorInMyClique: true }),
-  post(6, ME, 'Pepper soup for a grey evening: the recipe card is in my highlights. Tell me how yours turns out.', 26, { isMine: true, commentCount: 5, likeCount: 11 }),
 ]
 const comments: Record<string, Comment[]> = {
   [feedPosts[1].id]: [
@@ -105,6 +108,8 @@ const insights = (n: number): AudienceInsights =>
 // ?quiet=1 shows the post insights below the threshold.
 const QUIET = new URLSearchParams(window.location.search).has('quiet')
 const myPosts: Post[] = [
+  // UX-43: Ada's own posts are on her Profile, never on her own Home.
+  post(6, ME, 'Pepper soup for a grey evening: the recipe card is in my highlights. Tell me how yours turns out.', 26, { isMine: true, commentCount: 5, likeCount: 11 }),
   photo(post(11, ME, 'Sunset over the Lagos lagoon on my last evening home.', 30, { isMine: true }), '/media/tour/posts/amara-budget.jpg'),
   post(12, ME, 'Reading list for December: "Small Things Like These", "Americanah" (again), and a cookbook I have been saving, "Jollof Road". Recommendations welcome.', 50, { isMine: true }),
   post(13, ME, 'Found Scotch bonnets at the Saturday market for the first time this year, so of course it became a pot of pepper soup. Nothing warms a grey London evening faster.', 70, { isMine: true }),
@@ -132,7 +137,8 @@ const LEVELS = [
 ]
 const progress: ConnectionProgress = {
   score: 1240,
-  today: 18,
+  // The store's today matches the overview's (UX-41 derives what is left today from both), so ?sp=boostlimit is at the limit everywhere.
+  today: SP === 'boostlimit' ? 200 : 18,
   level: 3,
   levelName: 'Contributor',
   nextLevel: 4,
@@ -180,7 +186,30 @@ const tierTwo = [
   tiered(photo(post(33, THEO, 'Ridge walk before sunrise. Forty minutes up, worth every step for this light.', 4), '/media/tour/posts/theo-trail.jpg'), 2, TRAVEL, 'New on Splitpost, outside your interests: Travel'),
   tiered(post(34, SAM, 'Ten-minute mobility routine for desk days: hips, shoulders, then a slow walk round the block.', 11), 2, FITNESS, 'New on Splitpost, outside your interests: Health & fitness'),
 ]
+// SP-UX-002 UX-38 (?sp=grid): a fuller For you grid with photo, video and text tiles in all three grounds.
+const video = (p: Post, seconds: number): Post => ({ ...p, media: { kind: 'video', width: 1280, height: 720, description: null, durationMs: seconds * 1000, poster: false } })
+const GRID_PEOPLE = [NOOR, HANA, THEO, SAM, PRIYA, LENA, MARCUS, JORDAN]
+const GRID_TEXT = [
+  'What is one small habit that changed your week? Mine: a ten-minute walk after lunch.',
+  'Hot take: the best jollof is the one at the party you nearly skipped.',
+  'Notes from a slow Sunday: bread proved, floors swept, one chapter read.',
+  'Looking for a beginner-friendly climbing gym in south London. Tips welcome.',
+  'The rain finally stopped, so the allotment got its first dig of the season.',
+]
+const PICS = ['/media/tour/posts/kofi-harvest.jpg', '/media/tour/posts/theo-trail.jpg', '/media/tour/posts/hana-book.jpg', '/media/tour/posts/amara-budget.jpg']
+const GRID_TEXT_AT = [1, 5, 9, 13, 16] // spread so all three grounds show
+const gridFeed: TieredPost[] = Array.from({ length: 18 }, (_, i) => {
+  const isText = GRID_TEXT_AT.includes(i)
+  const n = 40 + i
+  const who = GRID_PEOPLE[i % GRID_PEOPLE.length]
+  const base = post(n, who, isText ? GRID_TEXT[GRID_TEXT_AT.indexOf(i)] : 'A moment from this week, shared with the people who get it.', 1 + i)
+  const p = isText ? base : i % 6 === 2 ? video(base, 37 + i * 11) : photo(base, PICS[i % PICS.length])
+  // The first is stored as a tall 9:16 photo: its post page shows it whole, held to 4:5 on the ivory letterbox (UX-35).
+  const shaped = i === 0 && p.media?.kind === 'photo' ? { ...p, media: { ...p.media, width: 900, height: 1600 } } : p
+  return tiered(shaped, i < 12 ? 1 : 2, i < 12 ? FOOD : TRAVEL, i < 12 ? 'Because you’re interested in Food & cooking' : 'New on Splitpost, outside your interests: Travel')
+})
 const DISCOVER_FEED: Record<string, TieredPost[]> = {
+  grid: gridFeed,
   tiers: [...tierOne, ...tierTwo],
   tier2: tierTwo,
   follows_everyone: [],
@@ -244,7 +273,7 @@ const boost = (): BoostOverview => ({
 const milestones: MemberMilestones = {
   welcomeCompletedAt: SP === 'welcome' ? null : ago(30),
   tourCompletedAt: null,
-  tourDismissedAt: SP === 'tour' || SP === 'nofigures' ? null : ago(29),
+  tourDismissedAt: SP === 'tour' || SP === 'nofigures' || SP === 'tourlegacy' ? null : ago(29),
 }
 
 const OFFICIAL = { id: id(20), username: 'splitpost', displayName: 'Splitpost' }
@@ -286,7 +315,7 @@ const known: Partial<AppApi> = {
   creatorInsights: async () => null,
   feed: async () => feedPosts,
   // SP-UX-001 r2: Post insights (/app/post/:id/insights) reads the post first.
-  post: async (pid: string) => [...feedPosts, ...myPosts, ...resurfaced].find((p) => p.id === pid) ?? null,
+  post: async (pid: string) => [...feedPosts, ...myPosts, ...resurfaced, ...gridFeed, ...tierOne, ...tierTwo].find((p) => p.id === pid) ?? null,
   feedResurfaced: async () => resurfaced,
   comments: async (pid: string) => comments[pid] ?? [],
   postInsights: async () => insights(QUIET ? 3 : 42),
@@ -306,6 +335,8 @@ const known: Partial<AppApi> = {
   avatarLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PICTURES[i]).map((i) => [i, { url: PICTURES[i], updatedAt: null }])),
   postMeta: async (ids: string[]) =>
     Object.fromEntries(ids.map((pid) => [pid, { topic: (TOPIC_OF[pid] ?? FOOD)[0], topicLabel: (TOPIC_OF[pid] ?? FOOD)[1], editedAt: null, savedByMe: false, repostCount: 0, repostedByMe: false }])),
+  // Videos keep their designed cobalt tile here: no files to link to.
+  videoLinks: async () => ({}),
   photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PHOTOS[i]).map((i) => [i, { feed: PHOTOS[i], full: PHOTOS[i] }])),
   photoStatus: async () => true,
   topics: async () => [
@@ -339,6 +370,52 @@ if (SP === 'emptyhome')
     suggested: async () => PEOPLE,
     me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 0, followerCount: 0, cliqueCount: 0, postCount: 0 }),
   })
+// SP-UX-002 M4 (20261231700000): Home's one-entry-per-post list. Posts by people Ada doesn't follow come in
+// through reposts by people she does, named once per card; Priya and Lena are her Clique.
+if (SP === 'reposts') {
+  const viaRepost = (p: Post, h: number, reposters: Post['author'][], count: number): Post => ({ ...p, activityAt: ago(h), repostedBy: reposters[0], reposters, reposterCount: count })
+  const reposted = [
+    viaRepost(photo(post(21, NOOR, 'Market morning in Marrakech: the spice stall that has been in one family for four generations.', 30, { likeCount: 58, commentCount: 12 }), '/media/tour/posts/hana-book.jpg'), 1.5, [MARCUS, PRIYA], 3),
+    viaRepost(post(22, THEO, 'Trail notes: 14 km, two river crossings, and the best flat white at the end.', 50, { likeCount: 23, commentCount: 5 }), 5, [LENA, JORDAN], 2),
+    viaRepost(post(23, SAM, 'A short thread on keeping sourdough alive while travelling. Yes, it came on the plane.', 70, { likeCount: 9, commentCount: 1 }), 12, [PRIYA], 1),
+  ]
+  const at = (p: Post) => Date.parse(p.activityAt ?? p.createdAt)
+  const clique = new Set([PRIYA.id, LENA.id])
+  Object.assign(known, {
+    homeFeed: async (before: unknown, filter = 'all') =>
+      before
+        ? []
+        : [...feedPosts, ...reposted]
+            // UX-43: never the member's own posts.
+            .filter((p) => !p.isMine)
+            .filter((p) => filter !== 'clique' || clique.has(p.author.id) || (p.reposters ?? []).some((r) => clique.has(r.id)))
+            .sort((a, b) => at(b) - at(a)),
+    homePriority: async () => [],
+    post: async (pid: string) => [...feedPosts, ...myPosts, ...reposted].find((p) => p.id === pid) ?? null,
+    features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, profileReposts: true }),
+    memberShares: async (memberId: string, before: unknown) =>
+      before ? [] : memberId === PRIYA.id ? [{ ...reposted[0], activityAt: ago(2) }, { ...reposted[2], activityAt: ago(12) }] : memberId === ME.id ? [{ ...feedPosts[2], activityAt: ago(1) }] : [],
+  })
+}
+// SP-UX-002 M4 (UX-44): Followers / Following, newest follow first; your own always, others' while switched on.
+{
+  const people = [PRIYA, LENA, MARCUS, JORDAN, NOOR, THEO, HANA, SAM]
+  const following = new Set([PRIYA.id, LENA.id, MARCUS.id, JORDAN.id])
+  Object.assign(known, {
+    followList: async (memberId: string, kind: string, query?: string) => {
+      const q = (query ?? '').trim().toLowerCase()
+      const list = (kind === 'following' && memberId === ME.id ? people.filter((p) => following.has(p.id)) : memberId === ME.id ? people : [ME, ...people.slice(0, 5)])
+        .map((p, i) => ({ ...p, followedAt: ago(2 + i * 9), followedByMe: following.has(p.id) }))
+      return list.filter((p) => !q || p.username.includes(q) || p.displayName.toLowerCase().includes(q))
+    },
+    unfollow: async () => undefined,
+    follow: async () => undefined,
+  })
+  if (SP === 'lists' || SP === 'reposts') {
+    const features = known.features
+    Object.assign(known, { features: async () => ({ ...(await features!()), profileReposts: SP === 'reposts', followListsPublic: true }) })
+  }
+}
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
@@ -361,9 +438,10 @@ try {
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`, `splitpost.first-steps.${ME.id}`]) window.localStorage.setItem(k, k.includes('first-steps') ? 'hidden' : 'seen')
   // The welcome and tour scenarios start as a new account would.
   if (SP === 'welcome') window.localStorage.removeItem(`splitpost.welcome.${ME.id}`)
-  if (SP === 'tour' || SP === 'nofigures') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
+  if (SP === 'tour' || SP === 'nofigures' || SP === 'tourlegacy') window.localStorage.removeItem(`splitpost.tour.${ME.id}`)
   // Each photograph starts the interactive tour afresh (no stop remembered from the last one).
   window.localStorage.removeItem(`splitpost.tour-step.${ME.id}`)
+  if (SP === 'tourlegacy') window.localStorage.setItem(`splitpost.tour-step.${ME.id}`, JSON.stringify({ version: 'interactive-1', step: 'share' }))
   window.localStorage.setItem(`splitpost.guide.${ME.id}`, 'min')
 } catch {
   // Private mode: the guides may show.

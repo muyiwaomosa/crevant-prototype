@@ -109,11 +109,12 @@ J.run(async (browser) => {
     await kai.page.setViewportSize({ width: 1280, height: 900 })
   }
   await tabs.getByRole('tab', { name: 'For you' }).click()
-  const boPost = kai.page.getByRole('listitem').filter({ hasText: bo.text[0] })
+  // SP-UX-002 UX-38: For you is a grid of tiles; each tile carries the server's reason (and opens the full post).
+  const boPost = kai.page.getByTestId('discover-tile').filter({ hasText: bo.text[0] })
   await boPost.first().waitFor()
-  const reason = flat(await boPost.first().getByTestId('discover-reason').innerText())
+  const reason = flat((await boPost.first().getAttribute('data-reason')) || '')
   check('For you shows Bo\'s travel post, from someone he doesn\'t follow, with its reason', /Travel/.test(reason), reason)
-  check('For you leaves out the creator he already follows', (await kai.page.getByRole('listitem').filter({ hasText: ola.text[0] }).count()) === 0)
+  check('For you leaves out the creator he already follows', (await kai.page.getByTestId('discover-tile').filter({ hasText: ola.text[0] }).count()) === 0)
   await screenChecks(kai.page, 'Discover, For you')
   // SP-GAM-002 section 10: People has no topics; people by interest are reached from the topic, on Topics.
   await kai.page.getByRole('tab', { name: 'People' }).click()
@@ -176,7 +177,7 @@ J.run(async (browser) => {
   await kai.page.goto(`${APP}/app/post/${bo.posts[0]}`)
   // SP-UX-001 r2: Repost is its own action on the card (the same server path as the Share sheet's old option).
   await kai.page.getByTestId('repost-action').click()
-  await kai.page.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.").waitFor()
+  await kai.page.getByTestId('toast-region').getByText('Added to your Reposts.').waitFor()
   check('comment 3 + save 2 + repost 5 = 10 recognized points in the ledger (gam2-v1)', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '10')) === '10', pts())
   check('copying a share link alone earns nothing: a share counts only once verified', sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'external_share'`) === '0')
   check('each contribution is credited to the creator it helped',

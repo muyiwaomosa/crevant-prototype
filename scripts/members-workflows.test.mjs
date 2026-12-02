@@ -172,7 +172,16 @@ test('founder-only photos are approved, invitations are approved for controlled 
   assert.equal(approvals.postMediaFunctionApproved, true, 'post-media may be deployed to member Production (founder-only photos)')
   // BL-009: the waitlist bridge stays off member Production until separately approved.
   assert.equal(approvals.waitlistBridgeFunctionApproved, false, 'waitlist-bridge is not deployed to member Production yet')
-  assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'waitlistBridgeFunctionApproved'])
+  // SP-UX-002 UX-47: advertising stays off member Production (no switch, no live campaign) until approved.
+  assert.equal(approvals.adsApproved, false, 'advertising is not approved for member Production')
+  assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['adsApproved', 'invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'waitlistBridgeFunctionApproved'])
+  // The member check enforces it: the ads switch on, or a live campaign, fails while adsApproved is false (the default).
+  const check001 = read('supabase/tests-members/001_member_production.sql')
+  assert.match(check001, /\\if :\{\?ads_approved\}\n\\else\n  \\set ads_approved false\n\\endif/)
+  assert.match(check001, /if not ads_ok and coalesce\(\(select enabled from ops\.feature_switches where feature = 'ads'\), false\) then/)
+  assert.match(check001, /if not ads_ok and exists \(select 1 from ads\.campaigns where status = 'active'\) then/)
+  assert.match(read('scripts/db/members-run-checks.sh'), /-v ads_approved="\$ads"/)
+  assert.match(read('scripts/db/members-workflow-test.sh'), /member_check "\$M" "advertising switched on"/)
   assert.match(JSON.parse(read('config/supabase-projects.json')).memberProduction.ref, /^[a-z]{20}$/)
 })
 
@@ -210,6 +219,16 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231500000'))
   // SP-UX-001 M3 (the viewer counts switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231600000'))
+  // SP-UX-002 M4 (Home reposts, visitor Reposts switch): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231700000'))
+  // SP-UX-002 M5 (the pilot cap configuration): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231800000'))
+  // SP-UX-002 M6b (the Post Connection Score, switched off): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231910000'))
+  // SP-UX-002 UX-47 build B (the ads lifecycle): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231920000'))
+  // SP-UX-002 M6 (Discover affinity, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231900000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -243,8 +262,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000'])
+  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -303,6 +322,78 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.match(m3sql, /and \(s\.author_id = v_uid or ops\.feature_on\('post_viewer_counts'\)\);/)
   assert.match(m3sql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_viewer_counts', false\);/)
   assert.ok(!/sim\.|ads\.|app_feed_items_page|app_founder_set_switch|app_features/.test(m3sql.replace(/--.*$/gm, '')))
+  // M4 (SP-UX-002 Home reposts) creates app_home_feed_page and replaces only app_member_shares_page (M) and
+  // app_features (20261217000000), neither defined by a held migration. It never touches app_feed_items_page
+  // (the held 20261225000000 replaces it), and reads the official account only dynamically.
+  const m4sql = read(`supabase/migrations/${file('20261231700000')}`)
+  assert.deepEqual(definedObjects(m4sql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'replace function public.app_features', 'function public.app_home_feed_page', 'replace function public.app_member_shares_page',
+    'function public.app_member_follow_list',
+  ])
+  assert.ok(!heldNames.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  const m4code = m4sql.replace(/--.*$/gm, '')
+  assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
+  assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
+  // Both switches are created off (UX-33 visitor Reposts; UX-44 others' Followers / Following lists).
+  assert.match(m4sql, /insert into ops\.feature_switches \(feature, enabled\) values \('profile_reposts', false\), \('follow_lists_public', false\);/)
+  // M5 (the pilot cap configuration) replaces only the award path, the economy switch, three member reads and the repost
+  // undo (same signatures), none defined by a held migration; creates its own objects; never replaces the founder overview.
+  const m5sql = read(`supabase/migrations/${file('20261231800000')}`)
+  const m5 = definedObjects(m5sql)
+  assert.deepEqual(m5.filter((o) => o.replace).map((o) => o.name).sort(), [
+    'ops.set_economy_setting', 'public.app_boost_overview', 'public.app_connection_progress', 'public.app_points_schedule', 'public.app_unrepost', 'sim.award', 'sim.award_core',
+  ])
+  for (const o of m5) assert.ok(!heldNames.has(o.name), `20261231800000 defines ${o.name}, which a held migration defines or replaces`)
+  assert.ok(!/app_founder_overview|app_founder_program|app_feed_items_page/.test(m5sql.replace(/--.*$/gm, '')))
+  // Nothing is switched on apply: both caps are created enforced, no version reverses reposts, the active version stays.
+  assert.match(m5sql, /add column aggregate_caps_enforced boolean not null default true,\n\s+add column creator_cap_enforced boolean not null default true;/)
+  assert.match(m5sql, /alter table sim\.connection_rules add column repost_undo_reverses boolean not null default false;/)
+  assert.ok(!/update sim\.reward_settings set (rule_version|aggregate_caps_enforced|creator_cap_enforced)[^;]*;\s*$/m.test(m5sql.split('create function ops.set_rule_version')[0].replace(/\$\$[\s\S]*?\$\$/g, '')))
+  assert.ok(!/insert into sim\.(point_rules|connection_rules|connection_levels)\b/.test(m5sql), 'M5 creates no rule version')
+  // M6b (SP-UX-002 Post Connection Score) only creates: the server-only calculation and two member functions (plus
+  // two indexes); it replaces nothing, widens the switch list from the list in force, and reads only the share and
+  // video tables of sim (never point rules, the rule version, the Clique, caps or the pause).
+  const m6bsql = read(`supabase/migrations/${file('20261231910000')}`)
+  assert.deepEqual(definedObjects(m6bsql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'function social.post_connection_scores', 'function public.app_post_connection_scores', 'function public.app_post_connection_score_detail',
+  ])
+  const m6bcode = m6bsql.replace(/--.*$/gm, '')
+  assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|app_features|social\.official_account|social\.is_official|point_rules|reward_settings|connection_settings|clique/.test(m6bcode))
+  assert.deepEqual([...new Set(m6bcode.match(/\bsim\.[a-z_]+/g))].sort(), ['sim.normalized_text', 'sim.share_links', 'sim.share_opens', 'sim.video_sessions'])
+  assert.match(m6bsql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_connection_scores', false\);/)
+  // The ads lifecycle replaces only ads.choose, saving and the two-argument status change, adds the recorded
+  // three-argument one, and never touches app_ad_for or ads.campaign_report (held 20261226000000, 20261227000000).
+  const adsql = read(`supabase/migrations/${file('20261231920000')}`)
+  assert.deepEqual(definedObjects(adsql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'table ads.campaign_status_events', 'function ads.campaign_status_events_append_only', 'trigger campaign_status_events_append_only',
+    'replace function ads.choose', 'function ads.enforce_delivery_limit', 'trigger impressions_delivery_limit',
+    'replace function public.app_founder_save_campaign', 'replace function public.app_founder_set_campaign_status',
+    'replace function public.app_founder_set_campaign_status', 'function public.app_founder_ads_lifecycle',
+  ])
+  for (const n of ['public.app_ad_for', 'ads.campaign_report', 'ads.check_targeting', 'ads.impressions_once', 'ads.category_is_sensitive', 'public.app_my_campaign_report']) {
+    assert.ok(heldNames.has(n), `${n} is defined by a held migration`)
+  }
+  for (const n of ['ads.choose', 'public.app_founder_save_campaign', 'public.app_founder_set_campaign_status']) assert.ok(!heldNames.has(n))
+  assert.ok(!/app_ad_for|campaign_report|check_targeting|impressions_once|category_is_sensitive|matched_category|feature_switches/.test(adsql.replace(/--.*$/gm, '')))
+  assert.match(adsql, /and \(c\.delivery_limit is null\n\s+or \(select count\(\*\) from ads\.impressions i where i\.campaign_id = c\.id\) < c\.delivery_limit\)/)
+  // M6 (SP-UX-002 Discover affinity, inactive) creates two server helpers and three member functions and replaces only
+  // M2's app_discover_feed (same signature), which no held migration defines. It widens the switch list from its current
+  // definition (so it neither needs nor removes another migration's switch), creates discover_affinity off, and keeps
+  // 20261231500000's query word for word for while the switch is off. It reads nothing economic.
+  const m6sql = read(`supabase/migrations/${file('20261231900000')}`)
+  assert.deepEqual(definedObjects(m6sql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'function social.discover_inferable_topics', 'function social.discover_learned_topics', 'replace function public.app_discover_feed',
+    'function public.app_discover_settings', 'function public.app_set_discover_personalised', 'function public.app_reset_discover_learning',
+  ])
+  for (const o of definedObjects(m6sql)) assert.ok(!heldNames.has(o.name), `20261231900000 defines ${o.name}, which a held migration defines or replaces`)
+  assert.match(m6sql, /insert into ops\.feature_switches \(feature, enabled\) values \('discover_affinity', false\);/)
+  assert.ok(!/check \(feature in \('ads'/.test(m6sql), 'M6 must not hard-code the switch list')
+  const m2sql = read(`supabase/migrations/${file('20261231500000')}`)
+  const m2query = m2sql.slice(m2sql.indexOf('  v_has_interests := exists (select 1 from social.member_topics mt where mt.user_id = v_uid);\n  return query\n  -- The eligibility'))
+  const m2end = 'limit least(greatest(coalesce(p_limit, 30), 1), 50);'
+  assert.ok(m2query.indexOf(m2end) > 3000 && m6sql.includes(m2query.slice(0, m2query.indexOf(m2end) + m2end.length)), 'M6 keeps M2\'s For you query word for word')
+  const m6code = m6sql.replace(/--.*$/gm, '')
+  assert.ok(!/\bsim\.|\bads\.|app_feed_items_page|app_founder_set_switch|app_features|app_set_profile_details|post_views|post_opens|social\.shares\b/.test(m6code))
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

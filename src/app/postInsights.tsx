@@ -8,6 +8,7 @@ import { useAppApi } from './AppApiContext'
 import { messageFor } from './api'
 import { actionClass } from './content'
 import { MeterRows, Ring, SplitBar, TimelineBars } from './insightCharts'
+import { PostScoreSection } from './postScore'
 
 /**
  * Post Insights (SP-UX-001 UX-06, extended by UX-24 Phase 1): aggregate
@@ -387,6 +388,8 @@ export function PostInsightsPage() {
             ) : (
               <InsightViews m={state.data} />
             )}
+            {/* Post Connection Score (UX-45): only where the server returns it (the switch is on). */}
+            <PostScoreSection post={mine} />
             <p className="m-0 flex items-center gap-1.5 text-meta text-ink-600" data-testid="no-identities">
               <Lock className="size-3.5 shrink-0" aria-hidden="true" />
               {NO_IDENTITIES}

@@ -10,6 +10,10 @@
 // ?gam=off answers every new function as "not deployed" (null). SP-GAM-003
 // states: ?limit=1 (today's limit reached), ?qualified=1 (qualified, rewards
 // unlocked), ?unified=0 (member Production: the one-currency economy off).
+// SP-UX-002 UX-41: an award writes a ledger row that app_my_points_history
+// reads back (so the float equals the ledger amount); ?paused=1 (rewards
+// paused in app_features: no awards, no CP indicator), ?pending=1 (a referral
+// pending review, shown apart), ?score=N (the starting score, for a level).
 import '@fontsource-variable/inter'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
@@ -20,13 +24,16 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { MemberArea } from '../../../src/app/MemberArea'
 import { FeedPage, MemberPage } from '../../../src/app/pages'
 import { MySplitPage } from '../../../src/app/split'
-import type { AppApi, ConnectionProgress, Member, MyProgress, Post } from '../../../src/app/api'
+import { BoostPage } from '../../../src/app/boost'
+import type { AppApi, ConnectionProgress, Member, MyProgress, PointsEntry, Post } from '../../../src/app/api'
 
 const q = new URLSearchParams(window.location.search)
 const off = q.get('gam') === 'off'
 const limit = q.get('limit') === '1'
 const qualifiedNow = q.get('qualified') === '1'
 const unified = q.get('unified') !== '0'
+const paused = q.get('paused') === '1'
+const pendingRef = q.get('pending') === '1'
 const ME = { id: '00000000-0000-4000-8000-00000000a001', username: 'maya_cooks', displayName: 'Maya Chen' }
 const CREATOR = { id: '00000000-0000-4000-8000-00000000c001', username: 'daniel_trains', displayName: 'Daniel Okafor' }
 const CREATOR2 = { id: '00000000-0000-4000-8000-00000000c002', username: 'priya_reads', displayName: 'Priya Natarajan' }
@@ -54,12 +61,12 @@ const LEVELS = [
   { level: 5, name: 'Ambassador', threshold: 10000 },
   { level: 6, name: 'Champion', threshold: 25000 },
 ]
-let score = qualifiedNow ? 3180 : 1234
+let score = q.get('score') ? Number(q.get('score')) : qualifiedNow ? 3180 : 1234
 let today = limit ? 200 : 12
 const progress = (): ConnectionProgress => ({
   score,
   today,
-  ...(qualifiedNow
+  ...(score >= 2500
     ? { level: 4, levelName: 'Influencer', nextLevel: 5, nextName: 'Ambassador', nextThreshold: 10000, remaining: 10000 - score, progressPct: Math.floor(((score - 2500) / 7500) * 100) }
     : { level: 3, levelName: 'Contributor', nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 2500 - score, progressPct: Math.floor(((score - 500) / 2000) * 100) }),
   qualificationTarget: 2500,
@@ -79,6 +86,16 @@ const progress = (): ConnectionProgress => ({
   settledUnlockedCents: qualifiedNow ? 1240 : 0,
   onHoldCents: qualifiedNow ? 0 : 55,
 })
+// The ledger (app_my_points_history): newest first. Each award the stand-in server writes is a row.
+let ledgerId = 3
+const ledger: PointsEntry[] = [
+  { id: 3, action: 'meaningful_comment', points: 15, redeemable: false, status: 'recognized', createdAt: ago(2), creator: { username: CREATOR.username, displayName: CREATOR.displayName }, postId: null },
+  { id: 2, action: 'save', points: 2, redeemable: false, status: 'recognized', createdAt: ago(20), creator: { username: CREATOR2.username, displayName: CREATOR2.displayName }, postId: null },
+]
+if (pendingRef) ledger.unshift({ id: 1000, action: 'qualified_referral', points: 20, redeemable: true, status: 'pending_review', createdAt: ago(1), creator: null, postId: null })
+const awarded = new Map<string, number>()
+// Read by e2e/points-feedback-screenshots.cjs to check the float equals the ledger row.
+;(window as unknown as { __ledger: PointsEntry[] }).__ledger = ledger
 const money = (a: number, l: number) => ({ accumulatedCents: a, lockedCents: l, eligibleCents: 0, settledCents: 0, pausedCents: 0 })
 const myProgress: MyProgress = {
   enabled: true,
@@ -114,14 +131,11 @@ const known: Partial<AppApi> = {
   myStanding: async () => null,
   myNotices: async () => [],
   photoStatus: async () => false,
-  features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: false, rewards: true }),
+  features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: false, rewards: !paused }),
   adFor: async () => null,
   myProgress: async () => myProgress,
   myPoints: async () => ({ recognized: 970, redeemablePending: 0, redeemableApproved: 270, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 315 }),
-  myPointsHistory: async () => [
-    { id: 3, action: 'meaningful_comment', points: 15, redeemable: false, status: 'recognized', createdAt: ago(2), creator: { username: CREATOR.username, displayName: CREATOR.displayName }, postId: null },
-    { id: 2, action: 'save', points: 2, redeemable: false, status: 'recognized', createdAt: ago(20), creator: { username: CREATOR2.username, displayName: CREATOR2.displayName }, postId: null },
-  ],
+  myPointsHistory: async () => ledger.map((r) => ({ ...r })),
   mySimulatedEarnings: async () => null,
   myReferralCode: async () => 'MAYA-7Q2K',
   myInviter: async () => null,
@@ -142,12 +156,21 @@ const known: Partial<AppApi> = {
         ],
   latestAward: async (postId: string, action: string) => {
     if (off) return null
+    if (paused) return { status: 'none', points: 0, clique: false }
     if (limit) return { status: 'limit_reached', points: 0, clique: false }
     const clique = feedPosts.find((p) => p.id === postId)?.authorInMyClique ?? false
-    const pts = action === 'save' ? (clique ? 10 : 2) : 0
-    score += pts
-    today += pts
-    return { status: pts > 0 ? 'recognized' : 'none', points: pts, clique }
+    const key = `${postId}:${action}`
+    // Once per member, post and action (sim.award): an unsave and save again reads the same row back.
+    if (!awarded.has(key)) {
+      const pts = action === 'save' ? (clique ? 10 : 2) : 0
+      if (pts === 0) return { status: 'none', points: 0, clique }
+      ledgerId += 1
+      ledger.unshift({ id: ledgerId, action, points: pts, redeemable: false, status: 'recognized', createdAt: new Date().toISOString(), creator: null, postId })
+      awarded.set(key, pts)
+      score += pts
+      today += pts
+    }
+    return { status: 'recognized', points: awarded.get(key)!, clique }
   },
   videoSessionStart: async () => (off ? null : { eligible: true, session: 'harness-session', durationMs: 42000, requiredMs: 37800, minSeconds: 10 }),
   videoSessionReport: async (_s: string, _i: Array<[number, number]>, final: boolean) => {
@@ -183,6 +206,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/app" element={<MemberArea api={api} />}>
           <Route index element={<FeedPage />} />
           <Route path="split" element={<MySplitPage />} />
+          <Route path="boost" element={<BoostPage />} />
           <Route path="u/:username" element={<MemberPage />} />
         </Route>
       </Routes>

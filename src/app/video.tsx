@@ -17,6 +17,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
 import { useAnnounceAward } from './recognition'
+import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 
 /**
@@ -116,12 +117,23 @@ export function VideoThumb({ post }: { post: Post }) {
   const links = entry?.state === 'ok' ? entry.links : null
   const [failed, setFailed] = useState(false)
   const media = post.media as VideoMedia
+  // UX-38: the first-frame fallback reads the start of the file, so it waits until the tile is near the screen.
+  const box = useRef<HTMLSpanElement>(null)
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (near || !box.current) return
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) setNear(true)
+    }, { rootMargin: '200px' })
+    io.observe(box.current)
+    return () => io.disconnect()
+  }, [near])
   return (
-    <span className="absolute inset-0 bg-linear-to-br from-brand-600 to-brand-800" aria-hidden="true" data-testid="video-thumb">
+    <span ref={box} className="absolute inset-0 bg-linear-to-br from-brand-600 to-brand-800" aria-hidden="true" data-testid="video-thumb">
       {links && !failed && links.poster && (
-        <img src={links.poster} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} data-testid="video-thumb-poster" />
+        <img src={links.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} data-testid="video-thumb-poster" />
       )}
-      {links && !failed && !links.poster && (
+      {links && !failed && !links.poster && near && (
         <video
           src={`${links.src}#t=0.1`}
           muted
@@ -154,7 +166,9 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
   const api = useAppApi()
   const ref = useRef<HTMLVideoElement>(null)
   // SP-GAM-003: qualified video completion; only the server's result is ever said.
-  const completion = useVideoCompletion(api, post, ref, useAnnounceAward())
+  const announce = useAnnounceAward()
+  // UX-41: the award is counted once in the shared store and shown on the player (the float), by the server's amount.
+  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }))
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -197,6 +211,9 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
         {links === undefined && <div className="absolute inset-0 animate-pulse bg-ink-800" aria-hidden="true" />}
+        <span className="pointer-events-none absolute inset-x-0 bottom-1/3 h-0" aria-hidden="true">
+          <PointsFloat target={{ postId: post.id, action: 'video_completion' }} />
+        </span>
         {links === null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink-100 p-4 text-center text-sm text-ink-700">
             <VideoOff className="h-6 w-6" aria-hidden="true" />

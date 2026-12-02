@@ -42,6 +42,13 @@ export interface Post {
   activityAt?: string
   /** Who reposted it to this member, when it reached Home as a repost. */
   repostedBy?: MemberSummary | null
+  /**
+   * Home (20261231700000): up to two people the member follows who repost it,
+   * earliest first, and how many of them do (the card reads "A reposted",
+   * "A and B reposted" or "A and 2 others reposted").
+   */
+  reposters?: MemberSummary[]
+  reposterCount?: number
   /** Discovery (20261203000000): why this post was suggested. */
   reason?: string
   /** Discovery and search (20261203000000): the post's topic slug, where the server gives it. */
@@ -374,8 +381,12 @@ export const ADULT_WORDING_VERSION = 'adult-v2'
 
 /** Where a page of posts ends: the next page starts strictly after it (20261130000000 pages on both). */
 export type PostCursor = { createdAt: string; id: string }
-/** Home faces: everyone followed (and your own posts), or only My Clique. */
-export type FeedFilter = 'all' | 'clique'
+/**
+ * Home faces: everyone followed and your own posts ('all', the Clique first;
+ * 'following', the same posts in time order only), or only My Clique. Before
+ * 20261231700000 the server knows only 'all' and 'clique'.
+ */
+export type FeedFilter = 'all' | 'following' | 'clique'
 
 /** The member's own profile row (Phase 1A own-row read), used to decide whether setup is needed. */
 export type OwnProfile = { id: string; createdAt: string; username: string | null; displayName: string | null }
@@ -502,6 +513,15 @@ export interface Campaign {
   creative_kind?: 'text' | 'image' | 'video'
   media_path?: string | null
   media_alt?: string | null
+  /** Optional total number of served ads; serving stops once reached (20261231920000). */
+  delivery_limit?: number | null
+}
+/** A campaign's delivery and status history (20261231920000), founder only. */
+export interface CampaignLifecycle {
+  campaign_id: string
+  delivery_limit: number | null
+  served: number
+  events: Array<{ from: Campaign['status'] | null; to: Campaign['status']; reason: string; by: string; at: string }>
 }
 export interface AdsAdmin {
   advertisers: Advertiser[]
@@ -686,7 +706,28 @@ export type ProgressionReport = {
   integrity: Record<string, number>
   money: { heldCreatorCents: number; openPoolCents: number }
 }
-export type Features = { ads: boolean; sharing: boolean; videoPosts: boolean; videoPlayback: boolean; photos: boolean; rewards: boolean }
+export type Features = {
+  ads: boolean
+  sharing: boolean
+  videoPosts: boolean
+  videoPlayback: boolean
+  photos: boolean
+  rewards: boolean
+  /** 20261231700000: other members may see a member's Reposts tab (off until the notice covers it; absent means off). */
+  profileReposts?: boolean
+  /** 20261231700000 (UX-44): other members' Followers / Following lists (off until the notice covers it; absent means off). */
+  followListsPublic?: boolean
+  /**
+   * 20261231700000 (UX-44): the database has the Followers / Following lists at all
+   * (app_features names follow_lists_public). Absent before that migration, so a
+   * database without app_member_follow_list never shows links to a list it can't load.
+   */
+  followLists?: boolean
+}
+
+/** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
+export type FollowListKind = 'followers' | 'following'
+export type FollowListEntry = MemberSummary & { followedAt: string; followedByMe: boolean }
 export type SwitchFeature = 'ads' | 'sharing' | 'video_posts' | 'video_playback' | 'progression'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
@@ -963,6 +1004,22 @@ export interface AppApi {
   saveProfile(input: { username: string; displayName: string }): Promise<void>
   me(): Promise<Me>
   feed(before?: PostCursor, filter?: FeedFilter): Promise<Post[]>
+  /**
+   * Home (20261231700000): one entry per original post, newest first, paged on
+   * (activity, id). Followed posts at their own time, never moved by reposts;
+   * posts by people the member doesn't follow at the first repost by someone
+   * they follow, with the reposters' names and count. Never the member's own
+   * posts, and their own reposts never add or move anything here (UX-43; they
+   * still reach their followers). Null before the migration (use feed and
+   * feedResurfaced).
+   */
+  homeFeed(before?: PostCursor, filter?: FeedFilter): Promise<Post[] | null>
+  /**
+   * UX-44 (20261231700000): a member's Followers or Following, newest follow first, 30 a page (before: the
+   * last row's followedAt), optionally searched by name or username. Your own always; another member's only
+   * while follow_lists_public is on (otherwise not_found). Null before the migration.
+   */
+  followList(memberId: string, kind: FollowListKind, query?: string, before?: string): Promise<FollowListEntry[] | null>
   member(username: string): Promise<Member | null>
   memberPosts(memberId: string, before?: PostCursor): Promise<Post[]>
   post(id: string): Promise<Post | null>
@@ -1129,7 +1186,10 @@ export interface AppApi {
   myMilestones(): Promise<MemberMilestones | null>
   /** Records a milestone the first time only (a replay never moves it); returns all of them. */
   markMilestone(kind: MilestoneKind): Promise<MemberMilestones>
-  /** The member's own shares with followers, newest first (activityAt is the share time); null before the migration. Only your own list. */
+  /**
+   * A member's reposts, newest first (activityAt is the repost time); null before the migration. Your own list
+   * always; another member's only while profile_reposts is on (20261231700000), otherwise not_found.
+   */
   memberShares(memberId: string, before?: PostCursor): Promise<Post[] | null>
   /** Posts resurfaced on Home by followed members' shares (each once), newest resurfacing first; null before the migration. Never for "My Clique". */
   feedResurfaced(): Promise<ResurfacedPost[] | null>
@@ -1137,6 +1197,12 @@ export interface AppApi {
   discoverFeed(topic?: string): Promise<TieredPost[] | null>
   /** Why For you is empty or outside the member's interests only; null when there's nothing to explain or before the migration. */
   discoverEmptyReason(): Promise<DiscoverEmptyReason | null>
+  /** SP-UX-002 M6 (20261231900000): the member's own Discover choices and what Discover has learned; null before the migration. */
+  discoverSettings(): Promise<DiscoverSettings | null>
+  /** Turns the use of the member's saves, comments and reposts in Discover on or off (on again also resets what was learned). */
+  setDiscoverPersonalised(on: boolean): Promise<DiscoverSettings>
+  /** Makes Discover ignore the member's earlier saves, comments and reposts and start learning again. */
+  resetDiscoverLearning(): Promise<DiscoverSettings>
   /** The author's aggregate insights for one of their posts; null before the migration. */
   postInsights(postId: string): Promise<AudienceInsights | null>
   /**
@@ -1170,6 +1236,14 @@ export interface AppApi {
   boostOverview(): Promise<BoostOverview | null>
   /** Post Insights (UX-24 Phase 1): Overview, Audience and Attention for one of the author's posts; figures not measured are null. */
   postInsightsDetail(postId: string): Promise<PostInsightsDetail | null>
+  /**
+   * Post Connection Score (UX-45, 20261231910000) of the given posts: {post id: score}, only where the server
+   * returns one (the post_connection_scores switch is on, and 5 or more contributors, or the author's own post at
+   * 5 or more viewers). Null before the migration.
+   */
+  postConnectionScores(postIds: string[]): Promise<Record<string, number> | null>
+  /** The author's Post Connection Score section of Post Insights; null before the migration or while switched off. */
+  postConnectionScoreDetail(postId: string): Promise<PostConnectionScoreDetail | null>
   /** The creator's top posts of the last `days` (default 30), only those at or above the viewer threshold. */
   myTopPosts(days?: number): Promise<TopPosts | null>
   /** Interactive tour progress (UX-21), for resuming on any device. */
@@ -1205,7 +1279,12 @@ export interface AppApi {
   founderSaveAdvertiser(a: Partial<Advertiser>): Promise<string>
   founderReviewAdvertiser(id: string, approve: boolean, note?: string): Promise<void>
   founderSaveCampaign(c: Partial<Campaign>): Promise<string>
-  founderSetCampaignStatus(id: string, status: Campaign['status']): Promise<void>
+  /** Publish, pause, resume or end, with the reason recorded (20261231920000; the reason is dropped before it). */
+  founderSetCampaignStatus(id: string, status: Campaign['status'], reason?: string): Promise<void>
+  /** Delivery against the limit and the status history per campaign; null before 20261231920000. */
+  founderAdsLifecycle(): Promise<CampaignLifecycle[] | null>
+  /** The public address of a file in the ad-creatives bucket (for the founder's preview); null when it can't be built. */
+  adCreativeUrl(path: string): string | null
   founderCampaignReport(id: string): Promise<CampaignReport>
   founderRecordConversions(id: string, month: string, verified: number, note: string, selfReported?: number | null): Promise<void>
   /** Intelligence (20261210000000). Null before the migration. */
@@ -1477,6 +1556,11 @@ const MESSAGES: Record<string, string> = {
   already_attributed: 'That campaign month already has its revenue recorded.',
   no_impressions: 'This campaign had no valid impressions that month.',
   creative_missing: 'Upload the image or video to the ad-creatives bucket first (JPEG, PNG or WebP image, or MP4 video up to 8 MB).',
+  campaign_live: 'Pause the campaign before editing it.',
+  campaign_ended: "An ended campaign can't be changed or restarted.",
+  invalid_transition: "That status change isn't allowed. Drafts are published, live campaigns paused, paused ones resumed, and any can be ended.",
+  campaign_dates_passed: 'The end date has passed. Change the dates first.',
+  delivery_limit_reached: 'This campaign has reached its delivery limit. Raise the limit to resume it.',
   restricted: "You can't post, comment or repost while a restriction is in place. Your notices say when it ends.",
   suspended: 'Your account is suspended. You can still read your notices and appeal.',
   ladder_step_required:
@@ -1585,6 +1669,8 @@ type PostRow = {
   reposted_by_id?: string | null
   reposted_by_username?: string | null
   reposted_by_display_name?: string | null
+  reposters?: unknown
+  reposter_count?: number | string | null
 }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
@@ -1608,7 +1694,18 @@ export function toPost(r: PostRow): Post {
     ...(r.reposted_by_id && r.reposted_by_username && r.reposted_by_display_name
       ? { repostedBy: { id: r.reposted_by_id, username: r.reposted_by_username, displayName: r.reposted_by_display_name } }
       : {}),
+    ...(r.reposters !== undefined ? toReposters(r.reposters, r.reposter_count) : {}),
   }
+}
+
+/** The reposters a Home row names (20261231700000): only complete names, never more than the count says. */
+function toReposters(raw: unknown, count: number | string | null | undefined): { reposters: MemberSummary[]; reposterCount: number } {
+  const list = (Array.isArray(raw) ? raw : [])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .filter((x) => typeof x.id === 'string' && typeof x.username === 'string' && typeof x.display_name === 'string')
+    .map((x) => ({ id: x.id as string, username: x.username as string, displayName: x.display_name as string }))
+    .slice(0, 2)
+  return { reposters: list, reposterCount: Math.max(num(count), list.length) }
 }
 
 /** Where the next page of a list starts: after the last item's activity (a repost's time), then its id. */
@@ -1679,6 +1776,30 @@ export type DiscoverTier = 1 | 2
 export type TieredPost = Post & { tier: DiscoverTier }
 /** Why For you is empty (or outside the member's interests only), from the server's real counts. */
 export type DiscoverEmptyReason = 'follows_everyone' | 'no_recent_posts' | 'no_topics' | 'outside_interests_only'
+
+/**
+ * The member's own Discover choices (SP-UX-002 M6, 20261231900000).
+ * `available` is whether Discover may use activity at all (the
+ * discover_affinity switch); while it is false the choices are kept but
+ * change nothing, and `learnedTopics` is empty.
+ */
+export interface DiscoverSettings {
+  available: boolean
+  personalised: boolean
+  learningResetAt: string | null
+  /** Topic labels, at most 3, never health, faith or family. */
+  learnedTopics: string[]
+}
+
+export function toDiscoverSettings(raw: unknown): DiscoverSettings {
+  const r = (raw ?? {}) as Record<string, unknown>
+  return {
+    available: r.available === true,
+    personalised: r.personalised !== false,
+    learningResetAt: typeof r.learning_reset_at === 'string' ? r.learning_reset_at : null,
+    learnedTopics: Array.isArray(r.learned_topics) ? r.learned_topics.filter((t): t is string => typeof t === 'string') : [],
+  }
+}
 
 /**
  * Aggregate post insights (UX-06): counts only, never who. Every figure is
@@ -1913,6 +2034,36 @@ export type PostInsightsDetail = {
   }
   attention: { video: VideoAttention | null; viewingTimeMs: number | null }
   notMeasured: string[]
+}
+
+/** The author's Post Connection Score (UX-45): counts only, never an identity. */
+export type PostConnectionScoreType = 'meaningful_comment' | 'save' | 'repost' | 'verified_share' | 'video_watch'
+export type PostConnectionScoreDetail = {
+  suppressed: boolean
+  threshold: number
+  score: number | null
+  contributors: number | null
+  scorePerContributor: number | null
+  breakdown: Array<{ type: PostConnectionScoreType; count: number; weight: number; points: number }>
+}
+
+const SCORE_TYPES: readonly PostConnectionScoreType[] = ['meaningful_comment', 'save', 'repost', 'verified_share', 'video_watch']
+
+export function toPostConnectionScoreDetail(x: unknown): PostConnectionScoreDetail | null {
+  if (x === null || x === undefined || typeof x !== 'object') return null
+  const r = objOf(x)
+  const rows = Array.isArray(r.breakdown) ? (r.breakdown as unknown[]) : []
+  return {
+    suppressed: r.suppressed !== false,
+    threshold: Number(r.threshold ?? 5),
+    score: nullableNumber(r.score),
+    contributors: nullableNumber(r.contributors),
+    scorePerContributor: nullableNumber(r.score_per_contributor),
+    breakdown: rows
+      .map((e) => objOf(e))
+      .filter((e) => SCORE_TYPES.includes(e.type as PostConnectionScoreType))
+      .map((e) => ({ type: e.type as PostConnectionScoreType, count: Number(e.count) || 0, weight: Number(e.weight) || 0, points: Number(e.points) || 0 })),
+  }
 }
 
 export function toPostInsightsDetail(x: unknown): PostInsightsDetail {
@@ -2610,7 +2761,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         postCount: num(r.post_count as number),
       }
     },
-    async feed(before, filter = 'all') {
+    async feed(before, requested = 'all') {
+      // These functions know only 'all' and 'clique': Following is the same posts.
+      const filter = requested === 'clique' ? 'clique' : 'all'
       // Home with reposts (20261202000000), paged on (activity, id); before it, the plain feed.
       const items = await client.rpc('app_feed_items_page', {
         p_before_at: before?.createdAt ?? null,
@@ -2632,6 +2785,34 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       // Before that migration: the earlier time-only paging, filtered here for My Clique.
       const posts = (await rpc<PostRow[]>('app_feed', { p_before: before?.createdAt ?? null, p_limit: 20 })).map(toPost)
       return filter === 'clique' ? posts.filter((p) => p.authorInMyClique) : posts
+    },
+    async homeFeed(before, filter = 'all') {
+      const { data, error } = await client.rpc('app_home_feed_page', {
+        p_filter: filter,
+        p_before_at: before?.createdAt ?? null,
+        p_before_id: before?.id ?? null,
+        p_limit: 20,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_home_feed_page')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as PostRow[]).map(toPost)
+    },
+    async followList(memberId, kind, query, before) {
+      const { data, error } = await client.rpc('app_member_follow_list', {
+        p_member: memberId,
+        p_kind: kind,
+        p_query: query?.trim() ? query.trim() : null,
+        p_before: before ?? null,
+        p_limit: 30,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_follow_list')) return null
+        throw toAppError(error)
+      }
+      type Row = { id: string; username: string; display_name: string; followed_at: string; followed_by_me: boolean }
+      return ((data ?? []) as Row[]).map((r) => ({ id: r.id, username: r.username, displayName: r.display_name, followedAt: r.followed_at, followedByMe: Boolean(r.followed_by_me) }))
     },
     async member(username) {
       const rows = await rpc<Array<Record<string, unknown>>>('app_member', { p_username: username })
@@ -3421,6 +3602,20 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return typeof data === 'string' ? (data as DiscoverEmptyReason) : null
     },
+    async discoverSettings() {
+      const { data, error } = await client.rpc('app_discover_settings')
+      if (error) {
+        if (isMissingFunction(error, 'app_discover_settings')) return null
+        throw toAppError(error)
+      }
+      return toDiscoverSettings(data)
+    },
+    async setDiscoverPersonalised(on) {
+      return toDiscoverSettings(await rpc<unknown>('app_set_discover_personalised', { p_on: on }))
+    },
+    async resetDiscoverLearning() {
+      return toDiscoverSettings(await rpc<unknown>('app_reset_discover_learning'))
+    },
     async postInsights(postId) {
       const { data, error } = await client.rpc('app_post_insights', { p_post: postId })
       if (error) {
@@ -3447,6 +3642,33 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         }
       }
       return out
+    },
+    async postConnectionScores(postIds) {
+      // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
+      const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      if (ids.length === 0) return {}
+      const out: Record<string, number> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_connection_scores', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          if (isMissingFunction(error, 'app_post_connection_scores')) return null
+          throw toAppError(error)
+        }
+        for (const r of (data ?? []) as Array<{ post_id?: unknown; score?: unknown }>) {
+          const n = Number(r.score)
+          // The server never sends 0; anything that isn't a positive whole number is ignored rather than shown.
+          if (typeof r.post_id === 'string' && Number.isInteger(n) && n > 0) out[r.post_id] = n
+        }
+      }
+      return out
+    },
+    async postConnectionScoreDetail(postId) {
+      const { data, error } = await client.rpc('app_post_connection_score_detail', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_connection_score_detail')) return null
+        throw toAppError(error)
+      }
+      return toPostConnectionScoreDetail(data)
     },
     async myAudienceSummary(days) {
       const { data, error } = await client.rpc('app_my_audience_summary', { p_days: days ?? 30 })
@@ -3710,7 +3932,24 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     founderReviewAdvertiser: (id, approve, note) =>
       rpc<void>('app_founder_review_advertiser', { p_advertiser: id, p_approve: approve, p_note: note?.trim() || null }),
     founderSaveCampaign: (c) => rpc<string>('app_founder_save_campaign', { p: c }),
-    founderSetCampaignStatus: (id, status) => rpc<void>('app_founder_set_campaign_status', { p_campaign: id, p_status: status }),
+    async founderSetCampaignStatus(id, status, reason) {
+      const why = reason?.trim()
+      if (why) {
+        const { error } = await client.rpc('app_founder_set_campaign_status', { p_campaign: id, p_status: status, p_reason: why })
+        if (!error) return
+        if (!isMissingFunction(error, 'app_founder_set_campaign_status')) throw toAppError(error)
+      }
+      await rpc<void>('app_founder_set_campaign_status', { p_campaign: id, p_status: status })
+    },
+    async founderAdsLifecycle() {
+      const { data, error } = await client.rpc('app_founder_ads_lifecycle')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ads_lifecycle')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as CampaignLifecycle[]).map((l) => ({ ...l, served: num(l.served), delivery_limit: l.delivery_limit ?? null }))
+    },
+    adCreativeUrl: (path) => (path ? client.storage.from('ad-creatives').getPublicUrl(path).data.publicUrl : null),
     async founderCampaignReport(id) {
       return toCampaignReport(await rpc<Record<string, unknown>>('app_founder_campaign_report', { p_campaign: id }))
     },
@@ -4063,7 +4302,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true }
     },
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')

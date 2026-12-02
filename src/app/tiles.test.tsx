@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { COVER_COLOURS, PostTile, ProfileCover, coverFor, excerpt } from './tiles'
+import { COVER_ANGLE, COVER_COLOURS, PostTile, ProfileCover, coverFor, excerpt } from './tiles'
 import type { Post } from './api'
 
 afterEach(cleanup)
@@ -63,26 +63,60 @@ describe('text tiles (UX-17: clamped at a word boundary with an ellipsis)', () =
   })
 })
 
-describe('the branded default cover (SP-UX-001 UX-10 step 1)', () => {
+describe('the branded default cover (SP-UX-002 UX-37, option A "Split line")', () => {
   const ids = Array.from({ length: 40 }, (_, i) => `00000000-0000-4000-8000-${String(i * 7919).padStart(12, '0')}`)
 
-  it('is varied by member id, and the same every time for one member', () => {
-    const variants = ids.map((id) => JSON.stringify(coverFor(id)))
-    expect(new Set(variants).size).toBeGreaterThan(10)
-    expect(ids.map((id) => JSON.stringify(coverFor(id)))).toEqual(variants)
+  it('is the same drawing for every member: one split line at the logo angle', () => {
+    expect(new Set(ids.map((id) => JSON.stringify(coverFor(id)))).size).toBe(1)
+    expect(coverFor(ids[0]).angle).toBe(COVER_ANGLE)
   })
 
-  it('uses the brand colours only: a cobalt field and the apricot seam', () => {
+  it('is decorative: hidden from assistive technology, unfocusable and without text', () => {
+    const { container } = render(<ProfileCover id={ids[0]} />)
+    const svg = container.querySelector('svg')!
+    expect(svg.getAttribute('aria-hidden')).toBe('true')
+    expect(svg.getAttribute('focusable')).toBe('false')
+    expect(svg.querySelector('text, title, image, foreignObject')).toBeNull()
+    expect(svg.textContent).toBe('')
+    // Fills its band from the centre, so the line keeps its angle at every width (no layout of its own).
+    expect(svg.getAttribute('viewBox')).toBe('0 0 600 200')
+    expect(svg.getAttribute('preserveAspectRatio')).toBe('xMidYMid slice')
+    expect(svg.getAttribute('class')).toContain('h-full')
+    expect(svg.getAttribute('class')).toContain('w-full')
+  })
+
+  it('a soft cobalt gradient and one fine split line, in brand colours only', () => {
+    const { container } = render(<ProfileCover id={ids[1]} />)
+    const svg = container.querySelector('svg')!
     const brand = new Set<string>(Object.values(COVER_COLOURS))
-    for (const id of ids.slice(0, 8)) {
-      const { container } = render(<ProfileCover id={id} />)
-      const svg = container.querySelector('svg')!
-      expect(svg.getAttribute('aria-hidden')).toBe('true')
-      const colours = [...svg.querySelectorAll('[fill],[stroke]')].flatMap((el) => [el.getAttribute('fill'), el.getAttribute('stroke')]).filter((c) => c && c !== 'none')
-      expect(colours.every((c) => brand.has(c!))).toBe(true)
-      expect(colours).toContain(COVER_COLOURS.field)
-      expect(colours).toContain(COVER_COLOURS.seam)
-      cleanup()
+    const paints = [...svg.querySelectorAll('[stop-color],[stroke]')].map((el) => el.getAttribute('stop-color') ?? el.getAttribute('stroke'))
+    expect(paints.every((c) => brand.has(c!))).toBe(true)
+    const stops = [...svg.querySelectorAll('linearGradient stop')].map((el) => el.getAttribute('stop-color'))
+    expect(stops).toEqual([COVER_COLOURS.raised, COVER_COLOURS.field, COVER_COLOURS.deep])
+    const split = svg.querySelector('[data-testid="cover-split-line"]')!
+    expect(split.getAttribute('transform')).toBe(`rotate(${COVER_ANGLE} 300 100)`)
+    const lines = [...split.querySelectorAll('line')]
+    expect(lines.map((l) => l.getAttribute('stroke'))).toEqual([COVER_COLOURS.line, COVER_COLOURS.lineSecond])
+    expect(Number(split.getAttribute('stroke-width'))).toBeLessThanOrEqual(1.5)
+    // No apricot seam, no shapes: only the two background rects and the line pair.
+    expect(svg.querySelectorAll('circle, polygon, path')).toHaveLength(0)
+    expect(svg.querySelectorAll('rect')).toHaveLength(2)
+  })
+
+  it('gives each cover its own gradient ids, so two on one page never share paint', () => {
+    const { container } = render(
+      <>
+        <ProfileCover id={ids[0]} />
+        <ProfileCover id={ids[0]} />
+      </>,
+    )
+    const gradientIds = [...container.querySelectorAll('linearGradient, radialGradient')].map((g) => g.id)
+    expect(new Set(gradientIds).size).toBe(4)
+    for (const svg of container.querySelectorAll('svg')) {
+      for (const rect of svg.querySelectorAll('rect')) {
+        const ref = rect.getAttribute('fill')!.match(/^url\(#(.+)\)$/)![1]
+        expect(svg.querySelector(`#${ref}`)).not.toBeNull()
+      }
     }
   })
 })

@@ -213,7 +213,9 @@ async function signIn(page, email) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, `uxb-k-${RUN}@example.test`)
-      const card = page.getByTestId('post').filter({ hasText: `Studio notes, week one (${RUN})` })
+      // UX-43 (SP-UX-002 M4): your own post is not on your own Home; its card is on your Profile.
+      await page.goto(`${APP}/app/profile`)
+      const card = page.getByTestId('profile-posts').getByTestId('post').filter({ hasText: `Studio notes, week one (${RUN})` })
       await card.waitFor()
       await card.getByTestId('post-views').waitFor()
       check('below 5 viewers the card shows no number', (await card.getByTestId('post-views').innerText()).trim() === '')

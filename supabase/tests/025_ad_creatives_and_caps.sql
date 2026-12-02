@@ -18,7 +18,9 @@ begin
   if award !~ $r$source_key not like 'restored:%'$r$ or award !~ 'daily_cap' or award !~ 'monthly_redeemable_cap' then
     bad := bad || 'the daily cap does not exclude restorations, or a cap was lost'::text;
   end if;
-  if (select prosrc from pg_proc where oid = 'public.app_founder_set_campaign_status(uuid, text)'::regprocedure) !~ 'creative_ready' then
+  -- From 20261231920000 the rules are in the three-argument form, which the two-argument form calls.
+  if (select prosrc from pg_proc where oid = coalesce(to_regprocedure('public.app_founder_set_campaign_status(uuid, text, text)'),
+                                                      'public.app_founder_set_campaign_status(uuid, text)'::regprocedure)) !~ 'creative_ready' then
     bad := bad || 'a campaign can run without its creative'::text;
   end if;
   if not exists (select 1 from pg_constraint where conname = 'campaigns_media_complete' and conrelid = 'ads.campaigns'::regclass) then

@@ -42,19 +42,23 @@ const ACTION_GOAL: Record<string, string> = {
 type Shown = { id: number; title: string; detail: string; bar?: { value: number; target: number } }
 export type AwardTarget = { postId: string; action: AwardAction }
 /** What the server confirmed for a contribution: the same words the toast would say, and the points (0 for a limit or nothing). */
-export type Confirmed = { title: string; detail: string; points: number; status: LatestAward['status'] | 'recognized_entry' }
+export type Confirmed = { title: string; detail: string; points: number; status: LatestAward['status'] | 'recognized_entry'; floated?: boolean }
 /**
  * silent: the caller shows the confirmation itself (inline under a comment, or
  * in its own toast), so nothing is shown here. Resolves with what the server
  * confirmed, or null when it confirmed nothing (never inferred on the device).
  */
-export type RecognizeOptions = { silent?: boolean }
+export type RecognizeOptions = {
+  silent?: boolean
+  /** UX-41: the caller shows the award somewhere screen readers aren't told (inline under a comment): the points store says it, politely, once. */
+  speak?: boolean
+}
 type Api = {
   recognize: (target?: AwardTarget, options?: RecognizeOptions) => Promise<Confirmed | null>
   published: () => void
   progressed: (metric: string, title: string) => Promise<void>
   /** An award the server already returned (a video completion report): said, then the score is refreshed. */
-  announce: (award: LatestAward) => void
+  announce: (award: LatestAward, target?: AwardTarget) => void
   /** A plain message with no points (a shared link). */
   say: (title: string, detail: string) => void
 }
@@ -208,15 +212,37 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
     if (text && Date.now() - lastShown.current > 1500) show(text)
   }, [current, profile.id, show, unified])
 
-  const announce = useCallback(
-    (award: LatestAward) => {
-      const text = awardText(award)
-      if (!text) return
-      show({ id: -5, ...text })
-      void Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
+  // UX-41: a server-confirmed award goes to the shared store first (the float beside the action, the score, the
+  // session counter, said once); a message is shown only where nothing beside the action says it.
+  const confirmAward = useCallback(
+    async (target: AwardTarget, award: LatestAward, speak: boolean, rowsRead?: Promise<PointsEntry[] | null>) => {
+      if (connection?.paused) return { fresh: false, floated: false }
+      const rows = rowsRead ? await rowsRead : null
+      const r = connection ? connection.confirm(target, award, rows, { speak }) : { fresh: true, floated: false }
+      // A daily limit is never counted in the store, but is still worth saying after the action.
+      return award.status === 'limit_reached' ? { fresh: true, floated: false } : r
     },
-    [connection, progressCtx, show],
+    [connection],
   )
+
+  const announce = useCallback(
+    (award: LatestAward, target?: AwardTarget) => {
+      const text = awardText(award)
+      if (!text || connection?.paused) return
+      void (async () => {
+        const r = target ? await confirmAward(target, award, false, api.myPointsHistory().catch(() => null)) : { fresh: true, floated: false }
+        if (!r.fresh) return
+        if (!r.floated) show({ id: -5, ...text })
+        await Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
+      })()
+    },
+    [api, connection, progressCtx, show, confirmAward],
+  )
+  // Awards that arrived later (a verified share, an approved referral): one message, from the store's ledger read.
+  const notice = connection?.notice
+  useEffect(() => {
+    if (notice) show({ id: -7, title: notice.title, detail: notice.detail })
+  }, [notice, show])
   const say = useCallback((title: string, detail: string) => show({ id: -6, title, detail }), [show])
 
   const recognize = useCallback(
@@ -226,13 +252,23 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       return (async () => {
         try {
           if (target) {
-            const award = await api.latestAward(target.postId, target.action)
-            if (award !== null) {
-              const text = awardText(award)
-              if (!text) return null
-              if (!silent) show({ id: -4, ...text })
-              await Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
-              return { ...text, points: award.status === 'limit_reached' ? 0 : award.points, status: award.status }
+            const done = connection?.begin(target)
+            try {
+              // The award and the member's newest ledger rows together: the row says whether this award is new (its key).
+              const rowsRead = connection ? api.myPointsHistory().catch(() => null) : undefined
+              const award = await api.latestAward(target.postId, target.action)
+              if (award !== null) {
+                const text = awardText(award)
+                if (!text || connection?.paused) return null
+                const r = await confirmAward(target, award, options?.speak === true, rowsRead)
+                // An earlier award (an unsave and save again, a second comment): nothing new to say.
+                if (!r.fresh) return null
+                if (!silent && !r.floated) show({ id: -4, ...text })
+                await Promise.all([connection?.refresh(), progressCtx?.refresh()]).catch(() => undefined)
+                return { ...text, points: award.status === 'limit_reached' ? 0 : award.points, status: award.status, floated: r.floated }
+              }
+            } finally {
+              done?.()
             }
             // Before app_latest_award: likes earned nothing, so nothing is said.
             if (target.action === 'like') return null
@@ -253,7 +289,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
         }
       })()
     },
-    [api, progressCtx, connection, show, unified],
+    [api, progressCtx, connection, show, unified, confirmAward],
   )
 
   const published = useCallback(() => {

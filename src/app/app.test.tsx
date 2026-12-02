@@ -4,8 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { PublicPostPage } from '../public/PublicPostPage'
+import { POINTS_COPY } from './pointsCopy'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../auth/AuthProvider'
 import {
@@ -21,6 +22,7 @@ import {
   type WaitlistOverview,
   type PointsEntry,
   type PostCursor,
+  type FeedFilter,
   type CreatorSetup,
   type Inviter,
   type RegistrationSettings,
@@ -53,6 +55,7 @@ import {
   type AdsAdmin,
   type Advertiser,
   type Campaign,
+  type CampaignLifecycle,
   type CampaignReport,
   type ContributionInsights,
   type ConnectionProgress,
@@ -72,6 +75,7 @@ import {
   type MemberMilestones,
   type TourProgress,
   type BoostOverview,
+  type PostConnectionScoreDetail,
   type TieredPost,
   type DiscoverEmptyReason,
 } from './api'
@@ -125,19 +129,21 @@ vi.mock('./videoPrep', async (importOriginal) => {
   }
 })
 import { clampOffset, coverScale, sourceRect } from './avatars'
-import { AppNotFound, CatchUpPage, CliquePage, ComposePage, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed } from './pages'
+import { AppNotFound, CatchUpPage, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed, notByMember } from './pages'
 import { GuideReplays, HelpPage } from './guide'
 import { AccountPage } from '../public/auth/AccountPage'
 import { Achievements, MySplitPage, NextActions, RewardsReviewPage } from './split'
 import { PostInsightsPage } from './postInsights'
+import { FollowListPage } from './followLists'
 import { BoostPage } from './boost'
 import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
-import { TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
+import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi } from './tour'
 
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 /** A brand-new account first sees the value-first welcome (SP-UX-002); these tests then skip it. */
@@ -255,6 +261,10 @@ function fakeApi(
     /** Unique viewers by post (decision F3); null means app_post_viewer_counts is not deployed. */
     viewerCounts: null as Record<string, number> | null,
     viewerCountCalls: [] as string[][],
+    /** Post Connection Scores by post (UX-45); null means app_post_connection_scores is not deployed. */
+    postScores: null as Record<string, number> | null,
+    postScoreCalls: [] as string[][],
+    postScoreDetail: null as PostConnectionScoreDetail | null,
   }
   const gam = {
     progress: null as ConnectionProgress | null,
@@ -358,8 +368,9 @@ function fakeApi(
     savedAdvertisers: [] as Array<Partial<Advertiser>>,
     savedCampaigns: [] as Array<Partial<Campaign>>,
     reviews: [] as Array<{ id: string; approve: boolean }>,
-    statuses: [] as Array<{ id: string; status: string }>,
+    statuses: [] as Array<{ id: string; status: string; reason?: string }>,
     report: null as CampaignReport | null,
+    lifecycle: null as CampaignLifecycle[] | null,
   }
   const intel = {
     creator: null as CreatorInsights | null,
@@ -406,7 +417,7 @@ function fakeApi(
     advertising: { requests: [], campaigns: [] } as MyAdvertising,
     adRequests: [] as AdvertisingRequest[],
     report: null as CampaignReport | null,
-    features: { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true } as Features,
+    features: { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, followLists: true } as Features,
     switches: [
       { feature: 'ads', enabled: true, updatedAt: '2026-12-01T00:00:00Z' },
       { feature: 'sharing', enabled: true, updatedAt: '2026-12-01T00:00:00Z' },
@@ -549,6 +560,26 @@ function fakeApi(
         .sort(newestFirst)
         .slice(0, 20)
         .map(toP)
+    },
+    // 20261231700000 (Home, one entry per original post): not deployed in these tests unless a test overrides it.
+    async homeFeed() {
+      return null
+    },
+    // 20261231700000 (UX-44): Followers / Following, your own always; others' only while followListsPublic is on.
+    async followList(id, kind, query, before) {
+      complete()
+      if (id !== meId && onb.features.followListsPublic !== true) throw new AppApiError('not_found')
+      const q = (query ?? '').trim().toLowerCase()
+      return [...follows]
+        .map((k) => k.split('>'))
+        .filter(([a, b]) => (kind === 'followers' ? b === id : a === id))
+        .map(([a, b], i) => ({ other: kind === 'followers' ? a : b, at: new Date(Date.parse('2026-11-20T00:00:00Z') + (followedAt.get(key(a, b)) ?? i) * 60_000).toISOString() }))
+        .filter(({ other }) => users.get(other)?.displayName && !governance.blocks.some((x) => x.id === other))
+        .map(({ other, at }) => ({ ...summary(other), followedAt: at, followedByMe: follows.has(key(meId, other)) }))
+        .filter((r) => !q || r.username.toLowerCase().includes(q) || r.displayName.toLowerCase().includes(q))
+        .filter((r) => !before || r.followedAt < before)
+        .sort((x, y) => y.followedAt.localeCompare(x.followedAt) || (y.id < x.id ? -1 : 1))
+        .slice(0, 30)
     },
     async member(username) {
       complete()
@@ -1654,12 +1685,18 @@ function fakeApi(
       ads.savedCampaigns.push(c)
       return 'camp-new'
     },
-    async founderSetCampaignStatus(id, status) {
-      ads.statuses.push({ id, status })
+    async founderSetCampaignStatus(id, status, reason) {
+      ads.statuses.push(reason === undefined ? { id, status } : { id, status, reason })
       if (ads.admin) ads.admin = { ...ads.admin, campaigns: ads.admin.campaigns.map((x) => (x.id === id ? { ...x, status } : x)) }
     },
     async founderCampaignReport() {
       return ads.report!
+    },
+    async founderAdsLifecycle() {
+      return ads.lifecycle
+    },
+    adCreativeUrl(path) {
+      return `https://media.test/ad-creatives/${path}`
     },
     async founderRecordConversions() {},
     async founderAttributeCampaignRevenue() {
@@ -1775,6 +1812,15 @@ function fakeApi(
     async discoverEmptyReason() {
       return ux.feed === null ? null : ux.reason
     },
+    async discoverSettings() {
+      return null
+    },
+    async setDiscoverPersonalised() {
+      throw new Error('not in this fake')
+    },
+    async resetDiscoverLearning() {
+      throw new Error('not in this fake')
+    },
     async postInsights() {
       return null
     },
@@ -1806,6 +1852,15 @@ function fakeApi(
     },
     async postInsightsDetail() {
       return null
+    },
+    async postConnectionScores(ids) {
+      ux.postScoreCalls.push(ids)
+      if (!ux.postScores) return null
+      const scores = ux.postScores
+      return Object.fromEntries(ids.filter((id) => (scores[id] ?? 0) > 0).map((id) => [id, scores[id]]))
+    },
+    async postConnectionScoreDetail() {
+      return ux.postScoreDetail
     },
     async postViewerCounts(ids) {
       ux.viewerCountCalls.push(ids)
@@ -2064,6 +2119,7 @@ function renderApp(path: string, api: AppApi) {
             <Route path="new" element={<ComposePage />} />
             <Route path="post/:id" element={<PostPage />} />
             <Route path="u/:username" element={<MemberPage />} />
+            <Route path="u/:username/:list" element={<FollowListPage />} />
             <Route path="clique" element={<CliquePage />} />
             <Route path="saved" element={<SavedPage />} />
             <Route path="welcome" element={<WelcomePage />} />
@@ -2683,16 +2739,21 @@ describe('reporting and moderation (20261124000000)', () => {
     f.seedPost('c1', 'Something unkind')
     f.follows.add(f.key('me', 'c1'))
     const mine = await f.api.createPost('My own post')
-    renderApp('/app', f.api)
-    await screen.findByText('Something unkind')
-    const theirs = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Something unkind'))!
+    expect(mine).toBeTruthy()
+    // Your own post (on its own page: never on your own Home, UX-43): no Report, and its "···" menu has none.
+    renderApp(`/app/post/${mine}`, f.api)
+    await screen.findByText('My own post')
     const own = screen.getAllByTestId('post').find((p) => p.textContent?.includes('My own post'))!
     expect(within(own).queryByRole('button', { name: /^Report/ })).toBeNull()
-    expect(mine).toBeTruthy()
-    // Report is in the post's "···" menu; your own post's menu has none.
     expect(within(own).queryByRole('button', { name: /^More options for this post/ })).toBeNull()
     fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
     expect(within(own).queryByRole('button', { name: /^Report/ })).toBeNull()
+    cleanup()
+    renderApp('/app', f.api)
+    await screen.findByText('Something unkind')
+    expect(screen.queryByText('My own post')).toBeNull()
+    const theirs = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Something unkind'))!
+    // Report is in the post's "···" menu.
     fireEvent.click(within(theirs).getByRole('button', { name: 'More options for this post by Creator 1' }))
     fireEvent.click(within(theirs).getByRole('button', { name: 'Report this post by Creator 1' }))
     const dialog = await screen.findByRole('dialog', { name: 'Report this post' })
@@ -3093,6 +3154,8 @@ describe('feed and posting', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
+    // Publishing returns to Home (UX-46), where your own posts never show (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post')).toBeTruthy()
     expect(sent).toEqual(['Only once, please'])
     expect(screen.getAllByTestId('post')).toHaveLength(1)
@@ -3122,6 +3185,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(ids).toHaveLength(2))
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/)
     expect(ids[1]).toBe(ids[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post')).toBeTruthy()
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
@@ -3147,7 +3211,7 @@ describe('feed and posting', () => {
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Second draft' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     await screen.findByText('Second draft')
-    // Publishing opens the post; the next one starts again from Create.
+    // Publishing returns to Home (UX-46); the next one starts again from Create.
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Another post' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
@@ -3161,15 +3225,23 @@ describe('feed and posting', () => {
     seedPost('c1', 'Older post from Creator 1')
     seedPost('c2', 'Not followed, never shown')
     follows.add(key('me', 'c1'))
-    await api.createPost('My newest post')
+    seedPost('c1', 'Newer post from Creator 1')
+    const mine = await api.createPost('My newest post')
     renderApp('/app', api)
+    await screen.findByText('Older post from Creator 1')
     const articles = await screen.findAllByTestId('post')
-    expect(articles.map((a) => within(a).getByText(/ post/i).textContent)).toEqual(['My newest post', 'Older post from Creator 1'])
+    // Your own post is on your Profile and its own page, never on your own Home (UX-43).
+    expect(articles.map((a) => within(a).getByText(/ post/i).textContent)).toEqual(['Newer post from Creator 1', 'Older post from Creator 1'])
     expect(screen.queryByText('Not followed, never shown')).toBeNull()
+    expect(within(articles[0]).queryByRole('button', { name: 'More options for your post' })).toBeNull()
     expect(within(articles[1]).queryByRole('button', { name: 'More options for your post' })).toBeNull()
-    fireEvent.click(within(articles[0]).getByRole('button', { name: 'More options for your post' }))
-    fireEvent.click(within(articles[0]).getByRole('button', { name: 'Delete post' }))
-    fireEvent.click(within(articles[0]).getByRole('button', { name: 'Delete' }))
+    cleanup()
+    renderApp(`/app/post/${mine}`, api)
+    const own = await screen.findByTestId('post')
+    expect(own.textContent).toContain('My newest post')
+    fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.queryByText('My newest post')).toBeNull())
   })
 
@@ -3507,7 +3579,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect((await screen.findByTestId('guide-step-follow')).getAttribute('data-done')).toBe('false')
   })
 
-  it('Home is one feed: unseen Clique posts first, then everyone followed newest first, each once, with no tabs or section labels', async () => {
+  it('Home (All) is one feed: unseen Clique posts first, then everyone followed newest first, each once, with no tabs or section labels (the filter is one choice, not tabs)', async () => {
     const { api, seedPost, follows, clique, key } = fakeApi()
     follows.add(key('me', 'c1'))
     follows.add(key('me', 'c2'))
@@ -4216,6 +4288,8 @@ describe('photo posts (Build 5.3)', () => {
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
+    // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     const photo = await screen.findByRole('img', { name: /^Photo by / })
     expect(photo.getAttribute('src')).toMatch(/-feed\.jpg$/)
     expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(1)
@@ -4359,8 +4433,12 @@ describe('photo posts (Build 5.3)', () => {
     expect(await screen.findByText("This photo couldn't load.")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     const img = await screen.findByRole('img', { name: 'Photo by Creator 1' })
-    // SP-UX-001: the feed card insets every photo at 4:3 (the whole photo opens on tap).
-    expect((screen.getByTestId('post-photo') as HTMLElement).style.aspectRatio).toBe(String(4 / 3))
+    // UX-35: a 9:16 photo keeps its shape up to 4:5 and is shown whole (contain, letterboxed), never cropped.
+    const box = screen.getByTestId('post-photo') as HTMLElement
+    expect(box.style.aspectRatio).toBe(String(4 / 5))
+    expect(box.dataset.letterbox).toBe('true')
+    expect(img.className).toContain('object-contain')
+    expect(img.className).not.toContain('object-cover')
     // An expired link: one fresh fetch.
     const before = f.photo.linkCalls.length
     fireEvent.error(img)
@@ -4376,7 +4454,7 @@ describe('photo posts (Build 5.3)', () => {
     const f = fakeApi('me', { photos: true })
     const id = f.seedPost('me', 'My photo')
     f.posts.find((p) => p.id === id)!.media = { kind: 'photo', width: 1600, height: 1067, description: null }
-    renderApp('/app', f.api)
+    renderApp(`/app/post/${id}`, f.api)
     await screen.findByText('My photo')
     fireEvent.click(screen.getByRole('button', { name: 'More options for your post' }))
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }))
@@ -4419,6 +4497,8 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'My weekly budget, explained' } })
     fireEvent.change(await screen.findByLabelText('Topic (optional)'), { target: { value: 'money' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post-topic')).toBeTruthy()
     expect(screen.getByTestId('post-topic').textContent).toBe('Money & business')
     expect([...fake.postTopics.values()]).toEqual(['money'])
@@ -4446,7 +4526,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const fake = fakeApi()
     fake.follows.add(fake.key('me', 'c1'))
     fake.seedPost('c1', 'Share this one')
-    fake.seedPost('me', 'My own post')
+    const mineId = fake.seedPost('me', 'My own post')
     renderApp('/app?face=following', fake.api)
     const others = within((await screen.findAllByTestId('post')).find((p) => p.textContent?.includes('Share this one'))!)
     const calls: string[] = []
@@ -4464,7 +4544,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     expect(r.getAttribute('aria-pressed')).toBe('false')
     expect(r.textContent).toBe('Repost')
     fireEvent.click(r)
-    expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(true)
     r = await button()
     expect(r.getAttribute('aria-pressed')).toBe('true')
@@ -4490,8 +4570,12 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     expect(sheet.getAllByRole('button', { name: /^(Share outside Splitpost|Copy link)/ })).toHaveLength(2)
     expect(sheet.getByTestId('share-repost-hint').textContent).toMatch(/use Repost/)
     fireEvent.click(sheet.getByRole('button', { name: 'Close' }))
-    // Your own post: Repost keeps its place but isn't a button (the server refuses reposting your own).
-    const mine = within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('My own post'))!)
+    // Your own post (on its own page; never on your own Home, UX-43): Repost keeps its place but isn't a button
+    // (the server refuses reposting your own).
+    expect(screen.queryByText('My own post')).toBeNull()
+    cleanup()
+    renderApp(`/app/post/${mineId}`, fake.api)
+    const mine = within((await screen.findAllByTestId('post')).find((p) => p.textContent?.includes('My own post'))!)
     expect(mine.getByTestId('repost-action').tagName).toBe('SPAN')
     expect(mine.queryByRole('button', { name: /^Repost/ })).toBeNull()
     fireEvent.click(mine.getByRole('button', { name: 'Share' }))
@@ -4511,11 +4595,15 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const order = (card: HTMLElement) =>
       [...within(card).getByTestId('post-actions').children].filter((el) => el.getAttribute('data-testid')).map((el) => el.getAttribute('data-testid'))
     const find = async (text: string) => (await screen.findAllByTestId('post')).find((p) => p.textContent?.includes(text))!
-    await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-button']))
-    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-button', 'post-views']))
+    // UX-41: Save sits in save-action, with its points float beside the button.
+    await waitFor(async () => expect(order(await find('Someone else’s post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action']))
+    // Your own cards are on your Profile (never on your own Home, UX-43).
+    cleanup()
+    renderApp('/app/profile', fake.api)
+    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action', 'post-views']))
     cleanup()
     renderApp(`/app/post/${mineId}`, fake.api)
-    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-button', 'post-views']))
+    await waitFor(async () => expect(order(await find('My own post'))).toEqual(['like-action', 'comment-count', 'repost-action', 'share-action', 'save-action', 'post-views']))
   })
 
   it('the author edits their post: the text and topic change, "Edited" shows, and the earlier version is kept', async () => {
@@ -4978,7 +5066,36 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     return out
   }
 
-  it('shows tier 1, then tier 2 under the labelled divider, the server’s reason on every card, then creators to discover (interests first) with Follow', async () => {
+  it('SP-UX-002 M6: with discover_affinity on, the grid keeps the server’s order (exploration at 7, 14, …) with no tier divider; off, the tiers as before', async () => {
+    const fake = fakeApi()
+    fake.setDetails('me', { topics: ['money'] })
+    const rows: [string, string, string, 1 | 2, string][] = []
+    for (let i = 1; i <= 15; i++) {
+      const exploring = i === 7 || i === 14
+      rows.push([`c${(i % 5) + 2}`, exploring ? `Exploration ${i}` : `Interest ${i}`, exploring ? 'food' : 'money', exploring ? 2 : 1, exploring ? 'New on Splitpost, outside your interests: Food & cooking' : 'Because you’re interested in Money & business'])
+    }
+    fake.ux.feed = await tiered(fake, rows)
+    const order = () => screen.getAllByTestId('discover-tile').map((tile) => (tile.textContent?.match(/(Exploration|Interest) \d+/) ?? [''])[0])
+    const settings = { available: true, personalised: true, learningResetAt: null, learnedTopics: [] }
+    fake.api.discoverSettings = async () => settings
+    renderApp('/app/discover', fake.api)
+    await screen.findByText('Interest 1')
+    expect(order()).toEqual(rows.map((r) => r[1]))
+    expect(order()[6]).toBe('Exploration 7')
+    expect(order()[13]).toBe('Exploration 14')
+    expect(screen.getAllByTestId('discover-grid')).toHaveLength(1)
+    expect(screen.queryByTestId('for-you-outside')).toBeNull()
+    cleanup()
+    // Switched off (available false): tier 1 first, then tier 2 under its divider, as before.
+    fake.api.discoverSettings = async () => ({ ...settings, available: false })
+    renderApp('/app/discover', fake.api)
+    await screen.findByText('Interest 1')
+    const outside = within(await screen.findByTestId('for-you-outside'))
+    expect(outside.getAllByTestId('discover-tile')).toHaveLength(2)
+    expect(order()).toEqual([...rows.filter((r) => r[3] === 1), ...rows.filter((r) => r[3] === 2)].map((r) => r[1]))
+  })
+
+  it('shows tier 1, then tier 2 under the labelled divider, the server’s reason with every tile, then creators to discover (interests first) with Follow', async () => {
     const fake = fakeApi()
     fake.setDetails('me', { topics: ['money'] })
     fake.setDetails('c5', { topics: ['money'] })
@@ -4991,15 +5108,17 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     const legacy = vi.spyOn(fake.api, 'discoverPosts')
     renderApp('/app/discover', fake.api)
     await screen.findByText('Budget basics')
-    expect(screen.getAllByTestId('discover-reason').map((r) => r.textContent?.trim())).toEqual([
+    // UX-38: For you is a grid of tiles; each carries the server's reason (in its name, and on the post it opens).
+    expect(screen.getAllByTestId('discover-tile').map((t) => t.dataset.reason)).toEqual([
       'Because you’re interested in Money & business',
       'New on Splitpost, outside your interests: Food & cooking',
       'New on Splitpost, outside your interests: Travel',
     ])
+    expect(screen.getByRole('link', { name: 'Budget basics Creator 2. Because you’re interested in Money & business' })).toBeTruthy()
     // Tier 2 sits under its labelled divider, after tier 1.
     const outside = within(screen.getByTestId('for-you-outside'))
     expect(outside.getByRole('heading', { name: 'New on Splitpost, outside your interests' })).toBeTruthy()
-    expect(outside.getAllByTestId('post').map((p) => (p.textContent?.includes('A quick dal') ? 'dal' : p.textContent?.includes('Trail notes') ? 'trail' : '?'))).toEqual(['dal', 'trail'])
+    expect(outside.getAllByTestId('discover-tile').map((p) => (p.textContent?.includes('A quick dal') ? 'dal' : p.textContent?.includes('Trail notes') ? 'trail' : '?'))).toEqual(['dal', 'trail'])
     expect(outside.queryByText('Budget basics')).toBeNull()
     // Fewer than 6 posts: creators to discover, not followed, shared interests first.
     const creators = within(await screen.findByTestId('for-you-creators'))
@@ -5029,7 +5148,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/discover', fake.api)
     await screen.findByText('Post 1')
     expect(screen.getByRole('heading', { name: 'New on Splitpost, outside your interests' })).toBeTruthy()
-    expect(screen.getAllByTestId('post')).toHaveLength(6)
+    expect(screen.getAllByTestId('discover-tile')).toHaveLength(6)
     expect(screen.queryByTestId('for-you-empty')).toBeNull()
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
@@ -5792,7 +5911,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     return Array.from(body.matchAll(/^ {2}([a-zA-Z]+)\(/gm)).map((m) => m[1])
   }
 
-  it('is offered once on Home; Start opens a labelled dialog that spotlights the real Home navigation and walks every stop across the real screens; Done is recorded once', async () => {
+  it('is offered once on Home; Start opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -5809,7 +5928,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(d.getAttribute('aria-labelledby')).toBe('tour-title')
     expect(screen.getByRole('dialog', { name: 'Home' })).toBe(d)
     expect(d.getAttribute('aria-describedby')).toBe('tour-message')
-    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 12')
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 6')
     expect(document.activeElement).toBe(card().getByRole('heading', { level: 2 }))
     // The spotlight is on the real navigation item, not a picture of it.
     expect(d.getAttribute('data-anchor')).toBe('home')
@@ -5817,18 +5936,25 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
     const seen: string[] = []
     const screens: Record<string, string> = {}
-    for (let i = 0; i < 12; i++) {
-      await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
+    for (let i = 0; i < 6; i++) {
+      await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'), { timeout: 3000 })
       seen.push(stop() ?? '')
       screens[stop()!] = (document.querySelector('#main h1')?.textContent ?? '').trim()
-      if (i < 11) next()
+      // The same controls on every stop: Back (hidden on the first), Next (Finish on the last), and Exit tour apart.
+      expect((card().getByTestId('tour-back') as HTMLButtonElement).disabled).toBe(i === 0)
+      expect(card().getByTestId('tour-back').textContent).toBe('Back')
+      expect(card().getByTestId('tour-next').textContent).toBe(i === 5 ? 'Finish' : 'Next')
+      expect(card().getByTestId('tour-exit').textContent).toBe('Exit tour')
+      expect(card().getByTestId('tour-count').textContent).toBe(`Tour · ${i + 1} of 6`)
+      expect(screen.getByTestId('app-tour').textContent).not.toMatch(/Skip/)
+      if (i < 5) next()
     }
-    expect(seen).toEqual(['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'])
+    expect(seen).toEqual(['home', 'discover', 'connect', 'engage', 'points', 'split'])
     // It moved between the real screens.
     expect(screens.discover).toBe('Discover')
     expect(screens.points).toBe('Home')
     expect(screens.split).toBe('My Split')
-    expect(card().getByTestId('tour-next').textContent).toBe('Done')
+    expect(card().getByTestId('tour-next').textContent).toBe('Finish')
     next()
     expect(screen.queryByTestId('app-tour')).toBeNull()
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
@@ -5842,22 +5968,26 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(screen.queryByTestId('app-tour')).toBeNull()
   })
 
-  it('anchors fall back sensibly: the Clique row, else Profile; the Score chip, else My Split', async () => {
+  it('anchors fall back sensibly: the Clique row, else centred with no "isn’t showing" note; the Score chip, else My Split', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     renderApp('/app', fake.api)
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
     next()
-    await waitFor(() => expect(stop()).toBe('clique'))
-    // A new member has no Clique row yet: the stop points at Profile, where the Clique is managed.
-    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('profile'))
-    for (let i = 0; i < 6; i++) next()
+    next()
+    await waitFor(() => expect(stop()).toBe('connect'))
+    // A new member follows nobody yet, so there is no Clique row: the stop reads on its own, centred.
+    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('missing'), { timeout: 3000 })
+    expect(card().queryByTestId('tour-missing')).toBeNull()
+    expect(screen.getByTestId('tour-message').textContent).toMatch(/^Follow creators you enjoy\./)
+    next()
+    next()
     await waitFor(() => expect(stop()).toBe('points'))
     // Without a Connection Score on this database, the points stop points at My Split.
     await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('split'))
   })
 
-  it('practice on the example post never reaches the server: a whole run with a like, a comment, a repost and a share makes no write but the tour’s own progress', async () => {
+  it('practice on the example post never reaches the server: a whole run with a like, a comment and a repost makes no write but the tour’s own progress', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -5871,13 +6001,15 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const entry = await screen.findByTestId('home-tour-entry')
     const before = rec.calls.length
     fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
       const s = stop()
       if (s === 'engage') {
         const practice = within(screen.getByTestId('tour-practice'))
         expect(within(screen.getByTestId('tour-example-post')).getByText('Example')).toBeTruthy()
-        expect(card().getByTestId('tour-next').textContent).toBe('Skip this step')
+        // Optional: Next reads Next before and after practice.
+        expect(card().getByTestId('tour-next').textContent).toBe('Next')
+        expect(practice.queryByTestId('tour-share')).toBeNull()
         fireEvent.click(practice.getByTestId('tour-like'))
         expect(practice.getByTestId('tour-like').getAttribute('aria-pressed')).toBe('true')
         fireEvent.click(practice.getByTestId('tour-comment'))
@@ -5885,21 +6017,16 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
         fireEvent.click(practice.getByTestId('tour-comment-send'))
         expect(practice.getByTestId('tour-example-comment').textContent).toContain('Lovely light')
         expect(practice.getByTestId('tour-practice-feedback').textContent).toMatch(/wasn’t posted/)
+        fireEvent.click(practice.getByTestId('tour-repost'))
+        expect(practice.getByTestId('tour-repost').getAttribute('aria-pressed')).toBe('true')
+        expect(practice.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing went to your followers/)
         expect(card().getByTestId('tour-next').textContent).toBe('Next')
-      }
-      if (s === 'repost') {
-        fireEvent.click(within(screen.getByTestId('tour-practice')).getByTestId('tour-repost'))
-        expect(screen.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing went to your followers/)
-      }
-      if (s === 'share') {
-        fireEvent.click(within(screen.getByTestId('tour-practice')).getByTestId('tour-share'))
-        expect(screen.getByTestId('tour-practice-feedback').textContent).toMatch(/Nothing was shared/)
       }
       next()
     }
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
     const during = rec.calls.slice(before)
-    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
+    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|homeFeed|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
     expect(writes.every((m) => m === 'markMilestone' || m === 'markTourStep')).toBe(true)
     for (const m of ['like', 'unlike', 'addComment', 'repost', 'unrepost', 'shareLink', 'recordShare', 'save', 'follow', 'cliqueAdd', 'createPost', 'markViewed', 'videoSessionStart', 'adFor', 'adEvent', 'noteOpen'])
       expect(during).not.toContain(m)
@@ -5917,7 +6044,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const writeLike = /^(set|record|mark|upload|remove|create|delete|add|save|unsave|send|submit|withdraw|accept|attest|like|unlike|repost|unrepost|follow|unfollow|clique[A-Z]|mute|unmute|block|unblock|share|open|video[A-Z]|note|ad[A-Z]|report|appeal|dismiss|request|begin|verify|edit|run|mod[A-Z]|founder[A-Z])/
     const allowed = new Set(['markMilestone', 'markTourStep'])
     // Reads that share a write's prefix.
-    const reads = new Set(['following', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds'])
+    const reads = new Set(['following', 'followList', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds', 'founderAdsLifecycle', 'adCreativeUrl'])
     const missing = methods.filter((m) => writeLike.test(m) && !allowed.has(m) && !reads.has(m) && !isSandboxed(m))
     expect(missing).toEqual([])
     expect(isSandboxed('markMilestone')).toBe(false)
@@ -5973,8 +6100,8 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     next()
     next()
     next()
-    await waitFor(() => expect(stop()).toBe('create'))
-    await waitFor(() => expect(fake.ux.tourProgress?.tourStep).toBe('create'))
+    await waitFor(() => expect(stop()).toBe('engage'))
+    await waitFor(() => expect(fake.ux.tourProgress?.tourStep).toBe('engage'))
     expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION)
     // Leave mid-way (no Skip): sign in on another device.
     cleanup()
@@ -5983,10 +6110,10 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const entry = await screen.findByTestId('home-tour-entry')
     await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
     expect(within(entry).getByRole('heading', { name: 'Resume the tour' })).toBeTruthy()
-    expect(entry.textContent).toContain('Pick up at stop 4 of 12.')
+    expect(entry.textContent).toContain('Pick up at stop 4 of 6.')
     fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
-    expect(stop()).toBe('create')
-    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 4 of 12')
+    expect(stop()).toBe('engage')
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 4 of 6')
     expect(fake.ux.marks).toEqual([])
     cleanup()
     // Without the migration: this device remembers.
@@ -5996,16 +6123,16 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
     next()
     next()
-    await waitFor(() => expect(stop()).toBe('discover'))
+    await waitFor(() => expect(stop()).toBe('connect'))
     cleanup()
     renderApp('/app', g.api)
     const again = await screen.findByTestId('home-tour-entry')
     expect(again.getAttribute('data-state')).toBe('resume')
     fireEvent.click(within(again).getByRole('button', { name: 'Resume' }))
-    expect(stop()).toBe('discover')
+    expect(stop()).toBe('connect')
   })
 
-  it('Skip and Escape record one dismissal; it is not offered again; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
+  it('Exit tour and Escape record one dismissal; it is not offered again; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -6027,10 +6154,10 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     renderApp('/app/settings', fake.api)
     fireEvent.click(await screen.findByTestId('settings-tour'))
     expect(await screen.findByTestId('app-tour')).toBeTruthy()
-    fireEvent.click(card().getByTestId('tour-skip'))
+    fireEvent.click(card().getByRole('button', { name: 'Exit tour' }))
     expect(screen.queryByTestId('app-tour')).toBeNull()
     await settle()
-    // Dismissed once: the replay's Skip records nothing more.
+    // Dismissed once: the replay's Exit records nothing more.
     expect(fake.ux.marks).toEqual(['tour_dismissed'])
     expect(fake.ux.milestones.tourDismissedAt).toBe(dismissedAt)
     cleanup()
@@ -6038,7 +6165,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     renderApp('/app/help', fake.api)
     fireEvent.click(await screen.findByTestId('help-tour'))
     await screen.findByTestId('app-tour')
-    while (card().getByTestId('tour-next').textContent !== 'Done') next()
+    while (card().getByTestId('tour-next').textContent !== 'Finish') next()
     next()
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_dismissed', 'tour_completed']))
     expect(fake.ux.milestones.tourDismissedAt).toBe(dismissedAt)
@@ -6047,7 +6174,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     renderApp('/app/help', fake.api)
     fireEvent.click(await screen.findByTestId('help-tour'))
     expect(stop()).toBe('home')
-    while (card().getByTestId('tour-next').textContent !== 'Done') next()
+    while (card().getByTestId('tour-next').textContent !== 'Finish') next()
     next()
     await settle()
     expect(fake.ux.marks).toEqual(['tour_dismissed', 'tour_completed'])
@@ -6083,11 +6210,11 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
     const heading = () => card().getByRole('heading', { level: 2 })
     expect(document.activeElement).toBe(heading())
-    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 1 of 12: Home')
+    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 1 of 6: Home')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
-    expect(stop()).toBe('clique')
+    expect(stop()).toBe('discover')
     expect(document.activeElement).toBe(heading())
-    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 2 of 12: Your Clique')
+    expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 2 of 6: Discover')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })
     expect(stop()).toBe('home')
     // Back is not offered on the first stop.
@@ -6100,11 +6227,11 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     next.focus()
     fireEvent.keyDown(next, { key: 'Tab' })
     expect(screen.getByTestId('app-tour').contains(document.activeElement)).toBe(true)
-    expect(document.activeElement).toBe(card().getByTestId('tour-skip'))
+    expect(document.activeElement).toBe(card().getByTestId('tour-exit'))
     fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(next)
     // Typing in the practice comment doesn't move the tour.
-    for (let i = 0; i < 4; i++) fireEvent.click(card().getByTestId('tour-next'))
+    for (let i = 0; i < 3; i++) fireEvent.click(card().getByTestId('tour-next'))
     expect(stop()).toBe('engage')
     fireEvent.click(card().getByTestId('tour-comment'))
     const input = card().getByLabelText('Practice comment (not posted)')
@@ -6128,7 +6255,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
       expect(card().getByTestId('tour-missing')).toBeTruthy()
       expect(card().getByRole('heading', { level: 2 }).textContent).toBe('Home')
       next()
-      expect(stop()).toBe('clique')
+      expect(stop()).toBe('discover')
     } finally {
       TOUR_STEPS[0].anchors = saved
     }
@@ -6150,20 +6277,55 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
   })
 
-  it('the Boost stop opens Boost your score when the spotlight’s action is used', async () => {
+  it('resumes members saved part way through the twelve-stop tour (interactive-1) at the matching stop of six, from the account and from this device', async () => {
+    const expected: Record<string, string> = {
+      home: 'home', clique: 'connect', discover: 'discover', create: 'connect', engage: 'engage', repost: 'engage', share: 'engage',
+      points: 'points', boost: 'points', split: 'split', insights: 'split', settings: 'split',
+    }
+    expect(LEGACY_STEPS['interactive-1']).toEqual(expected)
+    expect(TOUR_VERSION).toBe('interactive-2')
+    const order = TOUR_STEPS.map((s) => s.key)
+    for (const [old, now] of Object.entries(expected)) {
+      for (const where of ['account', 'device'] as const) {
+        window.localStorage.clear()
+        const fake = fakeApi()
+        fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+        if (where === 'account') fake.ux.tourProgress = { tourVersion: 'interactive-1', tourStep: old, tourStepAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+        else window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: old }))
+        renderApp('/app', fake.api)
+        const entry = await screen.findByTestId('home-tour-entry')
+        const at = order.indexOf(now)
+        if (at === 0) {
+          // Saved at the first stop: nothing to resume, the tour starts from the beginning.
+          await settle()
+          expect(entry.getAttribute('data-state')).toBe('offer')
+          fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+        } else {
+          await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
+          expect(entry.textContent).toContain(`Pick up at stop ${at + 1} of 6.`)
+          fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
+        }
+        expect(stop()).toBe(now)
+        // The next save is in this version, on the account and on this device.
+        expect(JSON.parse(window.localStorage.getItem('splitpost.tour-step.me') ?? 'null')).toEqual({ version: TOUR_VERSION, step: now })
+        if (where === 'account') {
+          await waitFor(() => expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION))
+          expect(fake.ux.tourProgress?.tourStep).toBe(now)
+        }
+        cleanup()
+      }
+    }
+  })
+
+  it('an unknown version or step is ignored: the tour is offered from the start', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
-    fake.gam.progress = PROGRESS
-    fake.gam.schedule = SCHEDULE
-    renderApp('/app/help', fake.api)
-    fireEvent.click(await screen.findByTestId('help-tour'))
-    await screen.findByTestId('app-tour')
-    while (stop() !== 'boost') next()
-    await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('boost'))
-    expect(screen.getByTestId('tour-message').textContent).toContain('Reach 2,500 points (points under review don’t count), stay in good standing and pass a review to qualify.')
-    fireEvent.click(card().getByTestId('tour-try'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Boost your score' })).toBeTruthy()
-    expect(stop()).toBe('insights')
+    fake.ux.tourProgress = { tourVersion: 'interactive-0', tourStep: 'share', tourStepAt: null, tourCompletedAt: null, tourDismissedAt: null }
+    window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: 'nowhere' }))
+    renderApp('/app', fake.api)
+    const entry = await screen.findByTestId('home-tour-entry')
+    await settle()
+    expect(entry.getAttribute('data-state')).toBe('offer')
   })
 })
 
@@ -6283,6 +6445,33 @@ describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () 
     renderApp('/app/boost', g.api)
     expect(await screen.findByTestId('boost-paused')).toBeTruthy()
     expect(screen.queryAllByTestId('boost-next-step')).toHaveLength(0)
+  })
+
+  it('shows no daily or per-action limit the server reports as none (SP-UX-002 M5: aggregate caps observed), and the per-creator limit only while reported', async () => {
+    // app_boost_overview returns daily_issuance null (mapped to a 0 limit) and null per-action counts for post actions.
+    const observed = (creator: number | null) =>
+      OVERVIEW({
+        actions: OVERVIEW().actions.map((a) => (a.action === 'qualified_referral' ? a : { ...a, dailyLimit: null, usedToday: null, leftToday: null })),
+        dailyIssuance: { limit: 0, usedToday: 0, leftToday: 0 },
+        creatorDailyLimit: creator,
+      })
+    const f = fakeApi()
+    f.ux.boost = observed(100)
+    renderApp('/app/boost', f.api)
+    await screen.findByTestId('boost-body')
+    expect(screen.getByTestId('boost-today').textContent).toContain('+12')
+    expect(screen.getByTestId('boost-today').textContent).not.toMatch(/left|of 200/)
+    expect(screen.queryByTestId('boost-limit')).toBeNull()
+    const rows = screen.getAllByTestId('boost-earn-row')
+    expect(rows.filter((r) => within(r).queryByTestId('boost-left')).map((r) => r.getAttribute('data-action'))).toEqual(['qualified_referral'])
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Up to 100 points a day from one creator. Only what Splitpost records counts.')
+    expect(page().textContent).not.toMatch(/200 points a day|of [35] left|done for today|Daily limit/)
+    cleanup()
+    const g = fakeApi()
+    g.ux.boost = observed(null)
+    renderApp('/app/boost', g.api)
+    await screen.findByTestId('boost-body')
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Only what Splitpost records counts.')
   })
 
   it('suggests catching up with the Clique only when there is unseen Clique content', async () => {
@@ -7077,8 +7266,8 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     fireEvent.click(screen.getByRole('checkbox', { name: /Meets the Advertising Policy.*Budgetly/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Approve Budgetly' }))
     await waitFor(() => expect(f.ads.reviews).toEqual([{ id: 'a1', approve: true }]))
-    fireEvent.click(screen.getByRole('button', { name: 'Activate Spring' }))
-    await waitFor(() => expect(f.ads.statuses).toEqual([{ id: 'k1', status: 'active' }]))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish Spring' }))
+    await waitFor(() => expect(f.ads.statuses).toEqual([{ id: 'k1', status: 'active', reason: 'Published from the Control Center' }]))
     fireEvent.click(screen.getByRole('button', { name: 'Report for Spring' }))
     const rep = await screen.findByTestId('campaign-report')
     expect(rep.textContent).toMatch(/Actual observations, aggregate only/)
@@ -7187,6 +7376,164 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     expect(rep.textContent).toMatch(/Chose Pets \(impressions, clicks\)1, 0/)
     expect(rep.textContent).toMatch(/Chose Kids & family products \(impressions, clicks\)16, 1/)
     expect(rep.textContent).toMatch(/Reach15/)
+  })
+
+  it('the founder previews, edits, publishes, pauses, resumes and ends campaigns, with delivery against the limit and a simulated label (UX-47)', async () => {
+    const f = fakeApi('me', { founder: true })
+    const adv = {
+      id: 'a1',
+      name: 'Hearth & Grain',
+      status: 'approved' as const,
+      website: 'https://h.example',
+      offering: 'Flour',
+      problem_solved: 'p',
+      desired_outcome: 'o',
+      customer_needs: 'n',
+      objective: 'sales' as const,
+      conversion_action: 'Order',
+      eligibility_notes: null,
+      categories: ['food_groceries'],
+      review_note: null,
+    }
+    const base = {
+      advertiser_id: 'a1',
+      advertiser: 'Hearth & Grain',
+      placement: 'both' as const,
+      categories: ['food_groceries'],
+      context_topics: [],
+      allow_general: false,
+      starts_on: '2026-11-01',
+      ends_on: '2099-12-31',
+      daily_cap: 3,
+      price_cents: 0,
+      body: 'Stone-milled.',
+      cta_label: 'Shop now',
+      landing_url: 'https://h.example/flour',
+    }
+    f.ads.admin = {
+      advertisers: [adv],
+      campaigns: [
+        { ...base, id: 'k1', name: 'Spring', status: 'draft', headline: 'Flour for slow bakers', creative_kind: 'image', media_path: 'spring.jpg', media_alt: 'A loaf' },
+        { ...base, id: 'k2', name: 'Summer', status: 'active', headline: 'Summer bread', delivery_limit: 10 },
+        { ...base, id: 'k3', name: 'Autumn', status: 'paused', headline: 'Autumn bread' },
+        { ...base, id: 'k4', name: 'Winter', status: 'completed', headline: 'Winter bread' },
+      ],
+      categories: [{ slug: 'food_groceries', label: 'Food & groceries' }],
+      topics: [],
+      creatives: [{ path: 'spring.jpg', type: 'image/jpeg', bytes: 1000 }],
+    }
+    f.ads.lifecycle = [
+      {
+        campaign_id: 'k2',
+        delivery_limit: 10,
+        served: 4,
+        events: [
+          { from: null, to: 'draft', reason: 'Created as a draft', by: 'Founder', at: '2026-12-01T10:00:00Z' },
+          { from: 'draft', to: 'active', reason: 'Pilot launch', by: 'Founder', at: '2026-12-01T11:00:00Z' },
+        ],
+      },
+    ]
+    f.ads.report = {
+      eligibleAudience: null,
+      served: 4,
+      impressions: 3,
+      clicks: 1,
+      ctr: 0.3333,
+      reach: null,
+      relevant: 0,
+      notRelevant: 0,
+      hidden: 0,
+      reported: 0,
+      byMatch: { preference: { impressions: 3, clicks: 1 }, context: { impressions: 0, clicks: 0 }, general: { impressions: 0, clicks: 0 } },
+      contentImpressions: 1,
+      feedImpressions: 2,
+      creativeKind: 'video',
+      videoPlays: 2,
+      videoCompletions: 1,
+      verifiedConversions: 0,
+      selfReportedConversions: null,
+      advertiserSatisfaction: null,
+      simulatedRevenueCents: 12500,
+    }
+    renderApp('/app/ads', f.api)
+    const rows = await screen.findAllByTestId('campaign-row')
+    expect(rows.map((r) => within(r).getByTestId('campaign-status').textContent)).toEqual(['Draft', 'Live', 'Paused', 'Ended'])
+    // Delivery against the limit, from the lifecycle read.
+    expect(within(rows[1]).getByTestId('campaign-delivery').textContent).toMatch(/4 \/ 10 served · 40%/)
+    expect(within(rows[1]).getByText(/Draft → Live by Founder\. Pilot launch/)).toBeTruthy()
+    // Live is locked: no Edit. Ended: no actions at all.
+    expect(screen.queryByRole('button', { name: 'Edit Summer' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pause Summer' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /(Publish|Resume|Pause|Edit|End) Winter/ })).toBeNull()
+    expect(within(rows[3]).getByText(/can't be changed or restarted/)).toBeTruthy()
+    // Edit the draft: the preview shows the member card (Sponsored, both placements, the image) and follows the form.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Spring' }))
+    const edit = await screen.findByTestId('campaign-edit')
+    const preview = within(edit).getByTestId('ad-preview')
+    expect(within(preview).getByTestId('ad-preview-feed').textContent).toMatch(/Sponsored · Hearth & Grain.*Flour for slow bakers.*Stone-milled\..*h\.example.*Shop now/)
+    expect(within(preview).getByTestId('ad-preview-content').textContent).toMatch(/Sponsored · shown with a creator's post/)
+    expect((within(preview).getAllByRole('img', { name: 'A loaf' })[0] as HTMLImageElement).src).toBe('https://media.test/ad-creatives/spring.jpg')
+    fireEvent.change(within(edit).getByLabelText('Headline'), { target: { value: 'Bake slower' } })
+    expect(within(preview).getByTestId('ad-preview-feed').textContent).toMatch(/Bake slower/)
+    fireEvent.change(within(edit).getByLabelText('Placement'), { target: { value: 'feed' } })
+    expect(within(preview).queryByTestId('ad-preview-content')).toBeNull()
+    fireEvent.change(within(edit).getByLabelText('Delivery limit (ads served in total, optional)'), { target: { value: '500' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(f.ads.savedCampaigns[0]).toMatchObject({ id: 'k1', headline: 'Bake slower', placement: 'feed', delivery_limit: 500 }))
+    expect(f.ads.events).toEqual([]) // a preview records nothing
+    // Resume the paused one.
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Autumn' }))
+    await waitFor(() => expect(f.ads.statuses).toContainEqual({ id: 'k3', status: 'active', reason: 'Resumed from the Control Center' }))
+    // End needs a reason and is final.
+    fireEvent.click(screen.getByRole('button', { name: 'End Spring' }))
+    const endBtn = screen.getByRole('button', { name: 'End campaign Spring' }) as HTMLButtonElement
+    expect(endBtn.disabled).toBe(true)
+    fireEvent.change(within(screen.getByRole('group', { name: 'End Spring' })).getByLabelText('Reason (recorded)'), { target: { value: 'Advertiser cancelled' } })
+    fireEvent.click(screen.getByRole('button', { name: 'End campaign Spring' }))
+    await waitFor(() => expect(f.ads.statuses).toContainEqual({ id: 'k1', status: 'completed', reason: 'Advertiser cancelled' }))
+    // The report: reach, CTR, video, delivery against the limit, and money labelled Simulated.
+    fireEvent.click(screen.getByRole('button', { name: 'Report for Summer' }))
+    const rep = await screen.findByTestId('campaign-report')
+    expect(within(rep).getByTestId('campaign-tiles').textContent).toMatch(/3Valid impressions.*fewer than 10Unique reach.*1Outbound clicks.*33\.3%Click-through rate/)
+    expect(within(rep).getByTestId('campaign-video').textContent).toMatch(/2 plays \(3 seconds\) · 1 watched to the end · 50% of plays/)
+    expect(within(rep).getByTestId('campaign-delivery-report').textContent).toMatch(/4 \/ 10 served · 40%/)
+    const sim = within(rep).getByTestId('campaign-simulated')
+    expect(sim.textContent).toMatch(/Revenue attribution Simulated/)
+    expect(sim.textContent).toMatch(/Revenue recorded \(simulated\)\$125\.00/)
+    expect(sim.textContent).toMatch(/no money moves and nothing is paid/)
+  })
+
+  it('before 20261231920000 (member Production: no app_founder_ads_lifecycle) the ads page offers no delivery limit it would drop and no "recorded" reason', async () => {
+    const f = fakeApi('me', { founder: true })
+    const base = {
+      advertiser_id: 'a1', advertiser: 'Hearth & Grain', placement: 'both' as const, categories: [], context_topics: [], allow_general: false,
+      starts_on: '2026-11-01', ends_on: '2099-12-31', daily_cap: 3, price_cents: 0, body: 'Stone-milled.', cta_label: 'Shop now', landing_url: 'https://h.example/flour', creative_kind: 'text' as const,
+    }
+    f.ads.admin = {
+      advertisers: [{ id: 'a1', name: 'Hearth & Grain', status: 'approved' as const, website: 'https://h.example', offering: 'Flour', problem_solved: 'p', desired_outcome: 'o', customer_needs: 'n', objective: 'sales' as const, conversion_action: 'Order', eligibility_notes: null, categories: [], review_note: null }],
+      campaigns: [{ ...base, id: 'k1', name: 'Spring', status: 'draft', headline: 'Flour' }],
+      categories: [],
+      topics: [],
+      creatives: [],
+    }
+    f.ads.lifecycle = null
+    renderApp('/app/ads', f.api)
+    await screen.findAllByTestId('campaign-row')
+    expect(screen.queryByLabelText('Delivery limit (ads served in total, optional)')).toBeNull()
+    expect(screen.queryByTestId('campaign-delivery')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Spring' }))
+    const edit = await screen.findByTestId('campaign-edit')
+    expect(within(edit).queryByLabelText('Delivery limit (ads served in total, optional)')).toBeNull()
+    fireEvent.change(within(edit).getByLabelText('Headline'), { target: { value: 'Bake slower' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(f.ads.savedCampaigns[0]).toMatchObject({ id: 'k1', headline: 'Bake slower' }))
+    expect(f.ads.savedCampaigns[0]).not.toHaveProperty('delivery_limit')
+    fireEvent.click(screen.getByRole('button', { name: 'End Spring' }))
+    const group = screen.getByRole('group', { name: 'End Spring' })
+    expect(within(group).queryByLabelText('Reason (recorded)')).toBeNull()
+    fireEvent.change(within(group).getByLabelText('Reason'), { target: { value: 'Advertiser cancelled' } })
+    fireEvent.click(screen.getByRole('button', { name: 'End campaign Spring' }))
+    await waitFor(() => expect(f.ads.statuses).toContainEqual({ id: 'k1', status: 'completed', reason: 'Advertiser cancelled' }))
   })
 })
 
@@ -7696,6 +8043,8 @@ describe('video posts (20261213000000)', () => {
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
+    // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     const player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
     expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
     expect(player.getAttribute('src')).toMatch(/^https:\/\/videos\.test\/p\d+\.mp4$/)
@@ -7744,6 +8093,7 @@ describe('video posts (20261213000000)', () => {
     chooseVideo()
     expect(await screen.findByText(/Ready to post: 0:20/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     let player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
     // Only the start of the file (metadata) loads, so the browser can draw the first frame; never autoplay.
     expect(player.getAttribute('src')).toMatch(/^https:\/\/videos\.test\/p\d+\.mp4#t=0\.1$/)
@@ -7950,7 +8300,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(layout()).toEqual(owner)
     expect(owner).toEqual(SECTIONS)
     expect(countLabels()).toEqual(ownerCounts)
-    expect(ownerCounts).toEqual(['Followers', 'In Cliques', 'Active supporters', 'Published content'])
+    expect(ownerCounts).toEqual(['Followers', 'Following', 'In Cliques', 'Active supporters', 'Published content'])
     // Text, photo and video posts as feed cards (the approved preview), the same for both.
     expect(within(screen.getByTestId('profile-posts')).getAllByTestId('post')).toHaveLength(ownerPosts)
     expect(ownerPosts).toBe(3)
@@ -7969,14 +8319,14 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(layout()).toEqual(there)
   })
 
-  it('the counts show Followers, In Cliques, Active supporters and Published content from the member’s data', async () => {
+  it('the counts show Followers, Following (UX-44), In Cliques, Active supporters and Published content from the member’s data', async () => {
     const f = profiled()
     await ready('/app/u/creator_1', f.api)
     const counts = screen.getByTestId('profile-counts').textContent
-    expect(counts).toBe('Followers2In Cliques1Active supporters0Published content3')
+    expect(counts).toBe('Followers2Following1In Cliques1Active supporters0Published content3')
     cleanup()
     await ready('/app/profile', f.api)
-    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1In Cliques0Active supporters0Published content3')
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1Following1In Cliques0Active supporters0Published content3')
   })
 
   it('on a database without relationships, only the counts it has are shown', async () => {
@@ -7989,7 +8339,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
       return rest
     }
     await ready('/app/u/creator_1', f.api)
-    expect(countLabels()).toEqual(['Followers', 'Published content'])
+    expect(countLabels()).toEqual(['Followers', 'Following', 'Published content'])
   })
 
   it('only the actions change: Edit profile for you; Follow, Join Clique and Support for someone else', async () => {
@@ -8105,7 +8455,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(own.getByRole('link', { name: 'Edit profile' })).toBeTruthy()
     expect(own.getByRole('button', { name: 'Share profile' })).toBeTruthy()
     cleanup()
-    // Another member: a different cover, and Share profile is yours only.
+    // Another member: the same default cover (UX-37 option A), and Share profile is yours only.
     await ready('/app/u/creator_1', f.api)
     expect(within(screen.getByTestId('profile-header')).getByTestId('profile-cover')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Share profile' })).toBeNull()
@@ -8170,6 +8520,317 @@ describe('one consolidated member profile (UX-004-04)', () => {
     await ready('/app/profile', f.api)
     expect(screen.queryByRole('tab')).toBeNull()
     expect(screen.getByRole('heading', { level: 2, name: 'Posts' })).toBeTruthy()
+  })
+  /** A fresh api object (the switches are read once per api object), the same fake behind it. */
+  const fakeApiWith = (api: AppApi): AppApi => ({ ...api })
+
+  it('UX-44: the Followers and Following counts open their lists on your own profile; on someone else’s only while follow_lists_public is on', async () => {
+    const f = profiled()
+    await ready('/app/profile', f.api)
+    expect(screen.getByTestId('profile-followers-link').getAttribute('href')).toBe('/app/u/mia/followers')
+    expect(screen.getByTestId('profile-following-link').getAttribute('href')).toBe('/app/u/mia/following')
+    expect(screen.getByRole('link', { name: '1 followers, see the list' })).toBeTruthy()
+    cleanup()
+    await ready('/app/u/creator_1', fakeApiWith(f.api))
+    expect(screen.queryByTestId('profile-followers-link')).toBeNull()
+    expect(screen.queryByTestId('profile-following-link')).toBeNull()
+    cleanup()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    await ready('/app/u/creator_1', fakeApiWith(f.api))
+    expect(screen.getByTestId('profile-followers-link').getAttribute('href')).toBe('/app/u/creator_1/followers')
+  })
+
+  it('UX-44 before 20261231700000 (member Production without app_member_follow_list): the counts are plain numbers and your own list route says the lists aren\u2019t available yet', async () => {
+    const f = profiled()
+    const { followLists: _absent, ...older } = f.onb.features
+    f.onb.features = { ...older, followListsPublic: false }
+    f.api.followList = async () => null
+    const read = vi.spyOn(f.api, 'features')
+    await ready('/app/profile', f.api)
+    await waitFor(() => expect(read).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getByTestId('profile-counts').textContent).toMatch(/Followers1Following1/)
+    expect(screen.queryByTestId('profile-followers-link')).toBeNull()
+    expect(screen.queryByTestId('profile-following-link')).toBeNull()
+    cleanup()
+    renderApp('/app/u/mia/followers', fakeApiWith(f.api))
+    expect(await screen.findByText("This list isn't available")).toBeTruthy()
+    expect(screen.getByText('Followers and Following lists aren\u2019t available yet.')).toBeTruthy()
+    expect(screen.queryByText(/Only the member can see/)).toBeNull()
+  })
+
+  it('UX-44: your Followers list shows each person with their picture, name and @username linking to their profile, Follow / Following, a search and paging', async () => {
+    const f = profiled()
+    f.follows.add(f.key('c2', 'me'))
+    const unfollow = vi.spyOn(f.api, 'unfollow')
+    const follow = vi.spyOn(f.api, 'follow')
+    renderApp('/app/u/mia/followers', f.api)
+    const list = await screen.findByRole('list', { name: 'Followers' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row')).toHaveLength(2))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Followers (yours)')
+    const row = within(list).getAllByTestId('follow-row').find((r) => r.textContent?.includes('Creator 1'))!
+    expect(within(row).getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(within(row).getByTestId('member-username').textContent).toBe('@creator_1')
+    expect(within(row).getByTestId('member-avatar-link').getAttribute('href')).toBe('/app/u/creator_1')
+    const button = within(row).getByRole('button', { name: 'Following Creator 1' })
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button)
+    await waitFor(() => expect(unfollow).toHaveBeenCalledWith('c1'))
+    expect(await within(row).findByRole('button', { name: 'Follow Creator 1' })).toBeTruthy()
+    const other = within(list).getAllByTestId('follow-row').find((r) => r.textContent?.includes('Creator 2'))!
+    fireEvent.click(within(other).getByRole('button', { name: 'Follow Creator 2' }))
+    await waitFor(() => expect(follow).toHaveBeenCalledWith('c2', 'profile'))
+    // Search narrows the list on the server.
+    fireEvent.change(screen.getByLabelText('Search followers'), { target: { value: 'zzz' } })
+    expect((await screen.findByTestId('follow-list-empty')).textContent).toBe('No one in this list matches "zzz".')
+    fireEvent.change(screen.getByLabelText('Search followers'), { target: { value: 'creator 2' } })
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Followers' })).getAllByTestId('follow-row')).toHaveLength(1))
+  })
+
+  it('UX-44: someone else’s lists say they are not available while follow_lists_public is off, and open while it is on', async () => {
+    const f = profiled()
+    renderApp('/app/u/creator_1/following', f.api)
+    expect(await screen.findByText("This list isn't available")).toBeTruthy()
+    cleanup()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    renderApp('/app/u/creator_1/following', fakeApiWith(f.api))
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Mia')]))
+    // Your own row has no Follow button.
+    expect(within(list).queryByRole('button')).toBeNull()
+  })
+
+  it('UX-44: a long list loads more as you go (Show more where the browser can\u2019t tell)', async () => {
+    const f = profiled()
+    const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ id: `p${from + i}`, username: `person_${from + i}`, displayName: `Person ${from + i}`, followedAt: new Date(Date.UTC(2026, 10, 30) - (from + i) * 60_000).toISOString(), followedByMe: false }))
+    const calls: Array<string | undefined> = []
+    f.api.followList = async (_id, _kind, _q, before) => {
+      calls.push(before)
+      return before ? page(5, 30) : page(30, 0)
+    }
+    renderApp('/app/u/mia/following', f.api)
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row')).toHaveLength(30))
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row')).toHaveLength(35))
+    expect(calls).toEqual([undefined, page(30, 0)[29].followedAt])
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('UX-33: another member’s Reposts tab shows only while profile_reposts is on; not_found or the switch off means no tab', async () => {
+    const f = profiled()
+    const theirs = (await f.api.memberPosts('me')).slice(0, 1)
+    const at = new Date(Date.now() - 3600_000).toISOString()
+    const shares = vi.fn(async (memberId: string, before?: PostCursor) => (memberId === 'c1' && !before ? theirs.map((p) => ({ ...p, activityAt: at })) : []))
+    f.api.memberShares = shares
+    // Off (the default): no tab, and their reposts are never asked for.
+    await ready('/app/u/creator_1', f.api)
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+    expect(shares).not.toHaveBeenCalled()
+    cleanup()
+    // On: the tab, named for them, with their reposts and no "only you" note.
+    f.onb.features = { ...f.onb.features, profileReposts: true }
+    const on = fakeApiWith(f.api)
+    await ready('/app/u/creator_1', on)
+    const tabs = within(await screen.findByTestId('profile-tabs'))
+    expect(screen.getByRole('tablist').getAttribute('aria-label')).toBe("Creator 1's profile")
+    fireEvent.click(tabs.getByRole('tab', { name: 'Reposts' }))
+    const panel = screen.getByTestId('profile-shared')
+    expect(within(panel).queryByTestId('profile-shared-private')).toBeNull()
+    const items = within(panel).getAllByTestId('shared-item')
+    expect(items).toHaveLength(1)
+    expect(items[0].textContent).toMatch(/^Creator 1 reposted this · 1h/)
+    expect(items[0].textContent).toContain(theirs[0].body)
+    // Their reposts are the original posts, by their creator (here, you).
+    expect(within(items[0]).getByTestId('post').getAttribute('aria-label')).toBe('Post by Mia')
+    cleanup()
+    // Your own list says who can see it while the switch is on.
+    await ready('/app/profile', fakeApiWith(f.api))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Reposts' }))
+    expect(screen.queryByTestId('profile-shared-private')).toBeNull()
+    expect(screen.getByTestId('profile-shared-visible').textContent).toBe('Members who can see your profile can see your reposts')
+    cleanup()
+    // The server says not_found (blocked, hidden, or the switch turned off meanwhile): no tab.
+    f.api.memberShares = async () => {
+      throw new AppApiError('not_found')
+    }
+    await ready('/app/u/creator_1', fakeApiWith(f.api))
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+  })
+})
+
+describe('Home with reposts, one card per original post (SP-UX-002 M4, 20261231700000)', () => {
+  const A = { id: 'c1', username: 'creator_1', displayName: 'Creator 1' }
+  const B = { id: 'c2', username: 'creator_2', displayName: 'Creator 2' }
+  const H = 3600_000
+  /** D (me) follows c1, c2 and c3; c4 (X) is not followed; c1 is in the Clique. */
+  function setup() {
+    const f = fakeApi('me', { creators: 6 })
+    for (const c of ['c1', 'c2', 'c3']) f.follows.add(f.key('me', c))
+    f.clique.add(f.key('me', 'c1'))
+    return f
+  }
+  const asPost = (f: ReturnType<typeof setup>, id: string, extra: Partial<Post> = {}): Post => {
+    const p = f.posts.find((x) => x.id === id)!
+    const author = { id: p.author, username: p.author === 'me' ? 'mia' : `creator_${p.author.slice(1)}`, displayName: p.author === 'me' ? 'Mia' : `Creator ${p.author.slice(1)}` }
+    return { id, author, body: p.body, createdAt: new Date(p.at).toISOString(), likeCount: 7, commentCount: 4, likedByMe: false, authorInMyClique: p.author === 'c1', isMine: p.author === 'me', media: null, ...extra }
+  }
+  const bodies = () => screen.getAllByTestId('post').map((p) => p.querySelector('[data-testid="post-body"]')?.textContent ?? p.textContent ?? '')
+
+  it('shows one card for a post several followed people reposted, with the creator’s identity and counts, and never merges the older resurfacing list', async () => {
+    const f = setup()
+    const now = Date.now()
+    const x = f.seedPost('c4', 'X’s post, reposted by three', now - 10 * H)
+    const own = f.seedPost('c2', 'A followed post', now - 2 * H)
+    const resurfaced = vi.fn(async () => [])
+    f.api.feedResurfaced = resurfaced
+    f.api.homeFeed = vi.fn(async () => [
+      asPost(f, own, { activityAt: new Date(now - 2 * H).toISOString() }),
+      asPost(f, x, { activityAt: new Date(now - 5 * H).toISOString(), repostedBy: A, reposters: [A, B], reposterCount: 3 }),
+    ])
+    renderApp('/app', f.api)
+    await screen.findByText('X’s post, reposted by three')
+    const cards = screen.getAllByTestId('post').filter((p) => p.textContent?.includes('X’s post'))
+    expect(cards).toHaveLength(1)
+    expect(within(cards[0]).getByTestId('reposted-by').textContent).toBe('Creator 1 and 2 others reposted')
+    expect(cards[0].getAttribute('aria-label')).toBe('Post by Creator 4')
+    expect(within(cards[0]).getByTestId('post-permalink').getAttribute('href')).toBe(`/app/post/${x}`)
+    expect(cards[0].textContent).toContain('7')
+    // The followed post has no attribution line and keeps its place.
+    const followed = screen.getAllByTestId('post').find((p) => p.textContent?.includes('A followed post'))!
+    expect(within(followed).queryByTestId('reposted-by')).toBeNull()
+    expect(bodies().findIndex((b) => b.includes('A followed post'))).toBeLessThan(bodies().findIndex((b) => b.includes('X’s post')))
+    expect(resurfaced).not.toHaveBeenCalled()
+  })
+
+  it('UX-43: Home never lists the member’s own post, even one a followed member reposted (dropped defensively if a server sends it)', async () => {
+    const f = setup()
+    const mine = f.seedPost('me', 'My own post, reposted by Creator 1')
+    const theirs = f.seedPost('c2', 'A followed post')
+    f.api.homeFeed = async () => [asPost(f, mine, { reposters: [A], reposterCount: 1 }), asPost(f, theirs)]
+    renderApp('/app', f.api)
+    await screen.findByText('A followed post')
+    expect(screen.queryByText('My own post, reposted by Creator 1')).toBeNull()
+    expect(screen.getAllByTestId('post')).toHaveLength(1)
+  })
+
+  it('UX-43 without app_home_feed_page: the older feed and resurfaced shares drop the member’s own posts by author, and paging still continues', async () => {
+    const f = setup()
+    const now = Date.now()
+    // A full first page of the older feed (20 rows), two of them the member's own; the server's is_mine is not relied on.
+    const followed = Array.from({ length: 18 }, (_, i) => f.seedPost('c2', `Followed post ${i}`, now - (i + 1) * H))
+    const mine = f.seedPost('me', 'My own post in the older feed', now - 30 * 60_000)
+    const mineToo = f.seedPost('me', 'My second own post', now - 19 * H - 30 * 60_000)
+    const older = f.seedPost('c3', 'An older followed post', now - 40 * H)
+    const mineOlder = f.seedPost('me', 'My own older post', now - 41 * H)
+    const page1 = [asPost(f, mine, { isMine: false }), ...followed.slice(0, 18).map((id) => asPost(f, id)), asPost(f, mineToo, { isMine: false })]
+    const page2 = [asPost(f, older), asPost(f, mineOlder, { isMine: false })]
+    const feed = vi.fn(async (before?: PostCursor) => (before ? page2 : page1))
+    f.api.feed = feed
+    f.api.feedResurfaced = async () => [{ ...asPost(f, mine, { isMine: false }), activityAt: new Date(now).toISOString(), resurfacedAt: new Date(now).toISOString(), sharedBy: A, otherSharers: 0 }]
+    expect(await f.api.homeFeed()).toBeNull()
+    renderApp('/app', f.api)
+    await screen.findByText('Followed post 0')
+    expect(screen.queryByText('My own post in the older feed')).toBeNull()
+    expect(screen.queryByText('My second own post')).toBeNull()
+    expect(bodies()).toHaveLength(18)
+    // The next page still loads (the server sent a full page), starting after the last row it sent, and drops them too.
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
+    await screen.findByText('An older followed post')
+    expect(feed).toHaveBeenLastCalledWith({ createdAt: new Date(now - 19 * H - 30 * 60_000).toISOString(), id: mineToo }, 'all')
+    expect(screen.queryByText('My own older post')).toBeNull()
+    expect(bodies()).toHaveLength(19)
+    expect(notByMember([asPost(f, mine), asPost(f, older)], 'me').map((p) => p.id)).toEqual([older])
+    expect(notByMember([asPost(f, mine)], undefined).map((p) => p.id)).toEqual([mine])
+  })
+
+  it('the attribution line reads "A reposted", "A and B reposted" (both linked) or "A and N others reposted"', async () => {
+    const f = setup()
+    const one = f.seedPost('c4', 'One reposter')
+    const two = f.seedPost('c5', 'Two reposters')
+    const many = f.seedPost('c6', 'Five reposters')
+    f.api.homeFeed = async () => [
+      asPost(f, one, { reposters: [A], reposterCount: 1 }),
+      asPost(f, two, { reposters: [A, B], reposterCount: 2 }),
+      asPost(f, many, { reposters: [B, A], reposterCount: 5 }),
+    ]
+    renderApp('/app', f.api)
+    await screen.findByText('Five reposters')
+    const line = (text: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(text))!).getByTestId('reposted-by')
+    expect(line('One reposter').textContent).toBe('Creator 1 reposted')
+    expect(line('Two reposters').textContent).toBe('Creator 1 and Creator 2 reposted')
+    expect(within(line('Two reposters')).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/app/u/creator_1', '/app/u/creator_2'])
+    expect(line('Five reposters').textContent).toBe('Creator 2 and 4 others reposted')
+  })
+
+  it('restores All, Following and My Clique as one accessible choice: the Clique first only on All, the choice kept in the address', async () => {
+    const f = setup()
+    const clique = f.seedPost('c1', 'From my Clique')
+    const other = f.seedPost('c2', 'From someone I follow')
+    const home = vi.fn(async (_before?: PostCursor, filter: FeedFilter = 'all') => (filter === 'clique' ? [asPost(f, clique)] : [asPost(f, other), asPost(f, clique)]))
+    f.api.homeFeed = home
+    const priority = vi.fn(async () => [asPost(f, clique)])
+    f.api.homePriority = priority
+    renderApp('/app', f.api)
+    const group = await screen.findByRole('radiogroup', { name: 'Show on Home' })
+    const options = within(group).getAllByRole('radio')
+    expect(options.map((o) => o.textContent)).toEqual(['All', 'Following', 'My Clique'])
+    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    expect(options.map((o) => o.tabIndex)).toEqual([0, -1, -1])
+    // All: the Clique first, each post once.
+    await waitFor(() => expect(bodies()).toHaveLength(2))
+    expect(bodies()[0]).toContain('From my Clique')
+    expect(screen.getByTestId('clique-first-group')).toBeTruthy()
+    // Following: the same posts in time order, no Clique-first group.
+    fireEvent.click(options[1])
+    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'following'))
+    await waitFor(() => expect(bodies()).toHaveLength(2))
+    expect(bodies()[0]).toContain('From someone I follow')
+    expect(screen.queryByTestId('clique-first-group')).toBeNull()
+    expect(within(group).getAllByRole('radio')[1].getAttribute('aria-checked')).toBe('true')
+    // Arrow keys move the choice (and focus) to My Clique.
+    fireEvent.keyDown(within(group).getAllByRole('radio')[1], { key: 'ArrowRight' })
+    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
+    expect(document.activeElement?.textContent).toBe('My Clique')
+    await waitFor(() => expect(bodies()).toEqual([expect.stringContaining('From my Clique')]))
+    cleanup()
+    // The choice is in the address: a refresh on ?feed=clique opens My Clique.
+    renderApp('/app?feed=clique', f.api)
+    const again = await screen.findByRole('radiogroup', { name: 'Show on Home' })
+    expect(within(again).getByRole('radio', { name: 'My Clique' }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
+  })
+
+  it('defends against a repeated original post across pages and a refresh: each post shows once', async () => {
+    const f = setup()
+    const now = Date.now()
+    const ids = Array.from({ length: 21 }, (_, i) => f.seedPost('c2', `Post ${i}`, now - i * H))
+    const repeat = f.seedPost('c4', 'Reposted original', now - 30 * H)
+    const page1 = [...ids.slice(0, 19), repeat].map((id) => asPost(f, id))
+    const page2 = [asPost(f, repeat, { reposters: [A], reposterCount: 1 }), asPost(f, ids[5]), asPost(f, ids[20])]
+    f.api.homeFeed = vi.fn(async (before?: PostCursor) => (before ? page2 : page1))
+    renderApp('/app', f.api)
+    await screen.findByText('Reposted original')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
+    await screen.findByText('Post 20')
+    expect(screen.getAllByText('Reposted original')).toHaveLength(1)
+    expect(screen.getAllByText('Post 5')).toHaveLength(1)
+    expect(screen.getAllByTestId('post')).toHaveLength(21)
+  })
+
+  it('before the migration (null), Home merges the feed and the resurfaced shares as before, in Following too', async () => {
+    const f = setup()
+    const id = f.seedPost('c2', 'The original, shared')
+    f.seedPost('c1', 'A newer post')
+    const original = (await f.api.feed()).find((p) => p.id === id)!
+    f.api.feedResurfaced = async () => [{ ...original, activityAt: new Date(Date.now() + 60_000).toISOString(), resurfacedAt: new Date().toISOString(), sharedBy: A, otherSharers: 1 }]
+    const feed = vi.spyOn(f.api, 'feed')
+    renderApp('/app?feed=following', f.api)
+    await screen.findByText('A newer post')
+    await waitFor(() => expect(screen.getAllByTestId('post')[0].textContent).toContain('The original, shared'))
+    expect(within(screen.getAllByTestId('post')[0]).getByTestId('reposted-by').textContent).toBe('Creator 1 and 1 other reposted')
+    expect(screen.getAllByTestId('post')).toHaveLength(2)
+    expect(feed).toHaveBeenCalledWith(undefined, 'following')
   })
 })
 
@@ -8299,7 +8960,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     live(f)
     f.follows.add(f.key('me', 'c1'))
     f.seedPost('c1', 'General post')
-    f.seedPost('me', 'My own post')
+    const mineId = f.seedPost('me', 'My own post')
     renderApp('/app', f.api)
     await screen.findAllByTestId('post')
     const byText = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
@@ -8314,7 +8975,11 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       'Nothing for copying. Earns 5 Connection Points only when another signed-in member opens it and engages with the post.',
     ])
     fireEvent.click(sheet.getByRole('button', { name: 'Close' }))
-    // Your own post: no points claims at all.
+    // Your own post (on its own page; never on your own Home, UX-43): no points prompt and no points claims at all.
+    cleanup()
+    renderApp(`/app/post/${mineId}`, f.api)
+    await screen.findByText('My own post')
+    expect(screen.queryByTestId('potential-points')).toBeNull()
     fireEvent.click(within(byText('My own post')).getByRole('button', { name: 'Share' }))
     const own = within(await screen.findByRole('dialog', { name: 'Share your post' }))
     expect(own.queryAllByTestId('share-points')).toHaveLength(0)
@@ -8348,13 +9013,18 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const before = f.gam.progressCalls
     f.gam.progress = progressAt(1239)
     fireEvent.click(card.getByRole('button', { name: 'Save' }))
-    const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+10 Connection PointsThanks for supporting someone in your Clique!/)
-    expect(msg.closest('[aria-live="polite"]')).toBeTruthy()
+    // SP-UX-002 UX-41: the confirmed amount rises beside Save (no separate message), and is said once, politely.
+    expect((await card.findByTestId('cp-float')).textContent).toBe('+10 CP')
+    const said = screen.getByTestId('points-live')
+    expect(said.getAttribute('aria-live')).toBe('polite')
+    await waitFor(() => expect(said.textContent).toBe('+10 Connection Points, Clique.'))
     expect(f.gam.awardCalls).toEqual([{ postId: id, action: 'save' }])
-    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'))
+    // The confirmed score comes from the server's read; the shown number then counts up to it (600 ms per change,
+    // which a busy CI runner can stretch past waitFor's default second).
+    await waitFor(() => expect(screen.getByTestId('connection-score').getAttribute('data-value')).toBe('1239'))
+    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,239'), { timeout: 4000 })
     expect(f.gam.progressCalls).toBeGreaterThan(before)
-    expect(screen.getAllByTestId('recognition')).toHaveLength(1)
+    expect(screen.queryByTestId('recognition')).toBeNull()
   })
 
   it('a save pending review says so; an action with no award says nothing; a general award has no Clique thanks', async () => {
@@ -8375,7 +9045,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     await settle()
     expect(f.gam.awardCalls[1]).toEqual({ postId: id, action: 'repost' })
     // The repost is always confirmed; points never, when none were awarded.
-    expect(screen.getByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(screen.getByText('Added to your Reposts.')).toBeTruthy()
     expect(screen.queryByText(/Connection Points/)).toBeNull()
     expect(screen.queryByTestId('recognition')).toBeNull()
     cleanup()
@@ -8693,7 +9363,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     f.gam.award = { status: 'limit_reached', points: 0, clique: false }
     fireEvent.click(card.getByRole('button', { name: 'Repost' }))
     // The repost is confirmed; then the server's answer about points, in the same place.
-    expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(await screen.findByText('Daily points limit reached')).toBeTruthy()
     expect(screen.getByText("You've reached today's points limit for this. You can keep engaging; points start again tomorrow.")).toBeTruthy()
   })
@@ -8744,8 +9414,9 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     state.paused = true
     state.ended = true
     fireEvent.ended(player)
-    const msg = await screen.findByTestId('recognition')
-    expect(msg.textContent).toMatch(/^\+15 Connection PointsThanks for supporting someone in your Clique!/)
+    // SP-UX-002 UX-41: the server's amount rises on the player and is said once.
+    expect((await screen.findByTestId('cp-float')).textContent).toBe('+15 CP')
+    await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+15 Connection Points, Clique.'))
     const last = f.gam.videoReports[f.gam.videoReports.length - 1]
     expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000]], final: true })
     // Done for this video: playing again opens no new session.
@@ -9070,9 +9741,11 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const repost = (await card.findByRole('button', { name: 'Repost' })) as HTMLButtonElement
     await waitFor(() => expect(repost.disabled).toBe(false))
     fireEvent.click(repost)
-    expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(screen.getByTestId('toast-action').textContent).toBe('Undo')
-    expect(await screen.findByText('+5 Connection Points')).toBeTruthy()
+    // SP-UX-002 UX-41: the confirmed points rise beside Repost, not in a second message.
+    expect((await within(repost).findByTestId('cp-float')).textContent).toBe('+5 CP')
+    expect(screen.queryByText('+5 Connection Points')).toBeNull()
     expect(f.gam.awardCalls).toEqual([{ postId: expect.any(String), action: 'repost' }])
     expect(document.body.textContent).not.toMatch(/\d+ (people|followers|members) (will )?see/)
   })
@@ -9183,8 +9856,12 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     renderApp('/app', f.api)
     await screen.findByText('Not mine')
     const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
-    // Only on your own posts.
+    // Only on your own posts, which are on your Profile (never on your own Home, UX-43).
     expect(byText('Not mine').queryByTestId('post-views')).toBeNull()
+    expect(screen.queryByText('My post with views')).toBeNull()
+    cleanup()
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My post with views')
     const views = await byText('My post with views').findByRole('link', { name: '12 viewers, see Post insights' })
     expect(views.getAttribute('href')).toBe(`/app/post/${id}/insights`)
     expect(views.className).toContain('ml-auto')
@@ -9216,7 +9893,8 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const f = fakeApi()
     f.seedPost('me', 'A quiet post')
     f.api.postInsights = async () => figures({ suppressed: true, uniqueViewers: null, engagedViewers: null, passiveViewers: null, engagementRate: null, followerViewers: null, nonFollowerViewers: null, cliqueViewers: null, generalViewers: null })
-    renderApp('/app', f.api)
+    // Your own cards are on your Profile (never on your own Home, UX-43).
+    renderApp('/app/profile', f.api)
     // Below the threshold the eye shows no number (never a 0), and still opens Post insights.
     const eye = await screen.findByRole('link', { name: 'Post insights: how this post is doing' })
     expect(eye.textContent).toBe('')
@@ -9229,7 +9907,7 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(screen.getByTestId('insight-views').textContent).not.toMatch(/\d+%|Viewers\d/)
     cleanup()
     f.api.postInsights = async () => null
-    renderApp('/app', f.api)
+    renderApp('/app/profile', f.api)
     await screen.findByText('A quiet post')
     await settle()
     expect(screen.queryByTestId('post-views')).toBeNull()
@@ -9259,14 +9937,23 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(eye.querySelector('a, button')).toBeNull()
     // Below 5 on someone else's post: no eye at all (never a 0, never a made-up figure).
     expect(byText('Their quiet post').queryByTestId('post-views')).toBeNull()
+    // One batched read for every card on screen, never a read per card; and the word is viewers, never views.
+    expect(f.ux.viewerCountCalls.length).toBe(1)
+    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([theirs, quiet].sort())
+    expect(screen.getAllByTestId('post-views').map((e) => `${e.textContent} ${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`).join(' ')).not.toMatch(/\bviews?\b/i)
+    // Your own posts are on your Profile (never on your own Home, UX-43).
+    expect(screen.queryByText('My busy post')).toBeNull()
+    cleanup()
+    f.ux.viewerCountCalls.length = 0
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My quiet post')
     // Your own: the eye opens Post insights, with the number from 5 and without one below.
     const own = await byText('My busy post').findByRole('link', { name: '1.2k viewers, see Post insights' })
     expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
     const ownQuiet = byText('My quiet post').getByRole('link', { name: 'Post insights: how this post is doing' })
     expect(ownQuiet.textContent).toBe('')
-    // One batched read for every card on screen, never a read per card; and the word is viewers, never views.
     expect(f.ux.viewerCountCalls.length).toBe(1)
-    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([mine, quietMine, theirs, quiet].sort())
+    expect([...f.ux.viewerCountCalls[0]].sort()).toEqual([mine, quietMine].sort())
     expect(insightReads).toBe(0)
     expect(screen.getAllByTestId('post-views').map((e) => `${e.textContent} ${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`).join(' ')).not.toMatch(/\bviews?\b/i)
     cleanup()
@@ -9275,6 +9962,77 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const pageEye = await screen.findByTestId('post-views')
     expect(pageEye.tagName).toBe('SPAN')
     expect(pageEye.textContent).toBe('4848 viewers')
+  })
+
+  it('UX-45: the post score chip shows only where the server sends a score, in the meta area, the same on every card of the post; the author gets an Insights section', async () => {
+    const f = fakeApi()
+    const mine = f.seedPost('me', 'My scored post')
+    f.follows.add(f.key('me', 'c1'))
+    const theirs = f.seedPost('c1', 'Their scored post')
+    f.seedPost('c1', 'Their unscored post')
+    // Before the migration (or switched off, which returns nothing): no chip anywhere.
+    renderApp('/app', f.api)
+    await screen.findByText('Their unscored post')
+    await settle()
+    expect(screen.queryByTestId('post-score')).toBeNull()
+    cleanup()
+    f.ux.postScores = { [mine]: 12, [theirs]: 1042 }
+    f.ux.postScoreCalls.length = 0
+    renderApp('/app', f.api)
+    await screen.findByText('Their unscored post')
+    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    const chip = await byText('Their scored post').findByTestId('post-score-chip')
+    // A plain label on someone else's post, named "Post Connection Score 1,042", outside the action row.
+    expect(chip.tagName).toBe('SPAN')
+    expect(chip.querySelector('.sr-only')!.textContent).toBe('Post Connection Score 1,042')
+    expect(chip.textContent).not.toMatch(/CP|points|\+/i)
+    expect(chip.closest('[data-testid="post-actions"]')).toBeNull()
+    // Never a 0 or a placeholder below the threshold.
+    expect(byText('Their unscored post').queryByTestId('post-score')).toBeNull()
+    // One batched read for every card on screen.
+    expect(f.ux.postScoreCalls.length).toBe(1)
+    // Your own posts are on your Profile (never on your own Home, UX-43): there, a link to Post insights.
+    expect(screen.queryByText('My scored post')).toBeNull()
+    cleanup()
+    f.ux.postScoreCalls.length = 0
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My scored post')
+    const own = await byText('My scored post').findByRole('link', { name: 'Post Connection Score 12' })
+    expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
+    expect(f.ux.postScoreCalls.length).toBe(1)
+    cleanup()
+    // Post insights: the section only where the server returns it; breakdown and unique contributors, no identities.
+    f.ux.postScoreDetail = {
+      suppressed: false,
+      threshold: 5,
+      score: 12,
+      contributors: 2,
+      scorePerContributor: 6,
+      breakdown: [
+        { type: 'save', count: 2, weight: 2, points: 4 },
+        { type: 'meaningful_comment', count: 1, weight: 3, points: 3 },
+        { type: 'video_watch', count: 0, weight: 3, points: 0 },
+        { type: 'repost', count: 1, weight: 5, points: 5 },
+        { type: 'verified_share', count: 0, weight: 5, points: 0 },
+      ],
+    }
+    renderApp(`/app/post/${mine}/insights`, f.api)
+    const section = within(await screen.findByTestId('post-score-section'))
+    expect(section.getByRole('heading', { name: 'Post Connection Score' })).toBeTruthy()
+    expect(section.getByTestId('post-score-total').textContent).toBe('12')
+    expect(section.getByTestId('post-score-save').textContent).toBe('Saves24')
+    expect(section.getByTestId('post-score-video_watch').textContent).toBe('Qualified video watchesNot a video—')
+    expect(section.getByTestId('post-score-contributors').textContent).toBe('Unique meaningful contributors2')
+    cleanup()
+    f.ux.postScoreDetail = { suppressed: true, threshold: 5, score: null, contributors: null, scorePerContributor: null, breakdown: [] }
+    renderApp(`/app/post/${mine}/insights`, f.api)
+    expect((await screen.findByTestId('post-score-suppressed')).textContent).toBe('Shown once at least 5 people have seen this post.')
+    cleanup()
+    f.ux.postScoreDetail = null
+    renderApp(`/app/post/${mine}/insights`, f.api)
+    await screen.findByTestId('no-identities')
+    await settle()
+    expect(screen.queryByTestId('post-score-section')).toBeNull()
   })
 
   it('UX-06: Insights has "Viewers, last 30 days" with the same figures and threshold, and nothing before the migration', async () => {
@@ -9357,5 +10115,664 @@ describe('SP-UX-001 r2: familiar things familiar', () => {
     renderApp('/app/split#referrals', f.api)
     const referrals = await screen.findByTestId('split-referrals-section')
     await waitFor(() => expect((referrals.closest('details') as HTMLDetailsElement).open).toBe(true))
+  })
+})
+
+describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Discover grid', () => {
+  it('UX-35: photos keep their proportions (held to 4:5..1.91:1, whole, never cropped) in a card, a reposted card and on the post page; 4:3 without dimensions', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.follows.add(f.key('me', 'c2'))
+    const shapes = [
+      ['Portrait 3:4', 900, 1200, 0.8, true],
+      ['Square', 1080, 1080, 1, false],
+      ['Landscape 16:9', 1600, 900, 1600 / 900, false],
+      ['Panorama 3:1', 3000, 1000, 1.91, true],
+      ['No dimensions', 0, 0, 4 / 3, true],
+    ] as const
+    const ids: Record<string, string> = {}
+    for (const [body, width, height] of shapes) {
+      ids[body] = f.seedPost('c1', body)
+      f.posts.find((p) => p.id === ids[body])!.media = { kind: 'photo', width, height, description: body }
+    }
+    renderApp('/app', f.api)
+    for (const [body, , , ratio, letterbox] of shapes) {
+      const card = (await screen.findByText(body)).closest('[data-testid="post"]') as HTMLElement
+      const box = within(card).getByTestId('post-photo')
+      expect(Number(box.dataset.ratio)).toBeCloseTo(ratio, 2)
+      expect(box.style.aspectRatio).toBe(String(ratio))
+      expect(box.dataset.letterbox).toBe(String(letterbox))
+      const img = await within(card).findByRole('img', { name: body })
+      expect(img.className).toContain('object-contain')
+    }
+    cleanup()
+    // A reposted card is the same card: the same shape.
+    const original = (await f.api.feed()).find((p) => p.id === ids['Portrait 3:4'])!
+    f.api.feedResurfaced = async () => [{ ...original, activityAt: new Date(Date.now() + 60_000).toISOString(), resurfacedAt: new Date().toISOString(), sharedBy: { id: 'c2', username: 'creator_2', displayName: 'Creator 2' }, otherSharers: 0 }]
+    renderApp('/app', f.api)
+    await screen.findByTestId('reposted-by')
+    const reposted = screen.getByTestId('reposted-by').closest('[data-testid="post"]') as HTMLElement
+    expect(within(reposted).getByTestId('post-photo').dataset.ratio).toBe('0.800')
+    cleanup()
+    // The post page.
+    renderApp(`/app/post/${ids['Landscape 16:9']}`, f.api)
+    const page = await screen.findByTestId('post-photo')
+    expect(page.dataset.ratio).toBe((1600 / 900).toFixed(3))
+    expect(page.dataset.letterbox).toBe('false')
+  })
+
+  it('UX-34: the Reposts tab is content only; Insights, Settings and Help stay reachable from the header and Settings', async () => {
+    const f = fakeApi()
+    const id = f.seedPost('c1', 'A post worth passing on')
+    f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? [{ ...(await f.api.post(id))!, activityAt: new Date().toISOString() }] : [])
+    renderApp('/app/profile', f.api)
+    const reposts = await screen.findByRole('tab', { name: 'Reposts' })
+    // Posts tab: your private rows, as before.
+    expect(await screen.findByTestId('owner-entries')).toBeTruthy()
+    fireEvent.click(reposts)
+    expect(await within(screen.getByTestId('profile-shared')).findByText('A post worth passing on')).toBeTruthy()
+    for (const t of ['owner-entries', 'insights-entry', 'help-entry', 'settings-entry']) expect(screen.queryByTestId(t)).toBeNull()
+    expect(screen.queryByText('Only you see this')).toBeNull()
+    expect(screen.queryByText(/Getting started/)).toBeNull()
+    // Still one tap away.
+    expect(screen.getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(screen.getByTestId('header-settings').getAttribute('href')).toBe('/app/settings')
+    cleanup()
+    renderApp('/app/settings', f.api)
+    expect(within(await screen.findByTestId('settings-list')).getByRole('link', { name: /Help & getting started/ }).getAttribute('href')).toBe('/app/help')
+  })
+
+  it('repost copy: the approved toast, Help explains what a repost does, and your own post still can’t be reposted', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Worth sharing')
+    const mineId = f.seedPost('me', 'My own post')
+    renderApp('/app', f.api)
+    const theirs = (await screen.findByText('Worth sharing')).closest('[data-testid="post"]') as HTMLElement
+    const repost = (await within(theirs).findByTestId('repost-action')) as HTMLButtonElement
+    await waitFor(() => expect(repost.disabled).toBe(false))
+    fireEvent.click(repost)
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
+    expect(screen.queryByText(/followers' Home feeds/)).toBeNull()
+    // Your own post (on its own page; never on your own Home, UX-43).
+    expect(screen.queryByText('My own post')).toBeNull()
+    cleanup()
+    renderApp(`/app/post/${mineId}`, f.api)
+    const mine = (await screen.findByText('My own post')).closest('[data-testid="post"]') as HTMLElement
+    expect(within(mine).getByTestId('repost-action').dataset.state).toBe('own')
+    expect(within(mine).getByTestId('repost-action').tagName).not.toBe('BUTTON')
+    cleanup()
+    renderApp('/app/help', f.api)
+    expect((await screen.findByTestId('help-reposts')).textContent).toBe('Reposts. Repost content you want others to discover. It appears on your profile and can reach people who follow you.')
+  })
+
+  it('UX-38: For you is a 3-across grid of photo, video and text tiles; a tile opens the full post with its actions and why it was shown; Back returns to the same place without reloading', async () => {
+    const fake = fakeApi('me', { video: true })
+    fake.setDetails('me', { topics: ['food'] })
+    const make = async (author: string, body: string, media?: Post['media']) => {
+      const id = fake.seedPost(author, body)
+      fake.postTopics.set(id, 'food')
+      if (media) fake.posts.find((p) => p.id === id)!.media = media
+      return { ...(await fake.api.post(id))!, tier: 1 as const, reason: 'Because you’re interested in Food & cooking' }
+    }
+    fake.ux.feed = [
+      await make('c2', 'Three cookbooks that taught me more than culinary school did'),
+      await make('c3', 'Basil, okra and aubergine', { kind: 'photo', width: 1200, height: 1600, description: null }),
+      await make('c4', 'Knife skills in a minute', { kind: 'video', width: 720, height: 1280, description: null, durationMs: 42000, poster: true }),
+    ]
+    const feed = vi.spyOn(fake.api, 'discoverFeed')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo
+    renderApp('/app/discover', fake.api)
+    const grid = await screen.findByTestId('discover-grid')
+    expect(grid.className).toContain('grid-cols-3')
+    const tiles = within(grid).getAllByTestId('discover-tile')
+    expect(tiles.map((t) => t.dataset.kind)).toEqual(['text', 'photo', 'video'])
+    expect(tiles[0].getAttribute('aria-label')).toBe('Three cookbooks that taught me more than culinary school did Creator 2. Because you’re interested in Food & cooking')
+    expect(within(tiles[0]).getByTestId('tile-text').textContent).toBe('Three cookbooks that taught me more than culinary school did')
+    // The visible text reads as the name does: the words, a space, the creator (WCAG 2.5.3).
+    expect(tiles[0].textContent).toBe('Three cookbooks that taught me more than culinary school did Creator 2')
+    expect(within(tiles[2]).getByTestId('video-thumb-badge').textContent).toBe('0:42')
+    // The length shown on the tile is in its name too (WCAG 2.5.3).
+    expect(tiles[2].getAttribute('aria-label')).toBe('Video post, 0:42 by Creator 4: Knife skills in a minute. Because you’re interested in Food & cooking')
+    // No full cards in the grid; People, Topics and search keep their own views.
+    expect(screen.queryAllByTestId('post')).toHaveLength(0)
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+    fireEvent.click(tiles[1])
+    const post = await screen.findByTestId('post')
+    expect(post.getAttribute('aria-label')).toBe('Post by Creator 3')
+    expect(within(post).getByTestId('like-action')).toBeTruthy()
+    expect(within(post).getByTestId('repost-action')).toBeTruthy()
+    expect(screen.getByTestId('post-discover-reason').textContent).toBe('Because you’re interested in Food & cooking')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
+    await screen.findByTestId('discover-grid')
+    expect(within(screen.getByTestId('discover-grid')).getAllByTestId('discover-tile')).toHaveLength(3)
+    expect(feed).toHaveBeenCalledTimes(1)
+    expect(scrollTo).toHaveBeenCalledWith(0, 640)
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+})
+
+describe('UX-46: after publishing from Create', () => {
+  // Discover, then Create (as from the navigation), with a Back button standing in for the browser's.
+  function renderCreate(api: AppApi) {
+    const Where = () => {
+      const l = useLocation()
+      const navigate = useNavigate()
+      return (
+        <>
+          <p data-testid="where">{l.pathname}</p>
+          <button type="button" onClick={() => navigate(-1)}>
+            Browser back
+          </button>
+        </>
+      )
+    }
+    return render(
+      <AuthProvider client={fakeAuthClient()}>
+        <MemoryRouter initialEntries={['/app/discover', '/app/new']} initialIndex={1}>
+          <Where />
+          <Routes>
+            <Route path="app" element={<MemberArea api={api} />}>
+              <Route index element={<FeedPage />} />
+              <Route path="discover" element={<DiscoverPage />} />
+              <Route path="new" element={<ComposePage />} />
+              <Route path="post/:id" element={<PostPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+  }
+  const where = () => screen.getByTestId('where').textContent
+
+  it('closes the composer for Home, confirms with View post, and Back never reopens it', async () => {
+    const { api } = fakeApi()
+    renderCreate(api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Published from Create' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
+    await screen.findByTestId('home-feed')
+    // Home never lists your own post (UX-43): the confirmation's View post is the way to it.
+    expect(screen.queryByText('Published from Create')).toBeNull()
+    // Any composer on Home starts empty: the completed post is not kept as a draft.
+    for (const box of screen.queryAllByLabelText('Write a post')) expect((box as HTMLTextAreaElement).value).toBe('')
+    // View post opens it; Back returns to Home, and Back again to where Create was opened from, never to Create.
+    fireEvent.click(screen.getByTestId('toast-action'))
+    await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
+    expect(await screen.findByText('Published from Create')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    await waitFor(() => expect(where()).toBe('/app/discover'))
+  })
+
+  it('posting again from Create publishes a second post, each once with its own request id', async () => {
+    const { api } = fakeApi()
+    const sent: [string, string][] = []
+    const createPost = api.createPost.bind(api)
+    api.createPost = async (body, requestId) => {
+      sent.push([body, requestId ?? ''])
+      return createPost(body, requestId)
+    }
+    renderCreate(api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'First' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
+    await waitFor(() => expect(where()).toBe('/app/new'))
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    // Home never lists your own post (UX-43): the newest confirmation's View post opens the second one.
+    const actions = await screen.findAllByTestId('toast-action')
+    fireEvent.click(actions[actions.length - 1])
+    await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
+    expect(await screen.findByText('Second')).toBeTruthy()
+    expect(screen.queryByText('First')).toBeNull()
+    expect(sent.map((s) => s[0])).toEqual(['First', 'Second'])
+    expect(new Set(sent.map((s) => s[1])).size).toBe(2)
+  })
+
+  it('a failed publication stays on Create with the text and the error, and no confirmation', async () => {
+    const { api } = fakeApi()
+    api.createPost = async () => {
+      throw new AppApiError('network')
+    }
+    renderCreate(api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Keep me' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    expect(await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")).toBeTruthy()
+    expect(where()).toBe('/app/new')
+    expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Keep me')
+    expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+  })
+})
+
+describe('SP-UX-002 UX-41: real-time Connection Points feedback', () => {
+  const LEVELS = [
+    { level: 1, name: 'Member', threshold: 0 },
+    { level: 2, name: 'Connector', threshold: 100 },
+    { level: 3, name: 'Contributor', threshold: 500 },
+    { level: 4, name: 'Influencer', threshold: 2500 },
+    { level: 5, name: 'Ambassador', threshold: 10000 },
+    { level: 6, name: 'Champion', threshold: 25000 },
+  ]
+  const SCHEDULE: PointsScheduleItem[] = [
+    { action: 'like', label: 'Like a post', general: 0, clique: 0, dailyLimit: 10 },
+    { action: 'save', label: 'Save a post', general: 2, clique: 10, dailyLimit: 5 },
+    { action: 'meaningful_comment', label: 'Meaningful comment', general: 3, clique: 15, dailyLimit: 5 },
+    { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
+    { action: 'external_share', label: 'Verified share', general: 5, clique: 25, dailyLimit: 3 },
+  ]
+  const at = (score: number, today: number, onHold = 0): ConnectionProgress => {
+    const i = [...LEVELS].reverse().find((l) => score >= l.threshold)!
+    const next = LEVELS.find((l) => l.level === i.level + 1) ?? null
+    return {
+      score,
+      today,
+      level: i.level,
+      levelName: i.name,
+      nextLevel: next?.level ?? null,
+      nextName: next?.name ?? null,
+      nextThreshold: next?.threshold ?? null,
+      remaining: next ? next.threshold - score : null,
+      progressPct: next ? Math.floor(((score - i.threshold) * 100) / (next.threshold - i.threshold)) : 100,
+      qualificationTarget: 2500,
+      cliqueMultiplier: 5,
+      levels: LEVELS,
+      thisMonth: today + 300,
+      dailyLimit: 200,
+      meetsQualificationTarget: score - onHold >= 2500,
+      unifiedEconomy: true,
+      unsettled: 0,
+      settled: 0,
+      onHold,
+      qualified: false,
+      qualificationState: 'not_eligible',
+      eligibilityPaused: false,
+      settledLockedCents: 0,
+      settledUnlockedCents: 0,
+      onHoldCents: 0,
+    }
+  }
+  const RULES: Record<string, [number, number]> = { save: [2, 10], meaningful_comment: [3, 15], repost: [5, 25] }
+  /**
+   * A stand-in for the server's award path (sim.award, gam2-v1): each rewarded action writes one ledger row, once per
+   * member, post and action, and moves the score; app_latest_award reads that row back. Likes earn nothing.
+   */
+  function server(f: ReturnType<typeof fakeApi>, start = 1240, opts: { clique?: boolean } = {}) {
+    let id = 100
+    let score = start
+    let today = 18
+    const awards = new Map<string, LatestAward>()
+    f.rewards.history = [{ id: 99, action: 'save', points: 2, redeemable: false, status: 'recognized', createdAt: '2026-11-30T10:00:00Z', creator: null, postId: 'earlier' }]
+    f.gam.progress = at(score, today)
+    f.gam.schedule = SCHEDULE
+    const write = (postId: string, action: string) => {
+      if (awards.has(`${postId}:${action}`)) return
+      const points = RULES[action][opts.clique ? 1 : 0]
+      id += 1
+      score += points
+      today += points
+      f.rewards.history = [{ id, action, points, redeemable: false, status: 'recognized', createdAt: new Date().toISOString(), creator: null, postId }, ...f.rewards.history]
+      awards.set(`${postId}:${action}`, { status: 'recognized', points, clique: opts.clique === true })
+      f.gam.progress = at(score, today)
+    }
+    const save = f.api.save.bind(f.api)
+    f.api.save = async (p) => {
+      await save(p)
+      write(p, 'save')
+    }
+    const repost = f.api.repost.bind(f.api)
+    f.api.repost = async (p) => {
+      await repost(p)
+      write(p, 'repost')
+    }
+    const comment = f.api.addComment.bind(f.api)
+    f.api.addComment = async (p, body, requestId) => {
+      const c = await comment(p, body, requestId)
+      if (body.trim().length >= 20) write(p, 'meaningful_comment')
+      return c
+    }
+    f.api.latestAward = async (postId, action) => {
+      f.gam.awardCalls.push({ postId, action })
+      return awards.get(`${postId}:${action}`) ?? { status: 'none', points: 0, clique: false }
+    }
+    return { ledger: () => f.rewards.history.filter((r) => r.id > 99), score: () => score }
+  }
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+  const chipScore = () => Number(screen.getByTestId('connection-score').getAttribute('data-value'))
+  const session = () => screen.queryByTestId('points-session')?.textContent ?? null
+  async function home(f: ReturnType<typeof fakeApi>) {
+    renderApp('/app', f.api)
+    await screen.findByTestId('connection-card')
+    const card = within(await screen.findByTestId('post'))
+    await waitFor(() => expect((card.getByRole('button', { name: 'Repost' }) as HTMLButtonElement).disabled).toBe(false))
+    return card
+  }
+
+  it('shows the exact amount the server recorded beside Save, then the score counts up and the session counter appears', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Worth keeping')
+    const s = server(f)
+    const card = await home(f)
+    expect(chipScore()).toBe(1240)
+    expect(session()).toBeNull()
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    const float = await within(card.getByTestId('save-action')).findByTestId('cp-float')
+    // The float is the ledger row's amount, never an estimate.
+    expect(s.ledger()).toHaveLength(1)
+    expect(float.textContent).toBe(`+${s.ledger()[0].points} CP`)
+    expect(float.getAttribute('aria-hidden')).toBe('true')
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    // The shown number counts up (600 ms), which a busy CI runner can stretch past waitFor's default second.
+    await waitFor(() => expect(screen.getByTestId('connection-score').textContent).toBe('1,242'), { timeout: 4000 })
+    expect(screen.getByTestId('connection-today-chip').textContent).toContain('+20')
+    expect(session()).toBe('+2 this session2 Connection Points earned this session.')
+    expect(screen.getByTestId('points-live').textContent).toBe('+2 Connection Points.')
+    // No second message: the float and the chip say it.
+    expect(screen.queryByTestId('recognition')).toBeNull()
+  })
+
+  it('accumulates across several actions (save, repost, a meaningful comment), each by its ledger amount', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Worth supporting')
+    const s = server(f)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+    expect((await within(card.getByTestId('repost-action')).findByTestId('cp-float')).textContent).toBe('+5 CP')
+    await waitFor(() => expect(chipScore()).toBe(1247))
+    fireEvent.click(card.getByRole('button', { name: 'Comment' }))
+    fireEvent.change(await card.findByLabelText('Reply to Creator 1'), { target: { value: 'This is a genuinely useful thread, thank you.' } })
+    fireEvent.click(card.getByRole('button', { name: 'Post' }))
+    expect((await card.findByTestId('comment-confirmed')).textContent).toBe('+3 Connection Points')
+    await waitFor(() => expect(chipScore()).toBe(1250))
+    const total = s.ledger().reduce((n, r) => n + r.points, 0)
+    expect(total).toBe(10)
+    expect(chipScore()).toBe(s.score())
+    await waitFor(() => expect(session()).toBe(`+${total} this session${total} Connection Points earned this session.`))
+    // The bar moved with it (toward the 2,500 qualification target: 1,250 = 50%).
+    expect(screen.getByTestId('connection-bar').getAttribute('aria-valuenow')).toBe('50')
+  })
+
+  it('a like gets its normal confirmation and no Connection Points', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Nice')
+    server(f)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Like' }))
+    await card.findByRole('button', { name: 'Unlike, 1 like' })
+    await settle()
+    expect(f.gam.awardCalls).toEqual([])
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    expect(session()).toBeNull()
+    expect(chipScore()).toBe(1240)
+    expect(screen.getByTestId('points-live').textContent).toBe('')
+  })
+
+  it('never shows an award twice: an unsave and save again, and a reload, show nothing new (award key from the ledger)', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Keep this')
+    const s = server(f)
+    let card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await card.findByTestId('cp-float')
+    await waitFor(() => expect(card.queryByTestId('cp-float')).toBeNull(), { timeout: 2500 })
+    fireEvent.click(card.getByRole('button', { name: 'Saved (tap to remove)' }))
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Saved (tap to remove)' })
+    await settle()
+    await settle()
+    expect(f.gam.awardCalls).toHaveLength(2)
+    expect(card.queryByTestId('cp-float')).toBeNull()
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(s.ledger()).toHaveLength(1)
+    expect(session()).toBe('+2 this session2 Connection Points earned this session.')
+    expect(chipScore()).toBe(1242)
+    // After a reload the same award is still known (it is in the ledger read), so nothing is said again.
+    cleanup()
+    card = await home(f)
+    expect(chipScore()).toBe(1242)
+    fireEvent.click(card.getByRole('button', { name: 'Saved (tap to remove)' }))
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Saved (tap to remove)' })
+    await settle()
+    await settle()
+    expect(card.queryByTestId('cp-float')).toBeNull()
+    expect(chipScore()).toBe(1242)
+    expect(session()).toBe('+2 this session2 Connection Points earned this session.')
+  })
+
+  it('a refresh or a new sign-in keeps the confirmed balance (always the server read)', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Keep this too')
+    server(f)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    cleanup()
+    await home(f)
+    expect(chipScore()).toBe(1242)
+    expect(screen.getByTestId('connection-score').textContent).toBe('1,242')
+    // A new sign-in (a fresh tab): the same balance, and the session counter starts again.
+    cleanup()
+    window.sessionStorage.clear()
+    await home(f)
+    expect(chipScore()).toBe(1242)
+    expect(session()).toBeNull()
+  })
+
+  it('with reduced motion there is no float: the score changes at once and the award is said in the message', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
+    try {
+      const f = fakeApi()
+      f.follows.add(f.key('me', 'c1'))
+      f.seedPost('c1', 'Calm')
+      server(f)
+      const card = await home(f)
+      fireEvent.click(card.getByRole('button', { name: 'Save' }))
+      const msg = await screen.findByTestId('recognition')
+      expect(msg.textContent).toMatch(/^\+2 Connection Points/)
+      expect(screen.queryByTestId('cp-float')).toBeNull()
+      // Never mid-count: the text is the value itself.
+      await waitFor(() => expect(chipScore()).toBe(1242))
+      expect(screen.getByTestId('connection-score').textContent).toBe('1,242')
+      expect(screen.queryByTestId('connection-gain')).toBeNull()
+      expect(screen.getByTestId('points-live').textContent).toBe('')
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it('the Score chip, My Split and Boost your score show the same confirmed balance from one store', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'One balance')
+    server(f)
+    // Boost's own read lags behind (an older score): the store's confirmed figures still win.
+    f.ux.boost = {
+      ruleVersion: 'gam2-v1', rewardsPaused: false, timeZone: 'America/Toronto',
+      actions: [{ action: 'save', label: 'Save a post', earns: true, general: 2, clique: 10, dailyLimit: 5, usedToday: 0, leftToday: 5 }],
+      dailyIssuance: { limit: 200, usedToday: 18, leftToday: 182 }, creatorDailyLimit: 100,
+      clique: { multiplier: 5, minAgeHours: 24, ready: 0, waiting: 0 }, video: { minSeconds: 10, requiredShare: 0.9 },
+      shareRequiresVerification: true, duplicateWindowDays: 7, commentMinChars: 20,
+      progress: { score: 1240, qualifyingScore: 1240, qualificationTarget: 2500, meetsQualificationTarget: false, level: 3, levelName: 'Contributor', nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 1260, progressPct: 37, today: 18, thisMonth: 318 },
+      levels: [], recent: [],
+    }
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(chipScore()).toBe(1242))
+    fireEvent.click(screen.getByTestId('score-chip'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Open My Split' }))
+    const total = await screen.findByTestId('split-connection-total')
+    expect(total.getAttribute('data-value')).toBe('1242')
+    expect(total.textContent).toBe('1,242')
+    expect(screen.getByTestId('split-hero-today').textContent).toContain('+20')
+    fireEvent.click(screen.getAllByRole('link', { name: 'Boost your score' })[0])
+    const boost = await screen.findByTestId('boost-score')
+    expect(boost.getAttribute('data-value')).toBe('1242')
+    expect(boost.textContent).toBe('1,242')
+    expect(screen.getByTestId('boost-today').textContent).toContain('+20')
+    expect(screen.getByTestId('boost-today').textContent).toContain('180 of 200 left')
+  })
+
+  it('pending points (review, integrity hold) are shown apart and never added to the score or progress', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Pending')
+    server(f)
+    f.gam.progress = at(1240, 18, 0)
+    f.rewards.history = [
+      { id: 120, action: 'qualified_referral', points: 20, redeemable: true, status: 'pending_review', createdAt: '2026-12-01T10:00:00Z', creator: null, postId: null },
+      ...f.rewards.history,
+    ]
+    await home(f)
+    const pill = await screen.findByTestId('points-pending')
+    expect(pill.textContent).toContain('+20 CP pending review')
+    expect(chipScore()).toBe(1240)
+    expect(screen.getByTestId('connection-today-chip').textContent).toContain('+18')
+    // 1,240 of 2,500, unchanged by the pending 20.
+    expect(screen.getByTestId('connection-bar').getAttribute('aria-valuenow')).toBe('50')
+    expect(screen.getByTestId('connection-score').textContent).toBe('1,240')
+    fireEvent.click(screen.getByTestId('score-chip'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Open My Split' }))
+    expect((await screen.findByTestId('split-connection-total')).textContent).toBe('1,240')
+    expect(screen.getByTestId('points-pending-note').textContent).toBe('+20 CP pending review. Shown separately. Added to your score only if the review confirms it.')
+  })
+
+  it('a pending award from an action is said as pending, kept apart, and nothing floats', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Review me')
+    server(f)
+    f.api.latestAward = async () => ({ status: 'pending_review', points: 2, clique: false })
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByTestId('recognition')).textContent).toMatch(/^\+2 Connection Points pending review/)
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    await settle()
+    expect(session()).toBeNull()
+  })
+
+  it('while points are paused: no CP indicator, no pending, the paused wording on the chip, the sheet, My Split and Boost', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Paused')
+    server(f)
+    f.onb.features = { ...f.onb.features, rewards: false }
+    f.ux.boost = null
+    f.rewards.history = [
+      { id: 120, action: 'qualified_referral', points: 20, redeemable: true, status: 'pending_review', createdAt: '2026-12-01T10:00:00Z', creator: null, postId: null },
+      ...f.rewards.history,
+    ]
+    // While paused the server writes nothing: app_latest_award says none.
+    f.api.latestAward = async (postId, action) => {
+      f.gam.awardCalls.push({ postId, action })
+      return { status: 'none', points: 0, clique: false }
+    }
+    f.api.save = async () => undefined
+    const card = await home(f)
+    const chip = await screen.findByTestId('connection-paused')
+    expect(chip.textContent).toContain(POINTS_COPY.pausedChip)
+    expect(chip.textContent).toContain(POINTS_COPY.pausedScore)
+    expect(screen.queryByTestId('connection-today-chip')).toBeNull()
+    expect(screen.queryByTestId('points-pending')).toBeNull()
+    expect(screen.queryByTestId('potential-points')).toBeNull()
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+    await card.findByRole('button', { name: 'Saved (tap to remove)' })
+    await settle()
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\+\d+ CP|\+\d+ Connection Points/)
+    fireEvent.click(screen.getByTestId('score-chip'))
+    expect((await screen.findByTestId('connection-sheet-paused')).textContent).toBe(POINTS_COPY.pausedScore)
+    expect(screen.queryByTestId('connection-today')).toBeNull()
+    expect(screen.getByTestId('connection-rules').getAttribute('data-paused')).toBe('true')
+    fireEvent.click(await screen.findByRole('link', { name: 'Open My Split' }))
+    expect((await screen.findByTestId('points-paused')).textContent).toBe(POINTS_COPY.pausedPage)
+    expect(screen.queryByTestId('split-hero-stats')).toBeNull()
+    expect(screen.queryByTestId('points-pending-note')).toBeNull()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Boost your score' })[0])
+    expect((await screen.findByTestId('boost-hero-paused')).textContent).toBe(POINTS_COPY.pausedPage)
+    expect(screen.getByTestId('boost-paused').textContent).toBe(POINTS_COPY.pausedPage)
+    expect(screen.getByTestId('points-paused-tag').textContent).toBe('Paused')
+    expect(screen.queryByTestId('boost-today')).toBeNull()
+    // Never implies points building up (simulated earnings' "Accumulated" label is money, not points).
+    expect(document.body.textContent).not.toMatch(/pending review|will be added|points? (are )?(building|accumulating)|accumulated points/i)
+  })
+
+  it('a level reached gets brief recognition on the chip (no modal), said once', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Big moment')
+    server(f, 495)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+    await waitFor(() => expect(screen.getByTestId('score-chip').getAttribute('data-milestone')).toBe('level:3'))
+    expect(screen.getByTestId('connection-level').textContent).toBe('Level 3, Contributor reached')
+    expect(screen.getByTestId('connection-milestone').textContent).toBe('Level 3, Contributor. Levels are recognition only.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+5 Connection Points. Contributor reached. Level 3, Contributor. Levels are recognition only.'))
+  })
+
+  it('reaching the qualification target gets brief recognition on the chip (no modal)', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Target')
+    server(f, 2495)
+    const card = await home(f)
+    fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+    await waitFor(() => expect(screen.getByTestId('score-chip').getAttribute('data-milestone')).toBe('qualification'))
+    expect(screen.getByTestId('connection-milestone').textContent).toBe('2,500 reached. Splitpost reviews your account next.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a delayed award (a verified share) surfaces on the background re-read, once, and counts in the session', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Shared')
+    server(f)
+    await home(f)
+    await settle()
+    // Someone opened the member's link and engaged: the server wrote the sharer's award in another session.
+    f.rewards.history = [
+      { id: 130, action: 'external_share', points: 5, redeemable: false, status: 'recognized', createdAt: new Date().toISOString(), creator: null, postId: 'shared-post' },
+      ...f.rewards.history,
+    ]
+    f.gam.progress = at(1245, 23)
+    const now = Date.now()
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(now + 30_000)
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('focus'))
+      })
+      expect((await screen.findByTestId('recognition')).textContent).toMatch(/^Your share was verified: \+5 Connection Points/)
+      await waitFor(() => expect(chipScore()).toBe(1245))
+      expect(session()).toBe('+5 this session5 Connection Points earned this session.')
+      // The next re-read finds nothing new.
+      spy.mockReturnValue(now + 60_000)
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      act(() => {
+        window.dispatchEvent(new Event('focus'))
+      })
+      await settle()
+      expect(screen.queryByTestId('recognition')).toBeNull()
+      expect(session()).toBe('+5 this session5 Connection Points earned this session.')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

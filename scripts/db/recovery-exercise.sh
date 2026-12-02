@@ -35,18 +35,28 @@ q() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$C" psql -U 
 [ "$(q postgres -c "select to_regclass('ops.deletion_register') is not null")" = t ] || fail "20261216000000 is not applied here"
 
 DRAIN_KEY="$(node -e 'process.stdout.write(require("crypto").randomBytes(24).toString("hex"))')"
+# The drain runs on the host network on a private port (54397): reserve it on
+# CI, pull first, and wait until it is free before binding; on exit remove the
+# copy and wait until the port is released, so the next script (the waitlist
+# journey in the Browser job) starts with no leftover runtime or socket
+# (scripts/e2e/lib/private-ports.sh).
+# shellcheck source=../e2e/lib/private-ports.sh
+. scripts/e2e/lib/private-ports.sh
+export PRIVATE_PORTS_REDACT="$DRAIN_KEY"
 cleanup() {
-  docker rm -f crevant-recovery-drain >/dev/null 2>&1 || true
+  private_ports_stop crevant-recovery-drain "$PORT" || true
   q postgres -c "drop database if exists $DRILL" >/dev/null 2>&1 || true
   docker exec "$C" rm -f /tmp/recovery.dump >/dev/null 2>&1 || true
 }
 [ "${RX_KEEP:-}" = 1 ] || trap cleanup EXIT
 cleanup
+private_ports_stop crevant-recovery-drain "$PORT"
+private_ports_prepare "$EDGE_IMAGE" "$PORT"
 docker run -d --name crevant-recovery-drain --network host \
   -e SUPABASE_URL="$API_URL" -e SUPABASE_ANON_KEY="$ANON_KEY" -e SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" -e MEDIA_DRAIN_KEY="$DRAIN_KEY" \
   -v "$PWD/supabase/functions/post-media:/home/deno/functions/post-media:ro" -v "$PWD/supabase/functions/_shared:/home/deno/functions/_shared:ro" \
   "$EDGE_IMAGE" start --main-service /home/deno/functions/post-media --ip 127.0.0.1 --port "$PORT" >/dev/null
-for _ in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$PORT/post-media/photo" && break; sleep 1; done
+private_ports_wait_http crevant-recovery-drain "$PORT" "http://127.0.0.1:$PORT/post-media/photo" 60
 drain() { curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/post-media/drain" -H "x-media-drain-key: $DRAIN_KEY" -H 'Content-Type: application/json' -d '{}'; }
 
 # 1. Two members, two posts; everything already in the register is reported first.
@@ -114,4 +124,6 @@ pass "the re-applied deletions are themselves recorded in the restored register 
 
 q postgres -c "delete from auth.users where id = '$B'" >/dev/null
 rm -f "$LOG" "$EVENTS"
+private_ports_stop crevant-recovery-drain "$PORT" || fail "the drain's port $PORT was not released after the exercise"
+pass "the drain is stopped and its port $PORT is released for the next script"
 echo "Recovery exercise passed"

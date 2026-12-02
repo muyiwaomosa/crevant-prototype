@@ -16,8 +16,15 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the viewer counts switch
-# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh, the newest, first),
+# Later migrations follow the waitlist: SP-UX-002's migrations, newest first
+# (the UX2_CHAIN list below: the ads lifecycle 20261231920000,
+# scripts/db/rollback-ads-lifecycle-test.sh; the Post Connection Score 20261231910000,
+# scripts/db/rollback-post-connection-score-test.sh; Discover affinity 20261231900000,
+# scripts/db/rollback-discover-affinity-test.sh; the pilot cap configuration
+# 20261231800000, scripts/db/rollback-pilot-caps-config-test.sh; Home reposts
+# 20261231700000, scripts/db/rollback-home-feed-reposts-test.sh),
+# the viewer counts switch
+# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh),
 # the SP-UX-001 refinement
 # (20261231500000, scripts/db/rollback-ux-refinement-test.sh),
 # the SP-UX-001 baseline
@@ -164,8 +171,42 @@ ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.sche
 UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231400000')")
 UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231500000')")
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
+# SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
+UX2_CHAIN=(
+  "20261231920000|scripts/db/staging-rollback-ads-lifecycle.sql|scripts/db/rollback-ads-lifecycle-test.sh|the ads lifecycle|the rollback refuses while a later migration, a delivery limit or a status log entry exists, and otherwise restores ads.choose, saving and status changes and removes only the lifecycle"
+  "20261231910000|scripts/db/staging-rollback-post-connection-score.sql|scripts/db/rollback-post-connection-score-test.sh|the Post Connection Score|the rollback refuses while a later migration exists or the switch was changed, and otherwise removes only its functions, indexes and switch"
+  "20261231900000|scripts/db/staging-rollback-discover-affinity.sql|scripts/db/rollback-discover-affinity-test.sh|Discover affinity|the rollback refuses while a later migration exists, the switch was changed or members' choices are recorded, and otherwise restores M2's app_discover_feed and removes only its own objects"
+  "20261231800000|scripts/db/staging-rollback-pilot-caps-config.sql|scripts/db/rollback-pilot-caps-config-test.sh|the pilot cap configuration|the rollback refuses while a later migration exists or anything was recorded under it, and otherwise restores the award functions, member reads, economy switch and repost undo and removes only its own objects"
+  "20261231700000|scripts/db/staging-rollback-home-feed-reposts.sql|scripts/db/rollback-home-feed-reposts-test.sh|the Home reposts migration|the rollback refuses while a later migration exists or the switch was changed, and otherwise removes app_home_feed_page and the switch and restores M's Reposts list and app_features"
+)
+UX2_RECORDED=()
+for e in "${UX2_CHAIN[@]}"; do
+  [ "$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '${e%%|*}')")" = t ] && UX2_RECORDED+=("$e")
+done
+for i in "${!UX2_RECORDED[@]}"; do
+  IFS='|' read -r _ ux2_sql ux2_test ux2_label ux2_proves <<<"${UX2_RECORDED[$i]}"
+  # The next older migration still recorded refuses its rollback while this one is recorded.
+  if [ $((i + 1)) -lt ${#UX2_RECORDED[@]} ]; then
+    IFS='|' read -r _ next_sql _ next_label _ <<<"${UX2_RECORDED[$((i + 1))]}"
+  elif [ "$VIEWSW" = t ]; then
+    next_sql=scripts/db/staging-rollback-viewer-counts-switch.sql; next_label='the viewer counts switch'
+  else
+    next_sql=
+  fi
+  if [ -n "$next_sql" ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f "$next_sql" 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "$next_label rollback refuses while $ux2_label is recorded" \
+      || bad "$next_label rollback did not refuse while $ux2_label is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash "$ux2_test"; then
+    ok "$ux2_label: $ux2_proves"
+  else
+    bad "the rollback tests of $ux2_label failed"
+  fi
+done
 if [ "$VIEWSW" = t ]; then
-  # The newest migration (the viewer counts switch, SP-UX-001 M3) goes first.
+  # Then the viewer counts switch (SP-UX-001 M3).
   if [ "$UXREF" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-refinement.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1230,10 +1271,30 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$VIEWSW" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
-                                                          [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the viewer counts switch rollback check passes again" \
-                                                            || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          if [ ${#UX2_RECORDED[@]} -gt 0 ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback refuses while a later SP-UX-002 migration is recorded" \
+                                                              || bad "the viewer counts switch rollback did not refuse after reapply while a later SP-UX-002 migration is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback check passes again" \
+                                                              || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
                                                         fi
+                                                        # SP-UX-002: only the newest one's rollback check passes; each older one refuses.
+                                                        for i in "${!UX2_RECORDED[@]}"; do
+                                                          IFS='|' read -r _ ux2_sql _ ux2_label _ <<<"${UX2_RECORDED[$i]}"
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f "$ux2_sql" 2>&1); code=$?
+                                                          if [ $i -eq 0 ]; then
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, $ux2_label rollback check passes again" \
+                                                              || bad "$ux2_label rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          else
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, $ux2_label rollback refuses while a later migration is recorded" \
+                                                              || bad "$ux2_label rollback did not refuse after reapply while a later migration is recorded (exit $code)"
+                                                          fi
+                                                        done
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
                                                         && ok "after reapplying, the waitlist invitations rollback check passes again" \
