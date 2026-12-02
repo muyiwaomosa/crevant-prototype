@@ -18,6 +18,8 @@ whether ratification is needed. Founder-reserved decisions are in section 2.
 | DD-08 | Dec 2 | Staging database | M4/M5/M6/M6b/ads migrations verified on local stacks; hosted staging applies wait for the founder's environment approval (workflow gate), migration-only PRs prepared | Bypass the approval | Directive: do not bypass environment approval mechanisms | Low | Yes | — | Founder runs the staging workflow |
 | DD-09 | Dec 2 | UX-44 lists | Own Followers/Following lists always available; other members' lists behind `follow_lists_public` (off) until a notice line covers them; server function added to M4 (none existed) | Show all lists now | Directive: no new privacy disclosures without approval; counts already public, lists of who follows whom are new | Low | Yes (switch) | M4 branch | Yes: approve the notice line and switch-on |
 | DD-10 | Dec 2 | UX-46 toast | "Your post is live." with View post | Other wording | Concise, accurate | Low | Yes | ui branch | No |
+| DD-11 | Dec 3 | UX-41 paused Boost | While points are paused, Boost hides pending rows in Recent contributions; they return with their status when points resume | Show historical pending with a note | Founder: never imply points accumulating while paused | Low | Yes | impl 81ca64c | No |
+| DD-12 | Dec 3 | UX-37 cover | Every member gets the same default cover (option A); the per-member colour variation is retired | Keep per-member variants | Cleanest minimalist option | Low | Yes | cover 18c4b36 | With DD-01 |
 
 ## 2. Founder-reserved decisions (consolidated)
 
