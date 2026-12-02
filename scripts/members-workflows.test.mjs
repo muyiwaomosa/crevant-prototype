@@ -172,7 +172,16 @@ test('founder-only photos are approved, invitations are approved for controlled 
   assert.equal(approvals.postMediaFunctionApproved, true, 'post-media may be deployed to member Production (founder-only photos)')
   // BL-009: the waitlist bridge stays off member Production until separately approved.
   assert.equal(approvals.waitlistBridgeFunctionApproved, false, 'waitlist-bridge is not deployed to member Production yet')
-  assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'waitlistBridgeFunctionApproved'])
+  // SP-UX-002 UX-47: advertising stays off member Production (no switch, no live campaign) until approved.
+  assert.equal(approvals.adsApproved, false, 'advertising is not approved for member Production')
+  assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['adsApproved', 'invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'waitlistBridgeFunctionApproved'])
+  // The member check enforces it: the ads switch on, or a live campaign, fails while adsApproved is false (the default).
+  const check001 = read('supabase/tests-members/001_member_production.sql')
+  assert.match(check001, /\\if :\{\?ads_approved\}\n\\else\n  \\set ads_approved false\n\\endif/)
+  assert.match(check001, /if not ads_ok and coalesce\(\(select enabled from ops\.feature_switches where feature = 'ads'\), false\) then/)
+  assert.match(check001, /if not ads_ok and exists \(select 1 from ads\.campaigns where status = 'active'\) then/)
+  assert.match(read('scripts/db/members-run-checks.sh'), /-v ads_approved="\$ads"/)
+  assert.match(read('scripts/db/members-workflow-test.sh'), /member_check "\$M" "advertising switched on"/)
   assert.match(JSON.parse(read('config/supabase-projects.json')).memberProduction.ref, /^[a-z]{20}$/)
 })
 
@@ -216,6 +225,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231800000'))
   // SP-UX-002 M6b (the Post Connection Score, switched off): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231910000'))
+  // SP-UX-002 UX-47 build B (the ads lifecycle): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231920000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -249,8 +260,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5) and Post Connection Score (20261231910000, M6b).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231910000'])
+  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231910000', '20261231920000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -348,6 +359,21 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|app_features|social\.official_account|social\.is_official|point_rules|reward_settings|connection_settings|clique/.test(m6bcode))
   assert.deepEqual([...new Set(m6bcode.match(/\bsim\.[a-z_]+/g))].sort(), ['sim.normalized_text', 'sim.share_links', 'sim.share_opens', 'sim.video_sessions'])
   assert.match(m6bsql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_connection_scores', false\);/)
+  // The ads lifecycle replaces only ads.choose, saving and the two-argument status change, adds the recorded
+  // three-argument one, and never touches app_ad_for or ads.campaign_report (held 20261226000000, 20261227000000).
+  const adsql = read(`supabase/migrations/${file('20261231920000')}`)
+  assert.deepEqual(definedObjects(adsql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'table ads.campaign_status_events', 'function ads.campaign_status_events_append_only', 'trigger campaign_status_events_append_only',
+    'replace function ads.choose', 'function ads.enforce_delivery_limit', 'trigger impressions_delivery_limit',
+    'replace function public.app_founder_save_campaign', 'replace function public.app_founder_set_campaign_status',
+    'replace function public.app_founder_set_campaign_status', 'function public.app_founder_ads_lifecycle',
+  ])
+  for (const n of ['public.app_ad_for', 'ads.campaign_report', 'ads.check_targeting', 'ads.impressions_once', 'ads.category_is_sensitive', 'public.app_my_campaign_report']) {
+    assert.ok(heldNames.has(n), `${n} is defined by a held migration`)
+  }
+  for (const n of ['ads.choose', 'public.app_founder_save_campaign', 'public.app_founder_set_campaign_status']) assert.ok(!heldNames.has(n))
+  assert.ok(!/app_ad_for|campaign_report|check_targeting|impressions_once|category_is_sensitive|matched_category|feature_switches/.test(adsql.replace(/--.*$/gm, '')))
+  assert.match(adsql, /and \(c\.delivery_limit is null\n\s+or \(select count\(\*\) from ads\.impressions i where i\.campaign_id = c\.id\) < c\.delivery_limit\)/)
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

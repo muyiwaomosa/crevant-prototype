@@ -176,6 +176,9 @@ declare
   follow_list text[] := array['app_member_follow_list'];
   -- SP-UX-002 M6b (20261231910000): the Post Connection Score (cards and the author's Insights section).
   post_score text[] := array['app_post_connection_score_detail', 'app_post_connection_scores'];
+  -- SP-UX-002 ads lifecycle (20261231920000): the founder's delivery and status history, and the
+  -- three-argument status change (with a reason) beside the two-argument one.
+  ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -273,6 +276,9 @@ begin
   end if;
   if to_regprocedure('public.app_post_connection_scores(uuid[])') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || post_score) x);
+  end if;
+  if to_regclass('ads.campaign_status_events') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ads_lifecycle) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -374,6 +374,10 @@ begin
   if to_regprocedure('public.app_post_connection_scores(uuid[])') is not null then
     expected := expected || array['public.app_post_connection_scores(uuid[])', 'public.app_post_connection_score_detail(uuid)'];
   end if;
+  -- SP-UX-002 ads lifecycle (20261231920000): the founder's status change with a reason, and delivery and status history.
+  if to_regclass('ads.campaign_status_events') is not null then
+    expected := expected || array['public.app_founder_set_campaign_status(uuid,text,text)', 'public.app_founder_ads_lifecycle()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

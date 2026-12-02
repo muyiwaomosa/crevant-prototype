@@ -447,12 +447,20 @@ member_check "$M" "the marker's triggers disabled" "immutability triggers" "alte
 member_check "$M" "pg_net's schema present" "pg_net" "create schema net;"
 member_check "$M" "the marker readable by service_role" "can reach the identity marker" "grant usage on schema env_identity to service_role; grant select on env_identity.marker to service_role;"
 member_check "$M" "a missing marker" "no identity marker" "alter schema env_identity rename to env_identity_old;"
+# Advertising (adsApproved false, the default when not given): the ads switch on, or a live campaign, fails.
+member_check "$M" "advertising switched on" "advertising is switched on although ads are not approved" "update ops.feature_switches set enabled = true where feature = 'ads';"
+member_check "$M" "a live campaign" "a campaign is live although ads are not approved" "insert into ads.advertisers (id, name, website, offering, problem_solved, desired_outcome, customer_needs, objective, conversion_action, status) values ('00000000-0000-4000-8000-0000000ad5fe', 'M', 'https://m.example', 'x', 'x', 'x', 'x', 'traffic', 'x', 'approved'); insert into ads.campaigns (advertiser_id, name, status, placement, starts_on, ends_on, headline, body, cta_label, landing_url) values ('00000000-0000-4000-8000-0000000ad5fe', 'M', 'active', 'feed', current_date, current_date + 1, 'h', 'b', 'c', 'https://m.example/x');"
 out=$( { echo '\ir supabase/tests-members/001_member_production.sql'; } | psql "$M" -X -q -v ON_ERROR_STOP=1 -v photos_approved=maybe -v invitations_approved=false 2>&1); code=$?
 if [ $code -ne 0 ] && grep -q 'must be true or false' <<<"$out"; then ok "member check refuses an approval that isn't true or false"; else bad "member check with a bad approval (exit $code)"; fi
 # The approvals are read from config: true allows the feature (it does not require it).
 out=$( { echo "begin; update ops.media_settings set photos_enabled = true;"; echo '\ir supabase/tests-members/001_member_production.sql'; echo "rollback;"; } |
   psql "$M" -X -q -v ON_ERROR_STOP=1 -v photos_approved=true -v invitations_approved=false 2>&1); code=$?
 if [ $code -eq 0 ] && grep -q 'photo posting is on (approved)' <<<"$out"; then ok "with photos approved, photos on passes"; else bad "photos approved (exit $code): $out"; fi
+out=$( { echo "begin; update ops.feature_switches set enabled = true where feature = 'ads';"; echo '\ir supabase/tests-members/001_member_production.sql'; echo "rollback;"; } |
+  psql "$M" -X -q -v ON_ERROR_STOP=1 -v photos_approved=true -v invitations_approved=false -v ads_approved=true 2>&1); code=$?
+if [ $code -eq 0 ] && grep -q 'advertising is on (approved)' <<<"$out"; then ok "with ads approved, advertising on passes"; else bad "ads approved (exit $code): $out"; fi
+out=$( { echo '\ir supabase/tests-members/001_member_production.sql'; } | psql "$M" -X -q -v ON_ERROR_STOP=1 -v photos_approved=true -v invitations_approved=false -v ads_approved=maybe 2>&1); code=$?
+if [ $code -ne 0 ] && grep -q 'ads_approved must be true or false' <<<"$out"; then ok "member check refuses an ads approval that isn't true or false"; else bad "member check with a bad ads approval (exit $code)"; fi
 # Nothing above may have left a change behind.
 out=$(MEMBERS_PRODUCTION_DATABASE_URL="$M" scripts/db/members-run-checks.sh --require-all 2>&1); code=$?
 if [ $code -eq 0 ]; then ok "after the negative cases, every check still passes (each was rolled back)"; else bad "checks after the negative cases: $(grep -E 'ERROR|FAIL' <<<"$out" | head -2)"; fi

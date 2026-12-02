@@ -60,3 +60,4 @@
 054_home_feed_reposts.sql 20261231700000
 055_pilot_caps_config.sql 20261231800000
 056_post_connection_score.sql 20261231910000
+057_ads_lifecycle.sql 20261231920000
