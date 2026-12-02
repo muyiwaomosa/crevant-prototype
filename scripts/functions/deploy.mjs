@@ -45,6 +45,11 @@
 // with one named function, --no-verify-jwt, --use-api, never --prune.
 // Afterwards it checks the function list, records the version and bundle
 // hash, and tries a source download comparison (reported, never assumed).
+// Once all of that passes, it records the platform version it observed as a
+// commit status on the deployed commit (functions-deploy/<target>/<function>,
+// scripts/functions/deploy-record.mjs), which verify-functions.yml compares
+// with its deployed_version input (no new secret: it reads it with its own
+// read-only token).
 // The result is "deployed, unverified" until verify-functions.yml passes.
 //
 // delete needs only the exact target, function, phrase, operator and reason
@@ -59,6 +64,7 @@ import { fileURLToPath } from 'node:url'
 import { memberProductionProblems, NAME, REF, REGION } from '../supabase-projects.mjs'
 import { importClosure, sourceDigest } from './source-digest.mjs'
 import { approvedDeployment, ledgerProblems } from './ledger.mjs'
+import { recordContext, recordDescription } from './deploy-record.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const EVIDENCE = 'docs/function-evidence-log.md'
@@ -539,7 +545,15 @@ export async function main(argv) {
     const served = await servedBuild(baseUrl(p.ref), fn, fn === 'avatar' ? 'upload' : 'photo', build, process.env.FUNCTIONS_TEST_BASE_URL ? { tries: 3, waitMs: 100 } : {})
     if (!served.ok) failed(`the endpoint serves build ${served.served ?? 'none'}, not ${build}`)
     const summary = { state: 'deployed, unverified', target: o.target, ref: p.ref, function: fn, commit, cliVersion: f.version, build, served: served.served, bundle: f.ezbr_sha256 ?? null, sourceComparison: 'exact match' }
-    evidence([`${o.action}ed, unverified`, o.target, p.ref, fn, commit, `v${f.version} (CLI)`, operator, o.reason ?? '', `served build ${served.served}; bundle ${f.ezbr_sha256 ?? 'n/a'}; source exact match`])
+    // The platform version observed here, recorded where the verify workflow
+    // reads it (a commit status by the founder's own gh login): the workflow
+    // fails unless its deployed_version equals this.
+    const context = recordContext(o.target, fn)
+    const description = recordDescription({ version: f.version, ref: p.ref, build })
+    const posted = attempt('gh', ['api', '--method', 'POST', `repos/${owner.slug}/statuses/${commit}`, '-f', 'state=success', '-f', `context=${context}`, '-f', `description=${description}`])
+    evidence([`${o.action}ed, unverified`, o.target, p.ref, fn, commit, `v${f.version} (CLI)`, operator, o.reason ?? '', `served build ${served.served}; bundle ${f.ezbr_sha256 ?? 'n/a'}; source exact match; version record ${posted.ok ? `posted (${context}: v${f.version})` : 'NOT posted'}`])
+    if (!posted.ok) refuse(`deployed v${f.version}, serving build ${build}, but the platform version could not be recorded for the verify workflow (${posted.error}). Verification will fail until it is: post it with gh api --method POST repos/${owner.slug}/statuses/${commit} -f state=success -f context=${context} -f "description=${description}"`)
+    summary.versionRecord = { context, description }
     summary.next = `Run verify-functions.yml with target ${o.target}, function ${fn}, mode deployed, expected_commit ${commit}, deployed_version ${f.version}. Only after it passes, record the approval in config/function-deployments.json in a reviewed PR (build ${build}, verifyRunId of that run).`
     return summary
   } finally {

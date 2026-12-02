@@ -24,8 +24,10 @@ const RULES = [
   ['main only, started and re-run by the owner only', (t) => (t.split('\n').filter((l) => l === OWNER_IF).length === 1 && (t.match(/^ {4}if:/gm) ?? []).length === 1 ? null : 'owner condition missing')],
   ['read-only permission, no secret, no variable, no environment', (t) => {
     const c = noComments(t)
-    if (!/^permissions:\n {2}contents: read\n\n/m.test(c) || (c.match(/permissions:/g) ?? []).length !== 1) return 'permissions widened'
+    if (!/^permissions:\n {2}contents: read\n {2}statuses: read\n\n/m.test(c) || (c.match(/permissions:/g) ?? []).length !== 1) return 'permissions widened'
     if (/secrets\.|vars\.|environment:/.test(c)) return 'a secret, variable or environment is named'
+    // The only token is the run's own (read-only above), for the deploy record.
+    if ((c.match(/\$\{\{ github\.token \}\}/g) ?? []).length !== 1 || /GH_TOKEN|GITHUB_TOKEN/.test(c.replace('GH_TOKEN: ${{ github.token }}', ''))) return 'a token used beyond the deploy record'
     return null
   }],
   ['its own queue, separate from every database workflow', (t) => (/^concurrency:\n {2}group: verify-functions-\$\{\{ inputs\.target \}\}\n {2}cancel-in-progress: false$/m.test(t) ? null : 'wrong queue')],
@@ -36,6 +38,14 @@ const RULES = [
     return runs.some((r) => /\$\{\{/.test(r)) ? 'an expression inside run' : null
   }],
   ['the commit must be on main, and the source is exported from it', (t) => (t.includes('git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD') && t.includes('git archive --format=tar "$EXPECTED_COMMIT" supabase/functions') && /fetch-depth: 0/.test(t) ? null : 'commit checks missing')],
+  ['deployed_version must equal the platform version the deploy script recorded for the commit, before verifying', (t) => {
+    const c = noComments(t)
+    const step = /- name: The deployed version is the one the deploy script observed for this commit\n {8}if: inputs\.mode == 'deployed'\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n(?: {10}.*\n)+ {8}run: \|\n {10}set -euo pipefail\n {10}gh api --paginate "repos\/\$GITHUB_REPOSITORY\/commits\/\$EXPECTED_COMMIT\/statuses\?per_page=100" \| jq -s 'add \/\/ \[\]' > "\$RUNNER_TEMP\/statuses\.json"\n {10}node scripts\/functions\/deploy-record\.mjs check --statuses "\$RUNNER_TEMP\/statuses\.json" --target "\$TARGET" --function "\$FUNCTION" \\\n {12}--commit "\$EXPECTED_COMMIT" --version "\$DEPLOYED_VERSION" --owner "\$GITHUB_REPOSITORY_OWNER" --source-root "\$RUNNER_TEMP\/src"\n/.exec(c)
+    if (!step) return 'the deployed version check is missing or changed'
+    if (!/ {10}DEPLOYED_VERSION: \$\{\{ inputs\.deployed_version \}\}\n/.test(step[0])) return 'the check is not given the input'
+    if (c.indexOf(step[0]) > c.indexOf('- name: Verify (public requests only)') || c.indexOf(step[0]) < c.indexOf('git archive')) return 'the check must run after the export and before the verifier'
+    return null
+  }],
   ['the verifier runs with the real targets only (no test options)', (t) => (t.includes('run: node scripts/functions/verify.mjs --target "$TARGET" --function "$FUNCTION" --mode "$MODE" --commit "$EXPECTED_COMMIT" --source-root "$RUNNER_TEMP/src"') && !/--base-url|--config-root|--skip-absence/.test(noComments(t)) ? null : 'verifier call changed')],
 ]
 for (const [name, rule] of RULES) test(`${VERIFY}: ${name}`, () => assert.equal(rule(read(VERIFY)), null))
@@ -51,7 +61,12 @@ const BREAKS = [
   ['the run title records exactly what was verified', (t) => t.replace(' v${{ inputs.deployed_version }}\n', '\n')],
   ['inputs reach commands only through env (no injection)', (t) => t.replace('--target "$TARGET"', '--target "${{ inputs.target }}"')],
   ['the commit must be on main, and the source is exported from it', (t) => t.replace('git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD ||', 'true ||')],
-  ['the verifier runs with the real targets only (no test options)', (t) => t.replace('--source-root "$RUNNER_TEMP/src"', '--source-root "$RUNNER_TEMP/src" --skip-absence')],
+  ['the verifier runs with the real targets only (no test options)', (t) => t.replace('--source-root "$RUNNER_TEMP/src"\n', '--source-root "$RUNNER_TEMP/src" --skip-absence\n')],
+  ['read-only permission, no secret, no variable, no environment', (t) => t.replace('  statuses: read', '  statuses: write')],
+  ['read-only permission, no secret, no variable, no environment', (t) => t.replace('          FUNCTION: ${{ inputs.function }}\n          MODE', '          FUNCTION: ${{ inputs.function }}\n          GH_TOKEN: ${{ github.token }}\n          MODE')],
+  ['deployed_version must equal the platform version the deploy script recorded for the commit, before verifying', (t) => t.replace('--version "$DEPLOYED_VERSION"', '--version "$DEPLOYED_VERSION" || true')],
+  ['deployed_version must equal the platform version the deploy script recorded for the commit, before verifying', (t) => t.replace("        if: inputs.mode == 'deployed'\n        env:\n          GH_TOKEN", "        if: false\n        env:\n          GH_TOKEN")],
+  ['deployed_version must equal the platform version the deploy script recorded for the commit, before verifying', (t) => t.replace('          DEPLOYED_VERSION: ${{ inputs.deployed_version }}\n        run: |\n          set -euo pipefail\n          gh api', '          DEPLOYED_VERSION: 1\n        run: |\n          set -euo pipefail\n          gh api')],
 ]
 for (const [name, breakIt] of BREAKS) {
   test(`deliberate break caught: ${name}`, () => {

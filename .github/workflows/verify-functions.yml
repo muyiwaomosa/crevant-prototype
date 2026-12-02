@@ -6,7 +6,10 @@ name: Verify Edge Functions
 # function URL only. docs/FUNCTIONS-DEPLOYMENT.md.
 #
 # It changes nothing and holds no secret: no environment, no credential, only
-# public HTTPS requests. Deploying is never done here: only the founder's
+# public HTTPS requests, plus one read of the deployed commit's statuses with
+# this run's own read-only token: deployed_version must equal the platform
+# version the deploy script observed and recorded there (commit status
+# functions-deploy/<target>/<function>, scripts/functions/deploy-record.mjs). Deploying is never done here: only the founder's
 # scripts/functions/deploy.mjs deploys, from their own computer.
 #
 # A passing run is evidence, not authorization. A deployment counts as
@@ -55,6 +58,7 @@ on:
 
 permissions:
   contents: read
+  statuses: read
 
 concurrency:
   group: verify-functions-${{ inputs.target }}
@@ -94,6 +98,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      # The Dec 1 gap: deployed_version was only checked to be a number. Now it
+      # must equal the platform version scripts/functions/deploy.mjs observed
+      # after deploying this commit (its latest record, by the repository
+      # owner, for this target and function, naming this project and this
+      # commit's source digest). Read with this run's token; no new secret.
+      - name: The deployed version is the one the deploy script observed for this commit
+        if: inputs.mode == 'deployed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.target }}
+          FUNCTION: ${{ inputs.function }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          DEPLOYED_VERSION: ${{ inputs.deployed_version }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$EXPECTED_COMMIT/statuses?per_page=100" | jq -s 'add // []' > "$RUNNER_TEMP/statuses.json"
+          node scripts/functions/deploy-record.mjs check --statuses "$RUNNER_TEMP/statuses.json" --target "$TARGET" --function "$FUNCTION" \
+            --commit "$EXPECTED_COMMIT" --version "$DEPLOYED_VERSION" --owner "$GITHUB_REPOSITORY_OWNER" --source-root "$RUNNER_TEMP/src"
 
       - name: Verify (public requests only)
         env:

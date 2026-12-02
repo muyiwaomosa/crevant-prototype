@@ -22,6 +22,7 @@ not yet deployed by these tools anywhere; that follows the steps in
 | join-waitlist never runs on member Production | its runtime guard (`waitlistProjectAllowed`): elsewhere than the waitlist project, staging or local Supabase it reads no secret and stays closed |
 | Only approved, recorded commits are deployed | `scripts/functions/deploy.mjs`, on the founder's computer |
 | Independent verification | `.github/workflows/verify-functions.yml` running `scripts/functions/verify.mjs` (no secrets) |
+| The verified version is the one deployed | the deploy script's version record on the commit (`functions-deploy/<target>/<function>`), checked by the verify workflow (`scripts/functions/deploy-record.mjs`) |
 | Approval of a deployment, and rollback eligibility | `config/function-deployments.json`, changed only by a reviewed PR |
 | An audit trail with operator and reason | `docs/function-evidence-log.md`, appended by the deploy script, committed by PR |
 
@@ -143,7 +144,39 @@ doesn't, deployments fail closed until that is resolved in a reviewed change.
 
 **Deployment version evidence.** The CLI's version number is recorded but
 is self-reported by the founder's computer, so it is never trusted on its
-own. The independent evidence is the build actually served: the verify
+own.
+
+Until Dec 2, 2026 the verify workflow only checked that `deployed_version` was
+a number, so a typed version was never compared with the platform's (the
+member Production avatar rows recorded "v1" while the platform was at v3;
+see the evidence log, 2026-12-01). The workflow holds no Supabase management
+token, and adding one would need a new secret, so instead:
+
+1. After a deploy or rollback passes every check above (listed ACTIVE with a
+   new version, source exact match, the endpoint serving the new build), the
+   deploy script records the **platform version it observed** in
+   `supabase functions list`, twice: in its evidence log row
+   (`version record posted (functions-deploy/<target>/<function>: v<N>)`),
+   and as a **commit status on the deployed commit**, posted with your own
+   `gh` login: context `functions-deploy/<target>/<function>`, description
+   `deploy.mjs observed platform version <N> on <ref>, digest <first 16 of
+   the source digest>`. If it cannot post it, the script stops with
+   "REFUSED: deployed v<N>, ... could not be recorded" and prints the exact
+   `gh api` command; the evidence log says `version record NOT posted`.
+2. The verify workflow (mode `deployed`), before any request, reads that
+   commit's statuses with its own read-only `GITHUB_TOKEN`
+   (`permissions: statuses: read`; no new secret) and runs
+   `scripts/functions/deploy-record.mjs check`. It fails unless the
+   **latest** record for this target and function, posted by the repository
+   owner (records by anyone else are ignored), names this project, this
+   commit's source digest, and exactly the `deployed_version` input.
+   A deployment made before this change, or one whose record is missing,
+   cannot be verified: deploy it again with the script.
+
+This proves `deployed_version` is what the deploy script saw on the platform
+right after deploying. It does not prove the platform has not changed the
+version since (platform-side increments, as on Dec 1): the build stamp the
+runner observes (below) remains the check of what is actually served. The independent evidence is the build actually served: the verify
 workflow, on GitHub's runner, records what it observed as a run annotation
 (`Verified deployment: target, ref, function, mode, commit, observed_build`),
 only when every check passed. A rollback requires that runner-observed
@@ -169,7 +202,9 @@ function and commit.
 
 1. Run **Verify Edge Functions** (Actions tab, main) with the target,
    function, mode `deployed`, `expected_commit` and `deployed_version` the
-   deploy script printed. Its run title records all of them.
+   deploy script printed. Its run title records all of them. It fails if
+   `deployed_version` differs from the version the deploy script recorded on
+   that commit (above).
 2. Only if it passes, add the deployment to `config/function-deployments.json`
    in a reviewed PR: target, ref, function, commit, version, build stamp,
    `approvedBy` (a label, never an email), `approvedAt`, `verifyRunId`, plus
@@ -216,7 +251,8 @@ approved deploy.
 * `scripts/functions-deploy.test.mjs`: the deploy script on a throwaway repository with fake `supabase` and `gh`: every refusal (null or inconsistent member identity, the waitlist project, phrases, `--prune` and unknown flags, join-waitlist, commits, identity evidence missing, stale or mismatched, project name or region, unexpected functions, CLI version), post-deploy failures (JWT on, extra function, unchanged version, differing source), rollback authorization (no ledger entry, a verification that failed or doesn't match, a malformed ledger), and deletion (phrases, reason, operator, evidence first, absence).
 * `scripts/e2e/functions-policy-edge.sh`: real Edge runtime copies as staging, a test member reference and refused projects; the verifier passes on correct deployments and catches an unstamped copy, another commit, changed source, a wildcard CORS copy and a refusing copy; join-waitlist answers exactly as main's version on the waitlist project and staging, and on member Production stays closed without reading a secret.
 * `scripts/e2e/functions-policy-local.sh`: through the local gateway, a non-member is refused and an unauthenticated call gets 401 from any Origin, and a member is served the same from allowed and disallowed origins.
-* `scripts/functions-workflows.test.mjs`: the verify workflow (owner only, no secrets or environment, its own queue, inputs through env only, no deploys), with deliberate breaks; references, approvals, the ledger and the cross-file agreements.
+* `scripts/functions-workflows.test.mjs`: the verify workflow (owner only, no secrets or environment, read-only permissions including `statuses: read`, its own queue, inputs through env only, no deploys, the deployed version check before the verifier), with deliberate breaks; references, approvals, the ledger and the cross-file agreements.
+* `scripts/functions-deploy.test.mjs` also covers the version record: posted after a deploy and a rollback with the observed version, a failed post refused and logged, and `deploy-record.mjs check` (match, the Dec 1 mismatch, missing, older, another owner's, another target's or project's, another digest, malformed input).
 
 ## Residual risks
 
