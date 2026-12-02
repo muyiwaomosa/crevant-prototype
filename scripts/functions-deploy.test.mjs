@@ -775,3 +775,56 @@ test('unit: the deploy record, and the verify workflow\'s check of deployed_vers
     assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /^PASS/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('unit: with no deploy record, the reviewed ledger stands in (deployments made before the record existed)', () => {
+  const ledger = JSON.parse(readFileSync(join(SRC, 'config/function-deployments.json'), 'utf8'))
+  const PROD = 'brfdqkondnnzsguailcc'
+  const a49 = 'a49e48c7229f569927ef745061bf2e935ed324e8'
+  const opts = (over = {}) => ({ target: 'member-production', ref: PROD, fn: 'avatar', owner: 'founder', commit: a49, digest: '885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', ledger, ...over })
+  // Existing approved deployments verify without a redeploy.
+  assert.equal(checkRecordedVersion([], { ...opts(), version: '4' }).ok, true)
+  assert.equal(checkRecordedVersion([], { ...opts({ fn: 'post-media', digest: 'fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c' }), version: '4' }).ok, true)
+  const d15 = 'd15e14829c44b18ff303c4ed0e907247a86b77e2'
+  assert.equal(checkRecordedVersion([], { ...opts({ target: 'staging', ref: STAGING, fn: 'post-media', commit: d15, digest: 'fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c' }), version: '10' }).ok, true)
+  assert.equal(checkRecordedVersion([], { ...opts({ target: 'staging', ref: STAGING, commit: d15 }), version: '11' }).ok, true)
+  // Without a digest (not given), the version alone must match.
+  assert.equal(checkRecordedVersion([], { ...opts({ digest: undefined }), version: '4' }).ok, true)
+  // Otherwise it fails as before.
+  let r = checkRecordedVersion([], { ...opts(), version: '1' })
+  assert.equal(r.ok, false); assert.match(r.message, /ledger has only v4 .* not v1/)
+  r = checkRecordedVersion([], { ...opts({ target: 'staging', ref: STAGING }), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /no entry/)
+  r = checkRecordedVersion([], { ...opts({ commit: 'c'.repeat(40) }), version: '4' })
+  assert.equal(r.ok, false, 'another commit')
+  r = checkRecordedVersion([], { ...opts({ fn: 'post-media' }), version: '4' })
+  assert.equal(r.ok, false, 'the entry\'s build must be this commit\'s source digest'); assert.match(r.message, /for build/)
+  r = checkRecordedVersion([], { ...opts({ ledger: { deployments: [{ ...ledger.deployments[0], extra: 1 }] } }), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /ledger is invalid/)
+  r = checkRecordedVersion([], { ...opts({ ledger: undefined }), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /no deploy record/)
+  // A record by someone else does not count, and does not block the ledger fallback.
+  const foreign = { id: 9, context: 'functions-deploy/member-production/avatar', description: `deploy.mjs observed platform version 1 on ${PROD}, digest 885b46b8cdec0b73`, creator: { login: 'someone' }, created_at: '2026-12-02T00:00:00Z' }
+  assert.equal(checkRecordedVersion([foreign], { ...opts(), version: '4' }).ok, true)
+  // Once the deploy script has recorded a version on the commit, the record decides, not the ledger.
+  const own = { ...foreign, creator: { login: 'founder' }, description: `deploy.mjs observed platform version 5 on ${PROD}, digest 885b46b8cdec0b73` }
+  r = checkRecordedVersion([own], { ...opts(), version: '4' })
+  assert.equal(r.ok, false); assert.match(r.message, /recorded platform version 5 .* not 4/)
+  assert.equal(checkRecordedVersion([own], { ...opts(), version: '5' }).ok, true)
+
+  // The workflow's command: the ledger and project from config, the digest from the exported source
+  // (here the working tree, with a ledger written for it: CI checks out one commit only).
+  const dir = mkdtempSync(join(tmpdir(), 'deploy-record-ledger-'))
+  try {
+    const file = join(dir, 'statuses.json')
+    writeFileSync(file, '[]')
+    mkdirSync(join(dir, 'config'))
+    cpSync(join(SRC, 'config/supabase-projects.json'), join(dir, 'config/supabase-projects.json'))
+    const c = 'c'.repeat(40)
+    const digest = sh(SRC, 'node', ['scripts/functions/source-digest.mjs', '.', 'avatar'])
+    const entry = { ...ledger.deployments.find((e) => e.target === 'member-production' && e.function === 'avatar'), commit: c, version: 7, build: `${c}.${digest}` }
+    writeFileSync(join(dir, 'config/function-deployments.json'), JSON.stringify({ deployments: [entry] }))
+    const base = { statuses: file, target: 'member-production', function: 'avatar', commit: c, owner: 'founder', 'source-root': SRC, 'config-root': dir }
+    assert.equal(runCheck({ ...base, version: '7' }).ok, true)
+    assert.equal(runCheck({ ...base, version: '6' }).ok, false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

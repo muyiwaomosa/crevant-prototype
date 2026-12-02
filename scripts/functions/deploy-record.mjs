@@ -10,7 +10,11 @@
 // .github/workflows/verify-functions.yml reads the commit's statuses with its
 // own read-only GITHUB_TOKEN and fails unless the latest such record, posted
 // by the repository owner, names this project and exactly the deployed_version
-// it was given. A typed version that differs from what the deploy script saw
+// it was given. Deployments made before the record existed have none: for
+// those (no record by the owner at all, on this commit), the reviewed ledger
+// on main (config/function-deployments.json) stands in, and passes only with
+// an entry for exactly this target, project, function, commit and version
+// whose build is this commit's source digest. A typed version that differs from what the deploy script saw
 // on the platform (the Dec 1 "v1" rows) can no longer pass.
 //
 //   node scripts/functions/deploy-record.mjs check --statuses <file> --target <t> --function <f>
@@ -19,6 +23,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sourceDigest } from './source-digest.mjs'
+import { ledgerProblems } from './ledger.mjs'
 
 export const RECORD_PREFIX = 'functions-deploy'
 const DESCRIPTION = /^deploy\.mjs observed platform version ([1-9][0-9]{0,5}) on ([a-z0-9]{20}), digest ([0-9a-f]{16})$/
@@ -50,7 +55,7 @@ export function parseRecord(description) {
  * statuses: GitHub's list for the commit. Only records by the repository owner
  * count. Returns { ok, message, recorded }.
  */
-export function checkRecordedVersion(statuses, { target, ref, fn, version, owner, digest }) {
+export function checkRecordedVersion(statuses, { target, ref, fn, version, owner, digest, commit, ledger }) {
   if (!Array.isArray(statuses)) return { ok: false, message: 'the commit\'s statuses could not be read' }
   const want = /^[1-9][0-9]{0,5}$/.test(String(version ?? '')) ? Number(version) : NaN
   if (!Number.isInteger(want)) return { ok: false, message: `deployed_version must be a positive whole number (got ${version})` }
@@ -60,6 +65,20 @@ export function checkRecordedVersion(statuses, { target, ref, fn, version, owner
     .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')) || (b.id ?? 0) - (a.id ?? 0))
   if (ours.length === 0) {
     const others = statuses.filter((s) => s && s.context === context).length
+    const ignored = others ? ` (${others} record(s) by someone else ignored)` : ''
+    // Fallback for deployments made before the record existed: the reviewed ledger on main.
+    if (ledger !== undefined) {
+      const problems = ledgerProblems(ledger)
+      if (problems.length) return { ok: false, message: `no deploy record (${context}) on this commit, and the ledger is invalid: ${problems.join('; ')}` }
+      const entries = ledger.deployments.filter((e) => e.target === target && e.ref === ref && e.function === fn && e.commit === commit)
+      const entry = entries.find((e) => e.version === want)
+      if (!entry) {
+        const have = entries.map((e) => `v${e.version}`).join(', ')
+        return { ok: false, message: `no deploy record (${context}) by ${owner} on this commit${ignored}, and the ledger has ${have ? `only ${have}` : 'no entry'} for ${fn} on ${target} (${ref}) at this commit, not v${want}` }
+      }
+      if (digest !== undefined && entry.build !== `${commit}.${digest}`) return { ok: false, message: `the ledger's ${fn} v${want} entry is for build ${entry.build}, not this commit's ${commit}.${digest}` }
+      return { ok: true, message: `no deploy record on this commit (deployed before records existed); the reviewed ledger approves ${fn} v${want} on ${target} (${ref}) at this commit, build matching${ignored}`, ledgerEntry: entry }
+    }
     return { ok: false, message: `no deploy record (${context}) by ${owner} on this commit${others ? ` (${others} by someone else, ignored)` : ''}: scripts/functions/deploy.mjs records the platform version it observed after every deploy and rollback; without it the deployed version cannot be checked` }
   }
   const latest = ours[0]
@@ -91,7 +110,8 @@ export function runCheck(o) {
   if (!/^[a-z0-9]{20}$/.test(ref ?? '')) throw new Error(`no valid ${o.target} reference in config/supabase-projects.json`)
   const statuses = JSON.parse(readFileSync(o.statuses, 'utf8'))
   const digest = o['source-root'] ? sourceDigest(o['source-root'], o.function) : undefined
-  return checkRecordedVersion(statuses, { target: o.target, ref, fn: o.function, version: o.version, owner: o.owner, digest })
+  const ledger = JSON.parse(readFileSync(join(o['config-root'] ?? '.', 'config/function-deployments.json'), 'utf8'))
+  return checkRecordedVersion(statuses, { target: o.target, ref, fn: o.function, version: o.version, owner: o.owner, digest, commit: o.commit, ledger })
 }
 
 if (/[\\/]scripts[\\/]functions[\\/]deploy-record\.mjs$/.test(process.argv[1] ?? '')) {

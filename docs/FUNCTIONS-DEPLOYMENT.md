@@ -170,8 +170,17 @@ token, and adding one would need a new secret, so instead:
    **latest** record for this target and function, posted by the repository
    owner (records by anyone else are ignored), names this project, this
    commit's source digest, and exactly the `deployed_version` input.
-   A deployment made before this change, or one whose record is missing,
-   cannot be verified: deploy it again with the script.
+3. **Deployments made before the record existed** (for example member
+   Production post-media v4 and avatar v4 at `a49e48c`, staging post-media
+   v10 and avatar v11 at `d15e148`) have no record on their commit. Only when
+   the commit has **no** record by the repository owner for this target and
+   function, the reviewed ledger on main (`config/function-deployments.json`)
+   stands in: the check passes only if the ledger is valid and has an entry
+   for exactly this target, project, function and commit with exactly
+   `deployed_version`, whose `build` is `<commit>.<this commit's source
+   digest>`. Otherwise it fails as before (redeploy with the script, which
+   posts a record). Once a record exists on the commit, the latest record
+   decides and the ledger is not consulted.
 
 This proves `deployed_version` is what the deploy script saw on the platform
 right after deploying. It does not prove the platform has not changed the
@@ -252,7 +261,7 @@ approved deploy.
 * `scripts/e2e/functions-policy-edge.sh`: real Edge runtime copies as staging, a test member reference and refused projects; the verifier passes on correct deployments and catches an unstamped copy, another commit, changed source, a wildcard CORS copy and a refusing copy; join-waitlist answers exactly as main's version on the waitlist project and staging, and on member Production stays closed without reading a secret.
 * `scripts/e2e/functions-policy-local.sh`: through the local gateway, a non-member is refused and an unauthenticated call gets 401 from any Origin, and a member is served the same from allowed and disallowed origins.
 * `scripts/functions-workflows.test.mjs`: the verify workflow (owner only, no secrets or environment, read-only permissions including `statuses: read`, its own queue, inputs through env only, no deploys, the deployed version check before the verifier), with deliberate breaks; references, approvals, the ledger and the cross-file agreements.
-* `scripts/functions-deploy.test.mjs` also covers the version record: posted after a deploy and a rollback with the observed version, a failed post refused and logged, and `deploy-record.mjs check` (match, the Dec 1 mismatch, missing, older, another owner's, another target's or project's, another digest, malformed input).
+* `scripts/functions-deploy.test.mjs` also covers the version record: posted after a deploy and a rollback with the observed version, a failed post refused and logged, and `deploy-record.mjs check` (match, the Dec 1 mismatch, missing, older, another owner's, another target's or project's, another digest, malformed input), and the ledger fallback (the existing approved deployments pass; another version, target, commit or build, an invalid ledger, or no ledger fail; a record on the commit takes precedence).
 
 ## Residual risks
 

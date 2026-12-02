@@ -104,6 +104,8 @@ jobs:
       # after deploying this commit (its latest record, by the repository
       # owner, for this target and function, naming this project and this
       # commit's source digest). Read with this run's token; no new secret.
+      # With no record on the commit (deployed before records existed), the
+      # reviewed ledger on main must hold exactly this version and build.
       - name: The deployed version is the one the deploy script observed for this commit
         if: inputs.mode == 'deployed'
         env:
