@@ -232,7 +232,10 @@ const makePhoto = (page, w, h) =>
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)
   await pageP.getByRole('button', { name: 'Post', exact: true }).click()
-  // The post card, not the text: the composer's textarea holds the same text until the post is saved.
+  // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
+  await pageP.waitForURL(`${APP}/app`)
+  await pageP.getByRole('button', { name: 'View post' }).last().click()
+  await pageP.waitForURL(/\/app\/post\//)
   await pageP.getByTestId('post').filter({ hasText: `Just text (${RUN})` }).first().waitFor()
   check('text-only posting still works', sql(`select media_kind is null from social.posts where body = 'Just text (${RUN})'`) === 't')
 

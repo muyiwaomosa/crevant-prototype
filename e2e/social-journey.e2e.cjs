@@ -543,7 +543,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await choice.getByRole('radio', { name: 'My Clique' }).click()
     await pageB.waitForURL(/[?&]feed=clique/)
     await pageB.getByTestId('post').first().waitFor()
-    const authors = await pageB.getByTestId('post').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('aria-label')))])
+    // All's cards stay on screen until My Clique's answer arrives: read once the list has settled.
+    const cliqueAuthors = () => pageB.getByTestId('post').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('aria-label')))])
+    let authors = await cliqueAuthors()
+    for (let i = 0; i < 10 && JSON.stringify(authors) !== JSON.stringify(['Post by Aye Teacher']); i++) {
+      await pageB.waitForTimeout(500)
+      authors = await cliqueAuthors()
+    }
     check('My Clique lists only the Clique\'s posts', JSON.stringify(authors) === JSON.stringify(['Post by Aye Teacher']), authors.join(','))
     {
       // Let the choice's colour change settle (150 ms) before reading contrast.
@@ -639,6 +645,10 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     const twice = `Pressed twice (${RUN})`
     await pageA.getByLabel('Write a post').fill(twice)
     await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).dblclick())
+    // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
+    await pageA.waitForURL(`${APP}/app`)
+    await pageA.getByRole('button', { name: 'View post' }).last().click()
+    await pageA.waitForURL(/\/app\/post\//)
     await pageA.getByTestId('post').filter({ hasText: twice }).waitFor()
     await pageA.waitForTimeout(500) // room for a second request, if one had been sent
     const dbl = countWhere('social.posts', `author_id = '${idA}' and body = '${twice}'`)
@@ -659,16 +669,16 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageA.getByText("We couldn't reach Splitpost. Check your connection and try again.").waitFor()
     check('when the answer is lost, the server has already stored the post', countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`).n === 1)
     const retried = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).click())
+    // Publishing returned to Home (UX-46); View post opens the post's own page, where comments are.
+    await pageA.waitForURL(`${APP}/app`)
+    await pageA.getByRole('button', { name: 'View post' }).last().click()
+    await pageA.waitForURL(/\/app\/post\//)
     await pageA.getByTestId('post').filter({ hasText: lost }).waitFor()
     const once = countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`)
     check('a retry after a lost answer is accepted and the post is stored once', retried === 200 && once.n === 1, `status ${retried}; ${once.detail}; page sent app_create_post: ${writesTo('app_create_post')}`)
     await pageA.unroute('**/rest/v1/rpc/app_create_post')
 
     // The same for a comment, on that post.
-    // Publishing returned to Home (UX-46); View post opens the post's own page, where comments are.
-    await pageA.waitForURL(`${APP}/app`)
-    await pageA.getByRole('button', { name: 'View post' }).click()
-    await pageA.waitForURL(/\/app\/post\//)
     const said = `Said once (${RUN})`
     let droppedComment = false
     await pageA.route('**/rest/v1/rpc/app_add_comment', async (route) => {
