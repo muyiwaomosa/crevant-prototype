@@ -351,6 +351,17 @@ begin
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
                                   'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
+  -- SP-UX-002 M5 (20261231800000): the founder's pilot economy observation, read only (founder check inside).
+  if to_regprocedure('sim.pilot_shadow(timestamp with time zone, timestamp with time zone)') is not null then
+    expected := expected || array['public.app_founder_pilot_caps(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_creator_cap(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_pilot_concentration(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_time_to_qualify(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_engagement_vs_issuance(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_cohort_trends(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_pilot_patterns(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_pilot_operations(timestamp with time zone,timestamp with time zone)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

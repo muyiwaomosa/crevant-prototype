@@ -78,6 +78,9 @@ scripts/db/viewed-state-concurrency-test.sh
 # Two real sessions at once: one feedback entry per send (Build 5.2c).
 scripts/db/feedback-concurrency-test.sh
 
+# Two real sessions at once: a repost undo and a month close never both act on one award (SP-UX-002 M5).
+scripts/db/repost-undo-concurrency-test.sh
+
 # Two real sessions at once: one photo post per request id (Build 5.3).
 scripts/db/photo-concurrency-test.sh
 

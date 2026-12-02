@@ -6337,6 +6337,33 @@ describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () 
     expect(screen.queryAllByTestId('boost-next-step')).toHaveLength(0)
   })
 
+  it('shows no daily or per-action limit the server reports as none (SP-UX-002 M5: aggregate caps observed), and the per-creator limit only while reported', async () => {
+    // app_boost_overview returns daily_issuance null (mapped to a 0 limit) and null per-action counts for post actions.
+    const observed = (creator: number | null) =>
+      OVERVIEW({
+        actions: OVERVIEW().actions.map((a) => (a.action === 'qualified_referral' ? a : { ...a, dailyLimit: null, usedToday: null, leftToday: null })),
+        dailyIssuance: { limit: 0, usedToday: 0, leftToday: 0 },
+        creatorDailyLimit: creator,
+      })
+    const f = fakeApi()
+    f.ux.boost = observed(100)
+    renderApp('/app/boost', f.api)
+    await screen.findByTestId('boost-body')
+    expect(screen.getByTestId('boost-today').textContent).toContain('+12')
+    expect(screen.getByTestId('boost-today').textContent).not.toMatch(/left|of 200/)
+    expect(screen.queryByTestId('boost-limit')).toBeNull()
+    const rows = screen.getAllByTestId('boost-earn-row')
+    expect(rows.filter((r) => within(r).queryByTestId('boost-left')).map((r) => r.getAttribute('data-action'))).toEqual(['qualified_referral'])
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Up to 100 points a day from one creator. Only what Splitpost records counts.')
+    expect(page().textContent).not.toMatch(/200 points a day|of [35] left|done for today|Daily limit/)
+    cleanup()
+    const g = fakeApi()
+    g.ux.boost = observed(null)
+    renderApp('/app/boost', g.api)
+    await screen.findByTestId('boost-body')
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Only what Splitpost records counts.')
+  })
+
   it('suggests catching up with the Clique only when there is unseen Clique content', async () => {
     const f = fakeApi()
     f.ux.boost = OVERVIEW()

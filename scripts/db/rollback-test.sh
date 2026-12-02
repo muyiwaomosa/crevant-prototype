@@ -16,8 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the viewer counts switch
-# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh, the newest, first),
+# Later migrations follow the waitlist: the pilot cap configuration
+# (20261231800000, scripts/db/rollback-pilot-caps-config-test.sh, the newest, first),
+# the viewer counts switch
+# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh),
 # the SP-UX-001 refinement
 # (20261231500000, scripts/db/rollback-ux-refinement-test.sh),
 # the SP-UX-001 baseline
@@ -164,8 +166,23 @@ ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.sche
 UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231400000')")
 UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231500000')")
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
+PILOTCAPS=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231800000')")
+if [ "$PILOTCAPS" = t ]; then
+  # The newest migration (the pilot cap configuration, SP-UX-002 M5) goes first.
+  if [ "$VIEWSW" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the viewer counts switch rollback refuses while the pilot cap configuration is recorded" \
+      || bad "the viewer counts switch rollback did not refuse while the pilot cap configuration is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-pilot-caps-config-test.sh; then
+    ok "pilot cap configuration: the rollback refuses while a later migration exists or anything was recorded under it, and otherwise restores the award functions, member reads, economy switch and repost undo and removes only its own objects"
+  else
+    bad "the pilot cap configuration rollback tests failed"
+  fi
+fi
 if [ "$VIEWSW" = t ]; then
-  # The newest migration (the viewer counts switch, SP-UX-001 M3) goes first.
+  # Then the viewer counts switch (SP-UX-001 M3).
   if [ "$UXREF" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-refinement.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1230,9 +1247,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$VIEWSW" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+                                                          if [ "$PILOTCAPS" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback refuses while the pilot cap configuration is recorded" \
+                                                              || bad "the viewer counts switch rollback did not refuse after reapply while the pilot cap configuration is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback check passes again" \
+                                                              || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$PILOTCAPS" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-pilot-caps-config.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the viewer counts switch rollback check passes again" \
-                                                            || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the pilot cap configuration rollback check passes again" \
+                                                            || bad "pilot cap configuration rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
