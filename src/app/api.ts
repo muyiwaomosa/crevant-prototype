@@ -502,6 +502,15 @@ export interface Campaign {
   creative_kind?: 'text' | 'image' | 'video'
   media_path?: string | null
   media_alt?: string | null
+  /** Optional total number of served ads; serving stops once reached (20261231920000). */
+  delivery_limit?: number | null
+}
+/** A campaign's delivery and status history (20261231920000), founder only. */
+export interface CampaignLifecycle {
+  campaign_id: string
+  delivery_limit: number | null
+  served: number
+  events: Array<{ from: Campaign['status'] | null; to: Campaign['status']; reason: string; by: string; at: string }>
 }
 export interface AdsAdmin {
   advertisers: Advertiser[]
@@ -1205,7 +1214,12 @@ export interface AppApi {
   founderSaveAdvertiser(a: Partial<Advertiser>): Promise<string>
   founderReviewAdvertiser(id: string, approve: boolean, note?: string): Promise<void>
   founderSaveCampaign(c: Partial<Campaign>): Promise<string>
-  founderSetCampaignStatus(id: string, status: Campaign['status']): Promise<void>
+  /** Publish, pause, resume or end, with the reason recorded (20261231920000; the reason is dropped before it). */
+  founderSetCampaignStatus(id: string, status: Campaign['status'], reason?: string): Promise<void>
+  /** Delivery against the limit and the status history per campaign; null before 20261231920000. */
+  founderAdsLifecycle(): Promise<CampaignLifecycle[] | null>
+  /** The public address of a file in the ad-creatives bucket (for the founder's preview); null when it can't be built. */
+  adCreativeUrl(path: string): string | null
   founderCampaignReport(id: string): Promise<CampaignReport>
   founderRecordConversions(id: string, month: string, verified: number, note: string, selfReported?: number | null): Promise<void>
   /** Intelligence (20261210000000). Null before the migration. */
@@ -1477,6 +1491,11 @@ const MESSAGES: Record<string, string> = {
   already_attributed: 'That campaign month already has its revenue recorded.',
   no_impressions: 'This campaign had no valid impressions that month.',
   creative_missing: 'Upload the image or video to the ad-creatives bucket first (JPEG, PNG or WebP image, or MP4 video up to 8 MB).',
+  campaign_live: 'Pause the campaign before editing it.',
+  campaign_ended: "An ended campaign can't be changed or restarted.",
+  invalid_transition: "That status change isn't allowed. Drafts are published, live campaigns paused, paused ones resumed, and any can be ended.",
+  campaign_dates_passed: 'The end date has passed. Change the dates first.',
+  delivery_limit_reached: 'This campaign has reached its delivery limit. Raise the limit to resume it.',
   restricted: "You can't post, comment or repost while a restriction is in place. Your notices say when it ends.",
   suspended: 'Your account is suspended. You can still read your notices and appeal.',
   ladder_step_required:
@@ -3710,7 +3729,24 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     founderReviewAdvertiser: (id, approve, note) =>
       rpc<void>('app_founder_review_advertiser', { p_advertiser: id, p_approve: approve, p_note: note?.trim() || null }),
     founderSaveCampaign: (c) => rpc<string>('app_founder_save_campaign', { p: c }),
-    founderSetCampaignStatus: (id, status) => rpc<void>('app_founder_set_campaign_status', { p_campaign: id, p_status: status }),
+    async founderSetCampaignStatus(id, status, reason) {
+      const why = reason?.trim()
+      if (why) {
+        const { error } = await client.rpc('app_founder_set_campaign_status', { p_campaign: id, p_status: status, p_reason: why })
+        if (!error) return
+        if (!isMissingFunction(error, 'app_founder_set_campaign_status')) throw toAppError(error)
+      }
+      await rpc<void>('app_founder_set_campaign_status', { p_campaign: id, p_status: status })
+    },
+    async founderAdsLifecycle() {
+      const { data, error } = await client.rpc('app_founder_ads_lifecycle')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ads_lifecycle')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as CampaignLifecycle[]).map((l) => ({ ...l, served: num(l.served), delivery_limit: l.delivery_limit ?? null }))
+    },
+    adCreativeUrl: (path) => (path ? client.storage.from('ad-creatives').getPublicUrl(path).data.publicUrl : null),
     async founderCampaignReport(id) {
       return toCampaignReport(await rpc<Record<string, unknown>>('app_founder_campaign_report', { p_campaign: id }))
     },

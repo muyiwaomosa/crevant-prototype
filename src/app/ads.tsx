@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import clsx from 'clsx'
 import { ExternalLink, Megaphone } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
@@ -12,6 +13,7 @@ import {
   type AdsAdmin,
   type Advertiser,
   type Campaign,
+  type CampaignLifecycle,
   type CampaignReport,
 } from './api'
 import { useAppApi } from './AppApiContext'
@@ -397,7 +399,10 @@ function Picks({
       )}
       <div className="mt-1 flex flex-wrap gap-2">
         {options.map((o) => (
-          <label key={o.slug} className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-meta has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600">
+          <label
+            key={o.slug}
+            className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-meta has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600"
+          >
             <input
               type="checkbox"
               checked={value.includes(o.slug)}
@@ -471,142 +476,452 @@ function AdvertiserForm({ admin, onSaved }: { admin: AdsAdmin; onSaved: () => Pr
   )
 }
 
-function CampaignForm({ admin, onSaved }: { admin: AdsAdmin; onSaved: () => Promise<void> }) {
-  const api = useAppApi()
+type CampaignDraft = {
+  id?: string
+  advertiser_id: string
+  name: string
+  placement: Campaign['placement']
+  categories: string[]
+  context_topics: string[]
+  allow_general: boolean
+  starts_on: string
+  ends_on: string
+  daily_cap: string
+  price: string
+  delivery_limit: string
+  headline: string
+  body: string
+  cta_label: string
+  landing_url: string
+  creative_kind: 'text' | 'image' | 'video'
+  media_path: string
+  media_alt: string
+}
+
+function draftOf(c: Campaign | undefined, admin: AdsAdmin): CampaignDraft {
   const today = new Date().toISOString().slice(0, 10)
   const later = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
-  const approved = admin.advertisers.filter((x) => x.status === 'approved')
-  const empty = {
-    advertiser_id: approved[0]?.id ?? '',
-    name: '',
-    placement: 'both',
-    categories: [] as string[],
-    context_topics: [] as string[],
-    allow_general: false,
-    starts_on: today,
-    ends_on: later,
-    daily_cap: '3',
-    price: '',
-    headline: '',
-    body: '',
-    cta_label: 'Learn more',
-    landing_url: 'https://',
-    creative_kind: 'text',
-    media_path: '',
-    media_alt: '',
+  if (!c) {
+    const approved = admin.advertisers.filter((x) => x.status === 'approved')
+    return {
+      advertiser_id: approved[0]?.id ?? '',
+      name: '',
+      placement: 'both',
+      categories: [],
+      context_topics: [],
+      allow_general: false,
+      starts_on: today,
+      ends_on: later,
+      daily_cap: '3',
+      price: '',
+      delivery_limit: '',
+      headline: '',
+      body: '',
+      cta_label: 'Learn more',
+      landing_url: 'https://',
+      creative_kind: 'text',
+      media_path: '',
+      media_alt: '',
+    }
   }
-  const [c, setC] = useState(empty)
+  return {
+    id: c.id,
+    advertiser_id: c.advertiser_id,
+    name: c.name,
+    placement: c.placement,
+    categories: c.categories,
+    context_topics: c.context_topics,
+    allow_general: c.allow_general,
+    starts_on: c.starts_on,
+    ends_on: c.ends_on,
+    daily_cap: String(c.daily_cap),
+    price: c.price_cents ? (c.price_cents / 100).toFixed(2) : '',
+    delivery_limit: c.delivery_limit ? String(c.delivery_limit) : '',
+    headline: c.headline,
+    body: c.body,
+    cta_label: c.cta_label,
+    landing_url: c.landing_url,
+    creative_kind: c.creative_kind ?? 'text',
+    media_path: c.media_path ?? '',
+    media_alt: c.media_alt ?? '',
+  }
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The ad exactly as members see it (the same card, label and button as AdSlot),
+ * built from the form. Nothing is served or recorded, and its controls do nothing.
+ */
+export function AdPreview({
+  advertiser,
+  draft,
+  mediaUrl,
+}: {
+  advertiser: string
+  draft: Pick<CampaignDraft, 'placement' | 'headline' | 'body' | 'cta_label' | 'landing_url' | 'creative_kind' | 'media_alt'>
+  mediaUrl: string | null
+}) {
+  const variants: Array<{ key: AdSurface; title: string; label: string }> = []
+  if (draft.placement !== 'content') variants.push({ key: 'feed', title: 'In the Home feed', label: advertiser || 'Advertiser' })
+  if (draft.placement !== 'feed') variants.push({ key: 'content', title: "Under a creator's post", label: "shown with a creator's post" })
+  return (
+    <div data-testid="ad-preview" aria-label="Preview as members see it" role="region" className="space-y-3">
+      <p className="text-caption font-bold uppercase tracking-wide text-ink-600">Preview as members see it</p>
+      <p className="text-meta text-ink-600">A preview only: nothing is served or recorded, and its buttons do nothing.</p>
+      {variants.map((v) => (
+        <div key={v.key} data-testid={`ad-preview-${v.key}`}>
+          <p className="mb-1 text-meta font-semibold text-ink-700">{v.title}</p>
+          <Card className="border border-dashed border-ink-200 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-caption font-bold uppercase tracking-wide text-ink-600">
+                <Megaphone className="h-3.5 w-3.5" aria-hidden="true" /> Sponsored · {v.label}
+              </p>
+              <span className="text-meta font-semibold text-brand-700 underline underline-offset-2">Why this ad</span>
+            </div>
+            {draft.creative_kind === 'image' && mediaUrl && (
+              <img src={mediaUrl} alt={draft.media_alt} className="mt-3 max-h-80 w-full rounded-2xl bg-ink-100 object-cover" />
+            )}
+            {draft.creative_kind === 'video' && mediaUrl && (
+              <AdVideo url={mediaUrl} label={draft.media_alt} onPlayed={() => undefined} onEnded={() => undefined} />
+            )}
+            {draft.creative_kind !== 'text' && !mediaUrl && (
+              <div className="mt-3 flex aspect-video w-full items-center justify-center rounded-2xl bg-ink-100 text-meta text-ink-600">Choose the file</div>
+            )}
+            <p className="mt-2 font-display text-subhead font-bold text-ink-900">{draft.headline || 'Headline'}</p>
+            <p className="mt-1 text-body text-ink-700">{draft.body || 'Text'}</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-meta text-ink-600">{hostOf(draft.landing_url)}</span>
+              <span className={buttonClass('secondary', 'sm')} aria-hidden="true">
+                {draft.cta_label || 'Learn more'} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-meta font-semibold text-ink-600" aria-hidden="true">
+              <span>Relevant</span>
+              <span>Not relevant</span>
+              <span>Hide this ad</span>
+              <span>Report ad</span>
+            </div>
+          </Card>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function CampaignForm({
+  admin,
+  campaign,
+  onSaved,
+  onCancel,
+}: {
+  admin: AdsAdmin
+  /** A saved draft or paused campaign to edit (live campaigns are locked; ended ones are final). */
+  campaign?: Campaign
+  onSaved: () => Promise<void>
+  onCancel?: () => void
+}) {
+  const api = useAppApi()
+  const approved = admin.advertisers.filter((x) => x.status === 'approved' || x.id === campaign?.advertiser_id)
+  const [c, setC] = useState<CampaignDraft>(() => draftOf(campaign, admin))
   const [error, setError] = useState<unknown>(null)
-  const up = (k: keyof typeof empty) => (v: string) => setC((x) => ({ ...x, [k]: v }))
+  const editing = !!campaign
+  const up = (k: keyof CampaignDraft) => (v: string) => setC((x) => ({ ...x, [k]: v }))
   async function save() {
     setError(null)
     try {
       if (!c.advertiser_id) throw new AppApiError('advertiser_not_approved')
-      const { price, daily_cap, ...rest } = c
-      await api.founderSaveCampaign({ ...rest, daily_cap: Number(daily_cap) || 3, price_cents: Math.round(Number(price || 0) * 100) } as Partial<Campaign>)
-      setC(empty)
+      const { price, daily_cap, delivery_limit, ...rest } = c
+      const limit = delivery_limit.trim() === '' ? null : Number(delivery_limit)
+      if (limit !== null && (!Number.isInteger(limit) || limit < 1)) throw new AppApiError('invalid_request')
+      await api.founderSaveCampaign({
+        ...rest,
+        daily_cap: Number(daily_cap) || 3,
+        price_cents: Math.round(Number(price || 0) * 100),
+        delivery_limit: limit,
+      } as Partial<Campaign>)
+      if (!editing) setC(draftOf(undefined, admin))
       await onSaved()
     } catch (e) {
       setError(e)
     }
   }
+  const advertiser = admin.advertisers.find((x) => x.id === c.advertiser_id)?.name ?? ''
+  const mediaUrl = c.creative_kind !== 'text' && c.media_path ? api.adCreativeUrl(c.media_path) : null
   return (
-    <Card className="space-y-3 p-5">
-      <h3 className="font-display text-base font-bold text-ink-900">New campaign</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold text-ink-800">
-          Advertiser (approved)
-          <select aria-label="Advertiser (approved)" value={c.advertiser_id} onChange={(e) => up('advertiser_id')(e.target.value)} className={field}>
-            {approved.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Text label="Campaign name" value={c.name} onChange={up('name')} />
-        <label className="block text-sm font-semibold text-ink-800">
-          Placement
-          <select aria-label="Placement" value={c.placement} onChange={(e) => up('placement')(e.target.value)} className={field}>
-            <option value="both">With creators' posts and in the feed</option>
-            <option value="content">With creators' posts (shared revenue)</option>
-            <option value="feed">In the feed (Splitpost revenue)</option>
-          </select>
-        </label>
-        <Text label="Starts (YYYY-MM-DD)" value={c.starts_on} onChange={up('starts_on')} />
-        <Text label="Ends (YYYY-MM-DD)" value={c.ends_on} onChange={up('ends_on')} />
-        <Text label="Daily cap per member (1 to 3)" value={c.daily_cap} onChange={up('daily_cap')} />
-        <Text label="Simulated price ($)" value={c.price} onChange={up('price')} />
-        <Text label="Headline" value={c.headline} onChange={up('headline')} />
-        <Text label="Text" value={c.body} onChange={up('body')} area />
-        <Text label="Button label" value={c.cta_label} onChange={up('cta_label')} />
-        <Text label="Landing page" value={c.landing_url} onChange={up('landing_url')} />
-        <label className="block text-sm font-semibold text-ink-800">
-          Creative
-          <select aria-label="Creative" value={c.creative_kind} onChange={(e) => up('creative_kind')(e.target.value)} className={field}>
-            <option value="text">Text only</option>
-            <option value="image">Image</option>
-            <option value="video">Simple video (MP4)</option>
-          </select>
-        </label>
-        {c.creative_kind !== 'text' && (
-          <>
-            <label className="block text-sm font-semibold text-ink-800">
-              File (uploaded to the ad-creatives bucket)
-              <select
-                aria-label="File (uploaded to the ad-creatives bucket)"
-                value={c.media_path}
-                onChange={(e) => up('media_path')(e.target.value)}
-                className={field}
-              >
-                <option value="">Choose a file</option>
-                {(admin.creatives ?? [])
-                  .filter((f) => (c.creative_kind === 'video' ? f.type === 'video/mp4' : (f.type ?? '').startsWith('image/')))
-                  .map((f) => (
-                    <option key={f.path} value={f.path}>
-                      {f.path}
+    <div data-testid={editing ? 'campaign-edit' : 'campaign-new'}>
+      <Card className="p-5">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-3">
+            <h3 className="font-display text-base font-bold text-ink-900">{editing ? `Edit ${campaign.name}` : 'New campaign'}</h3>
+            {editing && (
+              <p className="text-meta text-ink-600">
+                Saved {campaign.status === 'paused' ? 'paused' : 'as a draft'}. Live campaigns are locked: pause one to edit it.
+              </p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-semibold text-ink-800">
+                Advertiser (approved)
+                <select
+                  aria-label="Advertiser (approved)"
+                  value={c.advertiser_id}
+                  disabled={editing}
+                  onChange={(e) => up('advertiser_id')(e.target.value)}
+                  className={field}
+                >
+                  {approved.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
                     </option>
                   ))}
-              </select>
+                </select>
+              </label>
+              <Text label="Campaign name" value={c.name} onChange={up('name')} />
+              <label className="block text-sm font-semibold text-ink-800">
+                Placement
+                <select aria-label="Placement" value={c.placement} onChange={(e) => up('placement')(e.target.value)} className={field}>
+                  <option value="both">With creators' posts and in the feed</option>
+                  <option value="content">With creators' posts (shared revenue)</option>
+                  <option value="feed">In the feed (Splitpost revenue)</option>
+                </select>
+              </label>
+              <Text label="Starts (YYYY-MM-DD)" value={c.starts_on} onChange={up('starts_on')} />
+              <Text label="Ends (YYYY-MM-DD)" value={c.ends_on} onChange={up('ends_on')} />
+              <Text label="Daily cap per member (1 to 3)" value={c.daily_cap} onChange={up('daily_cap')} />
+              <Text label="Delivery limit (ads served in total, optional)" value={c.delivery_limit} onChange={up('delivery_limit')} />
+              <Text label="Simulated price ($)" value={c.price} onChange={up('price')} />
+              <Text label="Headline" value={c.headline} onChange={up('headline')} />
+              <Text label="Text" value={c.body} onChange={up('body')} area />
+              <Text label="Button label" value={c.cta_label} onChange={up('cta_label')} />
+              <Text label="Landing page" value={c.landing_url} onChange={up('landing_url')} />
+              <label className="block text-sm font-semibold text-ink-800">
+                Creative
+                <select aria-label="Creative" value={c.creative_kind} onChange={(e) => up('creative_kind')(e.target.value)} className={field}>
+                  <option value="text">Text only</option>
+                  <option value="image">Image</option>
+                  <option value="video">Simple video (MP4)</option>
+                </select>
+              </label>
+              {c.creative_kind !== 'text' && (
+                <>
+                  <label className="block text-sm font-semibold text-ink-800">
+                    File (uploaded to the ad-creatives bucket)
+                    <select
+                      aria-label="File (uploaded to the ad-creatives bucket)"
+                      value={c.media_path}
+                      onChange={(e) => up('media_path')(e.target.value)}
+                      className={field}
+                    >
+                      <option value="">Choose a file</option>
+                      {(admin.creatives ?? [])
+                        .filter((f) => (c.creative_kind === 'video' ? f.type === 'video/mp4' : (f.type ?? '').startsWith('image/')))
+                        .map((f) => (
+                          <option key={f.path} value={f.path}>
+                            {f.path}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <Text label="Text alternative (what the image or video shows)" value={c.media_alt} onChange={up('media_alt')} />
+                </>
+              )}
+            </div>
+            <p className="text-meta text-ink-600">
+              Delivery limit: serving stops once this many ads have been served in total. Leave it empty for no total limit (dates, the daily cap and pausing
+              still apply).
+            </p>
+            {c.creative_kind !== 'text' && (
+              <p className="text-meta text-ink-600">
+                Upload the file in Supabase, Storage, ad-creatives (JPEG, PNG or WebP, or MP4 up to 8 MB), then choose it here. A campaign can't be published
+                until its file is there.
+              </p>
+            )}
+            <Picks
+              legend="Commercial categories (choose one or more)"
+              hint="Approved categories only; sensitive ones are never offered. A member sees the ad if they chose any of these, and counts once however many they chose."
+              counted
+              options={admin.categories}
+              value={c.categories}
+              onChange={(v) => setC((x) => ({ ...x, categories: v }))}
+            />
+            <Picks
+              legend="Content topics for contextual ads (never faith or health)"
+              options={admin.topics}
+              value={c.context_topics}
+              onChange={(v) => setC((x) => ({ ...x, context_topics: v }))}
+            />
+            <label className="flex items-center gap-2 text-sm text-ink-800">
+              <input
+                type="checkbox"
+                checked={c.allow_general}
+                onChange={(e) => setC((x) => ({ ...x, allow_general: e.target.checked }))}
+                className="h-4 w-4 accent-brand-600"
+              />
+              Allow a non-personalized fallback when nothing matches
             </label>
-            <Text label="Text alternative (what the image or video shows)" value={c.media_alt} onChange={up('media_alt')} />
-          </>
-        )}
-      </div>
-      {c.creative_kind !== 'text' && (
-        <p className="text-meta text-ink-600">
-          Upload the file in Supabase, Storage, ad-creatives (JPEG, PNG or WebP, or MP4 up to 8 MB), then choose it here. A campaign can't be activated until
-          its file is there.
-        </p>
+            {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={save} className={buttonClass('primary', 'sm')}>
+                {editing ? 'Save changes' : 'Save campaign (as draft)'}
+              </button>
+              {onCancel && (
+                <button type="button" onClick={onCancel} className={buttonClass('secondary', 'sm')}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </div>
+          <AdPreview advertiser={advertiser} draft={c} mediaUrl={mediaUrl} />
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+/** How a campaign's status reads in the Control Center: active is Live, completed is Ended. */
+export function campaignState(c: Pick<Campaign, 'status' | 'ends_on'>, today = new Date().toISOString().slice(0, 10)) {
+  if (c.status === 'completed') return { label: 'Ended', tone: 'ended' as const }
+  if (c.status === 'draft') return { label: 'Draft', tone: 'draft' as const }
+  if (c.status === 'paused') return { label: 'Paused', tone: 'paused' as const }
+  if (c.ends_on < today) return { label: 'Ended (dates passed)', tone: 'ended' as const }
+  return { label: 'Live', tone: 'live' as const }
+}
+const STATUS_WORD: Record<Campaign['status'], string> = { draft: 'Draft', active: 'Live', paused: 'Paused', completed: 'Ended' }
+
+function StatusChip({ c }: { c: Pick<Campaign, 'status' | 'ends_on'> }) {
+  const s = campaignState(c)
+  return (
+    <span
+      data-testid="campaign-status"
+      className={clsx(
+        'ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-bold',
+        s.tone === 'live' && 'bg-sp-secondary-tint text-sp-secondary-text',
+        s.tone === 'paused' && 'bg-spark-50 text-spark-700',
+        s.tone === 'draft' && 'bg-ink-100 text-ink-700',
+        s.tone === 'ended' && 'border border-ink-300 text-ink-700',
       )}
-      <Picks
-        legend="Commercial categories (choose one or more)"
-        hint="Approved categories only; sensitive ones are never offered. A member sees the ad if they chose any of these, and counts once however many they chose."
-        counted
-        options={admin.categories}
-        value={c.categories}
-        onChange={(v) => setC((x) => ({ ...x, categories: v }))}
-      />
-      <Picks
-        legend="Content topics for contextual ads (never faith or health)"
-        options={admin.topics}
-        value={c.context_topics}
-        onChange={(v) => setC((x) => ({ ...x, context_topics: v }))}
-      />
-      <label className="flex items-center gap-2 text-sm text-ink-800">
-        <input
-          type="checkbox"
-          checked={c.allow_general}
-          onChange={(e) => setC((x) => ({ ...x, allow_general: e.target.checked }))}
-          className="h-4 w-4 accent-brand-600"
-        />
-        Allow a non-personalized fallback when nothing matches
-      </label>
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+      {s.label}
+    </span>
+  )
+}
+
+/** Served ads against the delivery limit (actual), or the count alone when there is no limit. */
+export function deliveryText(served: number, limit: number | null | undefined) {
+  if (!limit) return `${served.toLocaleString('en-US')} served · no total limit`
+  const pctDone = Math.min(100, Math.round((served / limit) * 100))
+  return `${served.toLocaleString('en-US')} / ${limit.toLocaleString('en-US')} served · ${pctDone}%`
+}
+
+function Delivery({ served, limit }: { served: number; limit: number | null | undefined }) {
+  const pctDone = limit ? Math.min(100, Math.round((served / limit) * 100)) : null
+  return (
+    <div data-testid="campaign-delivery" className="mt-2">
+      {pctDone !== null && (
+        <div
+          role="progressbar"
+          aria-label="Delivery against the limit"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pctDone}
+          className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-ink-100"
+        >
+          <div className="h-full rounded-full bg-brand-600" style={{ width: `${pctDone}%` }} />
+        </div>
+      )}
+      <p className="mt-1 text-meta tabular-nums text-ink-700">
+        {deliveryText(served, limit)}
+        {limit && served >= limit ? ' · limit reached, no longer served' : ''}
+      </p>
+    </div>
+  )
+}
+
+function CampaignActions({ c, onDone, onEdit }: { c: Campaign; onDone: () => Promise<void>; onEdit: () => void }) {
+  const api = useAppApi()
+  const [ending, setEnding] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<unknown>(null)
+  const reasonId = useId()
+  async function set(status: Campaign['status'], why: string) {
+    setError(null)
+    try {
+      await api.founderSetCampaignStatus(c.id, status, why)
+      setEnding(false)
+      setReason('')
+      await onDone()
+    } catch (e) {
+      setError(e)
+    }
+  }
+  if (c.status === 'completed') return <p className="mt-2 text-meta text-ink-600">Ended. An ended campaign can't be changed or restarted.</p>
+  const sr = <span className="sr-only">{` ${c.name}`}</span>
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap gap-2">
+        {c.status === 'draft' && (
+          <button type="button" onClick={() => set('active', 'Published from the Control Center')} className={buttonClass('primary', 'sm')}>
+            Publish{sr}
+          </button>
+        )}
+        {c.status === 'active' && (
+          <button type="button" onClick={() => set('paused', 'Paused from the Control Center')} className={buttonClass('secondary', 'sm')}>
+            Pause{sr}
+          </button>
+        )}
+        {c.status === 'paused' && (
+          <button type="button" onClick={() => set('active', 'Resumed from the Control Center')} className={buttonClass('primary', 'sm')}>
+            Resume{sr}
+          </button>
+        )}
+        {c.status !== 'active' && (
+          <button type="button" onClick={onEdit} className={buttonClass('secondary', 'sm')}>
+            Edit{sr}
+          </button>
+        )}
+        <button type="button" aria-expanded={ending} onClick={() => setEnding((x) => !x)} className={clsx(buttonClass('secondary', 'sm'), 'text-danger')}>
+          End{sr}
+        </button>
+      </div>
+      {c.status === 'active' && <p className="mt-1 text-meta text-ink-600">Live campaigns are locked. Pause to edit.</p>}
+      {ending && (
+        <div className="mt-2 space-y-2 rounded-2xl bg-paper p-3" role="group" aria-label={`End ${c.name}`}>
+          <p className="text-meta font-semibold text-ink-800">Ending is final: the campaign stops serving and can't be restarted or edited. Reports stay.</p>
+          <label htmlFor={reasonId} className="block text-sm font-semibold text-ink-800">
+            Reason (recorded)
+          </label>
+          <input id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} className={field} />
+          <button type="button" disabled={reason.trim() === ''} onClick={() => set('completed', reason)} className={buttonClass('danger', 'sm')}>
+            End campaign{sr}
+          </button>
+        </div>
+      )}
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
-      <button type="button" onClick={save} className={buttonClass('primary', 'sm')}>
-        Save campaign (as draft)
-      </button>
-    </Card>
+    </div>
+  )
+}
+
+function History({ events }: { events: CampaignLifecycle['events'] }) {
+  if (events.length === 0) return null
+  return (
+    <details className="mt-2 text-meta text-ink-700">
+      <summary className="cursor-pointer font-semibold text-ink-800">Status history</summary>
+      <ol className="mt-1 space-y-0.5" data-testid="campaign-history">
+        {events.map((e, i) => (
+          <li key={i}>
+            {new Date(e.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}: {e.from ? `${STATUS_WORD[e.from]} → ` : ''}
+            {STATUS_WORD[e.to]} by {e.by}. {e.reason}
+          </li>
+        ))}
+      </ol>
+    </details>
   )
 }
 
@@ -641,7 +956,16 @@ export function campaignStory(r: CampaignReport): Story {
   return { happened, means, next }
 }
 
-function ReportView({ campaign }: { campaign: Campaign }) {
+function Tile({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-2xl bg-card p-3">
+      <p className="font-display text-title font-bold tabular-nums text-ink-900">{value}</p>
+      <p className="text-meta text-ink-600">{label}</p>
+    </div>
+  )
+}
+
+function ReportView({ campaign, limit }: { campaign: Campaign; limit: number | null }) {
   const api = useAppApi()
   const [r, setR] = useState<CampaignReport | null>(null)
   const [month, setMonth] = useState(() => {
@@ -673,9 +997,14 @@ function ReportView({ campaign }: { campaign: Campaign }) {
     ['By context (impressions, clicks)', `${r.byMatch.context.impressions}, ${r.byMatch.context.clicks}`],
     ['Not personalized (impressions, clicks)', `${r.byMatch.general.impressions}, ${r.byMatch.general.clicks}`],
     ...(r.byCategory ?? []).map(
-      (b) => [`Chose ${b.label} (impressions, clicks)`, `${b.impressions === null ? 'fewer than 10' : b.impressions}, ${b.clicks === null ? 'fewer than 10' : b.clicks}`] as [string, string],
+      (b) =>
+        [
+          `Chose ${b.label} (impressions, clicks)`,
+          `${b.impressions === null ? 'fewer than 10' : b.impressions}, ${b.clicks === null ? 'fewer than 10' : b.clicks}`,
+        ] as [string, string],
     ),
     ['With creators’ posts / in the feed', `${r.contentImpressions} / ${r.feedImpressions}`],
+    ['Delivery (ads served)', deliveryText(r.served, limit)],
     ...(r.creativeKind === 'video' ? ([['Video plays (3 s) / completions', `${r.videoPlays} / ${r.videoCompletions}`]] as Array<[string, string]>) : []),
     ['Advertiser satisfaction', r.advertiserSatisfaction === null ? 'not recorded' : `${r.advertiserSatisfaction} of 5`],
   ]
@@ -692,6 +1021,28 @@ function ReportView({ campaign }: { campaign: Campaign }) {
   return (
     <div className="mt-3 space-y-3 rounded-2xl bg-paper p-4" data-testid="campaign-report">
       <p className="text-meta font-semibold text-ink-700">Actual observations, aggregate only. Groups under 10 are withheld; nothing identifies a member.</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="campaign-tiles">
+        <Tile value={String(r.impressions)} label="Valid impressions" />
+        <Tile value={few(r.reach)} label="Unique reach" />
+        <Tile value={String(r.clicks)} label="Outbound clicks" />
+        <Tile value={r.ctr === null ? 'n/a' : `${(r.ctr * 100).toFixed(1)}%`} label="Click-through rate" />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-2xl bg-card p-3" data-testid="campaign-delivery-report">
+          <p className="font-display text-base font-bold text-ink-900">Delivery</p>
+          <Delivery served={r.served} limit={limit} />
+          <p className="mt-1 text-meta text-ink-600">Served ads, counted when shown (actual). Valid impressions need half the ad on screen for a second.</p>
+        </div>
+        {r.creativeKind === 'video' && (
+          <div className="rounded-2xl bg-card p-3" data-testid="campaign-video">
+            <p className="font-display text-base font-bold text-ink-900">Video engagement</p>
+            <p className="mt-1 text-meta tabular-nums text-ink-700">
+              {r.videoPlays} plays (3 seconds) · {r.videoCompletions} watched to the end
+              {r.videoPlays > 0 ? ` · ${Math.round((r.videoCompletions / r.videoPlays) * 100)}% of plays` : ''}
+            </p>
+          </div>
+        )}
+      </div>
       <Steps story={campaignStory(r)} />
       <button
         type="button"
@@ -719,14 +1070,10 @@ function ReportView({ campaign }: { campaign: Campaign }) {
             <dd className="font-semibold tabular-nums text-ink-900">{v}</dd>
           </div>
         ))}
-        <div>
-          <dt className="text-caption text-ink-600">Revenue recorded (simulated)</dt>
-          <dd className="font-semibold tabular-nums text-ink-900">{simulatedDollars(r.simulatedRevenueCents)}</dd>
-        </div>
       </dl>
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="block text-sm font-semibold text-ink-800">
-          Month
+          Month (conversions and attribution)
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={field} />
         </label>
         <Text label="Verified conversions" value={conv} onChange={setConv} />
@@ -747,21 +1094,37 @@ function ReportView({ campaign }: { campaign: Campaign }) {
       >
         Record verified conversions
       </button>
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Text label="Simulated net revenue for the month ($)" value={net} onChange={setNet} />
+      <div className="rounded-2xl border border-dashed border-spark-300 bg-card p-3" data-testid="campaign-simulated">
+        <p className="flex items-center gap-2 font-display text-base font-bold text-ink-900">
+          Revenue attribution{' '}
+          <span className="rounded-full bg-spark-100 px-2 py-0.5 text-caption font-bold uppercase tracking-wide text-spark-700">Simulated</span>
+        </p>
+        <dl className="mt-1 text-body">
+          <div className="flex justify-between gap-2">
+            <dt className="text-ink-700">Revenue recorded (simulated)</dt>
+            <dd className="font-semibold tabular-nums text-ink-900">{simulatedDollars(r.simulatedRevenueCents)}</dd>
+          </div>
+        </dl>
+        <p className="mt-1 text-meta text-ink-600">
+          Simulated for the pilot: no money moves and nothing is paid. Attributing a finished month splits it by valid impressions: the share shown with
+          creators' posts goes into those creators' simulated split (My Split), the feed share to Splitpost.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Text label="Simulated net revenue for the month ($)" value={net} onChange={setNet} />
+        </div>
+        <button
+          type="button"
+          className={buttonClass('secondary', 'sm')}
+          onClick={() =>
+            act(async () => {
+              const x = await api.founderAttributeCampaignRevenue(campaign.id, `${month}-01`, Math.round(Number(net) * 100))
+              return `Attributed: ${simulatedDollars(x.contentCents)} to creators' content (shared), ${simulatedDollars(x.feedCents)} to the feed (Splitpost). Simulated.`
+            })
+          }
+        >
+          Attribute simulated revenue
+        </button>
       </div>
-      <button
-        type="button"
-        className={buttonClass('secondary', 'sm')}
-        onClick={() =>
-          act(async () => {
-            const x = await api.founderAttributeCampaignRevenue(campaign.id, `${month}-01`, Math.round(Number(net) * 100))
-            return `Attributed: ${simulatedDollars(x.contentCents)} to creators' content (shared), ${simulatedDollars(x.feedCents)} to the feed (Splitpost). Simulated.`
-          })
-        }
-      >
-        Attribute simulated revenue
-      </button>
       {msg && <Message tone="success">{msg}</Message>}
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
     </div>
@@ -774,6 +1137,8 @@ export function AdsManagePage() {
   const [admin, setAdmin] = useState<AdsAdmin | null | undefined>(undefined)
   const [demand, setDemand] = useState<Array<{ category: string; label: string; members: number | null }>>([])
   const [open, setOpen] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [lifecycle, setLifecycle] = useState<Record<string, CampaignLifecycle>>({})
   const [error, setError] = useState<unknown>(null)
   // Approving confirms the Advertising Policy (founder decision, Nov 25), advertiser by advertiser.
   const [policyOk, setPolicyOk] = useState<Record<string, boolean>>({})
@@ -781,7 +1146,12 @@ export function AdsManagePage() {
     try {
       const a = await api.founderAds()
       setAdmin(a)
-      if (a) setDemand(await api.founderAdDemand())
+      if (a) {
+        setDemand(await api.founderAdDemand())
+        // Delivery against the limit and the status history (20261231920000); nothing before it.
+        const l = await api.founderAdsLifecycle().catch(() => null)
+        setLifecycle(Object.fromEntries((l ?? []).map((x) => [x.campaign_id, x])))
+      }
     } catch (e) {
       setError(e)
     }
@@ -866,45 +1236,56 @@ export function AdsManagePage() {
       <AdvertiserForm admin={admin} onSaved={load} />
       <h2 className="mb-2 mt-6 font-display text-lg font-bold text-ink-900">Campaigns</h2>
       <ul className="mb-3 space-y-2" aria-label="Campaigns">
-        {admin.campaigns.map((c) => (
-          <li key={c.id}>
-            <Card className="p-4 text-body">
-              <p className="font-semibold text-ink-900">
-                {c.name} · {c.advertiser} <span className="ml-1 text-caption font-bold uppercase text-ink-600">{c.status}</span>
-              </p>
-              <p className="mt-1 text-ink-700">
-                {c.headline} · {c.placement === 'both' ? 'posts and feed' : c.placement === 'content' ? "creators' posts" : 'feed'} · {c.starts_on} to{' '}
-                {c.ends_on}
-              </p>
-              {c.categories.length > 0 && (
-                <p className="mt-1 text-meta text-ink-600">
-                  Categories: {c.categories.map((slug) => admin.categories.find((k) => k.slug === slug)?.label ?? slug).join(', ')}
+        {admin.campaigns.map((c) => {
+          const life = lifecycle[c.id]
+          const limit = life ? life.delivery_limit : (c.delivery_limit ?? null)
+          return (
+            <li key={c.id} data-testid="campaign-row">
+              <Card className="p-4 text-body">
+                <p className="font-semibold text-ink-900">
+                  {c.name} · {c.advertiser} <StatusChip c={c} />
                 </p>
+                <p className="mt-1 text-ink-700">
+                  {c.headline} · {c.placement === 'both' ? 'posts and feed' : c.placement === 'content' ? "creators' posts" : 'feed'} · {c.starts_on} to{' '}
+                  {c.ends_on} · {c.creative_kind === 'image' ? 'Image' : c.creative_kind === 'video' ? 'Video' : 'Text'}
+                </p>
+                {c.categories.length > 0 && (
+                  <p className="mt-1 text-meta text-ink-600">
+                    Categories: {c.categories.map((slug) => admin.categories.find((k) => k.slug === slug)?.label ?? slug).join(', ')}
+                  </p>
+                )}
+                {life && <Delivery served={life.served} limit={limit} />}
+                <CampaignActions c={c} onDone={load} onEdit={() => setEditing(editing === c.id ? null : c.id)} />
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    aria-expanded={open === c.id}
+                    onClick={() => setOpen(open === c.id ? null : c.id)}
+                    className={buttonClass('secondary', 'sm')}
+                  >
+                    Report<span className="sr-only">{` for ${c.name}`}</span>
+                  </button>
+                </div>
+                {life && <History events={life.events} />}
+                {open === c.id && <ReportView campaign={c} limit={limit} />}
+              </Card>
+              {editing === c.id && c.status !== 'active' && c.status !== 'completed' && (
+                <div className="mt-2">
+                  <CampaignForm
+                    key={c.id}
+                    admin={admin}
+                    campaign={c}
+                    onSaved={async () => {
+                      setEditing(null)
+                      await load()
+                    }}
+                    onCancel={() => setEditing(null)}
+                  />
+                </div>
               )}
-              <div className="mt-2 flex flex-wrap gap-2">
-                {c.status !== 'active' && c.status !== 'completed' && (
-                  <button type="button" onClick={() => act(() => api.founderSetCampaignStatus(c.id, 'active'))} className={buttonClass('primary', 'sm')}>
-                    Activate<span className="sr-only">{` ${c.name}`}</span>
-                  </button>
-                )}
-                {c.status === 'active' && (
-                  <button type="button" onClick={() => act(() => api.founderSetCampaignStatus(c.id, 'paused'))} className={buttonClass('secondary', 'sm')}>
-                    Pause<span className="sr-only">{` ${c.name}`}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-expanded={open === c.id}
-                  onClick={() => setOpen(open === c.id ? null : c.id)}
-                  className={buttonClass('secondary', 'sm')}
-                >
-                  Report<span className="sr-only">{` for ${c.name}`}</span>
-                </button>
-              </div>
-              {open === c.id && <ReportView campaign={c} />}
-            </Card>
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
       <CampaignForm admin={admin} onSaved={load} />
       <h2 className="mb-2 mt-6 font-display text-lg font-bold text-ink-900">Commercial demand</h2>

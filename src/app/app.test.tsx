@@ -53,6 +53,7 @@ import {
   type AdsAdmin,
   type Advertiser,
   type Campaign,
+  type CampaignLifecycle,
   type CampaignReport,
   type ContributionInsights,
   type ConnectionProgress,
@@ -358,8 +359,9 @@ function fakeApi(
     savedAdvertisers: [] as Array<Partial<Advertiser>>,
     savedCampaigns: [] as Array<Partial<Campaign>>,
     reviews: [] as Array<{ id: string; approve: boolean }>,
-    statuses: [] as Array<{ id: string; status: string }>,
+    statuses: [] as Array<{ id: string; status: string; reason?: string }>,
     report: null as CampaignReport | null,
+    lifecycle: null as CampaignLifecycle[] | null,
   }
   const intel = {
     creator: null as CreatorInsights | null,
@@ -1654,12 +1656,18 @@ function fakeApi(
       ads.savedCampaigns.push(c)
       return 'camp-new'
     },
-    async founderSetCampaignStatus(id, status) {
-      ads.statuses.push({ id, status })
+    async founderSetCampaignStatus(id, status, reason) {
+      ads.statuses.push(reason === undefined ? { id, status } : { id, status, reason })
       if (ads.admin) ads.admin = { ...ads.admin, campaigns: ads.admin.campaigns.map((x) => (x.id === id ? { ...x, status } : x)) }
     },
     async founderCampaignReport() {
       return ads.report!
+    },
+    async founderAdsLifecycle() {
+      return ads.lifecycle
+    },
+    adCreativeUrl(path) {
+      return `https://media.test/ad-creatives/${path}`
     },
     async founderRecordConversions() {},
     async founderAttributeCampaignRevenue() {
@@ -5917,7 +5925,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const writeLike = /^(set|record|mark|upload|remove|create|delete|add|save|unsave|send|submit|withdraw|accept|attest|like|unlike|repost|unrepost|follow|unfollow|clique[A-Z]|mute|unmute|block|unblock|share|open|video[A-Z]|note|ad[A-Z]|report|appeal|dismiss|request|begin|verify|edit|run|mod[A-Z]|founder[A-Z])/
     const allowed = new Set(['markMilestone', 'markTourStep'])
     // Reads that share a write's prefix.
-    const reads = new Set(['following', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds'])
+    const reads = new Set(['following', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds', 'founderAdsLifecycle', 'adCreativeUrl'])
     const missing = methods.filter((m) => writeLike.test(m) && !allowed.has(m) && !reads.has(m) && !isSandboxed(m))
     expect(missing).toEqual([])
     expect(isSandboxed('markMilestone')).toBe(false)
@@ -7077,8 +7085,8 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     fireEvent.click(screen.getByRole('checkbox', { name: /Meets the Advertising Policy.*Budgetly/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Approve Budgetly' }))
     await waitFor(() => expect(f.ads.reviews).toEqual([{ id: 'a1', approve: true }]))
-    fireEvent.click(screen.getByRole('button', { name: 'Activate Spring' }))
-    await waitFor(() => expect(f.ads.statuses).toEqual([{ id: 'k1', status: 'active' }]))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish Spring' }))
+    await waitFor(() => expect(f.ads.statuses).toEqual([{ id: 'k1', status: 'active', reason: 'Published from the Control Center' }]))
     fireEvent.click(screen.getByRole('button', { name: 'Report for Spring' }))
     const rep = await screen.findByTestId('campaign-report')
     expect(rep.textContent).toMatch(/Actual observations, aggregate only/)
@@ -7187,6 +7195,131 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     expect(rep.textContent).toMatch(/Chose Pets \(impressions, clicks\)1, 0/)
     expect(rep.textContent).toMatch(/Chose Kids & family products \(impressions, clicks\)16, 1/)
     expect(rep.textContent).toMatch(/Reach15/)
+  })
+
+  it('the founder previews, edits, publishes, pauses, resumes and ends campaigns, with delivery against the limit and a simulated label (UX-47)', async () => {
+    const f = fakeApi('me', { founder: true })
+    const adv = {
+      id: 'a1',
+      name: 'Hearth & Grain',
+      status: 'approved' as const,
+      website: 'https://h.example',
+      offering: 'Flour',
+      problem_solved: 'p',
+      desired_outcome: 'o',
+      customer_needs: 'n',
+      objective: 'sales' as const,
+      conversion_action: 'Order',
+      eligibility_notes: null,
+      categories: ['food_groceries'],
+      review_note: null,
+    }
+    const base = {
+      advertiser_id: 'a1',
+      advertiser: 'Hearth & Grain',
+      placement: 'both' as const,
+      categories: ['food_groceries'],
+      context_topics: [],
+      allow_general: false,
+      starts_on: '2026-11-01',
+      ends_on: '2099-12-31',
+      daily_cap: 3,
+      price_cents: 0,
+      body: 'Stone-milled.',
+      cta_label: 'Shop now',
+      landing_url: 'https://h.example/flour',
+    }
+    f.ads.admin = {
+      advertisers: [adv],
+      campaigns: [
+        { ...base, id: 'k1', name: 'Spring', status: 'draft', headline: 'Flour for slow bakers', creative_kind: 'image', media_path: 'spring.jpg', media_alt: 'A loaf' },
+        { ...base, id: 'k2', name: 'Summer', status: 'active', headline: 'Summer bread', delivery_limit: 10 },
+        { ...base, id: 'k3', name: 'Autumn', status: 'paused', headline: 'Autumn bread' },
+        { ...base, id: 'k4', name: 'Winter', status: 'completed', headline: 'Winter bread' },
+      ],
+      categories: [{ slug: 'food_groceries', label: 'Food & groceries' }],
+      topics: [],
+      creatives: [{ path: 'spring.jpg', type: 'image/jpeg', bytes: 1000 }],
+    }
+    f.ads.lifecycle = [
+      {
+        campaign_id: 'k2',
+        delivery_limit: 10,
+        served: 4,
+        events: [
+          { from: null, to: 'draft', reason: 'Created as a draft', by: 'Founder', at: '2026-12-01T10:00:00Z' },
+          { from: 'draft', to: 'active', reason: 'Pilot launch', by: 'Founder', at: '2026-12-01T11:00:00Z' },
+        ],
+      },
+    ]
+    f.ads.report = {
+      eligibleAudience: null,
+      served: 4,
+      impressions: 3,
+      clicks: 1,
+      ctr: 0.3333,
+      reach: null,
+      relevant: 0,
+      notRelevant: 0,
+      hidden: 0,
+      reported: 0,
+      byMatch: { preference: { impressions: 3, clicks: 1 }, context: { impressions: 0, clicks: 0 }, general: { impressions: 0, clicks: 0 } },
+      contentImpressions: 1,
+      feedImpressions: 2,
+      creativeKind: 'video',
+      videoPlays: 2,
+      videoCompletions: 1,
+      verifiedConversions: 0,
+      selfReportedConversions: null,
+      advertiserSatisfaction: null,
+      simulatedRevenueCents: 12500,
+    }
+    renderApp('/app/ads', f.api)
+    const rows = await screen.findAllByTestId('campaign-row')
+    expect(rows.map((r) => within(r).getByTestId('campaign-status').textContent)).toEqual(['Draft', 'Live', 'Paused', 'Ended'])
+    // Delivery against the limit, from the lifecycle read.
+    expect(within(rows[1]).getByTestId('campaign-delivery').textContent).toMatch(/4 \/ 10 served · 40%/)
+    expect(within(rows[1]).getByText(/Draft → Live by Founder\. Pilot launch/)).toBeTruthy()
+    // Live is locked: no Edit. Ended: no actions at all.
+    expect(screen.queryByRole('button', { name: 'Edit Summer' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pause Summer' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /(Publish|Resume|Pause|Edit|End) Winter/ })).toBeNull()
+    expect(within(rows[3]).getByText(/can't be changed or restarted/)).toBeTruthy()
+    // Edit the draft: the preview shows the member card (Sponsored, both placements, the image) and follows the form.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Spring' }))
+    const edit = await screen.findByTestId('campaign-edit')
+    const preview = within(edit).getByTestId('ad-preview')
+    expect(within(preview).getByTestId('ad-preview-feed').textContent).toMatch(/Sponsored · Hearth & Grain.*Flour for slow bakers.*Stone-milled\..*h\.example.*Shop now/)
+    expect(within(preview).getByTestId('ad-preview-content').textContent).toMatch(/Sponsored · shown with a creator's post/)
+    expect((within(preview).getAllByRole('img', { name: 'A loaf' })[0] as HTMLImageElement).src).toBe('https://media.test/ad-creatives/spring.jpg')
+    fireEvent.change(within(edit).getByLabelText('Headline'), { target: { value: 'Bake slower' } })
+    expect(within(preview).getByTestId('ad-preview-feed').textContent).toMatch(/Bake slower/)
+    fireEvent.change(within(edit).getByLabelText('Placement'), { target: { value: 'feed' } })
+    expect(within(preview).queryByTestId('ad-preview-content')).toBeNull()
+    fireEvent.change(within(edit).getByLabelText('Delivery limit (ads served in total, optional)'), { target: { value: '500' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(f.ads.savedCampaigns[0]).toMatchObject({ id: 'k1', headline: 'Bake slower', placement: 'feed', delivery_limit: 500 }))
+    expect(f.ads.events).toEqual([]) // a preview records nothing
+    // Resume the paused one.
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Autumn' }))
+    await waitFor(() => expect(f.ads.statuses).toContainEqual({ id: 'k3', status: 'active', reason: 'Resumed from the Control Center' }))
+    // End needs a reason and is final.
+    fireEvent.click(screen.getByRole('button', { name: 'End Spring' }))
+    const endBtn = screen.getByRole('button', { name: 'End campaign Spring' }) as HTMLButtonElement
+    expect(endBtn.disabled).toBe(true)
+    fireEvent.change(within(screen.getByRole('group', { name: 'End Spring' })).getByLabelText('Reason (recorded)'), { target: { value: 'Advertiser cancelled' } })
+    fireEvent.click(screen.getByRole('button', { name: 'End campaign Spring' }))
+    await waitFor(() => expect(f.ads.statuses).toContainEqual({ id: 'k1', status: 'completed', reason: 'Advertiser cancelled' }))
+    // The report: reach, CTR, video, delivery against the limit, and money labelled Simulated.
+    fireEvent.click(screen.getByRole('button', { name: 'Report for Summer' }))
+    const rep = await screen.findByTestId('campaign-report')
+    expect(within(rep).getByTestId('campaign-tiles').textContent).toMatch(/3Valid impressions.*fewer than 10Unique reach.*1Outbound clicks.*33\.3%Click-through rate/)
+    expect(within(rep).getByTestId('campaign-video').textContent).toMatch(/2 plays \(3 seconds\) · 1 watched to the end · 50% of plays/)
+    expect(within(rep).getByTestId('campaign-delivery-report').textContent).toMatch(/4 \/ 10 served · 40%/)
+    const sim = within(rep).getByTestId('campaign-simulated')
+    expect(sim.textContent).toMatch(/Revenue attribution Simulated/)
+    expect(sim.textContent).toMatch(/Revenue recorded \(simulated\)\$125\.00/)
+    expect(sim.textContent).toMatch(/no money moves and nothing is paid/)
   })
 })
 
