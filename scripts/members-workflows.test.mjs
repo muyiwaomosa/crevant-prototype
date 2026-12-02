@@ -210,6 +210,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231500000'))
   // SP-UX-001 M3 (the viewer counts switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231600000'))
+  // SP-UX-002 M6 (Discover affinity, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231900000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -243,8 +245,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000'])
+  // and the viewer counts switch (20261231600000, M3); then SP-UX-002's Discover affinity (20261231900000, M6, inactive).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231900000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -303,6 +305,24 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.match(m3sql, /and \(s\.author_id = v_uid or ops\.feature_on\('post_viewer_counts'\)\);/)
   assert.match(m3sql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_viewer_counts', false\);/)
   assert.ok(!/sim\.|ads\.|app_feed_items_page|app_founder_set_switch|app_features/.test(m3sql.replace(/--.*$/gm, '')))
+  // M6 (SP-UX-002 Discover affinity, inactive) creates two server helpers and three member functions and replaces only
+  // M2's app_discover_feed (same signature), which no held migration defines. It widens the switch list from its current
+  // definition (so it neither needs nor removes another migration's switch), creates discover_affinity off, and keeps
+  // 20261231500000's query word for word for while the switch is off. It reads nothing economic.
+  const m6sql = read(`supabase/migrations/${file('20261231900000')}`)
+  assert.deepEqual(definedObjects(m6sql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'function social.discover_inferable_topics', 'function social.discover_learned_topics', 'replace function public.app_discover_feed',
+    'function public.app_discover_settings', 'function public.app_set_discover_personalised', 'function public.app_reset_discover_learning',
+  ])
+  for (const o of definedObjects(m6sql)) assert.ok(!heldNames.has(o.name), `20261231900000 defines ${o.name}, which a held migration defines or replaces`)
+  assert.match(m6sql, /insert into ops\.feature_switches \(feature, enabled\) values \('discover_affinity', false\);/)
+  assert.ok(!/check \(feature in \('ads'/.test(m6sql), 'M6 must not hard-code the switch list')
+  const m2sql = read(`supabase/migrations/${file('20261231500000')}`)
+  const m2query = m2sql.slice(m2sql.indexOf('  v_has_interests := exists (select 1 from social.member_topics mt where mt.user_id = v_uid);\n  return query\n  -- The eligibility'))
+  const m2end = 'limit least(greatest(coalesce(p_limit, 30), 1), 50);'
+  assert.ok(m2query.indexOf(m2end) > 3000 && m6sql.includes(m2query.slice(0, m2query.indexOf(m2end) + m2end.length)), 'M6 keeps M2\'s For you query word for word')
+  const m6code = m6sql.replace(/--.*$/gm, '')
+  assert.ok(!/\bsim\.|\bads\.|app_feed_items_page|app_founder_set_switch|app_features|app_set_profile_details|post_views|post_opens|social\.shares\b/.test(m6code))
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })

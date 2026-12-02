@@ -167,6 +167,8 @@ declare
   ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
                                 'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
                                 'app_post_viewer_counts'];
+  -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
+  discover_controls text[] := array['app_discover_settings', 'app_reset_discover_learning', 'app_set_discover_personalised'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -253,6 +255,9 @@ begin
   if to_regclass('social.profile_covers') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux_refinement) x);
   end if;
+  if to_regprocedure('public.app_discover_settings()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_controls) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -321,9 +326,16 @@ begin
      <> (case when to_regclass('social.profile_covers') is null then 0 else 6 end) then
     raise exception 'FAIL: the 20261231500000 social helpers must exist exactly when that migration is applied';
   end if;
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- SP-UX-002 M6 (20261231900000) adds the inferable topic allowlist and the learned topics (caller's privileges,
+  -- like the rest), whichever held migrations are applied.
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('discover_inferable_topics', 'discover_learned_topics'))
+     <> (case when to_regprocedure('public.app_discover_settings()') is null then 0 else 2 end) then
+    raise exception 'FAIL: the 20261231900000 social helpers must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
-             'post_viewer_counts'), 'discover_repost_lift')
+             'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

@@ -351,6 +351,10 @@ begin
                                   'public.app_boost_overview()', 'public.app_post_insights_detail(uuid)', 'public.app_my_top_posts(integer)',
                                   'public.app_my_tour_progress()', 'public.app_mark_tour_step(text,text)', 'public.app_post_viewer_counts(uuid[])'];
   end if;
+  -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
+  if to_regprocedure('public.app_discover_settings()') is not null then
+    expected := expected || array['public.app_discover_settings()', 'public.app_set_discover_personalised(boolean)', 'public.app_reset_discover_learning()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

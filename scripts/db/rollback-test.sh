@@ -16,8 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the viewer counts switch
-# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh, the newest, first),
+# Later migrations follow the waitlist: SP-UX-002's Discover affinity
+# (20261231900000, scripts/db/rollback-discover-affinity-test.sh, the newest, first),
+# the viewer counts switch
+# (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh),
 # the SP-UX-001 refinement
 # (20261231500000, scripts/db/rollback-ux-refinement-test.sh),
 # the SP-UX-001 baseline
@@ -164,8 +166,23 @@ ENFORCE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.sche
 UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231400000')")
 UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231500000')")
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
+DISCAFF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231900000')")
+if [ "$DISCAFF" = t ]; then
+  # The newest migration (SP-UX-002 M6, Discover affinity) goes first.
+  if [ "$VIEWSW" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the viewer counts switch rollback refuses while Discover affinity is recorded" \
+      || bad "the viewer counts switch rollback did not refuse while Discover affinity is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-discover-affinity-test.sh; then
+    ok "Discover affinity: the rollback refuses while a later migration exists, the switch was changed or members' choices are recorded, and otherwise restores M2's app_discover_feed and removes only its own objects"
+  else
+    bad "the Discover affinity rollback tests failed"
+  fi
+fi
 if [ "$VIEWSW" = t ]; then
-  # The newest migration (the viewer counts switch, SP-UX-001 M3) goes first.
+  # Then the viewer counts switch (SP-UX-001 M3).
   if [ "$UXREF" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-ux-refinement.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
@@ -1230,9 +1247,21 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$VIEWSW" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+                                                          if [ "$DISCAFF" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback refuses while Discover affinity is recorded" \
+                                                              || bad "the viewer counts switch rollback did not refuse after reapply while Discover affinity is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the viewer counts switch rollback check passes again" \
+                                                              || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$DISCAFF" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-discover-affinity.sql 2>&1); code=$?
                                                           [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
-                                                            && ok "after reapplying, the viewer counts switch rollback check passes again" \
-                                                            || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                            && ok "after reapplying, the Discover affinity rollback check passes again" \
+                                                            || bad "Discover affinity rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                         fi
                                                       else
                                                       [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
