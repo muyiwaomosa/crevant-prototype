@@ -398,6 +398,7 @@ function DiscoverTile({ post }: { post: TieredPost }) {
           <span data-testid="tile-text" className="line-clamp-4 font-display text-meta font-bold leading-[1.28] break-words @[8.5rem]:line-clamp-5 @[8.5rem]:text-sm @[11rem]:line-clamp-6 @[11rem]:text-body">
             {text}
           </span>
+          {/* A space between the text and the name, so the visible text reads as the tile's name does (WCAG 2.5.3); flex drops it from the layout. */}{' '}
           <span className="truncate text-caption font-semibold opacity-90 @[11rem]:text-meta">{name}</span>
         </span>
       )}

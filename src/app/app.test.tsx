@@ -9474,7 +9474,8 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     expect(tiles.map((t) => t.dataset.kind)).toEqual(['text', 'photo', 'video'])
     expect(tiles[0].getAttribute('aria-label')).toBe('Three cookbooks that taught me more than culinary school did Creator 2. Because you’re interested in Food & cooking')
     expect(within(tiles[0]).getByTestId('tile-text').textContent).toBe('Three cookbooks that taught me more than culinary school did')
-    expect(tiles[0].textContent).toContain('Creator 2')
+    // The visible text reads as the name does: the words, a space, the creator (WCAG 2.5.3).
+    expect(tiles[0].textContent).toBe('Three cookbooks that taught me more than culinary school did Creator 2')
     expect(within(tiles[2]).getByTestId('video-thumb-badge').textContent).toBe('0:42')
     // The length shown on the tile is in its name too (WCAG 2.5.3).
     expect(tiles[2].getAttribute('aria-label')).toBe('Video post, 0:42 by Creator 4: Knife skills in a minute. Because you’re interested in Food & cooking')
