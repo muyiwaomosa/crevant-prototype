@@ -315,6 +315,8 @@ export function HelpPage() {
  * fair turn for every creator, with reposts as a small, bounded nudge
  * (docs/SP-UX-001.md, UX-26). The tour's Home and Discover stops say the same.
  */
+export const REPOST_HELP = 'Repost content you want others to discover. It appears on your profile and can reach people who follow you.'
+
 export function HomeAndDiscover() {
   return (
     <section aria-labelledby="help-fairness" data-testid="help-home-discover">
@@ -332,6 +334,11 @@ export function HomeAndDiscover() {
             <dd className="inline">
               New people matched to your interests, with a fair turn for every creator. A few recent reposts can move a post up a place or two; popularity, scores and rewards never set the order.
             </dd>
+          </div>
+          {/* SP-UX-002 (approved copy): what a repost does, where Help explains Home. */}
+          <div data-testid="help-reposts">
+            <dt className="inline font-semibold text-ink-900">Reposts. </dt>
+            <dd className="inline">{REPOST_HELP}</dd>
           </div>
         </dl>
       </Card>

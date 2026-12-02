@@ -217,7 +217,7 @@ async function signIn(page, email) {
     }
     const shareStatus = await repostCall('app_repost', () => repostButton.click())
     check('the server accepted the repost (the same app_repost path as before)', shareStatus === 200 || shareStatus === 204, String(shareStatus))
-    const toast = pageF.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.")
+    const toast = pageF.getByTestId('toast-region').getByText('Added to your Reposts.')
     await toast.waitFor()
     check('the confirmation speaks of eligibility, never a count of viewers', !/\d/.test(await toast.innerText()))
     check('once reposted, Repost shows it: pressed, "Reposted"', (await repostButton.getAttribute('aria-pressed')) === 'true' && /^Reposted/.test(await repostButton.textContent()))

@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { Compass, Hash, Search, Users } from 'lucide-react'
 import { EmptyState, SkeletonCard, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
-import { type DiscoverEmptyReason, type DiscoverMember, type Post, type Topic } from './api'
+import { hueFor, type AppApi, type DiscoverEmptyReason, type DiscoverMember, type Post, type TieredPost, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, PostItem } from './components'
 import { PersonSummary } from './profileDetails'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
+import { PhotoThumb } from './media'
+import { VideoThumb } from './video'
+import { excerpt } from './tiles'
+import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
 import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopics, searchPostsWithTopics } from './discoverSearch'
 
 /**
@@ -161,11 +165,17 @@ export function DiscoverPage() {
   )
 }
 
-function useAsync<T>(load: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | undefined>(undefined)
+function useAsync<T>(load: () => Promise<T>, deps: unknown[], initial?: T) {
+  const [data, setData] = useState<T | undefined>(initial)
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
+  // A starting value (For you on Back) is shown as it is: nothing is fetched until a retry.
+  const skip = useRef(initial !== undefined)
   useEffect(() => {
+    if (skip.current) {
+      skip.current = false
+      return
+    }
     let live = true
     setData(undefined)
     setError(null)
@@ -245,10 +255,35 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
  */
 function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const api = useAppApi()
-  const feed = useAsync(async () => {
-    const [posts, reason] = await Promise.all([api.discoverFeed(), api.discoverEmptyReason().catch(() => null)])
-    return posts === null ? null : { posts, reason }
-  }, [api])
+  // UX-38: Back from a post shows the same grid (no refetch, so nothing moves) at the same place.
+  const location = useLocation()
+  const back = useNavigationType() === 'POP'
+  const scrollKey = `${SESSION_STORAGE_PREFIX}discover.scroll.${location.key}`
+  const [cached] = useState(() => (back ? cachedForYou(api) : undefined))
+  const feed = useAsync(
+    async () => {
+      const [posts, reason] = await Promise.all([api.discoverFeed(), api.discoverEmptyReason().catch(() => null)])
+      const data = posts === null ? null : { posts, reason }
+      rememberForYou(api, data)
+      return data
+    },
+    [api],
+    cached,
+  )
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    if (restored.current || cached === undefined) return
+    restored.current = true
+    const y = readScroll(scrollKey)
+    if (y !== null) {
+      try {
+        window.scrollTo(0, y)
+      } catch {
+        /* scrolling is a nicety */
+      }
+    }
+  }, [cached, scrollKey])
+  const keepPlace = () => writeScroll(scrollKey, window.scrollY)
   const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? null, [api])
   if (feed.data === null) return <LegacyForYou onBrowseTopics={onBrowseTopics} />
   const noInterests = Array.isArray(mine.data) && mine.data.length === 0
@@ -262,15 +297,109 @@ function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
       {feed.data === undefined && feed.error === null && <PostsLoading label="Finding posts for you…" />}
       {tiers && noInterests && !empty && <ChooseInterests />}
       {tiers && empty && <ForYouEmpty reason={reason} noInterests={noInterests} onBrowseTopics={onBrowseTopics} />}
-      {tiers && tiers.inInterests.length > 0 && <PostResults posts={tiers.inInterests} empty={null} />}
+      {tiers && tiers.inInterests.length > 0 && <PostGrid posts={tiers.inInterests} onOpen={keepPlace} />}
       {tiers && tiers.outside.length > 0 && (
-        <section aria-labelledby="for-you-outside" className={tiers.inInterests.length > 0 ? 'mt-8' : undefined} data-testid="for-you-outside">
+        <section aria-labelledby="for-you-outside" className={tiers.inInterests.length > 0 ? 'mt-6' : undefined} data-testid="for-you-outside">
           <TierDivider id="for-you-outside">{OUTSIDE_INTERESTS_LABEL}</TierDivider>
-          <PostResults posts={tiers.outside} empty={null} />
+          <PostGrid posts={tiers.outside} onOpen={keepPlace} />
         </section>
       )}
       {tiers && tiers.wantsPeople && <CreatorsToDiscover spaced={!empty} />}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// UX-38: For you as a grid.
+
+type ForYouData = { posts: TieredPost[]; reason: DiscoverEmptyReason | null } | null
+/** The last For you this tab loaded: for this account (api) and this UTC day only; cleared on sign-out. */
+let forYouCache: { api: AppApi; day: string; data: ForYouData } | null = null
+registerSessionCache(() => {
+  forYouCache = null
+})
+const utcDay = () => new Date().toISOString().slice(0, 10)
+function rememberForYou(api: AppApi, data: ForYouData) {
+  forYouCache = { api, day: utcDay(), data }
+}
+function cachedForYou(api: AppApi): ForYouData | undefined {
+  return forYouCache && forYouCache.api === api && forYouCache.day === utcDay() ? forYouCache.data : undefined
+}
+function readScroll(key: string): number | null {
+  try {
+    const v = window.sessionStorage.getItem(key)
+    return v === null ? null : Number(v) || 0
+  } catch {
+    return null
+  }
+}
+function writeScroll(key: string, y: number) {
+  try {
+    window.sessionStorage.setItem(key, String(Math.round(y)))
+  } catch {
+    /* storage blocked: Back starts at the top */
+  }
+}
+
+/** Text tiles in the brand's three grounds, each with the ink that reads on it (WCAG AA and better). */
+export const TEXT_TILE_TONES = [
+  { name: 'cobalt', bg: '#2447a6', fg: '#faf7f1', edge: undefined },
+  { name: 'ivory', bg: '#faf7f1', fg: '#1b2430', edge: '#e4ddcf' },
+  { name: 'seafoam', bg: '#e7f4f1', fg: '#1f5c50', edge: undefined },
+] as const
+export const textTileTone = (id: string) => TEXT_TILE_TONES[hueFor(id) % TEXT_TILE_TONES.length]
+
+/**
+ * The For you grid (UX-38): square tiles, 2px apart, three across on a phone
+ * and more as the column widens. Photos show their feed copy, videos their
+ * poster (or first frame) with the play mark and length, text posts their
+ * first lines and the creator on a branded ground. Each tile opens the full
+ * post with its actions; the server's reason travels with it.
+ */
+function PostGrid({ posts, onOpen }: { posts: TieredPost[]; onOpen: () => void }) {
+  return (
+    <div className="@container -mx-3 desk:mx-0">
+      <ul className="grid grid-cols-3 gap-0.5 overflow-hidden @[36rem]:grid-cols-4 @[44rem]:grid-cols-5 desk:rounded-card" data-testid="discover-grid" onClickCapture={(e) => (e.target as HTMLElement).closest('a') && onOpen()}>
+        {posts.map((p) => (
+          <li key={p.id}>
+            <DiscoverTile post={p} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function DiscoverTile({ post }: { post: TieredPost }) {
+  const kind = post.media?.kind
+  const tone = textTileTone(post.id)
+  const name = post.author.displayName
+  const text = kind ? '' : excerpt(post.body, 160)
+  // The tile's name holds what it shows (WCAG 2.5.3), then why it is here.
+  const shown = kind ? `${kind === 'photo' ? 'Photo post' : 'Video post'} by ${name}${post.body ? `: ${excerpt(post.body, 80)}` : ''}` : `${text} ${name}`
+  const label = post.reason ? `${shown}. ${post.reason}` : shown
+  return (
+    <Link
+      to={`/app/post/${post.id}`}
+      state={{ from: 'discover', reason: post.reason ?? null }}
+      aria-label={label}
+      data-testid="discover-tile"
+      data-kind={kind ?? 'text'}
+      data-reason={post.reason ?? ''}
+      className="@container relative block aspect-square overflow-hidden bg-ink-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-spark-400"
+      style={kind ? undefined : { background: tone.bg, color: tone.fg, boxShadow: tone.edge ? `inset 0 0 0 1px ${tone.edge}` : undefined }}
+    >
+      {kind === 'photo' && <PhotoThumb post={post} />}
+      {kind === 'video' && <VideoThumb post={post} />}
+      {!kind && (
+        <span aria-hidden="true" className="absolute inset-0 flex flex-col justify-between gap-1 overflow-hidden p-2.5 @[10rem]:p-3.5" data-tone={tone.name}>
+          <span data-testid="tile-text" className="line-clamp-4 font-display text-meta font-bold leading-[1.28] break-words @[8.5rem]:line-clamp-5 @[8.5rem]:text-sm @[11rem]:line-clamp-6 @[11rem]:text-body">
+            {text}
+          </span>
+          <span className="truncate text-caption font-semibold opacity-90 @[11rem]:text-meta">{name}</span>
+        </span>
+      )}
+    </Link>
   )
 }
 

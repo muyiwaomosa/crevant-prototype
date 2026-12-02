@@ -116,12 +116,23 @@ export function VideoThumb({ post }: { post: Post }) {
   const links = entry?.state === 'ok' ? entry.links : null
   const [failed, setFailed] = useState(false)
   const media = post.media as VideoMedia
+  // UX-38: the first-frame fallback reads the start of the file, so it waits until the tile is near the screen.
+  const box = useRef<HTMLSpanElement>(null)
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (near || !box.current) return
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) setNear(true)
+    }, { rootMargin: '200px' })
+    io.observe(box.current)
+    return () => io.disconnect()
+  }, [near])
   return (
-    <span className="absolute inset-0 bg-linear-to-br from-brand-600 to-brand-800" aria-hidden="true" data-testid="video-thumb">
+    <span ref={box} className="absolute inset-0 bg-linear-to-br from-brand-600 to-brand-800" aria-hidden="true" data-testid="video-thumb">
       {links && !failed && links.poster && (
-        <img src={links.poster} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} data-testid="video-thumb-poster" />
+        <img src={links.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} data-testid="video-thumb-poster" />
       )}
-      {links && !failed && !links.poster && (
+      {links && !failed && !links.poster && near && (
         <video
           src={`${links.src}#t=0.1`}
           muted

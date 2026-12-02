@@ -176,7 +176,7 @@ J.run(async (browser) => {
   await kai.page.goto(`${APP}/app/post/${bo.posts[0]}`)
   // SP-UX-001 r2: Repost is its own action on the card (the same server path as the Share sheet's old option).
   await kai.page.getByTestId('repost-action').click()
-  await kai.page.getByTestId('toast-region').getByText("Reposted. It now appears in your followers' Home feeds.").waitFor()
+  await kai.page.getByTestId('toast-region').getByText('Added to your Reposts.').waitFor()
   check('comment 3 + save 2 + repost 5 = 10 recognized points in the ledger (gam2-v1)', (await sqlEventually(`select coalesce(sum(points), 0) from sim.points_ledger where member_id = '${k}'`, '10')) === '10', pts())
   check('copying a share link alone earns nothing: a share counts only once verified', sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'external_share'`) === '0')
   check('each contribution is credited to the creator it helped',

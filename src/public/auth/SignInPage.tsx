@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { safeNext } from '../../auth/safeNext'
 import { preloadMemberArea } from '../memberAreaChunk'
-import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable } from './AuthUi'
+import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable, chosenSignOutPending, noteChosenSignOut } from './AuthUi'
 
 /**
  * Email and password sign-in for invited members. There is no sign-up: the
@@ -15,8 +15,14 @@ import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable } from '.
 export function SignInPage() {
   useEffect(() => preloadMemberArea(), [])
   const { status, client } = useAuth()
+  // UX-39: once a chosen sign-out has landed here, later visits to /app pages come back after signing in.
+  useEffect(() => {
+    if (status === 'signed-out') noteChosenSignOut(false)
+  }, [status])
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  // UX-39: arriving from Sign out, a short confirmation (until the form is used).
+  const signedOut = (useLocation().state as { signedOut?: boolean } | null)?.signedOut === true
   const next = safeNext(params.get('next'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -24,6 +30,8 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
 
   if (status === 'unavailable' || !client) return <Unavailable />
+  // UX-39: just signed out here; the session's end is on its way, so wait for it rather than bounce back in.
+  if (status === 'signed-in' && signedOut && chosenSignOutPending()) return <AuthCard title="Sign in"><Spinner label="Signing you out…" /></AuthCard>
   if (status === 'signed-in') return <Navigate to={next} replace />
 
   async function onSubmit(e: FormEvent) {
@@ -54,7 +62,7 @@ export function SignInPage() {
         <Spinner label="Checking your sign-in…" />
       ) : (
         <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate>
-          {error && <Message tone="error">{error}</Message>}
+          {error ? <Message tone="error">{error}</Message> : signedOut && <Message tone="success">You've signed out. See you soon.</Message>}
           <Field id="email" label="Email address" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <button type="submit" disabled={busy} className={`${buttonClass('primary', 'lg')} w-full`}>

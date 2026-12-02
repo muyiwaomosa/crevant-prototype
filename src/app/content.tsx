@@ -359,7 +359,8 @@ export function EditPost({
  */
 /** What a verified share earns, and when (never from the click). */
 export const SHARE_POINTS_NOTE = 'Sharing earns no points by itself. You earn Connection Points when someone you shared with opens it on Splitpost and engages with the post.'
-export const REPOSTED_TOAST = "Reposted. It now appears in your followers' Home feeds."
+/** SP-UX-002 (approved copy). */
+export const REPOSTED_TOAST = 'Added to your Reposts.'
 export const UNREPOSTED_TOAST = 'Repost undone.'
 
 

@@ -243,7 +243,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
           )
         )}
         {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
-        {post.media?.kind === 'photo' && <PostPhoto post={post} frame="4/3" />}
+        {post.media?.kind === 'photo' && <PostPhoto post={post} />}
         {post.media?.kind === 'video' && <PostVideo post={post} />}
         {confirming && (
           <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">

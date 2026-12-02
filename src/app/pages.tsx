@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
+import { useSignOut } from '../public/auth/AccountPage'
+import { useAuth } from '../auth/AuthProvider'
+import { clearSessionCaches } from './sessionCaches'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMyProfile } from './AppApiContext'
@@ -656,7 +659,7 @@ export function MemberPage() {
  * you; Follow, Join Clique and Support for someone else. On your own profile
  * a Reposts tab (SP-UX-001 r2; "Shared" before) lists the posts you reposted
  * to your followers (UX-04), for you only, where the database has it. Your private entries (Your Insights, Help, Settings)
- * follow, for you only.
+ * follow under the Posts tab only (UX-34: the Reposts tab is content only).
  */
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
@@ -744,7 +747,8 @@ function MemberProfile({ username }: { username: string }) {
           {postsBody}
         </section>
       )}
-      {m.isMe && <OwnerEntries />}
+      {/* UX-34: the Reposts tab is content only. Insights and Settings stay in the header, Help & getting started in Settings. */}
+      {m.isMe && (!sharedTab || tab === 'posts') && <OwnerEntries />}
     </div>
   )
 }
@@ -1038,6 +1042,9 @@ export function PostPage() {
   const recognize = useRecognize()
   const navigate = useNavigate()
   const { id = '' } = useParams()
+  const linkState = useLocation().state as { from?: string; reason?: string | null } | null
+  const fromDiscover = linkState?.from === 'discover'
+  const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
   const post = useLoad(() => api.post(id), [api, id])
   const comments = useLoad(() => api.comments(id), [api, id])
   // Opening a post is qualifying consumption for intelligence (best effort, never a reward).
@@ -1053,6 +1060,22 @@ export function PostPage() {
   return (
     <>
       <h1 className="sr-only">Post by {p.author.displayName}</h1>
+      {/* UX-38: opened from a Discover tile: a way back to the same place, and why it was shown. */}
+      {fromDiscover && (
+        <div className="mb-2 flex items-center gap-2" data-testid="post-from-discover">
+          <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </button>
+          <span aria-hidden="true" className="font-display text-title font-extrabold text-ink-900">
+            Post
+          </span>
+        </div>
+      )}
+      {fromDiscover && discoverReason && (
+        <p className="mb-2 px-1 text-caption text-sp-muted" data-testid="post-discover-reason">
+          {discoverReason}
+        </p>
+      )}
       <PostItem post={p} linkToPost={false} onDeleted={() => navigate('/app', { replace: true })} />
       {!p.isMine && <AdSlot surface="content" postId={p.id} />}
       <section aria-labelledby="comments-title" className="mt-6">
@@ -1298,7 +1321,43 @@ export function SettingsPage() {
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
+      <SignOutSection />
     </>
+  )
+}
+
+/**
+ * Sign out (UX-39): its own card at the foot of Settings, apart from account
+ * management. This browser only (`local`, as on Your account); signing out
+ * everywhere and deleting the account stay on Your account and Your data and
+ * privacy. Every cache the members area keeps in this tab is cleared before
+ * the redirect to sign in, so a second account never sees the first's.
+ */
+function SignOutSection() {
+  const { profile } = useMyProfile()
+  const { session } = useAuth()
+  const { signOut, busy, error } = useSignOut(clearSessionCaches)
+  const email = session?.user.email
+  return (
+    <section aria-labelledby="sign-out-title" className="mt-8" data-testid="settings-sign-out">
+      <h2 id="sign-out-title" className="sr-only">
+        Sign out
+      </h2>
+      <Card className="grid gap-3 p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <MemberAvatar member={{ id: profile.id, username: profile.username, displayName: profile.displayName }} size={44} />
+          <div className="min-w-0">
+            <p className="truncate text-body font-semibold text-ink-900">{profile.displayName}</p>
+            {email && <p className="truncate text-meta text-ink-600">Signed in as {email}</p>}
+          </div>
+        </div>
+        {error && <Message tone="error">{error}</Message>}
+        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={clsx(buttonClass('secondary', 'lg'), 'w-full border-brand-600 text-brand-700 hover:border-brand-700')}>
+          <LogOut className="size-5" aria-hidden="true" />
+          {busy === 'local' ? 'Signing out…' : 'Sign out'}
+        </button>
+      </Card>
+    </section>
   )
 }
 

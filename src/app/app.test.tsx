@@ -4359,8 +4359,12 @@ describe('photo posts (Build 5.3)', () => {
     expect(await screen.findByText("This photo couldn't load.")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     const img = await screen.findByRole('img', { name: 'Photo by Creator 1' })
-    // SP-UX-001: the feed card insets every photo at 4:3 (the whole photo opens on tap).
-    expect((screen.getByTestId('post-photo') as HTMLElement).style.aspectRatio).toBe(String(4 / 3))
+    // UX-35: a 9:16 photo keeps its shape up to 4:5 and is shown whole (contain, letterboxed), never cropped.
+    const box = screen.getByTestId('post-photo') as HTMLElement
+    expect(box.style.aspectRatio).toBe(String(4 / 5))
+    expect(box.dataset.letterbox).toBe('true')
+    expect(img.className).toContain('object-contain')
+    expect(img.className).not.toContain('object-cover')
     // An expired link: one fresh fetch.
     const before = f.photo.linkCalls.length
     fireEvent.error(img)
@@ -4464,7 +4468,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     expect(r.getAttribute('aria-pressed')).toBe('false')
     expect(r.textContent).toBe('Repost')
     fireEvent.click(r)
-    expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(true)
     r = await button()
     expect(r.getAttribute('aria-pressed')).toBe('true')
@@ -4978,7 +4982,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     return out
   }
 
-  it('shows tier 1, then tier 2 under the labelled divider, the server’s reason on every card, then creators to discover (interests first) with Follow', async () => {
+  it('shows tier 1, then tier 2 under the labelled divider, the server’s reason with every tile, then creators to discover (interests first) with Follow', async () => {
     const fake = fakeApi()
     fake.setDetails('me', { topics: ['money'] })
     fake.setDetails('c5', { topics: ['money'] })
@@ -4991,15 +4995,17 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     const legacy = vi.spyOn(fake.api, 'discoverPosts')
     renderApp('/app/discover', fake.api)
     await screen.findByText('Budget basics')
-    expect(screen.getAllByTestId('discover-reason').map((r) => r.textContent?.trim())).toEqual([
+    // UX-38: For you is a grid of tiles; each carries the server's reason (in its name, and on the post it opens).
+    expect(screen.getAllByTestId('discover-tile').map((t) => t.dataset.reason)).toEqual([
       'Because you’re interested in Money & business',
       'New on Splitpost, outside your interests: Food & cooking',
       'New on Splitpost, outside your interests: Travel',
     ])
+    expect(screen.getByRole('link', { name: 'Budget basics Creator 2. Because you’re interested in Money & business' })).toBeTruthy()
     // Tier 2 sits under its labelled divider, after tier 1.
     const outside = within(screen.getByTestId('for-you-outside'))
     expect(outside.getByRole('heading', { name: 'New on Splitpost, outside your interests' })).toBeTruthy()
-    expect(outside.getAllByTestId('post').map((p) => (p.textContent?.includes('A quick dal') ? 'dal' : p.textContent?.includes('Trail notes') ? 'trail' : '?'))).toEqual(['dal', 'trail'])
+    expect(outside.getAllByTestId('discover-tile').map((p) => (p.textContent?.includes('A quick dal') ? 'dal' : p.textContent?.includes('Trail notes') ? 'trail' : '?'))).toEqual(['dal', 'trail'])
     expect(outside.queryByText('Budget basics')).toBeNull()
     // Fewer than 6 posts: creators to discover, not followed, shared interests first.
     const creators = within(await screen.findByTestId('for-you-creators'))
@@ -5029,7 +5035,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/discover', fake.api)
     await screen.findByText('Post 1')
     expect(screen.getByRole('heading', { name: 'New on Splitpost, outside your interests' })).toBeTruthy()
-    expect(screen.getAllByTestId('post')).toHaveLength(6)
+    expect(screen.getAllByTestId('discover-tile')).toHaveLength(6)
     expect(screen.queryByTestId('for-you-empty')).toBeNull()
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
@@ -8375,7 +8381,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     await settle()
     expect(f.gam.awardCalls[1]).toEqual({ postId: id, action: 'repost' })
     // The repost is always confirmed; points never, when none were awarded.
-    expect(screen.getByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(screen.getByText('Added to your Reposts.')).toBeTruthy()
     expect(screen.queryByText(/Connection Points/)).toBeNull()
     expect(screen.queryByTestId('recognition')).toBeNull()
     cleanup()
@@ -8693,7 +8699,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     f.gam.award = { status: 'limit_reached', points: 0, clique: false }
     fireEvent.click(card.getByRole('button', { name: 'Repost' }))
     // The repost is confirmed; then the server's answer about points, in the same place.
-    expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(await screen.findByText('Daily points limit reached')).toBeTruthy()
     expect(screen.getByText("You've reached today's points limit for this. You can keep engaging; points start again tomorrow.")).toBeTruthy()
   })
@@ -9070,7 +9076,7 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     const repost = (await card.findByRole('button', { name: 'Repost' })) as HTMLButtonElement
     await waitFor(() => expect(repost.disabled).toBe(false))
     fireEvent.click(repost)
-    expect(await screen.findByText("Reposted. It now appears in your followers' Home feeds.")).toBeTruthy()
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(screen.getByTestId('toast-action').textContent).toBe('Undo')
     expect(await screen.findByText('+5 Connection Points')).toBeTruthy()
     expect(f.gam.awardCalls).toEqual([{ postId: expect.any(String), action: 'repost' }])
@@ -9357,5 +9363,133 @@ describe('SP-UX-001 r2: familiar things familiar', () => {
     renderApp('/app/split#referrals', f.api)
     const referrals = await screen.findByTestId('split-referrals-section')
     await waitFor(() => expect((referrals.closest('details') as HTMLDetailsElement).open).toBe(true))
+  })
+})
+
+describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Discover grid', () => {
+  it('UX-35: photos keep their proportions (held to 4:5..1.91:1, whole, never cropped) in a card, a reposted card and on the post page; 4:3 without dimensions', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.follows.add(f.key('me', 'c2'))
+    const shapes = [
+      ['Portrait 3:4', 900, 1200, 0.8, true],
+      ['Square', 1080, 1080, 1, false],
+      ['Landscape 16:9', 1600, 900, 1600 / 900, false],
+      ['Panorama 3:1', 3000, 1000, 1.91, true],
+      ['No dimensions', 0, 0, 4 / 3, true],
+    ] as const
+    const ids: Record<string, string> = {}
+    for (const [body, width, height] of shapes) {
+      ids[body] = f.seedPost('c1', body)
+      f.posts.find((p) => p.id === ids[body])!.media = { kind: 'photo', width, height, description: body }
+    }
+    renderApp('/app', f.api)
+    for (const [body, , , ratio, letterbox] of shapes) {
+      const card = (await screen.findByText(body)).closest('[data-testid="post"]') as HTMLElement
+      const box = within(card).getByTestId('post-photo')
+      expect(Number(box.dataset.ratio)).toBeCloseTo(ratio, 2)
+      expect(box.style.aspectRatio).toBe(String(ratio))
+      expect(box.dataset.letterbox).toBe(String(letterbox))
+      const img = await within(card).findByRole('img', { name: body })
+      expect(img.className).toContain('object-contain')
+    }
+    cleanup()
+    // A reposted card is the same card: the same shape.
+    const original = (await f.api.feed()).find((p) => p.id === ids['Portrait 3:4'])!
+    f.api.feedResurfaced = async () => [{ ...original, activityAt: new Date(Date.now() + 60_000).toISOString(), resurfacedAt: new Date().toISOString(), sharedBy: { id: 'c2', username: 'creator_2', displayName: 'Creator 2' }, otherSharers: 0 }]
+    renderApp('/app', f.api)
+    await screen.findByTestId('reposted-by')
+    const reposted = screen.getByTestId('reposted-by').closest('[data-testid="post"]') as HTMLElement
+    expect(within(reposted).getByTestId('post-photo').dataset.ratio).toBe('0.800')
+    cleanup()
+    // The post page.
+    renderApp(`/app/post/${ids['Landscape 16:9']}`, f.api)
+    const page = await screen.findByTestId('post-photo')
+    expect(page.dataset.ratio).toBe((1600 / 900).toFixed(3))
+    expect(page.dataset.letterbox).toBe('false')
+  })
+
+  it('UX-34: the Reposts tab is content only; Insights, Settings and Help stay reachable from the header and Settings', async () => {
+    const f = fakeApi()
+    const id = f.seedPost('c1', 'A post worth passing on')
+    f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? [{ ...(await f.api.post(id))!, activityAt: new Date().toISOString() }] : [])
+    renderApp('/app/profile', f.api)
+    const reposts = await screen.findByRole('tab', { name: 'Reposts' })
+    // Posts tab: your private rows, as before.
+    expect(await screen.findByTestId('owner-entries')).toBeTruthy()
+    fireEvent.click(reposts)
+    expect(await within(screen.getByTestId('profile-shared')).findByText('A post worth passing on')).toBeTruthy()
+    for (const t of ['owner-entries', 'insights-entry', 'help-entry', 'settings-entry']) expect(screen.queryByTestId(t)).toBeNull()
+    expect(screen.queryByText('Only you see this')).toBeNull()
+    expect(screen.queryByText(/Getting started/)).toBeNull()
+    // Still one tap away.
+    expect(screen.getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(screen.getByTestId('header-settings').getAttribute('href')).toBe('/app/settings')
+    cleanup()
+    renderApp('/app/settings', f.api)
+    expect(within(await screen.findByTestId('settings-list')).getByRole('link', { name: /Help & getting started/ }).getAttribute('href')).toBe('/app/help')
+  })
+
+  it('repost copy: the approved toast, Help explains what a repost does, and your own post still can’t be reposted', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'Worth sharing')
+    f.seedPost('me', 'My own post')
+    renderApp('/app', f.api)
+    const theirs = (await screen.findByText('Worth sharing')).closest('[data-testid="post"]') as HTMLElement
+    const repost = (await within(theirs).findByTestId('repost-action')) as HTMLButtonElement
+    await waitFor(() => expect(repost.disabled).toBe(false))
+    fireEvent.click(repost)
+    expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
+    expect(screen.queryByText(/followers' Home feeds/)).toBeNull()
+    const mine = screen.getByText('My own post').closest('[data-testid="post"]') as HTMLElement
+    expect(within(mine).getByTestId('repost-action').dataset.state).toBe('own')
+    expect(within(mine).getByTestId('repost-action').tagName).not.toBe('BUTTON')
+    cleanup()
+    renderApp('/app/help', f.api)
+    expect((await screen.findByTestId('help-reposts')).textContent).toBe('Reposts. Repost content you want others to discover. It appears on your profile and can reach people who follow you.')
+  })
+
+  it('UX-38: For you is a 3-across grid of photo, video and text tiles; a tile opens the full post with its actions and why it was shown; Back returns to the same place without reloading', async () => {
+    const fake = fakeApi('me', { video: true })
+    fake.setDetails('me', { topics: ['food'] })
+    const make = async (author: string, body: string, media?: Post['media']) => {
+      const id = fake.seedPost(author, body)
+      fake.postTopics.set(id, 'food')
+      if (media) fake.posts.find((p) => p.id === id)!.media = media
+      return { ...(await fake.api.post(id))!, tier: 1 as const, reason: 'Because you’re interested in Food & cooking' }
+    }
+    fake.ux.feed = [
+      await make('c2', 'Three cookbooks that taught me more than culinary school did'),
+      await make('c3', 'Basil, okra and aubergine', { kind: 'photo', width: 1200, height: 1600, description: null }),
+      await make('c4', 'Knife skills in a minute', { kind: 'video', width: 720, height: 1280, description: null, durationMs: 42000, poster: true }),
+    ]
+    const feed = vi.spyOn(fake.api, 'discoverFeed')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo
+    renderApp('/app/discover', fake.api)
+    const grid = await screen.findByTestId('discover-grid')
+    expect(grid.className).toContain('grid-cols-3')
+    const tiles = within(grid).getAllByTestId('discover-tile')
+    expect(tiles.map((t) => t.dataset.kind)).toEqual(['text', 'photo', 'video'])
+    expect(tiles[0].getAttribute('aria-label')).toBe('Three cookbooks that taught me more than culinary school did Creator 2. Because you’re interested in Food & cooking')
+    expect(within(tiles[0]).getByTestId('tile-text').textContent).toBe('Three cookbooks that taught me more than culinary school did')
+    expect(tiles[0].textContent).toContain('Creator 2')
+    expect(within(tiles[2]).getByTestId('video-thumb-badge').textContent).toBe('0:42')
+    // No full cards in the grid; People, Topics and search keep their own views.
+    expect(screen.queryAllByTestId('post')).toHaveLength(0)
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+    fireEvent.click(tiles[1])
+    const post = await screen.findByTestId('post')
+    expect(post.getAttribute('aria-label')).toBe('Post by Creator 3')
+    expect(within(post).getByTestId('like-action')).toBeTruthy()
+    expect(within(post).getByTestId('repost-action')).toBeTruthy()
+    expect(screen.getByTestId('post-discover-reason').textContent).toBe('Because you’re interested in Food & cooking')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
+    await screen.findByTestId('discover-grid')
+    expect(within(screen.getByTestId('discover-grid')).getAllByTestId('discover-tile')).toHaveLength(3)
+    expect(feed).toHaveBeenCalledTimes(1)
+    expect(scrollTo).toHaveBeenCalledWith(0, 640)
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
   })
 })
