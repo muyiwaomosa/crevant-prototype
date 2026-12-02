@@ -11,6 +11,7 @@ import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
+import { formatDuration } from './videoPrep'
 import { excerpt } from './tiles'
 import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
 import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopics, searchPostsWithTopics } from './discoverSearch'
@@ -376,7 +377,8 @@ function DiscoverTile({ post }: { post: TieredPost }) {
   const name = post.author.displayName
   const text = kind ? '' : excerpt(post.body, 160)
   // The tile's name holds what it shows (WCAG 2.5.3), then why it is here.
-  const shown = kind ? `${kind === 'photo' ? 'Photo post' : 'Video post'} by ${name}${post.body ? `: ${excerpt(post.body, 80)}` : ''}` : `${text} ${name}`
+  const length = post.media?.kind === 'video' ? `, ${formatDuration(post.media.durationMs)}` : ''
+  const shown = kind ? `${kind === 'photo' ? 'Photo post' : 'Video post'}${length} by ${name}${post.body ? `: ${excerpt(post.body, 80)}` : ''}` : `${text} ${name}`
   const label = post.reason ? `${shown}. ${post.reason}` : shown
   return (
     <Link

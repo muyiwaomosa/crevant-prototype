@@ -174,6 +174,35 @@ const SCREENS = {
     },
     after: '[data-testid="toast-action"]',
   },
+  // SP-UX-002 package A: the For you grid (UX-38), a tile's full post with the way back and the tall photo held to 4:5 (UX-35),
+  // Back to the same place in the grid, Sign out at the foot of Settings (UX-39) and Help's Reposts line.
+  'discover-grid': { url: '/app/discover?sp=grid', ready: '[data-testid="discover-grid"]', full: true },
+  'discover-post': {
+    url: '/app/discover?sp=grid',
+    ready: '[data-testid="discover-tile"]',
+    act: async (page) => page.locator('[data-testid="discover-tile"]').first().click(),
+    after: '[data-testid="post-from-discover"]',
+  },
+  'discover-back': {
+    url: '/app/discover?sp=grid',
+    ready: '[data-testid="discover-tile"]',
+    act: async (page) => {
+      const tile = page.locator('[data-testid="discover-tile"]').nth(13)
+      await tile.scrollIntoViewIfNeeded()
+      await page.evaluate(() => window.scrollBy(0, 120))
+      const before = await page.evaluate(() => window.scrollY)
+      await tile.click()
+      await page.waitForSelector('[data-testid="post-from-discover"]')
+      await page.click('[aria-label="Back to Discover"]')
+      await page.waitForSelector('[data-testid="discover-grid"]')
+      await page.waitForTimeout(300)
+      const after = await page.evaluate(() => window.scrollY)
+      if (Math.abs(after - before) > 2) throw new Error(`Back from a Discover post: scrolled to ${after}, was ${before}`)
+    },
+    after: '[data-testid="discover-grid"]',
+  },
+  'settings-signout': { url: '/app/settings', ready: '[data-testid="settings-sign-out"]', prep: 'window.scrollTo(0, document.documentElement.scrollHeight)' },
+  'help-reposts': { url: '/app/help', ready: '[data-testid="help-reposts"]', prep: "document.querySelector('[data-testid=\"help-reposts\"]').scrollIntoView({ block: 'center' })" },
   'post-insights-page': { url: '/app/post/20000000-0000-4000-8000-000000000006/insights', ready: '[data-testid="audience-figures"]' },
   'post-insights-not-yours': { url: '/app/post/20000000-0000-4000-8000-000000000002/insights', ready: '[data-testid="post-insights-not-yours"]' },
   // SP-UX-001 UX-24: Post insights in three views (swipe or tabs), the hub's top posts; UX-19: profile covers (?ih= picks the state, harness insights.ts).

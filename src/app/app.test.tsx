@@ -9476,6 +9476,8 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     expect(within(tiles[0]).getByTestId('tile-text').textContent).toBe('Three cookbooks that taught me more than culinary school did')
     expect(tiles[0].textContent).toContain('Creator 2')
     expect(within(tiles[2]).getByTestId('video-thumb-badge').textContent).toBe('0:42')
+    // The length shown on the tile is in its name too (WCAG 2.5.3).
+    expect(tiles[2].getAttribute('aria-label')).toBe('Video post, 0:42 by Creator 4: Knife skills in a minute. Because you’re interested in Food & cooking')
     // No full cards in the grid; People, Topics and search keep their own views.
     expect(screen.queryAllByTestId('post')).toHaveLength(0)
     Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })

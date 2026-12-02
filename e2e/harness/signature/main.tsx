@@ -180,7 +180,30 @@ const tierTwo = [
   tiered(photo(post(33, THEO, 'Ridge walk before sunrise. Forty minutes up, worth every step for this light.', 4), '/media/tour/posts/theo-trail.jpg'), 2, TRAVEL, 'New on Splitpost, outside your interests: Travel'),
   tiered(post(34, SAM, 'Ten-minute mobility routine for desk days: hips, shoulders, then a slow walk round the block.', 11), 2, FITNESS, 'New on Splitpost, outside your interests: Health & fitness'),
 ]
+// SP-UX-002 UX-38 (?sp=grid): a fuller For you grid with photo, video and text tiles in all three grounds.
+const video = (p: Post, seconds: number): Post => ({ ...p, media: { kind: 'video', width: 1280, height: 720, description: null, durationMs: seconds * 1000, poster: false } })
+const GRID_PEOPLE = [NOOR, HANA, THEO, SAM, PRIYA, LENA, MARCUS, JORDAN]
+const GRID_TEXT = [
+  'What is one small habit that changed your week? Mine: a ten-minute walk after lunch.',
+  'Hot take: the best jollof is the one at the party you nearly skipped.',
+  'Notes from a slow Sunday: bread proved, floors swept, one chapter read.',
+  'Looking for a beginner-friendly climbing gym in south London. Tips welcome.',
+  'The rain finally stopped, so the allotment got its first dig of the season.',
+]
+const PICS = ['/media/tour/posts/kofi-harvest.jpg', '/media/tour/posts/theo-trail.jpg', '/media/tour/posts/hana-book.jpg', '/media/tour/posts/amara-budget.jpg']
+const GRID_TEXT_AT = [1, 5, 9, 13, 16] // spread so all three grounds show
+const gridFeed: TieredPost[] = Array.from({ length: 18 }, (_, i) => {
+  const isText = GRID_TEXT_AT.includes(i)
+  const n = 40 + i
+  const who = GRID_PEOPLE[i % GRID_PEOPLE.length]
+  const base = post(n, who, isText ? GRID_TEXT[GRID_TEXT_AT.indexOf(i)] : 'A moment from this week, shared with the people who get it.', 1 + i)
+  const p = isText ? base : i % 6 === 2 ? video(base, 37 + i * 11) : photo(base, PICS[i % PICS.length])
+  // The first is stored as a tall 9:16 photo: its post page shows it whole, held to 4:5 on the ivory letterbox (UX-35).
+  const shaped = i === 0 && p.media?.kind === 'photo' ? { ...p, media: { ...p.media, width: 900, height: 1600 } } : p
+  return tiered(shaped, i < 12 ? 1 : 2, i < 12 ? FOOD : TRAVEL, i < 12 ? 'Because you’re interested in Food & cooking' : 'New on Splitpost, outside your interests: Travel')
+})
 const DISCOVER_FEED: Record<string, TieredPost[]> = {
+  grid: gridFeed,
   tiers: [...tierOne, ...tierTwo],
   tier2: tierTwo,
   follows_everyone: [],
@@ -286,7 +309,7 @@ const known: Partial<AppApi> = {
   creatorInsights: async () => null,
   feed: async () => feedPosts,
   // SP-UX-001 r2: Post insights (/app/post/:id/insights) reads the post first.
-  post: async (pid: string) => [...feedPosts, ...myPosts, ...resurfaced].find((p) => p.id === pid) ?? null,
+  post: async (pid: string) => [...feedPosts, ...myPosts, ...resurfaced, ...gridFeed, ...tierOne, ...tierTwo].find((p) => p.id === pid) ?? null,
   feedResurfaced: async () => resurfaced,
   comments: async (pid: string) => comments[pid] ?? [],
   postInsights: async () => insights(QUIET ? 3 : 42),
@@ -306,6 +329,8 @@ const known: Partial<AppApi> = {
   avatarLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PICTURES[i]).map((i) => [i, { url: PICTURES[i], updatedAt: null }])),
   postMeta: async (ids: string[]) =>
     Object.fromEntries(ids.map((pid) => [pid, { topic: (TOPIC_OF[pid] ?? FOOD)[0], topicLabel: (TOPIC_OF[pid] ?? FOOD)[1], editedAt: null, savedByMe: false, repostCount: 0, repostedByMe: false }])),
+  // Videos keep their designed cobalt tile here: no files to link to.
+  videoLinks: async () => ({}),
   photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => PHOTOS[i]).map((i) => [i, { feed: PHOTOS[i], full: PHOTOS[i] }])),
   photoStatus: async () => true,
   topics: async () => [

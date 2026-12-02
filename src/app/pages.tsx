@@ -1352,7 +1352,7 @@ function SignOutSection() {
           </div>
         </div>
         {error && <Message tone="error">{error}</Message>}
-        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={clsx(buttonClass('secondary', 'lg'), 'w-full border-brand-600 text-brand-700 hover:border-brand-700')}>
+        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={clsx(buttonClass('secondary', 'lg'), 'w-full border-brand-600! text-brand-700! hover:border-brand-700! hover:bg-brand-50!')}>
           <LogOut className="size-5" aria-hidden="true" />
           {busy === 'local' ? 'Signing out…' : 'Sign out'}
         </button>
