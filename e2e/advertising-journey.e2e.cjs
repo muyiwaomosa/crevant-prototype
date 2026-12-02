@@ -3,7 +3,7 @@
 //
 //  1. the founder onboards an advertiser (what they sell, the problem, the
 //     outcome, customer needs, objective, conversion action), approves it,
-//     creates a campaign and activates it;
+//     creates a campaign and publishes it;
 //  2. a member chooses a commercial preference and sees a Sponsored ad under a
 //     creator's post that says why; their click counts once, after a view;
 //  3. a member without preferences sees a contextual ad that says it is not
@@ -233,7 +233,7 @@ async function signIn(page, email) {
       check('faith and health topics cannot be chosen for contextual ads', (await topics.getByLabel('Faith & Spirituality').count()) === 0 && (await topics.getByLabel('Health & wellness').count()) === 0)
       await topics.getByLabel('Money & business').check()
       await page.getByRole('button', { name: 'Save campaign (as draft)' }).click()
-      await page.getByRole('button', { name: `Activate Spring ${RUN}` }).click()
+      await page.getByRole('button', { name: `Publish Spring ${RUN}` }).click()
       await page.getByRole('button', { name: `Pause Spring ${RUN}` }).waitFor()
       check('the campaign keeps both categories, each once', sql(`select array_to_string(categories, ',') from ads.campaigns where name = 'Spring ${RUN}'`) === 'software_apps,courses')
       await screenChecks(page, 'the founder advertising page')

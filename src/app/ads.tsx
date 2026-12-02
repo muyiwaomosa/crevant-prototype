@@ -1073,7 +1073,7 @@ function ReportView({ campaign, limit }: { campaign: Campaign; limit: number | n
       </dl>
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="block text-sm font-semibold text-ink-800">
-          Month (conversions and attribution)
+          Month
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={field} />
         </label>
         <Text label="Verified conversions" value={conv} onChange={setConv} />
