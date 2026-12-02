@@ -20,6 +20,9 @@ whether ratification is needed. Founder-reserved decisions are in section 2.
 | DD-10 | Dec 2 | UX-46 toast | "Your post is live." with View post | Other wording | Concise, accurate | Low | Yes | ui branch | No |
 | DD-11 | Dec 3 | UX-41 paused Boost | While points are paused, Boost hides pending rows in Recent contributions; they return with their status when points resume | Show historical pending with a note | Founder: never imply points accumulating while paused | Low | Yes | impl 81ca64c | No |
 | DD-12 | Dec 3 | UX-37 cover | Every member gets the same default cover (option A); the per-member colour variation is retired | Keep per-member variants | Cleanest minimalist option | Low | Yes | cover 18c4b36 | With DD-01 |
+| DD-13 | Dec 3 | UX-32/40/43 Home | A followed creator's post stays at its own time and is not relabelled or moved when someone you follow reposts it; repost attribution appears only for creators you don't follow | Label and lift on repost | Founder: reposts supplement, never displace or duplicate; one entry per post | Low | Yes | M4 6bca10e, home-reposts journey | No |
+| DD-14 | Dec 3 | UX-44 | Profile shows a Following count beside Followers; lists at /app/u/:username/followers and /following | Followers only | Founder asked for both counts clickable | Low | Yes | M4 | No |
+| DD-15 | Dec 3 | UX-47 | Control Center label 'Activate' renamed 'Publish'; creative upload from the Control Center not built (dashboard upload remains) | Build upload now | Smallest build; optional C | Low | Yes | ads d03d695 | No |
 
 ## 2. Founder-reserved decisions (consolidated)
 
