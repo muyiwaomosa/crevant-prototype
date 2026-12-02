@@ -38,6 +38,8 @@
 # Every fixed host port the e2e and recovery scripts bind on this machine
 # (comma separated; ranges allowed). scripts/e2e/lib/private-ports.test.sh
 # checks that every default port in those scripts is listed here.
+#   4186         production-schema-compat.sh app (its own job; its Supabase
+#                ports are reserved by the script itself)
 #   54390        waitlist-tls.sh probe
 #   54397-54406  avatar-edge, post-media-edge, waitlist-edge (nine copies),
 #                db/recovery-exercise.sh drain
@@ -45,7 +47,7 @@
 #   54480-54482  private-ports.test.sh
 #   55433-55434  waitlist-tls.sh databases
 #   58461-58520  functions-policy-edge.sh copies
-PRIVATE_PORTS_ALL="54390,54397-54406,54410,54480-54482,55433-55434,58461-58520"
+PRIVATE_PORTS_ALL="4186,54390,54397-54406,54410,54480-54482,55433-55434,58461-58520"
 
 # The kernel's range for temporary outgoing connections, for the log.
 private_ports_range() { tr -s '[:space:]' ' ' </proc/sys/net/ipv4/ip_local_port_range | sed 's/ $//; s/ / to /'; }

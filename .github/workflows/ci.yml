@@ -224,6 +224,51 @@ jobs:
         if: always()
         run: supabase stop --no-backup || true
 
+  production-compat:
+    # Merging to main deploys this frontend to member Production, whatever
+    # migrations it has (PR #193 linked to lists and showed an ads field its
+    # database lacked). A real local Supabase in Docker at EXACTLY member
+    # Production's applied set (config/member-production-schema.json: the
+    # member subset, never the held migrations), its own project id, ports
+    # and port reservation; the app built against it; every member page as
+    # the founder, a member and a new member at 390px. Fails on the error
+    # screen, page or console errors, unexpected failed requests, links or
+    # tabs that lead to "isn't available", and ads fields the database can't
+    # store (docs/RELEASE-GOVERNANCE.md). Local development keys only.
+    name: Production compatibility (frontend on member Production's schema)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_CLI_VERSION: 2.122.1
+      PLAYWRIGHT_VERSION: 1.63.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the pinned Supabase CLI
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/supabase-cli" "supabase@${SUPABASE_CLI_VERSION}"
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Confirm the CLI version
+        run: |
+          set -euo pipefail
+          installed="$(supabase --version | tr -d '[:space:]')"
+          if [ "$installed" != "$SUPABASE_CLI_VERSION" ]; then
+            echo "::error::Expected Supabase CLI $SUPABASE_CLI_VERSION but found $installed."
+            exit 1
+          fi
+      - name: Install the pinned Playwright and Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+      - name: Every member page on member Production's schema (build the database, the app, and sweep)
+        run: scripts/e2e/production-schema-compat.sh
+
   browser:
     # The full sign-in journey in a real browser (Chromium) against a real
     # local Supabase in Docker: invitation, Continue, password, sign in and
