@@ -21,6 +21,29 @@ Prepared Dec 2, 2026. Delegated preparation; every gate below is the founder's.
 Unknown until the check run: the value of member Production's `ads` switch
 (20261212000000 created it on; no release record printed it). See gate P1.
 
+## 1a. Verification evidence (consolidated)
+
+| Layer | Evidence | Result |
+|---|---|---|
+| Approved migrations | Checksums for all five match the approved list; held migrations untouched | Pass (CI Database job on 723fe41, c6f3650, 0a5ea36, dddcfc9) |
+| Database security and behaviour (local) | test.sh on empty Postgres 16, behaviour tests 470 to 490 (Home exclusions, distribution, dedup, follow lists and their switch, Discover affinity and exploration floor, pilot caps and shadow measurement, post score and its privacy, ads lifecycle and delivery limit), rollback chain 201/0, member workflow 101/0, activation 38/0 | Pass |
+| Integration (local Supabase) | integration.sh 135/0; CI Integration job | Pass on every commit above |
+| Browser (local Supabase) | 26 of 26 journeys incl. home-reposts, tour-boost, ads-lifecycle, points-feedback 39/0; 108 screenshot scenarios at 360 to 1440 with axe; restore drill and recovery exercise | Pass |
+| Unit | vitest 1353, node 314, tsc, build | Pass |
+| Frontend vs Production database | Every member page swept against a database in member Production's exact state | Pass after PR #194 |
+| Hosted staging | Run 46875013657, job 143440198498 at dddcfc9: five migrations applied; checks 001 to 058 pass, including 054 to 058 | Pass |
+| Main after merge | CI on 0a5ea36 and dddcfc9 | Pass |
+
+**Is another hosted verification workflow needed? No.** The residual difference
+between local and hosted staging is (a) real staging data and (b) the hosted
+platform (Auth, PostgREST, Vercel build settings). (a) is covered: the
+migrations applied cleanly to real data and the post-apply checks ran against
+it; the functions are the same SQL the behaviour tests exercise with deliberately
+varied fixtures, and member Production holds only founder test data. (b) is what
+the hosted smoke test exercises. A draft rollback-only
+scenario runner is preserved on `claude/staging-scenario-verify` (4cbc480,
+unfinished, never run on hosted staging); it is not a gate.
+
 ## 2. The five pending migrations
 
 All five are in the member independent list and the approved checksum list,
@@ -85,10 +108,34 @@ Approve the `staging` environment when asked. Expected: 5 migrations applied,
 checks 054 to 058 pass. (Apply runs the same verification as plan first, so a
 separate plan run is optional.)
 
-**S2. Staging smoke** (founder, 10 minutes) on
-https://splitpost-app-git-staging-crevant.vercel.app: Home loads with no own
-posts, own profile Followers/Following links open the lists, Discover loads,
-My Split shows the paused wording, Control Center ads shows the delivery limit.
+**S2. Staging smoke (founder, about 10 minutes)** on
+https://splitpost-app-git-staging-crevant.vercel.app, signed in as the staging
+founder, at phone width if convenient. Nothing here changes a setting.
+
+1. **Home exclusions and post-publication navigation.** Create a short text
+   post. Expect the "Your post is live." toast with View post; View post opens
+   your post. Back on Home, your own post is not in the feed.
+2. **Distribution and dedup.** Home shows posts from people you follow, each
+   original post once; a post reposted by someone you follow appears once with
+   "reposted" attribution (if staging has such a repost).
+3. **Followers and Following.** On your own profile, both counts are links and
+   each opens a list of names. On another member's profile, the counts are not
+   links (others' lists stay off).
+4. **Discover.** For you shows the grid as before, no error; People and Topics
+   load.
+5. **Connection Points.** Save another member's post. If staging rewards are on,
+   "+N CP" rises beside Save and the score counts up; if paused, the paused
+   wording shows and nothing is added. Either is correct for its setting.
+6. **Post Connection Score privacy.** Open Insights on your own post: no score
+   is shown (switch off).
+7. **Advertising lifecycle.** Control Center, Ads: create a draft campaign with
+   a delivery limit, save it, then End it with a reason. Expect the limit shown,
+   the end recorded with your reason, and no option to restart it. Do not
+   publish.
+8. **Switches.** Control Center: profile_reposts, follow_lists_public,
+   discover_affinity and post_connection_scores are all off.
+
+Any error screen or a step that does not match: stop and tell Claude.
 
 **P1. Production check** (read only)
 [Deploy database to member Production](https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml)
@@ -114,6 +161,13 @@ Same workflow, branch `main`:
 * confirm_phrase: `APPLY TO MEMBER PRODUCTION`
 * backup_confirmed: ticked, after recording T (section 4)
 
+G3 preparation, in order: (1) P1 has passed at this same commit; (2) open
+[Backups](https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/database/backups/scheduled)
+and write down T, the newest scheduled backup, which must be after Dec 1 21:18
+UTC (the last apply) and less than 24 hours old; (3) optionally take the two
+native pg_dump files; (4) dispatch P2. Do not merge anything to `main` between
+P1 and P2 (it changes expected_commit; if it happens, run P1 again).
+
 Approve `members-production` when asked. Expected: plan lists exactly the five,
 apply records them, nothing left pending, every check passes with
 `--require-all`.
@@ -135,6 +189,13 @@ ads off, registration closed, every new switch off in the Control Center.
 
 S2 and P3 are your acceptance checks, not separate approvals. Nothing else is
 needed for this release: no Edge Function, no switch turned on, no policy.
+
+## 6a. Remaining release blockers
+
+Only R2 (P1 must pass, ads switch off if it stops), R3 (backup T) and R4 (P2).
+S2 and P3 are acceptance checks. No decision in HANDOVER section 4 blocks the
+apply, because every feature it governs is created off. The compatibility guard
+PR (section 7) is not a blocker; merge it before P1 or after P3, never between.
 
 ## 7. Release governance lessons (PR #193, #194)
 

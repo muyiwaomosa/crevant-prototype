@@ -23,7 +23,8 @@ fully integrated app. Exact steps: **DATABASE-RELEASE.md**.
 
 | # | Decision or action | Where |
 |---|---|---|
-| R1 | Dispatch the staging apply and approve the `staging` environment (G1) | DATABASE-RELEASE.md S1 |
+| R1 | Staging apply (G1): **done**, run 46875013657 | DATABASE-RELEASE.md S1 |
+| S2 | Hosted staging smoke test, 8 steps (acceptance, not an approval) | DATABASE-RELEASE.md S2 |
 | R2 | Production check run (G2). If it stops on ads, switch Advertising off in the Control Center (DD-16) and rerun | P1 |
 | R3 | Record backup time T (the Dec 2 scheduled backup is valid until about Dec 3 10:00 UTC); optional native dumps | Section 4 |
 | R4 | Production apply with the phrase and backup confirmation (G3) | P2 |
