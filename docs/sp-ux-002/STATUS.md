@@ -20,6 +20,14 @@ Updated: Dec 3, 2026 (delegated authority, founder away). Production unchanged:
 | UX-42 messaging (20261231930000, switch off; database only, no UI) | `claude/sp-ux-002-dm` | Prepared, separate from impl; all suites green |
 | Integration | `claude/sp-ux-002-impl` | **Integrated at 723fe41.** Full local suite green; CI green on draft PR #193 (do not merge) |
 
+## Production frontend (Dec 2)
+
+The founder merged PR #193 (frontend live on app.splitpost.ca at 0a5ea36) and then
+PR #194 (dddcfc9), which hides the own-profile Followers/Following links and the ads
+delivery limit until their migrations are applied. A full page check against a
+database in member Production's state passed after #194. The five migrations are
+still not applied to member Production; switches stay off.
+
 ## Integrated verification (local, Dec 3)
 
 | Check | Result |
