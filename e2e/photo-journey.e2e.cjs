@@ -192,6 +192,13 @@ const makePhoto = (page, w, h) =>
     return null
   })()
   check('the browser sends a JPEG resized to 1600 px on the long edge (1200 x 1600)', uploadRes.status() === 200 && sentFrame?.w === 1200 && sentFrame?.h === 1600, `${uploadRes.status()} ${JSON.stringify(sentFrame)}`)
+  // SP-UX-002 UX-46, on a phone: publishing closes Create for Home, with a confirmation that opens the post.
+  await pageP.waitForURL(`${APP}/app`)
+  const posted = pageP.getByTestId('toast-region').getByText('Your post is live.')
+  await posted.waitFor()
+  check('at 390px, publishing returns to Home with "Your post is live." and a View post action', (await pageP.getByRole('button', { name: 'View post' }).count()) === 1)
+  await pageP.getByRole('button', { name: 'View post' }).click()
+  await pageP.waitForURL(/\/app\/post\//)
   const mine = pageP.getByTestId('post').filter({ has: pageP.getByRole('img', { name: /^Photo by / }) }).first()
   await mine.waitFor()
   for (let i = 0; i < 20 && !(await photoShown(mine)); i++) await pageP.waitForTimeout(250)
@@ -200,6 +207,12 @@ const makePhoto = (page, w, h) =>
   check('it was stored with no caption and no description, and two files exist', sql(`select body from social.posts where id = '${firstPost}'`) === ''
     && sql(`select description is null from social.post_media where post_id = '${firstPost}'`) === 't'
     && sql(`select count(*) from storage.objects o join social.media_uploads u on o.name in (u.full_path, u.feed_path) join social.post_media m on m.upload_id = u.id where m.post_id = '${firstPost}'`) === '2')
+  // UX-46: Back goes to Home, then to where Create was opened from; it never reopens the completed composer.
+  await pageP.goBack()
+  await pageP.waitForURL(`${APP}/app`)
+  await pageP.goBack()
+  await pageP.waitForTimeout(500)
+  check('Back after publishing never reopens Create', !pageP.url().endsWith('/app/new') && (await pageP.getByRole('textbox', { name: 'Write a post' }).count()) === 0, pageP.url())
   // An existing post with a saved description (from before this change): it is used as alt text only (checked by Q below).
   sql(`update social.post_media set description = 'A white square on a sunset gradient' where post_id = '${firstPost}'`)
 
@@ -210,9 +223,11 @@ const makePhoto = (page, w, h) =>
   await pageP.getByRole('img', { name: "The photo you're adding" }).waitFor()
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Wide one (${RUN})`)
   await pageP.getByRole('button', { name: 'Post', exact: true }).click()
+  await pageP.waitForURL(`${APP}/app`)
+  await pageP.getByRole('button', { name: 'View post' }).click()
   await pageP.waitForURL(/\/app\/post\//)
   await pageP.getByText(`Wide one (${RUN})`).waitFor()
-  check('a photo with a caption posts from Create and opens its post page', true)
+  check('a photo with a caption posts from Create, and View post opens its post page', true)
   // Text posting is unchanged.
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)

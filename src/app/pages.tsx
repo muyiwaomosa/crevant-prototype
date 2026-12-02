@@ -598,12 +598,16 @@ function QuietFeed() {
 // ---------------------------------------------------------------------------
 // Create a post.
 
+/** UX-46: the confirmation after publishing from Create (with a "View post" action). */
+export const POSTED_TOAST = 'Your post is live.'
+
 export function ComposePage() {
   const api = useAppApi()
   const navigate = useNavigate()
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
   const published = usePublishedRecognition()
+  const toast = useToast()
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
@@ -620,7 +624,10 @@ export function ComposePage() {
                 ? api.createPhotoPost(text, requestId, photo.uploadId, photo.description)
                 : api.createPost(text, requestId))
             await categorize(api, id, topic)
-            navigate(`/app/post/${id}`)
+            // UX-46: publishing completes the create flow. Home replaces the composer in history,
+            // so Back never reopens it; the new post is one tap away in the toast.
+            navigate('/app', { replace: true })
+            toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
             // Verified creator progress, read back from the server.
             published()
           }}

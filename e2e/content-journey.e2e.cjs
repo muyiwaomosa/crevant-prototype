@@ -168,6 +168,10 @@ async function signIn(page, email) {
     await pageC.getByLabel('Topic (optional)').selectOption('money')
     await screenChecks(pageC, 'the composer with a topic')
     await pageC.getByRole('button', { name: 'Post', exact: true }).click()
+    // SP-UX-002 UX-46: Home, then View post in the confirmation.
+    await pageC.waitForURL(`${APP}/app`)
+    await pageC.getByRole('button', { name: 'View post' }).click()
+    await pageC.waitForURL(/\/app\/post\//)
     await pageC.getByTestId('post-topic').waitFor()
     check('the published post shows its topic', (await pageC.getByTestId('post-topic').innerText()) === 'Money & business')
     const postId = sql(`select id from social.posts where author_id = '${c}' and body = '${text}'`)

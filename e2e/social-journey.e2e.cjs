@@ -280,8 +280,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageA.getByLabel('Write a post').fill(postText)
   const postStatus = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).click())
   check('the server accepted A\'s post', postStatus === 200, String(postStatus))
+  // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
+  await pageA.waitForURL(`${APP}/app`)
+  await pageA.getByTestId('toast-region').getByText('Your post is live.').waitFor()
+  await pageA.getByRole('button', { name: 'View post' }).click()
+  await pageA.waitForURL(/\/app\/post\//)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
-  check('A\'s post opens on its own page once published', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
+  check('A\'s post: Home after publishing, then View post opens it on its own page', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
   await pageA.goto(`${APP}/app`)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post appears in their own feed', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1)
@@ -612,7 +617,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageA.unroute('**/rest/v1/rpc/app_create_post')
 
     // The same for a comment, on that post.
-    // Publishing opened the post's own page, where comments are.
+    // Publishing returned to Home (UX-46); View post opens the post's own page, where comments are.
+    await pageA.waitForURL(`${APP}/app`)
+    await pageA.getByRole('button', { name: 'View post' }).click()
     await pageA.waitForURL(/\/app\/post\//)
     const said = `Said once (${RUN})`
     let droppedComment = false

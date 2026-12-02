@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { PublicPostPage } from '../public/PublicPostPage'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../auth/AuthProvider'
@@ -125,7 +125,7 @@ vi.mock('./videoPrep', async (importOriginal) => {
   }
 })
 import { clampOffset, coverScale, sourceRect } from './avatars'
-import { AppNotFound, CatchUpPage, CliquePage, ComposePage, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed } from './pages'
+import { AppNotFound, CatchUpPage, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed } from './pages'
 import { GuideReplays, HelpPage } from './guide'
 import { AccountPage } from '../public/auth/AccountPage'
 import { Achievements, MySplitPage, NextActions, RewardsReviewPage } from './split'
@@ -3147,7 +3147,7 @@ describe('feed and posting', () => {
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Second draft' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     await screen.findByText('Second draft')
-    // Publishing opens the post; the next one starts again from Create.
+    // Publishing returns to Home (UX-46); the next one starts again from Create.
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Another post' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
@@ -9494,5 +9494,94 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     expect(feed).toHaveBeenCalledTimes(1)
     expect(scrollTo).toHaveBeenCalledWith(0, 640)
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+})
+
+describe('UX-46: after publishing from Create', () => {
+  // Discover, then Create (as from the navigation), with a Back button standing in for the browser's.
+  function renderCreate(api: AppApi) {
+    const Where = () => {
+      const l = useLocation()
+      const navigate = useNavigate()
+      return (
+        <>
+          <p data-testid="where">{l.pathname}</p>
+          <button type="button" onClick={() => navigate(-1)}>
+            Browser back
+          </button>
+        </>
+      )
+    }
+    return render(
+      <AuthProvider client={fakeAuthClient()}>
+        <MemoryRouter initialEntries={['/app/discover', '/app/new']} initialIndex={1}>
+          <Where />
+          <Routes>
+            <Route path="app" element={<MemberArea api={api} />}>
+              <Route index element={<FeedPage />} />
+              <Route path="discover" element={<DiscoverPage />} />
+              <Route path="new" element={<ComposePage />} />
+              <Route path="post/:id" element={<PostPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+  }
+  const where = () => screen.getByTestId('where').textContent
+
+  it('closes the composer for Home, confirms with View post, and Back never reopens it', async () => {
+    const { api } = fakeApi()
+    renderCreate(api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Published from Create' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
+    expect(await screen.findByText('Published from Create')).toBeTruthy()
+    // Any composer on Home starts empty: the completed post is not kept as a draft.
+    for (const box of screen.queryAllByLabelText('Write a post')) expect((box as HTMLTextAreaElement).value).toBe('')
+    // View post opens it; Back returns to Home, and Back again to where Create was opened from, never to Create.
+    fireEvent.click(screen.getByTestId('toast-action'))
+    await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    await waitFor(() => expect(where()).toBe('/app/discover'))
+  })
+
+  it('posting again from Create publishes a second post, each once with its own request id', async () => {
+    const { api } = fakeApi()
+    const sent: [string, string][] = []
+    const createPost = api.createPost.bind(api)
+    api.createPost = async (body, requestId) => {
+      sent.push([body, requestId ?? ''])
+      return createPost(body, requestId)
+    }
+    renderCreate(api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'First' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
+    await waitFor(() => expect(where()).toBe('/app/new'))
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(where()).toBe('/app'))
+    expect(await screen.findByText('Second')).toBeTruthy()
+    expect(sent.map((s) => s[0])).toEqual(['First', 'Second'])
+    expect(new Set(sent.map((s) => s[1])).size).toBe(2)
+  })
+
+  it('a failed publication stays on Create with the text and the error, and no confirmation', async () => {
+    const { api } = fakeApi()
+    api.createPost = async () => {
+      throw new AppApiError('network')
+    }
+    renderCreate(api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Keep me' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    expect(await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")).toBeTruthy()
+    expect(where()).toBe('/app/new')
+    expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Keep me')
+    expect(screen.queryByText(POSTED_TOAST)).toBeNull()
   })
 })
