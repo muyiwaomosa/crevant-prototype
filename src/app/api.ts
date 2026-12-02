@@ -42,6 +42,13 @@ export interface Post {
   activityAt?: string
   /** Who reposted it to this member, when it reached Home as a repost. */
   repostedBy?: MemberSummary | null
+  /**
+   * Home (20261231700000): up to two people the member follows who repost it,
+   * earliest first, and how many of them do (the card reads "A reposted",
+   * "A and B reposted" or "A and 2 others reposted").
+   */
+  reposters?: MemberSummary[]
+  reposterCount?: number
   /** Discovery (20261203000000): why this post was suggested. */
   reason?: string
   /** Discovery and search (20261203000000): the post's topic slug, where the server gives it. */
@@ -374,8 +381,12 @@ export const ADULT_WORDING_VERSION = 'adult-v2'
 
 /** Where a page of posts ends: the next page starts strictly after it (20261130000000 pages on both). */
 export type PostCursor = { createdAt: string; id: string }
-/** Home faces: everyone followed (and your own posts), or only My Clique. */
-export type FeedFilter = 'all' | 'clique'
+/**
+ * Home faces: everyone followed and your own posts ('all', the Clique first;
+ * 'following', the same posts in time order only), or only My Clique. Before
+ * 20261231700000 the server knows only 'all' and 'clique'.
+ */
+export type FeedFilter = 'all' | 'following' | 'clique'
 
 /** The member's own profile row (Phase 1A own-row read), used to decide whether setup is needed. */
 export type OwnProfile = { id: string; createdAt: string; username: string | null; displayName: string | null }
@@ -686,7 +697,22 @@ export type ProgressionReport = {
   integrity: Record<string, number>
   money: { heldCreatorCents: number; openPoolCents: number }
 }
-export type Features = { ads: boolean; sharing: boolean; videoPosts: boolean; videoPlayback: boolean; photos: boolean; rewards: boolean }
+export type Features = {
+  ads: boolean
+  sharing: boolean
+  videoPosts: boolean
+  videoPlayback: boolean
+  photos: boolean
+  rewards: boolean
+  /** 20261231700000: other members may see a member's Reposts tab (off until the notice covers it; absent means off). */
+  profileReposts?: boolean
+  /** 20261231700000 (UX-44): other members' Followers / Following lists (off until the notice covers it; absent means off). */
+  followListsPublic?: boolean
+}
+
+/** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
+export type FollowListKind = 'followers' | 'following'
+export type FollowListEntry = MemberSummary & { followedAt: string; followedByMe: boolean }
 export type SwitchFeature = 'ads' | 'sharing' | 'video_posts' | 'video_playback' | 'progression'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
@@ -963,6 +989,22 @@ export interface AppApi {
   saveProfile(input: { username: string; displayName: string }): Promise<void>
   me(): Promise<Me>
   feed(before?: PostCursor, filter?: FeedFilter): Promise<Post[]>
+  /**
+   * Home (20261231700000): one entry per original post, newest first, paged on
+   * (activity, id). Followed posts at their own time, never moved by reposts;
+   * posts by people the member doesn't follow at the first repost by someone
+   * they follow, with the reposters' names and count. Never the member's own
+   * posts, and their own reposts never add or move anything here (UX-43; they
+   * still reach their followers). Null before the migration (use feed and
+   * feedResurfaced).
+   */
+  homeFeed(before?: PostCursor, filter?: FeedFilter): Promise<Post[] | null>
+  /**
+   * UX-44 (20261231700000): a member's Followers or Following, newest follow first, 30 a page (before: the
+   * last row's followedAt), optionally searched by name or username. Your own always; another member's only
+   * while follow_lists_public is on (otherwise not_found). Null before the migration.
+   */
+  followList(memberId: string, kind: FollowListKind, query?: string, before?: string): Promise<FollowListEntry[] | null>
   member(username: string): Promise<Member | null>
   memberPosts(memberId: string, before?: PostCursor): Promise<Post[]>
   post(id: string): Promise<Post | null>
@@ -1129,7 +1171,10 @@ export interface AppApi {
   myMilestones(): Promise<MemberMilestones | null>
   /** Records a milestone the first time only (a replay never moves it); returns all of them. */
   markMilestone(kind: MilestoneKind): Promise<MemberMilestones>
-  /** The member's own shares with followers, newest first (activityAt is the share time); null before the migration. Only your own list. */
+  /**
+   * A member's reposts, newest first (activityAt is the repost time); null before the migration. Your own list
+   * always; another member's only while profile_reposts is on (20261231700000), otherwise not_found.
+   */
   memberShares(memberId: string, before?: PostCursor): Promise<Post[] | null>
   /** Posts resurfaced on Home by followed members' shares (each once), newest resurfacing first; null before the migration. Never for "My Clique". */
   feedResurfaced(): Promise<ResurfacedPost[] | null>
@@ -1585,6 +1630,8 @@ type PostRow = {
   reposted_by_id?: string | null
   reposted_by_username?: string | null
   reposted_by_display_name?: string | null
+  reposters?: unknown
+  reposter_count?: number | string | null
 }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
@@ -1608,7 +1655,18 @@ export function toPost(r: PostRow): Post {
     ...(r.reposted_by_id && r.reposted_by_username && r.reposted_by_display_name
       ? { repostedBy: { id: r.reposted_by_id, username: r.reposted_by_username, displayName: r.reposted_by_display_name } }
       : {}),
+    ...(r.reposters !== undefined ? toReposters(r.reposters, r.reposter_count) : {}),
   }
+}
+
+/** The reposters a Home row names (20261231700000): only complete names, never more than the count says. */
+function toReposters(raw: unknown, count: number | string | null | undefined): { reposters: MemberSummary[]; reposterCount: number } {
+  const list = (Array.isArray(raw) ? raw : [])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .filter((x) => typeof x.id === 'string' && typeof x.username === 'string' && typeof x.display_name === 'string')
+    .map((x) => ({ id: x.id as string, username: x.username as string, displayName: x.display_name as string }))
+    .slice(0, 2)
+  return { reposters: list, reposterCount: Math.max(num(count), list.length) }
 }
 
 /** Where the next page of a list starts: after the last item's activity (a repost's time), then its id. */
@@ -2610,7 +2668,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         postCount: num(r.post_count as number),
       }
     },
-    async feed(before, filter = 'all') {
+    async feed(before, requested = 'all') {
+      // These functions know only 'all' and 'clique': Following is the same posts.
+      const filter = requested === 'clique' ? 'clique' : 'all'
       // Home with reposts (20261202000000), paged on (activity, id); before it, the plain feed.
       const items = await client.rpc('app_feed_items_page', {
         p_before_at: before?.createdAt ?? null,
@@ -2632,6 +2692,34 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       // Before that migration: the earlier time-only paging, filtered here for My Clique.
       const posts = (await rpc<PostRow[]>('app_feed', { p_before: before?.createdAt ?? null, p_limit: 20 })).map(toPost)
       return filter === 'clique' ? posts.filter((p) => p.authorInMyClique) : posts
+    },
+    async homeFeed(before, filter = 'all') {
+      const { data, error } = await client.rpc('app_home_feed_page', {
+        p_filter: filter,
+        p_before_at: before?.createdAt ?? null,
+        p_before_id: before?.id ?? null,
+        p_limit: 20,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_home_feed_page')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as PostRow[]).map(toPost)
+    },
+    async followList(memberId, kind, query, before) {
+      const { data, error } = await client.rpc('app_member_follow_list', {
+        p_member: memberId,
+        p_kind: kind,
+        p_query: query?.trim() ? query.trim() : null,
+        p_before: before ?? null,
+        p_limit: 30,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_follow_list')) return null
+        throw toAppError(error)
+      }
+      type Row = { id: string; username: string; display_name: string; followed_at: string; followed_by_me: boolean }
+      return ((data ?? []) as Row[]).map((r) => ({ id: r.id, username: r.username, displayName: r.display_name, followedAt: r.followed_at, followedByMe: Boolean(r.followed_by_me) }))
     },
     async member(username) {
       const rows = await rpc<Array<Record<string, unknown>>>('app_member', { p_username: username })
@@ -4063,7 +4151,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followListsPublic: r.follow_lists_public === true }
     },
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')

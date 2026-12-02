@@ -210,6 +210,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231500000'))
   // SP-UX-001 M3 (the viewer counts switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231600000'))
+  // SP-UX-002 M4 (Home reposts, visitor Reposts switch): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231700000'))
   // SP-UX-002 M5 (the pilot cap configuration): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231800000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
@@ -245,8 +247,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3); then SP-UX-002's pilot cap configuration (20261231800000, M5).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231800000'])
+  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4) and pilot cap configuration (20261231800000, M5).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -305,6 +307,20 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.match(m3sql, /and \(s\.author_id = v_uid or ops\.feature_on\('post_viewer_counts'\)\);/)
   assert.match(m3sql, /insert into ops\.feature_switches \(feature, enabled\) values \('post_viewer_counts', false\);/)
   assert.ok(!/sim\.|ads\.|app_feed_items_page|app_founder_set_switch|app_features/.test(m3sql.replace(/--.*$/gm, '')))
+  // M4 (SP-UX-002 Home reposts) creates app_home_feed_page and replaces only app_member_shares_page (M) and
+  // app_features (20261217000000), neither defined by a held migration. It never touches app_feed_items_page
+  // (the held 20261225000000 replaces it), and reads the official account only dynamically.
+  const m4sql = read(`supabase/migrations/${file('20261231700000')}`)
+  assert.deepEqual(definedObjects(m4sql).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), [
+    'replace function public.app_features', 'function public.app_home_feed_page', 'replace function public.app_member_shares_page',
+    'function public.app_member_follow_list',
+  ])
+  assert.ok(!heldNames.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  const m4code = m4sql.replace(/--.*$/gm, '')
+  assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
+  assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
+  // Both switches are created off (UX-33 visitor Reposts; UX-44 others' Followers / Following lists).
+  assert.match(m4sql, /insert into ops\.feature_switches \(feature, enabled\) values \('profile_reposts', false\), \('follow_lists_public', false\);/)
   // M5 (the pilot cap configuration) replaces only the award path, the economy switch, three member reads and the repost
   // undo (same signatures), none defined by a held migration; creates its own objects; never replaces the founder overview.
   const m5sql = read(`supabase/migrations/${file('20261231800000')}`)

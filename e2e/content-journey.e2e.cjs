@@ -7,10 +7,12 @@
 //     followers from the Share sheet (SP-UX-001 UX-05): three options, the
 //     register's points wording, a confirmation that states no number of
 //     people, and the share listed on their own profile's Shared tab.
-//  4. Share resurfacing (UX-04): someone who follows the sharer sees it on
-//     Home as "[Name] shared", once, even when they follow the creator too; a
-//     second share adds a name and never a second card; undoing a share
-//     removes it from the Shared tab.
+//  4. Reposts on Home (UX-04; SP-UX-002 M4, 20261231700000): someone who
+//     follows the sharer but not the creator sees it on Home as "[Name]
+//     reposted", once; someone who follows the creator sees it once, at its own
+//     time, never moved or relabelled by reposts, and a second repost never
+//     adds a card; undoing a repost removes it from the Reposts tab. Another
+//     member's Reposts tab only while profile_reposts is on (off by default).
 //  5. Discovery: For you is posts only; that person finds it on Topics with a reason, finds it by
 //     search, and shares it (recorded once; the search itself is not stored).
 // Every screen: WCAG 2.2 AA, 320 and 390 px, no CSP violations, no console errors.
@@ -275,13 +277,32 @@ async function signIn(page, email) {
       await byLine.getByRole('link', { name: 'Fola Follower', exact: true }).click()
       await pageV.getByRole('heading', { name: 'Fola Follower', level: 1 }).waitFor()
       check('the sharer\'s name opens their profile', pageV.url().endsWith(`/app/u/${userF}`), pageV.url())
-      check('the Reposts tab is not shown on someone else\'s profile', (await pageV.getByRole('tab', { name: 'Reposts' }).count()) === 0)
+      check('with profile_reposts off (the default), the Reposts tab is not shown on someone else\'s profile', sql("select enabled from ops.feature_switches where feature = 'profile_reposts'") === 'f' && (await pageV.getByRole('tab', { name: 'Reposts' }).count()) === 0)
+      check('…and the server refuses another member\'s list', /not_found/.test(JSON.stringify((await rpc(tokenV, 'app_member_shares_page', { p_member: f })).body)))
+      // UX-33: with the switch on, the visitor sees the tab and Fola's repost, attributed to its creator.
+      sql("update ops.feature_switches set enabled = true where feature = 'profile_reposts'")
+      try {
+        await pageV.reload()
+        await pageV.getByRole('tab', { name: 'Reposts' }).click()
+        const item = pageV.getByTestId('profile-shared').getByTestId('shared-item')
+        await item.first().waitFor()
+        check('with profile_reposts on, a visitor sees the member\'s Reposts, each the original by its creator', (await item.count()) === 1 && /^Fola Follower reposted this/.test(await item.first().innerText()) && (await item.first().getByTestId('post').getAttribute('aria-label')) === 'Post by Cara Content')
+        check('…with no "only you" note', (await pageV.getByTestId('profile-shared-private').count()) === 0)
+        await screenChecks(pageV, 'another member\'s Reposts tab')
+      } finally {
+        sql("update ops.feature_switches set enabled = false where feature = 'profile_reposts'")
+      }
+      await pageV.reload()
+      await pageV.getByRole('heading', { name: 'Fola Follower', level: 1 }).waitFor()
+      await pageV.getByTestId('profile-posts').waitFor()
+      check('switched off again: no Reposts tab', (await pageV.getByRole('tab', { name: 'Reposts' }).count()) === 0)
       await pageV.goBack()
       await pageV.getByTestId('reposted-by').first().waitFor()
     }
     await screenChecks(pageV, 'Home with a shared post')
 
-    // W follows the creator as well: the post still moves up once, labelled; a second share adds a name, never a card.
+    // W follows the creator as well (SP-UX-002 M4): the post appears once, at its own time; reposts never move
+    // or relabel a followed creator's post (the coverage commitment). A second repost never adds a card.
     {
       const ctxW = await newContext(browser)
       const pageW = await ctxW.newPage()
@@ -290,15 +311,17 @@ async function signIn(page, email) {
       const cards = pageW.getByTestId('post').filter({ hasText: `${text}, updated` })
       await cards.first().waitFor()
       await pageW.waitForTimeout(800)
-      check('a member who follows the creator still sees the share, labelled', /Fola Follower\s+reposted/.test(await cards.first().getByTestId('reposted-by').innerText()))
-      check('…and the post once, never a duplicate card', (await cards.count()) === 1)
+      const order = async () => pageW.getByTestId('post-permalink').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
+      const before = await order()
+      check('a member who follows the creator sees the post once, never a duplicate card', (await cards.count()) === 1 && before.filter((h) => h === `/app/post/${postId}`).length === 1)
+      check('…as the original post, with no repost line (a followed creator\'s post is never relabelled)', (await cards.first().getByTestId('reposted-by').count()) === 0)
       const second = await rpc(tokenG, 'app_repost', { p_post: postId })
       check('a second member shares it', second.status < 300, JSON.stringify(second.body).slice(0, 120))
       await pageW.reload()
       await cards.first().waitFor()
       await pageW.waitForTimeout(800)
       check('after a second share: still one card', (await cards.count()) === 1)
-      check('…naming the other sharer as a count', /Fola Follower and 1 other reposted/.test(await cards.first().getByTestId('reposted-by').innerText()), await cards.first().getByTestId('reposted-by').innerText())
+      check('…in the same place: reposts never move a followed creator\'s post', JSON.stringify(await order()) === JSON.stringify(before))
       await ctxW.close()
     }
 

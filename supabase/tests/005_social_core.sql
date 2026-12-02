@@ -170,6 +170,10 @@ declare
   -- SP-UX-002 M5 (20261231800000): the founder's pilot economy observation (read only).
   pilot_caps text[] := array['app_founder_cohort_trends', 'app_founder_creator_cap', 'app_founder_engagement_vs_issuance', 'app_founder_pilot_caps',
                              'app_founder_pilot_concentration', 'app_founder_pilot_operations', 'app_founder_pilot_patterns', 'app_founder_time_to_qualify'];
+  -- SP-UX-002 M4 (20261231700000): Home, one card per original post.
+  home_feed text[] := array['app_home_feed_page'];
+  -- UX-44 (the same migration): Followers / Following lists.
+  follow_list text[] := array['app_member_follow_list'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -258,6 +262,12 @@ begin
   end if;
   if to_regprocedure('sim.pilot_shadow(timestamp with time zone, timestamp with time zone)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || pilot_caps) x);
+  end if;
+  if to_regprocedure('public.app_home_feed_page(text, timestamp with time zone, uuid, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || home_feed) x);
+  end if;
+  if to_regprocedure('public.app_member_follow_list(uuid, text, text, timestamp with time zone, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || follow_list) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

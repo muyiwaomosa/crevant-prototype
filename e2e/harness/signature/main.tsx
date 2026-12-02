@@ -55,6 +55,9 @@ const PICTURES: Record<string, string> = {
 //   tourlegacy       SP-UX-002: a member left the twelve-stop tour (interactive-1) at Share; it resumes at Engage and repost
 //   noboost          Boost your score before app_boost_overview (the schedule and progress)
 //   boostlimit       Boost your score at the daily limit
+//   lists            SP-UX-002 M4 (UX-44): others' Followers / Following lists switched on
+//   reposts          SP-UX-002 M4: Home from app_home_feed_page (one card per original post, consolidated
+//                    attribution, All / Following / My Clique) and visitor Reposts with profile_reposts on
 const SP = new URLSearchParams(window.location.search).get('sp') ?? ''
 const now = Date.now()
 const ago = (h: number) => new Date(now - h * 3600_000).toISOString()
@@ -365,6 +368,52 @@ if (SP === 'emptyhome')
     suggested: async () => PEOPLE,
     me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 0, followerCount: 0, cliqueCount: 0, postCount: 0 }),
   })
+// SP-UX-002 M4 (20261231700000): Home's one-entry-per-post list. Posts by people Ada doesn't follow come in
+// through reposts by people she does, named once per card; Priya and Lena are her Clique.
+if (SP === 'reposts') {
+  const viaRepost = (p: Post, h: number, reposters: Post['author'][], count: number): Post => ({ ...p, activityAt: ago(h), repostedBy: reposters[0], reposters, reposterCount: count })
+  const reposted = [
+    viaRepost(photo(post(21, NOOR, 'Market morning in Marrakech: the spice stall that has been in one family for four generations.', 30, { likeCount: 58, commentCount: 12 }), '/media/tour/posts/hana-book.jpg'), 1.5, [MARCUS, PRIYA], 3),
+    viaRepost(post(22, THEO, 'Trail notes: 14 km, two river crossings, and the best flat white at the end.', 50, { likeCount: 23, commentCount: 5 }), 5, [LENA, JORDAN], 2),
+    viaRepost(post(23, SAM, 'A short thread on keeping sourdough alive while travelling. Yes, it came on the plane.', 70, { likeCount: 9, commentCount: 1 }), 12, [PRIYA], 1),
+  ]
+  const at = (p: Post) => Date.parse(p.activityAt ?? p.createdAt)
+  const clique = new Set([PRIYA.id, LENA.id])
+  Object.assign(known, {
+    homeFeed: async (before: unknown, filter = 'all') =>
+      before
+        ? []
+        : [...feedPosts, ...reposted]
+            // UX-43: never the member's own posts.
+            .filter((p) => !p.isMine)
+            .filter((p) => filter !== 'clique' || clique.has(p.author.id) || (p.reposters ?? []).some((r) => clique.has(r.id)))
+            .sort((a, b) => at(b) - at(a)),
+    homePriority: async () => [],
+    post: async (pid: string) => [...feedPosts, ...myPosts, ...reposted].find((p) => p.id === pid) ?? null,
+    features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, profileReposts: true }),
+    memberShares: async (memberId: string, before: unknown) =>
+      before ? [] : memberId === PRIYA.id ? [{ ...reposted[0], activityAt: ago(2) }, { ...reposted[2], activityAt: ago(12) }] : memberId === ME.id ? [{ ...feedPosts[2], activityAt: ago(1) }] : [],
+  })
+}
+// SP-UX-002 M4 (UX-44): Followers / Following, newest follow first; your own always, others' while switched on.
+{
+  const people = [PRIYA, LENA, MARCUS, JORDAN, NOOR, THEO, HANA, SAM]
+  const following = new Set([PRIYA.id, LENA.id, MARCUS.id, JORDAN.id])
+  Object.assign(known, {
+    followList: async (memberId: string, kind: string, query?: string) => {
+      const q = (query ?? '').trim().toLowerCase()
+      const list = (kind === 'following' && memberId === ME.id ? people.filter((p) => following.has(p.id)) : memberId === ME.id ? people : [ME, ...people.slice(0, 5)])
+        .map((p, i) => ({ ...p, followedAt: ago(2 + i * 9), followedByMe: following.has(p.id) }))
+      return list.filter((p) => !q || p.username.includes(q) || p.displayName.toLowerCase().includes(q))
+    },
+    unfollow: async () => undefined,
+    follow: async () => undefined,
+  })
+  if (SP === 'lists' || SP === 'reposts') {
+    const features = known.features
+    Object.assign(known, { features: async () => ({ ...(await features!()), profileReposts: SP === 'reposts', followListsPublic: true }) })
+  }
+}
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),

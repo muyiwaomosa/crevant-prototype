@@ -853,3 +853,71 @@ describe('SP-UX-001 baseline (20261231400000)', () => {
     expect(await api.postInsights('p1')).toBeNull()
   })
 })
+
+describe('Home, one entry per original post (20261231700000)', () => {
+  const MISSING_HOME = { code: 'PGRST202', message: 'Could not find the function public.app_home_feed_page(p_before_at, p_before_id, p_filter, p_limit) in the schema cache' }
+  const row = (extra: Record<string, unknown> = {}) => ({
+    id: 'p1', author_id: 'x', author_username: 'xavier', author_display_name: 'Xavier', body: 'Hello', created_at: '2026-12-01T09:00:00Z',
+    like_count: '3', comment_count: 2, liked_by_me: false, author_in_my_clique: false, is_mine: false, media: null,
+    activity_at: '2026-12-01T10:00:00Z', reposted_by_id: null, reposted_by_username: null, reposted_by_display_name: null, reposters: [], reposter_count: 0,
+    ...extra,
+  })
+
+  it('reads app_home_feed_page with the filter and cursor, and keeps the creator, counts and reposters', async () => {
+    const reposters = [{ id: 'a', username: 'ada', display_name: 'Ada' }, { id: 'b', username: 'bo', display_name: 'Bo' }]
+    const { api, calls } = fakeClient([{ data: [row({ reposted_by_id: 'a', reposted_by_username: 'ada', reposted_by_display_name: 'Ada', reposters, reposter_count: 3 })] }])
+    const [p] = (await api.homeFeed({ createdAt: '2026-12-02T00:00:00Z', id: 'z' }, 'following'))!
+    expect(calls).toEqual([{ fn: 'app_home_feed_page', args: { p_filter: 'following', p_before_at: '2026-12-02T00:00:00Z', p_before_id: 'z', p_limit: 20 } }])
+    expect(p.author).toEqual({ id: 'x', username: 'xavier', displayName: 'Xavier' })
+    expect([p.likeCount, p.commentCount, p.activityAt]).toEqual([3, 2, '2026-12-01T10:00:00Z'])
+    expect(p.reposters).toEqual([{ id: 'a', username: 'ada', displayName: 'Ada' }, { id: 'b', username: 'bo', displayName: 'Bo' }])
+    expect(p.reposterCount).toBe(3)
+  })
+
+  it('an original keeps no reposters; incomplete names are never shown and the count never falls below the names', async () => {
+    const { api } = fakeClient([{ data: [row(), row({ id: 'p2', reposters: [{ id: 'a', username: null, display_name: 'Ada' }, { id: 'b', username: 'bo', display_name: 'Bo' }, { id: 'c', username: 'cy', display_name: 'Cy' }, { id: 'd', username: 'di', display_name: 'Di' }], reposter_count: 1 })] }])
+    const [a, b] = (await api.homeFeed())!
+    expect(a.reposters).toEqual([])
+    expect(a.reposterCount).toBe(0)
+    expect(b.reposters?.map((r) => r.id)).toEqual(['b', 'c'])
+    expect(b.reposterCount).toBe(2)
+  })
+
+  it('is null before the migration, and any other error is thrown', async () => {
+    expect(await fakeClient([{ error: MISSING_HOME }]).api.homeFeed()).toBeNull()
+    await expect(fakeClient([{ error: { code: 'P0001', message: 'invalid_filter' } }]).api.homeFeed()).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('the earlier feed functions get Following as their "all"', async () => {
+    const { api, calls } = fakeClient([{ data: [] }])
+    await api.feed(undefined, 'following')
+    expect(calls[0]).toEqual({ fn: 'app_feed_items_page', args: { p_before_at: null, p_before_id: null, p_limit: 20, p_filter: 'all' } })
+  })
+
+  it('profile_reposts is read from app_features, off when absent', async () => {
+    expect((await fakeClient([{ data: { profile_reposts: true } }]).api.features())?.profileReposts).toBe(true)
+    expect((await fakeClient([{ data: {} }]).api.features())?.profileReposts).toBe(false)
+  })
+})
+
+describe('Followers / Following (UX-44, 20261231700000)', () => {
+  it('reads app_member_follow_list with the kind, search and cursor, and maps the rows', async () => {
+    const { api, calls } = fakeClient([{ data: [{ id: 'a', username: 'ada', display_name: 'Ada', followed_at: '2026-12-01T10:00:00Z', followed_by_me: true }] }])
+    const rows = await api.followList('m1', 'following', '  Ada ', '2026-12-02T00:00:00Z')
+    expect(calls).toEqual([{ fn: 'app_member_follow_list', args: { p_member: 'm1', p_kind: 'following', p_query: 'Ada', p_before: '2026-12-02T00:00:00Z', p_limit: 30 } }])
+    expect(rows).toEqual([{ id: 'a', username: 'ada', displayName: 'Ada', followedAt: '2026-12-01T10:00:00Z', followedByMe: true }])
+  })
+
+  it('sends no search for a blank one; null before the migration; not_found is thrown', async () => {
+    const { api, calls } = fakeClient([{ data: [] }])
+    await api.followList('m1', 'followers', '   ')
+    expect(calls[0].args.p_query).toBeNull()
+    expect(await fakeClient([{ error: { code: 'PGRST202', message: 'Could not find the function public.app_member_follow_list(p_before, p_kind, p_limit, p_member, p_query) in the schema cache' } }]).api.followList('m1', 'followers')).toBeNull()
+    await expect(fakeClient([{ error: { code: 'P0001', message: 'not_found' } }]).api.followList('m2', 'followers')).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('follow_lists_public is read from app_features, off when absent', async () => {
+    expect((await fakeClient([{ data: { follow_lists_public: true } }]).api.features())?.followListsPublic).toBe(true)
+    expect((await fakeClient([{ data: {} }]).api.features())?.followListsPublic).toBe(false)
+  })
+})

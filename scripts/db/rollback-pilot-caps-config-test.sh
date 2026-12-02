@@ -2,7 +2,7 @@
 # Tests the staging rollback of 20261231800000 (SP-UX-002 migration M5, the
 # pilot cap configuration), scripts/db/staging-rollback-pilot-caps-config.sql,
 # against a LOCAL Supabase database. Local only. Called by
-# scripts/db/rollback-test.sh first (it is the newest migration).
+# scripts/db/rollback-test.sh after any newer migration is rolled back.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
@@ -129,9 +129,14 @@ done
 [ "$(kept)" = "$before" ] && ok "every award, exclusion, setting change, rule version and hold release is kept" || bad "rows changed: $before then $(kept)"
 out=$(rollback check ""); code=$?
 [ $code -ne 0 ] && grep -q 'expected objects are missing' <<<"$out" && ok "a second run refuses" || bad "a second run did not refuse (exit $code)"
-# The next newest migration's rollback check then passes: the viewer counts switch (SP-UX-001 M3).
-out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
-[ $code -eq 0 ] && grep -q 'Check only' <<<"$out" && ok "the viewer counts switch rollback check then passes" || bad "viewer counts switch rollback check after (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+# The next newest migration still recorded: its rollback check then passes (newest first).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231700000')")" = t ]; then
+  next_sql=scripts/db/staging-rollback-home-feed-reposts.sql; next_label='the Home reposts'
+else
+  next_sql=scripts/db/staging-rollback-viewer-counts-switch.sql; next_label='the viewer counts switch'
+fi
+out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f "$next_sql" 2>&1); code=$?
+[ $code -eq 0 ] && grep -q 'Check only' <<<"$out" && ok "$next_label rollback check then passes" || bad "$next_label rollback check after (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
 
 echo "Pilot caps config rollback tests: $pass passed, $failed failed"
 [ $failed -eq 0 ]

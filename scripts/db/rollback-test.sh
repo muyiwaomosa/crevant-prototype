@@ -18,6 +18,8 @@
 #
 # Later migrations follow the waitlist: the pilot cap configuration
 # (20261231800000, scripts/db/rollback-pilot-caps-config-test.sh, the newest, first),
+# then SP-UX-002's Home reposts
+# (20261231700000, scripts/db/rollback-home-feed-reposts-test.sh),
 # the viewer counts switch
 # (20261231600000, scripts/db/rollback-viewer-counts-switch-test.sh),
 # the SP-UX-001 refinement
@@ -167,9 +169,15 @@ UXBASE=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schem
 UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231500000')")
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 PILOTCAPS=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231800000')")
+HOMEFEED=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231700000')")
 if [ "$PILOTCAPS" = t ]; then
   # The newest migration (the pilot cap configuration, SP-UX-002 M5) goes first.
-  if [ "$VIEWSW" = t ]; then
+  if [ "$HOMEFEED" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-home-feed-reposts.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the Home reposts rollback refuses while the pilot cap configuration is recorded" \
+      || bad "the Home reposts rollback did not refuse while the pilot cap configuration is recorded (exit $code)"
+  elif [ "$VIEWSW" = t ]; then
     out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
     [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
       && ok "the viewer counts switch rollback refuses while the pilot cap configuration is recorded" \
@@ -179,6 +187,20 @@ if [ "$PILOTCAPS" = t ]; then
     ok "pilot cap configuration: the rollback refuses while a later migration exists or anything was recorded under it, and otherwise restores the award functions, member reads, economy switch and repost undo and removes only its own objects"
   else
     bad "the pilot cap configuration rollback tests failed"
+  fi
+fi
+if [ "$HOMEFEED" = t ]; then
+  # Then SP-UX-002 M4 (Home reposts and the profile_reposts switch).
+  if [ "$VIEWSW" = t ]; then
+    out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
+    [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+      && ok "the viewer counts switch rollback refuses while the Home reposts migration is recorded" \
+      || bad "the viewer counts switch rollback did not refuse while the Home reposts migration is recorded (exit $code)"
+  fi
+  if DB_URL="$DB_URL" bash scripts/db/rollback-home-feed-reposts-test.sh; then
+    ok "Home reposts: the rollback refuses while a later migration exists or the switch was changed, and otherwise removes app_home_feed_page and the switch and restores M's Reposts list and app_features"
+  else
+    bad "the Home reposts rollback tests failed"
   fi
 fi
 if [ "$VIEWSW" = t ]; then
@@ -1247,14 +1269,26 @@ if [ "$AUDIENCE" = t ] || [ "$PHOTOS" = t ] || [ "$FEEDBACK" = t ] || [ "$AVATAR
                                                         fi
                                                         if [ "$VIEWSW" = t ]; then
                                                           out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-viewer-counts-switch.sql 2>&1); code=$?
-                                                          if [ "$PILOTCAPS" = t ]; then
+                                                          if [ "$PILOTCAPS" = t ] || [ "$HOMEFEED" = t ]; then
                                                             [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
-                                                              && ok "after reapplying, the viewer counts switch rollback refuses while the pilot cap configuration is recorded" \
-                                                              || bad "the viewer counts switch rollback did not refuse after reapply while the pilot cap configuration is recorded (exit $code)"
+                                                              && ok "after reapplying, the viewer counts switch rollback refuses while a later SP-UX-002 migration is recorded" \
+                                                              || bad "the viewer counts switch rollback did not refuse after reapply while a later SP-UX-002 migration is recorded (exit $code)"
                                                           else
                                                             [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
                                                               && ok "after reapplying, the viewer counts switch rollback check passes again" \
                                                               || bad "viewer counts switch rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
+                                                          fi
+                                                        fi
+                                                        if [ "$HOMEFEED" = t ]; then
+                                                          out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-home-feed-reposts.sql 2>&1); code=$?
+                                                          if [ "$PILOTCAPS" = t ]; then
+                                                            [ $code -ne 0 ] && grep -q 'later migration' <<<"$out" \
+                                                              && ok "after reapplying, the Home reposts rollback refuses while the pilot cap configuration is recorded" \
+                                                              || bad "the Home reposts rollback did not refuse after reapply while the pilot cap configuration is recorded (exit $code)"
+                                                          else
+                                                            [ $code -eq 0 ] && grep -q 'Check only' <<<"$out" \
+                                                              && ok "after reapplying, the Home reposts rollback check passes again" \
+                                                              || bad "Home reposts rollback check after reapply (exit $code): $(tail -2 <<<"$out" | tr '\n' ' ')"
                                                           fi
                                                         fi
                                                         if [ "$PILOTCAPS" = t ]; then

@@ -57,4 +57,5 @@
 051_ux_baseline.sql 20261231400000
 052_ux_refinement.sql 20261231500000
 053_viewer_counts_switch.sql 20261231600000
+054_home_feed_reposts.sql 20261231700000
 055_pilot_caps_config.sql 20261231800000

@@ -22,6 +22,7 @@ import {
   type WaitlistOverview,
   type PointsEntry,
   type PostCursor,
+  type FeedFilter,
   type CreatorSetup,
   type Inviter,
   type RegistrationSettings,
@@ -131,6 +132,7 @@ import { GuideReplays, HelpPage } from './guide'
 import { AccountPage } from '../public/auth/AccountPage'
 import { Achievements, MySplitPage, NextActions, RewardsReviewPage } from './split'
 import { PostInsightsPage } from './postInsights'
+import { FollowListPage } from './followLists'
 import { BoostPage } from './boost'
 import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
@@ -551,6 +553,26 @@ function fakeApi(
         .sort(newestFirst)
         .slice(0, 20)
         .map(toP)
+    },
+    // 20261231700000 (Home, one entry per original post): not deployed in these tests unless a test overrides it.
+    async homeFeed() {
+      return null
+    },
+    // 20261231700000 (UX-44): Followers / Following, your own always; others' only while followListsPublic is on.
+    async followList(id, kind, query, before) {
+      complete()
+      if (id !== meId && onb.features.followListsPublic !== true) throw new AppApiError('not_found')
+      const q = (query ?? '').trim().toLowerCase()
+      return [...follows]
+        .map((k) => k.split('>'))
+        .filter(([a, b]) => (kind === 'followers' ? b === id : a === id))
+        .map(([a, b], i) => ({ other: kind === 'followers' ? a : b, at: new Date(Date.parse('2026-11-20T00:00:00Z') + (followedAt.get(key(a, b)) ?? i) * 60_000).toISOString() }))
+        .filter(({ other }) => users.get(other)?.displayName && !governance.blocks.some((x) => x.id === other))
+        .map(({ other, at }) => ({ ...summary(other), followedAt: at, followedByMe: follows.has(key(meId, other)) }))
+        .filter((r) => !q || r.username.toLowerCase().includes(q) || r.displayName.toLowerCase().includes(q))
+        .filter((r) => !before || r.followedAt < before)
+        .sort((x, y) => y.followedAt.localeCompare(x.followedAt) || (y.id < x.id ? -1 : 1))
+        .slice(0, 30)
     },
     async member(username) {
       complete()
@@ -2066,6 +2088,7 @@ function renderApp(path: string, api: AppApi) {
             <Route path="new" element={<ComposePage />} />
             <Route path="post/:id" element={<PostPage />} />
             <Route path="u/:username" element={<MemberPage />} />
+            <Route path="u/:username/:list" element={<FollowListPage />} />
             <Route path="clique" element={<CliquePage />} />
             <Route path="saved" element={<SavedPage />} />
             <Route path="welcome" element={<WelcomePage />} />
@@ -3509,7 +3532,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect((await screen.findByTestId('guide-step-follow')).getAttribute('data-done')).toBe('false')
   })
 
-  it('Home is one feed: unseen Clique posts first, then everyone followed newest first, each once, with no tabs or section labels', async () => {
+  it('Home (All) is one feed: unseen Clique posts first, then everyone followed newest first, each once, with no tabs or section labels (the filter is one choice, not tabs)', async () => {
     const { api, seedPost, follows, clique, key } = fakeApi()
     follows.add(key('me', 'c1'))
     follows.add(key('me', 'c2'))
@@ -5916,7 +5939,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
     const during = rec.calls.slice(before)
-    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
+    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|homeFeed|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
     expect(writes.every((m) => m === 'markMilestone' || m === 'markTourStep')).toBe(true)
     for (const m of ['like', 'unlike', 'addComment', 'repost', 'unrepost', 'shareLink', 'recordShare', 'save', 'follow', 'cliqueAdd', 'createPost', 'markViewed', 'videoSessionStart', 'adFor', 'adEvent', 'noteOpen'])
       expect(during).not.toContain(m)
@@ -5934,7 +5957,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const writeLike = /^(set|record|mark|upload|remove|create|delete|add|save|unsave|send|submit|withdraw|accept|attest|like|unlike|repost|unrepost|follow|unfollow|clique[A-Z]|mute|unmute|block|unblock|share|open|video[A-Z]|note|ad[A-Z]|report|appeal|dismiss|request|begin|verify|edit|run|mod[A-Z]|founder[A-Z])/
     const allowed = new Set(['markMilestone', 'markTourStep'])
     // Reads that share a write's prefix.
-    const reads = new Set(['following', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds'])
+    const reads = new Set(['following', 'followList', 'savedPosts', 'moderationAccess', 'videoStatus', 'videoLinks', 'videoTestLink', 'modQueue', 'modReport', 'modStoragePreview', 'modMemberRecord', 'modAppeals', 'adCategories', 'founderVideoStatus', 'founderReferralQueue', 'founderRewardsOverview', 'founderCampaignReport', 'founderOverview', 'founderProgram', 'founderAdDemand', 'founderRegistration', 'founderInvitationLinks', 'founderWaitlist', 'founderOfficial', 'founderOfficialAudienceCount', 'founderSwitches', 'founderGoals', 'founderProgressionQueue', 'founderProgressionReport', 'founderActivation', 'founderMemberRequests', 'founderAds'])
     const missing = methods.filter((m) => writeLike.test(m) && !allowed.has(m) && !reads.has(m) && !isSandboxed(m))
     expect(missing).toEqual([])
     expect(isSandboxed('markMilestone')).toBe(false)
@@ -8029,7 +8052,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(layout()).toEqual(owner)
     expect(owner).toEqual(SECTIONS)
     expect(countLabels()).toEqual(ownerCounts)
-    expect(ownerCounts).toEqual(['Followers', 'In Cliques', 'Active supporters', 'Published content'])
+    expect(ownerCounts).toEqual(['Followers', 'Following', 'In Cliques', 'Active supporters', 'Published content'])
     // Text, photo and video posts as feed cards (the approved preview), the same for both.
     expect(within(screen.getByTestId('profile-posts')).getAllByTestId('post')).toHaveLength(ownerPosts)
     expect(ownerPosts).toBe(3)
@@ -8048,14 +8071,14 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(layout()).toEqual(there)
   })
 
-  it('the counts show Followers, In Cliques, Active supporters and Published content from the member’s data', async () => {
+  it('the counts show Followers, Following (UX-44), In Cliques, Active supporters and Published content from the member’s data', async () => {
     const f = profiled()
     await ready('/app/u/creator_1', f.api)
     const counts = screen.getByTestId('profile-counts').textContent
-    expect(counts).toBe('Followers2In Cliques1Active supporters0Published content3')
+    expect(counts).toBe('Followers2Following1In Cliques1Active supporters0Published content3')
     cleanup()
     await ready('/app/profile', f.api)
-    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1In Cliques0Active supporters0Published content3')
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1Following1In Cliques0Active supporters0Published content3')
   })
 
   it('on a database without relationships, only the counts it has are shown', async () => {
@@ -8068,7 +8091,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
       return rest
     }
     await ready('/app/u/creator_1', f.api)
-    expect(countLabels()).toEqual(['Followers', 'Published content'])
+    expect(countLabels()).toEqual(['Followers', 'Following', 'Published content'])
   })
 
   it('only the actions change: Edit profile for you; Follow, Join Clique and Support for someone else', async () => {
@@ -8249,6 +8272,268 @@ describe('one consolidated member profile (UX-004-04)', () => {
     await ready('/app/profile', f.api)
     expect(screen.queryByRole('tab')).toBeNull()
     expect(screen.getByRole('heading', { level: 2, name: 'Posts' })).toBeTruthy()
+  })
+  /** A fresh api object (the switches are read once per api object), the same fake behind it. */
+  const fakeApiWith = (api: AppApi): AppApi => ({ ...api })
+
+  it('UX-44: the Followers and Following counts open their lists on your own profile; on someone else’s only while follow_lists_public is on', async () => {
+    const f = profiled()
+    await ready('/app/profile', f.api)
+    expect(screen.getByTestId('profile-followers-link').getAttribute('href')).toBe('/app/u/mia/followers')
+    expect(screen.getByTestId('profile-following-link').getAttribute('href')).toBe('/app/u/mia/following')
+    expect(screen.getByRole('link', { name: '1 followers, see the list' })).toBeTruthy()
+    cleanup()
+    await ready('/app/u/creator_1', fakeApiWith(f.api))
+    expect(screen.queryByTestId('profile-followers-link')).toBeNull()
+    expect(screen.queryByTestId('profile-following-link')).toBeNull()
+    cleanup()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    await ready('/app/u/creator_1', fakeApiWith(f.api))
+    expect(screen.getByTestId('profile-followers-link').getAttribute('href')).toBe('/app/u/creator_1/followers')
+  })
+
+  it('UX-44: your Followers list shows each person with their picture, name and @username linking to their profile, Follow / Following, a search and paging', async () => {
+    const f = profiled()
+    f.follows.add(f.key('c2', 'me'))
+    const unfollow = vi.spyOn(f.api, 'unfollow')
+    const follow = vi.spyOn(f.api, 'follow')
+    renderApp('/app/u/mia/followers', f.api)
+    const list = await screen.findByRole('list', { name: 'Followers' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row')).toHaveLength(2))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Followers (yours)')
+    const row = within(list).getAllByTestId('follow-row').find((r) => r.textContent?.includes('Creator 1'))!
+    expect(within(row).getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(within(row).getByTestId('member-username').textContent).toBe('@creator_1')
+    expect(within(row).getByTestId('member-avatar-link').getAttribute('href')).toBe('/app/u/creator_1')
+    const button = within(row).getByRole('button', { name: 'Following Creator 1' })
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button)
+    await waitFor(() => expect(unfollow).toHaveBeenCalledWith('c1'))
+    expect(await within(row).findByRole('button', { name: 'Follow Creator 1' })).toBeTruthy()
+    const other = within(list).getAllByTestId('follow-row').find((r) => r.textContent?.includes('Creator 2'))!
+    fireEvent.click(within(other).getByRole('button', { name: 'Follow Creator 2' }))
+    await waitFor(() => expect(follow).toHaveBeenCalledWith('c2', 'profile'))
+    // Search narrows the list on the server.
+    fireEvent.change(screen.getByLabelText('Search followers'), { target: { value: 'zzz' } })
+    expect((await screen.findByTestId('follow-list-empty')).textContent).toBe('No one in this list matches "zzz".')
+    fireEvent.change(screen.getByLabelText('Search followers'), { target: { value: 'creator 2' } })
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Followers' })).getAllByTestId('follow-row')).toHaveLength(1))
+  })
+
+  it('UX-44: someone else’s lists say they are not available while follow_lists_public is off, and open while it is on', async () => {
+    const f = profiled()
+    renderApp('/app/u/creator_1/following', f.api)
+    expect(await screen.findByText("This list isn't available")).toBeTruthy()
+    cleanup()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    renderApp('/app/u/creator_1/following', fakeApiWith(f.api))
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Mia')]))
+    // Your own row has no Follow button.
+    expect(within(list).queryByRole('button')).toBeNull()
+  })
+
+  it('UX-44: a long list loads more as you go (Show more where the browser can\u2019t tell)', async () => {
+    const f = profiled()
+    const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ id: `p${from + i}`, username: `person_${from + i}`, displayName: `Person ${from + i}`, followedAt: new Date(Date.UTC(2026, 10, 30) - (from + i) * 60_000).toISOString(), followedByMe: false }))
+    const calls: Array<string | undefined> = []
+    f.api.followList = async (_id, _kind, _q, before) => {
+      calls.push(before)
+      return before ? page(5, 30) : page(30, 0)
+    }
+    renderApp('/app/u/mia/following', f.api)
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row')).toHaveLength(30))
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row')).toHaveLength(35))
+    expect(calls).toEqual([undefined, page(30, 0)[29].followedAt])
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('UX-33: another member’s Reposts tab shows only while profile_reposts is on; not_found or the switch off means no tab', async () => {
+    const f = profiled()
+    const theirs = (await f.api.memberPosts('me')).slice(0, 1)
+    const at = new Date(Date.now() - 3600_000).toISOString()
+    const shares = vi.fn(async (memberId: string, before?: PostCursor) => (memberId === 'c1' && !before ? theirs.map((p) => ({ ...p, activityAt: at })) : []))
+    f.api.memberShares = shares
+    // Off (the default): no tab, and their reposts are never asked for.
+    await ready('/app/u/creator_1', f.api)
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+    expect(shares).not.toHaveBeenCalled()
+    cleanup()
+    // On: the tab, named for them, with their reposts and no "only you" note.
+    f.onb.features = { ...f.onb.features, profileReposts: true }
+    const on = fakeApiWith(f.api)
+    await ready('/app/u/creator_1', on)
+    const tabs = within(await screen.findByTestId('profile-tabs'))
+    expect(screen.getByRole('tablist').getAttribute('aria-label')).toBe("Creator 1's profile")
+    fireEvent.click(tabs.getByRole('tab', { name: 'Reposts' }))
+    const panel = screen.getByTestId('profile-shared')
+    expect(within(panel).queryByTestId('profile-shared-private')).toBeNull()
+    const items = within(panel).getAllByTestId('shared-item')
+    expect(items).toHaveLength(1)
+    expect(items[0].textContent).toMatch(/^Creator 1 reposted this · 1h/)
+    expect(items[0].textContent).toContain(theirs[0].body)
+    // Their reposts are the original posts, by their creator (here, you).
+    expect(within(items[0]).getByTestId('post').getAttribute('aria-label')).toBe('Post by Mia')
+    cleanup()
+    // Your own list says who can see it while the switch is on.
+    await ready('/app/profile', fakeApiWith(f.api))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Reposts' }))
+    expect(screen.queryByTestId('profile-shared-private')).toBeNull()
+    expect(screen.getByTestId('profile-shared-visible').textContent).toBe('Members who can see your profile can see your reposts')
+    cleanup()
+    // The server says not_found (blocked, hidden, or the switch turned off meanwhile): no tab.
+    f.api.memberShares = async () => {
+      throw new AppApiError('not_found')
+    }
+    await ready('/app/u/creator_1', fakeApiWith(f.api))
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+  })
+})
+
+describe('Home with reposts, one card per original post (SP-UX-002 M4, 20261231700000)', () => {
+  const A = { id: 'c1', username: 'creator_1', displayName: 'Creator 1' }
+  const B = { id: 'c2', username: 'creator_2', displayName: 'Creator 2' }
+  const H = 3600_000
+  /** D (me) follows c1, c2 and c3; c4 (X) is not followed; c1 is in the Clique. */
+  function setup() {
+    const f = fakeApi('me', { creators: 6 })
+    for (const c of ['c1', 'c2', 'c3']) f.follows.add(f.key('me', c))
+    f.clique.add(f.key('me', 'c1'))
+    return f
+  }
+  const asPost = (f: ReturnType<typeof setup>, id: string, extra: Partial<Post> = {}): Post => {
+    const p = f.posts.find((x) => x.id === id)!
+    const author = { id: p.author, username: p.author === 'me' ? 'mia' : `creator_${p.author.slice(1)}`, displayName: p.author === 'me' ? 'Mia' : `Creator ${p.author.slice(1)}` }
+    return { id, author, body: p.body, createdAt: new Date(p.at).toISOString(), likeCount: 7, commentCount: 4, likedByMe: false, authorInMyClique: p.author === 'c1', isMine: p.author === 'me', media: null, ...extra }
+  }
+  const bodies = () => screen.getAllByTestId('post').map((p) => p.querySelector('[data-testid="post-body"]')?.textContent ?? p.textContent ?? '')
+
+  it('shows one card for a post several followed people reposted, with the creator’s identity and counts, and never merges the older resurfacing list', async () => {
+    const f = setup()
+    const now = Date.now()
+    const x = f.seedPost('c4', 'X’s post, reposted by three', now - 10 * H)
+    const own = f.seedPost('c2', 'A followed post', now - 2 * H)
+    const resurfaced = vi.fn(async () => [])
+    f.api.feedResurfaced = resurfaced
+    f.api.homeFeed = vi.fn(async () => [
+      asPost(f, own, { activityAt: new Date(now - 2 * H).toISOString() }),
+      asPost(f, x, { activityAt: new Date(now - 5 * H).toISOString(), repostedBy: A, reposters: [A, B], reposterCount: 3 }),
+    ])
+    renderApp('/app', f.api)
+    await screen.findByText('X’s post, reposted by three')
+    const cards = screen.getAllByTestId('post').filter((p) => p.textContent?.includes('X’s post'))
+    expect(cards).toHaveLength(1)
+    expect(within(cards[0]).getByTestId('reposted-by').textContent).toBe('Creator 1 and 2 others reposted')
+    expect(cards[0].getAttribute('aria-label')).toBe('Post by Creator 4')
+    expect(within(cards[0]).getByTestId('post-permalink').getAttribute('href')).toBe(`/app/post/${x}`)
+    expect(cards[0].textContent).toContain('7')
+    // The followed post has no attribution line and keeps its place.
+    const followed = screen.getAllByTestId('post').find((p) => p.textContent?.includes('A followed post'))!
+    expect(within(followed).queryByTestId('reposted-by')).toBeNull()
+    expect(bodies().findIndex((b) => b.includes('A followed post'))).toBeLessThan(bodies().findIndex((b) => b.includes('X’s post')))
+    expect(resurfaced).not.toHaveBeenCalled()
+  })
+
+  it('UX-43: Home never lists the member’s own post, even one a followed member reposted (dropped defensively if a server sends it)', async () => {
+    const f = setup()
+    const mine = f.seedPost('me', 'My own post, reposted by Creator 1')
+    const theirs = f.seedPost('c2', 'A followed post')
+    f.api.homeFeed = async () => [asPost(f, mine, { reposters: [A], reposterCount: 1 }), asPost(f, theirs)]
+    renderApp('/app', f.api)
+    await screen.findByText('A followed post')
+    expect(screen.queryByText('My own post, reposted by Creator 1')).toBeNull()
+    expect(screen.getAllByTestId('post')).toHaveLength(1)
+  })
+
+  it('the attribution line reads "A reposted", "A and B reposted" (both linked) or "A and N others reposted"', async () => {
+    const f = setup()
+    const one = f.seedPost('c4', 'One reposter')
+    const two = f.seedPost('c5', 'Two reposters')
+    const many = f.seedPost('c6', 'Five reposters')
+    f.api.homeFeed = async () => [
+      asPost(f, one, { reposters: [A], reposterCount: 1 }),
+      asPost(f, two, { reposters: [A, B], reposterCount: 2 }),
+      asPost(f, many, { reposters: [B, A], reposterCount: 5 }),
+    ]
+    renderApp('/app', f.api)
+    await screen.findByText('Five reposters')
+    const line = (text: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(text))!).getByTestId('reposted-by')
+    expect(line('One reposter').textContent).toBe('Creator 1 reposted')
+    expect(line('Two reposters').textContent).toBe('Creator 1 and Creator 2 reposted')
+    expect(within(line('Two reposters')).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/app/u/creator_1', '/app/u/creator_2'])
+    expect(line('Five reposters').textContent).toBe('Creator 2 and 4 others reposted')
+  })
+
+  it('restores All, Following and My Clique as one accessible choice: the Clique first only on All, the choice kept in the address', async () => {
+    const f = setup()
+    const clique = f.seedPost('c1', 'From my Clique')
+    const other = f.seedPost('c2', 'From someone I follow')
+    const home = vi.fn(async (_before?: PostCursor, filter: FeedFilter = 'all') => (filter === 'clique' ? [asPost(f, clique)] : [asPost(f, other), asPost(f, clique)]))
+    f.api.homeFeed = home
+    const priority = vi.fn(async () => [asPost(f, clique)])
+    f.api.homePriority = priority
+    renderApp('/app', f.api)
+    const group = await screen.findByRole('radiogroup', { name: 'Show on Home' })
+    const options = within(group).getAllByRole('radio')
+    expect(options.map((o) => o.textContent)).toEqual(['All', 'Following', 'My Clique'])
+    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    expect(options.map((o) => o.tabIndex)).toEqual([0, -1, -1])
+    // All: the Clique first, each post once.
+    await waitFor(() => expect(bodies()).toHaveLength(2))
+    expect(bodies()[0]).toContain('From my Clique')
+    expect(screen.getByTestId('clique-first-group')).toBeTruthy()
+    // Following: the same posts in time order, no Clique-first group.
+    fireEvent.click(options[1])
+    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'following'))
+    await waitFor(() => expect(bodies()).toHaveLength(2))
+    expect(bodies()[0]).toContain('From someone I follow')
+    expect(screen.queryByTestId('clique-first-group')).toBeNull()
+    expect(within(group).getAllByRole('radio')[1].getAttribute('aria-checked')).toBe('true')
+    // Arrow keys move the choice (and focus) to My Clique.
+    fireEvent.keyDown(within(group).getAllByRole('radio')[1], { key: 'ArrowRight' })
+    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
+    expect(document.activeElement?.textContent).toBe('My Clique')
+    await waitFor(() => expect(bodies()).toEqual([expect.stringContaining('From my Clique')]))
+    cleanup()
+    // The choice is in the address: a refresh on ?feed=clique opens My Clique.
+    renderApp('/app?feed=clique', f.api)
+    const again = await screen.findByRole('radiogroup', { name: 'Show on Home' })
+    expect(within(again).getByRole('radio', { name: 'My Clique' }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(home).toHaveBeenLastCalledWith(undefined, 'clique'))
+  })
+
+  it('defends against a repeated original post across pages and a refresh: each post shows once', async () => {
+    const f = setup()
+    const now = Date.now()
+    const ids = Array.from({ length: 21 }, (_, i) => f.seedPost('c2', `Post ${i}`, now - i * H))
+    const repeat = f.seedPost('c4', 'Reposted original', now - 30 * H)
+    const page1 = [...ids.slice(0, 19), repeat].map((id) => asPost(f, id))
+    const page2 = [asPost(f, repeat, { reposters: [A], reposterCount: 1 }), asPost(f, ids[5]), asPost(f, ids[20])]
+    f.api.homeFeed = vi.fn(async (before?: PostCursor) => (before ? page2 : page1))
+    renderApp('/app', f.api)
+    await screen.findByText('Reposted original')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
+    await screen.findByText('Post 20')
+    expect(screen.getAllByText('Reposted original')).toHaveLength(1)
+    expect(screen.getAllByText('Post 5')).toHaveLength(1)
+    expect(screen.getAllByTestId('post')).toHaveLength(21)
+  })
+
+  it('before the migration (null), Home merges the feed and the resurfaced shares as before, in Following too', async () => {
+    const f = setup()
+    const id = f.seedPost('c2', 'The original, shared')
+    f.seedPost('c1', 'A newer post')
+    const original = (await f.api.feed()).find((p) => p.id === id)!
+    f.api.feedResurfaced = async () => [{ ...original, activityAt: new Date(Date.now() + 60_000).toISOString(), resurfacedAt: new Date().toISOString(), sharedBy: A, otherSharers: 1 }]
+    const feed = vi.spyOn(f.api, 'feed')
+    renderApp('/app?feed=following', f.api)
+    await screen.findByText('A newer post')
+    await waitFor(() => expect(screen.getAllByTestId('post')[0].textContent).toContain('The original, shared'))
+    expect(within(screen.getAllByTestId('post')[0]).getByTestId('reposted-by').textContent).toBe('Creator 1 and 1 other reposted')
+    expect(screen.getAllByTestId('post')).toHaveLength(2)
+    expect(feed).toHaveBeenCalledWith(undefined, 'following')
   })
 })
 
