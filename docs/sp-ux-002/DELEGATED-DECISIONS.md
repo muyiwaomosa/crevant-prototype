@@ -16,6 +16,8 @@ whether ratification is needed. Founder-reserved decisions are in section 2.
 | DD-06 | Dec 2 | UX-41 paused wording | Proposed wording kept as the default constants | Other wording | Accurate, concise; changeable in one place | Low | Yes | points branch | Yes, at return |
 | DD-07 | Dec 2 | Tour | The six-stop tour ships as the default tour content | Nine stops | Founder asked for short, practical; table provided Dec 1 | Low | Yes | tour branch | Yes, at return |
 | DD-08 | Dec 2 | Staging database | M4/M5/M6/M6b/ads migrations verified on local stacks; hosted staging applies wait for the founder's environment approval (workflow gate), migration-only PRs prepared | Bypass the approval | Directive: do not bypass environment approval mechanisms | Low | Yes | — | Founder runs the staging workflow |
+| DD-09 | Dec 2 | UX-44 lists | Own Followers/Following lists always available; other members' lists behind `follow_lists_public` (off) until a notice line covers them; server function added to M4 (none existed) | Show all lists now | Directive: no new privacy disclosures without approval; counts already public, lists of who follows whom are new | Low | Yes (switch) | M4 branch | Yes: approve the notice line and switch-on |
+| DD-10 | Dec 2 | UX-46 toast | "Your post is live." with View post | Other wording | Concise, accurate | Low | Yes | ui branch | No |
 
 ## 2. Founder-reserved decisions (consolidated)
 
@@ -27,4 +29,5 @@ whether ratification is needed. Founder-reserved decisions are in section 2.
 | FR-04 | Rules 1.2 / gam2-v2 and notice v1.1 wording, counsel review, publication | Policy publication | Review drafts in policy-drafts/ | Activation |
 | FR-05 | Advertising policy texts and Production ads activation | Policy and activation | One founder-managed campaign around Jan 5 | Ads build |
 | FR-06 | Production database applies (M4, M5, M6, M6b, ads), frontend release, economic activation, pilot launch | Reserved | Gates as in SP-UX-002 section 6c | All |
+| FR-08 | Notice line for other members' Followers/Following lists, and switching `follow_lists_public` on | New disclosure | Add to notice v1.1 with view counts and Reposts | M4 (switch off) |
 | FR-07 | UX-42 messaging MVP reconciliation and launch | Scope and privacy | Pilot week 3 or 4 | Messaging package |
