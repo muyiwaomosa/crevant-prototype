@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
-import { AuthCard, Message } from './AuthUi'
+import { AuthCard, Message, noteChosenSignOut } from './AuthUi'
 
 /**
  * Account details and sign-out. Signed-in members only, at /app/account.
@@ -12,8 +12,17 @@ import { AuthCard, Message } from './AuthUi'
  * stands alone, so sign-out is always within reach. `extra` (in the shell)
  * is the members area's replays of the tour and the welcome (SP-UX-001 UX-03).
  */
-export function AccountPage({ inShell = false, extra }: { inShell?: boolean; extra?: ReactNode } = {}) {
-  const { client, session } = useAuth()
+/** Where sign-out lands: the sign-in page, which then says so (UX-39). */
+export type SignedOutState = { signedOut: true }
+
+/**
+ * Sign-out, shared by Your account and Settings (UX-39). `local` signs out
+ * this browser only; `global` every device. `beforeLeave` runs once the
+ * session is gone, before the redirect (the members area clears its caches
+ * there). Then sign in, with a short confirmation.
+ */
+export function useSignOut(beforeLeave?: () => void) {
+  const { client } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState<'local' | 'global' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -22,14 +31,23 @@ export function AccountPage({ inShell = false, extra }: { inShell?: boolean; ext
     if (!client || busy) return
     setBusy(scope)
     setError(null)
+    noteChosenSignOut()
     const { error: err } = await client.auth.signOut({ scope })
     setBusy(null)
     if (err && scope === 'global') {
+      noteChosenSignOut(false)
       setError("We couldn't sign you out of your other devices. Please try again.")
       return
     }
-    navigate('/sign-in', { replace: true })
+    beforeLeave?.()
+    navigate('/sign-in', { replace: true, state: { signedOut: true } satisfies SignedOutState })
   }
+  return { signOut, busy, error }
+}
+
+export function AccountPage({ inShell = false, extra }: { inShell?: boolean; extra?: ReactNode } = {}) {
+  const { session } = useAuth()
+  const { signOut, busy, error } = useSignOut()
 
   const actions = (
     <div className="space-y-4" data-testid="account-actions">

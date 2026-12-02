@@ -252,7 +252,7 @@ J.run(async (browser) => {
   await fp.getByLabel('Simulated price ($)').fill('60')
   await fp.getByRole('group', { name: 'Commercial categories (choose one or more)' }).getByLabel('Kids & family products').check()
   await fp.getByRole('button', { name: 'Save campaign (as draft)' }).click()
-  await fp.getByRole('button', { name: `Activate ${campaign}` }).click()
+  await fp.getByRole('button', { name: `Publish ${campaign}` }).click()
   await fp.getByRole('button', { name: `Pause ${campaign}` }).waitFor()
   check('the campaign is active for the approved advertiser', sql(`select c.status || '|' || a.status from ads.campaigns c join ads.advertisers a on a.id = c.advertiser_id where c.name = '${campaign}'`) === 'active|approved')
   // Ads by placement: Vi first sees the campaign in her Home feed slot, then with Gil's post.

@@ -7,6 +7,7 @@ import { AppApiError, messageFor, type CoverLink, type CoverStatus } from './api
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { PHOTO_ACCEPT, mediaKindOf } from './media'
 import { ProfileCover } from './tiles'
+import { registerSessionCache } from './sessionCaches'
 
 /**
  * Custom profile covers (SP-UX-001 UX-19, migration 20261231500000).
@@ -38,6 +39,8 @@ export const COVER_MAX_UPLOAD_BYTES = 1_000_000
 
 type Entry = { link: CoverLink | null; failed: boolean; until: number }
 const cache = new Map<string, Entry>()
+// UX-39: links fetched for one account are never shown to the next in this tab.
+registerSessionCache(() => cache.clear())
 const listeners = new Set<() => void>()
 const LINK_MS = 4 * 60_000
 

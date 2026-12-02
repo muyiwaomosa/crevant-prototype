@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import type { Post } from './api'
 import { hueFor } from './api'
@@ -90,58 +91,75 @@ export function PostTile({ post, className }: { post: Post; className?: string }
 }
 
 /**
- * The branded default cover (SP-UX-001 UX-10 step 1): the split seam over a
- * cobalt field, as in the mark. Varied by member id with brand colours only
- * (the cobalt field, its raised and deep shades, and the apricot seam), so each member
- * keeps the same cover everywhere until custom covers arrive.
+ * The branded default cover (SP-UX-002 UX-37, option A "Split line"): a soft
+ * cobalt gradient, lit faintly from the top left, crossed by one fine split
+ * line at the logo's angle (an ivory hairline over a seafoam one). No text and
+ * no photo; the picture overlaps its lower edge. Brand colours only, and the
+ * same drawing for every member (it replaces UX-10's per-member seam).
  */
 export const COVER_COLOURS = {
-  field: '#2447a6',
+  /** The gradient: raised cobalt at the top left, the cobalt field, a deeper cobalt at the bottom right. */
   raised: '#3156b5',
-  deep: '#172f70',
-  seam: '#f6b888',
+  field: '#2447a6',
+  deep: '#1e3c94',
+  /** The soft light from the top left (white at 12%). */
+  glow: '#ffffff',
+  /** The split line: ivory over seafoam, both translucent. */
+  line: '#faf7f1',
+  lineSecond: '#a8d9cf',
 } as const
 
-export type CoverVariant = { angle: number; seamY: number; mirror: boolean; raisedX: number; raisedY: number; deepX: number }
+export type CoverVariant = { angle: number; lineY: number; gap: number }
 
-/** The preview's default cover, varied a little by member id: the seam's angle and height, the two shapes, and which way it runs. */
-export function coverFor(id: string): CoverVariant {
-  const a = hueFor(id)
-  const b = hueFor(`${id}:cover`)
-  return {
-    angle: [-8, -6, -10, -7, -9][a % 5],
-    seamY: 72 + (b % 4) * 4,
-    mirror: Math.floor(a / 5) % 2 === 1,
-    raisedX: 300 + (Math.floor(a / 10) % 4) * 20,
-    raisedY: 30 + (Math.floor(b / 4) % 3) * 10,
-    deepX: 40 + (Math.floor(b / 12) % 4) * 20,
-  }
+/** The logo's split angle, in degrees (the seam rises to the right). */
+export const COVER_ANGLE = -14
+
+/**
+ * The default cover's geometry in its 600 x 200 drawing. Takes the member id
+ * so callers keep one signature, but option A is the same for everyone.
+ */
+export function coverFor(_id: string): CoverVariant {
+  return { angle: COVER_ANGLE, lineY: 112, gap: 7 }
 }
 
 /**
- * The default cover as a decorative SVG that fills its 150px band (the
- * approved preview's art: the apricot seam over the cobalt field, with the
- * raised and deep cobalt shapes at 35%). No custom cover yet (January).
+ * The default cover as a decorative SVG that fills its band (about 2.4:1 on
+ * phones, 3:1 on computers), cropped from the centre so the line keeps its
+ * angle at every width. Gradient ids are unique per instance.
  */
 export function ProfileCover({ id, className }: { id: string; className?: string }) {
   const v = coverFor(id)
   const c = COVER_COLOURS
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const fill = `cover-fill-${uid}`
+  const glow = `cover-glow-${uid}`
   return (
     <svg
-      viewBox="0 0 400 150"
+      viewBox="0 0 600 200"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
       focusable="false"
       className={clsx('block h-full w-full', className)}
+      style={{ background: c.field }}
       data-testid="profile-cover"
+      data-cover="split-line"
     >
-      <rect width="400" height="150" fill={c.field} />
-      <g transform={v.mirror ? 'translate(400 0) scale(-1 1)' : undefined}>
-        <g opacity="0.35">
-          <circle cx={v.raisedX} cy={v.raisedY} r="90" fill={c.raised} />
-          <circle cx={v.deepX} cy="150" r="80" fill={c.deep} />
-        </g>
-        <rect x="-20" y={v.seamY} width="460" height="7" fill={c.seam} transform={`rotate(${v.angle} 200 ${v.seamY + 2})`} />
+      <defs>
+        <linearGradient id={fill} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={c.raised} />
+          <stop offset="0.55" stopColor={c.field} />
+          <stop offset="1" stopColor={c.deep} />
+        </linearGradient>
+        <radialGradient id={glow} cx="0.15" cy="0" r="0.9">
+          <stop offset="0" stopColor={c.glow} stopOpacity="0.12" />
+          <stop offset="1" stopColor={c.glow} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="200" fill={`url(#${fill})`} />
+      <rect width="600" height="200" fill={`url(#${glow})`} />
+      <g transform={`rotate(${v.angle} 300 100)`} strokeWidth="1.25" data-testid="cover-split-line">
+        <line x1="-120" y1={v.lineY} x2="720" y2={v.lineY} stroke={c.line} strokeOpacity="0.38" />
+        <line x1="-120" y1={v.lineY + v.gap} x2="720" y2={v.lineY + v.gap} stroke={c.lineSecond} strokeOpacity="0.5" />
       </g>
     </svg>
   )

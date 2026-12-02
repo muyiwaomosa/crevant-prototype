@@ -60,7 +60,7 @@ export function wpfOverrides(ctx: {
   const progress: ConnectionProgress = {
     ...ctx.progress,
     score: 1240,
-    today: 18,
+    today: ctx.progress.today, // 18, or the daily limit under ?sp=boostlimit (main.tsx)
     thisMonth: 312,
     level: 3,
     levelName: 'Contributor',

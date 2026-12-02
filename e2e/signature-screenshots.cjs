@@ -31,7 +31,7 @@ const openPostControl = (text, testId) => async (page) => {
 // SP-UX-001 UX-21: starts the tour and moves on until the stop is showing (and its anchor found, or given up on).
 const tourTo = (stop) => async (page) => {
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.waitForFunction(() => document.querySelector('[data-testid="app-tour"]')?.getAttribute('data-anchor') !== 'searching', null, { timeout: 5000 })
     if ((await page.getAttribute('[data-testid="app-tour"]', 'data-stop')) === stop) return
     await page.click('[data-testid="tour-next"]')
@@ -56,8 +56,9 @@ const SCREENS = {
     },
     after: '[data-testid="inline-comments"] textarea',
   },
-  'post-insights': { url: '/app', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="audience-figures"]' },
-  'post-insights-quiet': { url: '/app?quiet=1', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="insights-suppressed"]' },
+  // UX-43: your own posts are on your Profile, never on your own Home.
+  'post-insights': { url: '/app/profile', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="audience-figures"]' },
+  'post-insights-quiet': { url: '/app/profile?quiet=1', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="insights-suppressed"]' },
   audience: {
     url: '/app/insights',
     ready: '[data-testid="audience-summary"]',
@@ -78,9 +79,9 @@ const SCREENS = {
   'welcome-5': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
   setup: { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['skip'], then: 'form' },
   'tour-offer': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]' },
-  // SP-UX-001 UX-21: the interactive tour, one shot per stop (the spotlight on the real element, or the practice card).
+  // SP-UX-002 UX-30/31: the six-stop tour, one shot per stop (the spotlight on the real element, or the practice card).
   ...Object.fromEntries(
-    ['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings'].map((stop) => [
+    ['home', 'discover', 'connect', 'engage', 'points', 'split'].map((stop) => [
       `tour-${stop}`,
       { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', act: tourTo(stop), after: `[data-testid="app-tour"][data-stop="${stop}"]` },
     ]),
@@ -94,8 +95,19 @@ const SCREENS = {
       await page.click('[data-testid="tour-comment"]')
       await page.fill('#tour-comment-input', 'That light is unreal.')
       await page.click('[data-testid="tour-comment-send"]')
+      await page.click('[data-testid="tour-repost"]')
     },
     after: '[data-testid="tour-example-comment"]',
+  },
+  // SP-UX-002: Exit tour on every stop; a member saved at interactive-1's Share is offered stop 4 of 6 and resumes there.
+  'tour-resume-legacy': {
+    url: '/app?sp=tourlegacy',
+    ready: '[data-testid="home-tour-entry"][data-state="resume"]',
+    act: async (page) => {
+      if (!(await page.getByTestId('home-tour-entry').innerText()).includes('stop 4 of 6')) throw new Error('not offered at stop 4 of 6')
+      await page.getByRole('button', { name: 'Resume', exact: true }).click()
+    },
+    after: '[data-testid="app-tour"][data-stop="engage"]',
   },
   'tour-points-nofigures': { url: '/app?sp=nofigures', ready: '[data-testid="home-tour-entry"]', act: tourTo('points'), after: '[data-testid="app-tour"][data-stop="points"]' },
   'tour-done': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['notnow'] },
@@ -146,7 +158,8 @@ const SCREENS = {
   card: { url: '/app', ready: '[data-testid="post-actions"]', element: () => '[data-testid="post"]', prep: "document.querySelector('[data-testid=\"post\"]').scrollIntoView({ block: 'center' })" },
   // Acceptance set: the engagement row on your own post, and on another member's post with its viewer count.
   'card-mine': {
-    url: '/app',
+    // UX-43: your own posts are on your Profile, never on your own Home.
+    url: '/app/profile',
     ready: '[data-testid="post-actions"]',
     element: () => '[data-testid="post"]:has-text("Pepper soup")',
     prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Pepper soup'))?.scrollIntoView({ block: 'center' })",
@@ -158,6 +171,45 @@ const SCREENS = {
     prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Golden hour'))?.scrollIntoView({ block: 'center' })",
   },
   'home-empty': { url: '/app?sp=emptyhome', ready: '[data-testid="quiet-feed"]' },
+  // SP-UX-002 M4: Home from app_home_feed_page (one card per original post, "A and 2 others reposted"),
+  // the All / Following / My Clique choice (arrow keys move it), and another member's Reposts with profile_reposts on.
+  'home-reposts': { url: '/app?sp=reposts', ready: '[data-testid="reposted-by"]', full: true },
+  'home-following': { url: '/app?sp=reposts&feed=following', ready: '[data-testid="home-filter"] [data-filter="following"][aria-checked="true"]', full: true },
+  'home-clique': { url: '/app?sp=reposts&feed=clique', ready: '[data-testid="home-filter"] [data-filter="clique"][aria-checked="true"]', full: true },
+  'home-filter-keys': {
+    url: '/app?sp=reposts',
+    ready: '[data-testid="reposted-by"]',
+    act: async (page) => {
+      await page.focus('[data-testid="home-filter"] [data-filter="all"]')
+      await page.keyboard.press('ArrowRight')
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-filter') === 'following' && new URL(location.href).searchParams.get('feed') === 'following')
+      // Following loads afresh: wait for its cards before reading them.
+      await page.waitForSelector('[data-testid="home-feed"][data-filter="following"][data-loaded="true"]')
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="reposted-by"]').length === 3 && document.querySelectorAll('[data-testid="post"]').length === 7)
+      const lines = await page.locator('[data-testid="reposted-by"]').allInnerTexts()
+      const want = ['Marcus Bell and 2 others reposted', 'Lena Fischer and Jordan Ellis reposted', 'Priya Raman reposted']
+      if (JSON.stringify(lines.map((l) => l.trim())) !== JSON.stringify(want)) throw new Error(`attribution lines: ${JSON.stringify(lines)}`)
+      if ((await page.locator('[data-testid="post"]', { hasText: 'Market morning in Marrakech' }).count()) !== 1) throw new Error('the reposted post is not shown exactly once')
+      if ((await page.locator('[data-testid="post"]', { hasText: 'Pepper soup' }).count()) !== 0) throw new Error('Home lists the member\'s own post (UX-43)')
+    },
+    after: '[data-testid="home-filter"] [data-filter="following"][aria-checked="true"]',
+  },
+  // SP-UX-002 M4 (UX-44): the Followers / Following lists (your own; someone else's with follow_lists_public on), and the count links.
+  'follow-list-own': { url: '/app/u/ada/followers', ready: '[data-testid="follow-row"]', full: true },
+  'follow-list-following': { url: '/app/u/ada/following', ready: '[data-testid="follow-row"]', full: true },
+  'follow-list-other': { url: '/app/u/priya/following?sp=lists', ready: '[data-testid="follow-row"]', full: true },
+  'follow-list-search': {
+    url: '/app/u/ada/followers',
+    ready: '[data-testid="follow-row"]',
+    act: async (page) => {
+      await page.fill('#follow-list-search', 'zz')
+      await page.waitForSelector('[data-testid="follow-list-empty"]')
+    },
+    after: '[data-testid="follow-list-empty"]',
+  },
+  'follow-list-off': { url: '/app/u/priya/following', ready: 'text=This list isn\'t available' },
+  'profile-count-links': { url: '/app/u/priya?sp=lists', ready: '[data-testid="profile-followers-link"]' },
+  'profile-visitor-reposts': { url: '/app/u/priya?sp=reposts&tab=reposts', ready: '[data-testid="shared-item"]', full: true },
   'card-own': {
     url: '/app',
     ready: '[data-testid="post-views"]',
@@ -174,6 +226,35 @@ const SCREENS = {
     },
     after: '[data-testid="toast-action"]',
   },
+  // SP-UX-002 package A: the For you grid (UX-38), a tile's full post with the way back and the tall photo held to 4:5 (UX-35),
+  // Back to the same place in the grid, Sign out at the foot of Settings (UX-39) and Help's Reposts line.
+  'discover-grid': { url: '/app/discover?sp=grid', ready: '[data-testid="discover-grid"]', full: true },
+  'discover-post': {
+    url: '/app/discover?sp=grid',
+    ready: '[data-testid="discover-tile"]',
+    act: async (page) => page.locator('[data-testid="discover-tile"]').first().click(),
+    after: '[data-testid="post-from-discover"]',
+  },
+  'discover-back': {
+    url: '/app/discover?sp=grid',
+    ready: '[data-testid="discover-tile"]',
+    act: async (page) => {
+      const tile = page.locator('[data-testid="discover-tile"]').nth(13)
+      await tile.scrollIntoViewIfNeeded()
+      await page.evaluate(() => window.scrollBy(0, 120))
+      const before = await page.evaluate(() => window.scrollY)
+      await tile.click()
+      await page.waitForSelector('[data-testid="post-from-discover"]')
+      await page.click('[aria-label="Back to Discover"]')
+      await page.waitForSelector('[data-testid="discover-grid"]')
+      await page.waitForTimeout(300)
+      const after = await page.evaluate(() => window.scrollY)
+      if (Math.abs(after - before) > 2) throw new Error(`Back from a Discover post: scrolled to ${after}, was ${before}`)
+    },
+    after: '[data-testid="discover-grid"]',
+  },
+  'settings-signout': { url: '/app/settings', ready: '[data-testid="settings-sign-out"]', prep: 'window.scrollTo(0, document.documentElement.scrollHeight)' },
+  'help-reposts': { url: '/app/help', ready: '[data-testid="help-reposts"]', prep: "document.querySelector('[data-testid=\"help-reposts\"]').scrollIntoView({ block: 'center' })" },
   'post-insights-page': { url: '/app/post/20000000-0000-4000-8000-000000000006/insights', ready: '[data-testid="audience-figures"]' },
   'post-insights-not-yours': { url: '/app/post/20000000-0000-4000-8000-000000000002/insights', ready: '[data-testid="post-insights-not-yours"]' },
   // SP-UX-001 UX-24: Post insights in three views (swipe or tabs), the hub's top posts; UX-19: profile covers (?ih= picks the state, harness insights.ts).
@@ -182,6 +263,15 @@ const SCREENS = {
   'pi-attention': { url: `/app/post/${PEPPER}/insights`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="insight-view-attention"][aria-hidden="false"]' },
   'pi-video': { url: `/app/post/${PEPPER}/insights?ih=video`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-retention"]', full: true },
   'pi-fewvideo': { url: `/app/post/${PEPPER}/insights?ih=fewvideo`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-suppressed"]' },
+  // SP-UX-002 UX-45: the Post Connection Score chip on cards and its Post insights section (?ps=, harness insights.ts).
+  'post-score-cards': { url: '/app?ps=on', ready: '[data-testid="post-score-chip"]', full: true },
+  'pi-post-score': {
+    url: `/app/post/${PEPPER}/insights?ps=on`,
+    ready: '[data-testid="post-score-section"]',
+    prep: "document.querySelector('[data-testid=\"post-score-section\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)",
+    full: true,
+  },
+  'pi-post-score-quiet': { url: `/app/post/${PEPPER}/insights?ps=quiet`, ready: '[data-testid="post-score-suppressed"]' },
   'pi-quiet': { url: `/app/post/${PEPPER}/insights?quiet=1`, ready: '[data-testid="insights-suppressed"]' },
   'pi-basic': { url: `/app/post/${PEPPER}/insights?ih=basic`, ready: '[data-testid="insight-views"][data-source="basic"]' },
   'pi-swipe': {
@@ -381,6 +471,22 @@ const WIDTHS = (process.env.WIDTHS || '390,1440').split(',').map((w) => width(Nu
           .map((r) => `${r.width.toFixed(1)}x${r.height.toFixed(1)}`),
       )
       if (crooked.length > 0) errors.push(`avatars not square: ${crooked.join(', ')}`)
+      // UX-37: the default cover fills its band exactly (no layout of its own), is hidden from
+      // assistive technology, and the picture overlaps the band's lower edge.
+      const cover = await page.evaluate(() => {
+        const band = document.querySelector('[data-testid="profile-cover-band"]')
+        const svg = band?.querySelector('[data-testid="profile-cover"]')
+        if (!band || !svg) return null
+        const b = band.getBoundingClientRect()
+        const s = svg.getBoundingClientRect()
+        const problems = []
+        if (Math.abs(b.width - s.width) > 0.5 || Math.abs(b.height - s.height) > 0.5) problems.push(`cover ${s.width}x${s.height} in band ${b.width}x${b.height}`)
+        if (svg.getAttribute('aria-hidden') !== 'true') problems.push('cover not aria-hidden')
+        const av = document.querySelector('[data-testid="profile-header"] [data-avatar]')?.getBoundingClientRect()
+        if (av && !(av.top < b.bottom && av.bottom > b.bottom)) problems.push('picture does not overlap the cover edge')
+        return problems.join(', ') || null
+      })
+      if (cover) errors.push(cover)
       // UX-21: the tour's card never covers the element it spotlights.
       const covered = await page.evaluate(() => {
         const s = document.querySelector('[data-testid="tour-spotlight"]')

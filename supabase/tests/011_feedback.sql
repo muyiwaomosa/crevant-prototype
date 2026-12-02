@@ -80,7 +80,13 @@ begin
                               'app_founder_program',
                               -- 20261230000000 adds the Connection progression overview; checked in 046.
                               'app_founder_connection_overview', 'app_founder_decide_connection_qualification', 'app_founder_hold_award', 'app_founder_integrity_flags',
-                              'app_founder_integrity_scan', 'app_founder_points_reconciliation', 'app_founder_release_award'))
+                              'app_founder_integrity_scan', 'app_founder_points_reconciliation', 'app_founder_release_award',
+                              -- 20261231800000 adds the pilot economy observation (read only); checked in 055.
+                              'app_founder_pilot_caps', 'app_founder_creator_cap', 'app_founder_pilot_concentration', 'app_founder_time_to_qualify',
+                              'app_founder_engagement_vs_issuance', 'app_founder_cohort_trends', 'app_founder_pilot_patterns',
+                              'app_founder_pilot_operations',
+                              -- 20261231920000 adds the campaign delivery and status history; checked in 057.
+                              'app_founder_ads_lifecycle'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

@@ -12,7 +12,9 @@ import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
+import { DiscoverSettingsPage } from './discoverSettings'
 import { BoostPage } from './boost'
+import { FollowListPage } from './followLists'
 import type { AppApi } from './api'
 import { AccountPage } from '../public/auth/AccountPage'
 
@@ -32,6 +34,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="post/:id" element={<PostPage />} />
           <Route path="post/:id/insights" element={<PostInsightsPage />} />
           <Route path="u/:username" element={<MemberPage />} />
+          {/* UX-44: Followers / Following (your own always; others' only while follow_lists_public is on). */}
+          <Route path="u/:username/:list" element={<FollowListPage />} />
           <Route path="clique" element={<CliquePage />} />
           <Route path="saved" element={<SavedPage />} />
           <Route path="split" element={<MySplitPage />} />
@@ -50,6 +54,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="privacy" element={<MemberPrivacyPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
+          <Route path="settings/discover" element={<DiscoverSettingsPage />} />
           {/* A stub for now: the Boost package builds this page. */}
           <Route path="boost" element={<BoostPage />} />
           {/* SP-UX-001 UX-16: your account, inside the members area's shell. */}

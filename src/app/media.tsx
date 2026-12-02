@@ -216,20 +216,47 @@ function usePhotoLinks(postId: string): {
 // ---------------------------------------------------------------------------
 // A post's photo, and the larger view.
 
-export function PostPhoto({ post, bleed = false, frame }: { post: Post; bleed?: boolean; /** "4/3": the feed card's inset frame (SP-UX-001 6.3); the whole photo opens on tap. */ frame?: '4/3' }) {
+/** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1. */
+export const PHOTO_RATIO_MIN = 4 / 5;
+export const PHOTO_RATIO_MAX = 1.91;
+/** The tallest a photo card's box gets: 75% of the screen, and 560px on wide screens. */
+const PHOTO_MAX_HEIGHT = "min(75vh, 560px)";
+export function photoFrame(
+  width: number | null | undefined,
+  height: number | null | undefined,
+): { ratio: number; clamped: boolean } {
+  // No usable dimensions (an older or partial record): a calm 4:3 box, the whole photo inside.
+  if (!width || !height || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+    return { ratio: 4 / 3, clamped: true };
+  const r = width / height;
+  const ratio = Math.min(PHOTO_RATIO_MAX, Math.max(PHOTO_RATIO_MIN, r));
+  return { ratio, clamped: ratio !== r };
+}
+
+export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean }) {
   const media = post.media;
   const { links, retry, failed } = usePhotoLinks(post.id);
   const [open, setOpen] = useState(false);
   if (!media) return null;
   const alt = media.description ?? `Photo by ${post.author.displayName}`;
-  // Tall photos are shown at 4:5 in the feed (the whole photo opens on tap).
-  const ratio = frame === '4/3' ? 4 / 3 : Math.max(media.width / media.height, 4 / 5);
+  // UX-35: the photo keeps its proportions. The box is sized from the stored
+  // dimensions before anything loads (no layout shift); extreme shapes are held
+  // to 4:5..1.91:1 and shown whole on a soft ivory letterbox; never taller than
+  // 75vh (560px on wide screens), narrowing instead of cropping. The full photo
+  // still opens on tap.
+  const { ratio, clamped } = photoFrame(media.width, media.height);
   return (
     <div className={bleed ? undefined : "mt-3"}>
       <div
-        className={`relative w-full overflow-hidden bg-ink-100 ${bleed ? "" : "rounded-media"}`}
-        style={{ aspectRatio: String(ratio) }}
+        className={`relative mx-auto max-w-full overflow-hidden bg-ink-50 ${bleed ? "" : "rounded-media"}`}
+        style={{
+          aspectRatio: String(ratio),
+          maxHeight: PHOTO_MAX_HEIGHT,
+          width: `min(100%, calc(${PHOTO_MAX_HEIGHT} * ${ratio.toFixed(4)}))`,
+        }}
         data-testid="post-photo"
+        data-ratio={ratio.toFixed(3)}
+        data-letterbox={clamped ? "true" : "false"}
       >
         {links === undefined && (
           <div
@@ -263,7 +290,7 @@ export function PostPhoto({ post, bleed = false, frame }: { post: Post; bleed?: 
               loading="lazy"
               decoding="async"
               onError={failed}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
               width={media.width}
               height={media.height}
             />

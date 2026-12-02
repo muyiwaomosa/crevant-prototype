@@ -578,3 +578,52 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     expect(readEmailLink(`#token_hash=${TOKEN}&type=email`)?.type).toBe('email')
   })
 })
+
+describe('UX-39: Sign out at the foot of Settings', () => {
+  const MEMBER = { id: 'user-1', created_at: '2026-11-06T12:00:00Z', username: 'mia', display_name: 'Mia' }
+  beforeEach(() => {
+    // A finished account that has seen the welcome: Settings itself, not the first-visit screens.
+    window.localStorage.setItem('splitpost.welcome.user-1', 'seen')
+  })
+  it('signs out on this device only, says so on Sign in, and offers no delete action on Settings', async () => {
+    const client = makeClient({ session: SESSION, profile: MEMBER })
+    window.sessionStorage.setItem('splitpost.session.discover.scroll.k1', '640')
+    renderAt('/app/settings', client)
+    const section = await screen.findByTestId('settings-sign-out')
+    // Its own section, after the settings list, apart from account management.
+    expect(screen.getByTestId('settings-list').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('settings-list').contains(section)).toBe(false)
+    expect(within(section).getByText('Signed in as me@example.test')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /delete/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign out of all devices' })).toBeNull()
+    // As Supabase does: the session ends (SIGNED_OUT) before signOut() returns.
+    client.auth.signOut.mockImplementationOnce(async () => {
+      client.emit('SIGNED_OUT', null)
+      return { error: null }
+    })
+    fireEvent.click(within(section).getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' }))
+    expect(client.auth.signOut).toHaveBeenCalledTimes(1)
+    // To sign in, not back to Settings afterwards.
+    await waitFor(() => expect(where).toBe('/sign-in'))
+    expect((await screen.findByRole('status')).textContent).toBe("You've signed out. See you soon.")
+    // The members area's tab caches are gone.
+    expect(window.sessionStorage.getItem('splitpost.session.discover.scroll.k1')).toBeNull()
+  })
+
+  it('once signed out, /app pages send you to sign in, and signing back in returns you there', async () => {
+    for (const path of ['/app/settings', '/app/profile', '/app/discover']) {
+      renderAt(path, makeClient())
+      await waitFor(() => expect(where).toBe(`/sign-in?next=${encodeURIComponent(path)}`))
+      cleanup()
+    }
+    const client = makeClient({ profile: MEMBER })
+    renderAt(`/sign-in?next=${encodeURIComponent('/app/settings')}`, client)
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'me@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse 42' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    act(() => client.emit('SIGNED_IN', SESSION))
+    await waitFor(() => expect(where).toBe('/app/settings'))
+    expect(await screen.findByTestId('settings-sign-out')).toBeTruthy()
+  })
+})

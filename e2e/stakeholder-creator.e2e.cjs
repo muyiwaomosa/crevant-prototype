@@ -92,6 +92,10 @@ J.run(async (browser) => {
   await cleo.page.getByLabel('Write a post').fill(postText)
   await cleo.page.getByLabel('Topic (optional)').selectOption('food')
   await cleo.page.getByRole('button', { name: 'Post', exact: true }).click()
+  // SP-UX-002 UX-46: Home, then View post in the confirmation.
+  await cleo.page.waitForURL(`${APP}/app`)
+  await cleo.page.getByRole('button', { name: 'View post' }).click()
+  await cleo.page.waitForURL(/\/app\/post\//)
   await cleo.page.getByTestId('post-topic').waitFor()
   const post = sql(`select id from social.posts where author_id = '${c}' and body = '${postText}'`)
   check('the post is published with its topic', !!post && sql(`select topic from social.posts where id = '${post}'`) === 'food')

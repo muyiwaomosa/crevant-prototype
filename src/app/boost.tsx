@@ -7,6 +7,8 @@ import type { BoostOverview, ConnectionProgress, Me, PointsEntry, PointsSchedule
 import { useAppApi } from './AppApiContext'
 import { fmt, qualifyingScore, useConnection } from './connection'
 import { actionLabel } from './pointsLabels'
+import { PausedNote, PausedTag, PendingNote, useCountUp } from './points'
+import { POINTS_COPY } from './pointsCopy'
 
 /**
  * Boost your score (SP-UX-001 UX-22). One page that answers, in order:
@@ -130,6 +132,32 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
   }
 }
 
+/**
+ * UX-41: one balance everywhere. The figures that move with each award (score, level, today, this month, how close
+ * to qualifying) come from the shared store, the same values as the Score chip and My Split; the rules stay the overview's.
+ */
+export function withStore(v: BoostView, p: ConnectionProgress | null | undefined, paused: boolean): BoostView {
+  const out: BoostView = { ...v, paused: v.paused || paused }
+  // SP-UX-002 UX-41 (delegated decision DD-11): while points are paused, nothing pending is shown, so the page
+  // never implies points building up; pending items return with their status once points resume.
+  if (out.paused) out.recent = out.recent.filter((c) => c.status !== 'pending_review' && c.status !== 'pending')
+  if (!p) return out
+  return {
+    ...out,
+    score: p.score,
+    qualifyingScore: qualifyingScore(p),
+    target: p.qualificationTarget > 0 ? p.qualificationTarget : v.target,
+    meets: p.meetsQualificationTarget,
+    level: p.level,
+    levelName: p.levelName,
+    nextName: p.nextName,
+    remaining: p.remaining,
+    today: p.today,
+    thisMonth: p.thisMonth,
+    dailyLeft: v.dailyLeft !== null ? Math.max(0, v.dailyLeft - (p.today - v.today)) : null,
+  }
+}
+
 // ---------------------------------------------------------------------------
 // What to do next: only from what the member's own data supports, never a
 // prompt to repeat an action for points, never at the daily limit.
@@ -211,6 +239,13 @@ function conditions(r: EarnRow, v: BoostView): string[] {
   return out
 }
 
+// The daily limits the server reports, as one sentence; nothing for a limit it reports as none (observed, SP-UX-002 M5).
+function limitsLine(v: BoostView): string {
+  const creator = v.creatorDailyLimit !== null ? fmt(v.creatorDailyLimit) : null
+  if (v.dailyLimit !== null) return `Up to ${fmt(v.dailyLimit)} points a day${creator !== null ? `, ${creator} from one creator` : ''}. `
+  return creator !== null ? `Up to ${creator} points a day from one creator. ` : ''
+}
+
 function statusText(s: string): string {
   if (s === 'pending_review' || s === 'pending') return 'Pending review'
   if (s === 'held') return 'On hold for review'
@@ -265,13 +300,13 @@ function useBoostView(): { view: BoostView | null | undefined; me: Me | null; un
     }
   }, [api, needHistory])
   const view = useMemo<BoostView | null | undefined>(() => {
-    if (overview) return fromOverview(overview)
+    if (overview) return withStore(fromOverview(overview), connection?.progress, connection?.paused === true)
     if (overview === undefined) return undefined
     if (failed) return null
     const p = connection?.progress
     if (p === undefined) return undefined
-    return p ? fromFallback(p, connection?.schedule ?? null, history) : null
-  }, [overview, failed, connection?.progress, connection?.schedule, history])
+    return p ? withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true) : null
+  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history])
   return { view, me, unseen }
 }
 
@@ -310,6 +345,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
   const toGo = Math.max(0, v.target - v.qualifyingScore)
   const steps = nextSteps(v, me, unseen)
   const atLimit = v.dailyLeft === 0
+  const shownScore = useCountUp(v.score)
   return (
     <div className="grid gap-3" data-testid="boost-body" data-source={v.source}>
       {/* 1 and 4: the score, the level, and how close to qualifying. */}
@@ -318,8 +354,8 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           Your Connection Score
         </h2>
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-display text-display font-extrabold leading-none tabular-nums" data-testid="boost-score">
-            {fmt(v.score)}
+          <span className="font-display text-display font-extrabold leading-none tabular-nums" data-testid="boost-score" data-value={v.score}>
+            {fmt(shownScore)}
           </span>
           {v.levelName && (
             <span className="rounded-full bg-sp-accent/25 px-2 py-0.5 text-caption font-semibold" data-testid="boost-level">
@@ -353,20 +389,25 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
             )}
           </div>
         )}
-        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-meta">
-          <div className="flex flex-col-reverse" data-testid="boost-today">
-            <dt>
-              points today
-              {v.dailyLimit !== null && v.dailyLeft !== null && `, ${fmt(v.dailyLeft)} of ${fmt(v.dailyLimit)} left`}
-            </dt>
-            <dd className="font-display text-lg font-extrabold tabular-nums">+{fmt(v.today)}</dd>
-          </div>
-          <div className="flex flex-col-reverse" data-testid="boost-month">
-            <dt>points this month</dt>
-            <dd className="font-display text-lg font-extrabold tabular-nums">+{fmt(v.thisMonth)}</dd>
-          </div>
-        </dl>
+        {v.paused && <PausedNote tone="dark" testId="boost-hero-paused" />}
+        {!v.paused && (
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-meta">
+            <div className="flex flex-col-reverse" data-testid="boost-today">
+              <dt>
+                points today
+                {v.dailyLimit !== null && v.dailyLeft !== null && `, ${fmt(v.dailyLeft)} of ${fmt(v.dailyLimit)} left`}
+              </dt>
+              <dd className="font-display text-lg font-extrabold tabular-nums">+{fmt(v.today)}</dd>
+            </div>
+            <div className="flex flex-col-reverse" data-testid="boost-month">
+              <dt>points this month</dt>
+              <dd className="font-display text-lg font-extrabold tabular-nums">+{fmt(v.thisMonth)}</dd>
+            </div>
+          </dl>
+        )}
       </section>
+      {/* UX-41: recorded but not counted yet, apart from the score. */}
+      <PendingNote />
 
       {/* 2: why it matters, in one line; the rule behind an expandable. */}
       <Fold title="Why your score matters" testId="boost-why">
@@ -390,7 +431,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
         </h2>
         {v.paused ? (
           <p className={clsx(PANEL, 'p-3.5 text-meta text-ink-900')} data-testid="boost-paused">
-            Points are paused for everyone right now. Your score stays as it is.
+            {POINTS_COPY.pausedPage}
           </p>
         ) : atLimit ? (
           <p className={clsx(PANEL, 'p-3.5 text-meta text-ink-900')} data-testid="boost-limit">
@@ -419,7 +460,9 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       <section aria-labelledby="boost-earn-title" className="grid gap-2" data-testid="boost-earn">
         <h2 id="boost-earn-title" className={SECTION}>
           Ways to earn
+          {v.paused && <PausedTag />}
         </h2>
+        {v.paused && <p className="text-meta text-sp-muted" data-testid="boost-earn-paused">{POINTS_COPY.pausedRulesNote}</p>}
         {v.earn.length === 0 ? (
           <p className={clsx(PANEL, 'p-3.5 text-meta text-ink-900')}>The ways to earn aren’t available right now.</p>
         ) : (
@@ -462,10 +505,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           </p>
         )}
         <p className="text-meta text-sp-muted" data-testid="boost-limits">
-          {[v.dailyLimit !== null && `Up to ${fmt(v.dailyLimit)} points a day`, v.creatorDailyLimit !== null && `${fmt(v.creatorDailyLimit)} from one creator`]
-            .filter(Boolean)
-            .join(', ')}
-          {v.dailyLimit !== null ? '. ' : ''}
+          {limitsLine(v)}
           Only what Splitpost records counts.
         </p>
       </section>

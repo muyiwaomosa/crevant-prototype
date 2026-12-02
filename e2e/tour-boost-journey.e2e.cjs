@@ -1,11 +1,14 @@
 // SP-UX-001 refinement (20261231500000) in a real browser against a LOCAL
 // Supabase with real Auth and the production security headers:
 //
-//  1. The interactive tour (UX-21), run end to end by a new member: every
-//     stop spotlights a real element on the real screen (or is a practice
-//     stop on the example post); the practice like, comment, repost and share
-//     happen; a reload mid-way resumes at the same stop from the account
-//     (app_my_tour_progress); Done is recorded once. Across the whole run
+//  1. The interactive tour (UX-21, shortened to six stops by SP-UX-002
+//     UX-30/31), run end to end by a new member: every stop spotlights a
+//     real element on the real screen (or is the one practice stop on the
+//     example post), with the same Back / Next / Finish and a separate Exit
+//     tour on each; the practice like, comment and repost happen; a reload
+//     mid-way resumes at the same stop from the account
+//     (app_my_tour_progress); a stop saved by the twelve-stop tour
+//     (interactive-1) resumes at its place; Finish is recorded once. Across the whole run
 //     not one post, comment, like, save, repost, share, follow, Clique
 //     membership, view or points row is created: only the member's own
 //     milestones row changes.
@@ -189,11 +192,14 @@ async function settled(page) {
       const visited = []
       const coveredStops = []
       let resumed = false
-      for (let i = 0; i < 12; i++) {
+      const controls = []
+      for (let i = 0; i < 6; i++) {
         await settled(page)
         const stop = await stopOf(page)
         const anchor = await anchorOf(page)
         visited.push(`${stop}:${anchor}`)
+        const back = page.getByTestId('tour-back')
+        controls.push(`${(await back.isVisible()) ? 'Back' : '-'}|${await page.getByTestId('tour-next').innerText()}|${await page.getByTestId('tour-exit').innerText()}`)
         if (anchor && !['missing', 'demo', 'searching'].includes(anchor)) {
           // Let a smooth scroll to the anchor finish, then the card must not cover the spotlighted element.
           await page.waitForTimeout(600)
@@ -210,46 +216,40 @@ async function settled(page) {
           await page.click('[data-testid="tour-comment"]')
           await page.fill('#tour-comment-input', `Practice only (${RUN})`)
           await page.click('[data-testid="tour-comment-send"]')
+          await page.click('[data-testid="tour-repost"]')
           check('the practice comment shows on the example only', (await page.getByTestId('tour-example-comment').innerText()).includes(`Practice only (${RUN})`))
+          check('practice never relabels Next', (await page.getByTestId('tour-next').innerText()) === 'Next')
           await screenChecks(page, 'the tour, practice stop')
           if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'e2e-tour-engage-390.png') })
         }
-        if (stop === 'repost') await page.click('[data-testid="tour-repost"]')
-        if (stop === 'share') await page.click('[data-testid="tour-share"]')
-        if (stop === 'create' && !resumed) {
+        if (stop === 'connect' && !resumed) {
           // Leave mid-way: the account knows the stop, and a reload offers to resume there.
           const progress = await rpc(token, 'app_my_tour_progress')
-          check('the account records the stop reached (app_mark_tour_step)', progress.body?.tour_step === 'create' && progress.body?.tour_version === 'interactive-1', progress.text)
+          check('the account records the stop reached (app_mark_tour_step)', progress.body?.tour_step === 'connect' && progress.body?.tour_version === 'interactive-2', progress.text)
           await page.goto(`${APP}/app`)
           const again = page.getByTestId('home-tour-entry')
           await again.waitFor()
-          check('after a reload Home offers to resume at the same stop', (await again.getAttribute('data-state')) === 'resume' && (await again.innerText()).includes('stop 4 of 12'))
+          check('after a reload Home offers to resume at the same stop', (await again.getAttribute('data-state')) === 'resume' && (await again.innerText()).includes('stop 3 of 6'))
           await again.getByRole('button', { name: 'Resume' }).click()
           await settled(page)
-          check('Resume opens the same stop', (await stopOf(page)) === 'create')
+          check('Resume opens the same stop', (await stopOf(page)) === 'connect')
           resumed = true
-        }
-        if (stop === 'boost') {
-          check('Boost: the Boost your score card on My Split is spotlighted', anchor === 'boost')
-          await page.click('[data-testid="tour-try"]')
-          await page.getByRole('heading', { level: 1, name: 'Boost your score' }).waitFor()
-          check('the Boost stop opens the real Boost your score page', true)
-          continue
         }
         const onPage = (name) => page.locator('#main h1', { hasText: name }).first().waitFor({ timeout: 8000 }).then(() => true, () => false)
         if (stop === 'split') check('My Split: the tour moved to the real My Split page', await onPage('My Split'))
         if (stop === 'discover') check('Discover: the tour moved to the real Discover page', await onPage('Discover'))
-        if (stop === 'insights' || stop === 'settings') {
-          check(`${stop}: the header's ${stop} icon is spotlighted`, anchor === stop)
-          if (SHOTS && stop === 'settings') await page.screenshot({ path: path.join(SHOTS, 'e2e-tour-settings-390.png') })
+        if (stop === 'split') {
+          check('My Split: the My Split navigation item is spotlighted', anchor === 'split')
+          if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'e2e-tour-split-390.png') })
         }
         await page.click('[data-testid="tour-next"]')
       }
-      const expected = ['home', 'clique', 'discover', 'create', 'engage', 'repost', 'share', 'points', 'split', 'boost', 'insights', 'settings']
+      check('the same controls on every stop: Back (not on the first), Next, Finish on the last, Exit tour apart', controls.join(' ') === ['-|Next|Exit tour', ...Array(4).fill('Back|Next|Exit tour'), 'Back|Finish|Exit tour'].join(' '), controls.join(' '))
+      const expected = ['home', 'discover', 'connect', 'engage', 'points', 'split']
       check('every stop was shown, in order', visited.map((v) => v.split(':')[0]).join(',') === expected.join(','), visited.join(' '))
       check('no anchored stop fell back to centred (every element was found)', !visited.some((v) => v.endsWith(':missing')), visited.join(' '))
       check('at 390px, the tour card never covers the element it spotlights', coveredStops.length === 0, coveredStops.join(' '))
-      check('the Clique stop found the real Clique row', visited.includes('clique:clique-row'), visited.join(' '))
+      check('the Follow and Clique stop found the real Clique row', visited.includes('connect:clique-row'), visited.join(' '))
       check('the points stop found the real Score chip', visited.includes('points:score'), visited.join(' '))
       await page.getByTestId('app-tour').waitFor({ state: 'detached' })
       await page.waitForTimeout(2500)
@@ -273,6 +273,35 @@ async function settled(page) {
       await page.waitForTimeout(800)
       const m2 = await rpc(token, 'app_my_milestones')
       check('a replay from Settings never changes the record', m2.body?.tour_completed_at === m.body?.tour_completed_at && !m2.body?.tour_dismissed_at, m2.text)
+      await ctx.close()
+    }
+
+    // 1b. A member left the twelve-stop tour (interactive-1) at Share: the six-stop tour resumes at Engage and repost.
+    {
+      const l = await createMember(`tour-l-${RUN}@example.test`, `tourl${RUN}`, 'Lee Legacy')
+      const ctx = await newContext(browser)
+      const page = await ctx.newPage()
+      await signIn(page, `tour-l-${RUN}@example.test`)
+      const token = await tokenOf(page)
+      const saved = await rpc(token, 'app_mark_tour_step', { p_version: 'interactive-1', p_step: 'share' })
+      check('an interactive-1 stop can be on the account (no SQL change)', saved.status === 200, saved.text.slice(0, 160))
+      await page.goto(`${APP}/app`)
+      const offer = page.getByTestId('home-tour-entry')
+      await offer.waitFor()
+      await page.waitForFunction(() => document.querySelector('[data-testid="home-tour-entry"]')?.getAttribute('data-state') === 'resume', null, { timeout: 8000 }).catch(() => null)
+      check('Home offers to resume at stop 4 of 6', (await offer.getAttribute('data-state')) === 'resume' && (await offer.innerText()).includes('stop 4 of 6'), await offer.innerText())
+      await offer.getByRole('button', { name: 'Resume', exact: true }).click()
+      await settled(page)
+      check('Resume opens Engage and repost', (await stopOf(page)) === 'engage')
+      await page.waitForTimeout(800)
+      const p2 = await rpc(token, 'app_my_tour_progress')
+      check('the account now holds the interactive-2 stop', p2.body?.tour_version === 'interactive-2' && p2.body?.tour_step === 'engage', p2.text)
+      await page.getByRole('button', { name: 'Exit tour' }).click()
+      await page.getByTestId('app-tour').waitFor({ state: 'detached' })
+      await page.waitForTimeout(800)
+      const m3 = await rpc(token, 'app_my_milestones')
+      check('Exit tour records a dismissal (resumable from Help and Settings)', !!m3.body?.tour_dismissed_at, m3.text)
+      check('nothing else of the member changed', sql(`select count(*) from social.posts where author_id = '${l}'`) === '0')
       await ctx.close()
     }
 

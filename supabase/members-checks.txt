@@ -57,3 +57,8 @@
 051_ux_baseline.sql 20261231400000
 052_ux_refinement.sql 20261231500000
 053_viewer_counts_switch.sql 20261231600000
+054_home_feed_reposts.sql 20261231700000
+055_pilot_caps_config.sql 20261231800000
+056_post_connection_score.sql 20261231910000
+057_ads_lifecycle.sql 20261231920000
+058_discover_affinity.sql 20261231900000

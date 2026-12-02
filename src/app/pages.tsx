@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Settings, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
+import { useSignOut } from '../public/auth/AccountPage'
+import { useAuth } from '../auth/AuthProvider'
+import { clearSessionCaches } from './sessionCaches'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type FeedFilter, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
-import { useAppApi, useMyProfile } from './AppApiContext'
+import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { usePublishedRecognition, useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { TourReplayRow } from './tour'
@@ -14,11 +17,12 @@ import { PostTile } from './tiles'
 import { MemberCover, OwnCoverButton } from './covers'
 import { WelcomeIntro } from './welcome'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
+import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
 import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profileDetails'
 import { ReportButton, useModeration } from './moderation'
-import { FirstPostGuide } from './onboarding'
+import { FirstPostGuide, useFeatures } from './onboarding'
 import { PostComposer, usePhotosEnabled } from './media'
 import { PictureAvatar, ProfilePictureField } from './avatars'
 import { SupportButton } from './relationships'
@@ -39,6 +43,13 @@ function Loading({ label }: { label: string }) {
 }
 
 const activity = (p: Post) => Date.parse(p.activityAt ?? p.createdAt)
+/** UX-43: Home never lists the member's own posts (they are on Profile, in Insights and at their own links). */
+const notMine = (posts: Post[]) => posts.filter((p) => !p.isMine)
+/**
+ * UX-43 before 20261231700000 (no app_home_feed_page): the older feed and the resurfaced shares can still hold the
+ * member's own posts, so they are dropped here by author (the signed-in member's id).
+ */
+export const notByMember = <T extends Post>(posts: T[], memberId: string | undefined): T[] => (memberId ? posts.filter((p) => p.author.id !== memberId) : posts)
 
 /**
  * The feed as shown: the loaded pages plus resurfaced posts, newest activity
@@ -70,12 +81,16 @@ function PostList({
   grid = false,
   resurfaced,
   sharedAt = false,
+  sharer,
+  skip,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
   onDeleted?: (id: string) => void
   /** Posts already shown elsewhere on the page (Clique first): skipped here, but paging still continues after them. */
   hide?: Set<string>
+  /** Posts never shown here (Home's UX-43 fallback: the member's own); paging still counts them, so no page ends early. */
+  skip?: (p: Post) => boolean
   /** Profiles (SP-DESIGN-002): a three-column grid that opens each post, with the same paging. */
   grid?: boolean
   /**
@@ -87,13 +102,16 @@ function PostList({
   resurfaced?: ResurfacedPost[]
   /** The profile's Reposts tab (UX-04): when you reposted each post, above the original post. */
   sharedAt?: boolean
+  /** Whose reposts these are, when not your own (UX-33): "[Name] reposted this". */
+  sharer?: string
 }) {
   const [older, setOlder] = useState<Post[]>([])
   const [done, setDone] = useState(posts.length < 20)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const all = [...posts, ...older]
-  const shown = mergeFeed(all, resurfaced ?? [], hide, done)
+  const merged = mergeFeed(all, resurfaced ?? [], hide, done)
+  const shown = skip ? merged.filter((p) => !skip(p)) : merged
   useEffect(() => {
     setOlder([])
     setDone(posts.length < 20)
@@ -147,7 +165,7 @@ function PostList({
               <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
                 <Repeat2 className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  You reposted this · <When iso={p.activityAt} />
+                  {sharer ?? 'You'} reposted this · <When iso={p.activityAt} />
                 </span>
               </p>
               {item}
@@ -168,11 +186,22 @@ function PostList({
 }
 
 // ---------------------------------------------------------------------------
-// Home: one feed (founder decision, Nov 26). Posts from the people the member
-// follows, newest first, with unseen posts from their Clique first. Each post
-// appears once; nothing from outside the people they follow is added.
+// Home (founder decisions Nov 26 and Dec 2): by default one feed of the people
+// the member follows, their Clique and their reposts, newest first with unseen
+// Clique posts first; Following (the same, in time order only) and My Clique
+// are a tap away. Each original post appears once.
+
+const HOME_FILTERS: Array<[FeedFilter, string]> = [
+  ['all', 'All'],
+  ['following', 'Following'],
+  ['clique', 'My Clique'],
+]
 
 export function FeedPage() {
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('feed')
+  // ?feed=following or ?feed=clique keeps the choice across a refresh and Back.
+  const filter: FeedFilter = requested === 'following' || requested === 'clique' ? requested : 'all'
   return (
     <>
       {/* Approved design (V1): Home opens on content. The logo is in the
@@ -183,45 +212,113 @@ export function FeedPage() {
       <JoinedForPrompt />
       {/* Official items (20261225000000): their own labelled space, never mixed into the feed below. */}
       <OfficialSlot />
-      <HomeFeed filter="all" withStrip withAd cliqueFirst />
+      <CliqueRow />
+      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
+      <ConnectionScoreChip />
+      <HomeOnboarding />
+      <HomeFilter
+        value={filter}
+        onChange={(next) => {
+          const p = new URLSearchParams(params)
+          if (next === 'all') p.delete('feed')
+          else p.set('feed', next)
+          setParams(p, { replace: true })
+        }}
+      />
+      <HomeFeed key={filter} filter={filter} withAd cliqueFirst={filter === 'all'} />
     </>
   )
 }
 
 /**
- * One Home face: the whole followed feed, or only My Clique (20261130000000),
- * chronological either way. Clique first (20261201000000) shows the member's
- * unseen recent Clique posts at the top, then everything else newest first:
- * each post appears once, and the group empties as its posts are seen.
+ * All, Following or My Clique: a segmented control (one choice, the WAI-ARIA
+ * radio group pattern: Tab reaches the chosen option, the arrow keys move
+ * the choice). It changes only what Home lists, never the order within it.
+ */
+function HomeFilter({ value, onChange }: { value: FeedFilter; onChange: (f: FeedFilter) => void }) {
+  const options = useRef<Array<HTMLButtonElement | null>>([])
+  return (
+    <div role="radiogroup" aria-label="Show on Home" className="mb-3 flex rounded-full bg-ink-100 p-1" data-testid="home-filter">
+      {HOME_FILTERS.map(([key, label], i) => (
+        <button
+          key={key}
+          ref={(el) => {
+            options.current[i] = el
+          }}
+          type="button"
+          role="radio"
+          aria-checked={value === key}
+          tabIndex={value === key ? 0 : -1}
+          data-filter={key}
+          onClick={() => onChange(key)}
+          onKeyDown={(e) => {
+            const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+            if (step === 0) return
+            e.preventDefault()
+            const n = (i + step + HOME_FILTERS.length) % HOME_FILTERS.length
+            onChange(HOME_FILTERS[n][0])
+            options.current[n]?.focus()
+          }}
+          className={clsx(
+            'min-h-[40px] flex-1 whitespace-nowrap rounded-full px-2 text-meta font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none',
+            value === key ? 'bg-brand-600 text-white shadow-[0_4px_12px_-4px_rgba(36,71,166,0.6)]' : 'text-ink-600 hover:text-ink-900',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * One Home face: everyone followed, or only My Clique (20261130000000),
+ * chronological either way. From 20261231700000 one server list (app_home_feed_page)
+ * gives one entry per original post with its reposters; before it, the feed and
+ * the resurfaced shares are merged here. Clique first (20261201000000) shows
+ * the member's unseen recent Clique posts at the top, then everything else
+ * newest first: each post appears once, and the group empties as its posts are seen.
  */
 function HomeFeed({
   filter,
-  withStrip = false,
   withComposer = false,
   withAd = false,
   cliqueFirst = false,
 }: {
   filter: FeedFilter
-  withStrip?: boolean
   withComposer?: boolean
   withAd?: boolean
   cliqueFirst?: boolean
 }) {
   const api = useAppApi()
-  const feed = useLoad(() => api.feed(undefined, filter), [api, filter])
+  const memberId = useMaybeMyProfile()?.profile.id
+  // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
+  // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
+  // (UX-04) shares by people the member follows, resurfaced once; never in My Clique.
+  const page = useLoad(async () => {
+    const posts = await api.homeFeed(undefined, filter)
+    if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
+    const [older, resurfaced] = await Promise.all([api.feed(undefined, filter), filter !== 'clique' ? api.feedResurfaced().catch(() => null) : null])
+    // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
+    return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
+  }, [api, filter, memberId])
+  const feed = {
+    ...page,
+    data: page.data?.posts,
+    setData: (f: (d: Post[] | undefined) => Post[] | undefined) => page.setData((d) => d && { ...d, posts: f(d.posts) ?? [] }),
+  }
+  const home = page.data?.home === true
+  const resurfaced = page.data?.resurfaced ?? null
+  // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
+  const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
+  const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
   const group = useLoad(async () => (cliqueFirst ? api.homePriority() : []), [api, cliqueFirst])
-  // UX-04: shares by people the member follows, resurfaced once; never in My Clique. Null before the migration.
-  const resurfaced = useLoad(async () => (filter === 'all' ? api.feedResurfaced().catch(() => null) : null), [api, filter])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
-  const rest = mergeFeed(feed.data ?? [], resurfaced.data ?? [], groupIds, true)
+  const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
-  const me = useLoad(async () => (feed.data && feed.data.length === 0 ? api.me() : null), [api, feed.data?.length === 0])
+  const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
     <>
-      {withStrip && <CliqueRow />}
-      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
-      {filter === 'all' && <ConnectionScoreChip />}
-      {filter === 'all' && <HomeOnboarding />}
       {filter === 'clique' && (
         <div className="mb-3 flex justify-end">
           <Link to="/app/clique" className="text-meta font-semibold text-brand-700 underline underline-offset-2">
@@ -253,7 +350,7 @@ function HomeFeed({
         </div>
       )}
       {feed.error !== null && <ErrorNote error={feed.error} />}
-      {filter === 'clique' && feed.data && feed.data.length === 0 && (
+      {filter === 'clique' && visible && visible.length === 0 && (
         <EmptyState
           icon={<Users className="h-7 w-7" />}
           title="Your Clique is quiet"
@@ -265,7 +362,7 @@ function HomeFeed({
           }
         />
       )}
-      {filter === 'all' && feed.data && feed.data.length === 0 && me.data && me.data.followingCount > 0 && (
+      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Nothing new yet"
@@ -282,8 +379,8 @@ function HomeFeed({
           }
         />
       )}
-      {filter === 'all' && feed.data && feed.data.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
-      {filter === 'all' && feed.data && feed.data.length === 0 && me.error !== null && (
+      {filter !== 'clique' && visible && visible.length === 0 && me.data && me.data.followingCount === 0 && <QuietFeed />}
+      {filter !== 'clique' && visible && visible.length === 0 && me.error !== null && (
         <EmptyState
           icon={<Compass className="h-7 w-7" />}
           title="Your feed is quiet"
@@ -296,7 +393,7 @@ function HomeFeed({
         />
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
-      <div className="-mx-1 pt-2 desk:mx-0">
+      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-filter={filter} data-loaded={feed.data ? 'true' : 'false'}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
       {group.data && group.data.length > 0 && (
@@ -308,15 +405,16 @@ function HomeFeed({
       )}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
-      {feed.data && rest.length > 0 && (
+      {feed.data && (rest.length > 0 || (skip !== undefined && feed.data.length >= 20)) && (
         <PostList
           posts={feed.data}
           hide={groupIds}
-          resurfaced={filter === 'all' ? (resurfaced.data ?? undefined) : undefined}
-          loadOlder={(before) => api.feed(before, filter)}
+          resurfaced={resurfaced ?? undefined}
+          skip={skip}
+          loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, filter)) ?? []) : api.feed(before, filter))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
-            resurfaced.setData((d) => d?.filter((p) => p.id !== id))
+            page.setData((d) => d && { ...d, resurfaced: d.resurfaced?.filter((p) => p.id !== id) ?? null })
           }}
         />
       )}
@@ -595,12 +693,16 @@ function QuietFeed() {
 // ---------------------------------------------------------------------------
 // Create a post.
 
+/** UX-46: the confirmation after publishing from Create (with a "View post" action). */
+export const POSTED_TOAST = 'Your post is live.'
+
 export function ComposePage() {
   const api = useAppApi()
   const navigate = useNavigate()
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
   const published = usePublishedRecognition()
+  const toast = useToast()
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
@@ -617,7 +719,10 @@ export function ComposePage() {
                 ? api.createPhotoPost(text, requestId, photo.uploadId, photo.description)
                 : api.createPost(text, requestId))
             await categorize(api, id, topic)
-            navigate(`/app/post/${id}`)
+            // UX-46: publishing completes the create flow. Home replaces the composer in history,
+            // so Back never reopens it; the new post is one tap away in the toast.
+            navigate('/app', { replace: true })
+            toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
             // Verified creator progress, read back from the server.
             published()
           }}
@@ -655,8 +760,9 @@ export function MemberPage() {
  * the posts grid. Only the actions change: Edit profile and Share profile for
  * you; Follow, Join Clique and Support for someone else. On your own profile
  * a Reposts tab (SP-UX-001 r2; "Shared" before) lists the posts you reposted
- * to your followers (UX-04), for you only, where the database has it. Your private entries (Your Insights, Help, Settings)
- * follow, for you only.
+ * to your followers (UX-04), for you only, where the database has it, and
+ * on someone else's profile only while profile_reposts is on (UX-33). Your private entries (Your Insights, Help, Settings)
+ * follow under the Posts tab only, for you only (UX-34: the Reposts tab is content only).
  */
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
@@ -666,13 +772,15 @@ function MemberProfile({ username }: { username: string }) {
   const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id])
   const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id])
   const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id])
-  // UX-04: your own shares, only on your own profile; null where the migration isn't applied (no tab then).
-  const shares = useLoad(async () => (m?.isMe ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe])
+  // UX-04: your own reposts; UX-33: someone else's only while profile_reposts is on (20261231700000). Null where
+  // the migration isn't applied or the server says not_found (no tab then).
+  const visitorReposts = useFeatures().profileReposts === true
+  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts])
   const { topics } = useTopics()
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params] = useSearchParams()
   const [tab, setTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
-  const sharedTab = m?.isMe === true && Array.isArray(shares.data)
+  const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
   useEffect(() => {
@@ -714,7 +822,7 @@ function MemberProfile({ username }: { username: string }) {
       <ProfileHeader member={m} onChange={member.reload} about={<MemberAbout details={details.data} topics={topics} website={website.data} />} />
       {sharedTab ? (
         <div className="mt-2">
-          <ProfileTabs value={tab} onChange={setTab} />
+          <ProfileTabs value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
           <section
             id="posts"
             role="tabpanel"
@@ -733,7 +841,7 @@ function MemberProfile({ username }: { username: string }) {
             className="mt-2 scroll-mt-20"
             data-testid="profile-shared"
           >
-            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} />}
+            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} />}
           </section>
         </div>
       ) : (
@@ -744,19 +852,20 @@ function MemberProfile({ username }: { username: string }) {
           {postsBody}
         </section>
       )}
-      {m.isMe && <OwnerEntries />}
+      {/* UX-34: the Reposts tab is content only. Insights and Settings stay in the header, Help & getting started in Settings. */}
+      {m.isMe && (!sharedTab || tab === 'posts') && <OwnerEntries />}
     </div>
   )
 }
 
-/** Posts and Reposts, on your own profile only: a real tab list (arrow keys move between the two). */
-function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void }) {
+/** Posts and Reposts (your own profile; others' while profile_reposts is on): a real tab list (arrow keys move between the two). */
+function ProfileTabs({ value, onChange, label }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void; label: string }) {
   const tabs: Array<['posts' | 'shared', string]> = [
     ['posts', 'Posts'],
     ['shared', 'Reposts'],
   ]
   return (
-    <div role="tablist" aria-label="Your profile" className="flex items-center gap-1.5 px-1 py-2" data-testid="profile-tabs">
+    <div role="tablist" aria-label={label} className="flex items-center gap-1.5 px-1 py-2" data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -787,18 +896,38 @@ function ProfileTabs({ value, onChange }: { value: 'posts' | 'shared'; onChange:
 }
 
 /**
- * Your reposts (UX-04), newest first, each the original post attributed to
- * its creator, with paging on the repost time. Only you see this list; tap
- * Repost on a post again to undo it.
+ * A member's reposts (UX-04), newest first, each the original post attributed
+ * to its creator, with paging on the repost time. Your own: only you see the
+ * list until profile_reposts is on (UX-33); tap Repost on a post again to
+ * undo it. Someone else's (owner: their name) only while it is on.
  */
-function SharedList({ memberId, first }: { memberId: string; first: Post[] }) {
+function SharedList({ memberId, first, owner, visible }: { memberId: string; first: Post[]; owner: string | null; visible: boolean }) {
   const api = useAppApi()
+  if (owner !== null)
+    return (
+      <div className="space-y-3">
+        {first.length === 0 ? (
+          <div className={clsx(cardClass, 'px-6 py-9 text-center')} data-testid="profile-shared-empty">
+            <p className="text-meta leading-relaxed text-ink-600">{owner} hasn't reposted anything yet.</p>
+          </div>
+        ) : (
+          <PostList posts={first} loadOlder={async (before) => (await api.memberShares(memberId, before)) ?? []} sharedAt sharer={owner} />
+        )}
+      </div>
+    )
   return (
     <div className="space-y-3">
-      <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-shared-private">
-        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-        Only you can see this
-      </p>
+      {visible ? (
+        <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-shared-visible">
+          <Users className="h-3.5 w-3.5" aria-hidden="true" />
+          Members who can see your profile can see your reposts
+        </p>
+      ) : (
+        <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-shared-private">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Only you can see this
+        </p>
+      )}
       {first.length === 0 ? (
         <div className={clsx(cardClass, 'flex flex-col items-center px-6 py-9 text-center')} data-testid="profile-shared-empty">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600" aria-hidden="true">
@@ -851,6 +980,8 @@ function TilesSkeleton() {
 function profileCounts(member: Member): Array<[string, number]> {
   return [
     ['Followers', member.followerCount],
+    // UX-44: Following beside Followers; each opens its list where the member may see it.
+    ['Following', member.followingCount],
     // In Cliques and Active supporters come with relationships (20261201000000); absent on a database without it.
     ...(member.cliqueCount !== undefined ? ([['In Cliques', member.cliqueCount]] as Array<[string, number]>) : []),
     ...(member.activeSupporterCount !== undefined ? ([['Active supporters', member.activeSupporterCount]] as Array<[string, number]>) : []),
@@ -860,13 +991,17 @@ function profileCounts(member: Member): Array<[string, number]> {
 
 function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
   // SP-UX-001 UX-10 step 1, as the approved preview (direction B): the 150px
-  // cover across the column under the header band (the default art: the
-  // split seam over a cobalt field, varied by member id), then the identity
+  // cover across the column under the header band (the default art, UX-37
+  // option A: a soft cobalt gradient with one fine split line), then the identity
   // with margin-top -44px: the 88px picture (radius 28, a 4px ring in the
   // page colour, plus the Clique ring) and the actions on one row; the name
   // (24px), the handle (14px), the bio and about (15px), and the counts with
   // bold numbers. Report and block are in the "···" menu. No custom cover yet.
   const counts = profileCounts(member)
+  // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on.
+  const features = useFeatures()
+  const listsOpen = member.isMe || features.followListsPublic === true
+  const listOf: Record<string, string> = { Followers: 'followers', Following: 'following' }
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
   const clique = !member.isMe && member.inMyClique
@@ -909,7 +1044,20 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
           {counts.map(([label, value]) => (
             <div key={label} className="flex min-w-0 flex-row-reverse items-baseline gap-1">
               <dt className="text-ink-500">{label}</dt>
-              <dd className="font-bold tabular-nums text-ink-900">{value}</dd>
+              <dd className="font-bold tabular-nums text-ink-900">
+                {listsOpen && listOf[label] ? (
+                  <Link
+                    to={`/app/u/${member.username}/${listOf[label]}`}
+                    className="-mx-1 -my-0.5 inline-block min-w-6 rounded px-1 py-0.5 text-center text-brand-700 underline underline-offset-2 hover:text-brand-800"
+                    aria-label={`${value} ${label.toLowerCase()}, see the list`}
+                    data-testid={`profile-${listOf[label]}-link`}
+                  >
+                    {value}
+                  </Link>
+                ) : (
+                  value
+                )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -1038,6 +1186,9 @@ export function PostPage() {
   const recognize = useRecognize()
   const navigate = useNavigate()
   const { id = '' } = useParams()
+  const linkState = useLocation().state as { from?: string; reason?: string | null } | null
+  const fromDiscover = linkState?.from === 'discover'
+  const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
   const post = useLoad(() => api.post(id), [api, id])
   const comments = useLoad(() => api.comments(id), [api, id])
   // Opening a post is qualifying consumption for intelligence (best effort, never a reward).
@@ -1053,6 +1204,31 @@ export function PostPage() {
   return (
     <>
       <h1 className="sr-only">Post by {p.author.displayName}</h1>
+      {/* UX-38: opened from a Discover tile: a way back to the same place, and why it was shown. */}
+      {fromDiscover && (
+        <div className="mb-2 flex items-center gap-2" data-testid="post-from-discover">
+          <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </button>
+          <span aria-hidden="true" className="font-display text-title font-extrabold text-ink-900">
+            Post
+          </span>
+        </div>
+      )}
+      {fromDiscover && discoverReason && (
+        <p className="mb-2 px-1 text-caption text-sp-muted" data-testid="post-discover-reason">
+          {discoverReason}
+          {/* SP-UX-002 M6: a post chosen from the member's own activity says where to change that. */}
+          {isActivityReason(discoverReason) && (
+            <>
+              {' '}
+              <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2" data-testid="discover-reason-why">
+                Why am I seeing this?
+              </Link>
+            </>
+          )}
+        </p>
+      )}
       <PostItem post={p} linkToPost={false} onDeleted={() => navigate('/app', { replace: true })} />
       {!p.isMine && <AdSlot surface="content" postId={p.id} />}
       <section aria-labelledby="comments-title" className="mt-6">
@@ -1270,6 +1446,7 @@ export function SettingsPage() {
   const settings: Array<[string, string]> = [
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
+    ['/app/settings/discover', 'Discover and interests'],
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
     ['/app/saved', 'Saved posts'],
@@ -1298,7 +1475,43 @@ export function SettingsPage() {
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
+      <SignOutSection />
     </>
+  )
+}
+
+/**
+ * Sign out (UX-39): its own card at the foot of Settings, apart from account
+ * management. This browser only (`local`, as on Your account); signing out
+ * everywhere and deleting the account stay on Your account and Your data and
+ * privacy. Every cache the members area keeps in this tab is cleared before
+ * the redirect to sign in, so a second account never sees the first's.
+ */
+function SignOutSection() {
+  const { profile } = useMyProfile()
+  const { session } = useAuth()
+  const { signOut, busy, error } = useSignOut(clearSessionCaches)
+  const email = session?.user.email
+  return (
+    <section aria-labelledby="sign-out-title" className="mt-8" data-testid="settings-sign-out">
+      <h2 id="sign-out-title" className="sr-only">
+        Sign out
+      </h2>
+      <Card className="grid gap-3 p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <MemberAvatar member={{ id: profile.id, username: profile.username, displayName: profile.displayName }} size={44} />
+          <div className="min-w-0">
+            <p className="truncate text-body font-semibold text-ink-900">{profile.displayName}</p>
+            {email && <p className="truncate text-meta text-ink-600">Signed in as {email}</p>}
+          </div>
+        </div>
+        {error && <Message tone="error">{error}</Message>}
+        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={clsx(buttonClass('secondary', 'lg'), 'w-full border-brand-600! text-brand-700! hover:border-brand-700! hover:bg-brand-50!')}>
+          <LogOut className="size-5" aria-hidden="true" />
+          {busy === 'local' ? 'Signing out…' : 'Sign out'}
+        </button>
+      </Card>
+    </section>
   )
 }
 

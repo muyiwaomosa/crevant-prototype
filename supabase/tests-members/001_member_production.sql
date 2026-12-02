@@ -21,16 +21,26 @@
 --      or anyone but the launch founder holds active membership then (which
 --      catches membership given around the gate);
 --   5. photo posting is on while photos are not approved;
---   6. pg_net is installed or its schema exists (never on this project).
+--   6. pg_net is installed or its schema exists (never on this project);
+--   7. advertising is switched on (the ads switch) or a campaign is live
+--      while ads are not approved (adsApproved; -v ads_approved, false when
+--      not given).
 
 \set ON_ERROR_STOP on
+-- Advertising (adsApproved, SP-UX-002 UX-47): not approved unless the runner says so.
+\if :{?ads_approved}
+\else
+  \set ads_approved false
+\endif
 select set_config('crevant.photos_approved', :'photos_approved', false) as photos_approved,
-       set_config('crevant.invitations_approved', :'invitations_approved', false) as invitations_approved;
+       set_config('crevant.invitations_approved', :'invitations_approved', false) as invitations_approved,
+       set_config('crevant.ads_approved', :'ads_approved', false) as ads_approved;
 
 do $$
 declare
   photos_ok boolean;
   invites_ok boolean;
+  ads_ok boolean;
   recorded text[];
   t text;
   n bigint;
@@ -40,6 +50,10 @@ begin
      or current_setting('crevant.invitations_approved') not in ('true', 'false') then
     raise exception 'FAIL: photos_approved and invitations_approved must be true or false (from config/member-production.json)';
   end if;
+  if current_setting('crevant.ads_approved') not in ('true', 'false') then
+    raise exception 'FAIL: ads_approved must be true or false (from config/member-production.json)';
+  end if;
+  ads_ok := current_setting('crevant.ads_approved')::boolean;
   photos_ok := current_setting('crevant.photos_approved')::boolean;
   invites_ok := current_setting('crevant.invitations_approved')::boolean;
   recorded := array[]::text[];
@@ -143,6 +157,18 @@ begin
       raise exception 'FAIL: photo posting is on although photos are not approved (config/member-production.json)';
     end if;
     raise notice 'PASS: photo posting is %', case when (select photos_enabled from ops.media_settings where id) then 'on (approved)' else 'off' end;
+  end if;
+
+  -- 7. Advertising: off, with no live campaign, until ads are approved (adsApproved).
+  if to_regclass('ops.feature_switches') is not null and to_regclass('ads.campaigns') is not null then
+    if not ads_ok and coalesce((select enabled from ops.feature_switches where feature = 'ads'), false) then
+      raise exception 'FAIL: advertising is switched on although ads are not approved (config/member-production.json)';
+    end if;
+    if not ads_ok and exists (select 1 from ads.campaigns where status = 'active') then
+      raise exception 'FAIL: a campaign is live although ads are not approved (config/member-production.json)';
+    end if;
+    raise notice 'PASS: advertising is %', case when coalesce((select enabled from ops.feature_switches where feature = 'ads'), false) then 'on (approved)'
+                                                 when ads_ok then 'off (approved)' else 'off, with no live campaign (not approved)' end;
   end if;
 
   -- 6. No pg_net.

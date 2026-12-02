@@ -267,7 +267,10 @@ const objects = (where) => sql(`select count(*) from storage.objects where bucke
       await screenChecks(page, 'the composer with a video')
       await page.getByRole('textbox', { name: 'Write a post' }).first().fill(`A walk in the park ${RUN}`)
       await page.getByRole('button', { name: 'Post', exact: true }).first().click()
-      // The post card, not the text: the composer's textarea holds the same text until the post is saved.
+      // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
+      await page.waitForURL(`${APP}/app`)
+      await page.getByRole('button', { name: 'View post' }).last().click()
+      await page.waitForURL(/\/app\/post\//)
       await page.getByTestId('post').filter({ hasText: `A walk in the park ${RUN}` }).first().waitFor()
       postId = sql(`select id from social.posts where author_id = '${V.id}' and media_kind = 'video' order by created_at desc limit 1`)
       const row = sql(`select u.status || ' ' || u.codec || ' ' || u.width || 'x' || u.height || ' ' || round(u.duration_ms / 1000.0) || ' ' || u.purpose from social.post_media m join social.media_uploads u on u.id = m.upload_id where m.post_id = '${postId}'`)
