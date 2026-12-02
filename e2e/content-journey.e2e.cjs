@@ -226,7 +226,9 @@ async function signIn(page, email) {
     const toast = pageF.getByTestId('toast-region').getByText('Added to your Reposts.')
     await toast.waitFor()
     check('the confirmation speaks of eligibility, never a count of viewers', !/\d/.test(await toast.innerText()))
-    check('once reposted, Repost shows it: pressed, "Reposted"', (await repostButton.getAttribute('aria-pressed')) === 'true' && /^Reposted/.test(await repostButton.textContent()))
+    // The button's own words; the confirmed points float (UX-41, aria-hidden) may already sit inside it.
+    const ownText = await repostButton.evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('[data-testid="cp-float"]').forEach((f) => f.remove()); return c.textContent })
+    check('once reposted, Repost shows it: pressed, "Reposted"', (await repostButton.getAttribute('aria-pressed')) === 'true' && /^Reposted/.test(ownText), ownText)
     // Undo from the toast, then repost again: still one repost row and one award, never a second card or award.
     const undoStatus = await repostCall('app_unrepost', () => pageF.getByTestId('toast-region').getByRole('button', { name: 'Undo' }).click())
     check('Undo in the toast takes the repost back', (undoStatus === 200 || undoStatus === 204) && sql(`select count(*) from social.reposts where reposter_id = '${f}' and post_id = '${postId}'`) === '0', String(undoStatus))
