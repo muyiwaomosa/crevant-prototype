@@ -336,6 +336,18 @@ if [ -n "$later" ]; then
     psql "$M" -X -q -c "insert into supabase_migrations.schema_migrations (version, name) values ('$v', '$(basename "$f" .sql | cut -d_ -f2-)')" >/dev/null
   done
 fi
+# Advertising (SP-UX-002 UX-47, delegated decision DD-16): 20261212000000 creates the ads
+# switch on, and member Production's ads switch was never printed in a release record.
+# While adsApproved is false the member check refuses that state, so every member
+# workflow stops until the founder switches advertising off in the Control Center
+# (fail closed). The test shows the refusal, then models that founder step.
+out=$(MEMBERS_PRODUCTION_DATABASE_URL="$M" scripts/db/members-run-checks.sh 2>&1); code=$?
+if [ "$(psql "$M" -X -At -c "select enabled from ops.feature_switches where feature = 'ads'")" = t ] && [ $code -ne 0 ] \
+   && grep -q 'advertising is switched on although ads are not approved' <<<"$out"; then
+  ok "with the ads switch on as 20261212000000 leaves it, the member check stops (ads not approved)"
+else bad "member check with the ads switch as migrated (exit $code): $(grep -E 'ERROR|FAIL' <<<"$out" | head -2)"; fi
+psql "$M" -X -q -v ON_ERROR_STOP=1 -c "update ops.feature_switches set enabled = false, updated_at = now(), updated_by = 'founder:members-test' where feature = 'ads'" >/dev/null \
+  || bad "could not switch advertising off"
 out=$(MEMBERS_PRODUCTION_DATABASE_URL="$M" scripts/db/members-pending-migrations.sh 2>/dev/null)
 if [ -z "$out" ]; then ok "after the later migrations, nothing is pending (the held ones are not)"; else bad "pending after the later migrations: $out"; fi
 ind=$(scripts/db/members-subset.sh independent | tr '\n' ' ' | sed 's/ $//')
