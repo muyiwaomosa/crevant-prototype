@@ -18,6 +18,7 @@ import { PostVideo } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
 import { PostViewsButton } from './postInsights'
+import { PostScoreChip } from './postScore'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
@@ -245,6 +246,8 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         {post.media?.kind === 'photo' && <PostPhoto post={post} frame="4/3" />}
         {post.media?.kind === 'video' && <PostVideo post={post} />}
+        {/* Post Connection Score (UX-45): in the meta area, never the action row; only where the server sends one. */}
+        <PostScoreChip post={post} />
         {confirming && (
           <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
             <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>
