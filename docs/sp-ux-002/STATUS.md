@@ -17,7 +17,8 @@ Updated: Dec 3, 2026 (delegated authority, founder away). Production unchanged:
 | M6b Post Connection Score (20261231910000, switch off) | `claude/sp-ux-002-m6b` | Done, in impl |
 | UX-47 ads lifecycle A+B (20261231920000, ads off) | `claude/sp-ux-002-ads` | Done, in impl |
 | M6 Discover affinity and controls (20261231900000, switch off) | `claude/sp-ux-002-m6` | Done, in impl |
-| Integration | `claude/sp-ux-002-impl` | **Integrated at 97c582e.** Full local suite green (see below) |
+| UX-42 messaging (20261231930000, switch off; database only, no UI) | `claude/sp-ux-002-dm` | Prepared, separate from impl; all suites green |
+| Integration | `claude/sp-ux-002-impl` | **Integrated at 723fe41.** Full local suite green; CI green on draft PR #193 (do not merge) |
 
 ## Integrated verification (local, Dec 3)
 
@@ -37,9 +38,9 @@ Fresh reset ends at 20261231920000 (61 migrations). Held migrations untouched.
 
 ## Next
 
-1. CI on the draft integration PR (do not merge: a merge to `main` deploys Production).
+1. Done: CI green on draft PR #193 at 723fe41 (one test timing fix). Do not merge: a merge to `main` deploys Production.
 2. Founder on return: a check-mode run of the member Production workflow (DD-16), staging environment approval, then the release gates.
-3. UX-42 messaging preparation (priority 4).
+3. UX-42: founder decisions D1 to D11, then the member UI on `claude/sp-ux-002-dm`.
 
 ## Schedule
 
