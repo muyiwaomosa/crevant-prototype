@@ -735,10 +735,12 @@ function CampaignForm({
                 </>
               )}
             </div>
-            <p className="text-meta text-ink-600">
-              Delivery limit: serving stops once this many ads have been served in total. Leave it empty for no total limit (dates, the daily cap and pausing
-              still apply).
-            </p>
+            {withLimit && (
+              <p className="text-meta text-ink-600">
+                Delivery limit: serving stops once this many ads have been served in total. Leave it empty for no total limit (dates, the daily cap and
+                pausing still apply).
+              </p>
+            )}
             {c.creative_kind !== 'text' && (
               <p className="text-meta text-ink-600">
                 Upload the file in Supabase, Storage, ad-creatives (JPEG, PNG or WebP, or MP4 up to 8 MB), then choose it here. A campaign can't be published
