@@ -138,6 +138,9 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
  */
 export function withStore(v: BoostView, p: ConnectionProgress | null | undefined, paused: boolean): BoostView {
   const out: BoostView = { ...v, paused: v.paused || paused }
+  // SP-UX-002 UX-41 (delegated decision DD-11): while points are paused, nothing pending is shown, so the page
+  // never implies points building up; pending items return with their status once points resume.
+  if (out.paused) out.recent = out.recent.filter((c) => c.status !== 'pending_review' && c.status !== 'pending')
   if (!p) return out
   return {
     ...out,
