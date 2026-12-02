@@ -1,42 +1,6 @@
 {
   "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
   "rpcs": {
-    "app_home_feed_page": {
-      "migration": "20261231700000_home_feed_reposts.sql",
-      "note": "homeFeed returns null and Home falls back to app_feed_items_page or app_feed with resurfaced shares, own posts dropped. Tests: src/app/api.test.ts 'is null before the migration, and any other error is thrown'; src/app/app.test.tsx 'UX-43 without app_home_feed_page'; e2e/production-schema-compat.e2e.cjs Home tabs."
-    },
-    "app_member_follow_list": {
-      "migration": "20261231700000_home_feed_reposts.sql",
-      "note": "followList returns null; the profile counts are plain numbers (features().followLists false) and the own list route says the lists are not available yet (PR #194). Tests: src/app/app.test.tsx 'UX-44 before 20261231700000'; src/app/api.test.ts 'null before the migration'; e2e/production-schema-compat.e2e.cjs own-profile Followers / Following."
-    },
-    "app_discover_settings": {
-      "migration": "20261231900000_discover_affinity.sql",
-      "note": "discoverSettings returns null and Settings > Discover shows only the interests, no activity controls. Tests: src/app/discoverSettings.test.tsx 'before the migration: only the interests'; src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Settings Discover."
-    },
-    "app_set_discover_personalised": {
-      "migration": "20261231900000_discover_affinity.sql",
-      "note": "Called only from the activity switch, which is not rendered while app_discover_settings is missing (discoverSettings null). Tests: src/app/discoverSettings.test.tsx 'before the migration: only the interests' (no activity controls); e2e/production-schema-compat.e2e.cjs Settings Discover."
-    },
-    "app_reset_discover_learning": {
-      "migration": "20261231900000_discover_affinity.sql",
-      "note": "Called only from Reset what Discover has learned, which is not rendered while app_discover_settings is missing. Tests: src/app/discoverSettings.test.tsx 'before the migration: only the interests' (no reset); e2e/production-schema-compat.e2e.cjs Settings Discover."
-    },
-    "app_post_connection_scores": {
-      "migration": "20261231910000_post_connection_score.sql",
-      "note": "postConnectionScores returns null and cards show no score. Tests: src/app/api.postScore.test.ts 'returns null before the migration'; e2e/production-schema-compat.e2e.cjs Home and post pages."
-    },
-    "app_post_connection_score_detail": {
-      "migration": "20261231910000_post_connection_score.sql",
-      "note": "postConnectionScoreDetail returns null and Post Insights shows no score detail. Tests: src/app/api.postScore.test.ts 'returns null before the migration'; e2e/production-schema-compat.e2e.cjs Post Insights."
-    },
-    "app_founder_set_campaign_status(p_campaign, p_reason, p_status)": {
-      "migration": "20261231920000_ads_lifecycle.sql",
-      "note": "founderSetCampaignStatus retries the two-argument version without the reason, and the ads page offers no recorded reason while app_founder_ads_lifecycle is missing. Tests: src/app/api.test.ts 'a campaign status change with a reason falls back to the two-argument function'; src/app/app.test.tsx 'before 20261231920000 (member Production: no app_founder_ads_lifecycle)'."
-    },
-    "app_founder_ads_lifecycle": {
-      "migration": "20261231920000_ads_lifecycle.sql",
-      "note": "founderAdsLifecycle returns null and Control Center ads offers no delivery limit or recorded end reason (PR #194). Tests: src/app/app.test.tsx 'before 20261231920000 (member Production: no app_founder_ads_lifecycle)'; src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Ads fields."
-    },
     "app_founder_waitlist_overview": {
       "migration": "20261224000000_waitlist_invitations.sql",
       "note": "Held migration. founderWaitlist returns null and the Control Center waitlist panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
