@@ -1,9 +1,11 @@
 # UX-48: Connection Points for founder testing on member Production
 
-Prepared Dec 2, 2026 under delegated implementation authority. Nothing here
+Prepared Dec 2, 2026 under delegated implementation authority; revised the
+same day for member Production after G3. Nothing here
 is a founder approval and nothing in this document has been run on member
 Production, staging, Vercel or any hosted database. Every result quoted below
-comes from a local Supabase stack built at member Production's applied set.
+comes from a local Supabase stack built at member Production's applied set
+(through 20261231920000).
 
 **Finding (founder):** on member Production, Connection Points (CP) are not
 awarded when interacting with content.
@@ -19,22 +21,23 @@ registration and external member access stay closed. No migration is needed.
 
 ## 1. Root cause: every gate an award passes
 
-Member Production is at **20261231600000** (`config/member-production-schema.json`).
-The five SP-UX-002 database migrations, including M5 (20261231800000), are
-not applied there yet. The gates differ slightly in order before and after M5;
-both are covered.
+Member Production is through **20261231920000**: G3 (apply run 46888973655
+at `main` ba98b99, Dec 2) applied the five SP-UX-002 migrations, including M5
+(20261231800000, the pilot cap configuration). `config/member-production-schema.json`
+still says 20261231600000 until the correction release; don't rely on it.
+Line numbers below are in 20261231800000 unless another migration is named.
 
 Every CP goes through `sim.award` (triggers on saves, comments, reposts,
 likes and posts; the video report; share verification; referrals). In order:
 
 | # | Gate | Where it is read | State on member Production | Effect today |
 |---|---|---|---|---|
-| G1 | **Rewards pause** `sim.reward_settings.paused` | Today (no M5): `sim.award_core` returns at once (20261230000000 l.396). After M5: checked first, in `sim.award` (20261231800000 l.176), and again in `sim.award_core` (l.214). The app reads it through `app_features().rewards = not paused` (20261217000000 l.54) and shows "Points are paused right now" | **`true`** (SP-GAM-003 step 4; steps 10 and 11 outstanding; D15 keeps it paused) | **Blocks every award for everyone. This is the cause.** |
-| G2 | **Required document versions** `ops.policies_outstanding` | `social.current_member()` refuses every member function with `policies_not_accepted` (20261231300000 l.90); `sim.award` records any award for such a member in `sim.unrewarded` as `policies_not_accepted`, never rewarded later (l.133 there; l.179 after M5) | Required: terms, privacy, standards `1.0-interim`, rewards **`1.1-interim`** (step 8, Nov 30). Rules 1.1 is published (`docs/policies/interim-1.0/REWARDS-RULES.md`, #184 and #186; `/rewards-rules` shows 1.1-interim). Founder accepted (step 9); test account A was outstanding at the last record (Nov 30); B unknown. The preflight (section 4, step 1) shows each account | A test account that has not accepted can't act at all, and CP others trigger for it (a verified share) are lost for good. **Without M5 this is checked before the pause, so such rows can already exist while paused** (local probe: `unrewarded=policies_not_accepted` with rewards paused) |
+| G1 | **Rewards pause** `sim.reward_settings.paused` | Checked **first**, in `sim.award` (l.176), before anything else, so nothing at all is written while paused; again in `sim.award_core` (l.214). The app reads it through `app_features().rewards = not paused` (20261217000000 l.54) and shows "Points are paused right now" | **`true`** (SP-GAM-003 step 4; steps 10 and 11 outstanding; D15 keeps it paused) | **Blocks every award for everyone. This is the cause.** |
+| G2 | **Required document versions** `ops.policies_outstanding` | `social.current_member()` refuses every member function with `policies_not_accepted` (20261231300000 l.90); `sim.award` records any award for such a member in `sim.unrewarded` as `policies_not_accepted`, never rewarded later (`sim.award` l.179, after the pause check) | Required: terms, privacy, standards `1.0-interim`, rewards **`1.1-interim`** (step 8, Nov 30). Rules 1.1 is published (`docs/policies/interim-1.0/REWARDS-RULES.md`, #184 and #186; `/rewards-rules` shows 1.1-interim). Founder accepted (step 9); test account A was outstanding at the last record (Nov 30); B unknown. The preflight (section 4, step 1) shows each account | A test account that has not accepted can't act at all, and once points are resumed, CP others trigger for it (a verified share) are lost for good. While paused nothing is written (local probe at 920000: `unrewarded=none`). Historical note: before G3 the acceptance was checked before the pause, so `policies_not_accepted` rows written between Nov 30 and G3 may exist; the preflight counts them |
 | G3 | **Rule version** `gam2-v1` | `sim.point_rules` for `reward_settings.rule_version` (20261230000000 l.131 to l.149) | `gam2-v1` (step 5) | Like 0, original post 0, follow and Clique add 0. Save 2 (Clique 10), meaningful comment 3 (15), video completion 3 (15), repost 5 (25), verified share 5 (25) |
-| G4 | **Eligibility** | `sim.award_core`: rule with points > 0 (l.226 in M5 numbering, 20261230000000 l.408); never own content (l.230 / l.412); source key unused; a share click never earns, only a verified share (l.238 / l.420); once per member, post and action, so undo and redo never earn again (l.247 / l.429). Acting member: active, unexpired `ops.member_access` and a complete profile (`social.current_member`); the server refuses a repost of your own post. A comment counts only with 20 or more visible characters (`social.meaningful_comment`) and not as a repeat within the duplicate window | All three accounts are members (founder cohort and testers, per the SP-UX-001 release record: 3 accounts) | Likes earn 0 by design; self actions earn 0 by design |
-| G5 | **Caps** | Per-action daily counts (save 5, comment 5, video 5, repost 3, verified share 3) l.261; 200 CP a day l.279; 100 CP from one creator a day l.288 (Clique values count in full). Without M5 always enforced (20261230000000 l.441, l.459, l.466); after M5 governed by `aggregate_caps_enforced` and `creator_cap_enforced`, both created **true** | Enforced | Expected limits only; excluded contributions are recorded in `sim.unrewarded` and the app says "Daily points limit reached" |
-| G6 | **Clique ×5** | `v_clique` (l.267 / 20261230000000 l.447): the creator has been in the member's Clique, continuously, for at least `clique_min_age` (24 hours) | 24 hours | Only the multiplier waits. With a Clique younger than 24 hours the base points are awarded at once (`v_points := v_rule.points`). Verified locally |
+| G4 | **Eligibility** | `sim.award_core`: rule with points > 0 (l.226); never own content (l.230); source key unused; a share click never earns, only a verified share (l.238); once per member, post and action, so undo and redo never earn again (l.247). Acting member: active, unexpired `ops.member_access` and a complete profile (`social.current_member`); the server refuses a repost of your own post. A comment counts only with 20 or more visible characters (`social.meaningful_comment`) and not as a repeat within the duplicate window | All three accounts are members (founder cohort and testers, per the SP-UX-001 release record: 3 accounts) | Likes earn 0 by design; self actions earn 0 by design |
+| G5 | **Caps** | Per-action daily counts (save 5, comment 5, video 5, repost 3, verified share 3) l.261; 200 CP a day l.279; 100 CP from one creator a day l.288 (Clique values count in full). The per-action counts and the 200 are governed by `aggregate_caps_enforced`, the per-creator limit by `creator_cap_enforced`; both created **true**, changed only through `ops.set_economy_setting` (recorded in `sim.economy_events`; a direct update is refused by the trigger `reward_settings_cap_mode_guard`) | Both `true`, no recorded change (the preflight confirms) | Expected limits only; excluded contributions are recorded in `sim.unrewarded` (with the would-be points for the 200 and per-creator limits) and the app says "Daily points limit reached" |
+| G6 | **Clique ×5** | `v_clique` (l.267): the creator has been in the member's Clique, continuously, for at least `clique_min_age` (24 hours) | 24 hours | Only the multiplier waits. With a Clique younger than 24 hours the base points are awarded at once (`v_points := v_rule.points`). Verified locally |
 
 **Not gates:** the unified economy being off does not block CP; it makes new
 CP non-redeemable recognition (`redeemable = false`, `economy = false`), which
@@ -80,6 +83,19 @@ untouched.
 Member Production SQL Editor unless stated. Stop rule: if any result differs
 from the expected one, stop and send it.
 
+**How the pause is changed on Production as it now stands.** M5 added a
+guard only for the two cap settings; `paused` has no guard trigger and no
+ops function, and it is not a Control Center switch
+(`app_founder_set_switch` covers `ops.feature_switches` only). The founder
+function `app_founder_set_rewards(p_paused)` exists but has no Control Center
+control and can't be called from the SQL Editor (it needs a signed-in
+founder). So the working statement is the SP-GAM-003 section 8, level 3
+update in the SQL Editor, which records actor and reason in
+`sim.reward_settings.updated_by` and the time in `updated_at` (there is no
+separate event table for the pause; note each change in the release record).
+Verified locally at 920000: the update is allowed, takes effect on the next
+award and leaves the cap settings untouched.
+
 **Step 1. Preflight (read only, changes nothing).**
 
 ```sql
@@ -94,10 +110,12 @@ select 1 as n, 'database' as section, 'latest migration applied' as item,
        (select max(version) from supabase_migrations.schema_migrations) as value
 union all select 2, 'rewards', 'paused / rule version / unified economy / original posts in pool',
        (select (j->>'paused') || ' / ' || (j->>'rule_version') || ' / ' || (j->>'unified_economy') || ' / ' || (j->>'original_posts_in_pool') from s)
-union all select 3, 'rewards', 'cap settings (only after 20261231800000)',
+union all select 3, 'rewards', 'cap settings (20261231800000)',
        (select coalesce('aggregate_caps_enforced=' || (j->>'aggregate_caps_enforced') || ' creator_cap_enforced=' || (j->>'creator_cap_enforced'),
-                        'not present: caps are always enforced') from s)
+                        'NOT PRESENT: M5 is not applied, stop') from s)
 union all select 4, 'rewards', 'last changed by', (select (j->>'updated_by') || ' at ' || (j->>'updated_at') from s)
+union all select 9, 'rewards', 'economy setting changes recorded (sim.economy_events)',
+       (select coalesce(string_agg(e.setting || '=' || e.value || ' by ' || e.actor || ' at ' || e.changed_at, '; ' order by e.id), 'none') from sim.economy_events e)
 union all select 5, 'switches', 'all', (select string_agg(feature || '=' || enabled, ' ' order by feature) from ops.feature_switches)
 union all select 6, 'policies', 'required versions', (select coalesce(string_agg(document || ' ' || version, ', ' order by document), 'none') from ops.policy_requirements)
 union all select 7, 'access', 'registration (paused, total cap, used)',
@@ -123,8 +141,9 @@ union all select 102, 'totals', 'members who are neither founder nor tester (mus
 order by 1;
 ```
 
-Expected: row 2 `true / gam2-v1 / false / false`; row 3 "not present"
-(or both `true` if M5 was applied first); `ads=false`, `profile_scores=false`;
+Expected: row 1 `20261231920000`; row 2 `true / gam2-v1 / false / false`;
+row 3 `aggregate_caps_enforced=true creator_cap_enforced=true`; row 9 `none`
+(no economy setting has been changed since M5); `ads=false`, `profile_scores=false`;
 rewards `1.1-interim` required; one row per member: the founder (launch
 founder) and the test accounts, nobody else; row 100 redeemable and economy
 `0`; row 101 `0 / 0 / 0`; row 102 `0`.
@@ -179,11 +198,8 @@ account opens the copied link signed in and saves: the sharer gets "Your
 share was verified: +5 Connection Points". A Clique creator added less than
 24 hours ago earns base points; after 24 hours ×5.
 
-**If M5 is applied before or during the test window:** the same statements
-apply. Its apply leaves both cap settings `true` (verified locally:
-`aggregate_caps_enforced=true creator_cap_enforced=true`), checks the pause
-first, and records the would-be points of a per-creator exclusion. A direct
-update of a cap setting is refused (`cap_mode_changed_outside_set_economy_setting`).
+No `ops.set_economy_setting` call is part of this plan. A direct update of a
+cap setting is refused (`cap_mode_changed_outside_set_economy_setting`).
 
 ## 5. Unified economy off: what the CP are
 
@@ -251,9 +267,9 @@ returning paused, updated_at;
 Effect (verified locally): no new CP for anyone, actions still work, the app
 shows "Points are paused right now" on the chip and "Connection Points are
 paused..." on My Split and Boost; **CP already earned remain** in the score
-and history (95 stayed 95). With M5 applied nothing at all is written while
-paused; without it, awards for an account with an outstanding acceptance are
-still recorded as `policies_not_accepted`. Resume again with step 5.
+and history (95 stayed 95). Nothing at all is written while paused, not even
+`policies_not_accepted` rows (the pause is checked first). Resume again with
+step 5 (same statement, `paused = false`, a new `updated_by` reason).
 Progression can be switched on again in the same Control Center panel.
 External access reopens only with `ops.set_external_access('founder', true, 'APPROVE EXTERNAL MEMBER ACCESS')`.
 
@@ -289,16 +305,17 @@ Stop and pause if: any award goes to an account that is not founder or test;
 
 ## 10. Local demonstration
 
-Local stack `sp-ux48-points` (its own ports), migrations exactly member
-Production's applied set through 20261231600000, configured as member
-Production today (rewards paused, `gam2-v1`, unified economy off, progression
+Local stack `sp-ux48-points` (its own ports), migrations exactly the member
+subset through 20261231920000 (member Production after G3), configured as
+member Production today (rewards paused, `gam2-v1`, unified economy off, progression
 on, ads off, registration paused, external access closed, rewards 1.1-interim
 required), then the steps above. Founder plus two testers; Ben has Ada in his
 Clique for 25 hours, the founder for minutes. Browser at 390×844,
 deviceScaleFactor 2. 33 checks passed, 0 failed:
 
-* before the plan: no award for anyone; a probe for an unaccepted tester
-  records `policies_not_accepted` even while paused;
+* before the plan: caps `true`/`true`, no economy events; no award for
+  anyone; a probe for an unaccepted tester writes nothing while paused and
+  `policies_not_accepted` once resumed;
 * the Control Center switch is refused until the founder accepts Rules 1.1;
 * founder (Clique under 24 hours): save "+2 CP", comment "+3 Connection
   Points", repost "+5 CP", each in the ledger with `clique=false`, chip 0 to 10
@@ -307,7 +324,7 @@ deviceScaleFactor 2. 33 checks passed, 0 failed:
   founder's share verified (+5, shown on the founder's open page as "Your
   share was verified: +5 Connection Points"); comment +15, repost +25;
 * creator cap: at 95 CP from Ada, a +25 repost is refused ("Daily points
-  limit reached"); per-action count: the founder's sixth save is refused;
+  limit reached"; `sim.unrewarded` records `creator_daily_limit points=25`); per-action count: the founder's sixth save is refused;
 * self actions (save, comment on own post; own repost refused): 0;
 * My Split shows 95, level 1, 5 to Connector, "Rewards eligibility isn't
   switched on yet";
@@ -315,10 +332,15 @@ deviceScaleFactor 2. 33 checks passed, 0 failed:
 * Ledger: 15 rows, 0 redeemable, 0 economy; 0 qualifications, revenue
   entries and settlements.
 
-With M5 applied on the same database (rolled back checks): caps created
-enforced, pause checked first (no row while paused), creator exclusion
-records `points=15`, observe mode recorded in `sim.economy_events`, direct
-cap update refused.
+Rolled back SQL checks on the same migrations: observe mode is recorded in
+`sim.economy_events` and only through `ops.set_economy_setting`; a direct
+cap update is refused; the direct `paused` update is allowed and recorded in
+`updated_by`.
+
+Screenshots and the ledger log (local scratchpad,
+`acceptance/points/`): `m920-p00` to `m920-p18` and `m920-ledger-log.txt`
+are this run at 20261231920000. The earlier run at 20261231600000, before G3
+was known, is kept apart in `pre-g3-600000/` and is superseded.
 
 No product defect was found: base points are not delayed by the Clique wait,
 and the feedback appears beside each action and on the chip.
