@@ -13,17 +13,33 @@ Updated: Dec 3, 2026 (delegated authority, founder away). Production unchanged:
 | Default cover option A (UX-37) | `claude/sp-ux-002-cover` | Done, in impl |
 | M5 pilot economy configuration (20261231800000) | `claude/sp-ux-002-m5` | Done, in impl |
 | Test and tooling fixes (CI port flake, verify version check, screenshots) | `claude/sp-ux-002-maint` | Done, in impl |
-| M4 Home feed, UX-43, UX-44 (20261231700000) | `claude/sp-ux-002-m4` | Done; integrating |
-| M6b Post Connection Score (20261231910000, switch off) | `claude/sp-ux-002-m6b` | Done; integrating |
-| UX-47 ads lifecycle A+B (20261231920000, ads off) | `claude/sp-ux-002-ads` | Done; integrating |
-| M6 Discover affinity and controls (20261231900000, switch off) | `claude/sp-ux-002-m6` | In progress |
-| Integration | `claude/sp-ux-002-impl` | In progress (full suite on a fresh local stack) |
+| M4 Home feed, UX-43, UX-44 (20261231700000) | `claude/sp-ux-002-m4` | Done, in impl |
+| M6b Post Connection Score (20261231910000, switch off) | `claude/sp-ux-002-m6b` | Done, in impl |
+| UX-47 ads lifecycle A+B (20261231920000, ads off) | `claude/sp-ux-002-ads` | Done, in impl |
+| M6 Discover affinity and controls (20261231900000, switch off) | `claude/sp-ux-002-m6` | Done, in impl |
+| Integration | `claude/sp-ux-002-impl` | **Integrated at 97c582e.** Full local suite green (see below) |
+
+## Integrated verification (local, Dec 3)
+
+| Check | Result |
+|---|---|
+| test.sh on empty Postgres 16; integration.sh | pass; 135/0 |
+| rollback-test.sh (newest-first chain to 600000) | 201/0 |
+| Guards; approved-migration check | 154/0; pass (five migration files unchanged) |
+| activation-test; members-workflow-test | 38/0; 101/0 |
+| node --test; tsc -b; build | 314/0; pass; pass |
+| vitest | 1351 pass |
+| Signature harness, 108 scenarios at 360 to 1440 | all pass (axe, no sideways scroll) |
+| auth-journey.sh | 26 of 26 journeys |
+| Restore drill; recovery exercise | pass |
+
+Fresh reset ends at 20261231920000 (61 migrations). Held migrations untouched.
 
 ## Next
 
-1. Finish M6; integrate; full suite including restore drill and recovery exercise.
-2. Prepare migration-only PRs to `main` (database changes do not change the live app) and the frontend PR; both wait for the founder.
-3. Staging: frontend can move to the integrated build; hosted staging database applies need the founder's environment approval (DD-08).
+1. CI on the draft integration PR (do not merge: a merge to `main` deploys Production).
+2. Founder on return: a check-mode run of the member Production workflow (DD-16), staging environment approval, then the release gates.
+3. UX-42 messaging preparation (priority 4).
 
 ## Schedule
 
