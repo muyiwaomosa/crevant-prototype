@@ -569,7 +569,7 @@ begin
   end if;
 
   insert into msg.messages (conversation_id, sender_id, body, client_id) values (c.id, v_uid, v_body, p_client_id) returning id into v_id;
-  update msg.conversations set last_message_at = pg_catalog.now() where id = c.id;
+  update msg.conversations set last_message_at = pg_catalog.clock_timestamp() where id = c.id;
   perform msg.signal(array[v_uid, p_to], c.id);
   return pg_catalog.jsonb_build_object('conversation_id', c.id, 'message_id', v_id, 'status', c.status);
 end;
@@ -631,7 +631,7 @@ declare
 begin
   perform msg.require_on();
   c := msg.open_conversation(p_conversation, v_uid);
-  update msg.participants set last_read_at = pg_catalog.now() where conversation_id = c.id and member_id = v_uid;
+  update msg.participants set last_read_at = pg_catalog.clock_timestamp() where conversation_id = c.id and member_id = v_uid;
   -- The caller's other devices update their badge.
   perform msg.signal(array[v_uid], c.id);
 end;
@@ -688,7 +688,7 @@ declare
   v_uid uuid := social.current_member();
 begin
   perform msg.require_on();
-  update msg.participants set cleared_before = pg_catalog.clock_timestamp(), last_read_at = pg_catalog.now()
+  update msg.participants set cleared_before = pg_catalog.clock_timestamp(), last_read_at = pg_catalog.clock_timestamp()
   where conversation_id = p_conversation and member_id = v_uid;
   if not found then
     raise exception 'not_found' using errcode = 'P0001';

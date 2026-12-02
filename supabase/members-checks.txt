@@ -62,3 +62,4 @@
 056_post_connection_score.sql 20261231910000
 057_ads_lifecycle.sql 20261231920000
 058_discover_affinity.sql 20261231900000
+059_direct_messages.sql 20261231930000

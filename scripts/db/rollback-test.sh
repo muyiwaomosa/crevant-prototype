@@ -17,7 +17,8 @@
 #      staging-safe checks pass, and a new check run succeeds.
 #
 # Later migrations follow the waitlist: SP-UX-002's migrations, newest first
-# (the UX2_CHAIN list below: the ads lifecycle 20261231920000,
+# (the UX2_CHAIN list below: UX-42 direct messages 20261231930000,
+# scripts/db/rollback-direct-messages-test.sh; the ads lifecycle 20261231920000,
 # scripts/db/rollback-ads-lifecycle-test.sh; the Post Connection Score 20261231910000,
 # scripts/db/rollback-post-connection-score-test.sh; Discover affinity 20261231900000,
 # scripts/db/rollback-discover-affinity-test.sh; the pilot cap configuration
@@ -173,6 +174,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20261231930000|scripts/db/staging-rollback-direct-messages.sql|scripts/db/rollback-direct-messages-test.sh|direct messages|the rollback refuses while a later migration exists, the switch was changed or any message, setting, message report or moderation record exists, and otherwise removes only its own objects and restores the check lists"
   "20261231920000|scripts/db/staging-rollback-ads-lifecycle.sql|scripts/db/rollback-ads-lifecycle-test.sh|the ads lifecycle|the rollback refuses while a later migration, a delivery limit or a status log entry exists, and otherwise restores ads.choose, saving and status changes and removes only the lifecycle"
   "20261231910000|scripts/db/staging-rollback-post-connection-score.sql|scripts/db/rollback-post-connection-score-test.sh|the Post Connection Score|the rollback refuses while a later migration exists or the switch was changed, and otherwise removes only its functions, indexes and switch"
   "20261231900000|scripts/db/staging-rollback-discover-affinity.sql|scripts/db/rollback-discover-affinity-test.sh|Discover affinity|the rollback refuses while a later migration exists, the switch was changed or members' choices are recorded, and otherwise restores M2's app_discover_feed and removes only its own objects"

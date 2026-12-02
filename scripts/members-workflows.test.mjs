@@ -227,6 +227,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231910000'))
   // SP-UX-002 UX-47 build B (the ads lifecycle): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231920000'))
+  // UX-42 direct messages (built off behind direct_messages): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20261231930000'))
   // SP-UX-002 M6 (Discover affinity, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231900000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
@@ -262,8 +264,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000'])
+  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47), then UX-42 direct messages (20261231930000, off).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000', '20261231930000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -394,6 +396,26 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.ok(m2query.indexOf(m2end) > 3000 && m6sql.includes(m2query.slice(0, m2query.indexOf(m2end) + m2end.length)), 'M6 keeps M2\'s For you query word for word')
   const m6code = m6sql.replace(/--.*$/gm, '')
   assert.ok(!/\bsim\.|\bads\.|app_feed_items_page|app_founder_set_switch|app_features|app_set_profile_details|post_views|post_opens|social\.shares\b/.test(m6code))
+  // UX-42 direct messages (built off) only creates: its private msg schema's tables and helpers, sixteen member and
+  // moderator functions and one trigger on ops.content_reports. It replaces nothing, widens every check list from the
+  // definition in force (never hard-coding one), creates direct_messages off, never touches app_report, app_block or the
+  // moderation functions, and reads nothing economic, advertising or analytic.
+  const dmsql = read(`supabase/migrations/${file('20261231930000')}`)
+  const dm = definedObjects(dmsql)
+  assert.ok(dm.every((o) => !o.replace), 'the direct messages migration replaces nothing')
+  assert.deepEqual(dm.filter((o) => o.kind === 'table').map((o) => o.name), ['msg.settings', 'msg.conversations', 'msg.participants', 'msg.messages', 'msg.hidden_messages', 'msg.report_context'])
+  assert.deepEqual(dm.filter((o) => o.kind === 'trigger').map((o) => o.name), ['message_report_data_purged'])
+  assert.deepEqual(dm.filter((o) => o.kind === 'function' && o.name.startsWith('public.')).map((o) => o.name).sort(), [
+    'public.app_dm_accept', 'public.app_dm_can_listen', 'public.app_dm_clear', 'public.app_dm_decline', 'public.app_dm_delete_for_me', 'public.app_dm_inbox',
+    'public.app_dm_mark_read', 'public.app_dm_mute', 'public.app_dm_report', 'public.app_dm_send', 'public.app_dm_set_who', 'public.app_dm_state',
+    'public.app_dm_thread', 'public.app_dm_unsend', 'public.app_mod_message_report', 'public.app_mod_remove_message',
+  ])
+  for (const o of dm) assert.ok(!heldNames.has(o.name) && !unheldCreated.has(o.name), `20261231930000 defines ${o.name}, which already exists`)
+  assert.match(dmsql, /insert into ops\.feature_switches \(feature, enabled\) values \('direct_messages', false\);/)
+  const dmcode = dmsql.replace(/--.*$/gm, '')
+  assert.ok(!/check \((feature|target_type|action) in \('/.test(dmcode), 'the direct messages migration must not hard-code a check list')
+  assert.ok(!/\bsim\.|\bads\.|analytics\.|app_feed_items_page|app_features|public\.app_report\b|public\.app_block\b|app_mod_hide|app_mod_report\b|social\.listed_members/.test(dmcode))
+  assert.ok(!/create trigger [a-z_]+\s+[^;]*\bon msg\./i.test(dmcode), 'no trigger on a messaging table')
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
 })
