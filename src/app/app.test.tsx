@@ -1775,6 +1775,15 @@ function fakeApi(
     async discoverEmptyReason() {
       return ux.feed === null ? null : ux.reason
     },
+    async discoverSettings() {
+      return null
+    },
+    async setDiscoverPersonalised() {
+      throw new Error('not in this fake')
+    },
+    async resetDiscoverLearning() {
+      throw new Error('not in this fake')
+    },
     async postInsights() {
       return null
     },

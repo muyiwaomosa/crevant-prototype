@@ -9,7 +9,7 @@ import { ErrorNote, MemberAvatarLink, PostItem } from './components'
 import { PersonSummary } from './profileDetails'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
-import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, matchingTopics, searchPostsWithTopics } from './discoverSearch'
+import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, isActivityReason, matchingTopics, searchPostsWithTopics } from './discoverSearch'
 
 /**
  * Discover (SP-DESIGN-001: "find new value"), value and intent based
@@ -227,6 +227,12 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
           {p.reason && (
             <p className="mb-2 flex items-center gap-1.5 px-1 text-caption text-sp-muted" data-testid="discover-reason">
               <ReasonSpark /> <span>{p.reason}</span>
+              {/* SP-UX-002 M6: a post chosen from the member's own activity says where to change that. */}
+              {isActivityReason(p.reason) && (
+                <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2" data-testid="discover-reason-why">
+                  Why am I seeing this?
+                </Link>
+              )}
             </p>
           )}
           <PostItem post={p} />

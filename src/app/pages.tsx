@@ -1270,6 +1270,7 @@ export function SettingsPage() {
   const settings: Array<[string, string]> = [
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
+    ['/app/settings/discover', 'Discover and interests'],
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
     ['/app/saved', 'Saved posts'],
