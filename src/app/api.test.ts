@@ -919,5 +919,8 @@ describe('Followers / Following (UX-44, 20261231700000)', () => {
   it('follow_lists_public is read from app_features, off when absent', async () => {
     expect((await fakeClient([{ data: { follow_lists_public: true } }]).api.features())?.followListsPublic).toBe(true)
     expect((await fakeClient([{ data: {} }]).api.features())?.followListsPublic).toBe(false)
+    // The key itself says the database has the lists (20261231700000); before it, no links to them.
+    expect((await fakeClient([{ data: { follow_lists_public: false } }]).api.features())?.followLists).toBe(true)
+    expect((await fakeClient([{ data: { ads: true } }]).api.features())?.followLists).toBe(false)
   })
 })

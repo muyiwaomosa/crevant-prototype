@@ -417,7 +417,7 @@ function fakeApi(
     advertising: { requests: [], campaigns: [] } as MyAdvertising,
     adRequests: [] as AdvertisingRequest[],
     report: null as CampaignReport | null,
-    features: { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true } as Features,
+    features: { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, followLists: true } as Features,
     switches: [
       { feature: 'ads', enabled: true, updatedAt: '2026-12-01T00:00:00Z' },
       { feature: 'sharing', enabled: true, updatedAt: '2026-12-01T00:00:00Z' },
@@ -7502,6 +7502,39 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
     expect(sim.textContent).toMatch(/Revenue recorded \(simulated\)\$125\.00/)
     expect(sim.textContent).toMatch(/no money moves and nothing is paid/)
   })
+
+  it('before 20261231920000 (member Production: no app_founder_ads_lifecycle) the ads page offers no delivery limit it would drop and no "recorded" reason', async () => {
+    const f = fakeApi('me', { founder: true })
+    const base = {
+      advertiser_id: 'a1', advertiser: 'Hearth & Grain', placement: 'both' as const, categories: [], context_topics: [], allow_general: false,
+      starts_on: '2026-11-01', ends_on: '2099-12-31', daily_cap: 3, price_cents: 0, body: 'Stone-milled.', cta_label: 'Shop now', landing_url: 'https://h.example/flour', creative_kind: 'text' as const,
+    }
+    f.ads.admin = {
+      advertisers: [{ id: 'a1', name: 'Hearth & Grain', status: 'approved' as const, website: 'https://h.example', offering: 'Flour', problem_solved: 'p', desired_outcome: 'o', customer_needs: 'n', objective: 'sales' as const, conversion_action: 'Order', eligibility_notes: null, categories: [], review_note: null }],
+      campaigns: [{ ...base, id: 'k1', name: 'Spring', status: 'draft', headline: 'Flour' }],
+      categories: [],
+      topics: [],
+      creatives: [],
+    }
+    f.ads.lifecycle = null
+    renderApp('/app/ads', f.api)
+    await screen.findAllByTestId('campaign-row')
+    expect(screen.queryByLabelText('Delivery limit (ads served in total, optional)')).toBeNull()
+    expect(screen.queryByTestId('campaign-delivery')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Spring' }))
+    const edit = await screen.findByTestId('campaign-edit')
+    expect(within(edit).queryByLabelText('Delivery limit (ads served in total, optional)')).toBeNull()
+    fireEvent.change(within(edit).getByLabelText('Headline'), { target: { value: 'Bake slower' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(f.ads.savedCampaigns[0]).toMatchObject({ id: 'k1', headline: 'Bake slower' }))
+    expect(f.ads.savedCampaigns[0]).not.toHaveProperty('delivery_limit')
+    fireEvent.click(screen.getByRole('button', { name: 'End Spring' }))
+    const group = screen.getByRole('group', { name: 'End Spring' })
+    expect(within(group).queryByLabelText('Reason (recorded)')).toBeNull()
+    fireEvent.change(within(group).getByLabelText('Reason'), { target: { value: 'Advertiser cancelled' } })
+    fireEvent.click(screen.getByRole('button', { name: 'End campaign Spring' }))
+    await waitFor(() => expect(f.ads.statuses).toContainEqual({ id: 'k1', status: 'completed', reason: 'Advertiser cancelled' }))
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -8505,6 +8538,25 @@ describe('one consolidated member profile (UX-004-04)', () => {
     f.onb.features = { ...f.onb.features, followListsPublic: true }
     await ready('/app/u/creator_1', fakeApiWith(f.api))
     expect(screen.getByTestId('profile-followers-link').getAttribute('href')).toBe('/app/u/creator_1/followers')
+  })
+
+  it('UX-44 before 20261231700000 (member Production without app_member_follow_list): the counts are plain numbers and your own list route says the lists aren\u2019t available yet', async () => {
+    const f = profiled()
+    const { followLists: _absent, ...older } = f.onb.features
+    f.onb.features = { ...older, followListsPublic: false }
+    f.api.followList = async () => null
+    const read = vi.spyOn(f.api, 'features')
+    await ready('/app/profile', f.api)
+    await waitFor(() => expect(read).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getByTestId('profile-counts').textContent).toMatch(/Followers1Following1/)
+    expect(screen.queryByTestId('profile-followers-link')).toBeNull()
+    expect(screen.queryByTestId('profile-following-link')).toBeNull()
+    cleanup()
+    renderApp('/app/u/mia/followers', fakeApiWith(f.api))
+    expect(await screen.findByText("This list isn't available")).toBeTruthy()
+    expect(screen.getByText('Followers and Following lists aren\u2019t available yet.')).toBeTruthy()
+    expect(screen.queryByText(/Only the member can see/)).toBeNull()
   })
 
   it('UX-44: your Followers list shows each person with their picture, name and @username linking to their profile, Follow / Following, a search and paging', async () => {

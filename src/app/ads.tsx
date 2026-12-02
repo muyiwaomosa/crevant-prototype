@@ -620,10 +620,13 @@ function CampaignForm({
   campaign,
   onSaved,
   onCancel,
+  withLimit = true,
 }: {
   admin: AdsAdmin
   /** A saved draft or paused campaign to edit (live campaigns are locked; ended ones are final). */
   campaign?: Campaign
+  /** The database enforces a delivery limit (20261231920000); before it the field would be dropped on save, so it isn't shown. */
+  withLimit?: boolean
   onSaved: () => Promise<void>
   onCancel?: () => void
 }) {
@@ -644,7 +647,7 @@ function CampaignForm({
         ...rest,
         daily_cap: Number(daily_cap) || 3,
         price_cents: Math.round(Number(price || 0) * 100),
-        delivery_limit: limit,
+        ...(withLimit ? { delivery_limit: limit } : {}),
       } as Partial<Campaign>)
       if (!editing) setC(draftOf(undefined, admin))
       await onSaved()
@@ -694,7 +697,7 @@ function CampaignForm({
               <Text label="Starts (YYYY-MM-DD)" value={c.starts_on} onChange={up('starts_on')} />
               <Text label="Ends (YYYY-MM-DD)" value={c.ends_on} onChange={up('ends_on')} />
               <Text label="Daily cap per member (1 to 3)" value={c.daily_cap} onChange={up('daily_cap')} />
-              <Text label="Delivery limit (ads served in total, optional)" value={c.delivery_limit} onChange={up('delivery_limit')} />
+              {withLimit && <Text label="Delivery limit (ads served in total, optional)" value={c.delivery_limit} onChange={up('delivery_limit')} />}
               <Text label="Simulated price ($)" value={c.price} onChange={up('price')} />
               <Text label="Headline" value={c.headline} onChange={up('headline')} />
               <Text label="Text" value={c.body} onChange={up('body')} area />
@@ -844,7 +847,8 @@ function Delivery({ served, limit }: { served: number; limit: number | null | un
   )
 }
 
-function CampaignActions({ c, onDone, onEdit }: { c: Campaign; onDone: () => Promise<void>; onEdit: () => void }) {
+/** recorded: the database keeps a status log with the reason (20261231920000); before it the reason isn't stored. */
+function CampaignActions({ c, onDone, onEdit, recorded = true }: { c: Campaign; onDone: () => Promise<void>; onEdit: () => void; recorded?: boolean }) {
   const api = useAppApi()
   const [ending, setEnding] = useState(false)
   const [reason, setReason] = useState('')
@@ -895,7 +899,7 @@ function CampaignActions({ c, onDone, onEdit }: { c: Campaign; onDone: () => Pro
         <div className="mt-2 space-y-2 rounded-2xl bg-paper p-3" role="group" aria-label={`End ${c.name}`}>
           <p className="text-meta font-semibold text-ink-800">Ending is final: the campaign stops serving and can't be restarted or edited. Reports stay.</p>
           <label htmlFor={reasonId} className="block text-sm font-semibold text-ink-800">
-            Reason (recorded)
+            {recorded ? 'Reason (recorded)' : 'Reason'}
           </label>
           <input id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} className={field} />
           <button type="button" disabled={reason.trim() === ''} onClick={() => set('completed', reason)} className={buttonClass('danger', 'sm')}>
@@ -1139,6 +1143,8 @@ export function AdsManagePage() {
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [lifecycle, setLifecycle] = useState<Record<string, CampaignLifecycle>>({})
+  // Whether the database has the ads lifecycle (20261231920000): the delivery limit and the recorded status log.
+  const [hasLifecycle, setHasLifecycle] = useState(false)
   const [error, setError] = useState<unknown>(null)
   // Approving confirms the Advertising Policy (founder decision, Nov 25), advertiser by advertiser.
   const [policyOk, setPolicyOk] = useState<Record<string, boolean>>({})
@@ -1151,6 +1157,7 @@ export function AdsManagePage() {
         // Delivery against the limit and the status history (20261231920000); nothing before it.
         const l = await api.founderAdsLifecycle().catch(() => null)
         setLifecycle(Object.fromEntries((l ?? []).map((x) => [x.campaign_id, x])))
+        setHasLifecycle(l !== null)
       }
     } catch (e) {
       setError(e)
@@ -1255,7 +1262,7 @@ export function AdsManagePage() {
                   </p>
                 )}
                 {life && <Delivery served={life.served} limit={limit} />}
-                <CampaignActions c={c} onDone={load} onEdit={() => setEditing(editing === c.id ? null : c.id)} />
+                <CampaignActions c={c} onDone={load} onEdit={() => setEditing(editing === c.id ? null : c.id)} recorded={hasLifecycle} />
                 <div className="mt-2">
                   <button
                     type="button"
@@ -1275,6 +1282,7 @@ export function AdsManagePage() {
                     key={c.id}
                     admin={admin}
                     campaign={c}
+                    withLimit={hasLifecycle}
                     onSaved={async () => {
                       setEditing(null)
                       await load()
@@ -1287,7 +1295,7 @@ export function AdsManagePage() {
           )
         })}
       </ul>
-      <CampaignForm admin={admin} onSaved={load} />
+      <CampaignForm admin={admin} onSaved={load} withLimit={hasLifecycle} />
       <h2 className="mb-2 mt-6 font-display text-lg font-bold text-ink-900">Commercial demand</h2>
       <Card className="p-4">
         <p className="text-meta text-ink-600">Members who chose each category. Under 10 is withheld.</p>
