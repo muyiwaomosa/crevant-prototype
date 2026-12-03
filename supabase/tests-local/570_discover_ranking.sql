@@ -530,8 +530,16 @@ begin
   end if;
 end $$;
 insert into social.creator_profile_settings (user_id, subjects_public) values (pg_temp.u('0010'), true);
--- Stream A2's opt-in boundary (test stand-in): only the career creator opted in.
-create function social.creator_observed_opted_in(p uuid) returns boolean language sql as $$ select p = '00000000-0000-4000-8000-00000b570010'::uuid $$;
+-- Stream A2's P18 opt-in (signals.observed_summary_allowed): only the career creator opts in, through
+-- the member function, with the observed_summary_consent switch on.
+select pg_temp.switch('observed_summary_consent', true);
+do $$
+begin
+  perform set_config('request.jwt.claims', pg_catalog.json_build_object('sub', pg_temp.u('0010'), 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.app_set_observed_summary_consent('recommendation_signal', true, 'observed-signal-v1');
+  reset role;
+end $$;
 do $$
 declare
   f jsonb := pg_temp.feed('0002');
@@ -544,7 +552,19 @@ begin
   end if;
   raise notice 'PASS: discover ranking: creator subjects only when public, observed creator topics only after the P18 opt-in, chosen perspectives add to a relevant post';
 end $$;
-drop function social.creator_observed_opted_in(uuid);
+-- Withdrawing removes the creator from the observed signal again.
+do $$
+begin
+  perform set_config('request.jwt.claims', pg_catalog.json_build_object('sub', pg_temp.u('0010'), 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.app_set_observed_summary_consent('recommendation_signal', false, null);
+  reset role;
+  if pg_catalog.cardinality(discover.creator_observed_opt_in(array[pg_temp.u('0010')])) <> 0 then
+    raise exception 'FAIL: discover ranking: a withdrawn P18 opt-in was still used';
+  end if;
+  raise notice 'PASS: discover ranking: a withdrawn P18 opt-in removes the observed creator topics';
+end $$;
+select pg_temp.switch('observed_summary_consent', false);
 
 -- ===========================================================================
 -- 10. Home is untouched: the same page, chronological, one card per original post.

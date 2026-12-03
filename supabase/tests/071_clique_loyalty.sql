@@ -37,9 +37,12 @@ begin
     bad := bad || 'members can read or change switches directly'::text;
   end if;
   -- The last app_features definition names every SP-MVP-EXT-001 switch that exists.
-  foreach t in array array['focus_areas', 'creator_profiles', 'content_classification', 'reading_sessions', 'clique_loyalty'] loop
-    if exists (select 1 from ops.feature_switches where feature = t)
-       and position(pg_catalog.format('%L, ops.feature_on(%L)', t, t) in (select prosrc from pg_proc where oid = 'public.app_features()'::regprocedure)) = 0 then
+  -- Integration 2: every SP-MVP-EXT-001 switch, named whether or not its migration is applied yet (goal_discover
+  -- comes after this migration).
+  foreach t in array array['focus_areas', 'creator_profiles', 'content_classification', 'reading_sessions',
+                           'member_preferences', 'observed_summary_consent', 'label_proposals', 'classification_outcomes',
+                           'classification_real_provider', 'clique_loyalty', 'goal_discover'] loop
+    if position(pg_catalog.format('%L, ops.feature_on(%L)', t, t) in (select prosrc from pg_proc where oid = 'public.app_features()'::regprocedure)) = 0 then
       bad := bad || ('app_features does not name the ' || t || ' switch');
     end if;
   end loop;

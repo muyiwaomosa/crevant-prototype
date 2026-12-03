@@ -112,6 +112,8 @@ begin
   select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into readers
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where p.prosrc ~ 'label_proposal'
+    -- Integration 2: the last app_features definition names the label_proposals switch (and reads no proposal table).
+    and p.oid <> 'public.app_features()'::regprocedure
     and (n.nspname || '.' || p.proname) <> all (array['public.app_propose_post_label', 'public.app_withdraw_label_proposal',
           'public.app_my_label_proposals', 'public.app_founder_label_proposals', 'public.app_founder_label_proposal_decide',
           'intel.proposals_post_deleted', 'intel.proposal_for_author', 'intel.label_proposals_guard']);
@@ -120,7 +122,7 @@ begin
   end if;
   -- ... and none of those touches points, rewards, eligibility, advertising, Discover or the post itself.
   for f, src in select p.oid::regprocedure::text, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                where p.prosrc ~ 'label_proposal' loop
+                where p.prosrc ~ 'label_proposal' and p.oid <> 'public.app_features()'::regprocedure loop
     if src ~* '(sim\.|ads\.|points|ledger|award|reward|wallet|eligib|campaign|discover|home_feed|boost|qualif)'
        or src ~* '(update|insert into|delete from)\s+social\.posts' or src ~* 'set\s+topic\s*=' then
       bad := bad || (f || ': reaches beyond the label tables (points, rewards, eligibility, ads, Discover or the post)');

@@ -1542,8 +1542,15 @@ as $$
                                               when 'approved' then 'points_confirmed'
                                               else case when l.reverses is not null then 'points_restored'
                                                         when l.state = 'pending_review' then 'points_pending_review'
-                                                        when l.component = 'bonus' then 'points_boost' else 'base_points' end end)
-    from loyal l
+                                                        when l.component = 'bonus' and c.bonus_mechanism = 'periodic_consistency'
+                                                          then 'weekly_points_boost'
+                                                        when l.component = 'bonus' then 'points_boost' else 'base_points' end end,
+             -- Integration 2 (EB2, 06 R11): the weekly consistency bonus is paid with the member's first eligible post of
+             -- the week but is its own entry ("Points boost: you kept up with <creator> last week"); triggered_by names
+             -- the post that triggered it, which keeps its own base entry.
+             'triggered_by', case when l.component = 'bonus' and c.bonus_mechanism = 'periodic_consistency'
+                                  then pg_catalog.jsonb_build_object('kind', 'first_eligible_post_of_week', 'post', l.post_id) end)
+    from loyal l left join sim.loyalty_configs c on c.version = l.config_version
   )
   select coalesce(pg_catalog.jsonb_agg(x.j order by x.at desc, x.src, x.id desc), '[]'::jsonb)
   from (select * from e order by e.at desc, e.src, e.id desc limit p_limit) x;
@@ -1852,8 +1859,13 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- public.app_features(): 20270106000000's answer plus clique_loyalty (the last
--- definition names every SP-MVP-EXT-001 switch).
+-- public.app_features(): 20270106000000's answer plus every round 2 switch
+-- (integration 2). This is the last definition, so it names every
+-- SP-MVP-EXT-001 switch: member_preferences and observed_summary_consent
+-- (20270108000000), label_proposals, classification_outcomes and
+-- classification_real_provider (20270109000000), clique_loyalty (here) and
+-- goal_discover (20270111000000, which runs after this one everywhere; until
+-- it exists ops.feature_on answers false).
 
 create or replace function public.app_features()
 returns jsonb
@@ -1877,7 +1889,13 @@ begin
     'creator_profiles', ops.feature_on('creator_profiles'),
     'content_classification', ops.feature_on('content_classification'),
     'reading_sessions', ops.feature_on('reading_sessions'),
+    'member_preferences', ops.feature_on('member_preferences'),
+    'observed_summary_consent', ops.feature_on('observed_summary_consent'),
+    'label_proposals', ops.feature_on('label_proposals'),
+    'classification_outcomes', ops.feature_on('classification_outcomes'),
+    'classification_real_provider', ops.feature_on('classification_real_provider'),
     'clique_loyalty', ops.feature_on('clique_loyalty'),
+    'goal_discover', ops.feature_on('goal_discover'),
     'photos', coalesce((select m.photos_enabled from ops.media_settings m where m.id), false),
     'rewards', not coalesce((select r.paused from sim.reward_settings r limit 1), false));
 end;

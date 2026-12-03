@@ -738,6 +738,16 @@ export type Features = {
    * (switch clique_loyalty, created off; absent means off, so nothing about it appears).
    */
   cliqueLoyalty?: boolean
+  /**
+   * SP-MVP-EXT-001 round 2 switches (integration 2; each created off, absent means off): member preferences and the
+   * P18 opt-in (20270108000000), creator label proposals and classified outcomes (20270109000000), and the intentional
+   * Discover ranking (20270111000000). No screen reads them yet.
+   */
+  memberPreferences?: boolean
+  observedSummaryConsent?: boolean
+  labelProposals?: boolean
+  classificationOutcomes?: boolean
+  goalDiscover?: boolean
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -4318,7 +4328,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
     },
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')

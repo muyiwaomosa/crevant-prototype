@@ -128,6 +128,22 @@ describe('Clique loyalty calls (20270110000000, ahead of member Production)', ()
     expect(calls).toEqual([{ fn: 'app_points_balance', args: undefined }])
   })
 
+  it("shows EB2's weekly Points boost as its own entry beside the base points of the post that triggered it", () => {
+    const act = toPointsActivity([
+      { source: 'clique_loyalty', id: 11, at: 't', award: 5, component: 'bonus', kind: 'recognized', points: 4, post: 'p9', creator: 'c',
+        creator_username: 'maya', rule_version: 'loyalty-eb2', counts_in_balance: true, explanation_key: 'weekly_points_boost',
+        triggered_by: { kind: 'first_eligible_post_of_week', post: 'p9' } },
+      { source: 'clique_loyalty', id: 10, at: 't', award: 5, component: 'base', kind: 'recognized', points: 4, post: 'p9', creator: 'c',
+        creator_username: 'maya', rule_version: 'loyalty-eb2', counts_in_balance: true, explanation_key: 'base_points' },
+    ])
+    expect(act.map((e) => [e.component, e.points, e.explanation, e.triggeredByPost])).toEqual([
+      ['bonus', 4, 'Points boost: you kept up with maya last week', 'p9'],
+      ['base', 4, 'Base points', null],
+    ])
+    expect(toPointsActivity([{ source: 'clique_loyalty', id: 1, points: 4, explanation_key: 'weekly_points_boost' }])[0].explanation)
+      .toBe('Points boost: you kept up with this creator last week')
+  })
+
   it('names Boost status as members see it: Connected, Boost, Boost Plus', () => {
     expect(BOOST_STATUS_LABELS).toEqual({ building: 'Connected', introductory: 'Boost', boosted: 'Boost Plus' })
   })

@@ -11,8 +11,8 @@ SQL=scripts/db/staging-rollback-classification-corrections.sql
 PHRASE='REMOVE STAGING CLASSIFICATION CORRECTIONS'
 V=20270109000000
 PRESENT="to_regclass('intel.label_proposals') is not null and to_regprocedure('intel.derived_candidates(uuid)') is not null and to_regprocedure('public.app_founder_set_classifier_rules(jsonb, jsonb, text)') is not null"
-NEXT_SQL=scripts/db/staging-rollback-intelligence-integration.sql
-NEXT_LABEL='the intelligence integration'
+NEXT_SQL=scripts/db/staging-rollback-member-preferences.sql
+NEXT_LABEL='the member preferences'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "a changed switch" "update ops.feature_switches set enabled = true where feature = 'label_proposals';" "switch of 20270109000000 was changed"

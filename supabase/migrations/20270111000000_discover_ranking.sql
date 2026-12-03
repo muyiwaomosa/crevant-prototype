@@ -39,9 +39,10 @@
 --                                    observed creator topics, only for creators
 --                                    who opted in (P18) through
 --                                    discover.creator_observed_opt_in, which
---                                    returns nobody until stream A2's opt-in
---                                    function social.creator_observed_opted_in(uuid)
---                                    exists
+--                                    asks stream A2's P18 answer,
+--                                    signals.observed_summary_allowed(uuid)
+--                                    (20270108000000: false unless its
+--                                    switches are on and the creator opted in)
 --        discover.learned_interests  behavioural interests, only when the
 --                                    member turned it on (default off)
 --   4. discover.member_targets(member): what the member declared, as weighted
@@ -338,26 +339,21 @@ comment on function discover.post_labels(uuid[], bigint) is 'Accepted or confirm
 revoke all on function discover.post_labels(uuid[], bigint) from public, anon, authenticated, service_role;
 
 -- P18: an observed creator summary is a creator-level signal only for a
--- creator who opted in. Stream A2 adds the opt-in; until its function
--- social.creator_observed_opted_in(uuid) exists, nobody has opted in.
+-- creator who opted in. Stream A2 (20270108000000) owns the answer:
+-- signals.observed_summary_allowed(uuid) is false unless the
+-- observed_summary_consent, content_classification and creator_profiles
+-- switches are on and the creator's latest decision is an opt-in.
 create function discover.creator_observed_opt_in(p_creators uuid[])
 returns uuid[]
-language plpgsql
+language sql
 stable
 set search_path = ''
 as $$
-declare
-  v_in uuid[];
-begin
-  if pg_catalog.to_regprocedure('social.creator_observed_opted_in(uuid)') is null then
-    return '{}';
-  end if;
-  execute 'select coalesce(pg_catalog.array_agg(c), ''{}'') from unnest($1) c where social.creator_observed_opted_in(c) is true'
-    into v_in using p_creators;
-  return coalesce(v_in, '{}');
-end;
+  select coalesce(pg_catalog.array_agg(c), '{}')
+  from unnest(p_creators) c
+  where signals.observed_summary_allowed(c);
 $$;
-comment on function discover.creator_observed_opt_in(uuid[]) is 'P18: the creators among p_creators who opted in to their observed summary being used as a recommendation signal. Nobody until stream A2''s social.creator_observed_opted_in(uuid) exists. Server use only.';
+comment on function discover.creator_observed_opt_in(uuid[]) is 'P18: the creators among p_creators who opted in to their observed summary being used as a recommendation signal, through stream A2''s signals.observed_summary_allowed(uuid) (switches on and an opt-in). Server use only.';
 revoke all on function discover.creator_observed_opt_in(uuid[]) from public, anon, authenticated, service_role;
 
 -- Observed creator topics: accepted or confirmed topic labels on the

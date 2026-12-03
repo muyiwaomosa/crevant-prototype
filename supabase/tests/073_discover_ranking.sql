@@ -128,7 +128,7 @@ begin
      or position('not coalesce((select s.shadow_mode from intel.settings s where s.id), true)' in src) = 0 then
     bad := bad || 'discover.creator_observed_topics: used without the P18 opt-in, in shadow mode, or with high-sensitivity topics'::text;
   end if;
-  if position('pg_catalog.to_regprocedure(''social.creator_observed_opted_in(uuid)'') is null' in
+  if position('signals.observed_summary_allowed(c)' in
               (select prosrc from pg_proc where oid = 'discover.creator_observed_opt_in(uuid[])'::regprocedure)) = 0 then
     bad := bad || 'discover.creator_observed_opt_in: not the single P18 boundary'::text;
   end if;

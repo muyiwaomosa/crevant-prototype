@@ -75,8 +75,9 @@ settings row.
 * **Declared creator subjects** count only while `creator_profiles` is on.
 * **Observed creator intelligence** counts only for creators who opted in.
   The single boundary is `discover.creator_observed_opt_in(uuid[])`: it
-  returns nobody until stream A2's `social.creator_observed_opted_in(uuid)`
-  exists (A2 adds the P18 opt in in parallel; integration confirms the name).
+  asks stream A2's `signals.observed_summary_allowed(uuid)` (integration 2:
+  false unless `observed_summary_consent`, `content_classification` and
+  `creator_profiles` are on and the creator's latest decision is an opt in).
   High sensitivity topics are never used at creator level.
 
 ## 3. The context rule
@@ -309,12 +310,11 @@ activated with a reason; `approved` records whether the values are approved.
 
 ## 13. Gaps and integration notes
 
-* `app_features` does not name `goal_discover`: several round-2 streams
-  redefine it, so integration adds the name once (the client reads
-  `available` from `app_discover_for_you` meanwhile).
-* The P18 boundary expects `social.creator_observed_opted_in(uuid)` from
-  stream A2. If A2 names it differently, only
-  `discover.creator_observed_opt_in` changes.
+* `app_features` names `goal_discover` (integration 2 adds it to the last
+  definition, in 20270110000000); the client also reads `available` from
+  `app_discover_for_you`.
+* The P18 boundary calls A2's `signals.observed_summary_allowed(uuid)`
+  (integration 2 removed the earlier stand-in name).
 * Labels are read whatever content revision they describe; reclassification
   replaces them (`svc_classify_complete`). A content hash check can be added
   if the review finds stale labels matter.

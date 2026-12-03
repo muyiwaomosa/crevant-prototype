@@ -106,6 +106,11 @@ export type PointsActivityEntry = {
   countsInBalance: boolean
   explanationKey: string
   explanation: string
+  /**
+   * EB2's weekly Points boost (explanation key weekly_points_boost) is its own entry, paid with the member's first
+   * eligible post of the week: the post that triggered it (that post keeps its own base entry). Null otherwise.
+   */
+  triggeredByPost: string | null
 }
 
 /** My Split's one balance: confirmed points of every source, pending apart. Simulated; never redeemable. */
@@ -154,6 +159,7 @@ export const LOYALTY_EXPLANATIONS: Readonly<Record<string, string>> = {
   earlier_connection_points: 'Connection Points from your earlier activity.',
   points_settled_simulated: 'These points were settled in the simulation. Nothing was paid.',
   points_boost: 'Points boost',
+  weekly_points_boost: 'Points boost: you kept up with this creator last week',
   base_points: 'Base points',
   own_posts_do_not_earn: 'Your own posts do not earn Connection Points.',
   already_earned_for_this_post: 'You have already earned points for this post.',
@@ -294,6 +300,7 @@ export function toPointsActivity(raw: unknown): PointsActivityEntry[] {
     const r = obj(e)
     if (!r || typeof r.id !== 'number' || !SOURCES.has(String(r.source))) return []
     const key = s(r.explanation_key) ?? 'not_eligible'
+    const creatorUsername = s(r.creator_username)
     return [{
       source: r.source as PointsSource,
       id: r.id,
@@ -305,13 +312,15 @@ export function toPointsActivity(raw: unknown): PointsActivityEntry[] {
       points: n(r.points),
       post: s(r.post),
       creator: s(r.creator),
-      creatorUsername: s(r.creator_username),
+      creatorUsername,
       ruleVersion: s(r.rule_version) ?? '',
       fundingClass: s(r.funding_class) ?? '',
       financialEligibility: s(r.financial_eligibility) ?? '',
       countsInBalance: r.counts_in_balance === true,
       explanationKey: key,
-      explanation: explain(key),
+      // EB2's weekly bonus is its own entry, named for the creator the member kept up with (integration 2).
+      explanation: key === 'weekly_points_boost' && creatorUsername ? `Points boost: you kept up with ${creatorUsername} last week` : explain(key),
+      triggeredByPost: s(obj(r.triggered_by)?.post) ?? null,
     }]
   })
 }

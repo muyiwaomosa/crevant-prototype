@@ -1368,6 +1368,14 @@ revoke all on function ops.reapply_creator_signal_withdrawals(jsonb, timestamptz
 -- topics stay withheld (counted only): a creator-level aggregate of sensitive
 -- topics reads as a statement about the person. Each own post's labels stay
 -- reviewable by the creator one post at a time (content level).
+-- Integration 2 (founder direction section 5, "the most protective applicable
+-- privacy rule where classifications overlap"): a topic counts for a post at
+-- that post's most protective tier, the strictest of the topic's own tier and
+-- every live label on the post (any facet, unreviewed ones included; an id the
+-- active version does not know counts as high), the rule B2 applies to hybrid
+-- labels and proposals (intel.post_sensitivity). A topic seen only on posts
+-- whose tier is high is withheld (counted only); a shown topic reports the
+-- strictest tier of the posts it is counted on.
 create or replace function public.app_observed_creator_profile(p_member uuid default null)
 returns jsonb
 language plpgsql
@@ -1411,17 +1419,36 @@ begin
     with live as (
       select p.id from social.posts p where p.author_id = v_target and p.deleted_at is null
     ),
-    lab as (
-      select x.post_id, x.facet, x.node_id, x.review_state, x.created_at
+    post_tier as (
+      -- Each live post's most protective tier over all its live labels (3 high, 2 elevated, 1 standard).
+      select x.post_id, max(case coalesce(t.sensitivity, 'high') when 'high' then 3 when 'elevated' then 2 else 1 end) as tier
       from intel.post_labels x join live on live.id = x.post_id
+      left join taxonomy.nodes t on t.version_id = v_version and t.id = x.node_id
+      where x.review_state in ('accepted', 'needs_review', 'confirmed')
+      group by x.post_id
+    ),
+    lab as (
+      select x.post_id, x.facet, x.node_id, x.review_state, x.created_at, coalesce(pt.tier, 1) as post_tier
+      from intel.post_labels x join live on live.id = x.post_id
+      left join post_tier pt on pt.post_id = x.post_id
       where x.facet in ('topic', 'purpose') and x.review_state = any (v_states)
     ),
-    agg as (
-      select lab.facet, lab.node_id, count(distinct lab.post_id) as posts, max(lab.created_at) as last_at,
-             bool_or(lab.review_state = 'needs_review') as includes_shadow,
-             n.label, n.sensitivity, n.sort_order
+    eff as (
+      select lab.*, n.label, n.sort_order,
+             greatest(case n.sensitivity when 'high' then 3 when 'elevated' then 2 else 1 end, lab.post_tier) as tier
       from lab join taxonomy.nodes n on n.version_id = v_version and n.id = lab.node_id and n.status <> 'deprecated'
-      group by lab.facet, lab.node_id, n.label, n.sensitivity, n.sort_order
+    ),
+    agg as (
+      -- Topics count only on posts below high at their most protective tier; purposes as before.
+      select e.facet, e.node_id,
+             count(distinct e.post_id) filter (where e.facet <> 'topic' or e.tier < 3) as posts,
+             max(e.created_at) filter (where e.facet <> 'topic' or e.tier < 3) as last_at,
+             coalesce(bool_or(e.review_state = 'needs_review') filter (where e.facet <> 'topic' or e.tier < 3), false) as includes_shadow,
+             case when e.facet = 'topic' and count(*) filter (where e.tier < 3) = 0 then 'high'
+                  when max(e.tier) filter (where e.tier < 3) = 2 then 'elevated' else 'standard' end as sensitivity,
+             e.label, e.sort_order
+      from eff e
+      group by e.facet, e.node_id, e.label, e.sort_order
     )
     select pg_catalog.jsonb_build_object(
       'available', true,
@@ -1434,7 +1461,8 @@ begin
       'live_posts', (select count(*) from live),
       'classified_posts', (select count(distinct lab.post_id) from lab),
       'topics', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', a.node_id, 'label', a.label, 'posts', a.posts,
-                                  'last_at', a.last_at, 'shadow', a.includes_shadow) order by a.posts desc, a.sort_order, a.node_id)
+                                  'last_at', a.last_at, 'shadow', a.includes_shadow, 'sensitivity', a.sensitivity)
+                                  order by a.posts desc, a.sort_order, a.node_id)
                           from agg a where a.facet = 'topic' and a.sensitivity <> 'high'), '[]'::jsonb),
       'purposes', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', a.node_id, 'label', a.label, 'posts', a.posts,
                                     'last_at', a.last_at, 'shadow', a.includes_shadow) order by a.posts desc, a.sort_order, a.node_id)
@@ -1444,4 +1472,4 @@ begin
       'computed_at', pg_catalog.now()));
 end;
 $$;
-comment on function public.app_observed_creator_profile(uuid) is 'CR-07 foundations: what a creator''s live posts are about (topics and purposes from accepted or confirmed labels, counted per post), computed on read. Only the creator (own, p_member null or self) and the founder (any member, also unreviewed shadow labels) get an answer, opted in or not. Never public, never used for ranking, ads, rewards or insights (a recommendation signal only through the P18 opt-in, signals.observed_summary_allowed). Distinct from the declared profile, which it never reads or changes. No problems, perspectives or high-sensitivity topics (counted only; each post''s labels stay reviewable by its author). opt_in: pending_p18 while observed_summary_consent is off, then opted_in or not_opted_in. available false while content_classification or creator_profiles is off or no taxonomy is active.';
+comment on function public.app_observed_creator_profile(uuid) is 'CR-07 foundations: what a creator''s live posts are about (topics and purposes from accepted or confirmed labels, counted per post), computed on read. Only the creator (own, p_member null or self) and the founder (any member, also unreviewed shadow labels) get an answer, opted in or not. Never public, never used for ranking, ads, rewards or insights (a recommendation signal only through the P18 opt-in, signals.observed_summary_allowed). Distinct from the declared profile, which it never reads or changes. No problems, perspectives or high-sensitivity topics (counted only; each post''s labels stay reviewable by its author); a topic counts for a post at the post''s most protective tier over all its live labels, so a topic seen only on high-tier posts is withheld too. opt_in: pending_p18 while observed_summary_consent is off, then opted_in or not_opted_in. available false while content_classification or creator_profiles is off or no taxonomy is active.';

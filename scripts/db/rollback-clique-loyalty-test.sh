@@ -10,8 +10,8 @@ SQL=scripts/db/staging-rollback-clique-loyalty.sql
 PHRASE='REMOVE STAGING CLIQUE LOYALTY'
 V=20270110000000
 PRESENT="to_regclass('sim.loyalty_awards') is not null and to_regprocedure('public.app_loyalty_award(uuid)') is not null"
-NEXT_SQL=scripts/db/staging-rollback-intelligence-integration.sql
-NEXT_LABEL='the intelligence integration'
+NEXT_SQL=scripts/db/staging-rollback-classification-corrections.sql
+NEXT_LABEL='the classification corrections'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "the switch changed" "update ops.feature_switches set enabled = true where feature = 'clique_loyalty';" "switch was changed"

@@ -169,6 +169,27 @@ begin
 end $$;
 
 -- ===========================================================================
+-- 3b. Integration 2: the most protective tier where classifications overlap. A post that also carries a
+-- high-sensitivity label does not count toward a standard topic in the creator-level summary.
+savepoint protective_tier;
+insert into social.posts (id, author_id, body) values (pg_temp.u('0a03'), pg_temp.u('0002'), 'A party and a prayer');
+insert into intel.post_labels (post_id, content_hash, facet, node_id, evidence, confidence, source, review_state, taxonomy_version)
+select pg_temp.u('0a03'), intel.content_hash(intel.classifier_input(pg_temp.u('0a03'))), 'topic', n, 'explicit', 0.9, 'ai', 'accepted', 'signal-1'
+from unnest(array['top.celebrations', 'top.faith_spirituality']) n;
+do $$
+declare
+  me jsonb := pg_temp.call('0002', 'select public.app_observed_creator_profile()');
+  t jsonb := (select x from jsonb_array_elements(me -> 'topics') x where x ->> 'id' = 'top.celebrations');
+begin
+  if t is null or (t ->> 'posts')::integer <> 1 or t ->> 'sensitivity' <> 'standard' or me::text ~ 'faith'
+     or (me ->> 'withheld_sensitive_topics')::integer <> 1 then
+    raise exception 'FAIL: P18: a topic was counted on a post whose most protective tier is high: %', me;
+  end if;
+  raise notice 'PASS: integration 2: the observed summary applies each post''s most protective tier (a standard topic on a post that also carries a high-sensitivity label is not counted; the sensitive topic stays withheld)';
+end $$;
+rollback to savepoint protective_tier;
+
+-- ===========================================================================
 -- 4. Withdrawing, the history, the restore step, account deletion.
 do $$
 declare
