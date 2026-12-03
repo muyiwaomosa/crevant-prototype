@@ -229,6 +229,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231920000'))
   // SP-UX-002 M6 (Discover affinity, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231900000'))
+  // SP-MVP-EXT-001 stream C (LR-03 reading sessions, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
+  assert.ok(unheld.includes('20270106000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -262,8 +264,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // policy acceptance, reach member Production without the held migrations.
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
-  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47).
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000'])
+  // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47),
+  // then SP-MVP-EXT-001's reading sessions (20270106000000, LR-03 foundations, inactive).
+  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000', '20270106000000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))

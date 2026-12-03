@@ -62,3 +62,5 @@
 056_post_connection_score.sql 20261231910000
 057_ads_lifecycle.sql 20261231920000
 058_discover_affinity.sql 20261231900000
+064_reading_sessions.sql 20270106000000
+065_reading_separation.sql 20270106000000

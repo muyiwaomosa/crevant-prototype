@@ -382,6 +382,12 @@ begin
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := expected || array['public.app_discover_settings()', 'public.app_set_discover_personalised(boolean)', 'public.app_reset_discover_learning()'];
   end if;
+  -- SP-MVP-EXT-001 LR-03 (20270106000000): reading sessions (refused while reading_sessions is off) and the founder's telemetry.
+  if to_regclass('sim.reading_sessions') is not null then
+    expected := expected || array['public.app_reading_session_start(uuid,uuid)', 'public.app_reading_session_report(uuid,uuid,jsonb)',
+                                  'public.app_reading_session_end(uuid,uuid,jsonb)',
+                                  'public.app_founder_reading_telemetry(timestamp with time zone,timestamp with time zone)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
