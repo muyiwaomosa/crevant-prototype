@@ -3,6 +3,8 @@ import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 export * from './api/foundations'
 // SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
 export * from './api/reading'
+// SP-MVP-EXT-001 B2: creator correction proposals live in their own module.
+export * from './api/labelProposals'
 
 /**
  * The members area's data layer (Release 1: the social core).
