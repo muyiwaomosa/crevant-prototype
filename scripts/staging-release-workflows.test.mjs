@@ -286,7 +286,7 @@ test('deliberate breaks are caught', () => {
 const SHA = 'c'.repeat(40)
 const branch = (over = {}) => ({ name: 'staging', protected: true, commit: { sha: SHA }, ...over })
 // The rules GitHub reports in force on staging once the ruleset of 20-STAGING-RELEASE-STRUCTURE.md is applied.
-const RULES = () => [{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'App (types, unit tests, build, secret scan)' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }]
+const RULES = () => [{ type: 'pull_request', parameters: { required_approving_review_count: 0 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'App (types, unit tests, build, secret scan)' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }]
 const without = (type) => RULES().filter((r) => r.type !== type)
 const commit = (over = {}) => ({ sha: SHA, committer: { login: 'web-flow' }, commit: { message: 'Merge pull request #212 from muyiwaomosa/claude/x\n\nbody', verification: { verified: true, reason: 'valid' } }, ...over })
 
@@ -298,7 +298,7 @@ test('unit: the project check refuses both Production projects and anything but 
   assert.match(stagingProjectProblems(undefined).join(' '), /missing or malformed/)
 })
 
-test('unit: protection means the ruleset requires a reviewed PR and the checks, and blocks force pushes and deletion', () => {
+test('unit: protection means the ruleset requires a PR and the checks, and blocks force pushes and deletion', () => {
   assert.deepEqual(REQUIRED_RULES, ['pull_request', 'required_status_checks', 'non_fast_forward', 'deletion'])
   assert.deepEqual(protectionProblems(RULES()), [])
   assert.deepEqual(protectionProblems([...RULES(), { type: 'required_signatures' }, { type: 'pull_request', parameters: { required_approving_review_count: 0 } }]), [], 'extra rules and rulesets are fine')
@@ -316,7 +316,6 @@ test('unit: a release commit must be the protected staging tip, signed by GitHub
     ['no ruleset at all', { rules: [] }, /not protected as required \(missing rules: pull_request, required_status_checks, non_fast_forward, deletion\)/],
     ['rules unreadable', { rules: null }, /rules in force on the staging branch could not be read/],
     ...REQUIRED_RULES.map((t) => [`no ${t} rule`, { rules: without(t) }, new RegExp(`missing rules: ${t}\\)`)]),
-    ['a pull request rule with no approval', { rules: RULES().map((r) => (r.type === 'pull_request' ? { type: r.type, parameters: { required_approving_review_count: 0 } } : r)) }, /at least one approving review/],
     ['a status check rule naming no check', { rules: RULES().map((r) => (r.type === 'required_status_checks' ? { type: r.type, parameters: { required_status_checks: [] } } : r)) }, /names none/],
     ['an old commit (staging moved on)', { branch: branch({ commit: { sha: 'd'.repeat(40) } }) }, /not the current tip/],
     ['unreadable branch', { branch: null }, /could not be read/],

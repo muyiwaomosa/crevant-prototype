@@ -10,8 +10,10 @@
 // It refuses (exit 1, nothing else done) unless ALL of these hold:
 //   * the run is on refs/heads/staging (never main, never another branch);
 //   * the `staging` branch is protected by an active ruleset that requires a
-//     pull request with at least one approval and the CI checks, and blocks
-//     force pushes and deletion (GitHub's own list of the rules in force on
+//     pull request and the CI checks, and blocks force pushes and deletion
+//     (approvals: the repository has one person, who cannot approve their
+//     own pull request; their review is merging it, and approving the
+//     `staging` environment) (GitHub's own list of the rules in force on
 //     the branch, GET repos/{repo}/rules/branches/staging);
 //   * the run's commit is the CURRENT tip of `staging` (an old commit, or a
 //     re-run after `staging` moved, is refused), so it is reachable from it;
@@ -45,8 +47,6 @@ export function protectionProblems(rules) {
   const types = new Set(rules.map((r) => r?.type))
   const missing = REQUIRED_RULES.filter((t) => !types.has(t))
   const problems = missing.length ? [`the staging branch is not protected as required (missing rules: ${missing.join(', ')}): apply the staging ruleset first (20-STAGING-RELEASE-STRUCTURE.md)`] : []
-  const pr = rules.filter((r) => r?.type === 'pull_request')
-  if (pr.length && !pr.some((r) => Number(r.parameters?.required_approving_review_count) >= 1)) problems.push('the staging ruleset must require at least one approving review')
   const checks = rules.filter((r) => r?.type === 'required_status_checks')
   if (checks.length && !checks.some((r) => (r.parameters?.required_status_checks ?? []).length > 0)) problems.push('the staging ruleset requires status checks but names none')
   return problems

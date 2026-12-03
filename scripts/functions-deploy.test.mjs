@@ -173,7 +173,7 @@ function setup({ member = true, postMediaApproved = false } = {}) {
   // this commit) and the commit (signed by GitHub when PR #1 was merged).
   const releaseApi = (sha, over = {}) => ({
     'repos/test/repo/branches/staging': { name: 'staging', protected: true, commit: { sha }, ...(over.branch ?? {}) },
-    'repos/test/repo/rules/branches/staging': over.rules ?? [{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'App (types, unit tests, build, secret scan)' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }],
+    'repos/test/repo/rules/branches/staging': over.rules ?? [{ type: 'pull_request', parameters: { required_approving_review_count: 0 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'App (types, unit tests, build, secret scan)' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }],
     [`repos/test/repo/commits/${sha}`]: { sha, committer: { login: 'web-flow' }, commit: { message: 'Merge pull request #1 from test/release', verification: { verified: true, reason: 'valid' } }, ...(over.commit ?? {}) },
   })
   const run = (args) => {
@@ -418,7 +418,7 @@ test('independent staging release: staging deploys only the protected, verified,
     const c = t.head()
     for (const [what, over, re] of [
       ['an unprotected staging branch (no ruleset)', { rules: [] }, /staging branch is not protected as required/],
-      ['a ruleset that allows force pushes', { rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'x' }] } }, { type: 'deletion' }] }, /missing rules: non_fast_forward/],
+      ['a ruleset that allows force pushes', { rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 0 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'x' }] } }, { type: 'deletion' }] }, /missing rules: non_fast_forward/],
       ['a staging tip at another commit (GitHub view)', { branch: { commit: { sha: 'e'.repeat(40) } } }, /not the current tip of staging/],
       ['an unsigned commit', { commit: { commit: { message: 'Merge pull request #1 from test/release', verification: { verified: false, reason: 'unsigned' } } } }, /signature is not verified by GitHub \(unsigned\)/],
       ['a commit pushed directly (not made by GitHub)', { commit: { committer: { login: 'founder' } } }, /not made by GitHub merging a pull request/],
