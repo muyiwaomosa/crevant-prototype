@@ -2,7 +2,7 @@ name: Deploy database to staging
 
 # Applies approved database migrations to the Crevant STAGING Supabase project
 # only. It never runs automatically: someone must start it by hand from the
-# Actions tab, on the main branch, and type the staging project reference.
+# Actions tab, on the protected staging branch, and type the staging project reference.
 #
 # Modes:
 #   plan  (default) Verifies everything and lists pending migrations. Changes nothing.
@@ -19,7 +19,16 @@ name: Deploy database to staging
 #   - The target must match the staging project reference hard-coded below, the
 #     staging environment variable, the reference typed by the person running
 #     it, and the project named inside the connection string. A production
-#     project can never match.
+#     project can never match: scripts/db/verify-staging-target.sh also refuses
+#     both Production references recorded in config/supabase-projects.json.
+#   - Independent staging release (docs/sp-mvp-ext-001/20-STAGING-RELEASE-STRUCTURE.md):
+#     every job runs only from refs/heads/staging, started and re-run by the
+#     repository owner. Before anything else, and again inside the staging
+#     job, scripts/staging-release.mjs refuses unless staging is a protected
+#     branch and the run's commit is its current tip, signed by GitHub when a
+#     pull request was merged. The run summary records the commit, its pull
+#     request and the project. Production workflows run only from main, in
+#     their own environments; nothing here can reach them.
 #   - Migrations must be on the reviewed approved list with matching checksums,
 #     and must pass on a throwaway database before staging is touched.
 #   - 20261122000000 (pilot membership) is never applied here: while it is
@@ -60,9 +69,25 @@ env:
   SUPABASE_CLI_VERSION: 2.122.1
 
 jobs:
+  # No environment and no secret: refuses before the founder is asked to
+  # approve anything, and records the release commit in the run summary.
+  release-commit:
+    name: Staging release commit (protected branch, verified, reviewed)
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
   verify-migrations:
     name: Verify approved migrations on a throwaway database
-    if: github.ref == 'refs/heads/main'
+    needs: release-commit
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -94,7 +119,7 @@ jobs:
   staging:
     name: ${{ inputs.mode == 'apply' && 'Apply to staging' || inputs.mode == 'check' && 'Read-only checks on staging' || 'Plan for staging (no changes)' }}
     needs: verify-migrations
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
@@ -108,6 +133,11 @@ jobs:
       REQUIRE_VERIFY_FULL: '1'
     steps:
       - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
 
       - name: Verify the target is the approved staging project
         env:

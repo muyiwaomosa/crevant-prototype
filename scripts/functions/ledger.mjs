@@ -2,7 +2,9 @@
 // Validation is strict: one malformed entry makes the whole ledger unusable
 // (rollback then refuses), never silently skipped.
 export const TARGETS = ['staging', 'member-production']
-export const FUNCTIONS = ['avatar', 'post-media', 'waitlist-bridge']
+export const FUNCTIONS = ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts']
+// Recorded on staging only: AI classification is not authorized on member Production.
+export const STAGING_ONLY = ['classify-posts']
 const SHA = /^[0-9a-f]{40}$/
 const DIGEST = /^[0-9a-f]{64}$/
 const REF = /^[a-z0-9]{20}$/
@@ -22,6 +24,8 @@ export function ledgerProblems(ledger) {
     if (!TARGETS.includes(e.target)) problems.push(`${at}: unknown target`)
     if (typeof e.ref !== 'string' || !REF.test(e.ref)) problems.push(`${at}: malformed ref`)
     if (!FUNCTIONS.includes(e.function)) problems.push(`${at}: unknown function`)
+    else if (STAGING_ONLY.includes(e.function) && e.target !== 'staging') problems.push(`${at}: ${e.function} may only be recorded on staging`)
+    else if (STAGING_ONLY.includes(e.function) && e.target !== 'staging') problems.push(`${at}: ${e.function} may only be recorded on staging`)
     if (typeof e.commit !== 'string' || !SHA.test(e.commit)) problems.push(`${at}: malformed commit`)
     if (!Number.isInteger(e.version) || e.version < 1) problems.push(`${at}: malformed version`)
     const [bc, bd] = typeof e.build === 'string' ? e.build.split('.') : []

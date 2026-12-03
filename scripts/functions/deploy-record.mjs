@@ -102,7 +102,8 @@ function parse(argv) {
 
 export function runCheck(o) {
   if (!['staging', 'member-production'].includes(o.target)) throw new Error('--target must be staging or member-production')
-  if (!['avatar', 'post-media', 'waitlist-bridge'].includes(o.function)) throw new Error('--function must be avatar, post-media or waitlist-bridge')
+  if (!['avatar', 'post-media', 'waitlist-bridge', 'classify-posts'].includes(o.function)) throw new Error('--function must be avatar, post-media, waitlist-bridge or classify-posts')
+  if (o.function === 'classify-posts' && o.target !== 'staging') throw new Error('classify-posts is verified on staging only')
   if (!/^[0-9a-f]{40}$/.test(o.commit ?? '')) throw new Error('--commit must be a full 40 character SHA')
   if (!/^[A-Za-z0-9-]{1,39}$/.test(o.owner ?? '')) throw new Error('--owner must be a GitHub login')
   const projects = JSON.parse(readFileSync(join(o['config-root'] ?? '.', 'config/supabase-projects.json'), 'utf8'))

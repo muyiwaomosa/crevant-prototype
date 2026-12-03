@@ -9,11 +9,12 @@ const health = readFileSync(new URL('../.github/workflows/waitlist-health.yml', 
 const script = readFileSync(new URL('./db/waitlist-admin.sh', import.meta.url), 'utf8')
 const sqlLines = script.split('\n').filter((l) => /\brun (-c|-v)/.test(l))
 
-test('the admin workflow only runs by hand, from main, with staging approval: no scheduled deletion', () => {
+test('the admin workflow only runs by hand, from the protected staging branch, with staging approval: no scheduled deletion', () => {
   assert.match(workflow, /^on:\n  workflow_dispatch:/m)
   assert.doesNotMatch(workflow, /^\s+(push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch):/m)
   assert.doesNotMatch(workflow, /cron:/)
-  assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/)
+  assert.match(workflow, /if: github\.ref == 'refs\/heads\/staging' && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner\n/)
+  assert.doesNotMatch(workflow, /refs\/heads\/main/)
   assert.doesNotMatch(workflow, /verified_only|VERIFIED_ONLY/)
   assert.match(workflow, /environment: staging/)
   assert.match(workflow, /permissions:\n  contents: read/)
