@@ -185,3 +185,370 @@ created off, on local stacks and staging only).
 | **Total with contingency** | **about 117 engineer days** |
 
 A leaner MVP (section 4.3) brings the base to about 70 days.
+
+---
+
+## 2. Area by area: what exists, then the gap
+
+### 2.1 Interest and topic categorization
+
+**What exists.**
+* `social.topics`: 17 fixed interest topics (food, money, tech, learning,
+  music, film, comedy, gaming, art, style, books, fitness, sports, wellness,
+  faith, travel, family), slug keys, retired with `active = false`
+  (`20261123000000_profile_details.sql` l.30 to 55). No other migration adds
+  a topic.
+* Member interests `social.member_topics`, at most 5, private, written only
+  by `app_set_profile_details`.
+* Creator posting topics `social.creator_topics`, at most 3
+  (`20261211000000_unified_onboarding.sql`).
+* Post topic `social.posts.topic`: one optional topic chosen by the author
+  after publishing (`app_set_post_topic`) or by editing (`app_edit_post`,
+  history in `social.post_edits`). A post with no topic reaches followers but
+  is left out of Discover (`20261202000000` l.35).
+* Sensitive handling in two places: ads never use faith or health
+  (`ads.topic_is_sensitive`); M6 Discover never infers wellness, faith or
+  family from behaviour (`social.discover_inferable_topics()`).
+* Ads contextual targeting compares a campaign's `context_topics` with the
+  post's `topic` (`ads.choose`, `20261208000000` l.302).
+
+**Gap.** No life dimensions, domains, problems, outcomes, synonyms, mapping
+table, taxonomy versions or founder editor. No AI or system label on a post;
+a post has at most one topic. The 17 topics are coarse: "Money & business"
+cannot distinguish debt repayment from investing literacy.
+
+**Recommendation.** Keep the 17 slugs as the stable top level (Discover, ads
+and Insights depend on them) and add finer topics beneath them in the new
+taxonomy. Keep AI labels in their own table and **never write them into
+`posts.topic`**: otherwise a classifier would silently change ad context
+targeting and override the author's own choice. Name the new concept "needs"
+or "aspirations" in code and something like "What you're working on" in the
+app: the word "goals" already means the SP-PRG-001 progression goals
+(`sim.goal_versions`, `progression.tsx`, `journey.tsx`), and reusing it would
+confuse members and code.
+
+**Challenge.** The "perspective" field (CI-01) asks the classifier to
+recognise an "explicitly evidenced viewpoint". In practice that means faith,
+political or moral viewpoints, which are sensitive under Canadian privacy law
+and invite the accusation of profiling. Its discovery value in an MVP is
+small. Recommendation: drop it from the MVP.
+
+### 2.2 Registration and onboarding
+
+**What exists.** Registration is closed on Production
+(`ops.registration_settings.paused`). Sign-up only through an invitation or a
+member's personal link (`ops.registration_links`, `hook_before_user_created`,
+`20261130000000_foundation_v2.sql`), adults only (`ops.age_attestations`),
+required policy acceptance (`ops.policy_acceptances`,
+`ops.policies_outstanding`). Setup (`src/app/profileDetails.tsx`): interests
+(step 3, skippable), about you (step 4, with Back), people you might like
+(step 5); inviter card; My Split explanation; welcome cards once per account
+(`social.member_milestones`, `src/app/welcome.tsx`); six-stop tour
+(`tour.tsx`).
+
+**Gap.** No life areas, needs or priorities; partial progress is held in the
+page only (leaving mid-setup loses unsaved choices); no existing-member path
+to new questions.
+
+**Recommendation.** Two optional screens after interests ("Areas of life",
+then "What would help right now" per chosen domain), each with Skip, Back and
+"Not sure". Save each screen when it is left. Existing members get one
+dismissible Home card and a Settings entry. This adds no navigation
+destination and no mandatory question (ON-04).
+
+### 2.3 Creator profiles
+
+**What exists.** `public.profiles`, `social.profile_details` (identity, bio,
+follow reason), posting topics (max 3), avatar, cover (`social.profile_covers`),
+website link (`20261221000000`), Followers and Following counts, creator
+setup progress (`app_my_creator_setup`), creator Insights
+(`app_creator_insights`, `app_post_insights_detail`).
+
+**Gap.** "Declared expertise" (DI-02) does not exist beyond posting topics
+and a free text bio. No creator facing view of what needs their audience has
+(and there should not be one at individual level, PS-02).
+
+**Recommendation.** Treat posting topics, extended to the finer taxonomy, as
+the declared expertise. Do not add credentials or "expert" badges: CI-06 says
+classification is not expertise verification, and a badge would create
+reliance liability for medical, financial and relationship advice.
+
+### 2.4 Publishing and media processing
+
+**What exists.** `app_create_post` (text, or one photo, or one video),
+request ids so a retry never double posts
+(`20261119000000_publishing_request_ids.sql`). Photos: client prepared JPEG,
+600 KB, two server copies, optional alt description up to 250 characters
+(`20261127000000`). Video: H.264 MP4 up to five minutes and 720p, 110 MB,
+client prepared (`videoPrep.ts`), poster, no server transcoding
+(`20261213000000`). All files go through the `post-media` Edge Function with
+a durable deletion queue. Editing keeps history. Nothing calls an AI service
+anywhere in the repository (searched `src`, `supabase/functions`,
+`package.json`).
+
+**Gap.** No post-publication job queue for content analysis; no video
+description, caption or transcript field.
+
+**Recommendation.** Publishing stays exactly as it is (CI-02 asks for no
+latency). Classification runs from a queue after the post exists, using the
+same claim, done and backoff pattern as the media deletion drain. For video,
+add an optional author written description field rather than transcription
+(cheaper, no audio processing, no new processor terms).
+
+### 2.5 Discover affinity and recommendation logic
+
+**What exists today (switch `discover_affinity` off, so Production runs the
+20261231500000 rules).**
+* Eligibility: live posts with a topic, under 30 days old, not the member's
+  own, creator not followed and not muted, creator visible (no block either
+  way, not suspended).
+* Tier 1: the member's interests. Tier 2: other topics, labelled, only while
+  tier 1 has fewer than 6 posts.
+* Fair rotation: `md5(author_id ‖ UTC day)` inside each band, then recency;
+  at most 2 posts per creator; every creator's first post before anyone's
+  second.
+* Repost lift: a post under 7 days old moves up at most 2 places from distinct
+  legitimate reposters (`social.discover_repost_lift`).
+* A `reason` column per item and `app_discover_empty_reason` for empty states.
+
+**M6 rules, built behind the switch (FR-01 pending).** Declared interests
+first; learned affinity from saves, meaningful comments and reposts in the
+last 30 days, at most 3 topics, each from 2 or more posts, never wellness,
+faith or family, at most a third of tier 1; exploration at positions 7, 14,
+21 and 28; no topic over 40% of a page; posts the member already engaged with
+left out; member controls to turn learning off and reset it. Check 058 proves
+the function never reads likes, views, opens, shares, `sim.*` or follower
+counts.
+
+**Gap against DI-01 to DI-06.** No goal or outcome source; no dismissal; no
+separate creator recommendation by expertise; untagged posts never reach
+Discover; explanations are generic ("In your interests").
+
+**Recommendation.** Build goal matching as one more deterministic source
+inside the M6 structure rather than a new ranker. Placement option for the
+founder (illustrative): goal-matched posts may fill up to a third of tier 1,
+interest posts keep at least a third, exploration keeps its floor. Approve
+FR-01 and the goal source together, so the Discover rules change once.
+
+### 2.6 Home distribution and repost logic
+
+**What exists.** `app_home_feed_page` (`20261231700000`): people the member
+follows, newest first, one card per original post, the member's own posts
+never shown; a followed creator's post stays at its own time even when
+reposted (DD-13); a non-followed creator's post is introduced by reposts of
+people the member follows, placed at the earliest first repost time
+(`social.repost_firsts`) and never moved by later reposts, undo or redo;
+attribution of up to two reposters; muted and blocked creators left out. The
+unseen Clique creators strip is `app_unseen_creators` (`pages.tsx` l.446).
+Correction release PR #196 removes the Home filter strip, not the Clique
+strip.
+
+**Gap.** None for this scope. DI-04 is a guarantee to keep, not a build.
+
+**Recommendation.** Add a static check that Home functions never read the
+needs schema, post labels or loyalty tables, and a journey proving a goal
+change leaves Home identical. Reposting keeps its distribution role even if
+it stops earning CP (LR-08): distribution rights are unaffected.
+
+### 2.7 Clique membership and replacement controls
+
+**What exists.**
+* `social.clique_members`: one row per membership, closed and never deleted;
+  capacity **25** enforced by the guard trigger `social.clique_members_guard`
+  under a per-member lock; a follow is required (`20261120000000`).
+* Removal reasons: `removed`, `unfollowed`, `replaced`, `blocked`
+  (`20261206000000` l.75; a block closes the membership, l.356).
+* `app_clique_add`, `app_clique_remove`, `app_clique_replace` (a swap in one
+  transaction).
+* **Cooldown today: none.** The only limit is a rate limit of 120 Clique
+  changes an hour per member (a replacement counts as 2). A member can remove
+  and replace creators freely.
+* **×5 multiplier logic:** at award time, `sim.award_core` checks that the
+  creator has been in the member's Clique continuously for at least
+  `clique_min_age` (24 hours, `sim.connection_rules` gam2-v1). Removing and
+  re-adding opens a new row, so the 24 hours restart. It is decided at the
+  moment of the contribution, never retroactively. Base points are awarded
+  immediately during the first 24 hours; only the multiplier waits.
+
+**Gap.** No replacement cooldown, no per pair consistency, no safety
+exceptions (none needed yet because nothing is restricted).
+
+**Recommendation.** A cooldown on filling a freed slot, never on removing.
+Exempt `blocked`, and a creator who is suspended, deleted or hidden by
+moderation. Because tiers are earned per pair and restart on re-add (LR-05),
+cycling already gains nothing once tiers exist; a cooldown is a second line
+of defence, not the main one. Simpler alternative worth considering: no
+cooldown in the first pilot weeks, with `slot_cycling` observed by an
+integrity flag, and a cooldown switched on only if cycling appears. That
+avoids a "trapped" feeling for new members still finding their creators.
+
+### 2.8 Connection Points issuance (gam2-v1 rule table)
+
+**What earns today** (`20261230000000` l.131 to 149; general, Clique ×5,
+rewarded a day). Production is paused, so today nothing is issued at all.
+
+| Action | General | Clique | A day |
+|---|---|---|---|
+| Like | 0 | none | 10 |
+| Save | 2 | 10 | 5 |
+| Meaningful comment (20 or more visible characters, not a repeat within 7 days) | 3 | 15 | 5 |
+| Qualified video completion (90% coverage, 10 s minimum, server session) | 3 | 15 | 5 |
+| Repost | 5 | 25 | 3 |
+| Verified external share (a different member opens the link and then engages) | 5 | 25 | 3 |
+| Original post | 0 | none | 2 |
+| Qualified referral (recognition) | 20 | none | 2 |
+| Follow, Clique join, post open, ad view | 0 | none | none |
+
+Plus: at most 200 CP a day for post contributions and at most 100 CP a day
+from one creator (both enforced; M5 can switch them to observation with a
+recorded reason); once per member, post and action, so undo and redo never
+earn again; never your own content.
+
+**Gap against LR-02.** Today's model pays for *actions* (save, comment,
+repost, share); LR-02 pays for *qualified consumption* of a Clique creator's
+new post. There is no consumption action in the table.
+
+### 2.9 Reward rules and multipliers
+
+**What exists.** A single multiplier (×5) with one condition (24 hours of
+continuous Clique membership). Rule versions are rows (`sim.point_rules`,
+`sim.connection_rules`, append-only), selected by
+`sim.reward_settings.rule_version` and changed by `ops.set_rule_version` with
+a recorded reason (`sim.rule_version_events`). `repost_undo_reverses` exists
+as an inert flag.
+
+**Gap.** No tiers, no consistency measure, no cadence adjustment, no grace,
+no decay. The illustrative ×1, ×1.5, ×2 and ×3 ladder over 0, 2, 4 and 8
+weeks needs a weekly computation per member and creator pair.
+
+**Recommendation.** Keep the rule version mechanism; add a `loyalty_rules`
+row per version (base, thresholds, multipliers, grace weeks, decay). Compute
+tiers on read from the ledger at first (no state table), which is simpler to
+audit and reverse; add a cached table only if performance needs it. Fewer
+tiers are simpler for members to understand: three tiers carry the idea as
+well as four.
+
+### 2.10 Member progression and qualification
+
+**What exists.** SP-PRG-001 goals engine (`20261217000000`,
+`20261218000000`): creator CQ-01 to CQ-06, consumer FQ-01 to FQ-06, target
+values in `sim.goal_versions` (founder set), switch `progression` **off**.
+Under the unified economy (off), consumer qualification is a qualifying score
+of 2,500 CP plus founder approval (`sim.check_connection_qualification`,
+basis `connection_score`). Connection levels Member 0, Connector 100,
+Contributor 500, Influencer 2,500, Ambassador 10,000, Champion 25,000, display
+only. Locked, eligible and settled simulated earnings states.
+
+**Gap and conflict.** Consumer qualification counts actions the new model
+stops rewarding (FQ-02 meaningful engagements, FQ-04 external shares). The
+2,500 target and the level thresholds were calibrated to gam2-v1 earn rates;
+at an illustrative 4 to 12 CP per qualified post, reaching 2,500 takes
+roughly 200 to 600 qualified Clique posts. Recalibration is a founder
+decision (EXT-D06), not an engineering one. Creator qualification (CQ-01 to
+CQ-06) is unaffected.
+
+### 2.11 My Split
+
+**What exists.** `src/app/split.tsx` (973 lines): Boost summary, eligibility,
+next steps, achievements, how My Split works (`MySplitIntro`), Connection
+Points history, referrals waiting for review, invitation link. Live award
+feedback (UX-41) through `pointsStore.ts` and `app_latest_award`. Paused
+wording (DD-06, DD-11).
+
+**Gap.** Nothing about per creator loyalty tiers, cooldown state or private
+growth insights.
+
+**Recommendation.** Add one "Your Clique" section (tier per creator, next
+tier, grace weeks left) and one private "Growth" line (how much of what you
+read matched what you are working on), inside My Split. No new destination.
+
+### 2.12 Founder Control Center
+
+**What exists.** `src/app/control.tsx`: registration and limits, invitation
+links, feature switches with reasons, privacy requests, waitlist, official
+account. Founder Insights (`insights.tsx`) reads `app_founder_overview` and
+`app_founder_program`.
+
+**Gaps.** The rewards pause has no Control Center control and no audit table
+(the UX-48 plan, section 4, had to use a direct SQL update). Seven founder
+read functions built for the pilot (M5 and `20261230000000`) have no screen.
+No taxonomy editor, classification queue or AI spend view.
+
+**Recommendation.** Add the taxonomy editor, classification queue and spend,
+loyalty rule versions (read only; changes stay in the SQL Editor with a
+reason, as for every economic setting), and wire the existing pilot reads.
+Keep economic switches out of one-click UI.
+
+### 2.13 Advertising and the 40:20:40 revenue allocation
+
+**What exists.** Advertising is off on Production; founder-managed campaigns
+(`20261208000000`, lifecycle `20261231920000`); context targeting by post
+topic, member chosen ad categories (`ads.preferences`, never derived from
+interests); the simulated split `sim.split`: content-associated ad revenue
+40% creator, 20% fan pool, 40% Splitpost; general feed ads 100% Splitpost
+(`20261205000000` l.260).
+
+**Does the loyalty change touch revenue share?** Not the percentages. It
+changes who holds the points that the 20% pool is divided by, but only if
+the unified economy is on: today every CP is recognition (`redeemable =
+false`, `economy = false`) and the pool is shared among redeemable points
+only. If loyalty CP joined the pool, high volume readers of many Clique
+creators would take most of it, and a future marketplace funded from the
+same 20% would double fund it (EC-03). Recommendation: keep the unified
+economy off for loyalty CP during the MVP and decide the pool's future
+(settle to members, or fund the marketplace, not both) under EXT-D06.
+
+**Guard to add.** AI labels must never feed ad context or targeting (PS-02).
+A static check over the ads functions makes that provable.
+
+### 2.14 Event tracking and analytics: are today's signals good enough for LR-03?
+
+| Signal | Where | What it records | Grade |
+|---|---|---|---|
+| Post view | `social.post_views`, `app_mark_viewed`, `ViewTracker.tsx`, `views.ts` | First view only per member and post; `visible` (50% on screen for 2 seconds, client timer) or `played` (3 seconds of video); 3,000 new views an hour cap; no duration stored | UX signal; documented as "never used for Connection Points" |
+| Post open | `social.post_opens`, `app_note_open` | First time a member opened the post page | Intelligence only; "never a reward signal" |
+| Dwell time | none | The intelligence migration says the 8 second in-feed dwell "is not measured yet" (`20261210000000` l.10) | Missing |
+| Video watch completion | `sim.video_sessions`, `app_video_session_start` and `app_video_session_report`, `videoCompletion.ts` | Server issued session; merged visible playback intervals; refuses more playback than real time; awards at 90% of a video of 10 s or more; no new session once rewarded | Reward grade, but strict (90%) and only for other members' videos |
+| Viewer counts | `social.post_viewer_counts`, `app_post_viewer_counts` (switch `post_viewer_counts` off), author Insights | Unique viewers from views, opens, comments, saves, reposts, shares and qualified video; shown only at 5 or more | Aggregate display, not per member proof |
+| Action events | `analytics.events` (server triggers) | Post created, edited, deleted, liked, unliked, saved, unsaved, reposted, unreposted, shared; comment added and deleted; Clique joined and left; registered; support intent | No view or open events |
+
+**Verdict.** Not good enough for LR-03 as they stand. Text and photo views
+are client timers with no server session, recorded once, with no duration,
+and the repository has made a documented design commitment that they are
+never used for points. Reusing them for CP would break that commitment and
+reward fast scrolling. Video is close: reuse the session design with a
+loyalty threshold to validate. Build a separate server-issued reading session
+for text and photo posts. A known gap to fix alongside: while rewards are
+paused, video sessions that reach 90% end as `not_qualified`, so viewer
+counts miss them (HANDOVER section 5).
+
+### 2.15 Privacy and governance controls
+
+**What exists.**
+* Deletion: `app_founder_delete_member` (only through an open deletion
+  request, username typed); account and content removed, files queued,
+  unsettled simulated points forfeited as recorded reversals, ledger kept
+  without the member; `ops.deletion_register` (account, post, comment) with
+  off-database logging so a restore can re-apply deletions (`20261216000000`).
+* Privacy requests: `ops.member_requests` (access, correction, deletion),
+  one open per kind, withdrawable, resolved by the founder (`20261212000000`).
+* Cohort threshold of five: author Insights and viewer counts suppressed
+  below 5 unique viewers; advertiser reports below 10; founder cohort trends
+  require 5 on each side.
+* Moderation, block and report, appeals; adult-only attestation; policy
+  acceptance gate.
+
+**Gaps for this scope.** Needs data, labels and classification jobs are not
+in the access copy or the retention rules; no processor record for AI calls;
+the privacy notice says nothing about declared needs or AI classification
+(the notice v1.1 draft does not cover them); deletion of labels must follow
+post deletion (cascade) and deletion of needs must follow account deletion
+(cascade) and a member's own "delete my answers".
+
+**Challenge.** Declared needs such as marriage difficulty, debt, sleep,
+stress or faith are sensitive personal information. Collecting them raises
+consent, safeguarding and breach exposure. Ways to keep the risk low: choices
+only (no free text), private by default and forever, never sent to the
+classifier or to advertisers, deletable in one tap, and no per member founder
+view (aggregates only, suppressed below 5). Counsel review of the notice is a
+gate before any external member sees these questions.
