@@ -139,7 +139,7 @@
     },
     "app_loyalty_summary": {
       "migration": "20270110000000_clique_loyalty_engine.sql",
-      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().summary returns null when the function is missing (PGRST202) or answers {available: false} while the switch is off. Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().summary returns null when the function is missing (PGRST202) or answers {available: false} while the switch is off. Mounted (SP-MVP-EXT-001 round 3, stream L) through AppApi.loyaltySummary in ConnectionProvider, read only when app_features names clique_loyalty as on (absent on member Production: off, so never called there): the Boost statuses (Connected, Boost, Boost Plus) per Clique creator then replace the six levels on My Split, Home's chip and sheet, and profiles; null keeps the levels. Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'; src/app/app.test.tsx 'with clique_loyalty off (Production today) the levels stay exactly as they were and the summary is not read'; src/app/boostStatus.test.ts."
     },
     "app_points_balance": {
       "migration": "20270110000000_clique_loyalty_engine.sql",

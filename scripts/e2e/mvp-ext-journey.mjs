@@ -19,6 +19,15 @@
 // changed (switches off, loyalty-v0, no emergency control, shadow mode on,
 // the proposal limits), so it repeats on the same stack.
 //
+// Round 3 (stream L, 20270113000000): the loyalty controls are the founder's
+// or a recorded delegate's. The journey's actor is delegated by the founder
+// for one day (all scopes; recorded, expiring), puts the staging candidate
+// loyalty-eb2 in force only through its typed phrase, and puts the fallback
+// loyalty-v0 back the same way. New cases: an open earns nothing, a late
+// reading never pays the bonus for its own credit, a block costs no Clique
+// slot, a delegate's emergency pause carries its review date, and an
+// unrecorded actor is refused.
+//
 // Usage: node scripts/e2e/mvp-ext-journey.mjs [reset]
 //   reset   only switch the round 2 switches off and put back loyalty-v0 and
 //           the emergency controls (before the original journey runs)
@@ -46,9 +55,22 @@ const sql = postgres(DB_URL, { max: 1, onnotice: () => {} })
 await sql`select set_config('request.jwt.claims', '', false)`
 const setSwitches = (names, on) => sql`update ops.feature_switches set enabled = ${on}, updated_at = now(), updated_by = ${ACTOR}
                                        where feature = any(${names}::text[]) and enabled is distinct from ${on}`
+// Round 3 governance (20270113000000), when applied: the founder delegates the journey's actor for a day.
+const [{ governed }] = await sql`select to_regclass('sim.loyalty_authority_events') is not null as governed`
+async function ensureDelegate() {
+  if (!governed) return
+  const [{ authority }] = await sql`select sim.loyalty_actor_authority(${ACTOR}, 'config') as authority`
+  if (authority) return
+  const [{ founder }] = await sql`select actor as founder from sim.loyalty_authority_events where kind = 'founder' order by id desc limit 1`
+  await sql`select ops.set_loyalty_delegate(${founder}, ${ACTOR}, 'all', 1, 'Local end-to-end journey (recorded, expires in a day)')`
+}
 async function resetLoyalty() {
+  await ensureDelegate()
   const [s] = await sql`select config_version from sim.loyalty_settings where id`
-  if (s.config_version !== 'loyalty-v0') await sql`select ops.set_loyalty_config('loyalty-v0', ${ACTOR}, 'Journey: back to the seeded configuration')`
+  if (s.config_version !== 'loyalty-v0') {
+    if (governed) await sql`select ops.set_loyalty_fallback_in_force(${ACTOR}, 'Journey: back to the fallback')`
+    else await sql`select ops.set_loyalty_config('loyalty-v0', ${ACTOR}, 'Journey: back to the seeded configuration')`
+  }
   const [e] = await sql`select earning_paused or bonus_paused or aggregate_daily_points is not null or creator_daily_points is not null as on from sim.loyalty_emergency`
   if (e.on) await sql`select ops.set_loyalty_emergency(${ACTOR}, 'Journey: emergency controls off', false, false, null, null)`
 }
@@ -360,7 +382,17 @@ try {
 
   // =========================================================================
   // 6. Clique loyalty under loyalty-eb2 (LOCAL TEST ONLY: EB2 is not approved)
-  await sql`select ops.set_loyalty_config('loyalty-eb2', ${ACTOR}, 'Local journey only: EB2 as configured, not approved')`
+  await ensureDelegate()
+  if (governed) {
+    // The staging candidate never goes in force by ops.set_loyalty_config alone, only with its typed phrase.
+    const plain = await sql`select ops.set_loyalty_config('loyalty-eb2', ${ACTOR}, 'Journey: without the phrase')`.then(() => 'accepted', (e) => e.message)
+    await sql`select ops.set_loyalty_candidate_in_force(${ACTOR}, 'Local journey only: EB2 as configured, not approved', 'PUT loyalty-eb2 IN FORCE')`
+    const [ev] = await sql`select actor, authority, value #>> '{}' as version from sim.loyalty_control_events order by id desc limit 1`
+    ok(plain === 'confirmation_required' && ev.version === 'loyalty-eb2' && ev.authority === 'delegate' && ev.actor === ACTOR,
+       'loyalty-eb2 (staging candidate) goes in force only with its typed phrase, by a recorded delegate, audited', { plain, ev })
+  } else {
+    await sql`select ops.set_loyalty_config('loyalty-eb2', ${ACTOR}, 'Local journey only: EB2 as configured, not approved')`
+  }
   const [{ t0 }] = await sql`select sim.loyalty_period_start(c.period_anchor, c.consistency_period_days, now()) - interval '20 weeks' as t0
                              from sim.loyalty_configs c where c.version = 'loyalty-eb2'`
   const at = (w) => new Date(t0.getTime() + w * 7 * 86400 * 1000)
@@ -490,6 +522,58 @@ try {
      && Number(paused.pending_points) === 0 && b1.balance === b0.balance && Number(b1.pending) === 0,
      'an emergency pause: the member sees earning paused; the view earns nothing and nothing is pending; confirmed points unchanged',
      { status: sumP.earning_status, paused: paused.explanation_key, before: b0.balance, after: b1.balance })
+
+  // 6h. Round 3 (20270113000000): consistency rests on earlier qualified readings; safety; governance.
+  if (governed) {
+    // An open: a real session closed after under a second never qualifies and earns nothing.
+    const O = await mk('opener'), Co = await mk('opencreator', 'creator')
+    await as(O, 'app_follow', { p_creator: Co.id, p_source: null })
+    await as(O, 'app_clique_add', { p_creator: Co.id })
+    const op = await newPost(Co, 'A post this member only opens for a moment', null)
+    const os = await as(O, 'app_reading_session_start', { p_post: op, p_request_id: randomUUID() })
+    await sleep(900)
+    const oe = await as(O, 'app_reading_session_end', { p_session: os.session, p_request_id: randomUUID(), p_intervals: [[0, 800]] })
+    await as(O, 'app_like', { p_post: op }).catch(() => null)
+    const oa = await attempt(O, 'app_loyalty_award', { p_post: op })
+    const osum = await as(O, 'app_loyalty_summary')
+    ok(oe.status !== 'qualified' && (!oa.ok || oa.data.status !== 'issued') && await ledgerOf(O) === 0 && osum.creators?.[0]?.progress?.status === 'building',
+       'opening a post briefly (and liking it) earns nothing, records nothing and advances nothing', { end: oe.status, award: oa.ok ? oa.data.reason : oa.error })
+    // A late reading of last week's post earns base only: the week it credits never pays its own bonus.
+    const LT = await mk('late'), Cl = await mk('latecreator', 'creator')
+    await joinClique(LT, Cl, -0.1)
+    const lateAw = await view(LT, await lpost(Cl, 0.9), 1.1)
+    const nextAw = await view(LT, await lpost(Cl, 1.2), 1.25)
+    ok(Number(lateAw.base) === 4 && Number(lateAw.bonus) === 0 && Number(lateAw.boost?.basis?.credits) === 0 && Number(lateAw.progress?.credits) === 1
+       && Number(nextAw.bonus) === 4,
+       'a single late reading earns base only (the credit it creates pays nothing on itself); the next reading pays the +4 Points boost',
+       { late: [lateAw.base, lateAw.bonus], next: nextAw.bonus })
+    // A block is a safety removal: the member blocks a Clique creator and nothing about their earning is held against them.
+    const BK = await mk('blocker'), Cb = await mk('blockedcreator', 'creator'), Cn = await mk('swapcreator', 'creator')
+    await as(BK, 'app_follow', { p_creator: Cb.id, p_source: null })
+    await as(BK, 'app_clique_add', { p_creator: Cb.id })
+    await as(BK, 'app_block', { p_member: Cb.id })
+    const [rm] = await sql`select removal_reason from social.clique_members where fan_id = ${BK.id} and creator_id = ${Cb.id}`
+    const [{ exempt }] = await sql`select sim.loyalty_safety_exempt(sim.loyalty_config_current(), ${BK.id}, ${Cb.id}, m.removed_at, m.removal_reason, now()) as exempt
+                                   from social.clique_members m where m.fan_id = ${BK.id} and m.creator_id = ${Cb.id}`
+    await as(BK, 'app_follow', { p_creator: Cn.id, p_source: null })
+    await as(BK, 'app_clique_add', { p_creator: Cn.id })
+    const bp = await newPost(Cn, 'A fresh post after the block', null)
+    const bs = await as(BK, 'app_reading_session_start', { p_post: bp, p_request_id: randomUUID() })
+    await sleep(4500)
+    await as(BK, 'app_reading_session_report', { p_session: bs.session, p_request_id: randomUUID(), p_intervals: [[0, 4000]] })
+    const ba = await as(BK, 'app_loyalty_award', { p_post: bp })
+    ok(rm?.removal_reason === 'blocked' && exempt === true && ba.status === 'issued',
+       'blocking a Clique creator is a safety removal that costs no slot; the replacement earns at once', { reason: rm?.removal_reason, exempt, award: ba.status })
+    // Emergency controls: an unrecorded actor is refused; a delegate's pause carries its review date to the member.
+    const stranger = await sql`select ops.set_loyalty_emergency('someone.else', 'Not recorded', true, false, null, null)`.then(() => 'accepted', (e) => e.message)
+    await sql`select ops.set_loyalty_emergency_until(${ACTOR}, 'Journey: a pause with a review date', true, false, null, null, now() + interval '2 days')`
+    const [pev] = await sql`select authority, value ->> 'review_by' as review_by from sim.loyalty_control_events order by id desc limit 1`
+    const psum = await as(L2, 'app_loyalty_summary')
+    await sql`select ops.set_loyalty_emergency(${ACTOR}, 'Journey: pause lifted', false, false, null, null)`
+    ok(stranger === 'not_authorized' && pev.authority === 'delegate' && pev.review_by && psum.earning_status === 'earning_paused'
+       && psum.earning_status_review_by,
+       'emergency controls: an unrecorded actor is refused; a delegate\'s pause is audited with a review date the member sees', { stranger, pev, review: psum.earning_status_review_by })
+  }
 
   // =========================================================================
   // 7. Home unchanged

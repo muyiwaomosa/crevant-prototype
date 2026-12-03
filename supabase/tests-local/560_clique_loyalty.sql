@@ -101,8 +101,22 @@ create function pg_temp.config(v text, changes jsonb) returns void language sql 
             to_jsonb(c) || jsonb_build_object('version', v, 'approved', false, 'created_by', 'test', 'created_at', now(),
                                               'source', 'Test configuration (not approved)') || changes)).*
   from sim.loyalty_configs c where c.version = 'loyalty-v0' $$;
-create function pg_temp.use_config(v text) returns void language sql as $$
-  select ops.set_loyalty_config(v, 'loyalty-test', 'Test of a configuration') $$;
+-- Round 3 (20270113000000): the controls take the founder or a delegate, and the staging candidate (loyalty-eb2)
+-- goes in force only with its typed phrase. The founder delegates both scopes to this test's actor for a day.
+do $$
+begin
+  if to_regprocedure('ops.set_loyalty_delegate(text, text, text, integer, text)') is not null then
+    execute 'select ops.set_loyalty_delegate(''founder'', ''loyalty-test'', ''all'', 1, ''Test delegate (rolled back)'')';
+  end if;
+end $$;
+create function pg_temp.use_config(v text) returns void language plpgsql as $$
+begin
+  if v = 'loyalty-eb2' and to_regprocedure('ops.set_loyalty_candidate_in_force(text, text, text)') is not null then
+    execute format('select ops.set_loyalty_candidate_in_force(%L, %L, %L)', 'loyalty-test', 'Test of a configuration', 'PUT loyalty-eb2 IN FORCE');
+  else
+    perform ops.set_loyalty_config(v, 'loyalty-test', 'Test of a configuration');
+  end if;
+end $$;
 create temp table c56_results (n integer primary key, scenario text, base integer, bonus integer, total integer,
                                progression text, intervention text, explanation text);
 
@@ -360,8 +374,9 @@ begin
     raise exception 'FAIL: clique loyalty: scenario 7 after the cooldown: %', r;
   end if;
   -- A removal for safety (the member reported the creator) never cools a slot; the new creator starts from the beginning.
-  insert into ops.content_reports (reporter_id, target_type, target_id, target_owner_id, reason, priority)
-  values (pg_temp.u('0008'), 'profile', pg_temp.u('0111'), pg_temp.u('0111'), 'harassment', false);
+  -- The report is made at the time of the removal (an hour before it), as a member reporting and removing would.
+  insert into ops.content_reports (reporter_id, target_type, target_id, target_owner_id, reason, priority, created_at)
+  values (pg_temp.u('0008'), 'profile', pg_temp.u('0111'), pg_temp.u('0111'), 'harassment', false, pg_temp.at(4) - interval '1 hour');
   update social.clique_members set removed_at = pg_temp.at(4), removal_reason = 'removed'
   where fan_id = pg_temp.u('0008') and creator_id = pg_temp.u('0111') and removed_at is null;
   perform pg_temp.join_clique('0008', '0114', 4.1);

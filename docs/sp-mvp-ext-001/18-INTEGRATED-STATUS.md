@@ -235,3 +235,30 @@ Clique history in one run). One loyalty case is a real reading session.
    the consent wording for counsel (24-CONSENT-WORDING.md).
 8. The member Production release: its unit (with 20261225000000 and the out
    of order change) and its timing.
+
+## 9. Round 3, stream L: loyalty structure and integrity governance
+
+Branch `claude/ext-loyalty-r3` (from 2b255e0), migration 20270113000000,
+held with C2 (it redefines C2's award path, so it is never released
+without C2; `heldDependencies` pins it). Checks 075 and 076, tests-local
+580, rollback `staging-rollback-loyalty-structure.sql` (restores the five C2
+functions byte for byte) at the head of the rollback chain. Signals and
+emergency governance: `22-INTEGRITY-SIGNALS.md`.
+
+* The weekly consistency bonus rests only on qualified readings, before the
+  triggering one, of eligible new Clique posts whose awards were not held,
+  declined, refused or reversed. A late reading no longer pays the bonus for
+  the week it credits.
+* Safety exceptions to the 14 day cooldown must be contemporaneous, are
+  voided by adding the creator back, and are capped (3 in 30 days, unapproved).
+* loyalty-eb2 is the staging candidate, loyalty-v0 the fallback; the
+  candidate needs `ops.set_loyalty_candidate_in_force` with the typed phrase.
+* Emergency controls: founder or recorded delegate only, audited, a review
+  date of at most 14 days (unapproved), then they lapse; review holds resolve
+  on their due date.
+* Behind `clique_loyalty`, the app shows Connected, Boost and Boost Plus per
+  Clique creator instead of the six levels (My Split, Home chip and sheet,
+  profiles; no level-up moments). With the switch off, or no summary (member
+  Production), the levels stay. Level records are untouched.
+* The journey delegates its actor through the founder and adds the round 3
+  cases (39 checks).

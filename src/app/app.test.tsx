@@ -9242,6 +9242,124 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.getByTestId('profile').textContent).not.toMatch(/Reward-eligible|simulated|\$\d|allocat|review/i)
   })
 
+  // SP-MVP-EXT-001 round 3: with clique_loyalty on, three Boost statuses per Clique creator replace the six levels.
+  const loyaltySummary = (creators: Array<{ id: string; name: string; status: 'building' | 'introductory' | 'boosted'; earning?: boolean }>) => ({
+    points: { available: 40, pending: 0, base: 32, bonus: 8 },
+    rewardsPaused: false,
+    earningStatus: 'earning' as const,
+    earningStatusExplanation: 'You are earning points on every eligible post from your Clique.',
+    earningStatusReviewBy: null,
+    configVersion: 'loyalty-eb2',
+    configApproved: false,
+    creators: creators.map((c) => ({
+      creator: c.id,
+      username: null,
+      displayName: c.name,
+      earning: c.earning !== false,
+      slotReason: null,
+      nextSlotAt: c.earning === false ? new Date(Date.now() + 86400000).toISOString() : null,
+      progress: { status: c.status, credits: 1, multiplier: 1, nextStatus: null, creditsToNext: null, periodDays: 7, thisPeriod: null, creatorQuiet: false },
+      bonusRemaining: null,
+    })),
+  })
+
+  it('with clique_loyalty on, My Split, Home and profiles show Connected, Boost and Boost Plus per Clique creator instead of the six levels', async () => {
+    const f = fakeApi()
+    live(f)
+    f.onb.features = { ...f.onb.features, cliqueLoyalty: true }
+    let calls = 0
+    f.api.loyaltySummary = async () => {
+      calls++
+      return loyaltySummary([
+        { id: 'c1', name: 'Creator 1', status: 'boosted' },
+        { id: 'c2', name: 'Creator 2', status: 'introductory' },
+        { id: 'c3', name: 'Creator 3', status: 'building', earning: false },
+      ])
+    }
+    f.gam.members = { c2: { score: 640, level: 3, levelName: 'Contributor', nextThreshold: 2500, progressPct: 7 } }
+    f.progression.my = {
+      enabled: true,
+      goodStanding: true,
+      creator: { status: 'in_progress', qualifiedAt: null, goalsSince: null, steps: [{ metric: 'original_posts', value: 0, target: 20 }] },
+      consumer: { status: 'in_progress', qualifiedAt: null, goalsSince: null, steps: [{ metric: 'clique_creators', value: 3, target: 10 }] },
+      notices: [],
+      earnings: { creator: { accumulatedCents: 0, lockedCents: 0, eligibleCents: 0, settledCents: 0, pausedCents: 0 }, consumer: { accumulatedCents: 1240, lockedCents: 1240, eligibleCents: 0, settledCents: 0, pausedCents: 0 } },
+    }
+    f.gam.referrals = { registered: 4, emailVerified: 3, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 0 }
+    f.seedPost('c2', 'Creator 2 writes')
+    renderApp('/app/split', f.api)
+    const page = await screen.findByTestId('split-progression')
+    const section = await within(page).findByTestId('split-boost-status')
+    expect(calls).toBeGreaterThan(0)
+    // The fold is titled Boost status; the six levels and the level line are gone.
+    const folds = [...screen.getByTestId('split-more').querySelectorAll<HTMLDetailsElement>(':scope > div > details')]
+    expect(folds.map((d) => d.querySelector('summary')!.textContent)).toContain('Boost status')
+    expect(folds.map((d) => d.querySelector('summary')!.textContent)).not.toContain('Levels')
+    expect(screen.queryByTestId('split-connection-journey')).toBeNull()
+    expect(screen.queryAllByTestId('journey-level')).toHaveLength(0)
+    expect(screen.queryByTestId('split-level-line')).toBeNull()
+    const rows = within(section).getAllByTestId('boost-status-creator')
+    expect(rows.map((r) => within(r).getByTestId('boost-status').textContent)).toEqual(['Boost Plus', 'Boost', 'Connected'])
+    expect(rows[2].textContent).toMatch(/Next available Clique slot/)
+    // Never a value: the configuration is not approved.
+    expect(section.textContent).not.toMatch(/\+\d|\d+ points|\$|per point|level/i)
+    cleanup()
+    // Home: the chip shows no level; the sheet says Boost status.
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'First')
+    renderApp('/app', f.api)
+    const chip = within(await screen.findByTestId('connection-card')).getByTestId('score-chip')
+    await settle()
+    expect(within(chip).queryByTestId('connection-level')).toBeNull()
+    expect(chip.textContent).not.toMatch(/Contributor|Influencer|Level/)
+    fireEvent.click(chip)
+    const sheet = within(await screen.findByRole('dialog', { name: 'Connection Score' }))
+    expect(sheet.getByTestId('connection-boost-status').textContent).toMatch(/1 Boost Plus, 1 Boost/)
+    expect(document.querySelector('[role="dialog"]')!.textContent).not.toMatch(/Level \d|Contributor/)
+    cleanup()
+    // A profile: the viewer's own Boost status with that creator, no level, the score only.
+    renderApp('/app/u/creator_2', f.api)
+    const badge = await screen.findByTestId('profile-boost-status')
+    expect(badge.textContent).toBe('Boost')
+    expect(screen.queryByTestId('profile-level-badge')).toBeNull()
+    expect((await screen.findByTestId('profile-connection')).textContent).toBe('Connection Score 640')
+  })
+
+  it('with clique_loyalty off (Production today) the levels stay exactly as they were and the summary is not read', async () => {
+    const f = fakeApi()
+    live(f)
+    let calls = 0
+    f.api.loyaltySummary = async () => {
+      calls++
+      return loyaltySummary([{ id: 'c2', name: 'Creator 2', status: 'boosted' }])
+    }
+    f.gam.members = { c2: { score: 640, level: 3, levelName: 'Contributor', nextThreshold: 2500, progressPct: 7 } }
+    f.progression.my = {
+      enabled: true,
+      goodStanding: true,
+      creator: { status: 'in_progress', qualifiedAt: null, goalsSince: null, steps: [{ metric: 'original_posts', value: 0, target: 20 }] },
+      consumer: { status: 'in_progress', qualifiedAt: null, goalsSince: null, steps: [{ metric: 'clique_creators', value: 3, target: 10 }] },
+      notices: [],
+      earnings: { creator: { accumulatedCents: 0, lockedCents: 0, eligibleCents: 0, settledCents: 0, pausedCents: 0 }, consumer: { accumulatedCents: 1240, lockedCents: 1240, eligibleCents: 0, settledCents: 0, pausedCents: 0 } },
+    }
+    f.gam.referrals = { registered: 4, emailVerified: 3, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 0 }
+    f.seedPost('c2', 'Creator 2 writes')
+    renderApp('/app/split', f.api)
+    const page = await screen.findByTestId('split-progression')
+    await within(page).findByTestId('referral-journey')
+    await settle()
+    expect(calls).toBe(0)
+    expect(screen.queryByTestId('split-boost-status')).toBeNull()
+    expect(within(screen.getByTestId('split-connection-journey')).getAllByTestId('journey-level')).toHaveLength(6)
+    cleanup()
+    // Switched on but the server has no summary (member Production: the function is missing): the levels too.
+    f.onb.features = { ...f.onb.features, cliqueLoyalty: true }
+    f.api.loyaltySummary = async () => null
+    renderApp('/app/u/creator_2', f.api)
+    expect((await screen.findByTestId('profile-level-badge')).textContent).toBe('Level 3, Contributor')
+    expect(screen.queryByTestId('profile-boost-status')).toBeNull()
+  })
+
   it('degrades to today’s app when none of the new functions exist', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))

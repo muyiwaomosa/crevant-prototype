@@ -9,6 +9,11 @@
 #      and P18, the meaningful-content check, a label proposal, the Discover
 #      ranking, Clique loyalty under loyalty-eb2 (local test only, not
 #      approved) and Home unchanged. It puts back everything it changed.
+#      With 20270113000000 (round 3, stream L) applied it delegates its actor
+#      through the founder (recorded, one day), puts loyalty-eb2 in force only
+#      with the candidate's typed phrase, and adds the round 3 cases: an open
+#      earns nothing, a late reading never pays its own bonus, a block costs
+#      no Clique slot, and the emergency controls' authority and review date.
 #
 # Point it at a running local stack that has every migration applied (its own
 # project id and ports; never a shared or hosted one):
