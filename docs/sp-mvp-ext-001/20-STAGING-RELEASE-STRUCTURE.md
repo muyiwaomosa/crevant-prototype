@@ -8,7 +8,7 @@ gates), and the threat review. Branch: `claude/ext-staging-release`
 `claude/ext-staging-release-ci`.
 
 **Integration 3 update.** The release that goes to staging is now the round 3
-integrated head on `claude/ext-integration-3` (**HEADX**: integrated head B
+integrated head on `claude/ext-integration-3` (**08517e3**: integrated head B
 plus round 3 streams T, L, A and O and this structure, R), promoted by
 `claude/ext-integration-3-promote`, which **supersedes**
 `claude/ext-staging-release-promote` (c62985f; do not open a PR from it). The
@@ -198,9 +198,11 @@ intended fail-closed state.
 
 3. Open a PR from **`claude/ext-integration-3-promote`** into `staging` (it
    supersedes `claude/ext-staging-release-promote`, c62985f, which must not be
-   used). Its parent is the current `staging` tip and its tree is exactly
-   `claude/ext-integration-3` at HEADX (B, round 3 streams T, L, A and O, the
-   CI changes and these documents). Wait for the six checks, **Squash and merge**.
+   used). Its parent is the current `staging` tip (426dd9d) and its tree is
+   exactly the tip of `claude/ext-integration-3`: integrated head 08517e3
+   plus the one commit that records these hashes (B, round 3 streams T, L, A
+   and O, the CI changes and these documents). If `staging` moves first,
+   Claude rebuilds the promotion branch on the new tip. Wait for the six checks, **Squash and merge**.
 4. **Actions, Deploy database to staging, Run workflow**, branch **`staging`**,
    mode `plan`, `confirm_project_ref` `kpudeppgokpjhvaqrprn`. Approve the
    `staging` environment. Expected: the release commit in the summary, and a

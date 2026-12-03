@@ -1,7 +1,7 @@
 # SP-MVP-EXT-001: integrated status, round 3 (28)
 
 Branch `claude/ext-integration-3`, from `claude/ext-integration-2` (2b255e0,
-integrated head B 020faff). **Integrated head: HEADX.** Promotion branch for
+integrated head B 020faff). **Integrated head: 08517e3** (the only later commit records this hash; nothing else differs). Promotion branch for
 staging: `claude/ext-integration-3-promote` (parent: the current `staging`
 tip 426dd9d; tree: exactly this branch's head), which **supersedes**
 `claude/ext-staging-release-promote` (c62985f).

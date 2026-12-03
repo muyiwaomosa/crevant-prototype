@@ -3,7 +3,7 @@
 Founder direction of Dec 3, section 9. Runs on staging only
 (`kpudeppgokpjhvaqrprn`, the staging site), after Gate 2 of
 20-STAGING-RELEASE-STRUCTURE.md has put the round 3 integrated head
-(`claude/ext-integration-3` at HEADX, promoted by
+(`claude/ext-integration-3` at 08517e3, promoted by
 `claude/ext-integration-3-promote`, which supersedes
 `claude/ext-staging-release-promote`) on `staging` and the thirteen held
 migrations (20270104000000 to 20270114000000) on the staging database.

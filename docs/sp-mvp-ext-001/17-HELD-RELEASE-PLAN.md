@@ -11,12 +11,12 @@ database or a GitHub workflow. Every result below comes from local databases
 (a throwaway PostgreSQL 16 and a local Supabase stack, project `heldguard-stg`,
 ports 5642x) and from temporary copies of the migration folder.
 
-## 00. Integration 3 update (`claude/ext-integration-3`, head HEADX)
+## 00. Integration 3 update (`claude/ext-integration-3`, head 08517e3)
 
 Round 3 is integrated on `claude/ext-integration-3` (status and evidence:
 `28-INTEGRATED-STATUS-R3.md`): stream T (20270112000000), L (20270113000000),
 A (20270114000000), O (the out of order procedure, no migration) and R (the
-independent staging release, no migration). The **new head is HEADX**; it
+independent staging release, no migration). The **new head is 08517e3**; it
 replaces integrated head B (020faff) as the commit to release to staging, now
 through the protected `staging` branch (20-STAGING-RELEASE-STRUCTURE.md, PR
 from `claude/ext-integration-3-promote`), not a merge to `main`.
