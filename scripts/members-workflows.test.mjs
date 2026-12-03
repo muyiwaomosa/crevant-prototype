@@ -278,7 +278,12 @@ test('an independent migration redefines nothing and uses nothing that only a he
     files.filter((f) => !held.includes(f.slice(0, 14)) && !independent.includes(f.slice(0, 14))).flatMap((f) => definedObjects(read(`supabase/migrations/${f}`)).map((o) => o.name)),
   )
   const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
+  // A held migration newer than an independent one (SP-MVP-EXT-001: 20270106000000 replaces app_features, last defined by the
+  // independent 20261231700000) runs after it everywhere, so only the held migrations older than each independent one constrain it.
+  const heldNamesBefore = (v) => new Set(held.filter((h) => h < v).flatMap((h) => definedObjects(read(`supabase/migrations/${file(h)}`))).map((o) => o.name))
   for (const v of independent) {
+    const heldNames = heldNamesBefore(v)
+    const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
     const sql = read(`supabase/migrations/${file(v)}`)
     const mine = definedObjects(sql)
     assert.ok(mine.length > 0, `${v}: no objects found`)
@@ -335,7 +340,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
     'replace function public.app_features', 'function public.app_home_feed_page', 'replace function public.app_member_shares_page',
     'function public.app_member_follow_list',
   ])
-  assert.ok(!heldNames.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  // Held migrations older than M4 only: the held 20270106000000 replaces app_features after it (see heldNamesBefore).
+  const heldBeforeM4 = heldNamesBefore('20261231700000')
+  assert.ok(!heldBeforeM4.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
   const m4code = m4sql.replace(/--.*$/gm, '')
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
   assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
