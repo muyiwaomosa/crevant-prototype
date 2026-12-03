@@ -1,197 +1,227 @@
-# SP-MVP-EXT-001 · 08 · UX previews
+# SP-MVP-EXT-001 · 08 · UX previews (revision 3)
 
-**Status: PROPOSAL.** These are interactive design previews, not production code
-and not a founder approval. Every point value, multiplier, tier name, cooldown and
-grace period shown is an illustrative example and is labelled "example" on screen.
-All people, posts and numbers are sample data.
+**Status: PROPOSAL.** Interactive design previews, not production code and not a
+founder approval. Revision 3 applies the founder direction of Dec 3 (second
+message), sections 1, 3, 5 (P16 to P18), 7.8 and 7.9, and delivers items 4
+(simplified onboarding previews) and 8 (My Split, creator profile and points
+feedback previews) of section 12.
+
+The loyalty screens follow the recommended structure **EB2** in
+`06-LOYALTY-REWARDS.md` Part 1 (R8 to R11, branch `claude/ext-doc-loyalty`):
+uncapped base points on every eligible new Clique post, a weekly consistency
+bonus per creator (the "Points boost") within a weekly bonus budget, and one
+progression, Boost status, with three states. Member-facing sentences reuse the
+R11 explanation table wherever it gives one.
+
+Every point value, boost, limit and duration on screen is **illustrative** and
+carries an "illustrative" label. None is an approved economic parameter. In the
+build they would come from versioned configuration marked unapproved (stream C2),
+never from code. All people, posts and numbers are sample data.
 
 ## How to view
 
-* Open `docs/sp-mvp-ext-001/previews/index.html` in any browser. It is one
-  self-contained file (about 550 KB). The app's own Inter and Archivo fonts and
-  its sample tour photos are embedded, and the file makes no network requests.
-* Use the dark bar at the top to switch screens (or the ‹ › buttons). "Reset
-  screen" restores a screen's starting state (and replays the points animation on
-  screen 9). The bar is not part of the app.
-* Every onboarding step is live. Change the answers and the following steps and
-  the step count change with them.
-* Direct links: `index.html#s=b-share` opens Journey B at "What would you like to
-  share?" and `index.html#s=12` opens screen 12. Adding `?shot=1` hides the bar
-  and freezes animations, which is how the screenshots were taken.
-* Screenshots are in `docs/sp-mvp-ext-001/previews/screens/`:
-  * every screen and journey step at 390×844 and 1280×800 (device scale factor 2);
-  * a full-length phone capture (`-390-full.png`, at 1x) wherever the page scrolls.
-  * 102 PNGs, about 8 MB in total; the largest is 357 KB.
-  * Journey files are named `00<journey><step>-journey-<journey>-<step>`, for
-    example `00d05-journey-d-subjects-390.png`.
-* Automated checks run on every screen at both widths. They found:
-  * no horizontal page scroll;
-  * no script errors;
-  * zero axe-core violations (WCAG 2.0 to 2.2, A and AA rules).
-* A scripted click-through checks the step logic:
-  * adding Create and share to a learner turns 5 steps into 7;
-  * choosing Teaching adds the two optional steps, making 9;
-  * subjects are pre-filled from life areas;
-  * the social sharer gets no outcome or background steps.
+* Open `docs/sp-mvp-ext-001/previews/index.html` in any browser. It is still one
+  self-contained file (about 554 KB). The app's Inter and Archivo fonts and its
+  sample tour photos are embedded, and it makes no network requests.
+* Use the dark bar at the top to switch screens, or ‹ ›. "Reset screen" restores
+  a screen's starting state (and replays points feedback on 9a to 9d). The bar is
+  not part of the app.
+* Direct links: `index.html#s=o-intro`, `index.html#s=10b`. Adding `?shot=1` hides
+  the bar and freezes animation; that is how the screenshots were taken.
+* Screenshots are in `docs/sp-mvp-ext-001/previews/screens/`: every screen at
+  390×844 and 1280×800 (device scale factor 2), plus a full-length phone capture
+  (`-390-full.png`, reduced to 1x) where the page scrolls. 79 PNGs, about 8.4 MB,
+  largest 370 KB. The 102 PNGs of revision 2 were removed.
+* Checks run on every screen at both widths: no horizontal page scroll, no script
+  errors, zero axe-core violations (WCAG 2.0 to 2.2, A and AA rules).
+* A scripted click-through (12 checks, all passing) confirms the logic:
+  the Create and share path is 7 steps and unticking it gives 5; Skip on the
+  intro and on What matters drops the dependent steps, leaving 4; a fourth
+  current priority is refused; the observed summary cannot be allowed until a use
+  is ticked, and withdrawal turns it off; the Not earned filter shows only
+  not-earned entries.
 
-## Naming and principles used
+## Principles applied
 
-* **Focus areas.** The member's own growth choices are called **focus areas**,
-  never "goals", because "goals" already means creator qualification goals in My
-  Split. This applies to the onboarding and Settings copy, to Discover ("For your
-  focus areas") and to Control Center.
-* **Priority.** Within focus areas, the optional star is called **Priority**, so
-  that "focus" isn't used twice.
-* **One account type.** Every member can create and consume. "What brings you to
-  Splitpost?" only shapes the first suggestions and which short questions follow.
-  It can be changed in Settings and never limits what anyone can post or follow.
-* **Onboarding principle.** "Ask only what we need to establish the first
-  meaningful connection. Learn the rest progressively." Every step is
-  multi-select where it makes sense. Every step has Back and Skip and saves
-  progress. Everything is editable later. Each journey ends at "People you might
-  like", which is the first meaningful connection, then a summary.
+* **Invisible Intelligence.** The Human Needs Matrix, intention types and
+  capability mappings still sit underneath. The member sees interests, a few
+  optional priorities, and plain reasons ("Because family life matters to you").
+  No question asks about problems, development goals or who someone wants to
+  become.
+* **Familiar Rewards.** My Split reads like Scene+, PC Optimum or Starbucks
+  Rewards: big balance, how it works, active boosts, progress to the next
+  benefit, recent earnings, full points activity, rewards availability.
+* **Predictable Earning.** Base points continue on every eligible new Clique
+  post, uncapped. When the weekly bonus budget is collected the screens say so
+  and say that base earning continues. Nothing implies earning has stopped.
+* **One member identity.** No member is labelled creator or consumer. "Create and
+  share" is one optional choice among three, and Settings calls the creator side
+  "What you share", not "creator profile".
+* **Cobalt Signature** unchanged: role tokens from `src/index.css`, cobalt only on
+  the header band, primary actions, the points card and the My Split hero;
+  seafoam for Clique and progress; apricot for points and boosts; Lucide icons.
+  Layout follows PR #196. Five primary destinations unchanged.
+* **Value proposition.** "Discover what matters. Stay connected. Get rewarded."
+  appears on the first onboarding step and as the Discover subtitle's first
+  phrase; "Don't just post. Get your split." stays the signature on the first
+  step, the final onboarding step and the My Split header.
 
-## Design basis
+## Terminology applied
 
-* **Cobalt Signature**, using the role tokens in `src/index.css` and SP-UX-001
-  section 6:
-  * cobalt only on the header band, primary actions, the Connection Score chip,
-    the My Split hero and the active navigation capsule;
-  * ivory page, white cards and one soft cobalt-tinted shadow;
-  * seafoam for Clique identity and apricot for Connection Points;
-  * Lucide icons at stroke 2.
-* **Latest layout from PR #196** (`claude/sp-ux-002-corrections`):
-  * Home without the filter strip;
-  * the new profile header;
-  * Insights and Settings in the header band.
-* **Five primary destinations, unchanged:** Home, Discover, Create, My Split and
-  Profile. On phones they sit in the floating pill bar. From 900px wide there is
-  a left rail plus a right context rail. No destination was added:
-  * onboarding is the existing setup flow;
-  * focus areas and the creator profile live in Settings;
-  * content opportunities live in Insights, in the header band;
-  * loyalty lives on Clique, Profile and My Split;
-  * the founder tools live in Control Center.
-* **Copy** is warm, plain and non-clinical. Outcomes are phrased as what people
-  gain.
-* **Accessibility basics:**
-  * AA contrast from the approved token pairs;
-  * a 2.5px focus ring;
-  * 40 to 44px touch targets;
-  * labelled controls, with `aria-pressed`, `role="checkbox"` and `role="switch"`;
-  * dialogs with `aria-modal` that close on Escape;
-  * a polite live region for confirmations;
-  * reduced motion respected.
-
-## Onboarding: the four journeys
-
-Step 1 is today's "Set up your profile" (username and display name), unchanged.
-Step 2 is the one new branching question, "What brings you to Splitpost?":
-Learn and grow, Connect and explore, Create and share (multi-select). The
-following steps are conditional:
-
-| Choice | Steps it adds |
+| Avoid | Used in the previews |
 |---|---|
-| Learn and grow | Life areas (8, multi-select), then optional focus areas (domain, then what you'd love more of, with optional Priority) |
-| Connect and explore | Interests (sports, comedy, music, travel and more) |
-| Create and share | What would you like to share? (5 purposes), then What do you enjoy creating content about? (subjects from the same taxonomy, optional specific topics) |
-| Create, with Teaching or Inspiration chosen | Optional "How would you like your content to help people?" (matrix outcomes, phrased positively), then optional "What's behind your content?" (7 backgrounds plus one optional sentence, labelled self-described) |
-| Everyone | People you might like (the first connection), then a summary |
+| Who do you want to become? / life areas to grow in | **What matters to you?** (onboarding step 3, Settings) |
+| What areas of life do you want to improve? | **Make Splitpost yours** (the Settings page title) |
+| What are your personal goals? / focus areas | **What would you like to see more of** (Content ideas), **Right now** for priorities |
+| What problems do you want to solve? | **What are you interested in right now?** (onboarding step 4) |
+| What value do you intend to contribute? | **What do you love to share?** (onboarding step 5, Settings) |
+| Personal growth journey | Not used anywhere |
+| Loyalty multiplier | **Points boost** |
+| Qualified consumption | **Eligible posts**, "Eligible for points" on a post |
+| Loyalty tier | **Boost status** |
+| Ledger | **Points activity** |
+| Membership cooldown | **Next available Clique slot** |
 
-**Deduplication.** A member who picks both Learn and Create chooses life areas
-once. The subjects step is pre-filled from those areas, or from interests for a
-Connect plus Create member, with a note saying so. The summary says life areas
-were chosen once and serve both purposes.
+"Focus areas", "Learn and grow", "working on", "help people", "Creators who can
+help" and the tier names (New, Regular, Loyal, Devoted) no longer appear.
 
-### Step counts and time estimates
+## Onboarding: one recommended flow
 
-Each step shows "Step k of N" and the estimate ("about 1 minute in total" up to 6
-steps, "about 2 minutes" above). The summary screen is not counted.
+Replaces journeys A, B, C and D (and the combined learner plus creator journey).
 
-| Journey | Who | Steps | Optional steps | Estimate | Screens |
-|---|---|---|---|---|---|
-| A | Learner: Learn and grow only (Sarah) | **5**: Name, What brings you, Life areas, Focus areas, People | 1 (Focus areas) | about 1 minute | `00a01` to `00a06` |
-| B | Teacher building an audience: Create and share, Teaching (Amara) | **7**: Name, What brings you, Share, Subjects, How content helps, Background, People | 2 | about 2 minutes | `00b01` to `00b07` (B starts at step 2; step 1 is `00a01`) |
-| C | Social sharer: Connect and explore plus Create, Personal life (Kofi) | **6**: Name, What brings you, Interests, Share, Subjects, People | 0 | about 1 minute | `00c01` to `00c06` |
-| D | Learn plus Create, Teaching and Inspiration (Jordan) | **9**: Name, What brings you, Life areas, Focus areas, Share, Subjects (pre-filled), How content helps, Background, People | 3 | about 2 minutes | `00d01` to `00d09` |
+| Step | Screen | Asked of | Notes |
+|---|---|---|---|
+| 1 | Set up your profile | Everyone | Unchanged step, with the value proposition above the fields |
+| 2 | What would you like to do on Splitpost? (optional) | Everyone | Learn and explore, Connect with people, Create and share. Multi-select. Only Create and share adds steps. "Skip the questions" link |
+| 3 | What matters to you? | Everyone | Interests in eight groups from everyday fun (comedy, music, food) to relationships, money, work, health, faith, learning and community. **No upper limit.** Express consent, unticked, once per sensitive group (relationships, money, health, faith), as 09 section 6 requires |
+| 4 | What are you interested in right now? (optional) | Anyone who chose something in step 3 | Up to three current priorities. They lift relevance; nothing is excluded |
+| 5 | What do you love to share? | Create and share only | Subjects pre-selected from step 3 (no double picking), optional specialties |
+| 6 | What kind of posts do you like to make? | Create and share only | Content purposes: Teach and explain, Inspire and encourage, Share my life, Entertain, Start conversations |
+| 7 | People you might like | Everyone | First meaningful connection; skippable |
+| Done | You're all set | Everyone | Summary, what stays private, what comes later, points in three lines |
 
-Journey C asks no problems and no outcomes, and finishes with no focus areas. It
-also shows that completing onboarding with no focus areas is fine. Journey A shows
-the private focus-area path. A member can also skip every optional step in any
-journey.
-
-**Challenge: Journey D is the longest at 9 steps.** Three of them are optional,
-and two of those (How content helps and Background) only feed creator matching.
-Following the founder's own principle, the simpler option is to move those two
-steps out of onboarding. They would be offered in Settings › Your creator profile
-and prompted once, after the creator's first post. That makes B 5 steps and D 7,
-both about 1 minute. I recommend this. The previews show the founder's flow as
-specified, so both options can be judged.
+* **Length:** 5 steps without Create and share ("about 1 minute"), 7 with it
+  ("under 2 minutes"). Revision 2 ranged from 5 to 9. Timing still needs real
+  usability testing.
+* **Skip paths:** every step after step 1 has Skip. Skipping step 2 removes the
+  sharing steps; skipping step 3 removes step 4. "Skip the questions" on step 2
+  goes straight to the end (screen `00o09`): "You skipped the questions. That's
+  completely fine." Only a username and display name are required.
+* **Deferred to progressive prompts:** background, experience, qualifications and
+  what you hope people take away. One dismissible prompt on the member's own
+  profile after their third post (illustrative), with Not now and Don't ask again
+  (screen `00o10`). Everything is also in Settings › What you share.
+* **Not asked:** problems, development goals, self-rating, "pick at least N".
 
 ## Screens
 
-| # | Screen | What it shows | Reuses | Deliberately left out |
-|---|---|---|---|---|
-| A to D | Onboarding journeys (above) | Intentions, conditional branches, live step count, skip and back on every step, saved progress, private focus areas, self-described background, deduplicated subjects, people to follow, summary | The existing setup flow (`SETUP_STEPS`, `SetupProgress`, logo top-left, no header band, Skip for now, "Your profile is ready") | No compulsory question, no self-rating, no problem-first questions, no "pick at least N", no verification of background |
-| 3 | Settings › Discover and interests | A new "Your focus areas" card with up and down reorder, Priority star, remove and "Add a focus area". A "Use my focus areas in Discover" switch pauses suggestions without deleting anything. "Delete all focus areas" asks for inline confirmation and leaves an empty state. The existing interests and activity cards are kept | The existing `DiscoverSettingsPage` | No separate page or Settings row, no drag to reorder, no per-item privacy levels (always private) |
-| 4 | Discover with focus areas | Four sections: For your focus areas (each tile says why), Creators who can help ("Suggested from what they post. Not a check of qualifications."), From your interests, and Something new | The existing Discover header, tabs, search, tiles, creator carousel and the "outside your interests" divider | No changes to Home, no new tab, no match scores, no "expert" labels |
-| 5 | Why am I seeing this? | A private sheet: "Because you're working on healthier communication". It has Not relevant (with Undo) and Edit preferences | The existing sheet and toast | No reason codes, no feedback form |
-| 6a | Create (unchanged) | The current Create screen untouched: no tag form and no AI wait | `ComposePage` | Nothing added |
-| 6b | After publishing | The post is live at once. Under the author's own post sits a quiet "Suggested topics" row with "Review, optional" | The existing post card | No notification or blocking prompt; readers never see it |
-| 7 | Optional topic corrections | Tap a topic to keep it, × to remove it (with Undo), or add one from a search of the controlled list. "Done" or "Not now". Says plainly that suggestions can be wrong and never change who sees the post on Home | The existing sheet, chips and search field | No free-text tags, no confidence scores |
-| 8a | Clique loyalty | Your Clique with a private loyalty card. Per creator: tier (example), an 8-week consistency meter, what the next tier needs, a grace notice for a quiet creator, and Remove always visible. Slots and cooldown are explained, and "How loyalty works" expands | The existing Clique page, seafoam ring and chip | No leaderboard, no loss warnings on Remove |
-| 8b | Loyalty on a creator profile | The PR #196 profile header for Lena, then "Your loyalty with Lena". Only the viewing member sees it | The PR #196 profile | No public tier or "top fan" badge |
-| 9 | Points as you view | Home unchanged. On server confirmation: a +8 CP float, the score chip pops, and "+8 Connection Points · Loyal ×2 with Lena · example" | The existing Clique row, score chip, post card and recognition pattern | No sound, confetti or per-like points |
-| 10 | My Split loyalty overview | A simulated, non-redeemable balance, loyalty by creator, this week's consistency, and "Rewards, coming later · examples only" with no numbers or money | The existing My Split hero and Simulated label | No prices or conversion rates |
-| 11 | Control Center: topics and focus areas | Draft vs active version. A topic table with synonyms, mappings and status. Add, Merge and Deprecate. A mapping editor (focus-area outcome to topics, Core or Related). Publishing needs an audit note and is recorded in an audit history | The existing Control Center page and its section chips | No bulk import, no AI-proposed changes |
-| 12 | Control Center: demand and supply (extended) | Three headline tiles. Per domain: **demand** (members seeking), **intended supply** (declared creators), **actual supply** (active creators posting classified content, plus eligible posts), members per active creator and a gap type (**Recruit** = few have declared; **Activate** = declared but not posting). "Declared vs observed" shows where declared and actual supply differ. "Acquisition opportunities" lists the top gaps. Groups under 5 show "fewer than 5" or "hidden". On phones the table becomes cards | The existing Control Center, Ecosystem Health cards and the "fewer than N" wording from Insights | No member-level drill-down, no list of who declared what, no raw posts-to-members ratios |
-| 13 | Settings › Your creator profile (new) | Editable intentions, sharing purposes, subjects, how content helps, and self-described background. "Show on my profile" is off by default. "This never limits what you can post." Clearing it doesn't affect posts or followers | Existing Settings card, chip and switch patterns | No verification, no public subject badges by default |
-| 14 | Insights: content opportunities (should-have, advisory) | Up to two ideas in the creator's own subjects, in bands ("Many members", "Some members"), never counts. Each has "Not for me", and the whole card can be turned off. "It isn't a trend or a promise of reach. Post what you care about." | The existing Insights page and cards | No viral or trending framing, no reach predictions, no exact numbers, nothing shown below the threshold |
+| File prefix | Screen | What it shows |
+|---|---|---|
+| `00o01` to `00o08` | Onboarding steps 1 to 7 and Done | The flow above, Create and share path (Amara) |
+| `00o09` | Skip path | Everything skipped; Splitpost still works |
+| `00o10` | Later prompt | Progressive profiling for background, on the member's own profile |
+| `03` | Settings › Make Splitpost yours | What matters (any number), Right now (up to 3), the step 2 choices, Use these in Discover, the existing activity controls, Clear all with confirmation |
+| `04`, `05` | Discover, Why am I seeing this? | Sections For you, People you might like, More you might enjoy, Something new. Reasons in plain words, private, with Not for me |
+| `06a`, `06b`, `07` | Create, After publishing, Topic corrections | Unchanged from revision 2 |
+| `08a` | Your Clique: Boost status | Per creator, one of three states: Connected, Boost (+4 a week), Boost Plus (+10 a week). Progress in weeks counted against the creator's own posting ("2 of 4 weeks to Boost Plus with Hana"). Creator silence: "Theo didn't post this week. Your progress is safe." New creator: one week to Boost. 14 of 25 places used; removal shows the next available Clique slot date; no wait after blocking or reporting |
+| `08b` | Creator profile | Lena chose to show "Shares about" and "Posts to". Below, private to the viewer: "Your Boost status with Lena", "Boost Plus with Lena. Keep up with Lena's new posts to keep it.", base per post and the weekly Points boost |
+| `09a` | Points feedback: base | "Eligible post · earns points" on the card, then a quiet inline confirmation and toast: "+4 · confirmed" |
+| `09b` | Points feedback: weekly Points boost | The weekly bonus as its own confirmed entry, apart from base: "+10 Points boost: you kept up with Lena last week" |
+| `09c` | Points feedback: bonus budget used, base continues | "+4 points · confirmed. You've collected this week's Points boost. You're still earning points on every eligible post." |
+| `09d` | Points feedback: pending | "4 points pending a check", with "Not in your balance yet. We'll tell you the outcome." |
+| `10a` | My Split points account | Balance with Simulated label and "Points are part of the Splitpost pilot. They are simulated, have no cash value and can't be redeemed yet.", How it works (R11 three instructions), Points boosts last week (100 of 100 budget collected, base never stopped), Boost status by creator, Recent earnings with base and Points boost apart, What points are for (today: nothing; later: not decided) |
+| `10b` | Points activity | Total points collected; filters All, Base, Points boosts, Pending, Not earned. Base entries, Points boost entries per creator, a Points boost not added because the weekly budget was collected, a pending entry, not-earned entries with reasons, and a reversal with "You can appeal". "What earns points" lists every material restriction |
+| `10c` | Why no points? | "You already earned points on this post", and every R11 reason |
+| `10d` | Pending review | Pending points are not in the balance yet; checks finish within 7 days (illustrative); outcome and appeal |
+| `11`, `12` | Control Center | Unchanged apart from wording: "Topics and interests", "members interested (demand)" |
+| `13a` | Settings › What you share | Subjects and Kind of posts, each with its own "Show on my profile" switch, **off by default** (P16, P17). Background and experience, and what you hope people take away, are private with no display option. Description limited to **200 characters** |
+| `13b` | Summary from your posts: review (P18) | The observed summary shown for review. Two separate, unticked uses: suggest me to people, show on my profile. Allow is disabled until one is ticked. States that individual public posts may still appear in Discover by topic |
+| `13c` | Summary on: withdraw | Date allowed, current uses, Withdraw permission (stops use at once and deletes the summary) |
+| `14` | Insights: Content ideas | Renamed from content opportunities; "What members would like to see more of" |
 
-## Simplicity choices and challenges worth noting
+### Points model shown (EB2, illustrative only)
 
-* **One branching question, not three journeys.** Members with several intentions
-  answer each shared question once (life areas, subjects). There is no separate
-  creator onboarding.
-* **Outcomes, not problems.** Learners are asked what they'd love more of, and
-  creators how their content could help. Problems stay internal to the Human
-  Needs Matrix.
-* **Priority instead of ranking.** One optional star. Reordering lives in
-  Settings.
-* **Self-described, private by default.** Creator background is never verified
-  and never public unless the creator turns it on. This avoids implying expertise
-  Splitpost hasn't checked, which matters for financial, medical and relationship
-  advice.
-* **Background only for Teaching or Inspiration.** The source is ambiguous about
-  whether the background step follows every Create choice. The previews ask it
-  only when Teaching or Inspiration is chosen, which keeps social sharers at 6
-  steps.
-* **Content opportunities are banded and opt-out.** Exact counts would invite
-  gaming and could reveal small groups. Bands above the threshold give the same
-  advice with less risk.
-* **Founder gaps separate Recruit from Activate.** These are cheaper,
-  different actions: inviting declared creators to post costs less than recruiting
-  new ones.
-* **Declared vs observed is a planning tool, not a judgement.** Observed supply
-  depends on classification, which can be wrong. It is never shown per creator.
-* **Classification stays invisible to readers.** Only the author sees suggested
-  topics, and corrections are optional.
-* **Loyalty is private and per creator.** Four tiers are shown because the source
-  proposes four; three would be simpler.
-* **Cooldown only when full (proposal).** With 25 places, a cooldown on every
-  removal adds friction without benefit. "No instant restoration on rejoin"
-  already stops slot cycling.
-* **Rewards teaser has no numbers.**
+* **Base points:** 4 per eligible new Clique post (posted after the creator
+  joined the Clique, within 7 days), once per post, **uncapped**.
+* **Points boost:** a weekly consistency bonus per creator, the same whether
+  the creator posts once a week or five times a day: Boost +4, Boost Plus +10,
+  credited the following Monday as its own entry. All Points boosts together
+  are limited by a **weekly bonus budget of 100**; base points never stop.
+* **One progression, Boost status, three states per creator:** Connected
+  (base points), Boost (after 1 credited week), Boost Plus (after 4). No
+  transfer between creators.
+* **Grace:** creator silence is neutral ("Your progress is safe"); member
+  absence is paused (2 weeks in 12, illustrative).
+* **The six member levels are retired (proposed, R10).** The "Contributor"
+  pill is gone from the Home points card; "Total points collected" stays in
+  Points activity.
+* No streak counters, countdowns or "expires" messages anywhere.
 
-## Open questions for the founder (recommendations in brackets)
+## Changes against revision 2
 
-1. Move "How content helps" and "Background" out of onboarding, to Settings plus
-   a prompt after the first post? (Yes: Journey B drops to 5 steps and D to 7.)
-2. Should "Show self-described background on my profile" default to off? (Yes.)
-3. Ask the background step only after Teaching or Inspiration? (Yes, as previewed.)
-4. Content opportunities: banded wording and a threshold of 20 or more members per
-   idea before anything shows? (Yes. 5 is the floor for founder aggregates; a
-   creator-facing card needs a higher bar.)
-5. Four loyalty tiers or three? (Three.)
-6. Cooldown on every removal, or only when the Clique is full? (Only when full.)
-7. Keep the "viewing" progress line on Clique posts? (Test without it first.)
+1. Onboarding: four journeys (5 to 9 steps) replaced by one flow (5 or 7 steps).
+   "What brings you to Splitpost?" with Learn and grow, Connect and explore,
+   Create and share became an optional "What would you like to do on Splitpost?"
+   with Learn and explore, Connect with people, Create and share.
+2. Life areas, domains, "What would you love more of" outcomes and the Priority
+   star removed from onboarding. Replaced by one "What matters to you?" interest
+   step with no limit, and an optional "Right now" step with up to three.
+3. Interests limit ("we suggest three or more") and the earlier five-interest and
+   three-subject limits removed.
+4. Express consent per sensitive group shown in onboarding (was described in 09
+   but not previewed).
+5. "How would you like your content to help people?" and "What's behind your
+   content?" removed from onboarding; moved to a later prompt and to Settings.
+   Background description limit 160 → 200 characters.
+6. Creator settings renamed "What you share". New separate display switches for
+   subjects and content purposes, both off by default. Background display switch
+   removed (stays private). New observed-summary review with opt-in and withdraw.
+7. Creator profile: four tiers, ×1.5 to ×3 multipliers, 8-week meter and "week
+   streak" removed. Now shows Lena's opted-in subjects and purposes, and the
+   viewer's Boost status with Lena (EB2).
+8. Clique: tiers replaced with Boost status (Connected, Boost, Boost Plus);
+   "Slots and cooldown" became "Clique places" with the next available Clique
+   slot. Earlier drafts of this revision showed a 2× boost on 3 posts a week
+   (EB1); replaced by EB2's weekly Points boost.
+9. Points feedback: the +8 CP float, score pop, viewing progress line and tier
+   chip removed. Replaced by a quiet inline confirmation and toast for base
+   points, a separate confirmed Points boost entry, the budget-collected state
+   with base continuing, and a pending variant.
+10. My Split: "Loyalty by creator", streaks and "This week" coverage removed.
+    Added How it works, Points boosts against the weekly budget, Boost status
+    by creator, Recent earnings, Points activity (new screen), Why no points
+    (new), Pending review (new) and "What points are for" with no values.
+11. Discover and Why this: "For your focus areas", "Creators who can help" and
+    "Because you're working on…" replaced with plain wording.
+12. Settings: "Discover and interests" with "Your focus areas" became "Make
+    Splitpost yours".
+13. "example" labels became "illustrative" everywhere.
+
+## Open wording questions (recommendations in brackets)
+
+1. Intro choices: keep "Learn and explore" or use "Discover and learn" to echo
+   "Discover what matters"? (Keep "Learn and explore"; it reads as an activity.)
+2. "Share my life" vs "Everyday life and moments" for the expressive purpose.
+   Asking questions and celebrating are folded into "Start conversations" and
+   "Share my life"; informing into "Teach and explain". Is that enough, or do
+   they need their own purposes? (Folded is simpler; revisit after pilot data.)
+3. Chip wording: "Boost Plus · +10 a week" or just "Boost Plus"? (Keep the
+   weekly amount on Clique and My Split; status name alone on the profile.)
+4. Should the weekly Points boost be shown as "last week" when credited on
+   Monday, or as a week date? (Last week; simpler.)
+5. Pending wording: R11 uses "pending a check"; the sheet title is "Pending
+   review". (Keep both.)
+6. "Right now" vs "Current priorities" as the Settings heading. ("Right now",
+   matching the onboarding question.)
+7. Content opportunities renamed "Content ideas". (Yes; less commercial.)
+8. Background description: direction asks for 200 characters unless an existing
+   constraint justifies 280. The integration branch stores up to 280
+   (`20270104200000_creator_profile_store.sql`). The previews use 200; stream A2
+   needs to align the check or record why 280 stays.
+9. Consent wording per sensitive group needs legal review (09 section 6).
+10. Should the Home points card keep the name "Connection Points" or shorten to
+    "Your points"? (Keep the currency name on the card and My Split; say
+    "points" elsewhere.)
+11. Next available Clique slot: R11 shows the date on every removal; revision
+    2 proposed a cooldown only when the Clique is full. The previews now follow
+    R11. (Decide with C2's cooldown setting.)
