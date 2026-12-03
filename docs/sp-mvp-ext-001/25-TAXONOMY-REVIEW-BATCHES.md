@@ -19,6 +19,28 @@ is generated from the seeds and the pilot cohort model
 pending mappings are never served. That holds for `taxonomy.usable_mappings`,
 `app_taxonomy`, Discover's targets and the classifier snapshot (tests 078 and 590).
 
+**The founder accepted this prioritisation, not the mappings.** The 15 launch
+dependencies are set out for decision one by one in doc 30
+(`30-PRIORITY-MAPPINGS-REVIEW.md`). The remaining 134 are deferred unless
+actual pilot demand establishes a need.
+
+**The cohort is modelled supply, not confirmed recruitment.** The eight
+archetypes below are assumptions for planning, not creators who have agreed to
+join. The pilot target is 20 to 30 creators, introduced in phases. Later
+recruitment should target the supply gaps: relationships, marriage, parenting,
+health, fitness, emotional wellbeing, lifestyle and community. Every coverage
+figure here must be recalculated once the actual cohort is confirmed. Update
+`taxonomy-review/pilot-cohort.json`, then run:
+
+```
+node scripts/taxonomy/review-batches.mjs --write
+node --test scripts/taxonomy-coverage.test.mjs scripts/taxonomy-review-batches.test.mjs
+```
+
+The tests pin today's figures, so they will fail until those figures are
+updated to the new cohort. The same note is in the batch file
+(`pilot_plan.cohort.note`) and the cohort file (`recruitment_note`).
+
 ## 1. The answer in brief
 
 * **The minimum set is 15 mappings, which is 10% of the 149.** With those 15,

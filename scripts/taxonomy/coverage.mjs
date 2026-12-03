@@ -27,6 +27,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from './load.mjs'
 
+/** Carried into the batch file: what the cohort is and is not, and how to recompute. */
+export const COHORT_NOTE = {
+  basis: 'modelled supply, not confirmed recruitment: the archetypes are assumptions for review planning, not creators who have agreed to join',
+  pilot_target: '20 to 30 creators, introduced in phases',
+  recruit_for_gaps: ['relationships', 'marriage', 'parenting', 'health', 'fitness', 'emotional wellbeing', 'lifestyle', 'community'],
+  recalculate: 'once the actual cohort is confirmed: update pilot-cohort.json, run node scripts/taxonomy/review-batches.mjs --write, then node --test scripts/taxonomy-coverage.test.mjs scripts/taxonomy-review-batches.test.mjs and update the pinned figures',
+}
+
 export const COHORT_FILE = join(ROOT, 'docs', 'sp-mvp-ext-001', 'taxonomy-review', 'pilot-cohort.json')
 export const SERVED = new Set(['active', 'proposed_active'])
 export const key = (m) => `${m.from} ${m.relation} ${m.to}`
@@ -312,7 +320,7 @@ export function reviewPlan(payload, served, pending, cohort, batchOf) {
       },
       ranking: 'packages in tier order (launch dependencies, depth, other follow ups, can wait); within each, greedily by the gain in priorities covered (n = 1, 2 and 3 added up) per unit of review effort, counted after the packages ranked before it',
     },
-    cohort: { file: 'docs/sp-mvp-ext-001/taxonomy-review/pilot-cohort.json', creators: cohort.creators.length, topics: [...sup.keys()].sort() },
+    cohort: { file: 'docs/sp-mvp-ext-001/taxonomy-review/pilot-cohort.json', note: COHORT_NOTE, creators: cohort.creators.length, topics: [...sup.keys()].sort() },
     served_mappings: served.length,
     coverage: {
       priorities: baseline.priorities,

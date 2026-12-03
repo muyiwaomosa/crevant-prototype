@@ -165,3 +165,13 @@ test('the plan approves nothing: the payload and every review status are unchang
   const served = new Set(servedMappings(payload).map(key))
   for (const b of doc.batches) for (const x of b.mappings) assert.ok(!served.has(key(x)))
 })
+
+test('the batch file says the cohort is modelled supply, names the gaps and how to recalculate', () => {
+  const file = JSON.parse(readFileSync(new URL('../docs/sp-mvp-ext-001/taxonomy-review/review-batches.tx-0.2.json', import.meta.url), 'utf8'))
+  const note = file.pilot_plan.cohort.note
+  assert.match(note.basis, /modelled supply, not confirmed recruitment/)
+  assert.equal(note.pilot_target, '20 to 30 creators, introduced in phases')
+  assert.deepEqual(note.recruit_for_gaps, ['relationships', 'marriage', 'parenting', 'health', 'fitness', 'emotional wellbeing', 'lifestyle', 'community'])
+  assert.match(note.recalculate, /review-batches\.mjs --write/)
+  assert.match(loadCohort().recruitment_note, /not confirmed recruitment/)
+})
