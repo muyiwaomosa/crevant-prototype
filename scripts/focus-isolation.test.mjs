@@ -1,0 +1,57 @@
+// SP-MVP-EXT-001 stream A (foundations): the member focus store is private
+// (20270104100000). In the database, check 060 fails if any function, view or
+// policy outside the store's own functions reads it. This is the same rule
+// for the code: no app screen (Home, Discover, ads, creator insights,
+// profiles) and no Edge Function (classification included) may call the focus
+// functions or name the focus schema. Only the focus api module may, and
+// until a screen is approved for it (EXT-WP1), nothing else.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+
+const ROOT = join(import.meta.dirname, '..')
+const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', 'src/app/api/foundations.test.ts'])
+const RPCS = ['app_my_focus', 'app_set_focus_intents', 'app_set_focus_areas', 'app_remove_focus_area', 'app_grant_focus_consent',
+  'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused']
+const CLIENT = ['fetchMyFocus', 'setFocusIntents', 'setFocusAreas', 'removeFocusArea', 'grantFocusConsent', 'withdrawFocusConsent', 'clearMyFocus',
+  'setFocusPaused', 'toMyFocus']
+const FORBIDDEN = new RegExp(`\\b(${[...RPCS, ...CLIENT].join('|')})\\b|\\bfocus\\.member_|\\.schema\\(\\s*['"\`]focus['"\`]|api/focus['"]`)
+
+function files(dir) {
+  const out = []
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (name === 'node_modules' || name.startsWith('.')) continue
+    if (statSync(p).isDirectory()) out.push(...files(p))
+    else if (/\.(ts|tsx|js|mjs|cjs)$/.test(name)) out.push(p)
+  }
+  return out
+}
+
+export function readers(roots = ['src', 'supabase/functions', 'e2e']) {
+  const found = []
+  for (const r of roots) {
+    let list
+    try { list = files(join(ROOT, r)) } catch { continue }
+    for (const f of list) {
+      const rel = relative(ROOT, f)
+      if (ALLOWED.has(rel)) continue
+      const text = readFileSync(f, 'utf8')
+      if (FORBIDDEN.test(text)) found.push(rel)
+    }
+  }
+  return found
+}
+
+test('nothing in the app or the Edge Functions reads the private focus store, except its own api module', () => {
+  assert.deepEqual(readers(), [])
+})
+
+test('the rule catches a reader (self-test)', () => {
+  for (const sample of ["await client.rpc('app_my_focus')", "import { fetchMyFocus } from './api'", "client.schema('focus')",
+                        "select node_id from focus.member_selections", "import { setFocusAreas } from '../api/focus'"]) {
+    assert.ok(FORBIDDEN.test(sample), sample)
+  }
+  for (const sample of ['pageFocus()', "useFocus('x')", 'focusAreas: []', 'app_taxonomy', 'onFocus={x}', "new Event('focus')", 'setFocus((f) => f)']) assert.ok(!FORBIDDEN.test(sample), sample)
+})

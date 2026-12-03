@@ -44,6 +44,58 @@
     "app_founder_official_withdraw": {
       "migration": "20261225000000_official_account.sql",
       "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_taxonomy": {
+      "migration": "20270104000000_taxonomy_foundation.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. fetchTaxonomy (src/app/api/taxonomy.ts) returns null. Tests: src/app/api/foundations.test.ts 'is absent (null) before the migration, and empty while switched off'."
+    },
+    "app_my_focus": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. fetchMyFocus (src/app/api/focus.ts) returns null. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_set_focus_intents": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. setFocusIntents throws focus_unavailable, the same answer as while the switch is off. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_set_focus_areas": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. setFocusAreas throws focus_unavailable, the same answer as while the switch is off. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_grant_focus_consent": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. grantFocusConsent throws focus_unavailable, through the same handling as the setters. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_remove_focus_area": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. removeFocusArea returns null (nothing is stored to remove). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_withdraw_focus_consent": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. withdrawFocusConsent returns null (nothing is stored to withdraw). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_clear_my_focus": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. clearMyFocus returns null (nothing is stored to clear). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_set_focus_paused": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. setFocusPaused returns null (nothing to pause). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_my_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. fetchMyCreatorProfile (src/app/api/creatorProfile.ts) returns null. Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. fetchCreatorProfile returns null. Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_set_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. saveCreatorProfile throws creator_profile_unavailable, the same answer as while the switch is off. Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_clear_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. clearCreatorProfile returns null (nothing is stored to clear). Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
     }
   }
 }

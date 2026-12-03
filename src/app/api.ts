@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
+export * from './api/foundations'
 
 /**
  * The members area's data layer (Release 1: the social core).
