@@ -6,7 +6,11 @@
 -- Proves: the switch exists, members can't change it and app_features names
 -- it; the member functions are members only, owner-run with an empty search
 -- path, refuse (or answer empty) while the switch is off and take no member
--- id; the founder functions check the founder; the tables are function-only
+-- id (the one balance and Points activity included); the founder functions
+-- (hold resolution, reconciliation) check the founder; every ledger entry
+-- keeps its source, rule version, funding classification and financial
+-- eligibility (simulated, not redeemable) and an award is issued once per
+-- component; every award has one of the four integrity classes; the tables are function-only
 -- (row security on, no grants), go with the member's account and are
 -- append-only; one award per member and canonical post (unique); base and
 -- bonus are separate entries of one currency; the configuration is
@@ -41,10 +45,11 @@ begin
   end loop;
 
   -- Member and founder functions: members only, owner-run, empty search path.
-  foreach f in array array['public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()', 'public.app_loyalty_activity(bigint, integer)',
-                           'public.app_founder_loyalty_decide(bigint, boolean, text)', 'public.app_founder_loyalty_reverse(bigint, text)',
-                           'public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text)', 'public.app_founder_loyalty_resolve_signal(bigint, text)',
-                           'public.app_founder_loyalty_overview(timestamptz, timestamptz)'] loop
+  foreach f in array array['public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()',
+                           'public.app_points_balance()', 'public.app_points_activity(timestamptz, integer)',
+                           'public.app_founder_loyalty_resolve_hold(bigint, text, text)', 'public.app_founder_loyalty_reverse(bigint, text)',
+                           'public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text)', 'public.app_founder_loyalty_resolve_signal(bigint, text, text)',
+                           'public.app_founder_loyalty_overview(timestamptz, timestamptz)', 'public.app_founder_loyalty_reconciliation()'] loop
     if to_regprocedure(f) is null then
       bad := bad || (f || ' is missing');
       continue;
@@ -118,8 +123,27 @@ begin
     bad := bad || 'base and bonus are not entries of the one Connection Points currency'::text;
   end if;
 
-  -- Configuration: versioned, the seed not approved, one row in force; emergency controls a separate row.
+  -- Every entry keeps its source, rule version, funding classification and financial eligibility (simulated, not redeemable).
+  if exists (select 1 from unnest(array['source', 'config_version', 'funding_class', 'financial_eligibility', 'actor']) c
+             where not exists (select 1 from information_schema.columns i
+                               where i.table_schema = 'sim' and i.table_name = 'loyalty_ledger' and i.column_name = c and i.is_nullable = 'NO'))
+     or pg_get_constraintdef((select oid from pg_constraint where conrelid = 'sim.loyalty_ledger'::regclass and conname = 'loyalty_ledger_financial_eligibility_check'))
+          !~ 'simulated_not_redeemable'
+     or not exists (select 1 from pg_indexes where schemaname = 'sim' and indexname = 'loyalty_ledger_one_issue' and indexdef ~ 'UNIQUE') then
+    bad := bad || 'a loyalty entry does not keep its provenance, may be redeemable, or an award may be issued twice'::text;
+  end if;
+  -- Every award is classified (four categories) with its evidence; a hold has a review date.
+  if pg_get_constraintdef((select oid from pg_constraint where conrelid = 'sim.loyalty_awards'::regclass and conname = 'loyalty_awards_integrity_class_check'))
+       !~ 'legitimate_high_volume.*legitimate_reciprocal.*suspicious.*confirmed_duplicate_or_fraud'
+     or not exists (select 1 from pg_constraint where conrelid = 'sim.loyalty_awards'::regclass and conname = 'loyalty_awards_review') then
+    bad := bad || 'awards are not classified into the four integrity categories, or a hold has no review date'::text;
+  end if;
+
+  -- Configuration: versioned, the seeds (loyalty-v0, EB2) not approved, one row in force; emergency controls a separate row,
+  -- with unapproved thresholds and activation authority.
   if (select approved from sim.loyalty_configs where version = 'loyalty-v0') is distinct from false
+     or (select approved from sim.loyalty_configs where version = 'loyalty-eb2') is distinct from false
+     or (select thresholds_approved from sim.loyalty_emergency) is distinct from false
      or (select count(*) from sim.loyalty_settings) <> 1 or (select count(*) from sim.loyalty_emergency) <> 1 then
     bad := bad || 'the configuration seed claims approval, or the settings or emergency row is missing'::text;
   end if;
@@ -134,7 +158,7 @@ begin
   raise notice 'PASS: clique loyalty (C2 foundations): switch %, configuration % (approved %), emergency controls %; members-only functions behind the switch, founder functions check the founder; function-only, append-only tables that go with the account; one award per member and canonical post; base and bonus in one currency',
     case when (select enabled from ops.feature_switches where feature = 'clique_loyalty') then 'on' else 'off' end,
     (select config_version from sim.loyalty_settings), (select c.approved from sim.loyalty_settings s join sim.loyalty_configs c on c.version = s.config_version),
-    (select case when e.issuance_held or e.aggregate_daily_points is not null or e.creator_daily_points is not null then 'set' else 'off' end from sim.loyalty_emergency e);
+    (select case when e.earning_paused or e.bonus_paused or e.aggregate_daily_points is not null or e.creator_daily_points is not null then 'set' else 'off' end from sim.loyalty_emergency e);
 end $$;
 
 \else

@@ -15,7 +15,7 @@ NEXT_LABEL='the intelligence integration'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "the switch changed" "update ops.feature_switches set enabled = true where feature = 'clique_loyalty';" "switch was changed"
-refuses_with "a control change recorded" "select ops.set_loyalty_emergency('founder.test', 'rollback test', true, null, null, 'hold');" "control changes are recorded"
+refuses_with "a control change recorded" "select ops.set_loyalty_emergency('founder.test', 'rollback test', true, false, null, null);" "control changes are recorded"
 refuses_with "a changed version in force" "update sim.loyalty_settings set updated_by = 'founder.test';" "configuration, the version in force or the emergency controls were changed"
 refuses_with "changed emergency controls" "update sim.loyalty_emergency set updated_by = 'founder.test';" "configuration, the version in force or the emergency controls were changed"
 refuses_with "a review signal recorded" "select sim.loyalty_raise_signal('other', null, null, gen_random_uuid(), '{}'::jsonb, 'rollback test');" "review signals"

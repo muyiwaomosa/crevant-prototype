@@ -12,6 +12,9 @@
 --     legacy gam2-v1 ledger, the point rules, the reward settings (paused,
 --     caps), the connection rules or sim.unrewarded, or calls sim.award or
 --     sim.reverse; sim.award and sim.award_core never mention loyalty;
+--   * the one member-facing balance reads the legacy gam2-v1 ledger without
+--     valuing, settling or converting anything, and never claims redeemable
+--     value;
 --   * the engine refuses while its switch is off or rewards are paused;
 --   * nobody else (ads, Discover, Home, insights, classification, the
 --     founder's other reads) reads the loyalty records;
@@ -33,7 +36,8 @@ begin
     select n.nspname || '.' || p.proname as name, p.prosrc
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where (n.nspname = 'sim' and p.proname like 'loyalty\_%')
-       or (n.nspname = 'public' and (p.proname like 'app\_loyalty\_%' or p.proname like 'app\_founder\_loyalty\_%'))
+       or (n.nspname = 'public' and (p.proname like 'app\_loyalty\_%' or p.proname like 'app\_founder\_loyalty\_%'
+                                     or p.proname in ('app_points_balance', 'app_points_activity')))
        or (n.nspname = 'ops' and p.proname like 'set\_loyalty\_%')
   loop
     code := regexp_replace(r.prosrc, '--[^\n]*', '', 'g');
@@ -48,6 +52,12 @@ begin
       bad := bad || (r.name || ' writes an existing reward control, the legacy ledger or the reading records');
     end if;
   end loop;
+
+  -- The one balance reads the legacy ledger as it is: it never values, settles or converts points.
+  code := (select prosrc from pg_proc where oid = 'sim.loyalty_points_balance(uuid)'::regprocedure);
+  if code ~ '\msim\.(open_pool_cents|outstanding|split|settle[a-z_]*)\s*\(' or code !~ '''redeemable'', false' then
+    bad := bad || 'the one balance values, settles or converts points, or claims redeemable value'::text;
+  end if;
 
   -- The engine refuses while its switch is off or rewards are paused.
   code := (select prosrc from pg_proc where oid = 'sim.loyalty_award(uuid, uuid)'::regprocedure);
@@ -69,7 +79,8 @@ begin
     where n.nspname in ('public', 'social', 'sim', 'ads', 'ops', 'analytics', 'intel', 'taxonomy', 'focus')
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '\msim\.loyalty_(awards|ledger|configs|settings|emergency|review_signals|signal_resolutions|control_events)\M'
       and not ((n.nspname = 'sim' and p.proname like 'loyalty\_%')
-               or (n.nspname = 'public' and (p.proname like 'app\_loyalty\_%' or p.proname like 'app\_founder\_loyalty\_%'))
+               or (n.nspname = 'public' and (p.proname like 'app\_loyalty\_%' or p.proname like 'app\_founder\_loyalty\_%'
+                                             or p.proname in ('app_points_balance', 'app_points_activity')))
                or (n.nspname = 'ops' and p.proname like 'set\_loyalty\_%'))
   loop
     bad := bad || (r.name || ' reads the loyalty records');

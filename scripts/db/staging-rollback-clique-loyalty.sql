@@ -8,8 +8,9 @@
 --
 -- Drops the award trigger on sim.reading_qualifications (the qualifications
 -- and the reading functions are untouched), the hide trigger on social.posts,
--- the member, founder and control functions, the server steps and the
--- loyalty tables; removes the clique_loyalty switch and only that name from
+-- the member functions (the award, the summary, the one balance and Points
+-- activity), the founder and control functions, the server steps and the
+-- loyalty tables (the legacy gam2-v1 ledger is only read, so it is untouched); removes the clique_loyalty switch and only that name from
 -- the switch list; restores public.app_features exactly as 20270106000000
 -- wrote it; removes the migration record.
 --
@@ -35,16 +36,19 @@ declare
     'sim.loyalty_config_current()', 'sim.loyalty_period_start(timestamptz, integer, timestamptz)', 'sim.loyalty_content_hash(uuid)',
     'sim.loyalty_canonical_post(uuid)', 'sim.loyalty_near_duplicate_signal(uuid, uuid)',
     'sim.loyalty_raise_signal(text, uuid, uuid, uuid, jsonb, text)', 'sim.loyalty_entry_state(bigint)', 'sim.loyalty_award_state(bigint)',
-    'sim.loyalty_points(uuid)', 'sim.loyalty_safety_removal(uuid, uuid)', 'sim.loyalty_slot(sim.loyalty_configs, uuid, uuid, timestamptz)',
+    'sim.loyalty_points(uuid)', 'sim.loyalty_points_balance(uuid)', 'sim.loyalty_points_activity(uuid, timestamptz, integer)',
+    'sim.loyalty_reconcile()', 'sim.loyalty_integrity(sim.loyalty_configs, uuid, uuid, uuid, uuid, timestamptz)',
+    'sim.loyalty_safety_removal(uuid, uuid)', 'sim.loyalty_slot(sim.loyalty_configs, uuid, uuid, timestamptz)',
     'sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz)', 'sim.loyalty_bonus_used(uuid, uuid, timestamptz, timestamptz)',
     'sim.loyalty_bonus_remaining(sim.loyalty_configs, uuid, uuid, timestamptz)', 'sim.loyalty_explanation(text)',
     'sim.loyalty_refusal(uuid, text)', 'sim.loyalty_award_answer(sim.loyalty_awards, boolean)', 'sim.loyalty_award(uuid, uuid)',
-    'sim.loyalty_reverse_award(bigint, text, text)', 'sim.loyalty_post_hidden()', 'sim.loyalty_on_qualification()',
-    'ops.set_loyalty_config(text, text, text)', 'ops.set_loyalty_emergency(text, text, boolean, integer, integer, text)',
-    'public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()', 'public.app_loyalty_activity(bigint, integer)',
-    'public.app_founder_loyalty_decide(bigint, boolean, text)', 'public.app_founder_loyalty_reverse(bigint, text)',
-    'public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text)', 'public.app_founder_loyalty_resolve_signal(bigint, text)',
-    'public.app_founder_loyalty_overview(timestamptz, timestamptz)'];
+    'sim.loyalty_reverse_award(bigint, text, text, text)', 'sim.loyalty_post_hidden()', 'sim.loyalty_on_qualification()',
+    'ops.set_loyalty_config(text, text, text)', 'ops.set_loyalty_emergency(text, text, boolean, boolean, integer, integer)',
+    'public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()',
+    'public.app_points_balance()', 'public.app_points_activity(timestamptz, integer)',
+    'public.app_founder_loyalty_resolve_hold(bigint, text, text)', 'public.app_founder_loyalty_reverse(bigint, text)',
+    'public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text)', 'public.app_founder_loyalty_resolve_signal(bigint, text, text)',
+    'public.app_founder_loyalty_overview(timestamptz, timestamptz)', 'public.app_founder_loyalty_reconciliation()'];
 begin
   if current_setting('crevant.rollback_mode') not in ('check', 'apply') then
     raise exception 'mode must be check or apply';
@@ -77,14 +81,14 @@ begin
      or exists (select 1 from sim.loyalty_review_signals) or exists (select 1 from sim.loyalty_control_events) then
     raise exception 'refused, nothing changed: loyalty awards, ledger entries, review signals or control changes are recorded (they are kept)';
   end if;
-  if (select count(*) from sim.loyalty_configs) <> 1 or (select config_version from sim.loyalty_settings) <> 'loyalty-v0'
+  if (select count(*) from sim.loyalty_configs) <> 2 or (select config_version from sim.loyalty_settings) <> 'loyalty-v0'
      or (select updated_by from sim.loyalty_settings) <> 'migration' or (select updated_by from sim.loyalty_emergency) <> 'migration' then
     raise exception 'refused, nothing changed: the loyalty configuration, the version in force or the emergency controls were changed';
   end if;
   if exists (select 1 from pg_proc p
              where p.oid not in (select to_regprocedure(x) from unnest(own) x)
                and p.oid <> 'public.app_features()'::regprocedure
-               and p.prosrc ~ '(sim\.loyalty_|app_loyalty_|app_founder_loyalty_|set_loyalty_|''clique_loyalty'')') then
+               and p.prosrc ~ '(sim\.loyalty_|app_loyalty_|app_points_(balance|activity)|app_founder_loyalty_|set_loyalty_|''clique_loyalty'')') then
     raise exception 'refused, nothing changed: another function uses an object of 20270110000000';
   end if;
 end $$;
@@ -93,21 +97,27 @@ lock table ops.feature_switches, sim.reading_qualifications, social.posts in sha
 
 drop trigger reading_qualifications_loyalty on sim.reading_qualifications;
 drop trigger loyalty_post_hidden on social.posts;
+drop function public.app_founder_loyalty_reconciliation();
 drop function public.app_founder_loyalty_overview(timestamptz, timestamptz);
-drop function public.app_founder_loyalty_resolve_signal(bigint, text);
+drop function public.app_founder_loyalty_resolve_signal(bigint, text, text);
 drop function public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text);
 drop function public.app_founder_loyalty_reverse(bigint, text);
-drop function public.app_founder_loyalty_decide(bigint, boolean, text);
-drop function public.app_loyalty_activity(bigint, integer);
+drop function public.app_founder_loyalty_resolve_hold(bigint, text, text);
+drop function public.app_points_activity(timestamptz, integer);
+drop function public.app_points_balance();
 drop function public.app_loyalty_summary();
 drop function public.app_loyalty_award(uuid);
-drop function ops.set_loyalty_emergency(text, text, boolean, integer, integer, text);
+drop function ops.set_loyalty_emergency(text, text, boolean, boolean, integer, integer);
 drop function ops.set_loyalty_config(text, text, text);
 drop function sim.loyalty_on_qualification();
 drop function sim.loyalty_post_hidden();
-drop function sim.loyalty_reverse_award(bigint, text, text);
+drop function sim.loyalty_reverse_award(bigint, text, text, text);
 drop function sim.loyalty_award(uuid, uuid);
 drop function sim.loyalty_award_answer(sim.loyalty_awards, boolean);
+drop function sim.loyalty_integrity(sim.loyalty_configs, uuid, uuid, uuid, uuid, timestamptz);
+drop function sim.loyalty_reconcile();
+drop function sim.loyalty_points_activity(uuid, timestamptz, integer);
+drop function sim.loyalty_points_balance(uuid);
 drop function sim.loyalty_refusal(uuid, text);
 drop function sim.loyalty_explanation(text);
 drop function sim.loyalty_bonus_remaining(sim.loyalty_configs, uuid, uuid, timestamptz);

@@ -197,9 +197,11 @@ declare
   reading text[] := array['app_founder_reading_telemetry', 'app_reading_session_end', 'app_reading_session_report', 'app_reading_session_start'];
   -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile and the founder's backfill.
   integration text[] := array['app_founder_classification_backfill', 'app_observed_creator_profile'];
-  -- SP-MVP-EXT-001 C2 (20270110000000): the loyalty engine (refused or empty while clique_loyalty is off) and the founder's review.
-  loyalty text[] := array['app_founder_loyalty_decide', 'app_founder_loyalty_overview', 'app_founder_loyalty_resolve_signal',
-    'app_founder_loyalty_reverse', 'app_founder_loyalty_signal', 'app_loyalty_activity', 'app_loyalty_award', 'app_loyalty_summary'];
+  -- SP-MVP-EXT-001 C2 (20270110000000): the loyalty engine, the one balance and Points activity (refused or empty while
+  -- clique_loyalty is off), and the founder's hold resolution, signals, overview and reconciliation.
+  loyalty text[] := array['app_founder_loyalty_overview', 'app_founder_loyalty_reconciliation', 'app_founder_loyalty_resolve_hold',
+    'app_founder_loyalty_resolve_signal', 'app_founder_loyalty_reverse', 'app_founder_loyalty_signal', 'app_loyalty_award', 'app_loyalty_summary',
+    'app_points_activity', 'app_points_balance'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then

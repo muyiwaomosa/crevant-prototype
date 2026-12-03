@@ -15,12 +15,19 @@
 -- base cap, ordinary limits and emergency controls are configured
 -- independently; one award per member and canonical post; exact duplicates
 -- count once; the near-duplicate signal holds; review decisions, reversals
--- and restorations are ledger rows; immediate feedback through a reading
--- session; members see only their own account; founder functions are founder
--- only; the legacy ledger and reward settings are untouched; deletion
--- cascades.
+-- and restorations are ledger rows; integrity holds need corroboration
+-- (reciprocal engagement and pair concentration alone never hold; a highly
+-- active genuine member and mutually connected creators earn with no hold),
+-- each award is classified with its evidence, and the founder resolves holds
+-- and confirms findings; emergency controls pause earning with an accurate
+-- status, nothing pending, confirmed awards kept; one member-facing balance
+-- over the legacy and loyalty ledgers reconciles with no double counting;
+-- EB2 is expressible (loyalty-eb2, not approved); immediate feedback through
+-- a reading session; members see only their own account; founder functions
+-- are founder only; the legacy ledger and reward settings are untouched;
+-- deletion cascades.
 --
---   Members 00000c56 0001 founder, 0002.. viewers; creators 0101.. (one per scenario)
+--   Members 00000c56 0001 founder, 0002..0024 viewers; creators 0101..0141 (one per scenario)
 \set ON_ERROR_STOP on
 \o /dev/null
 
@@ -110,7 +117,8 @@ begin
   if (select c.approved from sim.loyalty_settings s join sim.loyalty_configs c on c.version = s.config_version where s.id)
      or (select config_version from sim.loyalty_settings) <> 'loyalty-v0'
      or (select c.base_cap_enabled or c.ordinary_limits_enabled from sim.loyalty_configs c where c.version = 'loyalty-v0')
-     or (select e.issuance_held or e.aggregate_daily_points is not null or e.creator_daily_points is not null from sim.loyalty_emergency e) then
+     or (select e.earning_paused or e.bonus_paused or e.aggregate_daily_points is not null or e.creator_daily_points is not null
+                or e.thresholds_approved from sim.loyalty_emergency e) then
     raise exception 'FAIL: clique loyalty: the seeded configuration claims approval, or a cap, limit or emergency control is on';
   end if;
   raise notice 'PASS: clique loyalty: clique_loyalty exists, off, set by the migration; loyalty-v0 is not approved; base uncapped, ordinary limits and emergency controls off';
@@ -119,20 +127,20 @@ end $$;
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
 select pg_temp.u(n), 'cl-' || n || '@example.test', now(), '{}'
-from (select '0001' n union all select lpad(g::text, 4, '0') from generate_series(2, 19) g
-      union all select lpad(g::text, 4, '0') from generate_series(101, 122) g) x;
+from (select '0001' n union all select lpad(g::text, 4, '0') from generate_series(2, 24) g
+      union all select lpad(g::text, 4, '0') from generate_series(101, 141) g) x;
 reset role;
 update public.profiles p set username = 'cl_' || x.n, display_name = 'Cl ' || x.n
-from (select '0001' n union all select lpad(g::text, 4, '0') from generate_series(2, 19) g
-      union all select lpad(g::text, 4, '0') from generate_series(101, 122) g) x where p.id = pg_temp.u(x.n);
+from (select '0001' n union all select lpad(g::text, 4, '0') from generate_series(2, 24) g
+      union all select lpad(g::text, 4, '0') from generate_series(101, 141) g) x where p.id = pg_temp.u(x.n);
 update ops.member_launch_settings set founder_user_id = pg_temp.u('0001') where id;
 select ops.grant_member_access(pg_temp.u('0001'), 'founder', 'cl-test');
 select ops.grant_member_access(pg_temp.u(x.n), 'fan', 'cl-test')
-from (select lpad(g::text, 4, '0') n from generate_series(2, 19) g union all select lpad(g::text, 4, '0') from generate_series(101, 122) g) x;
+from (select lpad(g::text, 4, '0') n from generate_series(2, 24) g union all select lpad(g::text, 4, '0') from generate_series(101, 141) g) x;
 insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(x.n), 'adult-v1', 'test'
-from (select '0001' n union all select lpad(g::text, 4, '0') from generate_series(2, 19) g
-      union all select lpad(g::text, 4, '0') from generate_series(101, 122) g) x
+from (select '0001' n union all select lpad(g::text, 4, '0') from generate_series(2, 24) g
+      union all select lpad(g::text, 4, '0') from generate_series(101, 141) g) x
 on conflict do nothing;
 
 -- Clique memberships (one creator per scenario, so no scenario changes another's cadence).
@@ -140,7 +148,11 @@ select pg_temp.join_clique(f, c, -0.1) from (values
   ('0002', '0101'), ('0003', '0102'), ('0004', '0103'), ('0004', '0104'), ('0005', '0105'), ('0005', '0106'),
   ('0006', '0107'), ('0007', '0108'), ('0016', '0109'), ('0008', '0110'), ('0008', '0111'), ('0008', '0112'),
   ('0009', '0116'), ('0017', '0117'), ('0010', '0118'), ('0011', '0119'), ('0012', '0119'), ('0013', '0119'),
-  ('0014', '0120'), ('0018', '0121'), ('0019', '0122')) v(f, c);
+  ('0014', '0120'), ('0018', '0121'), ('0019', '0122'),
+  -- false positives (a highly active member; mutually connected creators), the emergency pause, EB2
+  ('0020', '0123'), ('0021', '0123'), ('0124', '0125'), ('0125', '0124'),
+  ('0022', '0126'), ('0022', '0127'), ('0023', '0128')) v(f, c);
+select pg_temp.join_clique('0024', lpad(g::text, 4, '0'), -0.1) from generate_series(131, 141) g;
 
 create temp table c56_snap as
 select (select to_jsonb(r) - 'updated_at' - 'updated_by' from sim.reward_settings r where r.id) as settings,
@@ -158,7 +170,8 @@ begin
     raise exception 'FAIL: clique loyalty: switch off: % or an award was recorded', r;
   end if;
   if pg_temp.call('0009', 'select public.app_loyalty_summary()') <> '{"available": false}'::jsonb
-     or pg_temp.call('0009', 'select public.app_loyalty_activity()') <> '[]'::jsonb then
+     or pg_temp.call('0009', 'select public.app_points_balance()') <> '{"available": false}'::jsonb
+     or pg_temp.call('0009', 'select public.app_points_activity()') <> '[]'::jsonb then
     raise exception 'FAIL: clique loyalty: switch off: the reads are not empty';
   end if;
   if pg_temp.call('anon', 'select public.app_loyalty_summary()') ->> 'error' is null then
@@ -392,8 +405,8 @@ begin
     raise exception 'FAIL: clique loyalty: scenario 8: more than one award';
   end if;
   begin
-    insert into sim.loyalty_awards (member_id, canonical_post_id, post_id, creator_id, qualified_at, outcome, reason, config_version)
-    values (pg_temp.u('0009'), p, p, pg_temp.u('0116'), now(), 'not_awarded', 'already_counted', 'loyalty-v0');
+    insert into sim.loyalty_awards (member_id, canonical_post_id, post_id, creator_id, qualified_at, outcome, reason, config_version, integrity_class)
+    values (pg_temp.u('0009'), p, p, pg_temp.u('0116'), now(), 'not_awarded', 'already_counted', 'loyalty-v0', 'legitimate_high_volume');
     raise exception 'FAIL: clique loyalty: scenario 8: a second award row for the same member and canonical post was accepted';
   exception when unique_violation then null;
   end;
@@ -420,8 +433,12 @@ begin
                                       'Looks like a near duplicate of last week')))::text::bigint;
   r := pg_temp.view('0017', p, 1.11);
   if r ->> 'status' <> 'pending_review' or (r ->> 'pending')::boolean is not true or (r ->> 'pending_points')::int <> 6 or (r ->> 'total')::int <> 0
-     or r ->> 'explanation_key' <> 'points_pending_review' or r::text ~ 'near_duplicate' then
+     or r ->> 'explanation_key' <> 'points_pending_review' or r::text ~ 'near_duplicate|suspicious|integrity'
+     or r #>> '{review,status}' <> 'pending' or r #>> '{review,due_at}' is null then
     raise exception 'FAIL: clique loyalty: scenario 9 near duplicate held: %', r;
+  end if;
+  if (select integrity_class || ':' || (integrity ->> 'rule') from sim.loyalty_awards where id = (r ->> 'award')::bigint) <> 'suspicious:strong_signal' then
+    raise exception 'FAIL: clique loyalty: scenario 9: the held award is not classified suspicious by a strong signal';
   end if;
   if (pg_temp.call('0017', 'select public.app_loyalty_summary()') #>> '{points,pending}')::int <> 6 then
     raise exception 'FAIL: clique loyalty: scenario 9: the summary does not show the pending points';
@@ -432,72 +449,115 @@ begin
   raise notice 'PASS: clique loyalty: scenario 9: exact duplicates (same normalized text) count once for awards and consistency; a near-duplicate review signal holds the award, reported accurately as pending without naming the signal';
 end $$;
 
--- Scenario 10: coordinated creator-member farming: an integrity flag holds; the founder decides; the decision is a ledger row.
+-- Scenario 10: coordinated creator-member farming. Reciprocal engagement and pair concentration (one family: a
+-- relationship) never hold on their own; with independent corroboration (a referral lockstep) the awards are held for
+-- a temporary review, and the founder releases or declines each with a reason, as audited ledger rows.
 do $$
-declare a jsonb; r jsonb; sig bigint; avail int;
+declare a jsonb; r jsonb; one jsonb; s jsonb;
 begin
   insert into sim.integrity_flags (kind, member_id, other_id, day, detail, created_at)
-  values ('reciprocal_engagement', pg_temp.u('0010'), pg_temp.u('0118'), (pg_temp.at(0.9))::date, '{}', pg_temp.at(0.9));
+  values ('reciprocal_engagement', pg_temp.u('0010'), pg_temp.u('0118'), (pg_temp.at(0.9))::date, '{}', pg_temp.at(0.9)),
+         ('pair_concentration', pg_temp.u('0010'), pg_temp.u('0118'), (pg_temp.at(0.9))::date, '{}', pg_temp.at(0.9));
+  one := pg_temp.view('0010', pg_temp.post('0118', 1.0), 1.01);
+  if one ->> 'status' <> 'issued' or (one ->> 'total')::int <> 4
+     or (select integrity_class || ':' || (integrity ->> 'rule') from sim.loyalty_awards where id = (one ->> 'award')::bigint)
+        <> 'legitimate_reciprocal:relationship_signal_uncorroborated' then
+    raise exception 'FAIL: clique loyalty: scenario 10: relationship signals alone held or misclassified an award: %', one;
+  end if;
+  insert into sim.integrity_flags (kind, member_id, other_id, day, detail, created_at)
+  values ('referral_lockstep', pg_temp.u('0010'), pg_temp.u('0118'), (pg_temp.at(1.05))::date, '{}', pg_temp.at(1.05));
   a := pg_temp.burst('0010', '0118', 1, 3);
-  if exists (select 1 from jsonb_array_elements(a) x where x ->> 'status' <> 'pending_review') or pg_temp.tot(a, 'pending_points') <> 12
-     or pg_temp.tot(a, 'total') <> 0 then
+  if exists (select 1 from jsonb_array_elements(a) x where x ->> 'status' <> 'pending_review' or x #>> '{review,status}' <> 'pending')
+     or pg_temp.tot(a, 'pending_points') <> 12 or pg_temp.tot(a, 'total') <> 0 then
     raise exception 'FAIL: clique loyalty: scenario 10 holds: %', a;
   end if;
-  if pg_temp.call('0010', format('select public.app_founder_loyalty_decide(%s, false, %L)', a -> 0 ->> 'award', 'Confirmed collusion')) ->> 'error' is null then
-    raise exception 'FAIL: clique loyalty: scenario 10: a member decided a held award';
+  if (select array_agg(distinct integrity ->> 'rule') from sim.loyalty_awards where id in (select (x ->> 'award')::bigint from jsonb_array_elements(a) x))
+       <> array['corroborated_signals']
+     or (select hold_reasons from sim.loyalty_awards where id = (a -> 0 ->> 'award')::bigint)
+       @> array['reciprocal_engagement', 'pair_concentration', 'referral_lockstep'] is not true then
+    raise exception 'FAIL: clique loyalty: scenario 10: the hold does not record its corroborating evidence';
   end if;
-  r := pg_temp.call('0001', format('select public.app_founder_loyalty_decide(%s, false, %L)', a -> 0 ->> 'award', 'Confirmed collusion'));
-  if r ->> 'state' <> 'rejected' or pg_temp.award('0010', (a -> 0 ->> 'post')::uuid) ->> 'explanation_key' <> 'points_not_confirmed' then
+  if pg_temp.call('0010', format('select public.app_founder_loyalty_resolve_hold(%s, %L, %L)', a -> 0 ->> 'award', 'decline', 'Confirmed collusion')) ->> 'error' is null then
+    raise exception 'FAIL: clique loyalty: scenario 10: a member resolved a held award';
+  end if;
+  if pg_temp.call('0001', format('select public.app_founder_loyalty_resolve_hold(%s, %L, %L)', a -> 0 ->> 'award', 'later', 'Confirmed collusion')) ->> 'error' <> 'reason_required' then
+    raise exception 'FAIL: clique loyalty: scenario 10: an unknown decision was accepted';
+  end if;
+  r := pg_temp.call('0001', format('select public.app_founder_loyalty_resolve_hold(%s, %L, %L)', a -> 0 ->> 'award', 'decline', 'Confirmed collusion'));
+  if r ->> 'status' <> 'rejected' or r #>> '{review,status}' <> 'declined'
+     or pg_temp.award('0010', (a -> 0 ->> 'post')::uuid) ->> 'explanation_key' <> 'points_not_confirmed' then
     raise exception 'FAIL: clique loyalty: scenario 10 decline: %', r;
   end if;
-  r := pg_temp.call('0001', format('select public.app_founder_loyalty_decide(%s, true, %L)', a -> 1 ->> 'award', 'Reviewed: genuine'));
-  if r ->> 'state' <> 'issued' or (pg_temp.award('0010', (a -> 1 ->> 'post')::uuid) ->> 'total')::int <> 4 then
-    raise exception 'FAIL: clique loyalty: scenario 10 confirm: %', r;
+  r := pg_temp.call('0001', format('select public.app_founder_loyalty_resolve_hold(%s, %L, %L)', a -> 1 ->> 'award', 'release', 'Reviewed: genuine'));
+  if r ->> 'status' <> 'issued' or r #>> '{review,status}' <> 'released' or (pg_temp.award('0010', (a -> 1 ->> 'post')::uuid) ->> 'total')::int <> 4 then
+    raise exception 'FAIL: clique loyalty: scenario 10 release: %', r;
   end if;
-  avail := (pg_temp.call('0010', 'select public.app_loyalty_summary()') #>> '{points,available}')::int;
-  if avail <> 4 or (pg_temp.call('0010', 'select public.app_loyalty_summary()') #>> '{points,pending}')::int <> 4 then
-    raise exception 'FAIL: clique loyalty: scenario 10 balance %', avail;
+  s := pg_temp.call('0010', 'select public.app_loyalty_summary()');
+  if (s #>> '{points,available}')::int <> 8 or (s #>> '{points,pending}')::int <> 4 then
+    raise exception 'FAIL: clique loyalty: scenario 10 balance %', s -> 'points';
   end if;
-  if not exists (select 1 from sim.loyalty_ledger where status = 'rejected' and points = -4 and reason = 'Confirmed collusion')
-     or not exists (select 1 from sim.loyalty_ledger where status = 'approved' and points = 0 and reason = 'Reviewed: genuine') then
-    raise exception 'FAIL: clique loyalty: scenario 10: the decisions are not ledger rows';
+  if not exists (select 1 from sim.loyalty_ledger where status = 'rejected' and points = -4 and reason = 'Confirmed collusion' and actor = 'founder:' || pg_temp.u('0001'))
+     or not exists (select 1 from sim.loyalty_ledger where status = 'approved' and points = 0 and reason = 'Reviewed: genuine' and actor = 'founder:' || pg_temp.u('0001')) then
+    raise exception 'FAIL: clique loyalty: scenario 10: the decisions are not audited ledger rows';
   end if;
-  insert into c56_results values (10, 'Coordinated creator-member farming (integrity flag)', 4, 0, 4, 'building', 'all 3 held; founder declined 1, confirmed 1, 1 still pending',
-    'points_pending_review; points_not_confirmed');
-  raise notice 'PASS: clique loyalty: scenario 10: an integrity flag holds every award (pending, accurately reported); the founder declines or confirms with a reason, recorded as ledger rows';
+  insert into c56_results values (10, 'Coordinated creator-member farming (relationship signals, then a corroborating signal)', 8, 0, 8, 'building',
+    'relationship signals alone: earned (legitimate reciprocal); corroborated: 3 held, founder declined 1, released 1, 1 still pending',
+    'earned_base_points; points_pending_review; points_not_confirmed');
+  raise notice 'PASS: clique loyalty: scenario 10: reciprocal engagement and pair concentration alone never hold (legitimate reciprocal); corroborated by an independent signal the awards are held for a temporary review with a date; the founder releases or declines with a reason, audited ledger rows';
 end $$;
 
--- Scenario 11: several fake accounts farming one creator: the per-creator emergency ceiling holds, then declines; aggregate hold.
+-- Scenario 11: several fake accounts farming one creator: an account integrity signal (strong) holds each account's
+-- awards; a confirmed finding declines the held points and earns nothing more; a cleared one releases them.
 do $$
-declare a jsonb := '[]'; r jsonb; p uuid;
+declare a jsonb := '[]'; r jsonb; p uuid; sig jsonb := '{}'; m text;
 begin
-  perform ops.set_loyalty_emergency('loyalty-test', 'Test of the per-creator ceiling', false, null, 20, 'hold');
+  foreach m in array array['0011', '0012', '0013'] loop
+    sig := sig || jsonb_build_object(m, pg_temp.call('0001', format('select to_jsonb(public.app_founder_loyalty_signal(%L, %L, null, null, %L))',
+                                                                    'account_integrity', pg_temp.u(m), 'Account check: likely a fake account')));
+  end loop;
   for i in 1..3 loop
     p := pg_temp.post('0119', 2 + i * 0.01);
     a := a || pg_temp.view('0011', p, 2.04) || pg_temp.view('0012', p, 2.041) || pg_temp.view('0013', p, 2.042);
   end loop;
-  if (select count(*) from jsonb_array_elements(a) x where x ->> 'status' = 'issued') <> 5
-     or (select count(*) from jsonb_array_elements(a) x where x ->> 'status' = 'pending_review') <> 4 then
-    raise exception 'FAIL: clique loyalty: scenario 11 ceiling (hold): %', a;
+  if exists (select 1 from jsonb_array_elements(a) x where x ->> 'status' <> 'pending_review') or pg_temp.tot(a, 'pending_points') <> 36 then
+    raise exception 'FAIL: clique loyalty: scenario 11 holds: %', a;
   end if;
-  perform ops.set_loyalty_emergency('loyalty-test', 'Test of decline', false, null, 20, 'decline');
-  r := pg_temp.view('0011', pg_temp.post('0119', 2.045), 2.046);
-  if r ->> 'reason' <> 'emergency_limit' or r ->> 'explanation_key' <> 'points_temporarily_unavailable' then
-    raise exception 'FAIL: clique loyalty: scenario 11 ceiling (decline): %', r;
+  -- 0011: confirmed. Its held awards are declined and its later awards earn nothing.
+  if pg_temp.call('0001', format('select jsonb_build_object(%L, true) from (select public.app_founder_loyalty_resolve_signal(%s, %L, %L)) x',
+                                 'ok', sig ->> '0011', 'confirmed', 'Confirmed fake account')) ->> 'error' is not null then
+    raise exception 'FAIL: clique loyalty: scenario 11: the founder could not resolve a signal';
   end if;
-  perform ops.set_loyalty_emergency('loyalty-test', 'Test of holding all issuance', true, null, null, 'hold');
-  r := pg_temp.view('0012', pg_temp.post('0119', 3.1), 3.11);
-  if r ->> 'status' <> 'pending_review' or not exists (select 1 from sim.loyalty_awards where id = (r ->> 'award')::bigint and 'emergency_hold' = any (hold_reasons)) then
-    raise exception 'FAIL: clique loyalty: scenario 11 hold all: %', r;
+  for r in select x from jsonb_array_elements(a) x where x ->> 'award' in (select id::text from sim.loyalty_awards where member_id = pg_temp.u('0011')) loop
+    perform pg_temp.call('0001', format('select public.app_founder_loyalty_resolve_hold(%s, %L, %L)', r ->> 'award', 'decline', 'Confirmed fake account'));
+  end loop;
+  -- 0012: cleared. Its held awards are released.
+  if pg_temp.call('0001', format('select jsonb_build_object(%L, true) from (select public.app_founder_loyalty_resolve_signal(%s, %L, %L)) x',
+                                 'ok', sig ->> '0012', 'cleared', 'Account check passed')) ->> 'error' is not null then
+    raise exception 'FAIL: clique loyalty: scenario 11: the founder could not resolve a signal';
   end if;
-  perform ops.set_loyalty_emergency('loyalty-test', 'Back to normal', false, null, null, 'hold');
-  if (select count(*) from sim.loyalty_control_events where setting = 'emergency' and actor = 'loyalty-test') <> 4 then
-    raise exception 'FAIL: clique loyalty: scenario 11: emergency changes are not recorded';
+  for r in select x from jsonb_array_elements(a) x where x ->> 'award' in (select id::text from sim.loyalty_awards where member_id = pg_temp.u('0012')) loop
+    perform pg_temp.call('0001', format('select public.app_founder_loyalty_resolve_hold(%s, %L, %L)', r ->> 'award', 'release', 'Account check passed'));
+  end loop;
+  p := pg_temp.post('0119', 2.5);
+  r := pg_temp.view('0011', p, 2.51);
+  if r ->> 'status' <> 'not_awarded' or r ->> 'reason' <> 'integrity_confirmed' or r ->> 'explanation_key' <> 'not_earned_after_review'
+     or (r ->> 'pending_points')::int <> 0
+     or (select integrity_class from sim.loyalty_awards where id = (r ->> 'award')::bigint) <> 'confirmed_duplicate_or_fraud' then
+    raise exception 'FAIL: clique loyalty: scenario 11: a confirmed finding still earned: %', r;
   end if;
-  insert into c56_results values (11, 'Three fake accounts farming one creator in a day (emergency ceiling 20 a creator for the test)', 20, 0, 20,
-    'building', 'per-creator ceiling: 5 issued, 4 held; decline mode refuses; hold-all holds',
-    'points_pending_review; points_temporarily_unavailable');
-  raise notice 'PASS: clique loyalty: scenario 11: the per-creator emergency ceiling holds (or declines) awards past it, and holding all issuance holds every new award; ordinary members are untouched while the controls are off; changes are recorded';
+  r := pg_temp.view('0012', p, 2.511);
+  if r ->> 'status' <> 'issued' or (r ->> 'total')::int <> 4 then
+    raise exception 'FAIL: clique loyalty: scenario 11: a cleared account did not earn: %', r;
+  end if;
+  if (pg_temp.call('0011', 'select public.app_loyalty_summary()') #>> '{points,available}')::int <> 0
+     or (pg_temp.call('0012', 'select public.app_loyalty_summary()') #>> '{points,available}')::int <> 16
+     or (pg_temp.call('0013', 'select public.app_loyalty_summary()') #>> '{points,pending}')::int <> 12 then
+    raise exception 'FAIL: clique loyalty: scenario 11 balances';
+  end if;
+  insert into c56_results values (11, 'Three fake accounts farming one creator (account integrity signals)', 16, 0, 16, 'building',
+    'strong signal: all 9 held; confirmed account: declined, then earns nothing; cleared account: released (16); third still pending',
+    'points_pending_review; points_not_confirmed; not_earned_after_review');
+  raise notice 'PASS: clique loyalty: scenario 11: a strong signal (account integrity) holds; a confirmed finding declines the held points and earns nothing more (confirmed duplicate or fraud); a cleared finding releases them';
 end $$;
 
 -- Scenario 12: a member reaching the bonus limit keeps earning base points (the founder's example: 52 points).
@@ -521,6 +581,91 @@ begin
   insert into c56_results values (12, 'Member reaching the bonus limit (boosted, 10 eligible posts in a week)', 40, 12, 52,
     'boosted', 'none', 'earned_with_points_boost x3, then bonus_used_up_still_earning_base x7');
   raise notice 'PASS: clique loyalty: scenario 12: 10 eligible posts with a 2x boost on the first 3 earn 52 points, not 24; after the bonus allocation every answer says bonus used up, still earning base';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Emergency earning pauses (economic or operational, not integrity holds): the member sees earning paused, nothing is
+-- pending or owed, confirmed awards are kept; a bonus pause keeps base; a creator ceiling stops earning past it.
+do $$
+declare r jsonb; s jsonb; b0 jsonb; b1 jsonb; n_ledger bigint;
+begin
+  r := pg_temp.view('0021', pg_temp.post('0123', 12.0), 12.01);
+  if r ->> 'status' <> 'issued' then
+    raise exception 'FAIL: clique loyalty: emergency: the first award: %', r;
+  end if;
+  b0 := pg_temp.call('0021', 'select public.app_points_balance()');
+  perform ops.set_loyalty_emergency('loyalty-test', 'Test of an earning pause', true, false, null, null);
+  s := pg_temp.call('0021', 'select public.app_loyalty_summary()');
+  if s ->> 'earning_status' <> 'earning_paused' or s ->> 'earning_status_explanation_key' <> 'earning_paused' then
+    raise exception 'FAIL: clique loyalty: emergency: the member is not told earning is paused: %', s;
+  end if;
+  n_ledger := (select count(*) from sim.loyalty_ledger);
+  r := pg_temp.view('0021', pg_temp.post('0123', 12.02), 12.03);
+  b1 := pg_temp.call('0021', 'select public.app_points_balance()');
+  if r ->> 'status' <> 'not_awarded' or r ->> 'reason' <> 'earning_paused' or r ->> 'explanation_key' <> 'earning_paused'
+     or (r ->> 'pending')::boolean or (r ->> 'pending_points')::int <> 0 or r #>> '{review,status}' <> 'none'
+     or (select count(*) from sim.loyalty_ledger) <> n_ledger
+     or b1 ->> 'balance' <> b0 ->> 'balance' or (b1 ->> 'pending')::int <> 0 then
+    raise exception 'FAIL: clique loyalty: emergency pause: % (balance % then %)', r, b0, b1;
+  end if;
+  -- A pause ends; nothing was owed, so the paused post stays not earned, and earning resumes.
+  perform ops.set_loyalty_emergency('loyalty-test', 'Pause lifted', false, false, null, null);
+  if pg_temp.award('0021', (r ->> 'post')::uuid) ->> 'reason' <> 'earning_paused'
+     or pg_temp.view('0021', pg_temp.post('0123', 12.04), 12.05) ->> 'status' <> 'issued' then
+    raise exception 'FAIL: clique loyalty: emergency: after the pause';
+  end if;
+  -- A bonus pause: base continues, the bonus does not, and the member is told so.
+  perform ops.set_loyalty_emergency('loyalty-test', 'Test of a bonus pause', false, true, null, null);
+  r := pg_temp.view('0014', pg_temp.post('0120', 5.1), 5.11);
+  if r ->> 'status' <> 'issued' or (r ->> 'base')::int <> 4 or (r ->> 'bonus')::int <> 0 or r ->> 'explanation_key' <> 'bonus_paused_still_earning_base'
+     or pg_temp.call('0014', 'select public.app_loyalty_summary()') ->> 'earning_status' <> 'bonus_paused' then
+    raise exception 'FAIL: clique loyalty: emergency bonus pause: %', r;
+  end if;
+  -- A per-creator daily ceiling of 8: past it, earning is paused for that award (not held).
+  perform ops.set_loyalty_emergency('loyalty-test', 'Test of a creator ceiling', false, false, null, 8);
+  r := pg_temp.view('0020', pg_temp.post('0123', 12.06), 12.07);
+  if r ->> 'status' <> 'not_awarded' or r ->> 'reason' <> 'emergency_limit' or r ->> 'explanation_key' <> 'earning_paused' or (r ->> 'pending')::boolean then
+    raise exception 'FAIL: clique loyalty: emergency ceiling: %', r;
+  end if;
+  perform ops.set_loyalty_emergency('loyalty-test', 'Back to normal', false, false, null, null);
+  -- Confirmed awards are preserved throughout.
+  if exists (select 1 from sim.loyalty_ledger where status in ('reversal', 'rejected') and actor = 'engine')
+     or (pg_temp.call('0021', 'select public.app_points_balance()') ->> 'balance')::int <> (b0 ->> 'balance')::int + 4
+     or (select count(*) from sim.loyalty_control_events where setting = 'emergency' and actor = 'loyalty-test') <> 5
+     or exists (select 1 from sim.loyalty_awards where 'emergency_hold' = any (hold_reasons) or 'emergency_limit' = any (hold_reasons)) then
+    raise exception 'FAIL: clique loyalty: emergency: a confirmed award changed, a change was not recorded, or a pause held an award';
+  end if;
+  raise notice 'PASS: clique loyalty: emergency controls are earning pauses, not holds: the member sees earning paused, nothing is pending or owed, confirmed awards are kept; a bonus pause keeps base; a creator ceiling stops earning past it; every change is recorded';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- False positives: a highly active genuine member and mutually connected creators earn with no hold.
+do $$
+declare a jsonb := '[]'; b jsonb := '[]'; p uuid;
+begin
+  -- 40 eligible posts in a week, every one enjoyed, with a consumption velocity flag: volume is never evidence.
+  insert into sim.integrity_flags (kind, member_id, day, detail, created_at)
+  values ('consumption_velocity', pg_temp.u('0020'), (pg_temp.at(10))::date, '{}', pg_temp.at(10));
+  a := pg_temp.burst('0020', '0123', 10, 40);
+  if exists (select 1 from jsonb_array_elements(a) x where x ->> 'status' <> 'issued') or pg_temp.tot(a, 'total') <> 160
+     or exists (select 1 from sim.loyalty_awards where member_id = pg_temp.u('0020') and integrity_class <> 'legitimate_high_volume') then
+    raise exception 'FAIL: clique loyalty: false positive: a highly active genuine member was held or misclassified: %', a;
+  end if;
+  -- Two creators in each other's Clique, enjoying each other's posts, flagged reciprocal and concentrated both ways.
+  insert into sim.integrity_flags (kind, member_id, other_id, day, detail, created_at)
+  select k, pg_temp.u(m), pg_temp.u(o), (pg_temp.at(10))::date, '{}', pg_temp.at(10)
+  from unnest(array['reciprocal_engagement', 'pair_concentration']) k, (values ('0124', '0125'), ('0125', '0124')) v(m, o);
+  for i in 1..4 loop
+    p := pg_temp.post('0125', 10 + i * 0.1);
+    b := b || pg_temp.view('0124', p, 10 + i * 0.1 + 0.01);
+    p := pg_temp.post('0124', 10 + i * 0.1 + 0.02);
+    b := b || pg_temp.view('0125', p, 10 + i * 0.1 + 0.03);
+  end loop;
+  if exists (select 1 from jsonb_array_elements(b) x where x ->> 'status' <> 'issued') or pg_temp.tot(b, 'total') <> 32
+     or exists (select 1 from sim.loyalty_awards where member_id in (pg_temp.u('0124'), pg_temp.u('0125')) and integrity_class <> 'legitimate_reciprocal') then
+    raise exception 'FAIL: clique loyalty: false positive: mutually connected creators were held or misclassified: %', b;
+  end if;
+  raise notice 'PASS: clique loyalty: false positives: a highly active genuine member (40 posts in a week, velocity flag) earns every point, legitimate high volume; mutually connected creators in each other''s Clique, flagged reciprocal and concentrated, earn with no hold, legitimate reciprocal';
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -614,9 +759,11 @@ begin
   end if;
   update social.posts set hidden_at = null, deleted_at = null where id = p;
   after := (pg_temp.call('0002', 'select public.app_loyalty_summary()') #>> '{points,available}')::int;
-  act := pg_temp.call('0002', 'select public.app_loyalty_activity(null, 5)');
+  act := pg_temp.call('0002', 'select public.app_points_activity(null, 5)');
   if before <> 114 or mid <> 106 or after <> 114 or jsonb_array_length(act) <> 5
-     or act -> 0 ->> 'explanation_key' <> 'points_restored' or act -> 2 ->> 'explanation_key' <> 'points_reversed' then
+     or act -> 0 ->> 'explanation_key' <> 'points_restored' or act -> 2 ->> 'explanation_key' <> 'points_reversed'
+     or act -> 2 ->> 'source' <> 'clique_loyalty' or act -> 2 ->> 'rule_version' <> 'loyalty-v0' or act -> 2 ->> 'actor' is not null
+     or act -> 2 ->> 'financial_eligibility' <> 'simulated_not_redeemable' or act -> 2 ->> 'funding_class' <> 'unfunded_simulated' then
     raise exception 'FAIL: clique loyalty: hide and restore: % % % %', before, mid, after, act;
   end if;
   raise notice 'PASS: clique loyalty: hiding a post reverses its base and bonus entries (new rows), unhiding restores them; Points activity shows each';
@@ -634,6 +781,138 @@ begin
     raise exception 'FAIL: clique loyalty: an award was reversed twice';
   end if;
   raise notice 'PASS: clique loyalty: the founder reverses an award once, with a reason, as new ledger rows';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- One member-facing balance over the legacy gam2-v1 ledger and the loyalty ledger, reconciled with no double counting.
+-- Legacy fixture for 0002 (written as the owner, test only): recognized 3; pending 5; approved 7; reversed 2; settled 6.
+-- The member's earlier legacy entries (from ordinary activity in this test) stay as they are.
+create temp table c56_legacy as
+select coalesce(sum(l.points) filter (where l.reverses is null and sim.award_state(l.id) in ('recognized', 'approved')), 0)::int as confirmed,
+       coalesce(sum(l.points) filter (where l.reverses is null and sim.award_state(l.id) = 'pending_review'), 0)::int as pending
+from sim.points_ledger l where l.member_id = pg_temp.u('0002');
+insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key)
+values (pg_temp.u('0002'), 'like', 3, false, 'recognized', 'gam2-v1', 'c56:l1'),
+       (pg_temp.u('0002'), 'comment', 5, true, 'pending_review', 'gam2-v1', 'c56:l2'),
+       (pg_temp.u('0002'), 'comment', 7, true, 'pending_review', 'gam2-v1', 'c56:l3'),
+       (pg_temp.u('0002'), 'like', 2, false, 'recognized', 'gam2-v1', 'c56:l4'),
+       (pg_temp.u('0002'), 'comment', 6, true, 'pending_review', 'gam2-v1', 'c56:l5');
+insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, reverses)
+select pg_temp.u('0002'), l.action, x.pts, l.redeemable, x.st, 'gam2-v1', 'c56:d:' || x.k, l.id
+from (values ('c56:l3', 0, 'approved', 1), ('c56:l4', -2, 'reversal', 2), ('c56:l5', 0, 'approved', 3)) x(src, pts, st, k)
+join sim.points_ledger l on l.source_key = x.src;
+insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key, reverses)
+select pg_temp.u('0002'), l.action, -6, true, 'settled', 'gam2-v1', 'c56:settle', l.id from sim.points_ledger l where l.source_key = 'c56:l5';
+do $$
+declare b jsonb; s jsonb; act jsonb; r jsonb; legacy_before jsonb;
+begin
+  legacy_before := (select jsonb_agg(to_jsonb(l) order by l.id) from sim.points_ledger l where l.member_id = pg_temp.u('0002'));
+  b := pg_temp.call('0002', 'select public.app_points_balance()');
+  s := pg_temp.call('0002', 'select public.app_loyalty_summary()');
+  if (b ->> 'available')::boolean is not true
+     or (b ->> 'balance')::int <> (select confirmed from c56_legacy) + 10 + (s #>> '{points,available}')::int
+     or (b ->> 'pending')::int <> (select pending from c56_legacy) + 5 + (s #>> '{points,pending}')::int
+     or (b ->> 'redeemable')::boolean or b ->> 'valuation' <> 'none' or b ->> 'currency' <> 'connection_points'
+     or b #>> '{sources,0,source}' <> 'gam2-v1' or (b #>> '{sources,0,confirmed}')::int <> (select confirmed from c56_legacy) + 10 or (b #>> '{sources,0,settled_simulated}')::int <> 6
+     or b #>> '{sources,1,source}' <> 'clique_loyalty' or b #>> '{sources,1,financial_eligibility}' <> 'simulated_not_redeemable'
+     or b #>> '{sources,1,rule_versions}' !~ 'loyalty-v0' or b #>> '{sources,0,rule_versions}' !~ 'gam2-v1' then
+    raise exception 'FAIL: clique loyalty: the one balance: % (summary %)', b, s -> 'points';
+  end if;
+  act := pg_temp.call('0002', 'select public.app_points_activity(null, 200)');
+  if (select sum((x ->> 'points')::int) filter (where (x ->> 'counts_in_balance')::boolean) from jsonb_array_elements(act) x) <> (b ->> 'balance')::int
+     or not exists (select 1 from jsonb_array_elements(act) x where x ->> 'source' = 'gam2-v1' and x ->> 'explanation_key' = 'points_settled_simulated')
+     or exists (select 1 from jsonb_array_elements(act) x where x ->> 'explanation_key' is null or x ->> 'rule_version' is null
+                or x ->> 'funding_class' is null or x ->> 'financial_eligibility' is null) then
+    raise exception 'FAIL: clique loyalty: Points activity does not explain the balance';
+  end if;
+  r := sim.loyalty_reconcile();
+  if (r ->> 'ok')::boolean is not true or (r ->> 'displayed_total')::bigint <> (r ->> 'legacy_total')::bigint + (r ->> 'loyalty_total')::bigint then
+    raise exception 'FAIL: clique loyalty: reconciliation: %', r;
+  end if;
+  if (pg_temp.call('0001', 'select public.app_founder_loyalty_reconciliation()') ->> 'ok')::boolean is not true
+     or pg_temp.call('0002', 'select public.app_founder_loyalty_reconciliation()') ->> 'error' is null then
+    raise exception 'FAIL: clique loyalty: the founder reconciliation';
+  end if;
+  -- An award can't be issued twice, and a key in both ledgers is caught.
+  begin
+    insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key)
+    select member_id, award_id, component, status, points, config_version, source_key || ':again' from sim.loyalty_ledger
+    where reverses is null and member_id = pg_temp.u('0002') limit 1;
+    raise exception 'FAIL: clique loyalty: an award component was issued twice';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key)
+    select pg_temp.u('0002'), 'like', 1, false, 'recognized', 'gam2-v1', source_key from sim.loyalty_ledger limit 1;
+    r := sim.loyalty_reconcile();
+    if (r ->> 'ok')::boolean or r -> 'failures' -> 0 ->> 'check' <> 'source_keys' then
+      raise exception 'FAIL: clique loyalty: reconciliation missed a key in both ledgers: %', r;
+    end if;
+    raise exception 'c56 undo';
+  exception when raise_exception then
+    if sqlerrm <> 'c56 undo' then raise; end if;
+  end;
+  if (select jsonb_agg(to_jsonb(l) order by l.id) from sim.points_ledger l where l.member_id = pg_temp.u('0002')) <> legacy_before then
+    raise exception 'FAIL: clique loyalty: reading the balance changed the legacy ledger';
+  end if;
+  raise notice 'PASS: clique loyalty: one balance: legacy gam2-v1 confirmed (read only; pending and settled apart) plus loyalty confirmed, simulated and never redeemable, with each source''s rule versions, funding and eligibility; Points activity explains every entry and adds up to the balance; the reconciliation proves no double counting and catches a key in both ledgers; an award component cannot be issued twice';
+end $$;
+
+-- EB2 (06-LOYALTY-REWARDS.md Part 1, R8 to R11) is expressible as configuration (loyalty-eb2, not approved).
+do $$
+declare c sim.loyalty_configs; a jsonb := '[]'; w jsonb; r jsonb; bon jsonb := '[]';
+begin
+  select * into c from sim.loyalty_configs where version = 'loyalty-eb2';
+  if c.approved or c.base_points <> 4 or c.base_cap_enabled or c.bonus_mechanism <> 'periodic_consistency' or c.bonus_period_days <> 7
+     or c.periodic_bonus_intro <> 4 or c.periodic_bonus_boosted <> 10 or c.member_bonus_budget <> 100 or c.intro_credits <> 1 or c.boost_credits <> 4
+     or c.member_absence_pause_periods <> 2 or c.member_absence_pause_window_periods <> 12 or c.max_earning_creators <> 25
+     or c.replacement_cooldown_hours <> 336 or c.ordinary_limits_enabled then
+    raise exception 'FAIL: clique loyalty: loyalty-eb2 is not EB2 or claims approval: %', to_jsonb(c);
+  end if;
+  perform pg_temp.use_config('loyalty-eb2');
+  -- Weekly consistency bonus per creator: Connected (base only), Boost after 1 credited week (+4 a week), Boost Plus after 4 (+10).
+  for wk in 0..5 loop
+    w := pg_temp.burst('0022', '0126', wk, 3);
+    a := a || w;
+    bon := bon || to_jsonb(pg_temp.tot(w, 'bonus'));
+  end loop;
+  if bon <> '[0, 4, 4, 4, 10, 10]'::jsonb or pg_temp.tot(a, 'base') <> 72 or a -> 12 #>> '{boost,status}' <> 'boosted' then
+    raise exception 'FAIL: clique loyalty: EB2 weekly bonus: % %', bon, a -> 12;
+  end if;
+  -- A creator going quiet costs nothing: weeks 0 and 1 enjoyed, week 2 silent, week 3 still 2 credits (Boost).
+  perform pg_temp.burst('0022', '0127', 0, 2);
+  perform pg_temp.burst('0022', '0127', 1, 2);
+  r := pg_temp.burst('0022', '0127', 3, 1) -> 0;
+  if (r #>> '{progress,credits}')::int <> 2 or r #>> '{boost,status}' <> 'introductory' or (r ->> 'bonus')::int <> 4 then
+    raise exception 'FAIL: clique loyalty: EB2: a quiet creator cost progress: %', r;
+  end if;
+  -- A member who is away is paused: 5 weeks enjoyed, 3 weeks away from Splitpost while the creator posts, back as Boost Plus.
+  for wk in 0..4 loop
+    perform pg_temp.burst('0023', '0128', wk, 2);
+  end loop;
+  for wk in 5..7 loop
+    perform pg_temp.burst('0023', '0128', wk, 2, 0);
+  end loop;
+  r := pg_temp.burst('0023', '0128', 8, 1) -> 0;
+  if r #>> '{boost,status}' <> 'boosted' or (r ->> 'bonus')::int <> 10 or (r #>> '{progress,paused_periods}')::int <> 2 then
+    raise exception 'FAIL: clique loyalty: EB2: time away cost progress: %', r;
+  end if;
+  -- The member bonus budget of 100 a week: 11 creators at Boost Plus pay 10 each until 100; base never stops.
+  for wk in 0..3 loop
+    for g in 131..141 loop
+      perform pg_temp.burst('0024', lpad(g::text, 4, '0'), wk, 1);
+    end loop;
+  end loop;
+  a := '[]';
+  for g in 131..141 loop
+    a := a || pg_temp.burst('0024', lpad(g::text, 4, '0'), 4, 1);
+  end loop;
+  if pg_temp.tot(a, 'bonus') <> 100 or pg_temp.tot(a, 'base') <> 44 or a -> 10 ->> 'explanation_key' <> 'bonus_used_up_still_earning_base'
+     or (a -> 10 ->> 'base')::int <> 4 then
+    raise exception 'FAIL: clique loyalty: EB2 bonus budget: %', a;
+  end if;
+  perform pg_temp.use_config('loyalty-v0');
+  raise notice 'PASS: clique loyalty: EB2 is expressible and not approved: base 4 uncapped; +4 a week at Boost (1 credited week), +10 at Boost Plus (4); a quiet creator costs nothing; a member away is paused; a 100 a week bonus budget while base continues';
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -669,8 +948,8 @@ begin
      or (r ->> 'simulated')::boolean is not true or (r ->> 'redeemable')::boolean then
     raise exception 'FAIL: clique loyalty: the summary: %', r;
   end if;
-  if exists (select 1 from jsonb_array_elements(pg_temp.call('0002', 'select public.app_loyalty_activity(null, 200)')) x
-             where x ->> 'creator' <> pg_temp.u('0101')::text) then
+  if exists (select 1 from jsonb_array_elements(pg_temp.call('0002', 'select public.app_points_activity(null, 200)')) x
+             where x ->> 'source' = 'clique_loyalty' and x ->> 'creator' <> pg_temp.u('0101')::text) then
     raise exception 'FAIL: clique loyalty: the activity shows another member''s entries';
   end if;
   if pg_temp.call('0002', 'select public.app_founder_loyalty_overview()') ->> 'error' is null
@@ -679,7 +958,8 @@ begin
   end if;
   r := pg_temp.call('0001', 'select public.app_founder_loyalty_overview(now() - interval ''1 year'', now() + interval ''1 day'')');
   if (r ->> 'switch_on')::boolean is not true or r #>> '{config,version}' <> 'loyalty-v0' or (r #>> '{config,approved}')::boolean
-     or jsonb_array_length(r -> 'pending_review') < 1 or jsonb_array_length(r -> 'open_signals') <> 1 or (r #>> '{issued,base}')::int <= 0 then
+     or jsonb_array_length(r -> 'pending_review') < 1 or jsonb_array_length(r -> 'open_signals') <> 2 or (r #>> '{issued,base}')::int <= 0
+     or (r #>> '{integrity_classes,legitimate_reciprocal}')::int < 1 or r -> 'pending_review' -> 0 -> 'integrity' ->> 'rule' is null then
     raise exception 'FAIL: clique loyalty: the founder overview: %', r;
   end if;
   if (select to_jsonb(s) - 'updated_at' - 'updated_by' from sim.reward_settings s where s.id) <> (select settings from c56_snap)

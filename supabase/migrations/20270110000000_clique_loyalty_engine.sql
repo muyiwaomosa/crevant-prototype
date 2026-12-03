@@ -11,18 +11,31 @@
 --        base earning     base points per eligible post, and an optional base
 --                         cap (off by default: uncapped);
 --        bonus earning    none, a boosted post allocation, a periodic
---                         consistency bonus or a diminishing rate, with an
+--                         consistency bonus (EB2's weekly consistency bonus
+--                         per creator) or a diminishing rate, with an
 --                         optional bonus budget per member;
 --        progression      consistency against each creator's own cadence (a
 --                         period with no new posts is neutral; a creator who
 --                         posts little is judged on their latest posts), an
---                         introductory benefit, grace for member absence and
---                         a label for long creator silence (progress is never
+--                         introductory benefit, grace for member absence
+--                         (optionally a pause: time away costs nothing) and a
+--                         label for long creator silence (progress is never
 --                         lost to it);
+--        integrity holds  proportionate and corroborated: one strong signal
+--                         (artificial playback, automation, a near duplicate,
+--                         a person's review) or signals from at least two
+--                         independent families; reciprocal engagement and
+--                         pair concentration are one family (a relationship)
+--                         and never hold on their own; volume is never
+--                         evidence;
 --        ordinary limits  optional, off by default;
---      and, separately, emergency controls (sim.loyalty_emergency: hold all
---      new awards, a platform-wide and a per-creator daily ceiling, hold or
---      decline past them), all off.
+--      and, separately, emergency controls (sim.loyalty_emergency): economic
+--      or operational earning pauses (pause all earning, pause the bonus, a
+--      platform-wide and a per-creator daily ceiling), all off. A pause is not
+--      an integrity hold: the award is recorded as not earned with an accurate
+--      "earning paused" status, nothing is pending, nothing is owed later, and
+--      confirmed awards are never touched. Thresholds and who may activate
+--      them are configuration, not approved.
 --   2. The award path from a stream C qualification (sim.reading_qualifications,
 --      20270106000000): one award per member and canonical post (a unique
 --      constraint), never for one's own posts, only for a creator in the
@@ -32,15 +45,29 @@
 --      slot, and removal is never blocked), only for new content (a window
 --      after publication, and published after the creator joined the Clique).
 --      Likes, comments, saves, reposts and repeated opens never reach it.
---      Integrity signals hold an award for review (accurately reported as
---      pending). Base and bonus are separate entries of the same Connection
---      Points currency in an append-only ledger with the existing pattern
---      (source keys, decision and reversal rows); the legacy gam2-v1 ledger
---      (sim.points_ledger) is not written or changed.
+--      Each award is classified (legitimate high volume, legitimate
+--      reciprocal, suspicious, confirmed duplicate or fraud) with the evidence
+--      that decided it, for the founder (never shown to the member). A
+--      suspicious award is held for a temporary review (accurately reported as
+--      pending, with a review date) and resolved by the founder (release or
+--      decline, with a reason, audited); a confirmed finding earns nothing.
+--      Base and bonus are separate entries of the same Connection Points
+--      currency in an append-only ledger with the existing pattern (source
+--      keys, decision and reversal rows), each carrying its source, rule
+--      version, funding classification and financial eligibility (simulated,
+--      not redeemable); the legacy gam2-v1 ledger (sim.points_ledger) is not
+--      written or changed.
 --   3. Immediate server-confirmed feedback: the award answers base, bonus,
 --      total, boost status, progress and, when nothing is awarded, a reason
 --      and a member-facing explanation key.
---   4. Canonical posts: reposts already point to the original; an exact
+--   4. One member-facing balance (app_points_balance): the legacy gam2-v1
+--      confirmed balance (read only, never converted or repriced) plus the
+--      loyalty ledger's confirmed points, with the breakdown by source; one
+--      Points activity (app_points_activity) that explains every entry of both
+--      ledgers; a founder reconciliation (app_founder_loyalty_reconciliation)
+--      that proves nothing is counted twice. The displayed balance is never
+--      redeemable value.
+--   5. Canonical posts: reposts already point to the original; an exact
 --      duplicate of the author's earlier post (same normalized text and media)
 --      counts as that post. Near duplicates have a review-signal interface
 --      (sim.loyalty_near_duplicate_signal, no detector yet).
@@ -115,6 +142,10 @@ create table sim.loyalty_configs (
   max_credits                    integer not null check (max_credits between 1 and 1000),
   member_absence_grace_periods   integer not null check (member_absence_grace_periods between 0 and 52),
   grace_window_periods           integer not null check (grace_window_periods between 1 and 104),
+  -- Member absence pause: a period in which the member enjoyed nothing at all on Splitpost is paused (neutral), up to
+  -- member_absence_pause_periods in member_absence_pause_window_periods. Null: no pause (absence counts as misses).
+  member_absence_pause_periods   integer check (member_absence_pause_periods between 0 and 104),
+  member_absence_pause_window_periods integer check (member_absence_pause_window_periods between 1 and 104),
   miss_penalty_credits           integer not null check (miss_penalty_credits between 0 and 100),
   creator_silence_grace_periods  integer check (creator_silence_grace_periods between 0 and 104),
   -- Eligibility.
@@ -122,9 +153,13 @@ create table sim.loyalty_configs (
   require_post_after_clique_join boolean not null,
   max_earning_creators           integer not null check (max_earning_creators between 1 and 100),
   replacement_cooldown_hours     integer not null check (replacement_cooldown_hours between 0 and 8760),
-  -- Review holds (integrity signals: a hold pauses, it never takes anything).
-  hold_flag_kinds                text[] not null default '{}',
+  -- Integrity holds (proportionate): a hold needs one strong signal kind, or signals of at least
+  -- integrity_min_families independent families. Kinds in neither list (consumption_velocity: volume) are never evidence.
+  integrity_strong_kinds         text[] not null default '{}',
+  integrity_signal_families      jsonb not null default '{}'::jsonb check (pg_catalog.jsonb_typeof(integrity_signal_families) = 'object'),
+  integrity_min_families         integer not null check (integrity_min_families between 2 and 10),
   hold_flag_lookback_days        integer not null check (hold_flag_lookback_days between 1 and 365),
+  review_hold_days               integer not null check (review_hold_days between 1 and 90),
   -- Ordinary limits: optional, off by default.
   ordinary_limits_enabled        boolean not null default false,
   ordinary_member_daily_points   integer check (ordinary_member_daily_points > 0),
@@ -142,7 +177,9 @@ create table sim.loyalty_configs (
     when 'periodic_consistency' then periodic_bonus_intro is not null and periodic_bonus_boosted is not null
     else true end),
   constraint loyalty_configs_ordinary check (not ordinary_limits_enabled
-    or ordinary_member_daily_points is not null or ordinary_creator_daily_points is not null)
+    or ordinary_member_daily_points is not null or ordinary_creator_daily_points is not null),
+  constraint loyalty_configs_absence_pause check ((member_absence_pause_periods is null) = (member_absence_pause_window_periods is null)),
+  constraint loyalty_configs_integrity check (not (integrity_signal_families ?| integrity_strong_kinds))
 );
 comment on table sim.loyalty_configs is 'SP-MVP-EXT-001 C2 (20270110000000): versioned Clique loyalty configuration. Base earning, bonus earning, relationship progression, ordinary limits and review holds are each set independently; emergency controls live apart (sim.loyalty_emergency). Append-only: a change is a new version. approved = false means the values are illustrative and not approved by the founder (founder direction Dec 3, 7.2 and 7.12).';
 create trigger loyalty_configs_append_only before update or delete on sim.loyalty_configs
@@ -157,7 +194,8 @@ insert into sim.loyalty_configs (
   consistency_period_days, consistency_share, consistency_min_latest_posts, intro_credits, boost_credits, max_credits,
   member_absence_grace_periods, grace_window_periods, miss_penalty_credits, creator_silence_grace_periods,
   new_content_window_hours, require_post_after_clique_join, max_earning_creators, replacement_cooldown_hours,
-  hold_flag_kinds, hold_flag_lookback_days, ordinary_limits_enabled, source)
+  integrity_strong_kinds, integrity_signal_families, integrity_min_families, hold_flag_lookback_days, review_hold_days,
+  ordinary_limits_enabled, source)
 values (
   'loyalty-v0', false, '2026-01-05 00:00:00-05', 'America/Toronto',
   4, false,
@@ -165,8 +203,38 @@ values (
   7, 0.50, 3, 1, 4, 8,
   2, 8, 2, 4,
   168, true, 25, 336,
-  array['artificial_playback', 'reciprocal_engagement', 'pair_concentration'], 14, false,
+  array['artificial_playback', 'automation', 'account_integrity', 'coordinated_farming', 'near_duplicate', 'fragmented_content', 'other'],
+  '{"reciprocal_engagement": "relationship", "pair_concentration": "relationship", "repetitive_content": "content", "referral_lockstep": "referral"}',
+  2, 14, 7, false,
   'Illustrative values, NOT approved: founder direction Dec 3 section 7.2 example and 06-LOYALTY-REWARDS.md 4.2 to 4.6');
+
+-- EB2 (06-LOYALTY-REWARDS.md Part 1, R8 to R11), NOT approved and not in force: base 4 on every eligible post,
+-- uncapped; a weekly consistency bonus per creator, +4 at Boost (1 credited week) and +10 at Boost Plus (4),
+-- paid with the first eligible post of each week; a member bonus budget of 100 a week (bonus only, base never
+-- stops); a creator's quiet week is neutral; a member's time away is paused (2 in 12 weeks, then 2 misses in 6
+-- before a decay of 2, never a reset); 25 creators; 14 day cooldown; ordinary limits off.
+insert into sim.loyalty_configs (
+  version, approved, period_anchor, time_zone,
+  base_points, base_cap_enabled,
+  bonus_mechanism, intro_multiplier, boost_multiplier, bonus_period_days, periodic_bonus_intro, periodic_bonus_boosted, member_bonus_budget,
+  consistency_period_days, consistency_share, consistency_min_latest_posts, intro_credits, boost_credits, max_credits,
+  member_absence_grace_periods, grace_window_periods, miss_penalty_credits, creator_silence_grace_periods,
+  member_absence_pause_periods, member_absence_pause_window_periods,
+  new_content_window_hours, require_post_after_clique_join, max_earning_creators, replacement_cooldown_hours,
+  integrity_strong_kinds, integrity_signal_families, integrity_min_families, hold_flag_lookback_days, review_hold_days,
+  ordinary_limits_enabled, source)
+values (
+  'loyalty-eb2', false, '2026-01-05 00:00:00-05', 'America/Toronto',
+  4, false,
+  'periodic_consistency', 1.00, 1.00, 7, 4, 10, 100,
+  7, 0.50, 3, 1, 4, 6,
+  2, 6, 2, 4,
+  2, 12,
+  168, true, 25, 336,
+  array['artificial_playback', 'automation', 'account_integrity', 'coordinated_farming', 'near_duplicate', 'fragmented_content', 'other'],
+  '{"reciprocal_engagement": "relationship", "pair_concentration": "relationship", "repetitive_content": "content", "referral_lockstep": "referral"}',
+  2, 14, 7, false,
+  'EB2, illustrative, NOT approved: 06-LOYALTY-REWARDS.md Part 1 R8 to R11 (founder decisions round 2: values reserved)');
 
 create table sim.loyalty_settings (
   id             boolean primary key default true check (id),
@@ -177,17 +245,20 @@ create table sim.loyalty_settings (
 comment on table sim.loyalty_settings is 'The loyalty configuration version in force (one row). Changed only with ops.set_loyalty_config (SQL editor, actor and reason, recorded).';
 insert into sim.loyalty_settings (config_version) values ('loyalty-v0');
 
--- Emergency controls: separate from ordinary limits, all off.
+-- Emergency controls: economic or operational earning pauses, separate from ordinary limits and from integrity holds, all off.
 create table sim.loyalty_emergency (
   id                    boolean primary key default true check (id),
-  issuance_held         boolean not null default false,
+  earning_paused        boolean not null default false,
+  bonus_paused          boolean not null default false,
   aggregate_daily_points integer check (aggregate_daily_points > 0),
   creator_daily_points  integer check (creator_daily_points > 0),
-  action                text not null default 'hold' check (action in ('hold', 'decline')),
+  -- Reserved founder decisions, recorded as configuration: who may activate the controls and whether the thresholds are approved.
+  activation_authority  text not null default 'platform owner (SQL editor), illustrative' check (char_length(activation_authority) between 3 and 200),
+  thresholds_approved   boolean not null default false,
   updated_at            timestamptz not null default pg_catalog.now(),
   updated_by            text not null default 'migration'
 );
-comment on table sim.loyalty_emergency is 'Loyalty emergency controls (founder direction 7.7), apart from ordinary limits: hold every new award for review, a platform-wide and a per-creator daily ceiling of loyalty points, and whether an award past a ceiling is held (default) or declined. Off by default. Changed only with ops.set_loyalty_emergency (recorded).';
+comment on table sim.loyalty_emergency is 'Loyalty emergency controls (founder direction 7.7 and decisions round 2): economic or operational earning pauses, apart from ordinary limits and from integrity holds. Pause all new earning, pause the bonus (base continues), a platform-wide and a per-creator daily ceiling. An award under a pause is recorded as not earned (earning_paused): nothing pending, nothing owed later, confirmed awards untouched. Off by default; thresholds and activation authority are unapproved configuration. Changed only with ops.set_loyalty_emergency (recorded).';
 insert into sim.loyalty_emergency (id) values (true);
 
 create table sim.loyalty_control_events (
@@ -220,16 +291,20 @@ create table sim.loyalty_awards (
   boost_status      text check (boost_status in ('building', 'introductory', 'boosted')),
   config_version    text not null references sim.loyalty_configs (version),
   hold_reasons      text[] not null default '{}',
+  integrity_class   text not null check (integrity_class in ('legitimate_high_volume', 'legitimate_reciprocal', 'suspicious', 'confirmed_duplicate_or_fraud')),
+  integrity         jsonb not null default '{}'::jsonb,
+  review_due_at     timestamptz,
   detail            jsonb not null default '{}'::jsonb,
   created_at        timestamptz not null default pg_catalog.now(),
   constraint loyalty_awards_one_per_post unique (member_id, canonical_post_id),
+  constraint loyalty_awards_review check ((outcome = 'pending_review') = (review_due_at is not null) and (outcome <> 'pending_review' or integrity_class = 'suspicious')),
   constraint loyalty_awards_not_own check (creator_id is null or member_id <> creator_id),
   constraint loyalty_awards_outcome check (
     (outcome = 'issued' and reason is null and base_points + bonus_points > 0)
     or (outcome = 'pending_review' and reason = 'pending_review' and base_points + bonus_points > 0)
     or (outcome = 'not_awarded' and reason is not null and reason <> 'pending_review' and base_points = 0 and bonus_points = 0 and not bonus_slot))
 );
-comment on table sim.loyalty_awards is 'One loyalty award decision per member and canonical post, ever (unique): issued, held for review or not awarded (with the reason, so a refused award is never granted later). Recorded at the time of the server-confirmed qualified view. Append-only; deleted with the member''s account. hold_reasons is for the founder''s review only, never shown to the member.';
+comment on table sim.loyalty_awards is 'One loyalty award decision per member and canonical post, ever (unique): issued, held for review or not awarded (with the reason, so a refused award is never granted later). Recorded at the time of the server-confirmed qualified view. integrity_class is one of legitimate_high_volume (any legitimate participation; volume is never evidence), legitimate_reciprocal (relationship signals without corroboration, or a mutual Clique), suspicious (held for a temporary review until review_due_at) or confirmed_duplicate_or_fraud (no points); integrity holds the evidence and the rule that decided it. Append-only; deleted with the member''s account. hold_reasons and integrity are for the founder''s review only, never shown to the member.';
 create index loyalty_awards_by_member on sim.loyalty_awards (member_id, qualified_at desc);
 create index loyalty_awards_by_creator on sim.loyalty_awards (creator_id, qualified_at);
 create index loyalty_awards_by_time on sim.loyalty_awards (qualified_at);
@@ -247,7 +322,13 @@ create table sim.loyalty_ledger (
   points         integer not null,
   currency       text not null default 'connection_points' check (currency = 'connection_points'),
   config_version text not null references sim.loyalty_configs (version),
-  source_key     text not null unique,
+  -- Provenance of every entry (founder decisions round 2): where it came from, under which rules, how it is funded,
+  -- and whether it is financially eligible. All simulated and not redeemable for now.
+  source         text not null default 'clique_loyalty' check (source = 'clique_loyalty'),
+  funding_class  text not null default 'unfunded_simulated' check (funding_class = 'unfunded_simulated'),
+  financial_eligibility text not null default 'simulated_not_redeemable' check (financial_eligibility = 'simulated_not_redeemable'),
+  actor          text not null default 'engine' check (actor ~ '^(engine|moderation|founder:[0-9a-f-]{36})$'),
+  source_key     text not null unique check (source_key ~ '^loyalty:'),
   creator_id     uuid references auth.users (id) on delete set null,
   post_id        uuid,
   reverses       bigint references sim.loyalty_ledger (id),
@@ -262,6 +343,7 @@ create table sim.loyalty_ledger (
 comment on table sim.loyalty_ledger is 'Loyalty Connection Points (the same currency as every other CP), append-only, in the existing ledger pattern: base and bonus are separate issuance entries; review decisions, reversals and restorations are new rows that name the entry they act on; source_key makes each happen once. Simulated: no monetary value, not redeemable. Separate from the legacy gam2-v1 ledger (sim.points_ledger), which is never written or changed here.';
 create index loyalty_ledger_by_member on sim.loyalty_ledger (member_id, id desc);
 create index loyalty_ledger_by_award on sim.loyalty_ledger (award_id);
+create unique index loyalty_ledger_one_issue on sim.loyalty_ledger (award_id, component) where reverses is null;
 create index loyalty_ledger_by_reverses on sim.loyalty_ledger (reverses) where reverses is not null;
 create index loyalty_ledger_pending on sim.loyalty_ledger (status) where status = 'pending_review';
 create trigger loyalty_ledger_append_only before update or delete on sim.loyalty_ledger
@@ -287,11 +369,12 @@ for each row when (pg_trigger_depth() = 0) execute function sim.ledger_is_append
 
 create table sim.loyalty_signal_resolutions (
   signal_id   bigint primary key references sim.loyalty_review_signals (id) on delete cascade,
+  outcome     text not null check (outcome in ('cleared', 'confirmed')),
   reason      text not null check (char_length(reason) between 3 and 300),
   resolved_by text not null,
   resolved_at timestamptz not null default pg_catalog.now()
 );
-comment on table sim.loyalty_signal_resolutions is 'The founder''s resolution of a loyalty review signal (it stops holding new awards). Append-only.';
+comment on table sim.loyalty_signal_resolutions is 'The founder''s resolution of a loyalty review signal: cleared (it stops holding new awards) or confirmed (a confirmed duplicate or fraud finding: new awards it touches earn nothing). Append-only.';
 create trigger loyalty_signal_resolutions_append_only before update or delete on sim.loyalty_signal_resolutions
 for each row when (pg_trigger_depth() = 0) execute function sim.ledger_is_append_only();
 
@@ -529,10 +612,13 @@ revoke all on function sim.loyalty_slot(sim.loyalty_configs, uuid, uuid, timesta
 --   * a period that has ended and was consistent adds a credit (a late view
 --     within a post's window still counts); a period whose posts' windows have
 --     all ended without it is a miss; the current period is shown as
---     progress (eligible posts, enjoyed, needed) and counts once it ends; the first
---     member_absence_grace_periods misses in grace_window_periods cost
---     nothing, each further one removes miss_penalty_credits (decay, never a
---     reset);
+--     progress (eligible posts, enjoyed, needed) and counts once it ends; with
+--     an absence pause configured, a period in which the member enjoyed
+--     nothing at all on Splitpost is paused (neutral: time away costs nothing),
+--     up to member_absence_pause_periods in member_absence_pause_window_periods;
+--     of the remaining misses, the first member_absence_grace_periods in
+--     grace_window_periods cost nothing, each further one removes
+--     miss_penalty_credits (decay, never a reset);
 --   * introductory benefit at intro_credits, boost at boost_credits.
 -- Duplicate posts count once (canonical). Nothing here reads likes, comments,
 -- saves, reposts, opens, time spent or streaks.
@@ -566,6 +652,8 @@ declare
   v_mult numeric;
   v_next text;
   v_to_next integer;
+  v_seen timestamptz[];
+  v_pauses timestamptz[] := '{}';
 begin
   select m.added_at into v_added from social.clique_members m
   where m.fan_id = p_member and m.creator_id = p_creator and m.added_at <= p_as_of and (m.removed_at is null or m.removed_at > p_as_of)
@@ -592,6 +680,11 @@ begin
   from c where c.id = c.canon and c.deleted_at is null and c.created_at >= v_added;
 
   v_first := sim.loyalty_period_start(p_cfg.period_anchor, p_cfg.consistency_period_days, v_added);
+  -- When the member enjoyed anything at all (any creator): a period without any is time away.
+  if p_cfg.member_absence_pause_periods is not null then
+    v_seen := array(select q.qualified_at from sim.reading_qualifications q
+                    where q.member_id = p_member and q.qualified_at >= v_first and q.qualified_at <= p_as_of);
+  end if;
   v_ps := v_first;
   while v_ps <= p_as_of loop
     v_pe := v_ps + v_len;
@@ -619,6 +712,12 @@ begin
         null;
       elsif v_done >= v_need then
         v_credits := least(p_cfg.max_credits, v_credits + 1);
+      elsif v_pe + v_window <= p_as_of and p_cfg.member_absence_pause_periods is not null
+            and not exists (select 1 from unnest(v_seen) t where t >= v_ps and t < v_pe)
+            and (select count(*) from unnest(v_pauses) x where x > v_ps - v_len * p_cfg.member_absence_pause_window_periods)
+                < p_cfg.member_absence_pause_periods then
+        -- Time away is paused: the member enjoyed nothing on Splitpost this period.
+        v_pauses := v_pauses || v_ps;
       elsif v_pe + v_window <= p_as_of then
         v_misses := v_misses || v_ps;
         if (select count(*) from unnest(v_misses) m where m > v_ps - v_len * p_cfg.grace_window_periods)
@@ -645,7 +744,8 @@ begin
     'next_status', v_next, 'credits_to_next', v_to_next, 'period_days', p_cfg.consistency_period_days,
     'this_period', v_cur,
     'creator_quiet', p_cfg.creator_silence_grace_periods is not null and v_silent > p_cfg.creator_silence_grace_periods,
-    'misses_in_window', (select count(*) from unnest(v_misses) m where m > p_as_of - v_len * p_cfg.grace_window_periods));
+    'misses_in_window', (select count(*) from unnest(v_misses) m where m > p_as_of - v_len * p_cfg.grace_window_periods),
+    'paused_periods', pg_catalog.cardinality(v_pauses));
 end;
 $$;
 revoke all on function sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz) from public, anon, authenticated;
@@ -702,7 +802,9 @@ as $$
     when 'posted_before_clique' then 'posted_before_creator_joined_clique'
     when 'base_limit_reached' then 'points_limit_reached'
     when 'ordinary_limit' then 'points_limit_reached'
-    when 'emergency_limit' then 'points_temporarily_unavailable'
+    when 'emergency_limit' then 'earning_paused'
+    when 'earning_paused' then 'earning_paused'
+    when 'integrity_confirmed' then 'not_earned_after_review'
     when 'rewards_paused' then 'points_paused'
     when 'not_available' then 'points_not_available'
     when 'policies_outstanding' then 'accept_updated_terms_to_earn'
@@ -730,6 +832,85 @@ as $$
 $$;
 revoke all on function sim.loyalty_refusal(uuid, text) from public, anon, authenticated;
 
+-- Integrity evaluation for one award (founder decisions round 2: proportionate,
+-- corroborated, explainable). Evidence: the member's integrity flags (and the
+-- creator's flags about this member) in the lookback, and review signals on the
+-- member, the creator or the post. A confirmed finding (a signal resolved as
+-- confirmed) earns nothing; one strong kind, or kinds of at least
+-- integrity_min_families independent families, hold for a temporary review;
+-- relationship evidence alone (reciprocal engagement, pair concentration: one
+-- family) or a mutual Clique is legitimate reciprocal engagement; anything else
+-- is legitimate participation at any volume (volume is never evidence: a kind
+-- in neither list, such as consumption_velocity, is recorded as not evidence).
+-- The answer names every piece of evidence and the rule, for the founder only.
+create function sim.loyalty_integrity(p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid, p_post uuid, p_canon uuid, p_at timestamptz)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_ev jsonb;
+  v_strong text[];
+  v_families text[];
+  v_confirmed jsonb;
+  v_mutual boolean;
+  v_class text;
+  v_rule text;
+begin
+  with e as (
+    select 'integrity_flag'::text as src, f.id, f.kind from sim.integrity_flags f
+    where (f.member_id = p_member or (f.member_id = p_creator and f.other_id = p_member))
+      and f.created_at > p_at - pg_catalog.make_interval(days => p_cfg.hold_flag_lookback_days)
+    union all
+    select 'review_signal', s.id, s.kind from sim.loyalty_review_signals s
+    where (s.member_id = p_member or s.creator_id = p_creator or s.post_id in (p_post, p_canon))
+      and not exists (select 1 from sim.loyalty_signal_resolutions r where r.signal_id = s.id)
+  )
+  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+           'source', e.src, 'id', e.id, 'kind', e.kind,
+           'weight', case when e.kind = any (p_cfg.integrity_strong_kinds) then 'strong'
+                          when p_cfg.integrity_signal_families ? e.kind then 'corroborating' else 'not_evidence' end,
+           'family', p_cfg.integrity_signal_families ->> e.kind) order by e.src, e.id), '[]'::jsonb),
+         coalesce(pg_catalog.array_agg(distinct e.kind) filter (where e.kind = any (p_cfg.integrity_strong_kinds)), '{}'),
+         coalesce(pg_catalog.array_agg(distinct p_cfg.integrity_signal_families ->> e.kind) filter (where p_cfg.integrity_signal_families ? e.kind), '{}')
+  into v_ev, v_strong, v_families
+  from e;
+  select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('source', 'review_signal', 'id', s.id, 'kind', s.kind, 'resolution', r.reason) order by s.id)
+  into v_confirmed
+  from sim.loyalty_review_signals s join sim.loyalty_signal_resolutions r on r.signal_id = s.id
+  where r.outcome = 'confirmed' and (s.member_id = p_member or s.creator_id = p_creator or s.post_id in (p_post, p_canon));
+  v_mutual := exists (select 1 from social.clique_members m
+                      where m.fan_id = p_creator and m.creator_id = p_member and m.added_at <= p_at
+                        and (m.removed_at is null or m.removed_at > p_at));
+  if v_confirmed is not null then
+    v_class := 'confirmed_duplicate_or_fraud';
+    v_rule := 'confirmed_finding';
+  elsif pg_catalog.cardinality(v_strong) > 0 then
+    v_class := 'suspicious';
+    v_rule := 'strong_signal';
+  elsif pg_catalog.cardinality(v_families) >= p_cfg.integrity_min_families then
+    v_class := 'suspicious';
+    v_rule := 'corroborated_signals';
+  elsif 'relationship' = any (v_families) or v_mutual then
+    v_class := 'legitimate_reciprocal';
+    v_rule := case when 'relationship' = any (v_families) then 'relationship_signal_uncorroborated' else 'mutual_clique' end;
+  else
+    v_class := 'legitimate_high_volume';
+    v_rule := case when pg_catalog.jsonb_array_length(v_ev) > 0 then 'evidence_uncorroborated' else 'no_evidence' end;
+  end if;
+  return pg_catalog.jsonb_build_object(
+    'class', v_class, 'rule', v_rule, 'evidence', v_ev, 'confirmed', coalesce(v_confirmed, '[]'::jsonb),
+    'strong_kinds', pg_catalog.to_jsonb(v_strong), 'families', pg_catalog.to_jsonb(v_families),
+    'min_families', p_cfg.integrity_min_families, 'mutual_clique', v_mutual,
+    'hold_kinds', case when v_class = 'suspicious' then
+                    pg_catalog.to_jsonb(v_strong || array(select x ->> 'kind' from pg_catalog.jsonb_array_elements(v_ev) x where x ->> 'weight' = 'corroborating'))
+                  else '[]'::jsonb end);
+end;
+$$;
+revoke all on function sim.loyalty_integrity(sim.loyalty_configs, uuid, uuid, uuid, uuid, timestamptz) from public, anon, authenticated;
+
 -- The answer for a recorded award, with its current state.
 create function sim.loyalty_award_answer(p_award sim.loyalty_awards, p_replayed boolean)
 returns jsonb
@@ -748,9 +929,16 @@ as $$
     'pending_points', case when s.state = 'pending_review' then p_award.base_points + p_award.bonus_points else 0 end,
     'reason', case when s.state in ('issued', 'not_awarded') then p_award.reason
                    when s.state = 'pending_review' then 'pending_review' else s.state end,
+    'review', pg_catalog.jsonb_build_object(
+      'status', case when p_award.outcome <> 'pending_review' then 'none'
+                     when s.state = 'pending_review' then 'pending'
+                     when s.state = 'rejected' then 'declined'
+                     when s.state = 'issued' then 'released' else s.state end,
+      'due_at', case when s.state = 'pending_review' then p_award.review_due_at end),
     'explanation_key', case
       when s.state = 'issued' and p_award.bonus_points > 0 then 'earned_with_points_boost'
       when s.state = 'issued' and p_award.detail #>> '{boost,bonus_state}' = 'used_up' then 'bonus_used_up_still_earning_base'
+      when s.state = 'issued' and p_award.detail #>> '{boost,bonus_state}' = 'paused' then 'bonus_paused_still_earning_base'
       when s.state = 'issued' then 'earned_base_points'
       when s.state = 'not_awarded' then sim.loyalty_explanation(p_award.reason)
       else sim.loyalty_explanation(case when s.state = 'pending_review' then 'pending_review' else s.state end) end,
@@ -801,6 +989,8 @@ declare
   v_ce timestamptz;
   v_window interval;
   v_detail jsonb;
+  v_integrity jsonb;
+  v_class text;
 begin
   if p_member is null or p_post is null then
     raise exception 'invalid_request' using errcode = 'P0001';
@@ -950,28 +1140,17 @@ begin
     end if;
   end if;
 
+  -- Emergency controls: economic or operational earning pauses, not integrity holds. Under a pause the award is
+  -- recorded as not earned (accurately reported as earning paused): nothing is pending and nothing is owed later.
   if v_reason is null then
-    -- Review holds (a hold pauses; it never takes anything). Never a high volume of legitimate viewing on its own.
-    if exists (select 1 from sim.integrity_flags f
-               where f.member_id = p_member and f.kind = any (v_cfg.hold_flag_kinds)
-                 and f.created_at > v_q.qualified_at - pg_catalog.make_interval(days => v_cfg.hold_flag_lookback_days)) then
-      v_holds := v_holds || 'integrity_flag'::text;
+    if v_em.bonus_paused and v_bonus > 0 then
+      v_bonus := 0;
+      v_bonus_slot := false;
+      v_bonus_state := 'paused';
     end if;
-    if exists (select 1 from sim.loyalty_review_signals s
-               where (s.member_id = p_member or s.creator_id = v_creator or s.post_id in (p_post, v_canon))
-                 and not exists (select 1 from sim.loyalty_signal_resolutions r where r.signal_id = s.id)) then
-      v_holds := v_holds || 'review_signal'::text;
-    end if;
-    v_near := sim.loyalty_near_duplicate_signal(p_post, v_canon);
-    if v_near is not null then
-      perform sim.loyalty_raise_signal('near_duplicate', null, v_creator, p_post, v_near, 'near_duplicate_hook');
-      v_holds := v_holds || 'near_duplicate'::text;
-    end if;
-    -- Emergency controls (separate from ordinary limits).
-    if v_em.issuance_held then
-      v_holds := v_holds || 'emergency_hold'::text;
-    end if;
-    if v_em.aggregate_daily_points is not null or v_em.creator_daily_points is not null then
+    if v_em.earning_paused then
+      v_reason := 'earning_paused';
+    elsif v_em.aggregate_daily_points is not null or v_em.creator_daily_points is not null then
       perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('sim.loyalty:emergency', 0));
       v_day := (pg_catalog.date_trunc('day', v_q.qualified_at at time zone v_cfg.time_zone)) at time zone v_cfg.time_zone;
       if (v_em.aggregate_daily_points is not null
@@ -982,17 +1161,28 @@ begin
           and (select coalesce(sum(a.base_points + a.bonus_points), 0) from sim.loyalty_awards a
                where a.creator_id = v_creator and a.outcome <> 'not_awarded' and a.qualified_at >= v_day and a.qualified_at < v_day + interval '1 day')
               + v_base + v_bonus > v_em.creator_daily_points) then
-        if v_em.action = 'decline' then
-          v_reason := 'emergency_limit';
-        else
-          v_holds := v_holds || 'emergency_limit'::text;
-        end if;
+        v_reason := 'emergency_limit';
       end if;
     end if;
     if v_base + v_bonus = 0 and v_reason is null then
       -- A configuration with zero base points and no bonus: recorded, nothing to issue.
       v_reason := 'base_limit_reached';
     end if;
+  end if;
+
+  -- Integrity (proportionate, corroborated, explainable). The near-duplicate hook records a review signal first.
+  if v_reason is null then
+    v_near := sim.loyalty_near_duplicate_signal(p_post, v_canon);
+    if v_near is not null then
+      perform sim.loyalty_raise_signal('near_duplicate', null, v_creator, p_post, v_near, 'near_duplicate_hook');
+    end if;
+  end if;
+  v_integrity := sim.loyalty_integrity(v_cfg, p_member, v_creator, p_post, v_canon, v_q.qualified_at);
+  v_class := v_integrity ->> 'class';
+  if v_reason is null and v_class = 'confirmed_duplicate_or_fraud' then
+    v_reason := 'integrity_confirmed';
+  elsif v_reason is null and v_class = 'suspicious' then
+    v_holds := array(select pg_catalog.jsonb_array_elements_text(v_integrity -> 'hold_kinds'));
   end if;
 
   if v_reason is not null then
@@ -1016,10 +1206,14 @@ begin
     'next_slot_at', v_slot -> 'next_slot_at');
 
   insert into sim.loyalty_awards (member_id, canonical_post_id, post_id, creator_id, qualified_at, outcome, reason,
-                                  base_points, bonus_points, bonus_slot, boost_status, config_version, hold_reasons, detail)
+                                  base_points, bonus_points, bonus_slot, boost_status, config_version, hold_reasons,
+                                  integrity_class, integrity, review_due_at, detail)
   values (p_member, v_canon, p_post, v_creator, v_q.qualified_at, v_outcome,
           case when v_outcome = 'pending_review' then 'pending_review' else v_reason end,
-          v_base, v_bonus, v_bonus_slot, v_status, v_cfg.version, v_holds, v_detail)
+          v_base, v_bonus, v_bonus_slot, v_status, v_cfg.version, v_holds,
+          v_class, v_integrity,
+          case when v_outcome = 'pending_review' then pg_catalog.now() + pg_catalog.make_interval(days => v_cfg.review_hold_days) end,
+          v_detail)
   returning * into v_award;
 
   if v_outcome <> 'not_awarded' then
@@ -1041,7 +1235,7 @@ revoke all on function sim.loyalty_award(uuid, uuid) from public, anon, authenti
 comment on function sim.loyalty_award(uuid, uuid) is 'SP-MVP-EXT-001 C2: awards loyalty points for one server-confirmed qualified view (stream C) once per member and canonical post, under the configuration in force. Refuses (records nothing) while clique_loyalty is off, rewards are paused or terms are outstanding. Never reads intel, taxonomy or focus.';
 
 -- Reverses every confirmed entry of an award (a confirmed fraud finding, a hidden post), once per state.
-create function sim.loyalty_reverse_award(p_award bigint, p_reason text, p_key text)
+create function sim.loyalty_reverse_award(p_award bigint, p_reason text, p_key text, p_actor text)
 returns integer
 language plpgsql
 security definer
@@ -1053,21 +1247,21 @@ declare
 begin
   for r in select l.* from sim.loyalty_ledger l where l.award_id = p_award and l.reverses is null order by l.id loop
     if sim.loyalty_entry_state(r.id) in ('recognized', 'approved') then
-      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason)
+      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason, actor)
       values (r.member_id, r.award_id, r.component, 'reversal', -r.points, r.config_version,
-              p_key || ':' || r.id || ':' || (select count(*) from sim.loyalty_ledger x where x.reverses = r.id), r.creator_id, r.post_id, r.id, p_reason);
+              p_key || ':' || r.id || ':' || (select count(*) from sim.loyalty_ledger x where x.reverses = r.id), r.creator_id, r.post_id, r.id, p_reason, p_actor);
       n := n + 1;
     elsif sim.loyalty_entry_state(r.id) = 'pending_review' then
-      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason)
+      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason, actor)
       values (r.member_id, r.award_id, r.component, 'rejected', -r.points, r.config_version,
-              p_key || ':' || r.id || ':' || (select count(*) from sim.loyalty_ledger x where x.reverses = r.id), r.creator_id, r.post_id, r.id, p_reason);
+              p_key || ':' || r.id || ':' || (select count(*) from sim.loyalty_ledger x where x.reverses = r.id), r.creator_id, r.post_id, r.id, p_reason, p_actor);
       n := n + 1;
     end if;
   end loop;
   return n;
 end;
 $$;
-revoke all on function sim.loyalty_reverse_award(bigint, text, text) from public, anon, authenticated;
+revoke all on function sim.loyalty_reverse_award(bigint, text, text, text) from public, anon, authenticated;
 
 -- A hidden post reverses its loyalty awards for every member; unhiding restores what hiding reversed.
 create function sim.loyalty_post_hidden()
@@ -1081,7 +1275,7 @@ declare
 begin
   if old.hidden_at is null and new.hidden_at is not null then
     for r in select a.id from sim.loyalty_awards a where a.canonical_post_id = new.id or a.post_id = new.id loop
-      perform sim.loyalty_reverse_award(r.id, 'The post was hidden by moderation.', 'loyalty:hidden');
+      perform sim.loyalty_reverse_award(r.id, 'The post was hidden by moderation.', 'loyalty:hidden', 'moderation');
     end loop;
   elsif old.hidden_at is not null and new.hidden_at is null then
     for r in
@@ -1090,9 +1284,9 @@ begin
         and sim.loyalty_entry_state(l.reverses) = 'reversal'
         and l.id = (select max(x.id) from sim.loyalty_ledger x where x.reverses = l.reverses)
     loop
-      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason)
+      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason, actor)
       values (r.member_id, r.award_id, r.component, 'recognized', -r.points, r.config_version, 'loyalty:restored:' || r.id,
-              r.creator_id, r.post_id, r.reverses, 'The post was restored.')
+              r.creator_id, r.post_id, r.reverses, 'The post was restored.', 'moderation')
       on conflict (source_key) do nothing;
     end loop;
   end if;
@@ -1148,28 +1342,30 @@ $$;
 revoke all on function ops.set_loyalty_config(text, text, text) from public, anon, authenticated;
 comment on function ops.set_loyalty_config(text, text, text) is 'SQL editor only: puts a loyalty configuration version in force, recorded with the actor and reason in sim.loyalty_control_events.';
 
-create function ops.set_loyalty_emergency(p_actor text, p_reason text, p_issuance_held boolean, p_aggregate_daily_points integer,
-                                          p_creator_daily_points integer, p_action text default 'hold')
+create function ops.set_loyalty_emergency(p_actor text, p_reason text, p_earning_paused boolean, p_bonus_paused boolean,
+                                          p_aggregate_daily_points integer, p_creator_daily_points integer)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  if p_issuance_held is null or p_action is null or p_action not in ('hold', 'decline') then
+  if p_earning_paused is null or p_bonus_paused is null then
     raise exception 'invalid emergency setting' using errcode = 'P0001';
   end if;
   insert into sim.loyalty_control_events (setting, value, actor, reason)
-  values ('emergency', pg_catalog.jsonb_build_object('issuance_held', p_issuance_held, 'aggregate_daily_points', p_aggregate_daily_points,
-                                                     'creator_daily_points', p_creator_daily_points, 'action', p_action),
+  values ('emergency', pg_catalog.jsonb_build_object('earning_paused', p_earning_paused, 'bonus_paused', p_bonus_paused,
+                                                     'aggregate_daily_points', p_aggregate_daily_points,
+                                                     'creator_daily_points', p_creator_daily_points),
           p_actor, pg_catalog.btrim(coalesce(p_reason, '')));
-  update sim.loyalty_emergency set issuance_held = p_issuance_held, aggregate_daily_points = p_aggregate_daily_points,
-         creator_daily_points = p_creator_daily_points, action = p_action, updated_at = pg_catalog.now(), updated_by = p_actor
+  update sim.loyalty_emergency set earning_paused = p_earning_paused, bonus_paused = p_bonus_paused,
+         aggregate_daily_points = p_aggregate_daily_points, creator_daily_points = p_creator_daily_points,
+         updated_at = pg_catalog.now(), updated_by = p_actor
   where id;
 end;
 $$;
-revoke all on function ops.set_loyalty_emergency(text, text, boolean, integer, integer, text) from public, anon, authenticated;
-comment on function ops.set_loyalty_emergency(text, text, boolean, integer, integer, text) is 'SQL editor only: the loyalty emergency controls (hold every new award; platform-wide and per-creator daily ceilings, null for none; hold or decline past them), recorded with the actor and reason.';
+revoke all on function ops.set_loyalty_emergency(text, text, boolean, boolean, integer, integer) from public, anon, authenticated;
+comment on function ops.set_loyalty_emergency(text, text, boolean, boolean, integer, integer) is 'SQL editor only: the loyalty emergency controls, economic or operational earning pauses (pause all new earning; pause the bonus while base continues; platform-wide and per-creator daily ceilings, null for none), recorded with the actor and reason. Never an integrity hold: an award under a pause is not earned, nothing is pending, confirmed awards are untouched. Thresholds and activation authority are unapproved (sim.loyalty_emergency).';
 
 -- ---------------------------------------------------------------------------
 -- 6. Member functions (refused or empty while the switch is off; own data only).
@@ -1217,6 +1413,12 @@ begin
     'simulated', true,
     'redeemable', false,
     'rewards_paused', coalesce((select r.paused from sim.reward_settings r where r.id), false),
+    -- Emergency controls, stated as they are: an earning pause is not a review and creates nothing pending.
+    'earning_status', (select case when e.earning_paused then 'earning_paused' when e.bonus_paused then 'bonus_paused' else 'earning' end
+                       from sim.loyalty_emergency e where e.id),
+    'earning_status_explanation_key', (select case when e.earning_paused then 'earning_paused'
+                                                   when e.bonus_paused then 'bonus_paused_still_earning_base' else 'earning' end
+                                       from sim.loyalty_emergency e where e.id),
     'config_version', v_cfg.version,
     'config_approved', v_cfg.approved,
     'points', pg_catalog.jsonb_build_object('available', v_pts.available, 'pending', v_pts.pending, 'base', v_pts.base, 'bonus', v_pts.bonus),
@@ -1239,7 +1441,207 @@ end;
 $$;
 comment on function public.app_loyalty_summary() is 'SP-MVP-EXT-001 C2 (foundations, switch clique_loyalty, off): the member''s own loyalty account: available and pending points (base and bonus, simulated, not redeemable), how earning works under the configuration in force (approved or not), and for each Clique creator the earning slot, boost status and progress, and bonus remaining. {available: false} while the switch is off.';
 
-create function public.app_loyalty_activity(p_before bigint default null, p_limit integer default 50)
+-- One member-facing balance (founder decisions round 2, 1). The legacy gam2-v1
+-- ledger is read, never written, converted or repriced; the loyalty ledger is
+-- read as it is. Confirmed points only (pending review is shown apart, settled
+-- legacy points are reported apart); the balance is a count of simulated
+-- Connection Points and never redeemable value.
+create function sim.loyalty_points_balance(p_member uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_legacy record;
+  v_loyalty record;
+begin
+  select coalesce(sum(l.points) filter (where l.reverses is null and l.status <> 'settled' and sim.award_state(l.id) in ('recognized', 'approved')), 0)::bigint as confirmed,
+         coalesce(sum(l.points) filter (where l.reverses is null and sim.award_state(l.id) = 'pending_review'), 0)::bigint as pending,
+         coalesce(sum(-l.points) filter (where l.status = 'settled'), 0)::bigint as settled,
+         coalesce(pg_catalog.jsonb_agg(distinct l.rule_version) filter (where l.reverses is null), '[]'::jsonb) as versions,
+         count(*) filter (where l.reverses is null) as entries
+  into v_legacy
+  from sim.points_ledger l where l.member_id = p_member;
+  select p.available, p.pending, p.base, p.bonus,
+         coalesce((select pg_catalog.jsonb_agg(distinct x.config_version) from sim.loyalty_ledger x where x.member_id = p_member), '[]'::jsonb) as versions,
+         (select count(*) from sim.loyalty_ledger x where x.member_id = p_member and x.reverses is null) as entries
+  into v_loyalty
+  from sim.loyalty_points(p_member) p;
+  return pg_catalog.jsonb_build_object(
+    'currency', 'connection_points',
+    'balance', v_legacy.confirmed + v_loyalty.available,
+    'pending', v_legacy.pending + v_loyalty.pending,
+    'simulated', true,
+    'redeemable', false,
+    'valuation', 'none',
+    'sources', pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object('source', 'gam2-v1', 'confirmed', v_legacy.confirmed, 'pending', v_legacy.pending,
+                                    'settled_simulated', v_legacy.settled, 'entries', v_legacy.entries, 'rule_versions', v_legacy.versions,
+                                    'funding_class', 'legacy_as_recorded', 'financial_eligibility', 'legacy_as_recorded_simulated',
+                                    'read_only', true),
+      pg_catalog.jsonb_build_object('source', 'clique_loyalty', 'confirmed', v_loyalty.available, 'pending', v_loyalty.pending,
+                                    'base', v_loyalty.base, 'bonus', v_loyalty.bonus, 'entries', v_loyalty.entries, 'rule_versions', v_loyalty.versions,
+                                    'funding_class', 'unfunded_simulated', 'financial_eligibility', 'simulated_not_redeemable')));
+end;
+$$;
+revoke all on function sim.loyalty_points_balance(uuid) from public, anon, authenticated;
+
+-- One Points activity over both ledgers, newest first. Each entry explains
+-- itself: source, rule version, funding classification, financial
+-- eligibility, whether it counts in the balance, and an explanation key.
+create function sim.loyalty_points_activity(p_member uuid, p_before timestamptz, p_limit integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with legacy as (
+    select l.id, l.created_at, l.action, l.status, l.points, l.post_id, l.creator_id, l.rule_version, l.redeemable, l.reverses,
+           case when l.reverses is null then sim.award_state(l.id) end as state,
+           case when l.reverses is null then sim.award_state(l.id) else sim.award_state(l.reverses) end as original_state
+    from sim.points_ledger l
+    where l.member_id = p_member and (p_before is null or l.created_at < p_before)
+    order by l.created_at desc, l.id desc limit p_limit
+  ), loyal as (
+    select l.*, case when l.reverses is null then sim.loyalty_entry_state(l.id) end as state,
+           sim.loyalty_entry_state(coalesce(l.reverses, l.id)) as original_state
+    from sim.loyalty_ledger l
+    where l.member_id = p_member and (p_before is null or l.created_at < p_before)
+    order by l.created_at desc, l.id desc limit p_limit
+  ), e as (
+    select l.created_at as at, 'gam2-v1' as src, l.id, pg_catalog.jsonb_build_object(
+             'source', 'gam2-v1', 'id', l.id, 'at', l.created_at, 'component', l.action, 'kind', l.status, 'state', l.state,
+             'points', l.points, 'post', l.post_id, 'creator', l.creator_id,
+             'creator_username', (select v.username from social.visible_members v where v.id = l.creator_id),
+             'rule_version', l.rule_version,
+             'funding_class', case when l.redeemable then 'legacy_fan_pool_simulated' else 'legacy_recognition' end,
+             'financial_eligibility', case when l.redeemable then 'legacy_simulated_pool_share' else 'not_redeemable' end,
+             'counts_in_balance', l.status <> 'settled' and l.original_state <> 'settled'
+                                  and not (l.reverses is null and l.original_state = 'pending_review'),
+             'explanation_key', case
+               when l.status = 'settled' then 'points_settled_simulated'
+               when l.status = 'reversal' then 'points_reversed'
+               when l.status = 'rejected' then 'points_not_confirmed'
+               when l.status = 'approved' then 'points_confirmed'
+               when l.state = 'pending_review' then 'points_pending_review'
+               when l.state = 'rejected' then 'points_not_confirmed'
+               when l.state = 'reversal' then 'points_reversed'
+               else 'earlier_connection_points' end) as j
+    from legacy l
+    union all
+    select l.created_at, 'clique_loyalty', l.id, pg_catalog.jsonb_build_object(
+             'source', l.source, 'id', l.id, 'at', l.created_at, 'award', l.award_id, 'component', l.component, 'kind', l.status,
+             'state', l.state, 'points', l.points, 'post', l.post_id, 'creator', l.creator_id,
+             'creator_username', (select v.username from social.visible_members v where v.id = l.creator_id),
+             'rule_version', l.config_version, 'funding_class', l.funding_class, 'financial_eligibility', l.financial_eligibility,
+             'counts_in_balance', not (l.reverses is null and l.original_state = 'pending_review'),
+             'explanation_key', case l.status when 'reversal' then 'points_reversed' when 'rejected' then 'points_not_confirmed'
+                                              when 'approved' then 'points_confirmed'
+                                              else case when l.reverses is not null then 'points_restored'
+                                                        when l.state = 'pending_review' then 'points_pending_review'
+                                                        when l.component = 'bonus' then 'points_boost' else 'base_points' end end)
+    from loyal l
+  )
+  select coalesce(pg_catalog.jsonb_agg(x.j order by x.at desc, x.src, x.id desc), '[]'::jsonb)
+  from (select * from e order by e.at desc, e.src, e.id desc limit p_limit) x;
+$$;
+revoke all on function sim.loyalty_points_activity(uuid, timestamptz, integer) from public, anon, authenticated;
+
+-- Reconciliation (founder decisions round 2, 1): proves the displayed balance
+-- counts every confirmed entry of each ledger exactly once and nothing else.
+-- For every member with an entry in either ledger: the displayed balance
+-- equals an independent signed sum of each ledger (all rows, less pending
+-- issuance); Points activity's counted entries add up to the same; no award
+-- has more than one issuance entry per component or a confirmed net outside 0
+-- to its issued points; no source key appears in both ledgers; every loyalty
+-- entry is simulated and not redeemable; pending is never in the balance.
+create function sim.loyalty_reconcile()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_fail jsonb := '[]'::jsonb;
+  v_members integer := 0;
+  v_shown bigint := 0;
+  v_legacy bigint := 0;
+  v_loyalty bigint := 0;
+  r record;
+  b jsonb;
+  v_l bigint;
+  v_y bigint;
+  v_act bigint;
+begin
+  for r in select m from (select l.member_id as m from sim.points_ledger l where l.member_id is not null
+                          union select x.member_id from sim.loyalty_ledger x) u order by m loop
+    v_members := v_members + 1;
+    b := sim.loyalty_points_balance(r.m);
+    -- Signed sum: a settled entry and its settlement row cancel, as do a reversal or a declined review and its entry.
+    select coalesce(sum(l.points), 0) - coalesce(sum(l.points) filter (where l.reverses is null and sim.award_state(l.id) = 'pending_review'), 0)
+    into v_l from sim.points_ledger l where l.member_id = r.m;
+    select coalesce(sum(x.points), 0) - coalesce(sum(x.points) filter (where x.reverses is null and sim.loyalty_entry_state(x.id) = 'pending_review'), 0)
+    into v_y from sim.loyalty_ledger x where x.member_id = r.m;
+    select coalesce(sum((a ->> 'points')::bigint) filter (where (a ->> 'counts_in_balance')::boolean), 0)
+    into v_act from pg_catalog.jsonb_array_elements(sim.loyalty_points_activity(r.m, null, 100000)) a;
+    v_shown := v_shown + (b ->> 'balance')::bigint;
+    v_legacy := v_legacy + v_l;
+    v_loyalty := v_loyalty + v_y;
+    if (b ->> 'balance')::bigint <> v_l + v_y or v_act <> v_l + v_y
+       or (b #>> '{sources,0,confirmed}')::bigint <> v_l or (b #>> '{sources,1,confirmed}')::bigint <> v_y
+       or (b ->> 'redeemable')::boolean then
+      v_fail := v_fail || pg_catalog.jsonb_build_object('check', 'balance', 'member', r.m, 'shown', b ->> 'balance',
+                                                        'legacy', v_l, 'loyalty', v_y, 'activity', v_act);
+    end if;
+  end loop;
+  for r in select a.id, a.base_points + a.bonus_points as issued,
+                  (select count(*) from sim.loyalty_ledger x where x.award_id = a.id and x.reverses is null) as issues,
+                  (select count(distinct x.component) from sim.loyalty_ledger x where x.award_id = a.id and x.reverses is null) as components,
+                  (select coalesce(sum(x.points), 0) from sim.loyalty_ledger x where x.award_id = a.id) as net
+           from sim.loyalty_awards a
+           where a.outcome <> 'not_awarded' or exists (select 1 from sim.loyalty_ledger x where x.award_id = a.id) loop
+    if r.issues <> r.components or r.net < 0 or r.net > r.issued then
+      v_fail := v_fail || pg_catalog.jsonb_build_object('check', 'award', 'award', r.id, 'issued', r.issued, 'net', r.net, 'issues', r.issues);
+    end if;
+  end loop;
+  if exists (select 1 from sim.loyalty_ledger x join sim.points_ledger l on l.source_key = x.source_key) then
+    v_fail := v_fail || pg_catalog.jsonb_build_object('check', 'source_keys', 'detail', 'a source key is in both ledgers');
+  end if;
+  if exists (select 1 from sim.loyalty_ledger x where x.financial_eligibility <> 'simulated_not_redeemable' or x.funding_class <> 'unfunded_simulated') then
+    v_fail := v_fail || pg_catalog.jsonb_build_object('check', 'eligibility', 'detail', 'a loyalty entry is not simulated and not redeemable');
+  end if;
+  return pg_catalog.jsonb_build_object(
+    'ok', pg_catalog.jsonb_array_length(v_fail) = 0, 'members', v_members,
+    'displayed_total', v_shown, 'legacy_total', v_legacy, 'loyalty_total', v_loyalty,
+    'failures', v_fail, 'checked_at', pg_catalog.now(),
+    'note', 'Every confirmed entry of each ledger is counted once; pending and settled legacy points are not in the balance; nothing is converted or repriced; simulated, never redeemable.');
+end;
+$$;
+revoke all on function sim.loyalty_reconcile() from public, anon, authenticated;
+
+create function public.app_points_balance()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+begin
+  if not ops.feature_on('clique_loyalty') then
+    return pg_catalog.jsonb_build_object('available', false);
+  end if;
+  return pg_catalog.jsonb_build_object('available', true) || sim.loyalty_points_balance(v_uid);
+end;
+$$;
+comment on function public.app_points_balance() is 'SP-MVP-EXT-001 C2 (switch clique_loyalty, off): the member''s one Connection Points balance for My Split: the legacy gam2-v1 confirmed balance (read only, never converted or repriced) plus the loyalty ledger''s confirmed points, pending shown apart, with the breakdown by source (rule versions, funding classification, financial eligibility). Simulated, never redeemable value. {available: false} while the switch is off.';
+
+create function public.app_points_activity(p_before timestamptz default null, p_limit integer default 50)
 returns jsonb
 language plpgsql
 stable
@@ -1255,28 +1657,15 @@ begin
   if p_limit is null or p_limit < 1 or p_limit > 200 then
     raise exception 'invalid_request' using errcode = 'P0001';
   end if;
-  return coalesce((
-    select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-             'id', l.id, 'at', l.created_at, 'award', l.award_id, 'component', l.component, 'kind', l.status,
-             'state', case when l.reverses is null then sim.loyalty_entry_state(l.id) end,
-             'points', l.points, 'post', l.post_id, 'creator', l.creator_id,
-             'creator_username', (select v.username from social.visible_members v where v.id = l.creator_id),
-             'explanation_key', case l.status when 'reversal' then 'points_reversed' when 'rejected' then 'points_not_confirmed'
-                                              when 'approved' then 'points_confirmed'
-                                              else case when l.reverses is not null then 'points_restored'
-                                                        when sim.loyalty_entry_state(l.id) = 'pending_review' then 'points_pending_review'
-                                                        when l.component = 'bonus' then 'points_boost' else 'base_points' end end)
-           order by l.id desc)
-    from (select * from sim.loyalty_ledger x where x.member_id = v_uid and (p_before is null or x.id < p_before)
-          order by x.id desc limit p_limit) l), '[]'::jsonb);
+  return sim.loyalty_points_activity(v_uid, p_before, p_limit);
 end;
 $$;
-comment on function public.app_loyalty_activity(bigint, integer) is 'SP-MVP-EXT-001 C2 (foundations, switch clique_loyalty, off): the member''s own Points activity for the loyalty engine, newest first (base and bonus entries, pending, confirmed, reversed and restored), at most 200 per page. Empty while the switch is off.';
+comment on function public.app_points_activity(timestamptz, integer) is 'SP-MVP-EXT-001 C2 (switch clique_loyalty, off): the member''s own Points activity over both ledgers, newest first (at most 200 per page, before a time): each entry with its source, rule version, funding classification, financial eligibility, whether it counts in the balance and an explanation key. Empty while the switch is off.';
 
 -- ---------------------------------------------------------------------------
 -- 7. Founder functions (review, reversal, signals, overview).
 
-create function public.app_founder_loyalty_decide(p_award bigint, p_approve boolean, p_reason text)
+create function public.app_founder_loyalty_resolve_hold(p_award bigint, p_decision text, p_reason text)
 returns jsonb
 language plpgsql
 security definer
@@ -1285,27 +1674,31 @@ as $$
 declare
   v_uid uuid := social.current_founder();
   v_reason text := pg_catalog.btrim(coalesce(p_reason, ''));
+  v_release boolean := p_decision = 'release';
+  v_award sim.loyalty_awards%rowtype;
   r record;
   n integer := 0;
 begin
-  if p_approve is null or char_length(v_reason) not between 3 and 300 then
+  if p_decision is null or p_decision not in ('release', 'decline') or char_length(v_reason) not between 3 and 300 then
     raise exception 'reason_required' using errcode = 'P0001';
   end if;
   for r in select l.* from sim.loyalty_ledger l where l.award_id = p_award and l.reverses is null order by l.id loop
     if sim.loyalty_entry_state(r.id) = 'pending_review' then
-      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason)
-      values (r.member_id, r.award_id, r.component, case when p_approve then 'approved' else 'rejected' end,
-              case when p_approve then 0 else -r.points end, r.config_version, 'loyalty:review:' || r.id, r.creator_id, r.post_id, r.id, v_reason);
+      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason, actor)
+      values (r.member_id, r.award_id, r.component, case when v_release then 'approved' else 'rejected' end,
+              case when v_release then 0 else -r.points end, r.config_version, 'loyalty:review:' || r.id, r.creator_id, r.post_id, r.id, v_reason,
+              'founder:' || v_uid::text);
       n := n + 1;
     end if;
   end loop;
   if n = 0 then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
-  return pg_catalog.jsonb_build_object('award', p_award, 'state', sim.loyalty_award_state(p_award), 'decided_by', v_uid);
+  select * into v_award from sim.loyalty_awards a where a.id = p_award;
+  return sim.loyalty_award_answer(v_award, false) || pg_catalog.jsonb_build_object('decided_by', v_uid, 'decision', p_decision);
 end;
 $$;
-comment on function public.app_founder_loyalty_decide(bigint, boolean, text) is 'Founder (SP-MVP-EXT-001 C2): confirms or declines a loyalty award held for review, with a reason (3 to 300 characters). Recorded as ledger rows; declining takes back the pending points.';
+comment on function public.app_founder_loyalty_resolve_hold(bigint, text, text) is 'Founder (SP-MVP-EXT-001 C2): resolves a loyalty award held for an integrity review: release (the points are confirmed) or decline (the pending points are taken back), with a reason (3 to 300 characters). Recorded as ledger rows with the founder as actor; the member sees released or declined.';
 
 create function public.app_founder_loyalty_reverse(p_award bigint, p_reason text)
 returns jsonb
@@ -1321,7 +1714,7 @@ begin
   if char_length(v_reason) not between 3 and 300 then
     raise exception 'reason_required' using errcode = 'P0001';
   end if;
-  n := sim.loyalty_reverse_award(p_award, v_reason, 'loyalty:reverse');
+  n := sim.loyalty_reverse_award(p_award, v_reason, 'loyalty:reverse', 'founder:' || v_uid::text);
   if n = 0 then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
@@ -1349,7 +1742,7 @@ end;
 $$;
 comment on function public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text) is 'Founder (SP-MVP-EXT-001 C2): records a review-only loyalty signal on a member, creator or post; new awards that touch it are held for review until it is resolved. Never takes points by itself.';
 
-create function public.app_founder_loyalty_resolve_signal(p_signal bigint, p_reason text)
+create function public.app_founder_loyalty_resolve_signal(p_signal bigint, p_outcome text, p_reason text)
 returns void
 language plpgsql
 security definer
@@ -1359,17 +1752,34 @@ declare
   v_uid uuid := social.current_founder();
   v_reason text := pg_catalog.btrim(coalesce(p_reason, ''));
 begin
-  if char_length(v_reason) not between 3 and 300 then
+  if p_outcome is null or p_outcome not in ('cleared', 'confirmed') or char_length(v_reason) not between 3 and 300 then
     raise exception 'reason_required' using errcode = 'P0001';
   end if;
   if not exists (select 1 from sim.loyalty_review_signals s where s.id = p_signal) then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
-  insert into sim.loyalty_signal_resolutions (signal_id, reason, resolved_by) values (p_signal, v_reason, 'founder:' || v_uid::text)
+  insert into sim.loyalty_signal_resolutions (signal_id, outcome, reason, resolved_by)
+  values (p_signal, p_outcome, v_reason, 'founder:' || v_uid::text)
   on conflict (signal_id) do nothing;
 end;
 $$;
-comment on function public.app_founder_loyalty_resolve_signal(bigint, text) is 'Founder (SP-MVP-EXT-001 C2): resolves a loyalty review signal with a reason; it stops holding new awards. Held awards are decided separately.';
+comment on function public.app_founder_loyalty_resolve_signal(bigint, text, text) is 'Founder (SP-MVP-EXT-001 C2): resolves a loyalty review signal with a reason: cleared (it stops holding new awards) or confirmed (a confirmed duplicate or fraud finding: new awards it touches earn nothing). Held awards are resolved separately (app_founder_loyalty_resolve_hold).';
+
+create function public.app_founder_loyalty_reconciliation()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_founder();
+begin
+  perform v_uid;
+  return sim.loyalty_reconcile();
+end;
+$$;
+comment on function public.app_founder_loyalty_reconciliation() is 'Founder (SP-MVP-EXT-001 C2): proves the one member-facing balance counts every confirmed entry of the legacy gam2-v1 ledger and the loyalty ledger exactly once (per member, per award, per source key) and that nothing is redeemable. Read only.';
 
 create function public.app_founder_loyalty_overview(p_from timestamptz default null, p_to timestamptz default null)
 returns jsonb
@@ -1397,6 +1807,9 @@ begin
     'awards', coalesce((select pg_catalog.jsonb_object_agg(x.k, x.n) from (
                 select coalesce(a.reason, a.outcome) as k, count(*) as n from sim.loyalty_awards a
                 where a.qualified_at >= v_from and a.qualified_at < v_to group by 1) x), '{}'::jsonb),
+    'integrity_classes', coalesce((select pg_catalog.jsonb_object_agg(x.k, x.n) from (
+                select a.integrity_class as k, count(*) as n from sim.loyalty_awards a
+                where a.qualified_at >= v_from and a.qualified_at < v_to group by 1) x), '{}'::jsonb),
     'issued', (select pg_catalog.jsonb_build_object('base', coalesce(sum(l.points) filter (where l.component = 'base'), 0),
                                                     'bonus', coalesce(sum(l.points) filter (where l.component = 'bonus'), 0),
                                                     'members', count(distinct l.member_id))
@@ -1410,7 +1823,8 @@ begin
                                                  group by a.creator_id) x),
     'pending_review', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                          'award', a.id, 'member', a.member_id, 'creator', a.creator_id, 'post', a.post_id, 'at', a.qualified_at,
-                         'base', a.base_points, 'bonus', a.bonus_points, 'hold_reasons', a.hold_reasons) order by a.id)
+                         'base', a.base_points, 'bonus', a.bonus_points, 'hold_reasons', a.hold_reasons,
+                         'integrity', a.integrity, 'review_due_at', a.review_due_at) order by a.id)
                        from sim.loyalty_awards a where a.outcome = 'pending_review' and sim.loyalty_award_state(a.id) = 'pending_review'), '[]'::jsonb),
     'open_signals', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                          'signal', s.id, 'kind', s.kind, 'member', s.member_id, 'creator', s.creator_id, 'post', s.post_id, 'at', s.created_at)
@@ -1425,11 +1839,13 @@ do $$
 declare
   f text;
 begin
-  foreach f in array array['public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()', 'public.app_loyalty_activity(bigint, integer)',
-                           'public.app_founder_loyalty_decide(bigint, boolean, text)', 'public.app_founder_loyalty_reverse(bigint, text)',
+  foreach f in array array['public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()',
+                           'public.app_points_balance()', 'public.app_points_activity(timestamptz, integer)',
+                           'public.app_founder_loyalty_resolve_hold(bigint, text, text)', 'public.app_founder_loyalty_reverse(bigint, text)',
                            'public.app_founder_loyalty_signal(text, uuid, uuid, uuid, text)',
-                           'public.app_founder_loyalty_resolve_signal(bigint, text)',
-                           'public.app_founder_loyalty_overview(timestamptz, timestamptz)'] loop
+                           'public.app_founder_loyalty_resolve_signal(bigint, text, text)',
+                           'public.app_founder_loyalty_overview(timestamptz, timestamptz)',
+                           'public.app_founder_loyalty_reconciliation()'] loop
     execute pg_catalog.format('revoke all on function %s from public, anon', f);
     execute pg_catalog.format('grant execute on function %s to authenticated', f);
   end loop;
