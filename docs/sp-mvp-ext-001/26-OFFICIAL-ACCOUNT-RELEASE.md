@@ -201,7 +201,7 @@ run-name: member database out of order ${{ inputs.mode }} ${{ inputs.version }} 
 # (scripts/db/members-out-of-order-release.mjs RELEASES: 20261225000000, the
 # official Splitpost account) is applied with psql in ONE transaction and
 # recorded, because member Production already records newer migrations and
-# `supabase db push` without --include-all refuses it. This workflow never runs
+# the CLI's `db push` without --include-all refuses it. This workflow never runs
 # db push and never passes --include-all (which would push every older pending
 # migration, not one).
 #
