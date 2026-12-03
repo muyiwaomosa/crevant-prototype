@@ -44,6 +44,18 @@
     "app_founder_official_withdraw": {
       "migration": "20261225000000_official_account.sql",
       "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_reading_session_start": {
+      "migration": "20270106000000_reading_sessions.sql",
+      "note": "SP-MVP-EXT-001 LR-03 foundations, switch reading_sessions created off. createReadingApi().start returns null when the function is missing (PGRST202) or refuses (not_available), and the reading session goes inert. Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'; src/app/readingSession.test.ts 'stays inert when the functions are missing or the switch is off (null)'; src/app/ReadingTracker.test.tsx 'is inert while app_features does not name reading_sessions as on'."
+    },
+    "app_reading_session_report": {
+      "migration": "20270106000000_reading_sessions.sql",
+      "note": "SP-MVP-EXT-001 LR-03 foundations. Called only for a session app_reading_session_start issued, so never while that function is missing; createReadingApi().report also returns null when missing or refused (not_available). Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_reading_session_end": {
+      "migration": "20270106000000_reading_sessions.sql",
+      "note": "SP-MVP-EXT-001 LR-03 foundations. Called only for a session app_reading_session_start issued, so never while that function is missing; createReadingApi().end also returns null when missing or refused (not_available). Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
     }
   }
 }

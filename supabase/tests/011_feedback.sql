@@ -86,7 +86,9 @@ begin
                               'app_founder_engagement_vs_issuance', 'app_founder_cohort_trends', 'app_founder_pilot_patterns',
                               'app_founder_pilot_operations',
                               -- 20261231920000 adds the campaign delivery and status history; checked in 057.
-                              'app_founder_ads_lifecycle'))
+                              'app_founder_ads_lifecycle',
+                              -- 20270106000000 adds the reading session telemetry (aggregates); checked in 064.
+                              'app_founder_reading_telemetry'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;
