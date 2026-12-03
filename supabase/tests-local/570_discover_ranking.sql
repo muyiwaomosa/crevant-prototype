@@ -420,7 +420,21 @@ end $$;
 -- ===========================================================================
 -- 7. Sensitive separation.
 -- A sensitive dimension without consent is never used (a leftover row, as the setters refuse it).
+-- From 20270112000000 the store itself refuses such a row (member_selections_high_consent); it is set
+-- aside for this one insert so the ranking's own check is still proven.
+do $$
+begin
+  if exists (select 1 from pg_trigger where tgname = 'member_selections_high_consent' and tgrelid = 'focus.member_selections'::regclass) then
+    alter table focus.member_selections disable trigger member_selections_high_consent;
+  end if;
+end $$;
 insert into focus.member_selections (member_id, node_id, kind, dimension_id) values (pg_temp.u('0002'), 'dim.relationships', 'dimension', 'dim.relationships');
+do $$
+begin
+  if exists (select 1 from pg_trigger where tgname = 'member_selections_high_consent' and tgrelid = 'focus.member_selections'::regclass) then
+    alter table focus.member_selections enable trigger member_selections_high_consent;
+  end if;
+end $$;
 do $$
 begin
   if discover.member_targets(pg_temp.u('0002')) @> '[{"dim": "dim.relationships"}]'::jsonb
