@@ -104,6 +104,10 @@ begin
      or not ('select x from "focus".member_selections' ~ '\m"?focus"?\.') or 'select refocus.x' ~ pat then
     bad := bad || 'the isolation check can''t tell a reference from a comment'::text;
   end if;
+  -- 20270108000000 (A2) adds the optional introduction's setter (check 067).
+  if to_regprocedure('public.app_set_member_introduction(text[])') is not null then
+    members := members || 'public.app_set_member_introduction(text[])'::text;
+  end if;
   allowed := array(select to_regprocedure(m)::oid from unnest(members) m) || 'ops.reapply_focus_deletions(jsonb, timestamptz)'::regprocedure::oid;
   readers := array(
     select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
