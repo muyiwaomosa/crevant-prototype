@@ -185,7 +185,97 @@ created off, on local stacks and staging only).
 | **Total with contingency** | **about 117 engineer days** |
 
 A leaner MVP (section 4.3) brings the base to about 81 days (about 97 with
-contingency).
+contingency). These figures are for the original source scope only; the
+creator intelligence addition (1.12) and the combined totals (1.13) follow.
+
+### 1.12 Creator intelligence and supply profiling (CR, founder scope addition)
+
+Added Dec 3 by founder instruction, folded into EXT-WP1 to WP6 of
+[07-MVP-IMPLEMENTATION-PLAN.md](07-MVP-IMPLEMENTATION-PLAN.md). Cited as CR-01
+to CR-12 so they do not clash with content intelligence CI-01 to CI-06. The
+area findings are in section 2.16.
+
+| ID | Class | Existing code | Change | Days | WP | Depends on | Before decision? |
+|---|---|---|---|---|---|---|---|
+| CR-01 Unified identity | Verify | No account types. `social.profile_details.identity` (`creator`, `fan`, `both`) is "descriptive only, grants nothing" (`20261123000000` l.60 to 77) and has not been asked since BL-005. `ops.member_access.cohort` and `ops.registration_links.cohort` (`creator`, `fan`, `tester`, `founder`) are acquisition and reporting labels (feedback filter, `analytics.class_for`), not capability gates (searched every read) | Static check that no member function gates a capability on `identity`, `cohort` or the new intent answer; journey: an "interests only" member can publish, see Insights and both journeys | S 0.5 | WP1 | none | Yes |
+| CR-02 Intent question "What brings you to Splitpost?" | Build | The same question existed and was retired by BL-005 (2.16). Its column `identity` remains, frozen | New multi-select answer (Learn and grow, Connect and explore, Create and share) in the private member preference store, **not** the old `identity` column. It only chooses which optional questions come next; skippable, changeable in Settings, never read by ranking, eligibility or first steps | M 1.5 | WP2 | Founder confirms the partial reversal of BL-005 (wording and multi-select) | Store yes; screen after decision |
+| CR-03 Creator sharing purposes | Build | None. The purpose list exists only as a proposal for post labels (CI-01) | Optional multi-select of the same six purposes (educate, equip, inspire, express, connect, entertain), in the creator profile store | S 1 | WP1 store, WP2 screen | HM-02 purpose list | Yes |
+| CR-04 Creator subjects and specific topics | Extend | `social.creator_topics` (max 3 of the 17 slugs, `app_set_creator_topics`, `app_member_creator_topics`, `app_my_creator_setup`; `20261211000000`). The picker screen was removed by BL-005; the API `setCreatorTopics` still exists in `api.ts` with no screen calling it, and the server still uses stored rows for suggestions | Allow taxonomy topic IDs (subject level and specific topic) beside the 17 slugs, keep the slug rows for compatibility; reinstate an optional picker inside Profile editing; publishing never checks it | M 2 | WP1 store, WP2 screen | HM-02 | Yes |
+| CR-05 "How your content helps people" outcomes | Build | None | Optional outcome IDs from the Human Needs Matrix, offered only when the creator chose educate, equip or inspire | S 1 | WP2 | CR-03, HM-01 | Yes |
+| CR-06 Optional background, self-declared vs verified | Build | Free text `bio` (160 characters) and `follow_reason` (140) only | Optional short background with a `verification_state` that can only be `self_declared` in the MVP (CR-12); shown publicly only with the words "Self-described"; reportable like a bio | S 1.5 | WP1 store, WP2 screen | CR-12, EXT-D07 notice line | Yes |
+| CR-07 Declared, observed and impact kept distinct | Build | Declared: posting topics (CR-04). Observed: none until post labels exist (CI-01). Impact: author-only Insights `app_creator_insights`, `app_my_audience_summary`, `app_my_top_posts`, `app_post_insights_detail` (threshold 5), Post Connection Score (M6b, off) | Three sources with their own tables and provenance: declared rows written only by the creator; observed creator topics derived on read from accepted, confident post labels; impact from existing aggregates. No source overwrites another; follower counts and engagement never feed "expertise"; observed topics use the sensitive allowlist | M 2 | WP3 | CI-01, CI-04 | Yes |
+| CR-08 Editable preferences without restricting use | Extend | Profile editing (`profileDetails.tsx`), Settings (`settings/discover`) | One "How I use Splitpost" settings block for intent, purposes, subjects, outcomes and background; every field clearable; none required for any action | S 1 | WP2 | CR-02 to CR-06 | Yes |
+| CR-09 Creator discovery matched to focus areas, fair exposure | Extend | `app_suggested_creators` (`20261211000000` l.110 to 158): posting topics or interests overlapping the caller's interests, ordered by shared count, then declared posting topics, then follow reason, then last post time; a member with no posting topics and no posts is never suggested; returns follower counts. `app_discover_people` (search) | Match the member's focus areas and interests to declared and observed creator topics (deterministic); daily rotation within score bands as Discover does; a reserved share for creators with few followers or recent first posts; follower count never used in ordering; Home untouched. Builds on DI-02 (2.5 days already counted) | M 2 | WP4 | CR-04, CR-07, DI-02 | Yes, behind `goal_discover` |
+| CR-10 Founder supply and demand intelligence | Extend | North Star `ops.connections` and `app_founder_overview` (`20261210000000`), `app_founder_program`, pilot reads (M5); acquisition: `ops.pilot_creators.categories` (max 3, waitlist creators), creator links, `waitlist_api.admin_acquisition_summary` | Demand (members per focus area), intended supply (declared creator topics), actual supply (observed topics of recent posts), gaps, acquisition opportunities (gap areas against waitlist creator categories), declared against observed agreement; aggregates only, suppressed below 5. Builds on the founder intelligence row (3 days already counted) | M 2.5 | WP6 | CR-04, CR-07, ON-02 | Yes |
+| CR-11 Advisory creator content opportunities (should-have) | Build | None | Creator-facing aggregate hints ("members interested in budgeting are looking for more posts"), dimension or topic level only, at or above the threshold, wording never promises reach or earnings | M 2 | WP6 | CR-10 | Yes; deferred in the lean plan |
+| CR-12 No credential verification; safeguards | Verify + Build | Moderation, reports and hides; no badges exist | No "verified" or "expert" state in the MVP; AI labels never set qualifications; posts flagged as possible medical, financial or relationship advice go to review (CI-06) | S 0.5 | WP3 | CI-06 | Yes |
+
+### 1.13 Combined effort by work package (EXT plus CR)
+
+| Work package | Plan (07), full / lean | CR addition, full / lean | New full | New lean |
+|---|---|---|---|---|
+| EXT-WP1 Taxonomy and privacy foundation | 13 / 10 | 2.5 / 2.5 (CR-01, creator profile store) | 15.5 | 12.5 |
+| EXT-WP2 Onboarding and preferences | 12.5 / 12.5 | 7 / 5 (CR-02 to CR-06, CR-08; lean defers CR-06 background and merges CR-05 into the CR-03 screen) | 19.5 | 17.5 |
+| EXT-WP3 Content classification | 14.5 / 12 | 2 / 2 (CR-07 observed source, CR-12) | 16.5 | 14 |
+| EXT-WP4 Goal-based Discover | 15 / 12.5 | 2.5 / 2.5 (CR-09, CR-07 use in matching) | 17.5 | 15 |
+| EXT-WP5 Loyalty | 29.5 / 25 | 0 / 0 | 29.5 | 25 |
+| EXT-WP6 Intelligence and pilot | 13 / 9 | 4.5 / 2.5 (CR-10, CR-11; lean defers CR-11) | 17.5 | 11.5 |
+| **Base total** | **97.5 / 81** | **18.5 / 14.5** | **116** | **95.5** |
+| With 20% contingency | 117 / 97 | 22 / 17.5 | **about 139** | **about 115** |
+
+### 1.14 Structure-neutral work that can start before founder decisions
+
+"Structure-neutral" means the same code is needed whatever the founder
+decides on values, wording, tiers or ranking placement. Everything is behind
+a switch created off, on local stacks and staging only.
+
+| Piece | Why it is neutral | Not included (waits for decisions) |
+|---|---|---|
+| Taxonomy tables, versioning and seed loader (HM-02) | Any seed content loads into the same structure | Seed content (EXT-D01) |
+| Private member preference store: focus areas, interests extension, intent answer (ON-01, ON-02, CR-02) | Owner-only functions, cascade deletion, access copy, no grants | Question wording, intent screen |
+| Creator profile store: purposes, subjects and topics, outcomes, self-declared background (CR-03 to CR-06) | Declared data only; nothing reads it for ranking yet | Public display of background (notice line) |
+| Server reading sessions for text and photo, loyalty threshold hook on video sessions (LR-03) | Needed under any loyalty structure, per post or per week | Thresholds and award values (EXT-D04) |
+| Classification queue, `post_labels`, stub provider, spend caps, kill switch (CI-01 to CI-05) | Provider-agnostic | Live provider and inputs (EXT-D03) |
+| Discover dismissals and private explanation text (DI-03, ON-06) | Independent of placement rules | Goal source switch-on (FR-01) |
+| Static checks: Home, ads and Discover never read needs, labels or loyalty (DI-04, DI-05, PS-02, CR-01) | Guarantees, not rules | none |
+| Privacy plumbing: access copy, retention purges, processor log (PS-03) | Needed for any collection | Notice text (EXT-D07) |
+| Rewards pause function with audit, classification pause (OPS-4) | Safety tooling | none |
+| Wiring the existing founder pilot reads into Insights (OPS, pilot measures) | Already built in SQL | none |
+| `slot_cycling` and `consumption_velocity` integrity flags (RI-02) | Observation only | Cooldown length |
+
+Not structure-neutral: loyalty rule values, tiers and cooldown length; the
+Discover goal placement rule; CR-02 wording; recalibration of 2,500 CP and
+levels; Rules and notice text.
+
+### 1.15 Migration and file boundaries for parallel streams
+
+Streams as in 07 section 4. New migrations are numbered after
+`20261231930000` (messaging, held); the timestamps below are reservations, not
+files (none are written by this assessment). Each stream owns its schema
+objects and files; nobody else edits them.
+
+| Stream | Migrations (reserved) | Owns (database) | Owns (files) | Must not touch |
+|---|---|---|---|---|
+| A: WP1 then WP2 | `20270104000000_taxonomy_foundation.sql`, `20270104100000_member_focus_store.sql`, `20270104200000_creator_profile_store.sql`, later `20270104300000_onboarding_focus.sql` | New `taxonomy` schema; new private `focus` schema (member focus areas, intent); new creator profile tables in `social` (`creator_purposes`, `creator_outcomes`, `creator_background`); extension of `social.creator_topics` | `src/app/focus/` (new), `src/app/creatorProfile/` (new), `profileDetails.tsx`, `discoverSettings.tsx`, `scripts/taxonomy/` (loader), `docs/sp-mvp-ext-001/taxonomy/` | `social.posts`, `sim.*`, `app_discover_feed` |
+| B: WP3 | `20270105000000_classification_queue.sql` | New `intel` schema (`post_labels`, `classification_jobs`, spend settings, review list); one trigger on `social.posts` insert and update that only enqueues | `supabase/functions/classify-posts/` (new), `src/app/control/classification.tsx` (new) | `posts.topic`, `post-media` function, `ads.*` |
+| C: WP5 | `20270106000000_reading_sessions.sql`, later `20270106100000_loyalty_engine.sql` | `sim.reading_sessions` and its two member functions; later the only stream allowed to replace `sim.award_core`, add rule versions and Clique cooldown checks (`app_clique_add`, `app_clique_replace`) | `src/app/readingSession.ts` and a reading tracker (new; `ViewTracker.tsx` and `views.ts` unchanged), `points*.ts`, `split.tsx` | `social.post_views`, `social.post_opens`, Discover |
+| D: WP4 then WP6 | `20270107000000_goal_discover.sql`, `20270107100000_founder_supply_demand.sql` | The only stream allowed to replace `app_discover_feed`, `app_suggested_creators`, `app_discover_people`; new founder read functions | `discover.tsx`, `insights.tsx`, `src/app/control/` panels for demand and supply (new files) | Home functions, `sim.*` writes |
+
+Shared points and how to avoid conflicts:
+* **Feature switch list.** Every migration widens `ops.feature_switches`
+  with the dynamic block used by M6 (`20261231900000` l.55 to 72), so order
+  never matters.
+* **`src/app/api.ts`** (about 4,000 lines) is touched by every stream. Each
+  stream adds its calls in its own module (for example `src/app/api/focus.ts`)
+  and adds one re-export line to `api.ts`.
+* **Database check numbers.** Reserve `supabase/tests` 059 to 061 for A, 062
+  to 063 for B, 064 to 065 for C, 066 to 067 for D; matching `tests-local`
+  ranges; each stream updates `approved-migrations.sha256` only for its own
+  files.
+* **`control.tsx`.** New panels in new files under `src/app/control/`;
+  `control.tsx` only imports them.
+* **Dependency order.** B's trigger and D's goal source read A's taxonomy
+  tables, so A's first migration lands first; C depends on nothing new.
 
 ---
 
@@ -554,6 +644,77 @@ classifier or to advertisers, deletable in one tap, and no per member founder
 view (aggregates only, suppressed below 5). Counsel review of the notice is a
 gate before any external member sees these questions.
 
+### 2.16 Creator intelligence and supply profiling (CR-01 to CR-12)
+
+**What exists.**
+* **Account types: none.** Every member can post, follow, join Cliques, see
+  Insights and both progression journeys. `profile_details.identity`
+  (creator, fan, both) is descriptive only and no longer asked. Access
+  cohorts (`creator`, `fan`, `tester`, `founder` on `ops.member_access` and
+  registration links) are acquisition and reporting labels, not gates.
+* **Creator posting topics:** `social.creator_topics`, at most 3 of the 17
+  slugs. The screen to set them was removed by BL-005; stored rows are still
+  used by `app_suggested_creators`. Waitlist creators also carry up to 3
+  `ops.pilot_creators.categories` (acquisition only).
+* **Profile fields:** display name, username, avatar, cover, bio (160),
+  "why follow" (140), website link, interests (up to 5, private), Followers
+  and Following counts.
+* **Onboarding:** five welcome cards in the founder's words (UX-01, UX-02,
+  `welcome.tsx`), then setup: interests, about you, people to follow
+  (`profileDetails.tsx`), inviter card, six-stop tour. No question about how
+  the member intends to use Splitpost.
+* **Creator insights:** Your Insights (`insights.tsx`:
+  `app_creator_insights`, `app_my_audience_summary`, `app_my_top_posts`) and
+  Post Insights (`postInsights.tsx`: `app_post_insights_detail`), author only,
+  suppressed below 5 viewers.
+* **Founder intelligence:** North Star Weekly Active Creator-Consumer
+  Connections (`ops.connections`, `app_founder_overview`), `app_founder_program`,
+  and the unwired pilot reads (1.4).
+* **Creator recommendation:** `app_suggested_creators` orders by shared
+  topics, then declared posting topics, then a "why follow" text, then the
+  most recent post. A member with no posting topics and no posts is never
+  suggested; there is no rotation, so the same few active creators lead every
+  list, and new creators get no reserved exposure.
+
+**BL-005 history.** SP-BACKLOG-001 BL-005 ("Unified profile experience",
+built in PR #141) removed "What brings you to Splitpost?" (create, find,
+both) from setup and Edit profile, together with the separate "Share your
+own work" card and its posting-topic picker. The founder's reason: one
+account and one experience, no artificial creator and consumer distinction.
+The problem was not the question itself but what hung off it: first steps
+differed by the answer, creator goals were hidden until a first post, and
+the single choice put members in a creator or consumer box. Earlier answers
+were kept and change nothing.
+
+**How CR-02 avoids that problem (proposal).**
+1. Multi-select, with three non-exclusive answers, so nobody is boxed in.
+2. It only decides which *optional* questions are offered next (focus areas,
+   creator purposes and subjects). First steps, capabilities, both journeys,
+   Discover and Home are identical whatever the answer.
+3. Skippable, changeable at any time in Settings, never required.
+4. Stored in a new private field, not the old `identity` column, and never
+   read by ranking, eligibility, rewards or advertising (a static check
+   proves it, CR-01).
+5. The founder should confirm explicitly that CR-02 partially reverses
+   BL-005, so the backlog record and its tests (for example the `app.test.tsx`
+   cases asserting "no creator or consumer question") are updated on purpose,
+   not silently.
+
+**Gap.** No creator purposes, outcomes, specific topics or background; no
+separation of declared, observed and impact signals; no supply and demand
+view; no fair exposure in creator suggestions.
+
+**Challenges.**
+* **Background text (CR-06)** is the riskiest field: members may read
+  "nurse" or "financial adviser" as a credential. Keep it short, always
+  labelled "Self-described", reportable, and deferrable in the lean plan.
+* **Advisory opportunities (CR-11)** nudge creators toward demand. At
+  aggregate topic level this is useful; below the threshold, or phrased as
+  "you'll get more reach", it becomes manipulation and a reach promise.
+  Recommendation: should-have, after the pilot baseline.
+* **Declared against observed (CR-07)** must not become a public "accuracy"
+  score for a creator; keep the comparison in founder aggregates only.
+
 ---
 
 ## 3. Impact on previously approved requirements and decisions
@@ -782,7 +943,9 @@ the same 20% contingency.
 ### 4.4 Overall effort and critical dependencies
 
 **Effort:** 97.5 engineer days base, about 117 with 20% contingency; about
-81 base (97 with contingency) for the lean variant. Founder content work (taxonomy, copy),
+81 base (97 with contingency) for the lean variant. With the creator
+intelligence addition (CR-01 to CR-12, section 1.13): **116 base, about 139
+with contingency; lean 95.5 base, about 115 with contingency.** Founder content work (taxonomy, copy),
 counsel review and AI provider cost are additional.
 
 **Critical dependencies, in order:**
