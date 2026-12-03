@@ -7,24 +7,33 @@
 # real endpoints beside the database:
 #   * a copy of post-media with the key (a real drain pass, recorded by the
 #     function in ops.media_drain_runs);
-#   * the gateway's copy, which has no key (HTTP 401);
+#   * a copy of post-media without the key, the way the gateway's copy runs
+#     (HTTP 401). The test starts it itself: the stack's own Edge runtime is
+#     not relied on, so a stopped one can't turn the 401 case into a 502;
 #   * a fake endpoint that answers 200 but is not the drain (no pass recorded).
 # Every hosted connection string here is fake and refused before connecting.
+#
+# Usage: LOCAL_TEST_PROJECT_ID=<your local stack's project_id> scripts/db/staging-photo-cleanup-test.sh
+# There is no default stack (scripts/db/local-test-stack.sh).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+# shellcheck source=local-test-stack.sh
+. scripts/db/local-test-stack.sh
+local_test_stack || exit 1
 case "$DB_URL" in
   *@127.0.0.1:*|*@localhost:*) ;;
   *) echo "Refusing: this test only runs against a local database." >&2; exit 1 ;;
 esac
-DB_CONTAINER="${DB_CONTAINER:-supabase_db_crevant-prototype}"
-STORAGE_CONTAINER="${STORAGE_CONTAINER:-supabase_storage_crevant-prototype}"
 EDGE_IMAGE="${EDGE_IMAGE:-supabase/edge-runtime:v1.78.1}"
+DRAIN_BOX="crevant-drain-beside-db-$LOCAL_TEST_PROJECT_ID"
+UNKEYED_BOX="crevant-drain-unkeyed-$LOCAL_TEST_PROJECT_ID"
+FAKE_BOX="crevant-fake-200-$LOCAL_TEST_PROJECT_ID"
 REF=kpudeppgokpjhvaqrprn
 PW='Fake-Pw-For-Tests-73'
 POOL=aws-0-us-west-2.pooler.supabase.com
-GATEWAY='http://kong:8000/functions/v1/post-media/drain'
+GATEWAY='http://kong:8000/functions/v1/post-media/drain'   # the old pg_net job's address only
 KEYED='http://127.0.0.1:54397/functions/v1/post-media/drain'
+UNKEYED='http://127.0.0.1:54398/functions/v1/post-media/drain'
 FAKE200='http://127.0.0.1:54992/functions/v1/post-media/drain'
 APPLY='SCHEDULE THE STAGING PHOTO CLEANUP'
 PAUSE='UNSCHEDULE THE STAGING PHOTO CLEANUP'
@@ -42,7 +51,7 @@ SAFE_EPOCH=$(( 1700000000 - 1700000000 % 900 + 420 ))
 cleanup() {
   "${PSQL[@]}" -c "select cron.unschedule(jobname) from cron.job where jobname in ('post-media-drain', 'crevant-test-other', 'crevant-test-caller')" >/dev/null 2>&1 || true
   "${PSQL[@]}" -c "delete from vault.secrets where name = 'media_drain_key'" >/dev/null 2>&1 || true
-  docker rm -f crevant-drain-beside-db crevant-fake-200 >/dev/null 2>&1 || true
+  docker rm -f "$DRAIN_BOX" "$UNKEYED_BOX" "$FAKE_BOX" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -99,13 +108,18 @@ store_key "$KEY"
 legacy_job
 "${PSQL[@]}" -c "select cron.schedule('crevant-test-other', '0 3 * * *', 'select 1')" >/dev/null
 ev() { docker inspect "$STORAGE_CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s/^$1=//p"; }
-docker run -d --name crevant-drain-beside-db --network "container:$DB_CONTAINER" \
-  -e SUPABASE_URL=http://kong:8000 -e SUPABASE_ANON_KEY="$(ev ANON_KEY)" -e SUPABASE_SERVICE_ROLE_KEY="$(ev SERVICE_KEY)" -e MEDIA_DRAIN_KEY="$KEY" \
-  -v "$PWD/supabase/functions/post-media:/home/deno/functions/post-media:ro" -v "$PWD/supabase/functions/_shared:/home/deno/functions/_shared:ro" \
-  "$EDGE_IMAGE" start --main-service /home/deno/functions/post-media --ip 127.0.0.1 --port 54397 >/dev/null
-docker run -d --name crevant-fake-200 --network "container:$DB_CONTAINER" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' "$DB_CONTAINER")" \
+drain_copy() { # drain_copy <container> <port> [-e MEDIA_DRAIN_KEY=...]
+  local name=$1 port=$2; shift 2
+  docker run -d --name "$name" --network "container:$DB_CONTAINER" \
+    -e SUPABASE_URL=http://kong:8000 -e SUPABASE_ANON_KEY="$(ev ANON_KEY)" -e SUPABASE_SERVICE_ROLE_KEY="$(ev SERVICE_KEY)" "$@" \
+    -v "$PWD/supabase/functions/post-media:/home/deno/functions/post-media:ro" -v "$PWD/supabase/functions/_shared:/home/deno/functions/_shared:ro" \
+    "$EDGE_IMAGE" start --main-service /home/deno/functions/post-media --ip 127.0.0.1 --port "$port" >/dev/null
+}
+drain_copy "$DRAIN_BOX" 54397 -e MEDIA_DRAIN_KEY="$KEY"
+drain_copy "$UNKEYED_BOX" 54398
+docker run -d --name "$FAKE_BOX" --network "container:$DB_CONTAINER" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' "$DB_CONTAINER")" \
   -c "while true; do printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}' | nc -l -p 54992; done" >/dev/null
-for _ in $(seq 1 60); do docker exec "$DB_CONTAINER" nc -z 127.0.0.1 54397 2>/dev/null && break; sleep 1; done
+for p in 54397 54398; do for _ in $(seq 1 60); do docker exec "$DB_CONTAINER" nc -z 127.0.0.1 $p 2>/dev/null && break; sleep 1; done; done
 for _ in $(seq 1 30); do docker exec "$DB_CONTAINER" netstat -ltn 2>/dev/null | grep -q ':54992 ' && break; sleep 1; done
 OTHERS=$(others_fp)
 
@@ -192,7 +206,7 @@ out=$(A remove "$PAUSE"); code=$?
 
 # --- 5. apply: a first run that fails (HTTP 401) ------------------------------------
 legacy_job
-out=$(DRAIN=$GATEWAY A apply "$APPLY"); code=$?
+out=$(DRAIN=$UNKEYED A apply "$APPLY"); code=$?
 [ $code -ne 0 ] && grep -q 'INSTALLED BUT UNVERIFIED' <<<"$out" && grep -q 'its first run failed' <<<"$out" && grep -q 'FAILED: HTTP 401' <<<"$out" \
   && [ "$(method)" = http ] && clean_out "$out" && ok "a first run refused with 401: INSTALLED BUT UNVERIFIED, reported as HTTP 401 only" || bad "401 first run (exit $code): $out"
 # Recovery from INSTALLED BUT UNVERIFIED.
