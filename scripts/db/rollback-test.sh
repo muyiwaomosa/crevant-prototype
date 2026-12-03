@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-MVP-EXT-001 (the integration 20270106500000,
+# Later migrations follow the waitlist: SP-MVP-EXT-001 (C2's Clique loyalty engine
+# 20270110000000, scripts/db/rollback-clique-loyalty-test.sh; the integration 20270106500000,
 # scripts/db/rollback-intelligence-integration-test.sh; stream C's reading sessions
 # 20270106000000, scripts/db/rollback-reading-sessions-test.sh; stream B's classification
 # queue 20270105000000, scripts/db/rollback-classification-queue-test.sh; stream A's
@@ -180,6 +181,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270110000000|scripts/db/staging-rollback-clique-loyalty.sql|scripts/db/rollback-clique-loyalty-test.sh|the Clique loyalty engine|the rollback refuses while a later migration exists, the switch, configuration or emergency controls were changed, any award, ledger entry, signal or control change is recorded or another function uses its records, and otherwise removes only its tables, functions and triggers and restores app_features"
   "20270106500000|scripts/db/staging-rollback-intelligence-integration.sql|scripts/db/rollback-intelligence-integration-test.sh|the intelligence integration|the rollback refuses while a later migration exists or a backfill is recorded, and otherwise removes only the snapshot, the observed profile and the backfill"
   "20270106000000|scripts/db/staging-rollback-reading-sessions.sql|scripts/db/rollback-reading-sessions-test.sh|the reading sessions|the rollback refuses while a later migration exists, the switch, rules or settings were changed or another function uses its records, and otherwise removes only its tables, functions and hook and restores app_features"
   "20270105000000|scripts/db/staging-rollback-classification-queue.sql|scripts/db/rollback-classification-queue-test.sh|the classification queue|the rollback refuses while a later migration exists, the switch or settings were changed or any job, label or record exists, and otherwise removes only the intel schema, its triggers and functions and its switch"

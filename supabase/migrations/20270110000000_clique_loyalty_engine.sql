@@ -526,8 +526,10 @@ revoke all on function sim.loyalty_slot(sim.loyalty_configs, uuid, uuid, timesta
 --     within the new content window) at least consistency_share of the
 --     period's posts, or of the creator's latest consistency_min_latest_posts
 --     posts when the period had fewer;
---   * a consistent period adds a credit at once; a period that closed (its
---     posts' windows ended) without it is a miss; the first
+--   * a period that has ended and was consistent adds a credit (a late view
+--     within a post's window still counts); a period whose posts' windows have
+--     all ended without it is a miss; the current period is shown as
+--     progress (eligible posts, enjoyed, needed) and counts once it ends; the first
 --     member_absence_grace_periods misses in grace_window_periods cost
 --     nothing, each further one removes miss_penalty_credits (decay, never a
 --     reset);
@@ -612,7 +614,10 @@ begin
         v_done := v_done + v_more_done;
       end if;
       v_need := greatest(1, pg_catalog.ceil(v_target * p_cfg.consistency_share)::integer);
-      if v_done >= v_need then
+      if v_pe > p_as_of then
+        -- The current period: shown as progress; its credit counts once it has ended.
+        null;
+      elsif v_done >= v_need then
         v_credits := least(p_cfg.max_credits, v_credits + 1);
       elsif v_pe + v_window <= p_as_of then
         v_misses := v_misses || v_ps;

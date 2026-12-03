@@ -416,6 +416,14 @@ begin
   if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
     expected := expected || array['public.app_observed_creator_profile(uuid)', 'public.app_founder_classification_backfill(integer,text)'];
   end if;
+  -- SP-MVP-EXT-001 C2 (20270110000000): the Clique loyalty engine (refused or empty while clique_loyalty is off)
+  -- and the founder's review, reversal, signal and overview functions.
+  if to_regclass('sim.loyalty_awards') is not null then
+    expected := expected || array['public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()', 'public.app_loyalty_activity(bigint,integer)',
+                                  'public.app_founder_loyalty_decide(bigint,boolean,text)', 'public.app_founder_loyalty_reverse(bigint,text)',
+                                  'public.app_founder_loyalty_signal(text,uuid,uuid,uuid,text)', 'public.app_founder_loyalty_resolve_signal(bigint,text)',
+                                  'public.app_founder_loyalty_overview(timestamp with time zone,timestamp with time zone)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

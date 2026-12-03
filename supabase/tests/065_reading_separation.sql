@@ -6,7 +6,8 @@
 -- opens (social.post_views and social.post_opens stay "never a reward
 -- signal"); sim.award and sim.award_core never read the reading records (no
 -- award follows from a qualification yet); ads, Discover, Home, creator
--- insights and the founder's other reads never read them; the existing video
+-- insights and the founder's other reads never read them (the loyalty engine,
+-- 20270110000000, reads qualifications only; check 072); the existing video
 -- functions are untouched (they never mention reading) and the only addition
 -- to sim.video_sessions is the loyalty hook, which swallows its own errors and
 -- returns nothing to the video report.
@@ -45,7 +46,10 @@ begin
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '\msim\.reading_(sessions|qualifications|reports|rejections)\M'
       and not ((n.nspname = 'public' and p.proname in ('app_reading_session_start', 'app_reading_session_report', 'app_reading_session_end',
                                                         'app_founder_reading_telemetry'))
-               or (n.nspname = 'sim' and (p.proname like 'reading\_%' or p.proname = 'video_loyalty_hook')))
+               or (n.nspname = 'sim' and (p.proname like 'reading\_%' or p.proname = 'video_loyalty_hook'))
+               -- The loyalty engine (20270110000000, check 072) consumes qualifications only, never sessions, reports or refusals.
+               or (n.nspname = 'sim' and p.proname in ('loyalty_award', 'loyalty_progress')
+                   and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') !~ '\msim\.reading_(sessions|reports|rejections)\M'))
   loop
     bad := bad || (r.name || ' reads the reading records');
   end loop;

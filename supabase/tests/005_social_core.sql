@@ -197,6 +197,9 @@ declare
   reading text[] := array['app_founder_reading_telemetry', 'app_reading_session_end', 'app_reading_session_report', 'app_reading_session_start'];
   -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile and the founder's backfill.
   integration text[] := array['app_founder_classification_backfill', 'app_observed_creator_profile'];
+  -- SP-MVP-EXT-001 C2 (20270110000000): the loyalty engine (refused or empty while clique_loyalty is off) and the founder's review.
+  loyalty text[] := array['app_founder_loyalty_decide', 'app_founder_loyalty_overview', 'app_founder_loyalty_resolve_signal',
+    'app_founder_loyalty_reverse', 'app_founder_loyalty_signal', 'app_loyalty_activity', 'app_loyalty_award', 'app_loyalty_summary'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -318,6 +321,9 @@ begin
   end if;
   if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || integration) x);
+  end if;
+  if to_regclass('sim.loyalty_awards') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || loyalty) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -549,7 +555,8 @@ begin
                   -- SP-UX-002 M5 (20261231800000): the founder's pilot observation helpers, read only (check 055);
                   -- the event stream only through sim.pilot_events.
                   -- SP-MVP-EXT-001 LR-03 (20270106000000): reading sessions, their rules, qualifications and refusals (check 064).
-                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections)\M)') then
+                  -- SP-MVP-EXT-001 C2 (20270110000000): the loyalty engine's own objects, sim.loyalty_* (checks 071 and 072).
+                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+)\M)') then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
   if exists (
