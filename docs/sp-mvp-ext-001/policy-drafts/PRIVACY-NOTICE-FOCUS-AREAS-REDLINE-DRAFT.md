@@ -63,3 +63,20 @@ Reasoning and controls: [../09-PRIVACY-GOVERNANCE-RISK.md](../09-PRIVACY-GOVERNA
 3. Does sending members' posts (visible only to signed-in members) to an AI processor in the United States need anything beyond notice for Canadian members, and what assessment is needed before communicating Quebec members' posts outside Quebec?
 4. Should proof of consent be kept after an account is deleted, and for how long?
 5. For any EU or UK member: is explicit consent under the GDPR met by the same screen for health, religion and relationship data?
+6. Is the per-creator summary of AI post topics (observed subjects) profiling under the Quebec Act, and must it be opt-in for any use, or is creator-only display with an opt-out enough?
+7. Does creator background "faith and personal values" or "personal experience" need consent beyond the creator's own act of publishing it?
+
+## 4. Creator profile data (CR-01 to CR-12, added December 3)
+
+Reasoning: assessment section 15.
+
+| # | Section | Status | Proposed text | Reason |
+|---|---|---|---|---|
+| P18 | 2, new block "Your creator profile (optional)" | **[NEW]** | "If you post, you can describe your content: why you share (for example to teach or entertain), your subjects, how you hope your content helps people, your background in each subject (for example study, work, personal experience, faith and personal values, or a hobby) and a short description in your own words. **What describes your content** (purposes, subjects, how it helps) **is shown on your profile unless you hide it. What describes you** (your background and description) **is private unless you choose to show it.** Before you add faith and personal values, or personal experience with health, money, relationships or faith, we ask your permission, and you choose separately whether to show it. We don't check any of it: it's shown as "Self-described"." | Creator data; consent |
+| P19 | 2, "When you register" | **[NEW]** bullet | "Your answer to "What brings you to Splitpost?", which only decides which setup steps you see. It's private." | CR-02 |
+| P20 | 3, new bullet | **[NEW]** | "To help members find creators. Discover uses only the parts of your creator profile you show, and the topics of your posts. Something you hide is never used. A self-described qualification never moves you up in suggestions about health, money or relationships." | CR-09; 15.7 |
+| P21 | 3, new bullet | **[NEW]** | "To show you what your posts are mostly about. From the topics suggested for your recent posts we can work out a summary, such as "mostly Career and Music". We don't store it. You see it first, you can correct your posts' topics or turn the summary off, and it appears on your profile only if you choose. It never includes health, money, faith or relationships unless you've chosen to show that subject yourself. [FOUNDER P18: whether it's used for suggestions only after you turn it on]" | CR-07; profiling transparency |
+| P22 | 3, new bullet | **[NEW]** | "**Feedback on posts.** You can mark a post "Useful" or "Not for me". The creator sees only totals, and only once at least 10 different members have given feedback; for posts on health, money, faith or relationships, only combined across their posts over 28 days. Creators never see who gave feedback. It earns no points." | CR-07 impact |
+| P23 | 3, new bullet | **[NEW]** | "**Content ideas for creators.** Once Splitpost has at least 100 active members, we may tell creators which topics members across Splitpost are looking for, in general words, never numbers, never about health, money, faith or relationships, and never about a creator's own followers." | CR-11; P5 revised |
+| P24 | 10, table | **[NEW]** rows | "Creator profile, background and description: until you change or delete them, or your account. Permission for sensitive background: while your account exists. Your setup answer: while your account exists. Post feedback you give: 180 days. The summary of your posts: not stored." | Retention |
+| P25 | 5, Who can see what | **[CHANGED]** | Add: "Whether you said you're a creator, fan or both is no longer shown to others." [FOUNDER P23] | CR-01 |

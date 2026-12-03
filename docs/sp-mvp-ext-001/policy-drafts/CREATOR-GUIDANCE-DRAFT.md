@@ -21,6 +21,32 @@ Splitpost is for every kind of post: things that inspire, teach, help people do 
 * You'll see the topics of your own posts and, as your audience grows, totals of how often your posts were suggested in Discover.
 * **You'll never see which members chose which focus areas**, or what any member is working on. Not even as a percentage of your audience during the pilot.
 
+## Your creator profile
+
+Everyone has one kind of account. If you post, you can add (all optional, all editable at any time):
+
+| What | Shown to others? |
+|---|---|
+| Why you share (teach, inspire, entertain ...) | Yes, unless you hide it |
+| Your subjects | Yes, unless you hide each one |
+| How you hope your content helps people | Yes, unless you hide each one |
+| Your background in each subject (study, work, personal experience, faith and personal values, hobby ...) | **No, unless you choose to show it** |
+| A short description in your own words (200 characters) | **No, unless you choose to show it** |
+
+* Anything you hide is not used to suggest you in Discover.
+* Everything you show is labelled **"Self-described"**. Splitpost doesn't verify anyone, so nobody on Splitpost is "verified", "expert" or "top".
+* Adding faith and personal values, or personal experience with health, money, relationships or faith, asks for your permission first, because it says something personal about you.
+* In health, money and relationships, a qualification you describe is shown but never moves you up in suggestions. Please be honest: a false qualification can be removed.
+
+## What Splitpost works out from your posts
+
+From the topics of your recent posts, Splitpost can show you a summary ("mostly Career and Music"), labelled "Suggested by AI". It isn't stored, you can turn it off, and it appears on your profile only if you choose. It never mentions health, money, faith or relationships unless you've shown that subject yourself.
+
+## Feedback and content ideas
+
+* Members can mark a post "Useful" or "Not for me". You see totals only, once at least 10 members have given feedback, never who. Feedback earns no points and isn't a rating of your expertise.
+* Once Splitpost is large enough, a "Content ideas" card may say what members across Splitpost are looking for in your subjects. It never describes your own followers, and it's only a suggestion: post what you want. During the pilot, ideas are written by the Splitpost team.
+
 ## Sharing advice about health, money, relationships or faith
 
 You're welcome to share what worked for you. Please:
