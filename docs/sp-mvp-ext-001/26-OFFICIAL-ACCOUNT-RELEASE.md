@@ -28,7 +28,7 @@ unchanged. The workflow below is a proposal for stream R (who owns
   CLI, waitlist logins locked, ads off) with 40 accounts and their posts,
   follows, likes, comments, saves, reposts, shares, Cliques, first-time setup,
   Connection Points and waitlist rows:
-  `scripts/db/members-out-of-order-release-test.sh` 52 passed, 0 failed;
+  `scripts/db/members-out-of-order-release-test.sh` 53 passed, 0 failed;
   `scripts/members-out-of-order-release.test.mjs` 67 passed, 0 failed.
 * **Round 2 on top.** After the procedure, the round 2 ten are newer than
   everything recorded, so the pinned CLI pushes exactly the ten **without**
@@ -522,9 +522,19 @@ section 10 of the test).
 
 | Gate | Result |
 | --- | --- |
-| `scripts/db/members-out-of-order-release-test.sh` (stack `splitpost-oor`, ports +7400) | 52 passed, 0 failed |
+| `scripts/db/members-out-of-order-release-test.sh` (stack `splitpost-oor`, ports +7400) | 53 passed, 0 failed |
 | `node --test scripts/members-out-of-order-release.test.mjs` | 67 passed, 0 failed |
-| (the full gate set is filled in below once run) | |
+| `tsc -b` | clean |
+| `vitest run` | 1559 passed, 3 skipped (73 files, 1 skipped) |
+| `node --test scripts/*.test.mjs` | 420 passed, 0 failed |
+| `scripts/db/test-guards.sh` | 154 passed, 0 failed |
+| `node scripts/check-rpc-compat.mjs` | green (56 migrations through 20261231920000; 41 ahead, each allowlisted) |
+| `scripts/db/test.sh` (throwaway PostgreSQL 16) | Database checks passed |
+| `scripts/db/members-workflow-test.sh` | 101 passed, 0 failed |
+| `scripts/db/integration.sh`, then `scripts/db/rollback-test.sh` (own stack `splitpost-oor-full`, ports +7600) | 135 passed; 231 passed, 0 failed |
+| `scripts/e2e/production-schema-compat.sh` (`splitpost-oor-compat`, +7500) | 136 of 136 |
+| the same sweep with the recording lists (20261225000000 in the applied set; `splitpost-oor-compat2`, +7700) | 136 of 136; the official account calls answer instead of falling back |
+| the recording PR's list edits on a copy | hold rules pass; nine tests fail only on their pinned held lists, and the RPC guard names the eight stale entries (section 9, step 2) |
 
 ## 11. Limits
 

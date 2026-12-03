@@ -230,6 +230,8 @@ out=$(scripts/db/members-pending-migrations.sh 2>&1); code=$?
 out=$(cd "$WORK/rec" && scripts/db/members-pending-migrations.sh 2>/dev/null); code=$?
 [ $code -eq 0 ] && [ -z "$out" ] && ok "with the recording PR's lists nothing is pending" || bad "pending after recording: '$out'"
 q "delete from ops.waitlist" >/dev/null
+out=$(scripts/db/members-run-checks.sh 2>&1); code=$?
+[ $code -eq 0 ] && grep -q 'Running supabase/tests/041_official_account.sql' <<<"$out" && ok "in that window the proposed workflow's last step passes: members-run-checks.sh with today's lists runs 041 ($(tail -1 <<<"$out"))" || bad "window checks: $(grep -E 'FAIL|ERROR|error' <<<"$out" | head -3 | tr '\n' ' ')"
 out=$(cd "$WORK/rec" && scripts/db/members-run-checks.sh --require-all 2>&1); code=$?
 [ $code -eq 0 ] && grep -q 'Running supabase/tests/041_official_account.sql' <<<"$out" && ok "members-run-checks.sh --require-all: $(tail -1 <<<"$out")" || bad "member checks: $(grep -E 'FAIL|ERROR|error' <<<"$out" | head -3 | tr '\n' ' ')"
 SUM1=$(datasum)
