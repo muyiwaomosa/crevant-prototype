@@ -281,9 +281,9 @@ test('verify-functions.yml: member Production only from main, staging only from 
   assert.equal(c('refs/heads/claude/x', 'staging'), false)
   assert.equal(evaluate(cond, ctx({ ref: 'refs/heads/main', triggering_actor: 'x' }, { target: 'member-production' })), false)
   assert.match(t, /case "\$TARGET:\$GITHUB_REF" in\n {12}staging:refs\/heads\/staging\|member-production:refs\/heads\/main\) ;;\n {12}\*\) echo "::error::/)
-  assert.match(t, /- name: post-media reports the register kinds focus_areas and member_preferences need\n {8}if: inputs\.target == 'staging' && inputs\.function == 'post-media' && inputs\.mode == 'deployed'\n {8}run: node scripts\/functions\/post-media-ready\.mjs check --source-root "\$RUNNER_TEMP\/src"\n/)
+  assert.match(t, /- name: post-media reports the register kinds focus_areas, member_preferences and goal_discover need\n {8}if: inputs\.target == 'staging' && inputs\.function == 'post-media' && inputs\.mode == 'deployed'\n {8}run: node scripts\/functions\/post-media-ready\.mjs check --source-root "\$RUNNER_TEMP\/src"\n/)
   const names = steps(J.verify).map((s) => s.name ?? s.uses)
-  assert.ok(names.indexOf('Verify (public requests only)') < names.indexOf('post-media reports the register kinds focus_areas and member_preferences need'), 'the build is proven first')
+  assert.ok(names.indexOf('Verify (public requests only)') < names.indexOf('post-media reports the register kinds focus_areas, member_preferences and goal_discover need'), 'the build is proven first')
 })
 
 // --- Deliberate breaks of the real files are caught ---------------------------
