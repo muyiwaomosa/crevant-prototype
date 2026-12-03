@@ -10,6 +10,8 @@ import { mulberry32 } from './world.mjs';
 import {
   SPLIT, THRESHOLDS, UPSIDE, calibrate, perActive, floatingValue, memberValue, requiredEcpm, funding, abuseDilution,
   settlementFairness, creatorEarnings, viewsForCreatorIncome, inventory, platformMargin, breakEvenEcpm, marketplace, liability,
+  AD_SPACING, CHAIN_BASE, CHAIN_LINKS, fullChain, tornado, participantDistribution, participantRewards, SCENARIOS_FU, scenarioOutcome,
+  requiredEligiblePerActive, requiredEffectiveEcpm,
 } from './ext-sustainability.mjs';
 
 const close = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} != ${b}`);
@@ -118,4 +120,60 @@ test('calibration from the agent simulation is deterministic and orders issuance
   assert.ok(a.qualifiedPerActive > 0);
   // Revenue follows views, not points: ED's floating value per point is higher.
   assert.ok(floatingValue(ed, m) > floatingValue(a, m));
+  // Participant distribution is measured from the run.
+  assert.ok(a.distribution.n > 0 && a.distribution.p50 > 0 && a.distribution.topQuartileMean > 1);
+});
+
+// ---- follow-up (doc 23 section 11)
+const fuCal = { ...cal, distribution: participantDistribution(Array.from({ length: 400 }, (_, i) => Math.floor(mulberry32(42 + i)() * 3000))) };
+
+test('full chain: reproduces the 23 chain at the base, keeps one in twelve and 40:20:40, and direct share at zero changes nothing', () => {
+  assert.equal(AD_SPACING, 12);
+  assert.ok(!('adSpacing' in CHAIN_BASE));
+  const base = { ...CHAIN_BASE, views: cal.qualifiedPerActive };
+  const c = fullChain(base);
+  const old = perActive(cal, m);
+  close(c.fanPool, old.fanPool);
+  close(c.creators, old.creators);
+  close(c.splitpostShare + c.general, old.splitpost);
+  close(c.slots, (cal.qualifiedPerActive * 1.5) / 12);
+  close(fullChain({ ...base, directCpm: 99 }).fanPool, c.fanPool);
+  close(c.creators, 2 * c.fanPool);
+  // Direct demand fills its share fully at its own price.
+  const d = fullChain({ ...base, directShare: 0.3 });
+  assert.ok(d.impressions > c.impressions && d.effectiveEcpm > c.effectiveEcpm);
+});
+
+test('tornado: every link moves the outcome, points issuance never does, ranked by swing', () => {
+  const t = tornado({ ...CHAIN_BASE, views: 320 });
+  assert.equal(t.rows.length, CHAIN_LINKS.length + 1);
+  const last = t.rows[t.rows.length - 1];
+  assert.equal(last.key, 'points');
+  assert.equal(last.swing, 0);
+  for (let i = 1; i < t.rows.length; i++) assert.ok(t.rows[i - 1].swing >= t.rows[i].swing);
+  for (const r of t.rows.slice(0, -1)) assert.ok(r.swing > 0, r.key);
+  assert.equal(t.rows[0].key, 'directShare');
+});
+
+test('participants: the pool concentrates on active participants; median below mean below top quartile below top 10%', () => {
+  const d = fuCal.distribution;
+  assert.equal(d.n, 400);
+  assert.ok(d.p25 < d.p50 && d.p50 < d.p75 && d.p75 < d.topQuartileMean && d.topQuartileMean < d.top10Mean);
+  const r = participantRewards(fuCal, 0.01);
+  close(r.perRegisteredMember, r.meanParticipant * 0.5);
+  assert.ok(r.median < r.topQuartileMean && r.topQuartileMean < r.top10Mean);
+  assert.deepEqual(participantDistribution([]), { n: 0, p25: 0, p50: 0, p75: 0, p90: 0, topQuartileMean: 0, top10Mean: 0 });
+});
+
+test('scenarios and thresholds: the mature scenario beats the baseline; the required CPM delivers the target', () => {
+  const [a, b] = ['A', 'E'].map((k) => scenarioOutcome(fuCal, SCENARIOS_FU.find((s) => s.key === k)));
+  assert.equal(SCENARIOS_FU[0].key, 'A');
+  assert.deepEqual(SCENARIOS_FU[0].p, {});
+  assert.ok(b.rewards.median > a.rewards.median && b.margins[1].margin > a.margins[1].margin);
+  assert.ok(scenarioOutcome(fuCal, SCENARIOS_FU.find((s) => s.key === 'B')).rewards.median < a.rewards.median);
+  const rel = fuCal.distribution.topQuartileMean;
+  const e = requiredEffectiveEcpm(fuCal, 5, rel, { consumption: 2 });
+  const c = fullChain({ ...CHAIN_BASE, views: fuCal.qualifiedPerActive, consumption: 2, fill: 0.5, progEcpm: e });
+  close(participantRewards(fuCal, c.fanPool).topQuartileMean, 5, 1e-9);
+  close(c.eligible, requiredEligiblePerActive(fuCal, 5, rel), 1e-9);
 });

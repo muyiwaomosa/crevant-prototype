@@ -21,13 +21,26 @@ only in rows marked "upside only".
 Code: `scripts/loyalty-sim/ext-sustainability.mjs` (new module, uses the
 existing chain in `ext-economics.mjs` and calibrates from the agent
 simulation in `ext-world.mjs`), tests in `ext-sustainability.test.mjs`
-(7 tests, fixed seeds). Run `node scripts/loyalty-sim/ext-sustainability.mjs`
+(11 tests, fixed seeds). Run `node scripts/loyalty-sim/ext-sustainability.mjs`
 (about two minutes; seed 20261203, 1,000 members, 84 days) to regenerate the
-appendix tables S1 to S8.
+appendix tables S1 to S13.
+
+**Revised December 3 (follow-up, branch `claude/ext-doc-economics-2`).**
+Section 11 answers the founder's request in section 4 of the latest
+direction: the assumptions behind the low projected rewards ranked by
+effect, the chain link by link, sensitivity to publishing, consumption,
+demand and direct partnerships, rewards for active Clique participants
+rather than an average member, and a restated conclusion. Where sections 1
+to 10 read as if recognition replaced financial value, section 11.6
+supersedes them: floating valuation does not prove incentive
+sustainability, recognition is what the simulated pilot tests, and
+sustainable creator earnings and meaningful fan rewards remain the long-term
+objective.
 
 ## 1. Summary for the founder
 
-1. **Funding is sustainable by construction; incentives are not, in money.**
+1. **Funding is sustainable by construction; that does not show incentives
+   are.** Under today's baseline assumptions the money value is small.
    Floating valuation allocates exactly the fan pool and never more, at any
    issuance (S2). But under EB2, at a moderate $4 eCPM, 50% fill and one ad in
    twelve, the pool is worth **under one cent a month per active member**
@@ -48,12 +61,13 @@ appendix tables S1 to S8.
    and the distribution: the bottom half of active members hold 22.7% of EB2
    points, 18.5% of EA's and 28.2% of ED's. Caps would not make rewards more
    valuable per member.
-4. **Therefore, during the pilot and at any foreseeable scale, the incentive
-   must be non-monetary**: predictable feedback in Points activity, Boost and
-   Boost Plus status with each creator, and the relationship itself. Points
-   should continue to be presented as recognition, never as money. Whether
-   that recognition influences behaviour is the central question the pilot
-   must answer (section 9).
+4. **During the simulated pilot, the incentives to test are non-monetary**:
+   predictable feedback in Points activity, Boost and Boost Plus status with
+   each creator, and the relationship itself. They do not replace the
+   long-term objective of sustainable creator earnings and meaningful fan
+   rewards; section 11 sets out what must be true for that (scale, direct
+   demand, CPM and consumption thresholds, measured per active participant).
+   Points are presented as simulated, never as money, until then.
 5. **Dilution is modest and structural, not runaway.** Value per point falls
    as relationships mature and bonuses start: from week 1 to steady state by
    16% under EB2, 18% EB1, 25% EC and ED, 45% EA (S4). Thereafter it is
@@ -93,8 +107,9 @@ appendix tables S1 to S8.
 
 **Recommendation.** Keep EB2 and floating valuation as approved in principle;
 treat funding sustainability as settled by floating valuation and incentive
-sustainability as open, to be tested in the pilot through non-monetary
-recognition. Do not describe points in money terms. Do not plan a pool-funded
+sustainability as open: tested in the pilot through recognition with
+simulated points, and for the longer term through the chain measures of
+section 11.7. Do not describe points in money terms. Do not plan a pool-funded
 marketplace until pilot measures (section 9) and real advertising data exist;
 if a marketplace is pursued, prefer partner-funded rewards, period valuation,
 and breakage returned to the fan pool.
@@ -338,7 +353,7 @@ value.
 | # | Implication | Recommendation | Reversible? |
 |---|---|---|---|
 | E1 | Funding sustainability | Settled by floating valuation; no further work before the pilot | Yes, while points are simulated |
-| E2 | Incentive sustainability | Open; treat points as recognition, test non-monetary value in the pilot (section 9); never describe points in money terms | Yes |
+| E2 | Incentive sustainability | Open; test recognition with simulated points in the pilot (section 9) and calibrate the revenue chain (11.7); financial rewards remain the long-term objective (11.6); never describe points in money terms meanwhile | Yes |
 | E3 | Earning structure | EB2 unchanged: same pool per member as every alternative, fairest uncapped distribution, smallest dilution ramp | Yes, a configuration row |
 | E4 | Future settlement basis | Period valuation (each period's points share that period's pool), not stock valuation; legacy points outside any proportional settlement | Not needed until settlement is considered |
 | E5 | Marketplace | Do not plan a pool-funded marketplace until pilot measures and real advertising data exist; if pursued, partner-funded rewards as a separate budget, breakage to the fan pool | Yes |
@@ -347,6 +362,167 @@ value.
 
 None of these activates advertising, settlement, redemption or any value; all
 remain reserved to the founder.
+
+## 11. Follow-up: why the projected rewards are low, and what must be true
+
+Answer to section 4 of the founder's latest direction. Same model and seed as
+sections 1 to 10; new computations in `ext-sustainability.mjs`
+(`fullChain`, `tornado`, `participantRewards`, `scenarioOutcome`,
+`requiredEffectiveEcpm`; appendix S9 to S13). **Every money figure is
+hypothetical**, a month, Canadian dollars. 40:20:40 is unchanged, ads stay at
+one in twelve organic items, and no unapproved funding is assumed in the
+baseline.
+
+### 11.1 The assumptions behind the low projected rewards, ranked by effect
+
+Effect on fan reward funding per active member a month (base $0.0078, EB2),
+each assumption moved across its range with the others at the base (S10):
+
+| Rank | Assumption (base) | Range tested | Fan funding at the low and high end | Effect |
+|---|---|---|---|---|
+| 1 | No direct-sold or sponsored demand (0% of slots) | 0% to 50% of slots at a $25 direct CPM | $0.0078 to $0.0526 | up to 6.75x |
+| 2 | Audience consumption: 320 qualified views per active member a month (simulated, not measured) | 0.5x to 3x | $0.0039 to $0.0234 | 0.5x to 3x |
+| 3 | Programmatic eCPM $4 | $1 to $8 | $0.0019 to $0.0156 | 0.25x to 2x |
+| 4 | Programmatic fill 50% | 20% to 90% | $0.0031 to $0.0140 | 0.4x to 1.8x |
+| 5 | 1.5 organic impressions per qualified view | 1.2 to 2.5 | $0.0062 to $0.0130 | 0.8x to 1.67x |
+| 6 | Genuine publishing at simulated volume | 0.5x to 2x posts (views follow with elasticity 0.58, from 06 R5) | $0.0052 to $0.0117 | 0.67x to 1.49x |
+| 7 | 65% of net is content-associated (eligible) | 50% to 85% | $0.0060 to $0.0102 | 0.77x to 1.31x |
+| 8 | 25% serving and partner costs | 40% to 15% | $0.0062 to $0.0088 | 0.8x to 1.13x |
+| 9 | Every filled slot counts as an impression | 70% to 100% | $0.0055 to $0.0078 | 0.7x to 1x |
+| 10 | Points issuance (earning structure) | any | $0.0078 | none |
+
+Two further factors are policy, not assumptions, and are not varied: one ad
+in twelve organic items, and the 20% fan share. Together with 25% serving
+costs and the 65% eligible share they mean about 9.75% of gross advertising
+revenue reaches the fan pool. A third, participation (50% of members active),
+halves the average over all registered members but not what an active
+participant receives (11.4).
+
+The ranges are not equally likely. Rank 1 depends on a sales capability that
+does not exist yet; ranks 2 to 6 are what the pilot and early advertising can
+measure. Effects multiply: scenario E below combines several and raises
+eligible revenue per active member about 50 times.
+
+### 11.2 The chain, link by link (EB2 baseline, per active member a month; S9)
+
+| Link | Baseline | Assumption | Source | Range |
+|---|---|---|---|---|
+| Advertising inventory (slots) | 40 | 320 qualified views x 1.5 impressions / 12 | Views: agent simulation; impressions: 06 R7; one in twelve: founder policy | 1.2 to 2.5 impressions per view; spacing fixed |
+| Actual impressions | 20 | 50% programmatic fill, every filled slot counted | 06 R7 | fill 20% to 90%; counted 70% to 100% |
+| Fill rates | 50% | Programmatic only; direct-sold slots fill at 100% of their share | 06 R7; direct: planning assumption | 0% to 50% of slots direct |
+| Advertising pricing | $4.00 effective CPM | Programmatic eCPM $4; direct-sold CPM $25 when sold | Planning assumptions, not market research | programmatic $1 to $8; direct $25 (scenario E $30) |
+| Eligible net revenue | $0.039 | 25% serving and partner costs, 65% content-associated | 06 R7 | serving 15% to 40%; eligible 50% to 85% |
+| Creator earnings (40%) | $0.0156 | 40:20:40 | Approved | fixed |
+| Fan reward funding (20%) | $0.0078 | 40:20:40 | Approved | fixed |
+| Platform share (40%) plus general feed revenue | $0.0366 | 40:20:40; general feed to Splitpost under existing rules | Approved rules | fixed |
+| Platform contribution margin | $-4,026 at 100,000 members | Infrastructure, AI classification and moderation as in section 2 | Hypothetical cost model | see S10 |
+
+### 11.3 Sensitivity: tornado and named scenarios
+
+The tornado in 11.1 (and S10 for platform margin) ranks the links. Named
+scenarios combine them (S11, S12). Mechanisms are labelled; only A to C use
+the approved ad product as it stands (approved in framework, off today).
+
+| Scenario | What changes from A | Mechanism | Eligible net per active member | Median participant | Top quartile participant (mean) | Creator per 1,000 views | Margin at 100,000 members | Margin at 1,000,000 |
+|---|---|---|---|---|---|---|---|---|
+| A. Pilot baseline | none | Approved ad product, programmatic (off today) | $0.039 | $0.0062 | $0.0155 | $0.049 | $-4,026 | $-13,256 |
+| B. Weak demand | fill 30%, eCPM $1.50, 85% counted | Same | $0.0075 | $0.0012 | $0.0030 | $0.009 | $-5,505 | $-28,046 |
+| C. Engaged community | views 2x, genuine posts 1.5x, fill 60% | Same | $0.118 | $0.0188 | $0.0470 | $0.059 | $-479 | $22,210 |
+| D. Direct campaigns and sponsored placements | views 1.5x, 30% of slots direct at $25 | Future use of the approved ad product, within one in twelve (not approved) | $0.260 | $0.0414 | $0.1034 | $0.217 | $6,352 | $90,522 |
+| E. Mature, direct-led | views 3x, posts 1.5x, 2 impressions per view, fill 70%, eCPM $6, 50% direct at $30, 75% eligible | Same (not approved) | $1.946 | $0.3094 | $0.7732 | $0.641 | $65,308 | $680,081 |
+
+Readings. Publishing and consumption (C) triple the reward but do not make
+it meaningful on programmatic prices alone. Direct demand (D, E) is the
+largest lever and the only one that turns the platform margin positive at
+100,000 members in these scenarios. At A's prices the platform loses more as
+it grows, because Splitpost's revenue per active member ($0.037) is below the
+variable cost per active member (about $0.058).
+
+### 11.4 Average member against active Clique participants
+
+The pool is shared in proportion to points, so it concentrates on active,
+eligible Clique participants rather than spreading across all members. In the
+EB2 run (903 active authentic participants), relative to the participant
+mean: median 0.82x, 75th percentile 1.29x, top quartile mean 2.04x, top 10%
+mean 2.80x. Inactive members (half of all members at 50% participation)
+receive nothing.
+
+| Scenario | Per registered member | Mean participant | Median participant | Top quartile (mean) | Top 10% (mean) | Top quartile: time to $5 |
+|---|---|---|---|---|---|---|
+| A | $0.0038 | $0.0076 | $0.0062 | $0.0155 | $0.0212 | about 27 years |
+| C | $0.0115 | $0.0230 | $0.0188 | $0.0470 | $0.0644 | about 9 years |
+| D | $0.0253 | $0.0506 | $0.0414 | $0.1034 | $0.1416 | about 4 years |
+| E | $0.1894 | $0.3788 | $0.3094 | $0.7732 | $1.0591 | about 6.5 months |
+
+So the right unit for "meaningful" is the active participant, especially the
+top quartile, not the average member: in scenario E a top quartile
+participant accumulates $5 in about six and a half months and a top 10%
+participant in under five, while the per registered member average is $0.19
+a month.
+
+### 11.5 Monetization mechanisms: approved and future
+
+| Mechanism | Status | In 40:20:40? | Modelled as |
+|---|---|---|---|
+| Content-associated advertising, programmatic, at most one in twelve | Approved framework; advertising off | Yes | Scenarios A to C |
+| General feed advertising | Existing approved rules | No (to Splitpost) | Platform revenue only |
+| Direct campaigns sold into the same one in twelve slots | Plausible future use of the approved ad product; not approved | Yes, if content-associated | Scenarios D, E |
+| Sponsored placements within approved ad rules (counted as ads, same spacing) | Plausible future; not approved | Yes, if content-associated | Within the direct share |
+| Partner-funded marketplace rewards (merchant offers, sponsored benefits) | Plausible future; not approved | No: a separate budget, no claim on the fan pool | Not modelled as revenue; additive to member value if it exists |
+
+Not assumed anywhere: more than one ad in twelve, a change to 40:20:40,
+rewarding members for viewing ads, unapproved funding, or a fixed point value.
+
+### 11.6 Conclusion, restated
+
+* **Floating valuation settles funding, not incentives.** It guarantees the
+  fan pool is never overallocated; it says nothing about whether rewards are
+  large enough to change behaviour.
+* **What the pilot should test:** recognition incentives with simulated
+  points (predictable feedback, Boost and Boost Plus status, the creator
+  relationship) and their effect on return visits, consistency and
+  publishing. These are incentives to test, not a substitute for the
+  long-term financial value proposition.
+* **The long-term objective remains** sustainable creator earnings and
+  meaningful fan rewards. Under baseline assumptions they are not reached;
+  they become plausible only when several conditions hold together:
+  * **Per participant, not per member:** for the median participant to
+    receive $1 a month, eligible net revenue must reach about $6.29 per
+    active member a month (161 times the baseline $0.039; about $12.90 gross);
+    for the top quartile mean to receive $5, about $12.58 (about $25.80
+    gross).
+  * **CPM and consumption together** (S13, 50% effective fill): the median
+    participant's $1 needs an effective CPM of about $645 at simulated
+    consumption, $215 at 3x and $129 at 5x; the top quartile's $5 needs
+    $1,291, $430 and $258. Programmatic eCPMs ($1 to $8) cannot meet this;
+    direct-sold CPMs and sponsorships are necessary, with consumption well
+    above the simulated 320 qualified views a month.
+  * **Scale for direct demand:** about 50,000 members for one 500,000
+    impression direct campaign a month (section 7); platform margin turns
+    positive at 100,000 members only in the direct-led scenarios (D, E).
+  * **Partner-funded rewards** as a separate budget are the most likely way
+    to make rewards feel meaningful sooner, without touching 40:20:40.
+  * **Creators:** $100 a month needs about 2 million qualified views at
+    scenario A prices, about 156,000 at scenario E prices.
+
+### 11.7 Metrics the pilot must capture to calibrate the chain
+
+In addition to section 9 (recognition and behaviour):
+
+| Link | Pilot metric | Replaces |
+|---|---|---|
+| Consumption | Sessions per active member a week; qualified views per session and per active member a month | 320 simulated views |
+| Publishing | Authentic posts per active creator a week; change in qualified views when a creator posts more (elasticity) | elasticity 0.58 |
+| Inventory | Organic feed impressions per qualified view; the ad slots one in twelve would create (counted, no ads shown) | 1.5 impressions per view |
+| Eligibility | Share of those impressions that are content-associated (would be eligible) | 65% |
+| Participation | Share of members active a month; share with an open Clique relationship; points distribution percentiles (median, top quartile, top 10%) | 50%; 0.82x, 2.04x, 2.80x |
+| Creator audience | Distribution of qualified views per creator a month | simulated audiences |
+| Costs | Infrastructure, AI classification and moderation cost per active member and per post | section 2 cost model |
+
+Fill, eCPM, direct CPMs and sponsorship demand cannot be measured while
+advertising is off. They need real advertiser data, which only a separate
+founder decision on advertising can provide; until then they stay labelled
+assumptions.
 
 ## Appendix: simulation output (`node scripts/loyalty-sim/ext-sustainability.mjs`)
 
@@ -571,3 +747,83 @@ Outstanding liability at 10,000 members if a year of allocations were outstandin
 | ED | 34,363,740 | $468 | $34,364 |
 
 ED genuine median at $4 for comparison: $0.0065 a month.
+
+#### S9. The chain link by link, EB2 baseline (per active member a month; hypothetical)
+
+| Link | Value | Assumption | Source | Range tested |
+| --- | --- | --- | --- | --- |
+| Qualified views | 320 | Sessions and views per member | Agent simulation (not measured) | 0.5x to 3x |
+| Organic impressions | 480 | 1.5 per qualified view | 06 R7 assumption | 1.2 to 2.5 |
+| Advertising inventory (slots) | 40.0 | One ad in twelve organic items | Founder policy (fixed) | not varied |
+| Actual impressions | 20.0 | Fill 50.0%, render 100.0%, direct share 0.0% | 06 R7 assumption | fill 20% to 90%; render 70% to 100% |
+| Advertising pricing | $4.00 | Programmatic eCPM $4.00; direct CPM $25.00 when sold | Planning assumptions, not market research | programmatic $1 to $8; direct 0% to 50% of slots |
+| Gross revenue | $0.0799 | Impressions x price | Derived |  |
+| Eligible net revenue | $0.0390 | Net of 25.0% serving; 65.0% content-associated | 06 R7 assumption | serving 15% to 40%; eligible 50% to 85% |
+| Creator earnings (40%) | $0.0156 | 40:20:40 | Approved | not varied |
+| Fan reward funding (20%) | $0.0078 | 40:20:40 | Approved | not varied |
+| Splitpost (40%) plus general feed | $0.0366 | 40:20:40; general feed to Splitpost | Approved rules | not varied |
+
+#### S10. Tornado: fan reward funding per active member a month (EB2; hypothetical), ranked by effect
+
+Base: $0.0078.
+
+| Rank | Link | Low end | High end | Low (x base) | High (x base) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Direct partnerships: share of slots sold direct or sponsored at $25 CPM | $0.0078 | $0.0526 | 1.00x | 6.75x |
+| 2 | Audience consumption (sessions, views per member) | $0.0039 | $0.0234 | 0.50x | 3.00x |
+| 3 | Programmatic eCPM | $0.0019 | $0.0156 | 0.25x | 2.00x |
+| 4 | Fill rate (programmatic advertiser demand) | $0.0031 | $0.0140 | 0.40x | 1.80x |
+| 5 | Organic impressions per qualified view | $0.0062 | $0.0130 | 0.80x | 1.67x |
+| 6 | Genuine publishing (authentic posts) | $0.0052 | $0.0117 | 0.67x | 1.49x |
+| 7 | Eligible content-associated share of net | $0.0060 | $0.0102 | 0.77x | 1.31x |
+| 8 | Serving and partner costs | $0.0062 | $0.0088 | 0.80x | 1.13x |
+| 9 | Actual impressions (render and count) | $0.0055 | $0.0078 | 0.70x | 1.00x |
+| 10 | Points issuance (any earning structure) | $0.0078 | $0.0078 | 1.00x | 1.00x |
+
+Same links, platform contribution margin at 100,000 members (a month; hypothetical):
+
+| Rank | Link | Low end | High end |
+| --- | --- | --- | --- |
+| 1 | Direct partnerships: share of slots sold direct or sponsored at $25 CPM | $-4,026 | $6,489 |
+| 2 | Audience consumption (sessions, views per member) | $-4,940 | $-368 |
+| 3 | Programmatic eCPM | $-5,397 | $-2,197 |
+| 4 | Fill rate (programmatic advertiser demand) | $-5,123 | $-2,563 |
+| 5 | Organic impressions per qualified view | $-4,391 | $-2,806 |
+| 6 | Genuine publishing (authentic posts) | $-4,454 | $-3,475 |
+| 7 | Eligible content-associated share of net | $-3,756 | $-4,385 |
+| 8 | Serving and partner costs | $-4,391 | $-3,782 |
+| 9 | Actual impressions (render and count) | $-4,574 | $-4,026 |
+| 10 | Points issuance (any earning structure) | $-4,026 | $-4,026 |
+
+#### S11. Average member against active Clique participants (EB2 points distribution; hypothetical a month)
+
+Active authentic participants in the run: 903. Relative to the participant mean: median 0.82x, 75th percentile 1.29x, top quartile mean 2.04x, top 10% mean 2.80x.
+
+| Scenario | Mechanism | Per registered member (50% active) | Mean participant | Median participant | 75th percentile | Top quartile mean | Top 10% mean | Median: time to $5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A. Pilot baseline, programmatic only | Approved ad product (off today) | $0.0038 | $0.0076 | $0.0062 | $0.0098 | $0.0155 | $0.0212 | 67.2 years |
+| B. Weak demand | Approved ad product (off today) | $0.0007 | $0.0015 | $0.0012 | $0.0019 | $0.0030 | $0.0041 | over 100 years |
+| C. Engaged community, programmatic | Approved ad product (off today) | $0.0115 | $0.0230 | $0.0188 | $0.0297 | $0.0470 | $0.0644 | 22.1 years |
+| D. Direct campaigns and sponsored placements | Future use of the approved ad product (not approved) | $0.0253 | $0.0506 | $0.0414 | $0.0653 | $0.1034 | $0.1416 | 10.1 years |
+| E. Mature: engaged, direct-led | Future use of the approved ad product (not approved) | $0.1894 | $0.3788 | $0.3094 | $0.4881 | $0.7732 | $1.0591 | 16.2 months |
+
+#### S12. Named scenarios: the whole chain (hypothetical a month)
+
+| Scenario | Views per active member | Counted impressions | Effective CPM | Eligible net per active member | Creator per 1,000 views | Creator with 2,000 fans (40 views each) | Margin at 10,000 members | Margin at 100,000 | Margin at 1,000,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A. Pilot baseline, programmatic only | 320 | 20.0 | $4.00 | $0.0390 | $0.0488 | $3.90 | $-3,103 | $-4,026 | $-13,256 |
+| B. Weak demand | 320 | 10.2 | $1.50 | $0.0075 | $0.0093 | $0.75 | $-3,250 | $-5,505 | $-28,046 |
+| C. Engaged community, programmatic | 809 | 60.7 | $4.00 | $0.1183 | $0.0585 | $4.68 | $-2,748 | $-479 | $22,210 |
+| D. Direct campaigns and sponsored placements | 480 | 39.0 | $13.69 | $0.2601 | $0.2169 | $17.36 | $-2,065 | $6,352 | $90,522 |
+| E. Mature: engaged, direct-led | 1,214 | 171.9 | $20.12 | $1.9456 | $0.6412 | $51.30 | $3,831 | $65,308 | $680,081 |
+
+#### S13. What must be true: effective CPM needed for a participant to receive a monthly amount (50% effective fill; hypothetical)
+
+| Consumption | Median participant $1 | Top quartile mean $1 | Top quartile mean $5 | Top 10% mean $5 |
+| --- | --- | --- | --- | --- |
+| 1x simulated views (320) | $645 | $258 | $1,291 | $943 |
+| 2x simulated views (640) | $323 | $129 | $646 | $471 |
+| 3x simulated views (959) | $215 | $86 | $430 | $314 |
+| 5x simulated views (1,599) | $129 | $52 | $258 | $189 |
+
+Eligible net revenue per active member a month needed: median participant $1, $6.29; top quartile mean $5, $12.58 (baseline $0.0390).

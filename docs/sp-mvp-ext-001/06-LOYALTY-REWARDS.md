@@ -30,7 +30,7 @@ Revised model: `ext-configs.mjs`, `ext-engine.mjs`, `ext-world.mjs`,
 Run `node scripts/loyalty-sim/ext-run.mjs` (about 15 minutes for 1,003 accounts
 over 84 days) and `node scripts/loyalty-sim/ext-growth.mjs` (about one
 minute) and `node scripts/loyalty-sim/ext-sustainability.mjs` (about two
-minutes); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs`, 20 for the revised model in `ext-sim.test.mjs` and 7 for the sustainability module in `ext-sustainability.test.mjs`, all with fixed seeds).
+minutes); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs`, 20 for the revised model in `ext-sim.test.mjs` and 11 for the sustainability module in `ext-sustainability.test.mjs`, all with fixed seeds).
 
 # Part 1. Revised assessment (December 3, second round)
 
@@ -99,9 +99,12 @@ minutes); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round
    (founder direction of December 3, consolidated, section 3): floating value
    keeps funding sustainable by construction, but at a moderate $4 eCPM the
    pool is worth under one cent a month per active member (hypothetical), at
-   any platform size and under any earning structure, so the pilot incentive
-   must be non-monetary recognition (Boost status, feedback, the
-   relationship) and the pilot must test whether it works.
+   any platform size and under any earning structure. Floating value does
+   not prove incentive sustainability: the simulated pilot tests recognition
+   (Boost status, feedback, the relationship), while sustainable creator
+   earnings and meaningful fan rewards remain the long-term objective; 23
+   section 11 ranks the assumptions behind the low values and sets the scale,
+   demand and CPM conditions for meaningful rewards per active participant.
 6. **Rewards and revenue together.** In the moderate response scenario,
    creators post 16% more authentic posts, authentic qualified views rise 9%
    and eligible revenue rises 9%. Revenue grows with authentic consumption,

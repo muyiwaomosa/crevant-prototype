@@ -107,9 +107,25 @@ export function calibrate(world, cfg, days = 84) {
       high: s.highMedian30,
     },
     top10: topShare(per30, 0.1),
+    distribution: participantDistribution(per30),
     bottomHalf: per30.length ? sum([...per30].sort((a, b) => a - b).slice(0, Math.floor(per30.length / 2))) / Math.max(1, sum(per30)) : 0,
     weekly,
   };
+}
+
+// Points distribution of active authentic Clique participants, each figure
+// relative to the participant mean (so it can scale any per member pool).
+export function participantDistribution(per30) {
+  const xs = [...per30].sort((a, b) => a - b);
+  const n = xs.length;
+  const avg = n ? sum(xs) / n : 0;
+  const q = (p) => (n ? xs[Math.min(n - 1, Math.floor(p * n))] : 0);
+  const topMean = (f) => {
+    const k = Math.max(1, Math.floor(n * f));
+    return n ? sum(xs.slice(n - k)) / k : 0;
+  };
+  const rel = (x) => (avg > 0 ? x / avg : 0);
+  return { n, p25: rel(q(0.25)), p50: rel(q(0.5)), p75: rel(q(0.75)), p90: rel(q(0.9)), topQuartileMean: rel(topMean(0.25)), top10Mean: rel(topMean(0.1)) };
 }
 
 // Revenue chain per active authentic member a month (ext-economics chain).
@@ -339,6 +355,150 @@ export const UPSIDE = [
   { key: 'growthHigh', name: 'Growth range "high" (06 R5.1: active +14.6%, views per active +8.8%)', consumption: 1.088, points: 1.088, active: 1.146 },
 ];
 
+// ------------------------------------------------ follow-up (doc 23 section 11)
+// The full chain with every link explicit, including direct-sold demand.
+// Ads stay at one in twelve (AD_SPACING is fixed, not a parameter). Direct
+// campaigns and sponsored placements run inside the same one in twelve slots
+// under the approved ad rules; they change price and fill, never frequency.
+// Every money figure is hypothetical.
+export const AD_SPACING = 12;
+export const PUBLISHING_ELASTICITY = 0.58; // views response to authentic posts, from 06 R5 (posts +16%, views +9%)
+
+export const CHAIN_BASE = {
+  views: null, // qualified views per active member a month (from calibration; 320 simulated)
+  consumption: 1, // multiplier on views: sessions and views per session
+  publishing: 1, // multiplier on genuine authentic posts (views follow with the elasticity)
+  imprPerView: 1.5, // organic feed impressions per qualified view
+  renderRate: 1, // filled slots that render as counted ad impressions
+  fill: 0.5, // programmatic fill of the slots not sold direct
+  progEcpm: 4, // programmatic eCPM
+  directShare: 0, // share of slots sold direct or as sponsored placements (approved ad product)
+  directCpm: 25, // direct-sold CPM
+  servingCost: 0.25, // serving and partner costs, share of gross
+  contentShare: 0.65, // eligible content-associated share of net
+};
+
+// Each link per active member a month.
+export function fullChain(p) {
+  const views = p.views * p.consumption * Math.pow(p.publishing, PUBLISHING_ELASTICITY);
+  const organic = views * p.imprPerView;
+  const slots = organic / AD_SPACING;
+  const directImpr = slots * p.directShare * p.renderRate;
+  const progImpr = slots * (1 - p.directShare) * p.fill * p.renderRate;
+  const impressions = directImpr + progImpr;
+  const gross = (directImpr * p.directCpm + progImpr * p.progEcpm) / 1000;
+  const net = gross * (1 - p.servingCost);
+  const eligible = net * p.contentShare;
+  return {
+    views,
+    organic,
+    slots,
+    impressions,
+    effectiveFill: slots > 0 ? impressions / slots : 0,
+    effectiveEcpm: impressions > 0 ? (gross * 1000) / impressions : 0,
+    gross,
+    net,
+    eligible,
+    creators: eligible * SPLIT.creators,
+    fanPool: eligible * SPLIT.fanPool,
+    splitpostShare: eligible * SPLIT.splitpost,
+    general: net - eligible,
+  };
+}
+
+// Links of the chain with the assumption, its source and a range.
+export const CHAIN_LINKS = [
+  { key: 'consumption', link: 'Audience consumption (sessions, views per member)', low: 0.5, high: 3 },
+  { key: 'publishing', link: 'Genuine publishing (authentic posts)', low: 0.5, high: 2 },
+  { key: 'imprPerView', link: 'Organic impressions per qualified view', low: 1.2, high: 2.5 },
+  { key: 'renderRate', link: 'Actual impressions (render and count)', low: 0.7, high: 1 },
+  { key: 'fill', link: 'Fill rate (programmatic advertiser demand)', low: 0.2, high: 0.9 },
+  { key: 'progEcpm', link: 'Programmatic eCPM', low: 1, high: 8 },
+  { key: 'directShare', link: 'Direct partnerships: share of slots sold direct or sponsored at $25 CPM', low: 0, high: 0.5 },
+  { key: 'servingCost', link: 'Serving and partner costs', low: 0.4, high: 0.15 },
+  { key: 'contentShare', link: 'Eligible content-associated share of net', low: 0.5, high: 0.85 },
+];
+
+// Tornado: swing of an outcome when each link moves across its range, others
+// at the base, sorted by swing. Points issuance is appended to show that it
+// has no effect on money outcomes.
+export function tornado(base, outcome = (c) => c.fanPool, links = CHAIN_LINKS) {
+  const b = outcome(fullChain(base), base);
+  const rows = links.map((l) => {
+    const pl = { ...base, [l.key]: l.low };
+    const ph = { ...base, [l.key]: l.high };
+    const lo = outcome(fullChain(pl), pl);
+    const hi = outcome(fullChain(ph), ph);
+    return { key: l.key, link: l.link, low: lo, high: hi, swing: Math.abs(hi - lo), lowX: b !== 0 ? lo / b : 0, highX: b !== 0 ? hi / b : 0 };
+  });
+  rows.sort((x, y) => y.swing - x.swing);
+  rows.push({ key: 'points', link: 'Points issuance (any earning structure)', low: b, high: b, swing: 0, lowX: 1, highX: 1 });
+  return { base: b, rows };
+}
+
+// Rewards for active Clique participants rather than an average over all
+// registered members. poolPerActive: fan pool per active authentic member.
+export function participantRewards(cal, poolPerActive, { participation = PARTICIPATION } = {}) {
+  const d = cal.distribution;
+  const meanParticipant = poolPerActive * (1 - cal.abusiveShare);
+  return {
+    perRegisteredMember: meanParticipant * participation,
+    meanParticipant,
+    median: meanParticipant * d.p50,
+    p75: meanParticipant * d.p75,
+    topQuartileMean: meanParticipant * d.topQuartileMean,
+    top10Mean: meanParticipant * d.top10Mean,
+  };
+}
+
+// Named scenarios. A is the baseline of 23. Mechanisms are labelled: the
+// approved ad product (one in twelve, 40:20:40) exists and is off; direct
+// campaigns and sponsored placements are plausible future uses of it, not
+// approved; partner funded marketplace rewards are a separate future budget
+// outside 40:20:40 and are not modelled as revenue.
+export const SCENARIOS_FU = [
+  { key: 'A', name: 'A. Pilot baseline, programmatic only', mechanism: 'Approved ad product (off today)', p: {} },
+  { key: 'B', name: 'B. Weak demand', mechanism: 'Approved ad product (off today)', p: { fill: 0.3, progEcpm: 1.5, renderRate: 0.85 } },
+  { key: 'C', name: 'C. Engaged community, programmatic', mechanism: 'Approved ad product (off today)', p: { consumption: 2, publishing: 1.5, fill: 0.6 } },
+  { key: 'D', name: 'D. Direct campaigns and sponsored placements', mechanism: 'Future use of the approved ad product (not approved)', p: { consumption: 1.5, directShare: 0.3, directCpm: 25 } },
+  { key: 'E', name: 'E. Mature: engaged, direct-led', mechanism: 'Future use of the approved ad product (not approved)', p: { consumption: 3, publishing: 1.5, imprPerView: 2, fill: 0.7, progEcpm: 6, directShare: 0.5, directCpm: 30, contentShare: 0.75 } },
+];
+
+export function platformCost(cal, active, publishing = 1, costs = COSTS) {
+  const posts = cal.postsPerCreator * publishing * cal.creatorsPerActive * active;
+  return costs.infrastructureFixed + costs.infrastructurePerActive * active + costs.aiFixed + costs.aiPerPost * posts + costs.moderationFixed + costs.moderationPerActive * active;
+}
+
+export function scenarioOutcome(cal, sc, { sizes = [10000, 100000, 1000000] } = {}) {
+  const p = { ...CHAIN_BASE, views: cal.qualifiedPerActive, ...sc.p };
+  const c = fullChain(p);
+  const r = participantRewards(cal, c.fanPool);
+  return {
+    chain: c,
+    rewards: r,
+    creatorPer1000Views: c.views > 0 ? (c.creators / c.views) * 1000 : 0,
+    creator2000Fans: c.views > 0 ? (c.creators / c.views) * 2000 * 40 : 0,
+    monthsToMinimumMedian: r.median > 0 ? THRESHOLDS.minimumRedemption / r.median : Infinity,
+    margins: sizes.map((N) => {
+      const active = N * PARTICIPATION;
+      return { N, margin: (c.splitpostShare + c.general) * active - platformCost(cal, active, p.publishing) };
+    }),
+  };
+}
+
+// Eligible net revenue per active member a month needed for a participant at
+// position `rel` (relative to the participant mean) to receive `target`.
+export function requiredEligiblePerActive(cal, target, rel = 1) {
+  return target / (SPLIT.fanPool * (1 - cal.abusiveShare) * rel);
+}
+// Effective CPM (gross per 1,000 counted impressions) needed for that, at a
+// consumption multiplier and an effective fill.
+export function requiredEffectiveEcpm(cal, target, rel, { consumption = 1, effectiveFill = 0.5, p = CHAIN_BASE } = {}) {
+  const need = requiredEligiblePerActive(cal, target, rel);
+  const impressions = ((cal.qualifiedPerActive * consumption * p.imprPerView) / AD_SPACING) * effectiveFill * p.renderRate;
+  return (need / ((1 - p.servingCost) * p.contentShare) / impressions) * 1000;
+}
+
 // ---------------------------------------------------------------- report
 
 const f0 = (n) => Math.round(n).toLocaleString('en-US');
@@ -490,6 +650,57 @@ export function sustainabilityReport(cals, upsideCals = {}) {
   })));
   const ed4 = memberValue(ed, m).genuineMedian;
   out.push(`\nED genuine median at $4 for comparison: ${usd4(ed4)} a month.`);
+  out.push('\n' + followupReport(eb2));
+  return out.join('\n');
+}
+
+export function followupReport(cal) {
+  const out = [];
+  const base = { ...CHAIN_BASE, views: cal.qualifiedPerActive };
+  const c = fullChain(base);
+  out.push('#### S9. The chain link by link, EB2 baseline (per active member a month; hypothetical)\n');
+  out.push(table(['Link', 'Value', 'Assumption', 'Source', 'Range tested'], [
+    ['Qualified views', f0(c.views), 'Sessions and views per member', 'Agent simulation (not measured)', '0.5x to 3x'],
+    ['Organic impressions', f0(c.organic), `${base.imprPerView} per qualified view`, '06 R7 assumption', '1.2 to 2.5'],
+    ['Advertising inventory (slots)', f1(c.slots), 'One ad in twelve organic items', 'Founder policy (fixed)', 'not varied'],
+    ['Actual impressions', f1(c.impressions), `Fill ${pct(base.fill)}, render ${pct(base.renderRate)}, direct share ${pct(base.directShare)}`, '06 R7 assumption', 'fill 20% to 90%; render 70% to 100%'],
+    ['Advertising pricing', usd2(c.effectiveEcpm), `Programmatic eCPM ${usd2(base.progEcpm)}; direct CPM ${usd2(base.directCpm)} when sold`, 'Planning assumptions, not market research', 'programmatic $1 to $8; direct 0% to 50% of slots'],
+    ['Gross revenue', usd4(c.gross), 'Impressions x price', 'Derived', ''],
+    ['Eligible net revenue', usd4(c.eligible), `Net of ${pct(base.servingCost)} serving; ${pct(base.contentShare)} content-associated`, '06 R7 assumption', 'serving 15% to 40%; eligible 50% to 85%'],
+    ['Creator earnings (40%)', usd4(c.creators), '40:20:40', 'Approved', 'not varied'],
+    ['Fan reward funding (20%)', usd4(c.fanPool), '40:20:40', 'Approved', 'not varied'],
+    ['Splitpost (40%) plus general feed', usd4(c.splitpostShare + c.general), '40:20:40; general feed to Splitpost', 'Approved rules', 'not varied'],
+  ]));
+
+  const t = tornado(base);
+  out.push(`\n#### S10. Tornado: fan reward funding per active member a month (EB2; hypothetical), ranked by effect\n`);
+  out.push(`Base: ${usd4(t.base)}.\n`);
+  out.push(table(['Rank', 'Link', 'Low end', 'High end', 'Low (x base)', 'High (x base)'], t.rows.map((r, i) => [String(i + 1), r.link, usd4(r.low), usd4(r.high), `${r.lowX.toFixed(2)}x`, `${r.highX.toFixed(2)}x`])));
+  const tm = tornado(base, (ch, p) => {
+    const active = 100000 * PARTICIPATION;
+    return (ch.splitpostShare + ch.general) * active - platformCost(cal, active, p.publishing);
+  });
+  out.push('\nSame links, platform contribution margin at 100,000 members (a month; hypothetical):\n');
+  out.push(table(['Rank', 'Link', 'Low end', 'High end'], tm.rows.map((r, i) => [String(i + 1), r.link, usd(r.low), usd(r.high)])));
+
+  const d = cal.distribution;
+  const outs = SCENARIOS_FU.map((sc) => ({ sc, o: scenarioOutcome(cal, sc) }));
+  out.push('\n#### S11. Average member against active Clique participants (EB2 points distribution; hypothetical a month)\n');
+  out.push(`Active authentic participants in the run: ${d.n}. Relative to the participant mean: median ${d.p50.toFixed(2)}x, 75th percentile ${d.p75.toFixed(2)}x, top quartile mean ${d.topQuartileMean.toFixed(2)}x, top 10% mean ${d.top10Mean.toFixed(2)}x.\n`);
+  out.push(table(['Scenario', 'Mechanism', 'Per registered member (50% active)', 'Mean participant', 'Median participant', '75th percentile', 'Top quartile mean', 'Top 10% mean', 'Median: time to $5'], outs.map(({ sc, o }) => [sc.name, sc.mechanism, usd4(o.rewards.perRegisteredMember), usd4(o.rewards.meanParticipant), usd4(o.rewards.median), usd4(o.rewards.p75), usd4(o.rewards.topQuartileMean), usd4(o.rewards.top10Mean), yrs(o.monthsToMinimumMedian)])));
+
+  out.push('\n#### S12. Named scenarios: the whole chain (hypothetical a month)\n');
+  out.push(table(['Scenario', 'Views per active member', 'Counted impressions', 'Effective CPM', 'Eligible net per active member', 'Creator per 1,000 views', 'Creator with 2,000 fans (40 views each)', 'Margin at 10,000 members', 'Margin at 100,000', 'Margin at 1,000,000'], outs.map(({ sc, o }) => [sc.name, f0(o.chain.views), f1(o.chain.impressions), usd2(o.chain.effectiveEcpm), usd4(o.chain.eligible), usd4(o.creatorPer1000Views), usd2(o.creator2000Fans), ...o.margins.map((m) => usd(m.margin))])));
+
+  out.push('\n#### S13. What must be true: effective CPM needed for a participant to receive a monthly amount (50% effective fill; hypothetical)\n');
+  out.push(table(['Consumption', 'Median participant $1', 'Top quartile mean $1', 'Top quartile mean $5', 'Top 10% mean $5'], [1, 2, 3, 5].map((k) => [
+    `${k}x simulated views (${f0(cal.qualifiedPerActive * k)})`,
+    usd(requiredEffectiveEcpm(cal, 1, d.p50, { consumption: k })),
+    usd(requiredEffectiveEcpm(cal, 1, d.topQuartileMean, { consumption: k })),
+    usd(requiredEffectiveEcpm(cal, 5, d.topQuartileMean, { consumption: k })),
+    usd(requiredEffectiveEcpm(cal, 5, d.top10Mean, { consumption: k })),
+  ])));
+  out.push(`\nEligible net revenue per active member a month needed: median participant $1, ${usd2(requiredEligiblePerActive(cal, 1, d.p50))}; top quartile mean $5, ${usd2(requiredEligiblePerActive(cal, 5, d.topQuartileMean))} (baseline ${usd4(c.eligible)}).`);
   return out.join('\n');
 }
 

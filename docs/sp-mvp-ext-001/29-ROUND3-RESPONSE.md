@@ -93,10 +93,11 @@ Still open before or during staging:
    has no wording version, and the creator background consent has no wording.
 6. Loyalty values, the 14 day cooldown, emergency thresholds and the strong
    signal combinations (22).
-7. Economic implications E1 to E7 (23). The main one is that the pilot
-   incentive must be non-monetary (status, feedback, recognition): a floating
-   value is fundable, but it is worth under a cent a month per member at
-   plausible eCPMs.
+7. Economic implications E1 to E7 (23). A floating value is fundable, but
+   under baseline assumptions it is worth under a cent a month per member;
+   the simulated pilot tests recognition incentives (status, feedback), and
+   23 section 11 sets what must be true for meaningful financial rewards
+   later, which remain the long-term objective.
 8. Paid classification activation (27). Provider terms are needed in writing
    first.
 9. Discover ranking parameters and `goal_discover`.
