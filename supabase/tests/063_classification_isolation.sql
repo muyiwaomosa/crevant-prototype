@@ -19,7 +19,12 @@ declare
     'public.app_founder_classification_retry', 'public.app_founder_set_classification_settings',
     'public.app_my_post_labels', 'public.app_remove_post_label',
     -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile (self and founder only) and the founder's backfill.
-    'public.app_observed_creator_profile', 'public.app_founder_classification_backfill'];
+    'public.app_observed_creator_profile', 'public.app_founder_classification_backfill',
+    -- SP-MVP-EXT-001 B2 (20270109000000): creator correction proposals (author and founder only), the founder's
+    -- direct versus derived comparison and rules. Checks 069 and 070 hold them to the same isolation.
+    'public.app_propose_post_label', 'public.app_withdraw_label_proposal', 'public.app_my_label_proposals',
+    'public.app_founder_label_proposals', 'public.app_founder_label_proposal_decide', 'public.app_founder_outcome_comparison',
+    'public.app_founder_set_classifier_rules'];
   readers text[];
   views text[];
   nosy text[];

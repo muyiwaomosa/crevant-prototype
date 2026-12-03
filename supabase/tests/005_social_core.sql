@@ -197,6 +197,9 @@ declare
   reading text[] := array['app_founder_reading_telemetry', 'app_reading_session_end', 'app_reading_session_report', 'app_reading_session_start'];
   -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile and the founder's backfill.
   integration text[] := array['app_founder_classification_backfill', 'app_observed_creator_profile'];
+  -- SP-MVP-EXT-001 B2 (20270109000000): creator correction proposals, the founder's comparison and rules.
+  classification_b2 text[] := array['app_founder_label_proposal_decide', 'app_founder_label_proposals', 'app_founder_outcome_comparison',
+    'app_founder_set_classifier_rules', 'app_my_label_proposals', 'app_propose_post_label', 'app_withdraw_label_proposal'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -318,6 +321,9 @@ begin
   end if;
   if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || integration) x);
+  end if;
+  if to_regprocedure('public.app_propose_post_label(uuid, text, text, bigint, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || classification_b2) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -70,3 +70,4 @@
 064_reading_sessions.sql 20270106000000
 065_reading_separation.sql 20270106000000
 066_intelligence_integration.sql 20270106500000
+069_label_proposals.sql 20270109000000

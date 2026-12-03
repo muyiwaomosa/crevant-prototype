@@ -202,7 +202,15 @@ begin
     raise exception 'FAIL: classification: a leased job was claimed twice';
   end if;
   for j in select * from jsonb_array_elements((c1->'jobs') || (c2->'jobs')) loop
-    if (select array_agg(k order by k) from jsonb_object_keys(j) k) <> array['attempts', 'content_hash', 'content_type', 'id', 'input', 'lease', 'taxonomy_version'] then
+    -- From B2 (20270109000000) a job also carries its words as typed segments: the same words, split
+    -- by kind (body, photo description, video caption), and nothing else.
+    if (select array_agg(k order by k) from jsonb_object_keys(j - 'segments') k) <> array['attempts', 'content_hash', 'content_type', 'id', 'input', 'lease', 'taxonomy_version']
+       or (j ? 'segments' and (to_regclass('intel.label_proposals') is null
+           or jsonb_typeof(j->'segments') <> 'array'
+           or exists (select 1 from jsonb_array_elements(j->'segments') s
+                      where (select array_agg(k order by k) from jsonb_object_keys(s) k) <> array['kind', 'text']
+                         or s->>'kind' not in ('body', 'photo_description', 'video_caption'))
+           or (select string_agg(s->>'text', E'\n' order by o) from jsonb_array_elements(j->'segments') with ordinality t(s, o)) is distinct from j->>'input')) then
       raise exception 'FAIL: classification: a claimed job carries more than the post''s words: %', j;
     end if;
     if j::text ~ (pg_temp.u('0002')::text) then
