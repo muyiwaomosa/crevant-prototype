@@ -5,6 +5,7 @@ import { LoyaltyEngine } from './engine.mjs';
 import { A_RAW, A_NORM, B, C } from './configs.mjs';
 import { gini, topShare } from './metrics.mjs';
 import { report } from './run.mjs';
+import { examples } from './examples.mjs';
 
 const cfg = (over = {}) => ({ ...B, caps: {}, freeSwapsPer30Days: 0, ...over });
 
@@ -167,4 +168,29 @@ test('concentration measures', () => {
   assert.ok(Math.abs(gini([0, 0, 0, 10]) - 0.75) < 1e-9);
   assert.equal(topShare([10, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 1);
   assert.equal(topShare([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]), 0.1);
+});
+
+test('the latest-posts window: a busy creator is judged on this week, a weekly creator on the last 3 posts', () => {
+  const e = new LoyaltyEngine(cfg()); // B rules: windowPosts 3
+  e.add('fan', 'busy', 0);
+  e.add('fan', 'weekly', 0);
+  for (let w = 0; w < 4; w++) {
+    for (let d = 0; d < 7; d++) e.publish(`b${w}-${d}`, 'busy', 7 * w + d);
+    e.publish(`w${w}`, 'weekly', 7 * w + 2);
+    // Week 2: away. Otherwise views every busy post and the weekly post.
+    if (w !== 2) {
+      for (let d = 0; d < 7; d++) e.consume('fan', `b${w}-${d}`, 7 * w + d);
+      e.consume('fan', `w${w}`, 7 * w + 2);
+    }
+    e.endOfWeek(w);
+  }
+  const busy = e.clique('fan').get('busy').history.map((h) => h.result);
+  const weekly = e.clique('fan').get('weekly').history.map((h) => [h.result, Math.round(h.rollingShare * 100)]);
+  assert.deepEqual(busy, ['qualified', 'qualified', 'missed']);
+  // Weekly creator, week 2 judged on weeks 0 to 2 (3 posts, 2 viewed): still consistent.
+  assert.deepEqual(weekly, [['qualified', 100], ['qualified', 100], ['qualified', 67]]);
+});
+
+test('worked examples are reproducible', () => {
+  assert.equal(examples(), examples());
 });

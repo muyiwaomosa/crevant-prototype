@@ -125,6 +125,7 @@ export function report({ seed = 20261203, days = 60 } = {}) {
     ['B as specified', B],
     ['B, raw count (3 posts a week)', { ...B, consistency: { mode: 'raw', minPerWeek: 3 } }],
     ['B, coverage judged week by week', { ...B, consistency: { mode: 'coverage', coverage: 0.5, rollingWeeks: 1 } }],
+    ['B, coverage over a fixed 4 weeks (first draft)', { ...B, consistency: { mode: 'coverage', coverage: 0.5, rollingWeeks: 4 } }],
     ['B, no caps', { ...B, caps: {} }],
     ['B, older posts count after joining', { ...B, requirePublishedAfterJoin: false }],
   ].map(([label, cfg]) => ({ label, s: summarize(run(world, cfg, days)) }));
