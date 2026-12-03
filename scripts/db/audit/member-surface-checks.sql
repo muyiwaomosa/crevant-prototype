@@ -423,6 +423,14 @@ begin
                                   'public.app_set_observed_summary_consent(text,boolean,text)', 'public.app_founder_taxonomy_mappings(bigint,text)',
                                   'public.app_founder_taxonomy_review_mapping(bigint,text,text,text,text,text,text)'];
   end if;
+  -- SP-MVP-EXT-001 B2 (20270109000000): creator correction proposals (author and founder only), the founder's
+  -- direct versus derived comparison and the classifier rules.
+  if to_regprocedure('public.app_propose_post_label(uuid,text,text,bigint,text)') is not null then
+    expected := expected || array['public.app_propose_post_label(uuid,text,text,bigint,text)', 'public.app_withdraw_label_proposal(bigint)',
+                                  'public.app_my_label_proposals(uuid)', 'public.app_founder_label_proposals(integer)',
+                                  'public.app_founder_label_proposal_decide(bigint,text,text,boolean)', 'public.app_founder_outcome_comparison(integer)',
+                                  'public.app_founder_set_classifier_rules(jsonb,jsonb,text)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

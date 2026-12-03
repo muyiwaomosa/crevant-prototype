@@ -16,8 +16,17 @@
 //      Then one call with the post's words only, the reply validated against
 //      the allowed ids and thresholds, and svc_classify_complete.
 //   6. svc_classify_run_done records the pass.
+//
+// B2 (20270109000000): an external provider (Anthropic) is refused before any
+// claim unless its switch, the caps, shadow mode, its flag and its key are all
+// in place (realProviderRefusal); each job's typed input bundle is built
+// (input.ts); posts whose words are not meaningful (eligibility.ts: empty,
+// bare links, emoji, hashtags or mentions only, too short) are stored as
+// unclassified with their reason and never sent to any provider.
 import { parseSnapshot, validateClassification, CONTENT_TYPES, type Calibration, type ContentType, type TaxonomySnapshot } from './validator.ts'
-import type { ClassifierProvider, ClassifyRequest, Prices, ProviderResult, Usage } from './providers.ts'
+import { realProviderRefusal, type ClassifierProvider, type ClassifyRequest, type Prices, type ProviderResult, type Usage } from './providers.ts'
+import { assessEligibility, eligibilityConfig } from './eligibility.ts'
+import { buildInput, inputText } from './input.ts'
 
 export type RpcResult = { ok: true; data: unknown } | { ok: false; status: number; code: string }
 
@@ -42,9 +51,14 @@ interface Settings {
   calibration: Calibration
   price_input_per_mtok_usd: number
   price_output_per_mtok_usd: number
+  /** B2 (absent before 20270109000000: read as off or not set). */
+  shadow_mode?: unknown
+  real_provider_switch?: unknown
+  caps_set?: unknown
+  eligibility?: unknown
 }
 interface Gate { go: boolean; state: string; settings: Settings }
-interface Job { id: number; lease: string; attempts: number; taxonomy_version: string; content_type: ContentType; input: string; content_hash: string }
+interface Job { id: number; lease: string; attempts: number; taxonomy_version: string; content_type: ContentType; input: string; content_hash: string; segments?: unknown }
 
 export interface RunSummary { state: string; claimed: number; labelled: number; unclassified: number; retried: number; dead: number }
 
@@ -69,6 +83,10 @@ function readGate(r: RpcResult): Gate | null {
       calibration: (isObj(s.calibration) ? s.calibration : {}) as Calibration,
       price_input_per_mtok_usd: Number(s.price_input_per_mtok_usd) || 0,
       price_output_per_mtok_usd: Number(s.price_output_per_mtok_usd) || 0,
+      shadow_mode: s.shadow_mode,
+      real_provider_switch: s.real_provider_switch,
+      caps_set: s.caps_set,
+      eligibility: s.eligibility,
     },
   }
 }
@@ -132,6 +150,11 @@ export async function runWorker(deps: Deps, limit?: number): Promise<RunSummary>
   if (!gate.go) return finish(gate.state)
   const provider = deps.providers[gate.settings.provider as 'stub' | 'anthropic']
   if (!provider || !provider.available) return finish('provider_unavailable', 'provider_unavailable')
+  // The hard refusal for any external (paid) provider: switch, shadow mode, caps, flag and key.
+  const refused = realProviderRefusal(provider, gate.settings)
+  if (refused) return finish('provider_refused', refused)
+  const settings: Settings = { ...gate.settings, model: provider.modelFor ? provider.modelFor(gate.settings.model) : gate.settings.model }
+  const eligibility = eligibilityConfig(gate.settings.eligibility)
 
   const t = await deps.serviceRpc('svc_classify_taxonomy', {})
   const tax = (t.ok ? parseSnapshot(t.data) : null) ?? deps.fallbackTaxonomy
@@ -157,12 +180,15 @@ export async function runWorker(deps: Deps, limit?: number): Promise<RunSummary>
       continue
     }
     // Only the post's words and its content type: nothing else exists on the request.
-    const req: ClassifyRequest = { contentType: job.content_type, text: job.input, taxonomyVersion: job.taxonomy_version }
+    const input = buildInput(job)
+    const req: ClassifyRequest = { contentType: job.content_type, text: inputText(input), taxonomyVersion: job.taxonomy_version, input }
     let result: Record<string, unknown>
-    if (req.text.trim() === '') {
-      // A photo or video with no words: unclassified, no call, no cost.
-      result = { content_hash: job.content_hash, taxonomy_version: job.taxonomy_version, provider: gate.settings.provider, model: gate.settings.model,
-                 outcome: 'unclassified', reasons: ['no_text'] }
+    const elig = assessEligibility(input.segments.map((s) => s.text), eligibility)
+    if (!elig.eligible) {
+      // Nothing meaningful to classify (no words, a bare link, emoji, hashtags or mentions only,
+      // too short): unclassified with the reason, no call, no cost.
+      result = { content_hash: job.content_hash, taxonomy_version: job.taxonomy_version, provider: settings.provider, model: settings.model,
+                 outcome: 'unclassified', reasons: [elig.reason] }
     } else {
       // The kill switch and the caps, checked again before every call.
       const g = readGate(await deps.serviceRpc('svc_classify_gate', { p_estimate_micro_usd: provider.estimateMicroUsd(req, prices) }))
@@ -173,11 +199,11 @@ export async function runWorker(deps: Deps, limit?: number): Promise<RunSummary>
       }
       let res: ProviderResult
       try {
-        res = await provider.classify(req, tax, gate.settings.model, prices)
+        res = await provider.classify(req, tax, settings.model, prices)
       } catch {
         res = { kind: 'retryable', code: 'provider_error' }
       }
-      result = resultFor(job, res, tax, gate.settings)
+      result = resultFor(job, res, tax, settings)
     }
     const done = await deps.serviceRpc('svc_classify_complete', { p_job: job.id, p_lease: job.lease, p_result: result })
     const outcome = done.ok ? String(done.data) : 'complete_failed'

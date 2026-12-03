@@ -200,6 +200,9 @@ declare
   -- SP-MVP-EXT-001 round 2 stream A2 (20270108000000): the mapping review, the optional introduction and the P18 opt-in.
   a2_fns text[] := array['app_founder_taxonomy_mappings', 'app_founder_taxonomy_review_mapping', 'app_my_observed_summary_consent',
                          'app_set_member_introduction', 'app_set_observed_summary_consent'];
+  -- SP-MVP-EXT-001 B2 (20270109000000): creator correction proposals, the founder's comparison and rules.
+  classification_b2 text[] := array['app_founder_label_proposal_decide', 'app_founder_label_proposals', 'app_founder_outcome_comparison',
+    'app_founder_set_classifier_rules', 'app_my_label_proposals', 'app_propose_post_label', 'app_withdraw_label_proposal'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -324,6 +327,9 @@ begin
   end if;
   if to_regprocedure('public.app_set_member_introduction(text[])') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || a2_fns) x);
+  end if;
+  if to_regprocedure('public.app_propose_post_label(uuid, text, text, bigint, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || classification_b2) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

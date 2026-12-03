@@ -13,7 +13,11 @@
 
 export type ContentType = 'text' | 'photo_caption' | 'video_caption'
 export type Evidence = 'explicit' | 'implied' | 'weak'
-export type Facet = 'topic' | 'purpose' | 'problem' | 'outcome' | 'perspective'
+// 'outcome' and 'capability' are DIRECT classifications (the classifier says the post itself
+// supports them, from the controlled list): stored as labels, distinct from the taxonomy-derived
+// candidates (intel.derived_candidates, 20270109000000), which are computed on read and never
+// stored or treated as a statement that the post addresses an outcome.
+export type Facet = 'topic' | 'purpose' | 'problem' | 'outcome' | 'capability' | 'perspective'
 export type ListFacet = Exclude<Facet, 'purpose'>
 export type AdviceArea = 'none' | 'health' | 'finance' | 'relationships' | 'legal' | 'other'
 export type Decision = 'accepted' | 'needs_review' | 'unclassified'
@@ -36,7 +40,7 @@ export interface TaxonomySnapshot {
   keywords: ReadonlyMap<string, readonly string[]>
 }
 
-const FACETS: readonly Facet[] = ['topic', 'purpose', 'problem', 'outcome', 'perspective']
+const FACETS: readonly Facet[] = ['topic', 'purpose', 'problem', 'outcome', 'capability', 'perspective']
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && ID.test(x)) : [])
 
@@ -82,10 +86,13 @@ export function decide(confidence: number, t: Thresholds): Decision {
   return confidence >= t.accept ? 'accepted' : confidence >= t.review ? 'needs_review' : 'unclassified'
 }
 
-export const LIMITS: Record<ListFacet, number> = { topic: 3, problem: 2, outcome: 2, perspective: 2 }
-const LIST_KEYS: Record<ListFacet, string> = { topic: 'topics', problem: 'problems', outcome: 'outcomes', perspective: 'perspectives' }
-export const TOP_KEYS = ['taxonomy_version', 'no_topic_fits', 'topics', 'problems', 'outcomes', 'perspectives',
+export const LIMITS: Record<ListFacet, number> = { topic: 3, problem: 2, outcome: 2, capability: 2, perspective: 2 }
+const LIST_KEYS: Record<ListFacet, string> = { topic: 'topics', problem: 'problems', outcome: 'outcomes', capability: 'capabilities', perspective: 'perspectives' }
+export const TOP_KEYS = ['taxonomy_version', 'no_topic_fits', 'topics', 'problems', 'outcomes', 'capabilities', 'perspectives',
   'purpose_primary', 'purpose_secondary', 'advice_area'] as const
+/** Keys a reply may leave out (an older prompt version had no capabilities): read as an empty list. */
+const OPTIONAL_KEYS: readonly string[] = ['capabilities']
+const LIST_FACETS: readonly ListFacet[] = ['topic', 'problem', 'outcome', 'capability', 'perspective']
 
 export interface ValidLabel { facet: Facet; id: string; evidence: Evidence; confidence: number; decision: Decision; role: 'primary' | 'secondary' | null }
 export interface ValidClassification {
@@ -114,7 +121,11 @@ export function validateClassification(raw: string, tax: TaxonomySnapshot, conte
   } catch {
     return { ok: false, error: 'not_json' }
   }
-  if (!isObj(data) || !onlyKeys(data, TOP_KEYS) || TOP_KEYS.some((k) => !(k in data))) return { ok: false, error: 'bad_shape' }
+  if (!isObj(data) || !onlyKeys(data, TOP_KEYS)) return { ok: false, error: 'bad_shape' }
+  // A list the taxonomy offers nothing for is left out of the schema (outputSchema), and capabilities
+  // are absent from older prompt versions: either reads as an empty list.
+  for (const f of LIST_FACETS) if (!(LIST_KEYS[f] in data) && (tax.facets[f].size === 0 || OPTIONAL_KEYS.includes(LIST_KEYS[f]))) data[LIST_KEYS[f]] = []
+  if (TOP_KEYS.some((k) => !(k in data))) return { ok: false, error: 'bad_shape' }
   if (data.taxonomy_version !== tax.version) return { ok: false, error: 'wrong_taxonomy_version' }
   if (typeof data.no_topic_fits !== 'boolean' || !oneOf(data.advice_area, ADVICE)) return { ok: false, error: 'bad_shape' }
   const reasons: string[] = []
@@ -149,12 +160,14 @@ export function validateClassification(raw: string, tax: TaxonomySnapshot, conte
     }
     return true
   }
-  for (const f of ['topic', 'problem', 'outcome', 'perspective'] as const) if (!readList(f)) return { ok: false, error: 'bad_shape' }
+  for (const f of ['topic', 'problem', 'outcome', 'capability', 'perspective'] as const) if (!readList(f)) return { ok: false, error: 'bad_shape' }
 
-  // Problems and outcomes are only kept beside a topic they are mapped to (HM-02).
+  // Problems, outcomes and capabilities are only kept beside a topic they are mapped to (HM-02).
+  // A direct outcome or capability is the classifier's statement about the CONTENT, from the
+  // controlled list; a topic alone never implies one (that is a derived candidate, never stored).
   const keptTopics = new Set(labels.filter((l) => l.facet === 'topic' && l.decision !== 'unclassified').map((l) => l.id))
   for (const l of labels) {
-    if (l.facet !== 'problem' && l.facet !== 'outcome') continue
+    if (l.facet !== 'problem' && l.facet !== 'outcome' && l.facet !== 'capability') continue
     const allowed = tax.allowedWithTopics.get(l.id)
     const ok = allowed ? [...allowed].some((t) => keptTopics.has(t)) : keptTopics.size > 0
     if (!ok) {
@@ -225,22 +238,26 @@ export function outputSchema(tax: TaxonomySnapshot): Record<string, unknown> {
       properties: { id: { type: 'string', enum: [...tax.facets[facet]].sort() }, evidence: { type: 'string', enum: [...EVIDENCE] } },
     },
   })
+  // A facet the taxonomy offers nothing for (outcomes and capabilities while classification_outcomes
+  // is off) is left out entirely: an empty enum is not a valid schema, and the validator reads it as [].
+  const empty = new Set(LIST_FACETS.filter((f) => tax.facets[f].size === 0).map((f) => LIST_KEYS[f]))
   const purposes = [...tax.facets.purpose].sort()
   return {
     type: 'object',
     additionalProperties: false,
-    required: [...TOP_KEYS],
-    properties: {
+    required: TOP_KEYS.filter((k) => !empty.has(k)),
+    properties: Object.fromEntries(Object.entries({
       taxonomy_version: { type: 'string', enum: [tax.version] },
       no_topic_fits: { type: 'boolean' },
       topics: list('topic'),
       problems: list('problem'),
       outcomes: list('outcome'),
+      capabilities: list('capability'),
       perspectives: list('perspective'),
       purpose_primary: { type: 'string', enum: [...purposes, 'unclear'] },
       purpose_secondary: { type: 'string', enum: [...purposes, 'none'] },
       advice_area: { type: 'string', enum: [...ADVICE] },
-    },
+    }).filter(([k]) => !empty.has(k))),
   }
 }
 

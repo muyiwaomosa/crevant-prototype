@@ -32,8 +32,12 @@ begin
     bad := bad || 'members can call taxonomy.classifier_snapshot'::text;
   end if;
   src := (select prosrc from pg_proc where oid = 'taxonomy.classifier_snapshot()'::regprocedure);
+  -- Outcomes: none offered (20270106500000), or, from B2 (20270109000000), offered only while the
+  -- classification_outcomes switch (created off) is on; then capabilities too, and nothing else changes.
   if src ~ '(intel\.|social\.|focus\.|sim\.|ads\.)' or position('d.status = ''active''' in src) = 0
-     or position('''outcome'', ''[]''::jsonb' in src) = 0 then
+     or (position('''outcome'', ''[]''::jsonb' in src) = 0
+         and (position('ops.feature_on(''classification_outcomes'')' in src) = 0
+              or position('(sw.outcomes_on and d.kind in (''outcome'', ''capability''))' in src) = 0)) then
     bad := bad || 'taxonomy.classifier_snapshot reads beyond the active taxonomy, or offers inactive ids or outcomes'::text;
   end if;
 

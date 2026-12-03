@@ -120,6 +120,18 @@
     "app_reading_session_end": {
       "migration": "20270106000000_reading_sessions.sql",
       "note": "SP-MVP-EXT-001 LR-03 foundations. Called only for a session app_reading_session_start issued, so never while that function is missing; createReadingApi().end also returns null when missing or refused (not_available). Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_propose_post_label": {
+      "migration": "20270109000000_classification_corrections.sql",
+      "note": "SP-MVP-EXT-001 B2 creator correction proposals, held migration, switches content_classification and label_proposals created off. createLabelProposalsApi().propose returns null when the function is missing (PGRST202) or refuses (unavailable). Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_withdraw_label_proposal": {
+      "migration": "20270109000000_classification_corrections.sql",
+      "note": "SP-MVP-EXT-001 B2. createLabelProposalsApi().withdraw returns null when the function is missing (PGRST202). Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_my_label_proposals": {
+      "migration": "20270109000000_classification_corrections.sql",
+      "note": "SP-MVP-EXT-001 B2. createLabelProposalsApi().mine returns null when the function is missing (PGRST202); the server answers [] while a switch is off. Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
     }
   }
 }

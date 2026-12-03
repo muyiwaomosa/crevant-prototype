@@ -168,6 +168,65 @@ describe('the deterministic stub', () => {
   })
 })
 
+describe('direct outcomes and capabilities (B2 hybrid)', () => {
+  // A snapshot as taxonomy.classifier_snapshot() gives it while classification_outcomes is on.
+  const hybrid = parseSnapshot({
+    ...seed,
+    facets: { ...seed.facets, outcome: ['out.debt_free', 'out.secure_finances'], capability: ['cap.budgeting', 'cap.negotiating'] },
+    sensitive: [...seed.sensitive, 'out.secure_finances'],
+    allowed_with_topics: { 'out.debt_free': ['top.debt_repayment'], 'cap.budgeting': ['top.budgeting', 'top.family_finances'], 'cap.negotiating': ['top.negotiation'] },
+    keywords: { ...seed.keywords, 'out.debt_free': ['debt free'], 'cap.budgeting': ['budget'] },
+  }) as TaxonomySnapshot
+  const run = (o: Record<string, unknown>) => {
+    const r = validateClassification(reply(o), hybrid, 'text', CAL, T)
+    if (!r.ok) throw new Error(r.error)
+    return r.value
+  }
+  it('accepts controlled ids, beside a topic they map to, stored as their own facets', () => {
+    const v = run({ topics: [{ id: 'top.budgeting', evidence: 'explicit' }], capabilities: [{ id: 'cap.budgeting', evidence: 'explicit' }] })
+    expect(v.labels.map((l) => [l.facet, l.id, l.decision])).toEqual([['topic', 'top.budgeting', 'accepted'], ['capability', 'cap.budgeting', 'accepted']])
+  })
+  it('drops unknown ids (review) and ids without a mapped topic', () => {
+    const v = run({ topics: [{ id: 'top.budgeting', evidence: 'explicit' }], capabilities: [{ id: 'cap.flying', evidence: 'explicit' }, { id: 'cap.negotiating', evidence: 'explicit' }],
+      outcomes: [{ id: 'out.debt_free', evidence: 'explicit' }] })
+    expect(v.labels.map((l) => l.id)).toEqual(['top.budgeting'])
+    expect(v.reasons).toEqual(expect.arrayContaining(['unknown_capability_id', 'capability_without_mapped_topic', 'outcome_without_mapped_topic']))
+    expect(v.decision).toBe('needs_review')
+  })
+  it('a sensitive outcome needs explicit evidence; at most two of each', () => {
+    const v = run({ topics: [{ id: 'top.debt_repayment', evidence: 'explicit' }], outcomes: [{ id: 'out.secure_finances', evidence: 'implied' }, { id: 'out.debt_free', evidence: 'implied' }] })
+    expect(v.reasons).toContain('sensitive_needs_explicit')
+    expect(v.labels.map((l) => l.id)).not.toContain('out.secure_finances')
+  })
+  it('an older reply without capabilities still validates; with the facet empty the schema leaves the key out', () => {
+    const r = validateClassification(JSON.stringify({ ...JSON.parse(reply()), capabilities: undefined }), tax, 'text', CAL, T)
+    expect(r.ok).toBe(true)
+    const off = outputSchema(tax) as { required: string[]; properties: Record<string, unknown> }
+    expect(off.required).not.toContain('capabilities')
+    expect(off.required).not.toContain('outcomes')
+    expect(Object.keys(off.properties)).not.toContain('outcomes')
+    const on = outputSchema(hybrid) as { required: string[]; properties: Record<string, { items: { properties: { id: { enum: string[] } } } }> }
+    expect(on.required).toEqual(expect.arrayContaining(['outcomes', 'capabilities']))
+    expect(on.properties.capabilities.items.properties.id.enum).toEqual(['cap.budgeting', 'cap.negotiating'])
+    // When the facet is offered, the key is required.
+    expect(validateClassification(JSON.stringify({ ...JSON.parse(reply()), outcomes: undefined }), hybrid, 'text', CAL, T)).toEqual({ ok: false, error: 'bad_shape' })
+  })
+  it('the stub exercises the direct path: outcomes and capabilities only when the words name them and a topic was found', () => {
+    const named = JSON.parse(stubClassify({ contentType: 'text', text: 'How we became debt free: our family budget and budgeting tips' }, hybrid))
+    expect(named.capabilities).toEqual([{ id: 'cap.budgeting', evidence: 'explicit' }])
+    expect(named.outcomes).toEqual([{ id: 'out.debt_free', evidence: 'explicit' }])
+    const plain = JSON.parse(stubClassify({ contentType: 'text', text: 'Budget dinner ideas for the week' }, hybrid))
+    expect(plain.outcomes).toEqual([])
+    const none = JSON.parse(stubClassify({ contentType: 'text', text: 'debt free and budget' }, { ...hybrid, facets: { ...hybrid.facets, topic: new Set(['top.celebrations']) } }))
+    expect([none.outcomes, none.capabilities]).toEqual([[], []])
+  })
+  it('the prompt offers the lists and says a topic alone never implies an outcome or a capability', () => {
+    expect(systemPrompt(hybrid)).toContain('Capabilities: cap.budgeting, cap.negotiating')
+    expect(systemPrompt(hybrid)).toContain('a topic alone is never enough')
+    expect(systemPrompt(tax)).toContain('Outcomes: (none offered)')
+  })
+})
+
 describe('material edits (same vectors as intel.is_material_edit in tests-local/520)', () => {
   const cases: Array<[string, string, boolean]> = [
     ['Celebrating 10 years of marriage today', 'Celebrating 10 years of marriage today!!', false],

@@ -14,6 +14,9 @@
 //                              Vault as classify_worker_key for the schedule
 //   CLASSIFY_ANTHROPIC_ENABLED '1' to allow the Anthropic adapter at all
 //   ANTHROPIC_API_KEY          the provider key (not set anywhere today)
+//   CLASSIFY_ANTHROPIC_MODEL   optional model id override (default: the founder's
+//                              setting when it names a Claude model, else
+//                              claude-haiku-5-5; D03 decides)
 import { handle, type Deps, type RpcResult } from './handler.ts'
 import { anthropicProvider, stubProvider } from './providers.ts'
 import { BUILD_HEADER, BUILD_ID, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
@@ -52,7 +55,13 @@ const deps: Deps = {
   serviceRpc: rpc,
   providers: {
     stub: stubProvider,
-    anthropic: anthropicProvider({ enabled: env('CLASSIFY_ANTHROPIC_ENABLED') === '1', apiKey: env('ANTHROPIC_API_KEY') }),
+    // Refused unless the flag, the key, the classification_real_provider switch, both caps and
+    // shadow mode are all in place (providers.ts realProviderRefusal, and the database gate).
+    anthropic: anthropicProvider({
+      enabled: env('CLASSIFY_ANTHROPIC_ENABLED') === '1',
+      apiKey: env('ANTHROPIC_API_KEY'),
+      model: env('CLASSIFY_ANTHROPIC_MODEL') || undefined,
+    }),
   },
   // Deployed code never carries a taxonomy of its own: without the database's
   // taxonomy.classifier_snapshot() (or a founder-set version) nothing is classified.
