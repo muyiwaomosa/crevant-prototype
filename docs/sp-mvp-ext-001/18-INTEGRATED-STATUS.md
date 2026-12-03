@@ -84,10 +84,11 @@ D 7).
 | classification_real_provider | 20270109000000 | an external provider (with caps and shadow mode) |
 | clique_loyalty | 20270110000000 | loyalty awards |
 | goal_discover | 20270111000000 | the "For you" ranking |
+| taxonomy_delegated_review | 20270112000000 | delegated review of standard mappings (round 3, stream T) |
 
 ## 4. Migrations held
 
-All ten, 20270104000000 to 20270111000000, held for member Production; their
+All ten, 20270104000000 to 20270111000000, held for member Production (and round 3's 20270112000000, stream T, which needs 20270104000000 to 20270104200000, 20270108000000 and 20270111000000); their
 dependency closure (with the official account 20261225000000 for round 2) and
 the release units are in 17-HELD-RELEASE-PLAN.md section 0.1.
 
@@ -202,8 +203,10 @@ Clique history in one run). One loyalty case is a real reading session.
   `member_preferences` is on; member Production before release) to report the
   `focus_areas` and `creator_signals` deletion register kinds.
 * **classify-posts** is not deployable to staging by `deploy.mjs` (17 section 5).
-* **Discover's `member_settings`** (behavioural opt-in, perspectives) are not
-  yet in the member's access copy.
+* **Discover's `member_settings`** (behavioural opt-in, perspectives): in the
+  member's access copy (`app_my_personalisation_copy`) and, when
+  behavioural is turned off, on the deletion register (`discover_settings`)
+  from 20270112000000. post-media must report that kind first.
 * **Rolling back only C2** restores 20270106000000's `app_features`, which
   does not name A2's and B2's switches while those migrations remain
   (fail safe: the client reads a missing switch as off). The tested chain
@@ -228,6 +231,7 @@ Clique history in one run). One loyalty case is a real reading session.
 6. The eligibility thresholds and proposal limits.
 7. The P18 wording (`observed-signal-v1`) and turning on
    `observed_summary_consent`; the human reviewers for the 149 pending
-   mappings.
+   mappings (11 batches, none delegable: 25-TAXONOMY-REVIEW-BATCHES.md) and
+   the consent wording for counsel (24-CONSENT-WORDING.md).
 8. The member Production release: its unit (with 20261225000000 and the out
    of order change) and its timing.

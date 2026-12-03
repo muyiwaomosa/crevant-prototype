@@ -106,7 +106,9 @@ begin
                               'app_founder_loyalty_resolve_hold', 'app_founder_loyalty_reverse', 'app_founder_loyalty_signal',
                               'app_founder_loyalty_resolve_signal', 'app_founder_loyalty_overview', 'app_founder_loyalty_reconciliation',
                               -- 20270111000000 adds the Discover ranking versions (read, propose, activate); checked in 073.
-                              'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose', 'app_founder_discover_ranking_activate'))
+                              'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose', 'app_founder_discover_ranking_activate',
+                              -- 20270112000000 adds the taxonomy review delegates and the review records; checked in 077.
+                              'app_founder_taxonomy_set_delegate', 'app_founder_taxonomy_delegates', 'app_founder_taxonomy_review_records'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

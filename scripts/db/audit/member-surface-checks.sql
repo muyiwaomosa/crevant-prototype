@@ -449,6 +449,14 @@ begin
                                   'public.app_founder_discover_ranking_config()', 'public.app_founder_discover_ranking_propose(text,jsonb,text)',
                                   'public.app_founder_discover_ranking_activate(text,boolean,text)'];
   end if;
+  -- SP-MVP-EXT-001 round 3 stream T (20270112000000): delegated mapping review (refused while taxonomy_delegated_review
+  -- is off, appointed delegates only, standard mappings only), the founder's delegates and review records, and the
+  -- member's own access copy of the personalisation stores.
+  if to_regprocedure('public.app_my_personalisation_copy()') is not null then
+    expected := expected || array['public.app_taxonomy_delegate_review_mapping(bigint,text,text,text,text,text,text)',
+                                  'public.app_founder_taxonomy_set_delegate(uuid,boolean,text)', 'public.app_founder_taxonomy_delegates()',
+                                  'public.app_founder_taxonomy_review_records(bigint)', 'public.app_my_personalisation_copy()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

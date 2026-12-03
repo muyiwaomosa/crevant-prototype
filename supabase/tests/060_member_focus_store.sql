@@ -114,6 +114,11 @@ begin
   if to_regprocedure('discover.focus_selections(uuid)') is not null then
     allowed := allowed || 'discover.focus_selections(uuid)'::regprocedure::oid;
   end if;
+  -- SP-MVP-EXT-001 round 3 stream T (20270112000000): the member's own access copy (signed-in member only) and the
+  -- consent trigger on focus selections (checked in 077).
+  if to_regprocedure('public.app_my_personalisation_copy()') is not null then
+    allowed := allowed || 'public.app_my_personalisation_copy()'::regprocedure::oid || 'focus.require_high_consent()'::regprocedure::oid;
+  end if;
   readers := array(
     select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema', 'focus')

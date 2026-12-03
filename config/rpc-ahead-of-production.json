@@ -164,6 +164,10 @@
     "app_clear_discover_ranking_settings": {
       "migration": "20270111000000_discover_ranking.sql",
       "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. clearDiscoverRankingSettings returns null when missing (nothing is stored to clear). Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
+    },
+    "app_my_personalisation_copy": {
+      "migration": "20270112000000_taxonomy_review_privacy.sql",
+      "note": "SP-MVP-EXT-001 round 3 stream T, the member's own personalisation access copy (focus, creator profile, observed summary permissions, Discover settings); no screen calls it yet. fetchMyPersonalisationCopy returns null when missing. Tests: src/app/api/personalisationCopy.test.ts 'answers null when the function is missing (member Production before the migration)'."
     }
   }
 }

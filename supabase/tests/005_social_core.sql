@@ -212,6 +212,10 @@ declare
   discover_ranking text[] := array['app_clear_discover_ranking_settings', 'app_discover_for_you', 'app_discover_ranking_settings',
     'app_founder_discover_ranking_activate', 'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose',
     'app_set_discover_ranking_settings'];
+  -- SP-MVP-EXT-001 round 3 stream T (20270112000000): delegated mapping review (taxonomy_delegated_review), the founder's
+  -- delegates and review records, and the member's access copy of the personalisation stores.
+  taxonomy_review text[] := array['app_founder_taxonomy_delegates', 'app_founder_taxonomy_review_records', 'app_founder_taxonomy_set_delegate',
+    'app_my_personalisation_copy', 'app_taxonomy_delegate_review_mapping'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -345,6 +349,9 @@ begin
   end if;
   if to_regprocedure('public.app_discover_for_you(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_ranking) x);
+  end if;
+  if to_regprocedure('public.app_my_personalisation_copy()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || taxonomy_review) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
