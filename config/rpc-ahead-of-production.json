@@ -108,6 +108,22 @@
     "app_reading_session_end": {
       "migration": "20270106000000_reading_sessions.sql",
       "note": "SP-MVP-EXT-001 LR-03 foundations. Called only for a session app_reading_session_start issued, so never while that function is missing; createReadingApi().end also returns null when missing or refused (not_available). Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_discover_for_you": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D (FR-01 foundations), held, switch goal_discover created off. No screen calls it yet; Discover keeps app_discover_feed. fetchDiscoverForYou (src/app/api/discoverRanking.ts) returns null when missing and available false while switched off, so a caller keeps today's Discover. Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'; 'while goal_discover is off: available false and no items, so the caller keeps today's Discover'."
+    },
+    "app_discover_ranking_settings": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. fetchDiscoverRankingSettings returns null when missing. Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
+    },
+    "app_set_discover_ranking_settings": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. setDiscoverRankingSettings throws discover_ranking_unavailable when missing, the same answer as turning something on while the switch is off. Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
+    },
+    "app_clear_discover_ranking_settings": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. clearDiscoverRankingSettings returns null when missing (nothing is stored to clear). Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
     }
   }
 }
