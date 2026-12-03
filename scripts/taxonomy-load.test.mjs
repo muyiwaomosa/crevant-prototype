@@ -127,3 +127,70 @@ test('the real seeds load without errors, when they are on this branch', { skip:
   assert.ok(p.nodes.length > 0 && p.mappings.length > 0)
   for (const k of ['dimension', 'domain', 'focus_area', 'intent', 'sharing_intent', 'background_type']) assert.ok(p.nodes.some((n) => n.kind === k), k)
 })
+
+// Needs Matrix v0.2 (20270108000000): intention types, mapping attributes, review.
+const v02 = {
+  kind: 'needs-matrix', release: 'tx-v02', version: '0.2',
+  dimensions: [{ id: 'dim.career', label: 'Career' }, { id: 'dim.relationships', label: 'Relationships', sensitivity: 'high' }],
+  domains: [{ id: 'dom.career.growth', dimension: 'dim.career', label: 'Growth' }],
+  aspirations: [
+    { id: 'goal.career.growth.promoted', domain: 'dom.career.growth', label: 'Advance my career', intention_type: 'achieve',
+      problem: [{ id: 'prb.stuck', strength: 'weak' }], outcome: 'out.progress' },
+    { id: 'goal.career.growth.explore', domain: 'dom.career.growth', label: 'Explore new paths', intention_type: 'explore' },
+  ],
+  problems: [{ id: 'prb.stuck', label: 'Feeling stuck' }, { id: 'prb.conflict', label: 'Conflict', sensitivity: 'high' }],
+  outcomes: [{ id: 'out.progress', label: 'Progress' }],
+  capabilities: [{ id: 'cap.lead', label: 'Leading' }],
+  mappings: [
+    { from: 'out.progress', relation: 'needs', to: 'cap.lead', strength: 'strong', context: { requires_any: ['dim.career'], note: 'Career only' } },
+    { from: 'goal.career.growth.explore', relation: 'addresses', to: 'prb.conflict', review_status: 'proposed_active' },
+    { from: 'cap.lead', relation: 'relates_to', to: 'out.progress', review_status: 'active' },
+    { from: 'cap.lead', relation: 'relates_to', to: 'out.progress', review_status: 'active' },
+  ],
+}
+
+test('v0.2: intention types on aspirations, mapping attributes, never a seed-made review', () => {
+  const { payload, errors, warnings } = buildPayload(docs(v02))
+  assert.deepEqual(errors, [])
+  const byId = Object.fromEntries(payload.nodes.map((n) => [n.id, n]))
+  assert.equal(byId['goal.career.growth.promoted'].kind, 'focus_area')
+  assert.equal(byId['goal.career.growth.promoted'].intention_type, 'achieve')
+  assert.equal(byId['goal.career.growth.promoted'].attributes.intention_type, undefined)
+  assert.equal('intention_type' in byId['dim.career'], false)
+  const m = Object.fromEntries(payload.mappings.map((x) => [`${x.from} ${x.relation} ${x.to}`, x]))
+  assert.deepEqual(m['goal.career.growth.promoted addresses prb.stuck'], { from: 'goal.career.growth.promoted', relation: 'addresses', to: 'prb.stuck', strength: 'weak' })
+  assert.deepEqual(m['goal.career.growth.promoted leads_to out.progress'], { from: 'goal.career.growth.promoted', relation: 'leads_to', to: 'out.progress' })
+  assert.deepEqual(m['out.progress needs cap.lead'].context, { requires_any: ['dim.career'], note: 'Career only' })
+  assert.equal(m['goal.career.growth.explore addresses prb.conflict'].review_status, 'pending_human_review')
+  assert.equal(m['cap.lead relates_to out.progress'].review_status, 'proposed_active')
+  assert.equal(payload.mappings.length, 5)
+  for (const w of ['cannot make a mapping active', 'high sensitivity; loaded as pending_human_review', 'given twice; loaded once']) {
+    assert.ok(warnings.some((x) => x.includes(w)), `missing warning: ${w}\n${warnings.join('\n')}`)
+  }
+})
+
+test('v0.2: refuses bad intention types, attributes, contexts and conflicting duplicates', () => {
+  const bad = structuredClone(v02)
+  bad.dimensions[0].intention_type = 'achieve'
+  bad.aspirations[1].intention_type = 'fix'
+  bad.mappings.push({ from: 'out.progress', relation: 'needs', to: 'cap.lead', strength: 'weak' })
+  bad.mappings.push({ from: 'cap.lead', relation: 'maps_to', to: 'out.progress', strength: 'huge', review_status: 'live', colour: 'red' })
+  bad.mappings.push({ from: 'cap.lead', relation: 'informs', to: 'prb.stuck', context: { when: 'always' } })
+  bad.mappings.push({ from: 'cap.lead', relation: 'leads_to', to: 'prb.stuck', context: { excludes_any: ['dim.none'] } })
+  bad.mappings.push({ from: 'cap.none', relation: 'maps_to', to: 'prb.stuck' })
+  bad.mappings.push({ from: 'cap.lead', relation: 'Bad', to: 'prb.stuck' })
+  bad.mappings.push('cap.lead')
+  const { errors } = buildPayload(docs(bad))
+  for (const e of ['dim.career: only an aspiration (focus area) has an intention type', 'goal.career.growth.explore: unknown intention type "fix"',
+                   'out.progress needs cap.lead: given twice with different attributes', 'unknown strength "huge"', 'unknown review status "live"',
+                   'unknown mapping field "colour"', 'a context is requires_any', 'context node dim.none does not resolve',
+                   'from "cap.none" does not resolve', 'bad relation "Bad"', 'mappings[10]: not an object']) {
+    assert.ok(errors.some((x) => x.includes(e)), `missing error: ${e}\n${errors.join('\n')}`)
+  }
+})
+
+test('v0.1 seeds give the same payload as before (no v0.2 fields appear)', () => {
+  const { payload } = buildPayload(docs(needs, content))
+  assert.ok(payload.mappings.every((m) => Object.keys(m).join() === 'from,relation,to'))
+  assert.ok(payload.nodes.every((n) => !('intention_type' in n)))
+})
