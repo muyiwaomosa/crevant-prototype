@@ -416,6 +416,13 @@ begin
   if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
     expected := expected || array['public.app_observed_creator_profile(uuid)', 'public.app_founder_classification_backfill(integer,text)'];
   end if;
+  -- SP-MVP-EXT-001 round 2, stream A2 (20270108000000): the optional introduction, the P18 opt-in (own only), and the
+  -- founder's mapping review (founder only).
+  if to_regprocedure('public.app_set_member_introduction(text[])') is not null then
+    expected := expected || array['public.app_set_member_introduction(text[])', 'public.app_my_observed_summary_consent()',
+                                  'public.app_set_observed_summary_consent(text,boolean,text)', 'public.app_founder_taxonomy_mappings(bigint,text)',
+                                  'public.app_founder_taxonomy_review_mapping(bigint,text,text,text,text,text,text)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

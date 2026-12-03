@@ -114,6 +114,17 @@ founder's, in the Supabase and Vercel dashboards, unless marked Claude.
      and pauses their personalisation, so nothing a member removed or paused
      comes back from the backup (the member chooses again). The event names
      only the member. `ops.reapply_deletions` skips these events.
+   * Then, once 20270108000000 is applied (SP-MVP-EXT-001 round 2, P18), the
+     same events again: `select ops.reapply_creator_signal_withdrawals('<the events>'::jsonb, '<backup time>');`.
+     For every member with a `creator_signals` / `changed` event after the
+     backup (a creator withdrew an opt-in to the use of their observed
+     creator summary) it records a withdrawal again (source `restore`) of
+     any opt-in the backup brought back, so a withdrawn opt-in never comes
+     back. The event names only the member. The other two functions skip
+     these events. (The `post-media` function reports `creator_signals` /
+     `changed` rows from the version on this branch: redeploy it before
+     20270108000000 reaches a hosted database, or those rows stay
+     unreported, which the drain's checks show.)
    * Check that none of the listed accounts exists and none of the listed
      posts or comments is visible (Claude runs this from the list).
    * **Fails safe.** Incomplete evidence keeps the restored app restricted

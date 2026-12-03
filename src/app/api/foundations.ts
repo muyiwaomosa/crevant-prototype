@@ -3,3 +3,4 @@
 export * from './taxonomy'
 export * from './focus'
 export * from './creatorProfile'
+export * from './preferences'

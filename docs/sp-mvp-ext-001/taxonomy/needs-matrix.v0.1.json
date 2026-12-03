@@ -1,0 +1,2902 @@
+{
+  "$schema_note": "Splitpost Human Needs Matrix seed. PROPOSAL for founder review (decision D01). Not approved. Edit by hand; run node scripts/taxonomy/validate.mjs after every change.",
+  "kind": "splitpost.needs-matrix",
+  "version": "0.1.0",
+  "release": "tx-0.1",
+  "status": "draft",
+  "content_taxonomy_release": "tx-0.1",
+  "sensitivity_levels": {
+    "standard": "Ordinary content and interests. May be inferred from behaviour only if the interest is on the existing inference allowlist. May be used for contextual ads where ads rules already allow it.",
+    "elevated": "Personal life areas (relationships, parenting, money, career setbacks). Declared selections only; never inferred; never used for ads or shown to creators; aggregate reports suppress small cohorts.",
+    "high": "Health, emotional wellbeing, faith, debt hardship, relationship conflict, grief. Everything for elevated, plus: questions are always skippable, never asked first, never used in any creator-visible or advertiser-visible analytics, and posts on these topics get the separate advice safety controls (CI-06). Recommendation explanations stay private and never name a problem."
+  },
+  "rules": [
+    "Members choose goals (aspirations), never problems. Only the goal ID is stored against a member. Problems exist so content can be matched; they are never stored about a member or shown to them.",
+    "Every selection is optional and multi-select. Priorities rank, they never exclude.",
+    "Every dimension has an \"Other or not sure\" domain.",
+    "Goals are private. Sensitivity governs inference, analytics, ads and advice safety, not whether a goal is private (all goals are private).",
+    "CR-05: creators may choose outcomes (creator_label) to describe how their educate, equip or inspire content helps. A creator outcome is a description of intended content, never a claim of expertise or results (CR-12), and is never pre-filled from the creator's own private focus areas."
+  ],
+  "dimensions": [
+    {
+      "id": "dim.relationships",
+      "label": "Relationships",
+      "member_label": "Relationships",
+      "member_prompt": "The people closest to you",
+      "sensitivity": "high",
+      "synonyms": [
+        "love",
+        "family",
+        "friends"
+      ],
+      "explore_topics": [
+        "top.communication",
+        "top.friendship",
+        "top.family_life",
+        "top.marriage"
+      ],
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "dim.finances",
+      "label": "Finances",
+      "member_label": "Money",
+      "member_prompt": "Your money and financial future",
+      "sensitivity": "high",
+      "synonyms": [
+        "money",
+        "finance",
+        "budget"
+      ],
+      "explore_topics": [
+        "top.budgeting",
+        "top.saving",
+        "top.side_income"
+      ],
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "dim.career",
+      "label": "Career",
+      "member_label": "Career & work",
+      "member_prompt": "Your work and professional growth",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "work",
+        "job",
+        "business"
+      ],
+      "explore_topics": [
+        "top.career_growth",
+        "top.leadership",
+        "top.entrepreneurship"
+      ],
+      "sort_order": 30,
+      "status": "active"
+    },
+    {
+      "id": "dim.health",
+      "label": "Health",
+      "member_label": "Health & wellbeing",
+      "member_prompt": "Feeling well in body and mind",
+      "sensitivity": "high",
+      "synonyms": [
+        "wellness",
+        "wellbeing",
+        "fitness"
+      ],
+      "explore_topics": [
+        "top.fitness_exercise",
+        "top.nutrition",
+        "top.sleep"
+      ],
+      "sort_order": 40,
+      "status": "active",
+      "founder_input": "Health boundaries: everyday wellbeing only; no diagnoses, conditions, medication, weight targets or treatment domains in MVP."
+    },
+    {
+      "id": "dim.purpose_faith",
+      "label": "Purpose & Faith",
+      "member_label": "Purpose & faith",
+      "member_prompt": "Meaning, values and, if it matters to you, faith",
+      "sensitivity": "high",
+      "synonyms": [
+        "meaning",
+        "spirituality",
+        "calling"
+      ],
+      "explore_topics": [
+        "top.purpose_values",
+        "top.reflection_journaling",
+        "top.faith_spirituality"
+      ],
+      "sort_order": 50,
+      "status": "active",
+      "founder_input": "Faith wording: dimension name, whether faith and meaning stay in one dimension, and the faith goal wording. Draft keeps faith optional and welcoming to members of any or no faith."
+    },
+    {
+      "id": "dim.personal_growth",
+      "label": "Personal Growth",
+      "member_label": "Personal growth",
+      "member_prompt": "Becoming who you want to be",
+      "sensitivity": "standard",
+      "synonyms": [
+        "self improvement",
+        "growth",
+        "habits"
+      ],
+      "explore_topics": [
+        "top.habits_productivity",
+        "top.confidence",
+        "top.learning_education"
+      ],
+      "sort_order": 60,
+      "status": "active"
+    },
+    {
+      "id": "dim.lifestyle",
+      "label": "Lifestyle",
+      "member_label": "Lifestyle & fun",
+      "member_prompt": "The things that make life enjoyable",
+      "sensitivity": "standard",
+      "synonyms": [
+        "hobbies",
+        "fun",
+        "leisure"
+      ],
+      "explore_topics": [
+        "top.travel",
+        "top.food_cooking",
+        "top.art_design",
+        "top.music"
+      ],
+      "sort_order": 70,
+      "status": "active"
+    },
+    {
+      "id": "dim.community",
+      "label": "Community",
+      "member_label": "Community",
+      "member_prompt": "Belonging and giving back",
+      "sensitivity": "standard",
+      "synonyms": [
+        "service",
+        "volunteering",
+        "neighbourhood"
+      ],
+      "explore_topics": [
+        "top.volunteering",
+        "top.local_community",
+        "top.mentoring"
+      ],
+      "sort_order": 80,
+      "status": "active"
+    }
+  ],
+  "domains": [
+    {
+      "id": "dom.relationships.marriage",
+      "dimension": "dim.relationships",
+      "label": "Marriage & partnership",
+      "member_label": "Marriage or long term partnership",
+      "sensitivity": "high",
+      "synonyms": [
+        "husband",
+        "wife",
+        "spouse",
+        "partner"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.relationships.dating",
+      "dimension": "dim.relationships",
+      "label": "Dating",
+      "member_label": "Dating and finding a partner",
+      "sensitivity": "high",
+      "synonyms": [
+        "single",
+        "relationships"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.relationships.parenting",
+      "dimension": "dim.relationships",
+      "label": "Parenting",
+      "member_label": "Raising children",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "kids",
+        "children",
+        "mom",
+        "dad",
+        "step-parent"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.relationships.friendships",
+      "dimension": "dim.relationships",
+      "label": "Friendships",
+      "member_label": "Friends",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "friends",
+        "social life"
+      ],
+      "sort_order": 40,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.relationships.family",
+      "dimension": "dim.relationships",
+      "label": "Family",
+      "member_label": "Parents, siblings and wider family",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "parents",
+        "siblings",
+        "in-laws",
+        "extended family"
+      ],
+      "sort_order": 50,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.relationships.other",
+      "dimension": "dim.relationships",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 60,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.finances.debt_budgeting",
+      "dimension": "dim.finances",
+      "label": "Budgeting & debt",
+      "member_label": "Budgeting and paying off debt",
+      "sensitivity": "high",
+      "synonyms": [
+        "debt",
+        "budget",
+        "bills"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.finances.saving_wealth",
+      "dimension": "dim.finances",
+      "label": "Saving & wealth",
+      "member_label": "Saving and building wealth",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "savings",
+        "investing",
+        "retirement"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.finances.income",
+      "dimension": "dim.finances",
+      "label": "Income",
+      "member_label": "Growing your income",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "earn more",
+        "raise",
+        "side hustle"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.finances.money_together",
+      "dimension": "dim.finances",
+      "label": "Money with family",
+      "member_label": "Money with a partner or family",
+      "sensitivity": "high",
+      "synonyms": [
+        "joint finances",
+        "kids and money"
+      ],
+      "sort_order": 40,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.finances.other",
+      "dimension": "dim.finances",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 50,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.career.advancement",
+      "dimension": "dim.career",
+      "label": "Career advancement",
+      "member_label": "Growing in your career",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "promotion",
+        "raise",
+        "getting ahead"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.career.job_search",
+      "dimension": "dim.career",
+      "label": "Job search & career change",
+      "member_label": "Finding work or changing careers",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "new job",
+        "interviews",
+        "career change"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.career.leadership",
+      "dimension": "dim.career",
+      "label": "Leadership",
+      "member_label": "Leading people",
+      "sensitivity": "standard",
+      "synonyms": [
+        "manager",
+        "team lead"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.career.business",
+      "dimension": "dim.career",
+      "label": "Business",
+      "member_label": "Starting or running a business",
+      "sensitivity": "standard",
+      "synonyms": [
+        "startup",
+        "entrepreneur",
+        "small business"
+      ],
+      "sort_order": 40,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.career.skills",
+      "dimension": "dim.career",
+      "label": "Work skills",
+      "member_label": "Building skills for work",
+      "sensitivity": "standard",
+      "synonyms": [
+        "upskilling",
+        "training",
+        "certification"
+      ],
+      "sort_order": 50,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.career.other",
+      "dimension": "dim.career",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 60,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.health.fitness",
+      "dimension": "dim.health",
+      "label": "Fitness & movement",
+      "member_label": "Moving your body",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "exercise",
+        "workout",
+        "training"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.health.nutrition",
+      "dimension": "dim.health",
+      "label": "Eating well",
+      "member_label": "Food and nutrition",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "diet",
+        "healthy eating",
+        "meal prep"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.health.sleep_stress",
+      "dimension": "dim.health",
+      "label": "Rest & stress",
+      "member_label": "Sleep, rest and stress",
+      "sensitivity": "high",
+      "synonyms": [
+        "sleep",
+        "burnout",
+        "relaxation"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.health.emotional",
+      "dimension": "dim.health",
+      "label": "Emotional wellbeing",
+      "member_label": "Everyday emotional wellbeing",
+      "sensitivity": "high",
+      "synonyms": [
+        "mental health",
+        "feelings",
+        "peace"
+      ],
+      "sort_order": 40,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.health.other",
+      "dimension": "dim.health",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 50,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.purpose_faith.meaning",
+      "dimension": "dim.purpose_faith",
+      "label": "Purpose & direction",
+      "member_label": "Finding direction and meaning",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "purpose",
+        "calling",
+        "direction"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.purpose_faith.faith",
+      "dimension": "dim.purpose_faith",
+      "label": "Faith & spiritual life",
+      "member_label": "Faith and spiritual life",
+      "sensitivity": "high",
+      "synonyms": [
+        "faith",
+        "God",
+        "church",
+        "prayer",
+        "spirituality"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.purpose_faith.values",
+      "dimension": "dim.purpose_faith",
+      "label": "Living your values",
+      "member_label": "Values and character",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "integrity",
+        "character"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.purpose_faith.other",
+      "dimension": "dim.purpose_faith",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 40,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.personal_growth.discipline",
+      "dimension": "dim.personal_growth",
+      "label": "Habits & follow-through",
+      "member_label": "Habits and discipline",
+      "sensitivity": "standard",
+      "synonyms": [
+        "discipline",
+        "productivity",
+        "procrastination"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.personal_growth.confidence",
+      "dimension": "dim.personal_growth",
+      "label": "Confidence",
+      "member_label": "Confidence and self-belief",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "self esteem",
+        "self belief"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.personal_growth.communication",
+      "dimension": "dim.personal_growth",
+      "label": "Communication skills",
+      "member_label": "Speaking and listening",
+      "sensitivity": "standard",
+      "synonyms": [
+        "public speaking",
+        "listening"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.personal_growth.learning",
+      "dimension": "dim.personal_growth",
+      "label": "Learning",
+      "member_label": "Learning something new",
+      "sensitivity": "standard",
+      "synonyms": [
+        "study",
+        "reading",
+        "courses"
+      ],
+      "sort_order": 40,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.personal_growth.other",
+      "dimension": "dim.personal_growth",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 50,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.lifestyle.hobbies",
+      "dimension": "dim.lifestyle",
+      "label": "Hobbies & creativity",
+      "member_label": "Hobbies and creative pursuits",
+      "sensitivity": "standard",
+      "synonyms": [
+        "hobby",
+        "creative",
+        "art",
+        "crafts"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.lifestyle.travel",
+      "dimension": "dim.lifestyle",
+      "label": "Travel & adventure",
+      "member_label": "Travel and adventure",
+      "sensitivity": "standard",
+      "synonyms": [
+        "trips",
+        "holidays",
+        "adventure"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.lifestyle.home",
+      "dimension": "dim.lifestyle",
+      "label": "Home & everyday living",
+      "member_label": "Home, food and everyday life",
+      "sensitivity": "standard",
+      "synonyms": [
+        "home",
+        "cooking",
+        "organising"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.lifestyle.other",
+      "dimension": "dim.lifestyle",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 40,
+      "is_other": true,
+      "status": "active"
+    },
+    {
+      "id": "dom.community.service",
+      "dimension": "dim.community",
+      "label": "Service & volunteering",
+      "member_label": "Serving others",
+      "sensitivity": "standard",
+      "synonyms": [
+        "volunteer",
+        "charity",
+        "giving back"
+      ],
+      "sort_order": 10,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.community.mentoring",
+      "dimension": "dim.community",
+      "label": "Mentoring",
+      "member_label": "Mentoring and being mentored",
+      "sensitivity": "standard",
+      "synonyms": [
+        "mentor",
+        "mentee"
+      ],
+      "sort_order": 20,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.community.belonging",
+      "dimension": "dim.community",
+      "label": "Belonging",
+      "member_label": "Belonging and local connection",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "neighbours",
+        "new city",
+        "community"
+      ],
+      "sort_order": 30,
+      "is_other": false,
+      "status": "active"
+    },
+    {
+      "id": "dom.community.other",
+      "dimension": "dim.community",
+      "label": "Other or not sure",
+      "member_label": "Something else, or not sure yet",
+      "sensitivity": "standard",
+      "synonyms": [
+        "other",
+        "not sure"
+      ],
+      "sort_order": 40,
+      "is_other": true,
+      "status": "active"
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal.relationships.marriage.communicate",
+      "domain": "dom.relationships.marriage",
+      "member_label": "Communicate better with my partner",
+      "problem": "prb.recurring_conflict",
+      "outcome": "out.healthy_communication",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.marriage.closer",
+      "domain": "dom.relationships.marriage",
+      "member_label": "Feel closer and more connected",
+      "problem": "prb.growing_apart",
+      "outcome": "out.deeper_connection",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.dating.clarity",
+      "domain": "dom.relationships.dating",
+      "member_label": "Date with clarity and healthy boundaries",
+      "problem": "prb.unclear_boundaries",
+      "outcome": "out.healthy_dating",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.dating.meet",
+      "domain": "dom.relationships.dating",
+      "member_label": "Meet someone who shares my values",
+      "problem": "prb.hard_to_meet_people",
+      "outcome": "out.compatible_partner",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.parenting.bond",
+      "domain": "dom.relationships.parenting",
+      "member_label": "Build a stronger bond with my kids",
+      "problem": "prb.difficulty_connecting_family",
+      "outcome": "out.strong_family_bonds",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.parenting.routines",
+      "domain": "dom.relationships.parenting",
+      "member_label": "Create calmer family routines",
+      "problem": "prb.chaotic_routines",
+      "outcome": "out.calm_routines",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.parenting.understand",
+      "domain": "dom.relationships.parenting",
+      "member_label": "Understand what my child needs at each stage",
+      "problem": "prb.unsure_child_needs",
+      "outcome": "out.confident_parenting",
+      "sensitivity": "elevated",
+      "sort_order": 30,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.friendships.make_friends",
+      "domain": "dom.relationships.friendships",
+      "member_label": "Make and keep good friends",
+      "problem": "prb.loneliness",
+      "outcome": "out.belonging",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.friendships.disagree_well",
+      "domain": "dom.relationships.friendships",
+      "member_label": "Handle disagreements with friends well",
+      "problem": "prb.recurring_conflict",
+      "outcome": "out.healthy_communication",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.family.get_along",
+      "domain": "dom.relationships.family",
+      "member_label": "Get along better with family",
+      "problem": "prb.family_tension",
+      "outcome": "out.healthy_communication",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.family.boundaries",
+      "domain": "dom.relationships.family",
+      "member_label": "Set healthy boundaries with family",
+      "problem": "prb.unclear_boundaries",
+      "outcome": "out.respectful_boundaries",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.relationships.other.other",
+      "domain": "dom.relationships.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.debt_budgeting.pay_off_debt",
+      "domain": "dom.finances.debt_budgeting",
+      "member_label": "Pay off debt",
+      "problem": "prb.debt_stress",
+      "outcome": "out.debt_free",
+      "sensitivity": "high",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.debt_budgeting.budget",
+      "domain": "dom.finances.debt_budgeting",
+      "member_label": "Build a budget that works for me",
+      "problem": "prb.money_stress",
+      "outcome": "out.financial_stability",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.saving_wealth.savings",
+      "domain": "dom.finances.saving_wealth",
+      "member_label": "Build savings I can rely on",
+      "problem": "prb.low_savings",
+      "outcome": "out.financial_security",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.saving_wealth.invest",
+      "domain": "dom.finances.saving_wealth",
+      "member_label": "Learn the basics of investing",
+      "problem": "prb.unsure_investing",
+      "outcome": "out.long_term_wealth",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.income.earn_more",
+      "domain": "dom.finances.income",
+      "member_label": "Earn more",
+      "problem": "prb.income_not_enough",
+      "outcome": "out.higher_income",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.income.side_income",
+      "domain": "dom.finances.income",
+      "member_label": "Start a side income",
+      "problem": null,
+      "outcome": "out.extra_income",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.money_together.same_page",
+      "domain": "dom.finances.money_together",
+      "member_label": "Get on the same page about money with my partner or family",
+      "problem": "prb.money_conflict",
+      "outcome": "out.financial_teamwork",
+      "sensitivity": "high",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.money_together.teach_kids",
+      "domain": "dom.finances.money_together",
+      "member_label": "Teach my kids about money",
+      "problem": "prb.unsure_teaching_money",
+      "outcome": "out.money_wise_kids",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.finances.other.other",
+      "domain": "dom.finances.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.advancement.promotion",
+      "domain": "dom.career.advancement",
+      "member_label": "Get promoted or take on a bigger role",
+      "problem": "prb.career_stagnation",
+      "outcome": "out.career_progress",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.advancement.work_well",
+      "domain": "dom.career.advancement",
+      "member_label": "Work better with my manager and team",
+      "problem": "prb.workplace_friction",
+      "outcome": "out.good_working_relationships",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.job_search.new_job",
+      "domain": "dom.career.job_search",
+      "member_label": "Find a job I enjoy",
+      "problem": "prb.job_search_struggle",
+      "outcome": "out.new_role",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.job_search.change_field",
+      "domain": "dom.career.job_search",
+      "member_label": "Find work that fits me better",
+      "problem": "prb.wrong_fit_career",
+      "outcome": "out.career_clarity",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.leadership.lead_well",
+      "domain": "dom.career.leadership",
+      "member_label": "Lead a team well",
+      "problem": "prb.new_to_leading",
+      "outcome": "out.effective_leadership",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.leadership.feedback",
+      "domain": "dom.career.leadership",
+      "member_label": "Give and receive feedback with confidence",
+      "problem": null,
+      "outcome": "out.good_working_relationships",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.business.start",
+      "domain": "dom.career.business",
+      "member_label": "Start a business",
+      "problem": "prb.unvalidated_idea",
+      "outcome": "out.viable_business",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.business.grow",
+      "domain": "dom.career.business",
+      "member_label": "Grow my business",
+      "problem": "prb.business_stalled",
+      "outcome": "out.growing_business",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.skills.build_skills",
+      "domain": "dom.career.skills",
+      "member_label": "Build skills for the work I want",
+      "problem": "prb.skills_gap",
+      "outcome": "out.job_ready_skills",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.career.other.other",
+      "domain": "dom.career.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.fitness.move_more",
+      "domain": "dom.health.fitness",
+      "member_label": "Move more and stay consistent",
+      "problem": "prb.inconsistent_habits",
+      "outcome": "out.sustainable_fitness",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.fitness.personal_best",
+      "domain": "dom.health.fitness",
+      "member_label": "Train for an event or a personal best",
+      "problem": null,
+      "outcome": "out.athletic_goal",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.nutrition.eat_well",
+      "domain": "dom.health.nutrition",
+      "member_label": "Eat well without the stress",
+      "problem": "prb.inconsistent_habits",
+      "outcome": "out.sustainable_eating",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.nutrition.plan_meals",
+      "domain": "dom.health.nutrition",
+      "member_label": "Plan and cook healthier meals",
+      "problem": "prb.no_time_to_cook",
+      "outcome": "out.sustainable_eating",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.sleep_stress.sleep",
+      "domain": "dom.health.sleep_stress",
+      "member_label": "Sleep better",
+      "problem": "prb.poor_rest",
+      "outcome": "out.restful_sleep",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.sleep_stress.stress",
+      "domain": "dom.health.sleep_stress",
+      "member_label": "Handle stress in healthier ways",
+      "problem": "prb.stress_overload",
+      "outcome": "out.healthy_routines",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.emotional.steady",
+      "domain": "dom.health.emotional",
+      "member_label": "Feel more steady and at peace",
+      "problem": "prb.feeling_overwhelmed",
+      "outcome": "out.emotional_balance",
+      "sensitivity": "high",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.emotional.support",
+      "domain": "dom.health.emotional",
+      "member_label": "Know where to find support when life is hard",
+      "problem": "prb.going_through_hard_time",
+      "outcome": "out.supported",
+      "sensitivity": "high",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.health.other.other",
+      "domain": "dom.health.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.meaning.direction",
+      "domain": "dom.purpose_faith.meaning",
+      "member_label": "Find clarity about my direction",
+      "problem": "prb.lack_of_direction",
+      "outcome": "out.clarity_of_purpose",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.meaning.use_gifts",
+      "domain": "dom.purpose_faith.meaning",
+      "member_label": "Use my gifts to make a difference",
+      "problem": null,
+      "outcome": "out.meaningful_contribution",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.faith.grow",
+      "domain": "dom.purpose_faith.faith",
+      "member_label": "Grow in my faith",
+      "problem": null,
+      "outcome": "out.spiritual_growth",
+      "sensitivity": "high",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.faith.rhythm",
+      "domain": "dom.purpose_faith.faith",
+      "member_label": "Build a steady rhythm of prayer, reflection or study",
+      "problem": "prb.inconsistent_practice",
+      "outcome": "out.spiritual_growth",
+      "sensitivity": "high",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.faith.explore",
+      "domain": "dom.purpose_faith.faith",
+      "member_label": "Explore questions of faith",
+      "problem": null,
+      "outcome": "out.spiritual_curiosity",
+      "sensitivity": "high",
+      "sort_order": 30,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.values.live_values",
+      "domain": "dom.purpose_faith.values",
+      "member_label": "Live in line with what I value",
+      "problem": "prb.values_conflict",
+      "outcome": "out.integrity_alignment",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.purpose_faith.other.other",
+      "domain": "dom.purpose_faith.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.discipline.follow_through",
+      "domain": "dom.personal_growth.discipline",
+      "member_label": "Follow through on what I start",
+      "problem": "prb.procrastination",
+      "outcome": "out.follow_through",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.discipline.use_time",
+      "domain": "dom.personal_growth.discipline",
+      "member_label": "Make better use of my time",
+      "problem": "prb.overcommitted",
+      "outcome": "out.focused_time",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.confidence.confidence",
+      "domain": "dom.personal_growth.confidence",
+      "member_label": "Feel more confident",
+      "problem": "prb.self_doubt",
+      "outcome": "out.self_confidence",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.communication.speak_up",
+      "domain": "dom.personal_growth.communication",
+      "member_label": "Speak up and present with confidence",
+      "problem": "prb.fear_of_speaking",
+      "outcome": "out.confident_communication",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.communication.listen",
+      "domain": "dom.personal_growth.communication",
+      "member_label": "Become a better listener",
+      "problem": null,
+      "outcome": "out.healthy_communication",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.learning.learn",
+      "domain": "dom.personal_growth.learning",
+      "member_label": "Learn something new",
+      "problem": null,
+      "outcome": "out.new_skill",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.learning.read_more",
+      "domain": "dom.personal_growth.learning",
+      "member_label": "Read more",
+      "problem": "prb.inconsistent_habits",
+      "outcome": "out.reading_habit",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.personal_growth.other.other",
+      "domain": "dom.personal_growth.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.lifestyle.hobbies.creative_time",
+      "domain": "dom.lifestyle.hobbies",
+      "member_label": "Make more time for creativity",
+      "problem": "prb.limited_leisure",
+      "outcome": "out.enjoyable_activities",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.lifestyle.hobbies.new_hobby",
+      "domain": "dom.lifestyle.hobbies",
+      "member_label": "Pick up a new hobby",
+      "problem": null,
+      "outcome": "out.enjoyable_activities",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.lifestyle.travel.travel_more",
+      "domain": "dom.lifestyle.travel",
+      "member_label": "Travel more, on a budget I can manage",
+      "problem": "prb.limited_leisure",
+      "outcome": "out.memorable_travel",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.lifestyle.home.cook_more",
+      "domain": "dom.lifestyle.home",
+      "member_label": "Cook more at home",
+      "problem": null,
+      "outcome": "out.enjoyable_home_life",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.lifestyle.home.calm_home",
+      "domain": "dom.lifestyle.home",
+      "member_label": "Keep a calmer, more organised home",
+      "problem": "prb.overcommitted",
+      "outcome": "out.enjoyable_home_life",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.lifestyle.other.other",
+      "domain": "dom.lifestyle.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.community.service.volunteer",
+      "domain": "dom.community.service",
+      "member_label": "Volunteer and serve others",
+      "problem": null,
+      "outcome": "out.meaningful_contribution",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.community.mentoring.mentor",
+      "domain": "dom.community.mentoring",
+      "member_label": "Mentor someone",
+      "problem": null,
+      "outcome": "out.meaningful_contribution",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.community.mentoring.find_mentor",
+      "domain": "dom.community.mentoring",
+      "member_label": "Find a mentor",
+      "problem": "prb.no_guidance",
+      "outcome": "out.guidance_found",
+      "sensitivity": "standard",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.community.belonging.belong",
+      "domain": "dom.community.belonging",
+      "member_label": "Feel part of a community",
+      "problem": "prb.isolation",
+      "outcome": "out.belonging",
+      "sensitivity": "elevated",
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "goal.community.belonging.new_place",
+      "domain": "dom.community.belonging",
+      "member_label": "Settle into a new place",
+      "problem": "prb.isolation",
+      "outcome": "out.belonging",
+      "sensitivity": "elevated",
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "goal.community.other.other",
+      "domain": "dom.community.other",
+      "member_label": "Something else, or not sure yet",
+      "problem": null,
+      "outcome": "out.explore_area",
+      "sensitivity": "standard",
+      "sort_order": 10,
+      "status": "active"
+    }
+  ],
+  "problems": [
+    {
+      "id": "prb.recurring_conflict",
+      "label": "Recurring conflict",
+      "sensitivity": "high",
+      "synonyms": [
+        "arguing",
+        "fighting"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.growing_apart",
+      "label": "Growing apart",
+      "sensitivity": "high",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.unclear_boundaries",
+      "label": "Unclear boundaries",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.hard_to_meet_people",
+      "label": "Hard to meet the right people",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.difficulty_connecting_family",
+      "label": "Difficulty connecting",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.chaotic_routines",
+      "label": "Chaotic routines",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.unsure_child_needs",
+      "label": "Unsure what a child needs",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.loneliness",
+      "label": "Loneliness",
+      "sensitivity": "high",
+      "synonyms": [
+        "lonely",
+        "isolated"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.family_tension",
+      "label": "Family tension",
+      "sensitivity": "high",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.debt_stress",
+      "label": "Debt stress",
+      "sensitivity": "high",
+      "synonyms": [
+        "in debt",
+        "owing money"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.money_stress",
+      "label": "Financial stress",
+      "sensitivity": "high",
+      "synonyms": [
+        "broke",
+        "living paycheck to paycheck"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.low_savings",
+      "label": "Low savings",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.unsure_investing",
+      "label": "Unsure about investing",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.income_not_enough",
+      "label": "Income not enough",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.money_conflict",
+      "label": "Financial conflict",
+      "sensitivity": "high",
+      "synonyms": [
+        "arguing about money"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.unsure_teaching_money",
+      "label": "Unsure how to teach kids about money",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.career_stagnation",
+      "label": "Career stagnation",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "stuck at work",
+        "passed over"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.workplace_friction",
+      "label": "Workplace friction",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.job_search_struggle",
+      "label": "Job search struggle",
+      "sensitivity": "elevated",
+      "synonyms": [
+        "unemployed",
+        "laid off"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.wrong_fit_career",
+      "label": "Career that does not fit",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.new_to_leading",
+      "label": "New to leading people",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.unvalidated_idea",
+      "label": "Unvalidated business idea",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.business_stalled",
+      "label": "Business not growing",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.skills_gap",
+      "label": "Skills gap",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.inconsistent_habits",
+      "label": "Inconsistent habits",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.no_time_to_cook",
+      "label": "No time to cook",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.poor_rest",
+      "label": "Poor rest",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.stress_overload",
+      "label": "Stress overload",
+      "sensitivity": "high",
+      "synonyms": [
+        "burnout"
+      ],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.feeling_overwhelmed",
+      "label": "Feeling overwhelmed",
+      "sensitivity": "high",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.going_through_hard_time",
+      "label": "Going through a hard time",
+      "sensitivity": "high",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.lack_of_direction",
+      "label": "Lack of direction",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.inconsistent_practice",
+      "label": "Inconsistent spiritual practice",
+      "sensitivity": "high",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.values_conflict",
+      "label": "Life out of step with values",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.procrastination",
+      "label": "Procrastination",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.overcommitted",
+      "label": "Overcommitted",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.self_doubt",
+      "label": "Self-doubt",
+      "sensitivity": "elevated",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.fear_of_speaking",
+      "label": "Fear of speaking up",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.limited_leisure",
+      "label": "Limited leisure",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.isolation",
+      "label": "Isolation",
+      "sensitivity": "high",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    },
+    {
+      "id": "prb.no_guidance",
+      "label": "No one to learn from",
+      "sensitivity": "standard",
+      "synonyms": [],
+      "status": "active",
+      "member_facing": false
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "out.healthy_communication",
+      "label": "Healthier communication",
+      "member_label": "Conversations that bring you closer",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.active_listening",
+        "cap.expressing_needs",
+        "cap.conflict_resolution"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward healthier communication",
+      "status": "active"
+    },
+    {
+      "id": "out.deeper_connection",
+      "label": "Deeper connection",
+      "member_label": "Feeling close and connected",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.quality_time",
+        "cap.active_listening",
+        "cap.expressing_needs"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward deeper connection",
+      "status": "active"
+    },
+    {
+      "id": "out.healthy_dating",
+      "label": "Healthy dating",
+      "member_label": "Dating with clarity and confidence",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.boundaries",
+        "cap.compatibility",
+        "cap.expressing_needs"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward healthy dating",
+      "status": "active"
+    },
+    {
+      "id": "out.compatible_partner",
+      "label": "A compatible partner",
+      "member_label": "Meeting someone who shares your values",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.compatibility",
+        "cap.social_skills",
+        "cap.values_clarity"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a compatible partner",
+      "status": "active"
+    },
+    {
+      "id": "out.strong_family_bonds",
+      "label": "Stronger family bonds",
+      "member_label": "A closer family",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.active_listening",
+        "cap.quality_time",
+        "cap.child_development"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward stronger family bonds",
+      "status": "active"
+    },
+    {
+      "id": "out.calm_routines",
+      "label": "Calmer family routines",
+      "member_label": "Calmer days at home",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.family_routines",
+        "cap.time_management"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward calmer family routines",
+      "status": "active"
+    },
+    {
+      "id": "out.confident_parenting",
+      "label": "Confident parenting",
+      "member_label": "Feeling confident as a parent",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.child_development",
+        "cap.family_routines"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward confident parenting",
+      "status": "active"
+    },
+    {
+      "id": "out.belonging",
+      "label": "Belonging",
+      "member_label": "Feeling you belong",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.social_skills",
+        "cap.active_listening",
+        "cap.volunteering"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward belonging",
+      "status": "active"
+    },
+    {
+      "id": "out.respectful_boundaries",
+      "label": "Respectful boundaries",
+      "member_label": "Relationships with healthy limits",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.boundaries",
+        "cap.expressing_needs"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward respectful boundaries",
+      "status": "active"
+    },
+    {
+      "id": "out.debt_free",
+      "label": "Freedom from debt",
+      "member_label": "Being debt free",
+      "sensitivity": "high",
+      "capabilities": [
+        "cap.debt_repayment",
+        "cap.budgeting"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward freedom from debt",
+      "status": "active"
+    },
+    {
+      "id": "out.financial_stability",
+      "label": "Financial stability",
+      "member_label": "Money that feels under control",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.budgeting",
+        "cap.saving"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward financial stability",
+      "status": "active"
+    },
+    {
+      "id": "out.financial_security",
+      "label": "Financial security",
+      "member_label": "A cushion you can rely on",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.saving",
+        "cap.budgeting",
+        "cap.investing_literacy"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward financial security",
+      "status": "active"
+    },
+    {
+      "id": "out.long_term_wealth",
+      "label": "Long term wealth",
+      "member_label": "Building wealth over time",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.investing_literacy",
+        "cap.saving"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward long term wealth",
+      "status": "active"
+    },
+    {
+      "id": "out.higher_income",
+      "label": "Higher income",
+      "member_label": "Earning more",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.negotiation",
+        "cap.income_skills",
+        "cap.career_planning"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward higher income",
+      "status": "active"
+    },
+    {
+      "id": "out.extra_income",
+      "label": "Extra income",
+      "member_label": "A side income",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.income_skills",
+        "cap.idea_validation",
+        "cap.sales"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward extra income",
+      "status": "active"
+    },
+    {
+      "id": "out.financial_teamwork",
+      "label": "Financial teamwork",
+      "member_label": "Being on the same page about money",
+      "sensitivity": "high",
+      "capabilities": [
+        "cap.money_conversations",
+        "cap.budgeting",
+        "cap.conflict_resolution"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward financial teamwork",
+      "status": "active"
+    },
+    {
+      "id": "out.money_wise_kids",
+      "label": "Money-wise kids",
+      "member_label": "Kids who understand money",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.money_conversations",
+        "cap.child_development",
+        "cap.budgeting"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward money-wise kids",
+      "status": "active"
+    },
+    {
+      "id": "out.career_progress",
+      "label": "Career progress",
+      "member_label": "Growing into a bigger role",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.leadership",
+        "cap.negotiation",
+        "cap.networking",
+        "cap.career_planning"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward career progress",
+      "status": "active"
+    },
+    {
+      "id": "out.good_working_relationships",
+      "label": "Good working relationships",
+      "member_label": "Working well with others",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.active_listening",
+        "cap.giving_feedback",
+        "cap.conflict_resolution"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward good working relationships",
+      "status": "active"
+    },
+    {
+      "id": "out.new_role",
+      "label": "A new role",
+      "member_label": "Landing a role you want",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.interviewing",
+        "cap.networking",
+        "cap.career_planning"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a new role",
+      "status": "active"
+    },
+    {
+      "id": "out.career_clarity",
+      "label": "Career clarity",
+      "member_label": "Knowing what work fits you",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.career_planning",
+        "cap.values_clarity",
+        "cap.reflection"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward career clarity",
+      "status": "active"
+    },
+    {
+      "id": "out.effective_leadership",
+      "label": "Effective leadership",
+      "member_label": "Leading people well",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.leadership",
+        "cap.giving_feedback",
+        "cap.active_listening"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward effective leadership",
+      "status": "active"
+    },
+    {
+      "id": "out.viable_business",
+      "label": "A viable business",
+      "member_label": "A business that works",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.idea_validation",
+        "cap.sales",
+        "cap.business_operations"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a viable business",
+      "status": "active"
+    },
+    {
+      "id": "out.growing_business",
+      "label": "A growing business",
+      "member_label": "Growing your business",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.sales",
+        "cap.business_operations",
+        "cap.leadership"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a growing business",
+      "status": "active"
+    },
+    {
+      "id": "out.job_ready_skills",
+      "label": "Job-ready skills",
+      "member_label": "Skills for the work you want",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.learning_skills",
+        "cap.career_planning"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward job-ready skills",
+      "status": "active"
+    },
+    {
+      "id": "out.sustainable_fitness",
+      "label": "Sustainable fitness",
+      "member_label": "Moving more, consistently",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.exercise_habits",
+        "cap.habit_building"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward sustainable fitness",
+      "status": "active"
+    },
+    {
+      "id": "out.athletic_goal",
+      "label": "An athletic goal reached",
+      "member_label": "Reaching a personal best",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.exercise_habits",
+        "cap.goal_setting"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward an athletic goal reached",
+      "status": "active"
+    },
+    {
+      "id": "out.sustainable_eating",
+      "label": "Sustainable eating",
+      "member_label": "Eating well without the stress",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.meal_planning",
+        "cap.cooking",
+        "cap.habit_building"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward sustainable eating",
+      "status": "active"
+    },
+    {
+      "id": "out.restful_sleep",
+      "label": "Restful sleep",
+      "member_label": "Waking up rested",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.sleep_habits",
+        "cap.stress_management"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward restful sleep",
+      "status": "active"
+    },
+    {
+      "id": "out.healthy_routines",
+      "label": "Healthier routines",
+      "member_label": "Routines that leave room to breathe",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.stress_management",
+        "cap.habit_building",
+        "cap.time_management"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward healthier routines",
+      "status": "active"
+    },
+    {
+      "id": "out.emotional_balance",
+      "label": "Emotional balance",
+      "member_label": "Feeling steady and at peace",
+      "sensitivity": "high",
+      "capabilities": [
+        "cap.emotional_awareness",
+        "cap.stress_management",
+        "cap.reflection"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward emotional balance",
+      "status": "active"
+    },
+    {
+      "id": "out.supported",
+      "label": "Feeling supported",
+      "member_label": "Knowing where to turn",
+      "sensitivity": "high",
+      "capabilities": [
+        "cap.asking_for_support"
+      ],
+      "creator_selectable": false,
+      "creator_note": "Support in hard times is signposting to real help, not something a creator should claim to provide (CR-12).",
+      "status": "active"
+    },
+    {
+      "id": "out.clarity_of_purpose",
+      "label": "Clarity of purpose",
+      "member_label": "Clarity about your direction",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.reflection",
+        "cap.values_clarity",
+        "cap.goal_setting"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward clarity of purpose",
+      "status": "active"
+    },
+    {
+      "id": "out.meaningful_contribution",
+      "label": "Meaningful contribution",
+      "member_label": "Making a difference",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.volunteering",
+        "cap.mentoring",
+        "cap.values_clarity"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward meaningful contribution",
+      "status": "active"
+    },
+    {
+      "id": "out.spiritual_growth",
+      "label": "Spiritual growth",
+      "member_label": "Growing in faith",
+      "sensitivity": "high",
+      "capabilities": [
+        "cap.spiritual_practices",
+        "cap.reflection"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward spiritual growth",
+      "status": "active"
+    },
+    {
+      "id": "out.spiritual_curiosity",
+      "label": "Spiritual exploration",
+      "member_label": "Exploring questions of faith",
+      "sensitivity": "high",
+      "capabilities": [
+        "cap.reflection",
+        "cap.spiritual_practices"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward spiritual exploration",
+      "status": "active"
+    },
+    {
+      "id": "out.integrity_alignment",
+      "label": "Living your values",
+      "member_label": "Living in line with what matters to you",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.values_clarity",
+        "cap.reflection"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward living your values",
+      "status": "active"
+    },
+    {
+      "id": "out.follow_through",
+      "label": "Follow-through",
+      "member_label": "Finishing what you start",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.habit_building",
+        "cap.goal_setting",
+        "cap.time_management"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward follow-through",
+      "status": "active"
+    },
+    {
+      "id": "out.focused_time",
+      "label": "Focused time",
+      "member_label": "Time spent on what matters",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.time_management",
+        "cap.habit_building"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward focused time",
+      "status": "active"
+    },
+    {
+      "id": "out.self_confidence",
+      "label": "Self-confidence",
+      "member_label": "Feeling confident",
+      "sensitivity": "elevated",
+      "capabilities": [
+        "cap.self_confidence",
+        "cap.expressing_needs"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward self-confidence",
+      "status": "active"
+    },
+    {
+      "id": "out.confident_communication",
+      "label": "Confident communication",
+      "member_label": "Speaking up with confidence",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.public_speaking",
+        "cap.active_listening",
+        "cap.expressing_needs"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward confident communication",
+      "status": "active"
+    },
+    {
+      "id": "out.new_skill",
+      "label": "A new skill",
+      "member_label": "Learning something new",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.learning_skills",
+        "cap.creative_skills"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a new skill",
+      "status": "active"
+    },
+    {
+      "id": "out.reading_habit",
+      "label": "A reading habit",
+      "member_label": "Reading more",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.habit_building",
+        "cap.learning_skills"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a reading habit",
+      "status": "active"
+    },
+    {
+      "id": "out.enjoyable_activities",
+      "label": "Enjoyable activities",
+      "member_label": "More time for things you enjoy",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.creative_skills",
+        "cap.time_management"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward enjoyable activities",
+      "status": "active"
+    },
+    {
+      "id": "out.memorable_travel",
+      "label": "Memorable travel",
+      "member_label": "Travel you can afford and enjoy",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.travel_planning",
+        "cap.budgeting"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward memorable travel",
+      "status": "active"
+    },
+    {
+      "id": "out.enjoyable_home_life",
+      "label": "An enjoyable home life",
+      "member_label": "A home you enjoy",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.cooking",
+        "cap.home_management"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward an enjoyable home life",
+      "status": "active"
+    },
+    {
+      "id": "out.guidance_found",
+      "label": "Guidance found",
+      "member_label": "Someone to learn from",
+      "sensitivity": "standard",
+      "capabilities": [
+        "cap.networking",
+        "cap.mentoring"
+      ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward guidance found",
+      "status": "active"
+    },
+    {
+      "id": "out.explore_area",
+      "label": "Exploring this area",
+      "member_label": "Ideas to explore",
+      "sensitivity": "standard",
+      "capabilities": [],
+      "open": true,
+      "note": "Used only by \"Something else, or not sure yet\". Matches the dimension's explore_topics instead of capabilities.",
+      "creator_selectable": false,
+      "creator_note": "Member-side placeholder for \"Other or not sure\".",
+      "status": "active"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "cap.active_listening",
+      "label": "Active listening",
+      "topics": [
+        "top.communication"
+      ],
+      "synonyms": [
+        "listening well",
+        "empathy"
+      ],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.expressing_needs",
+      "label": "Saying what you need, kindly",
+      "topics": [
+        "top.communication",
+        "top.boundaries"
+      ],
+      "synonyms": [
+        "assertiveness"
+      ],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.conflict_resolution",
+      "label": "Working through disagreements",
+      "topics": [
+        "top.conflict_resolution",
+        "top.communication"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.boundaries",
+      "label": "Setting healthy boundaries",
+      "topics": [
+        "top.boundaries"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.quality_time",
+      "label": "Making time for each other",
+      "topics": [
+        "top.marriage",
+        "top.family_life"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.compatibility",
+      "label": "Recognising compatibility",
+      "topics": [
+        "top.dating"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.social_skills",
+      "label": "Making and keeping friends",
+      "topics": [
+        "top.friendship",
+        "top.local_community"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.child_development",
+      "label": "Understanding child development",
+      "topics": [
+        "top.child_development",
+        "top.parenting"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.family_routines",
+      "label": "Family routines",
+      "topics": [
+        "top.parenting",
+        "top.family_life",
+        "top.home_living"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.budgeting",
+      "label": "Budgeting",
+      "topics": [
+        "top.budgeting"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.debt_repayment",
+      "label": "Paying down debt",
+      "topics": [
+        "top.debt_repayment"
+      ],
+      "synonyms": [],
+      "sensitivity": "high",
+      "status": "active"
+    },
+    {
+      "id": "cap.saving",
+      "label": "Saving",
+      "topics": [
+        "top.saving"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.investing_literacy",
+      "label": "Investing basics",
+      "topics": [
+        "top.investing_basics"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.income_skills",
+      "label": "Growing income",
+      "topics": [
+        "top.side_income",
+        "top.career_growth"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.money_conversations",
+      "label": "Talking about money",
+      "topics": [
+        "top.family_finances"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.leadership",
+      "label": "Leadership",
+      "topics": [
+        "top.leadership"
+      ],
+      "synonyms": [
+        "managing",
+        "leading a team"
+      ],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.giving_feedback",
+      "label": "Giving and receiving feedback",
+      "topics": [
+        "top.leadership",
+        "top.workplace_relationships"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.negotiation",
+      "label": "Negotiation",
+      "topics": [
+        "top.negotiation"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.networking",
+      "label": "Building professional relationships",
+      "topics": [
+        "top.career_growth",
+        "top.job_search"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.interviewing",
+      "label": "Interviewing",
+      "topics": [
+        "top.job_search"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.career_planning",
+      "label": "Career planning",
+      "topics": [
+        "top.career_growth",
+        "top.job_search"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.idea_validation",
+      "label": "Testing a business idea",
+      "topics": [
+        "top.entrepreneurship"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.sales",
+      "label": "Selling",
+      "topics": [
+        "top.sales_marketing"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.business_operations",
+      "label": "Running operations",
+      "topics": [
+        "top.business_operations"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.learning_skills",
+      "label": "Learning new skills",
+      "topics": [
+        "top.learning_education",
+        "top.technology"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.exercise_habits",
+      "label": "Regular exercise",
+      "topics": [
+        "top.fitness_exercise",
+        "top.outdoors"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.meal_planning",
+      "label": "Meal planning",
+      "topics": [
+        "top.nutrition"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.cooking",
+      "label": "Cooking",
+      "topics": [
+        "top.food_cooking"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.sleep_habits",
+      "label": "Healthy sleep habits",
+      "topics": [
+        "top.sleep"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.stress_management",
+      "label": "Managing stress",
+      "topics": [
+        "top.stress_rest"
+      ],
+      "synonyms": [],
+      "sensitivity": "elevated",
+      "status": "active"
+    },
+    {
+      "id": "cap.emotional_awareness",
+      "label": "Understanding your emotions",
+      "topics": [
+        "top.emotional_wellbeing"
+      ],
+      "synonyms": [],
+      "sensitivity": "high",
+      "status": "active"
+    },
+    {
+      "id": "cap.asking_for_support",
+      "label": "Reaching out for support",
+      "topics": [
+        "top.emotional_wellbeing",
+        "top.friendship",
+        "top.grief_loss"
+      ],
+      "synonyms": [],
+      "sensitivity": "high",
+      "status": "active"
+    },
+    {
+      "id": "cap.habit_building",
+      "label": "Building habits",
+      "topics": [
+        "top.habits_productivity"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.goal_setting",
+      "label": "Setting and keeping goals",
+      "topics": [
+        "top.habits_productivity"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.time_management",
+      "label": "Managing time",
+      "topics": [
+        "top.habits_productivity"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.self_confidence",
+      "label": "Self-confidence",
+      "topics": [
+        "top.confidence"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.public_speaking",
+      "label": "Public speaking",
+      "topics": [
+        "top.public_speaking"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.reflection",
+      "label": "Reflection",
+      "topics": [
+        "top.reflection_journaling"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.values_clarity",
+      "label": "Knowing your values",
+      "topics": [
+        "top.purpose_values"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.spiritual_practices",
+      "label": "Spiritual practices",
+      "topics": [
+        "top.spiritual_practices",
+        "top.faith_spirituality"
+      ],
+      "synonyms": [],
+      "sensitivity": "high",
+      "status": "active"
+    },
+    {
+      "id": "cap.creative_skills",
+      "label": "Creative skills",
+      "topics": [
+        "top.art_design",
+        "top.photography_crafts",
+        "top.music",
+        "top.books_writing"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.travel_planning",
+      "label": "Planning travel",
+      "topics": [
+        "top.travel"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.home_management",
+      "label": "Running a home",
+      "topics": [
+        "top.home_living"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.volunteering",
+      "label": "Volunteering",
+      "topics": [
+        "top.volunteering",
+        "top.local_community"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    },
+    {
+      "id": "cap.mentoring",
+      "label": "Mentoring",
+      "topics": [
+        "top.mentoring"
+      ],
+      "synonyms": [],
+      "sensitivity": "standard",
+      "status": "active"
+    }
+  ]
+}

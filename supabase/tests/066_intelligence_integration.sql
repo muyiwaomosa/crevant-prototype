@@ -49,7 +49,9 @@ begin
   src := (select prosrc from pg_proc where oid = 'public.app_observed_creator_profile(uuid)'::regprocedure);
   if position('social.current_member()' in src) = 0 or position('perform social.current_founder();' in src) = 0
      or position('not ops.feature_on(''content_classification'') or not ops.feature_on(''creator_profiles'')' in src) = 0
-     or position('''opt_in'', ''pending_p18''' in src) = 0 then
+     or (position('''opt_in'', ''pending_p18''' in src) = 0
+         -- 20270108000000 (A2, P18): pending until observed_summary_consent is on, then the creator's own decision (check 068).
+         and not (position('v_opt_in := ''pending_p18''' in src) > 0 and position('signals.consent_state(v_target, ''recommendation_signal'')' in src) > 0)) then
     bad := bad || 'app_observed_creator_profile: not own or founder only, not gated by both switches, or P18 not marked pending'::text;
   end if;
   if src ~ 'social\.creator_(purposes|subjects|outcomes|background|profile_settings|topics)|focus\.|insert |update |delete '

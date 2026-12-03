@@ -53,7 +53,11 @@ begin
     raise exception 'FAIL: interests are not limited to the topic list';
   end if;
   if position('too_many_topics' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0
-     or position('cardinality(v_topics) > 5' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0 then
+     or (position('cardinality(v_topics) > 5' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0
+         -- 20270108000000 (SP-MVP-EXT-001 A2): the limit comes from taxonomy.selection_limit, 5 while member_preferences is off (check 068).
+         and not (position('cardinality(v_topics) > v_limit' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) > 0
+                  and to_regprocedure('taxonomy.selection_limit(text)') is not null
+                  and taxonomy.selection_limit('interests') = case when ops.feature_on('member_preferences') then 200 else 5 end)) then
     raise exception 'FAIL: app_set_profile_details does not limit interests to 5';
   end if;
   if (select count(*) from social.topics where active) < 1 then

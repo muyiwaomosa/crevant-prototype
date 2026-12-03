@@ -21,6 +21,9 @@ declare
   f text;
   t text;
   src text;
+  -- 20270108000000 (SP-MVP-EXT-001 A2) standardises the description to 200 characters and keeps outcomes, the
+  -- description and background private for now (P16, P17); check 068 covers the rest.
+  a2 boolean := to_regclass('signals.observed_summary_consents') is not null;
 begin
   if not exists (select 1 from ops.feature_switches where feature = 'creator_profiles') then
     bad := bad || 'the creator_profiles switch is missing'::text;
@@ -44,8 +47,9 @@ begin
     bad := bad || 'a background can be marked verified or not self-declared'::text;
   end if;
   if not exists (select 1 from pg_constraint c where c.conrelid = 'social.creator_profile_settings'::regclass and c.contype = 'c'
-                 and pg_get_constraintdef(c.oid) ~ 'background_description' and pg_get_constraintdef(c.oid) ~ 'char_length\(background_description\) <= 280') then
-    bad := bad || 'the background description is not limited to 280 characters'::text;
+                 and pg_get_constraintdef(c.oid) ~ 'background_description'
+                 and pg_get_constraintdef(c.oid) ~ case when a2 then 'char_length\(background_description\) <= 200' else 'char_length\(background_description\) <= 280' end) then
+    bad := bad || 'the background description is not limited to 280 characters (200 from 20270108000000)'::text;
   end if;
   if exists (select 1 from pg_attribute a join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
              where a.attrelid in ('social.creator_profile_settings'::regclass, 'social.creator_background'::regclass)
@@ -82,8 +86,12 @@ begin
   end if;
   src := (select prosrc from pg_proc where oid = 'taxonomy.creator_profile_view(uuid, boolean)'::regprocedure);
   if position('when p_public_only and not st.purposes_public then' in src) = 0 or position('when p_public_only and not st.subjects_public then' in src) = 0
-     or position('when p_public_only and not st.outcomes_public then' in src) = 0 or position('when p_public_only and not st.description_public then' in src) = 0
-     or position('(not p_public_only or b.is_public)' in src) = 0
+     or (not a2 and (position('when p_public_only and not st.outcomes_public then' in src) = 0 or position('when p_public_only and not st.description_public then' in src) = 0
+                     or position('(not p_public_only or b.is_public)' in src) = 0))
+     -- 20270108000000 (A2, P16 and P17): outcomes, the description and background are never in the public view (check 068).
+     or (a2 and (position('''outcomes'', case when p_public_only then ''[]''::jsonb else' in src) = 0
+                 or position('''background'', case when p_public_only then ''[]''::jsonb else' in src) = 0
+                 or position('''description'', case when p_public_only then null else' in src) = 0))
      or has_function_privilege('authenticated', 'taxonomy.creator_profile_view(uuid, boolean)', 'EXECUTE')
      or has_function_privilege('service_role', 'taxonomy.creator_profile_view(uuid, boolean)', 'EXECUTE') then
     bad := bad || 'the public view of a creator profile shows a section that was not shown, or is callable directly'::text;
@@ -96,8 +104,9 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: creator profile store: %', bad;
   end if;
-  raise notice 'PASS: creator profile store: switch creator_profiles is %; the tables are reachable only through the member functions; a background is always self-declared, never verified; the description is at most 280 characters; every section is private by default and others see only what was shown, of visible members not hidden under report; everything goes with the account; social.creator_topics is unchanged',
-    case when (select enabled from ops.feature_switches where feature = 'creator_profiles') then 'ON' else 'off' end;
+  raise notice 'PASS: creator profile store: switch creator_profiles is %; the tables are reachable only through the member functions; a background is always self-declared, never verified; the description is at most % characters; every section is private by default and others see only what was shown, of visible members not hidden under report; everything goes with the account; social.creator_topics is unchanged',
+    case when (select enabled from ops.feature_switches where feature = 'creator_profiles') then 'ON' else 'off' end,
+    case when a2 then 200 else 280 end;
 end $$;
 
 \else

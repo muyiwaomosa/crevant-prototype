@@ -6,9 +6,12 @@
 -- works); sections are active taxonomy ids of the right kind; background is
 -- always self-declared and can never be marked verified; faith and values,
 -- or personal experience in a sensitive subject, needs a consent wording id;
--- the description is one paragraph of plain text, at most 280 characters,
--- that can't claim verification; everything is private until the creator
--- shows it, and others see only what was shown, and nothing of a member who
+-- the description is one paragraph of plain text, at most 200 characters
+-- (20270108000000), that can't claim verification; everything is private
+-- until the creator shows it; only subjects and purposes can be shown
+-- (outcomes, the description and background stay private for now, and
+-- sharing intents are never shown: 20270108000000), and others see only what
+-- was shown, and nothing of a member who
 -- isn't visible to them; clearing and account deletion remove it all and
 -- leave social.creator_topics alone; the setter is rate limited.
 --
@@ -83,7 +86,7 @@ begin
      or exists (select 1 from ops.feature_switch_events where feature = 'creator_profiles') then
     raise exception 'FAIL: creator profile: the creator_profiles switch is not created off';
   end if;
-  insert into social.creator_profile_settings (user_id, background_description, description_public) values (pg_temp.u('0002'), 'Stored earlier', true);
+  insert into social.creator_profile_settings (user_id, background_description, subjects_public) values (pg_temp.u('0002'), 'Stored earlier', true);
   v := pg_temp.call('0002', 'select public.app_my_creator_profile()');
   if (v ->> 'available')::boolean or v ->> 'description' is not null then
     raise exception 'FAIL: creator profile: the own read is not empty while the switch is off: %', v;
@@ -137,7 +140,7 @@ begin
   v := pg_temp.set('0002', '{"purposes": ["shr.teach", "pur.inspire"], "subjects": ["int.food", "top.cooking"], "outcomes": ["out.confidence"]}');
   if not (v ->> 'available')::boolean or pg_temp.ids(v -> 'purposes') <> 'pur.inspire,shr.teach' or pg_temp.ids(v -> 'subjects') <> 'int.food,top.cooking'
      or pg_temp.ids(v -> 'outcomes') <> 'out.confidence' or v -> 'outcomes' -> 0 ->> 'label' <> 'Help people feel more confident'
-     or v -> 'visibility' <> '{"purposes": false, "subjects": false, "outcomes": false, "description": false}' then
+     or v -> 'visibility' <> '{"purposes": false, "subjects": false, "outcomes": false, "description": false, "always_private": ["outcomes", "description", "background"]}' then
     raise exception 'FAIL: creator profile: the sections were not stored as chosen, all private: %', v;
   end if;
   for r in select unnest(array['{"purposes": ["fmt.video"]}', '{"purposes": ["shr.unknown"]}', '{"subjects": ["dim.purpose_faith"]}',
@@ -148,8 +151,8 @@ begin
       raise exception 'FAIL: creator profile: % was accepted', r;
     end if;
   end loop;
-  if pg_temp.set_err('0002', (select jsonb_build_object('subjects', jsonb_agg('int.food'::text)) from generate_series(1, 21))::text) !~ 'invalid_creator_profile' then
-    raise exception 'FAIL: creator profile: more than 20 subjects were accepted';
+  if pg_temp.set_err('0002', (select jsonb_build_object('subjects', jsonb_agg('int.food'::text)) from generate_series(1, 201))::text) !~ 'invalid_creator_profile' then
+    raise exception 'FAIL: creator profile: more than 200 subjects were accepted';
   end if;
   v := pg_temp.set('0002', '{"subjects": ["top.cooking"]}');
   if pg_temp.ids(v -> 'subjects') <> 'top.cooking' or pg_temp.ids(v -> 'purposes') <> 'pur.inspire,shr.teach' or pg_temp.ids(v -> 'outcomes') <> 'out.confidence' then
@@ -158,7 +161,7 @@ begin
   if (select count(*) from social.creator_topics where user_id = pg_temp.u('0002')) <> 1 then
     raise exception 'FAIL: creator profile: social.creator_topics was changed';
   end if;
-  raise notice 'PASS: creator profile: purposes (sharing intents or purposes), subjects (interests or topics) and outcomes (creator-selectable only, with the creator wording) are stored private; other kinds, deprecated, unknown, malformed and more than 20 refused; a section given replaces only that section; social.creator_topics is untouched';
+  raise notice 'PASS: creator profile: purposes (sharing intents or purposes), subjects (interests or topics) and outcomes (creator-selectable only, with the creator wording) are stored private; other kinds, deprecated, unknown, malformed and more than 200 refused; a section given replaces only that section; social.creator_topics is untouched';
 end $$;
 
 -- ===========================================================================
@@ -168,13 +171,16 @@ declare
   v jsonb;
   t0 text;
 begin
-  v := pg_temp.set('0002', '{"background": [{"type": "bkg.professional", "subject": "top.cooking", "public": true}, {"type": "bkg.hobbies_creative"},
+  if pg_temp.set_err('0002', '{"background": [{"type": "bkg.professional", "subject": "top.cooking", "public": true}]}') !~ 'not_displayable' then
+    raise exception 'FAIL: creator profile: a background item was shown';
+  end if;
+  v := pg_temp.set('0002', '{"background": [{"type": "bkg.professional", "subject": "top.cooking", "public": false}, {"type": "bkg.hobbies_creative"},
                                             {"type": "bkg.personal_experience", "subject": "int.food", "consent_text_id": "ignored-v1"}]}');
   if jsonb_array_length(v -> 'background') <> 3
      or exists (select 1 from jsonb_array_elements(v -> 'background') x where not (x ->> 'self_declared')::boolean or (x ->> 'verified')::boolean)
      or exists (select 1 from social.creator_background where user_id = pg_temp.u('0002') and consent_text_id is not null)
-     or (select count(*) from social.creator_background where user_id = pg_temp.u('0002') and is_public) <> 1 then
-    raise exception 'FAIL: creator profile: background items were not stored self-declared, unverified, private unless shown, without needless consent: %', v;
+     or exists (select 1 from social.creator_background where user_id = pg_temp.u('0002') and is_public) then
+    raise exception 'FAIL: creator profile: background items were not stored self-declared, unverified, private, without needless consent: %', v;
   end if;
   if pg_temp.set_err('0002', '{"background": [{"type": "bkg.faith_values"}]}') !~ 'consent_required: bkg\.faith_values'
      or pg_temp.set_err('0002', '{"background": [{"type": "bkg.personal_experience", "subject": "int.health"}]}') !~ 'consent_required: bkg\.personal_experience'
@@ -189,7 +195,7 @@ begin
       raise exception 'FAIL: creator profile: % was accepted', t0;
     end if;
   end loop;
-  v := pg_temp.set('0002', '{"background": [{"type": "bkg.professional", "subject": "top.cooking", "public": true},
+  v := pg_temp.set('0002', '{"background": [{"type": "bkg.professional", "subject": "top.cooking"},
                                             {"type": "bkg.faith_values", "consent_text_id": "creator-faith-v1"}]}');
   t0 := (select consented_at::text from social.creator_background where user_id = pg_temp.u('0002') and background_type = 'bkg.faith_values');
   if t0 is null or (select consent_text_id from social.creator_background where user_id = pg_temp.u('0002') and background_type = 'bkg.faith_values') <> 'creator-faith-v1'
@@ -207,7 +213,12 @@ begin
     raise exception 'FAIL: creator profile: a background was marked not self-declared';
   exception when check_violation then null;
   end;
-  raise notice 'PASS: creator profile: background items are seed types with an optional subject, private unless shown, always self-declared and never verified (refused even by a direct write); faith and values, or personal experience in an elevated or high subject, is refused (consent_required) without a consent wording id and then stores it with the time; consent is not stored where not needed';
+  begin
+    update social.creator_background set is_public = true where user_id = pg_temp.u('0002');
+    raise exception 'FAIL: creator profile: a background was made public by a direct write';
+  exception when check_violation then null;
+  end;
+  raise notice 'PASS: creator profile: background items are seed types with an optional subject, always private for now (not_displayable, refused even by a direct write), always self-declared and never verified (refused even by a direct write); faith and values, or personal experience in an elevated or high subject, is refused (consent_required) without a consent wording id and then stores it with the time; consent is not stored where not needed';
 end $$;
 
 -- ===========================================================================
@@ -221,14 +232,14 @@ begin
   if v ->> 'description' <> 'I cook for a big family on a budget.' then
     raise exception 'FAIL: creator profile: the description was not stored trimmed: %', v;
   end if;
-  if pg_temp.set_err('0002', format('{"description": %s}', to_jsonb(repeat('a', 281)))) !~ 'description_invalid'
+  if pg_temp.set_err('0002', format('{"description": %s}', to_jsonb(repeat('a', 201)))) !~ 'description_invalid'
      or pg_temp.set_err('0002', format('{"description": %s}', to_jsonb(E'Line one\nLine two'::text))) !~ 'description_invalid'
      or pg_temp.set_err('0002', '{"description": "A verified nutritionist"}') !~ 'description_claims_verification'
      or pg_temp.set_err('0002', '{"description": "Certified by Splitpost"}') !~ 'description_claims_verification' then
     raise exception 'FAIL: creator profile: an invalid description was accepted';
   end if;
-  if pg_temp.set_err('0002', format('{"description": %s}', to_jsonb(repeat('a', 280)))) <> '' then
-    raise exception 'FAIL: creator profile: a 280 character description was refused';
+  if pg_temp.set_err('0002', format('{"description": %s}', to_jsonb(repeat('a', 200)))) <> '' then
+    raise exception 'FAIL: creator profile: a 200 character description was refused';
   end if;
   v := pg_temp.set('0002', '{"description": "Unverifiable claims aside, I cook."}');
   if v ->> 'description' is null then
@@ -239,7 +250,7 @@ begin
     raise exception 'FAIL: creator profile: a blank description was not cleared';
   end if;
   perform pg_temp.set('0002', '{"description": "I cook for a big family on a budget."}');
-  raise notice 'PASS: creator profile: the description is trimmed, one paragraph of plain text up to 280 characters (281 and line breaks refused), can''t claim verification, and blank clears it';
+  raise notice 'PASS: creator profile: the description is trimmed, one paragraph of plain text up to 200 characters (201 and line breaks refused), can''t claim verification, and blank clears it';
 end $$;
 
 -- ===========================================================================
@@ -251,20 +262,24 @@ declare
 begin
   v := pg_temp.call('0003', q);
   if not (v ->> 'available')::boolean or v -> 'purposes' <> '[]' or v -> 'subjects' <> '[]' or v -> 'outcomes' <> '[]' or v ->> 'description' is not null
-     or v ? 'visibility' or jsonb_array_length(v -> 'background') <> 1 or v -> 'background' -> 0 ->> 'type' <> 'bkg.professional'
-     or v -> 'background' -> 0 ? 'consent_text_id' or v -> 'background' -> 0 ? 'verified' or not (v -> 'background' -> 0 ->> 'self_declared')::boolean then
-    raise exception 'FAIL: creator profile: others see more than the one background item shown: %', v;
+     or v ? 'visibility' or v -> 'background' <> '[]' then
+    raise exception 'FAIL: creator profile: others see more than nothing: %', v;
   end if;
-  perform pg_temp.set('0002', '{"visibility": {"subjects": true, "description": true}}');
-  v := pg_temp.call('0003', q);
-  if pg_temp.ids(v -> 'subjects') <> 'top.cooking' or v ->> 'description' <> 'I cook for a big family on a budget.' or v -> 'purposes' <> '[]' or v -> 'outcomes' <> '[]' then
-    raise exception 'FAIL: creator profile: others do not see exactly the shown subjects and description: %', v;
+  if pg_temp.set_err('0002', '{"visibility": {"subjects": true, "description": true}}') !~ 'not_displayable'
+     or pg_temp.set_err('0002', '{"visibility": {"outcomes": true}}') !~ 'not_displayable' then
+    raise exception 'FAIL: creator profile: the description or outcomes were shown';
   end if;
-  perform pg_temp.set('0002', '{"visibility": {"purposes": true, "outcomes": true, "subjects": false}}');
+  perform pg_temp.set('0002', '{"visibility": {"subjects": true, "description": false}}');
   v := pg_temp.call('0003', q);
-  if pg_temp.ids(v -> 'purposes') <> 'pur.inspire,shr.teach' or pg_temp.ids(v -> 'outcomes') <> 'out.confidence' or v -> 'subjects' <> '[]'
-     or v ->> 'description' is null then
-    raise exception 'FAIL: creator profile: visibility was not changed one section at a time: %', v;
+  if pg_temp.ids(v -> 'subjects') <> 'top.cooking' or v ->> 'description' is not null or v -> 'purposes' <> '[]' or v -> 'outcomes' <> '[]' then
+    raise exception 'FAIL: creator profile: others do not see exactly the shown subjects: %', v;
+  end if;
+  perform pg_temp.set('0002', '{"visibility": {"purposes": true, "subjects": false}}');
+  v := pg_temp.call('0003', q);
+  -- Shown purposes are the content purposes only: sharing intents (intent selections) stay private.
+  if pg_temp.ids(v -> 'purposes') <> 'pur.inspire' or v -> 'outcomes' <> '[]' or v -> 'subjects' <> '[]'
+     or v ->> 'description' is not null or v -> 'background' <> '[]' then
+    raise exception 'FAIL: creator profile: visibility was not changed one section at a time, or an intent selection was shown: %', v;
   end if;
   -- Blocked either way, or hidden under report: nothing.
   insert into social.blocks (blocker_id, blocked_id) values (pg_temp.u('0002'), pg_temp.u('0004'));
@@ -281,7 +296,8 @@ begin
   update social.profile_details set hidden_at = null where user_id = pg_temp.u('0002');
   -- The creator's own read is never limited, and another member's own read is their own.
   v := pg_temp.call('0002', 'select public.app_my_creator_profile()');
-  if pg_temp.ids(v -> 'subjects') <> 'top.cooking' or jsonb_array_length(v -> 'background') <> 2 then
+  if pg_temp.ids(v -> 'subjects') <> 'top.cooking' or jsonb_array_length(v -> 'background') <> 2 or v ->> 'description' is null
+     or pg_temp.ids(v -> 'purposes') <> 'pur.inspire,shr.teach' then
     raise exception 'FAIL: creator profile: the creator''s own read is limited';
   end if;
   if pg_temp.call('0003', 'select public.app_my_creator_profile()') -> 'purposes' <> '[]' then
@@ -291,7 +307,7 @@ begin
      or has_function_privilege('anon', 'public.app_creator_profile(uuid)', 'EXECUTE') then
     raise exception 'FAIL: creator profile: the tables or the public read are reachable directly or by visitors';
   end if;
-  raise notice 'PASS: creator profile: others see only the background items and sections the creator showed (never consent records or a verified flag), one section at a time; nothing for a blocked member or a profile hidden under report; the creator''s own read is complete; the tables can''t be read directly and visitors call nothing';
+  raise notice 'PASS: creator profile: others see only the subjects and content purposes the creator showed (never background, the description, outcomes or sharing intents, which cannot be shown: not_displayable), one section at a time; nothing for a blocked member or a profile hidden under report; the creator''s own read is complete; the tables can''t be read directly and visitors call nothing';
 end $$;
 
 -- ===========================================================================

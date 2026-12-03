@@ -31,7 +31,11 @@ export type MyFocus = {
   selections: FocusSelection[]
   consents: FocusConsent[]
   personalisationPaused: boolean
+  /** The optional introduction (20270108000000): any of learn_explore, connect, create_share; never a creator or consumer type. Empty before it. */
+  introduction: IntroductionChoice[]
 }
+export const INTRODUCTION_CHOICES = ['learn_explore', 'connect', 'create_share'] as const
+export type IntroductionChoice = (typeof INTRODUCTION_CHOICES)[number]
 export type FocusAreaChoice = { id: string; priority?: boolean }
 
 export function toMyFocus(data: unknown): MyFocus {
@@ -58,7 +62,12 @@ export function toMyFocus(data: unknown): MyFocus {
       consents.push({ dimension, consentTextId, grantedAt, endedAt: str(c.ended_at), endedReason: str(c.ended_reason) })
     }
   }
-  return { available: d.available === true, intents, selections, consents, personalisationPaused: d.personalisation_paused === true }
+  const introduction: IntroductionChoice[] = []
+  for (const raw of list(d.introduction)) {
+    const choice = str(obj(raw).choice)
+    if (choice && (INTRODUCTION_CHOICES as readonly string[]).includes(choice)) introduction.push(choice as IntroductionChoice)
+  }
+  return { available: d.available === true, intents, selections, consents, personalisationPaused: d.personalisation_paused === true, introduction }
 }
 
 function fail(error: RpcError, fn: string): never {

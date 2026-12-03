@@ -66,6 +66,9 @@ for f in supabase/tests-local/[0-9]*.sql; do
   "${PSQL[@]}" -f "$f"
 done
 
+# The real taxonomy seeds (tx-0.2) through the loader and taxonomy.load_version: pending mappings stored, never served (20270108000000).
+scripts/db/taxonomy-v02-load-test.sh
+
 # Two real sessions at once: a request id is stored once (issue #48).
 scripts/db/request-ids-concurrency-test.sh
 
