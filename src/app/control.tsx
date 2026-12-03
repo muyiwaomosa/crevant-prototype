@@ -283,7 +283,7 @@ export function SwitchesPanel() {
       <ul className="space-y-2">
         {s.switches.map((x) => (
           <li key={x.feature} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper px-4 py-3">
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <span className="block font-semibold text-ink-900">
                 {SWITCH_TEXT[x.feature]?.title ?? x.feature}: {x.enabled ? 'On' : 'Off'}
               </span>
@@ -293,7 +293,7 @@ export function SwitchesPanel() {
               type="button"
               onClick={() => void flip(x.feature, !x.enabled)}
               disabled={x.feature === 'video_posts' && !x.enabled && !videoReady}
-              className={buttonClass(x.enabled ? 'secondary' : 'primary', 'sm')}
+              className={`${buttonClass(x.enabled ? 'secondary' : 'primary', 'sm')} h-auto! min-h-8 max-w-full whitespace-normal! py-1.5 text-center wrap-anywhere`}
             >
               {x.enabled
                 ? `Turn ${SWITCH_TEXT[x.feature]?.title.toLowerCase() ?? x.feature} off`
