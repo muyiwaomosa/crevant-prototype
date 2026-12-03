@@ -8,6 +8,8 @@ export type RpcError = { code?: string; message?: string; details?: string } | n
 const CODES = new Set([
   'focus_unavailable', 'invalid_focus', 'consent_required', 'rate_limited',
   'creator_profile_unavailable', 'invalid_creator_profile', 'description_invalid', 'description_claims_verification',
+  // 20270108000000 (stream A2).
+  'not_displayable', 'observed_summary_unavailable', 'invalid_request',
 ])
 
 /** An error from one of these functions as an AppApiError; detail (e.g. the dimensions needing consent) when the server gave one. */

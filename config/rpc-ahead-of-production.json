@@ -97,6 +97,18 @@
       "migration": "20270104200000_creator_profile_store.sql",
       "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. clearCreatorProfile returns null (nothing is stored to clear). Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
     },
+    "app_set_member_introduction": {
+      "migration": "20270108000000_member_preferences.sql",
+      "note": "SP-MVP-EXT-001 round 2 stream A2, held, no screen calls it yet. setMemberIntroduction (src/app/api/preferences.ts) throws focus_unavailable, the same answer as while its switches are off. Tests: src/app/api/preferences.test.ts 'is unavailable before the migration or while switched off, and the access copy has none before it'."
+    },
+    "app_my_observed_summary_consent": {
+      "migration": "20270108000000_member_preferences.sql",
+      "note": "SP-MVP-EXT-001 round 2 stream A2 (P18), held, no screen calls it yet. fetchObservedSummaryConsent returns null. Tests: src/app/api/preferences.test.ts 'before the migration: the read is null, withdrawing does nothing, opting in is unavailable; switched off: opting in is unavailable'."
+    },
+    "app_set_observed_summary_consent": {
+      "migration": "20270108000000_member_preferences.sql",
+      "note": "SP-MVP-EXT-001 round 2 stream A2 (P18), held, no screen calls it yet. withdrawObservedSummary returns null (nothing can be stored to withdraw); optInObservedSummary throws observed_summary_unavailable, the same answer as while the switch is off. Tests: src/app/api/preferences.test.ts 'before the migration: the read is null, withdrawing does nothing, opting in is unavailable; switched off: opting in is unavailable'."
+    },
     "app_reading_session_start": {
       "migration": "20270106000000_reading_sessions.sql",
       "note": "SP-MVP-EXT-001 LR-03 foundations, switch reading_sessions created off. createReadingApi().start returns null when the function is missing (PGRST202) or refuses (not_available), and the reading session goes inert. Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'; src/app/readingSession.test.ts 'stays inert when the functions are missing or the switch is off (null)'; src/app/ReadingTracker.test.tsx 'is inert while app_features does not name reading_sessions as on'."
