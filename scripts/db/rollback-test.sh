@@ -16,8 +16,12 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-UX-002's migrations, newest first
-# (the UX2_CHAIN list below: the ads lifecycle 20261231920000,
+# Later migrations follow the waitlist: SP-MVP-EXT-001 stream A's foundations and
+# SP-UX-002's migrations, newest first (the UX2_CHAIN list below: the creator
+# profile store 20270104200000, scripts/db/rollback-creator-profile-store-test.sh;
+# the member focus store 20270104100000, scripts/db/rollback-member-focus-store-test.sh;
+# the taxonomy foundation 20270104000000, scripts/db/rollback-taxonomy-foundation-test.sh;
+# the ads lifecycle 20261231920000,
 # scripts/db/rollback-ads-lifecycle-test.sh; the Post Connection Score 20261231910000,
 # scripts/db/rollback-post-connection-score-test.sh; Discover affinity 20261231900000,
 # scripts/db/rollback-discover-affinity-test.sh; the pilot cap configuration
@@ -173,6 +177,9 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270104200000|scripts/db/staging-rollback-creator-profile-store.sql|scripts/db/rollback-creator-profile-store-test.sh|the creator profile store|the rollback refuses while a later migration exists, the switch was changed or any profile or change is recorded, and otherwise removes only its tables, functions, switch and action name"
+  "20270104100000|scripts/db/staging-rollback-member-focus-store.sql|scripts/db/rollback-member-focus-store-test.sh|the member focus store|the rollback refuses while a later migration exists, the switch was changed or any answer, change or register row is recorded, and otherwise removes only the focus schema, its functions and the names it added to the switch, action and register lists"
+  "20270104000000|scripts/db/staging-rollback-taxonomy-foundation.sql|scripts/db/rollback-taxonomy-foundation-test.sh|the taxonomy foundation|the rollback refuses while a later migration exists or a version was loaded, and otherwise removes only the taxonomy schema and its member and founder functions"
   "20261231920000|scripts/db/staging-rollback-ads-lifecycle.sql|scripts/db/rollback-ads-lifecycle-test.sh|the ads lifecycle|the rollback refuses while a later migration, a delivery limit or a status log entry exists, and otherwise restores ads.choose, saving and status changes and removes only the lifecycle"
   "20261231910000|scripts/db/staging-rollback-post-connection-score.sql|scripts/db/rollback-post-connection-score-test.sh|the Post Connection Score|the rollback refuses while a later migration exists or the switch was changed, and otherwise removes only its functions, indexes and switch"
   "20261231900000|scripts/db/staging-rollback-discover-affinity.sql|scripts/db/rollback-discover-affinity-test.sh|Discover affinity|the rollback refuses while a later migration exists, the switch was changed or members' choices are recorded, and otherwise restores M2's app_discover_feed and removes only its own objects"

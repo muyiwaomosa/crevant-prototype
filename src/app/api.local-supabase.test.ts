@@ -26,6 +26,9 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270104200000', name: 'creator_profile_store', file: 'supabase/migrations/20270104200000_creator_profile_store.sql', rollback: 'scripts/db/staging-rollback-creator-profile-store.sql', phrase: 'REMOVE STAGING CREATOR PROFILE STORE' },
+  { version: '20270104100000', name: 'member_focus_store', file: 'supabase/migrations/20270104100000_member_focus_store.sql', rollback: 'scripts/db/staging-rollback-member-focus-store.sql', phrase: 'REMOVE STAGING MEMBER FOCUS STORE' },
+  { version: '20270104000000', name: 'taxonomy_foundation', file: 'supabase/migrations/20270104000000_taxonomy_foundation.sql', rollback: 'scripts/db/staging-rollback-taxonomy-foundation.sql', phrase: 'REMOVE STAGING TAXONOMY FOUNDATION' },
   { version: '20261231920000', name: 'ads_lifecycle', file: 'supabase/migrations/20261231920000_ads_lifecycle.sql', rollback: 'scripts/db/staging-rollback-ads-lifecycle.sql', phrase: 'REMOVE STAGING ADS LIFECYCLE' },
   { version: '20261231910000', name: 'post_connection_score', file: 'supabase/migrations/20261231910000_post_connection_score.sql', rollback: 'scripts/db/staging-rollback-post-connection-score.sql', phrase: 'REMOVE STAGING POST CONNECTION SCORE' },
   { version: '20261231900000', name: 'discover_affinity', file: 'supabase/migrations/20261231900000_discover_affinity.sql', rollback: 'scripts/db/staging-rollback-discover-affinity.sql', phrase: 'REMOVE STAGING DISCOVER AFFINITY' },
