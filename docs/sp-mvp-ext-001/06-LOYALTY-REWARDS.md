@@ -24,9 +24,11 @@ gam2-v1 inventory are kept unchanged as history in Part 2.
 
 Simulation code: `scripts/loyalty-sim/` (plain Node, no dependencies).
 Revised model: `ext-configs.mjs`, `ext-engine.mjs`, `ext-world.mjs`,
-`ext-metrics.mjs`, `ext-economics.mjs`, `ext-scenarios.mjs`, `ext-run.mjs`.
+`ext-metrics.mjs`, `ext-economics.mjs`, `ext-scenarios.mjs`, `ext-run.mjs`,
+`ext-growth.mjs` (growth sensitivity, R5.1).
 Run `node scripts/loyalty-sim/ext-run.mjs` (about 15 minutes for 1,003 accounts
-over 84 days); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs` and 19 for the revised model in `ext-sim.test.mjs`, all with fixed seeds).
+over 84 days) and `node scripts/loyalty-sim/ext-growth.mjs` (about one
+minute); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs` and 20 for the revised model in `ext-sim.test.mjs`, all with fixed seeds).
 
 # Part 1. Revised assessment (December 3, second round)
 
@@ -116,7 +118,15 @@ over 84 days); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-
    base: without it the slot cycler earns 15,064 points a month (abusive share
    10.1%), with 7 days 6,000 (4.7%), with 14 days 2,679 (2.6%); genuine members
    are unaffected at every value.
-9. **Implementation is not blocked.** The engine keys in R9 let base, bonus,
+9. **Growth effects are assumptions, tested as a sensitivity (R5.1).** If
+   predictable earning lifted retention, activation, repeat visits and creator
+   supply by the assumed ranges, EB2 would have 3%, 7% or 15% more active
+   members than ED after six months, with Weekly Active Creator-Consumer
+   Connections and eligible revenue rising in step. EB2 stays the
+   recommendation in every range (it matches EA's growth with about 36% fewer
+   points), and no range makes a fixed point value fundable. These uplifts
+   must be validated with testers and the pilot.
+10. **Implementation is not blocked.** The engine keys in R9 let base, bonus,
    progression, ordinary limits and emergency controls be configured
    independently, so the foundations continue while values are decided.
 
@@ -229,6 +239,77 @@ about 7% of low-frequency relationships even under the strong assumption
 that 30% of members are purely points-driven, and does not reduce active
 connections (+0.6%). It should be watched in the pilot with a specific
 measure: low-frequency creators' retained Clique memberships.
+
+### R5.1 Growth sensitivity: creator acquisition and activation, fan activation, repeat visits, retention
+
+**These are assumptions to be validated with testers and the pilot, not
+findings.** The agent simulation holds sign-ups, Cliques and churn fixed, so
+it cannot measure growth effects. `scripts/loyalty-sim/ext-growth.mjs` asks a
+narrower question: *if* predictable earning produced uplifts in labelled
+ranges, how would the recommendation and the revenue chain change?
+
+**Model.** A monthly cohort model over 6 months from 10,000 members and 1,250
+creators. Reference dynamics (ED, no uplift, assumed): 8% new members a month,
+45% of them become active, 10% of active members lapse each month, 5% new
+creators a month, 60% of creators publish in a month. Per active member
+rates (qualified views, connections, points per view) come from each
+alternative's simulation run; consumption grows with repeat visits and with
+authentic supply per member, with attention falling as supply grows. The
+revenue chain is the moderate scenario of R7 (ad frequency fixed at one in
+twelve).
+
+**Assumed uplifts, relative to ED, at full weight:**
+
+| Range | Retention (lower monthly lapse) | Fan activation | Repeat visits | Creator acquisition | Creator activation |
+|---|---|---|---|---|---|
+| None | 0 | 0 | 0 | 0 | 0 |
+| Low | 5% | 2% | 2% | 2% | 2% |
+| Central | 10% | 5% | 5% | 5% | 5% |
+| High | 20% | 10% | 10% | 10% | 10% |
+
+**Assumed weight** (how much of a range each alternative realises, from its
+predictability and comprehension in R4): EA 1, EB1 0.9, EB2 1, EC 0.6,
+ED 0 (the reference). Uplift is drawn from earning predictability only; no
+alternative is assumed to change behaviour through its bonus size.
+
+**Results at month 6** (EB2 and the reference; every alternative is in R13,
+X12):
+
+| Range | EB2 active members (change against ED) | Weekly Active Creator-Consumer Connections | Qualified views a month | Eligible net revenue a month | Fan pool | Points a month | Incremental revenue per $1 of reward funding at $0.001 |
+|---|---|---|---|---|---|---|---|
+| ED reference | 4,344 | 38,532 | 1,769,058 | $216 | $43 | 3,168,501 | n/a |
+| None | 4,344 (0.0%) | 38,532 | 1,769,058 | $216 | $43 | 8,057,156 | 0.000 |
+| Low | 4,489 (+3.3%) | 40,214 | 1,855,212 | $226 | $45 | 8,449,544 | 0.003 |
+| Central | 4,654 (+7.1%) | 42,316 | 1,979,791 | $241 | $48 | 9,016,938 | 0.007 |
+| High | 4,980 (+14.6%) | 46,385 | 2,206,285 | $269 | $54 | 10,048,501 | 0.012 |
+
+**Readings.**
+
+1. **The recommendation holds across every range.** EB2 realises the same
+   growth as EA (both weight 1) with about 36% fewer points (central: 9.0
+   against 14.2 million a month) and a higher floating value per point
+   ($0.0054 against $0.0034 per 1,000 points); it grows more than EB1 and EC.
+   Only if testers found EB2 materially harder to understand than EB1 would
+   the order of EB1 and EB2 change.
+2. **Growth strengthens the absolute economics.** In the high range, active
+   members, connections and eligible revenue rise by about 15%, 20% and 25%
+   against ED, for creators, the fan pool and Splitpost alike.
+3. **Growth does not make a fixed point value fundable.** Even in the high
+   range, each extra dollar of hypothetical reward funding at $0.001 a point
+   brings about 1.2 cents of extra revenue. Floating valuation (R7) remains
+   the only sustainable basis; under it, more points mean a lower value per
+   point, not a cost.
+4. **With no uplift, uncapped base is pure extra issuance.** Activity and
+   revenue match ED while points are 2.5 times higher, which is why the
+   pilot must measure these effects before any value is attached to points.
+
+**What testers and the pilot must validate:** monthly lapse among members
+with and without Boost status; share of invited members who become active;
+visits a week; creators' posting frequency and consistency before and after
+fans can earn; new creators joining and publishing; Weekly Active
+Creator-Consumer Connections as the headline measure. The usability test
+(R11.1) adds one question on whether predictable earning would bring the
+tester back, recorded as an indicator, not as evidence of retention.
 
 ## R6. Integrity: abuse-targeted safeguards
 
@@ -481,7 +562,9 @@ validates it with people.
   tester passes U3 and U6 (the two that protect against a false belief:
   that earning stops, or that points have money value). Any question below
   80% triggers a copy change and a retest with new testers.
-* **Also recorded:** time to find the balance; words testers use (to refine
+* **Also recorded:** whether predictable earning would make the tester
+  more likely to come back (an indicator for the R5.1 assumptions, not
+  evidence of retention); time to find the balance; words testers use (to refine
   terminology); any tester who believes they must like, comment or view
   every day (a sign of streak anxiety, a failure even if U1 passes).
 * **Report:** a one-page result per round with pass rates, verbatim quotes
@@ -866,6 +949,37 @@ The 2,500 qualification threshold and the six levels (0, 100, 500, 2,500, 10,000
 | EC | 3,360 | 1,500 | 4,860 | 0 | 4,860 | 486.0 | Boost Plus 12 | reduced bonus rate 384 |
 | ED | 1,340 | 620 | 1,960 | 0 | 1,960 | 196.0 | Boost 12 | creator weekly limit 380; member weekly limit 125 |
 
+Output of `node scripts/loyalty-sim/ext-growth.mjs` (assumptions, see R5.1):
+
+#### X12. Growth sensitivity: assumed uplifts from predictable earning (month 6, 10,000 starting members, moderate monetization)
+
+Assumptions, not findings. Reference dynamics (ED, no uplift): 8% new members a month, 45% of them become active, 10% of active members lapse each month, 5% new creators a month, 60% of creators publish in a month. Uplifts at weight 1 (relative to ED): retention (lower lapse) 5%, 10%, 20%; fan activation, repeat visits, creator acquisition and creator activation 2%, 5%, 10% each (low, central, high). Weights for how much of a range each alternative realises, from predictability and comprehension (R4): EA 1, EB1 0.9, EB2 1, EC 0.6, ED 0. Eligible revenue includes general feed revenue in the incremental column; points are valued at a hypothetical $0.001 only to compare scale.
+
+| Uplift range | Alternative | Active members | Change against ED | Active creators | Weekly Active Creator-Consumer Connections | Qualified views a month | Points a month | Eligible net revenue | Fan pool | Fan pool per 1,000 points | Incremental revenue per $1 of incremental reward funding |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| None (uplift not realised) | EA | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 12,683,048 | $216 | $43 | $0.0034 | 0.000 |
+| None (uplift not realised) | EB1 | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 8,397,102 | $216 | $43 | $0.0051 | 0.000 |
+| None (uplift not realised) | EB2 | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 8,057,156 | $216 | $43 | $0.0054 | 0.000 |
+| None (uplift not realised) | EC | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 9,159,216 | $216 | $43 | $0.0047 | 0.000 |
+| None (uplift not realised) | ED | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 3,168,501 | $216 | $43 | $0.0136 | n/a |
+| Low | EA | 4,489 | 3.3% | 999 | 40,214 | 1,855,212 | 13,300,718 | $226 | $45 | $0.0034 | 0.002 |
+| Low | EB1 | 4,474 | 3.0% | 997 | 40,043 | 1,846,473 | 8,764,561 | $225 | $45 | $0.0051 | 0.003 |
+| Low | EB2 | 4,489 | 3.3% | 999 | 40,214 | 1,855,212 | 8,449,544 | $226 | $45 | $0.0054 | 0.003 |
+| Low | EC | 4,430 | 2.0% | 989 | 39,534 | 1,820,420 | 9,425,140 | $222 | $44 | $0.0047 | 0.002 |
+| Low | ED | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 3,168,501 | $216 | $43 | $0.0136 | n/a |
+| Central | EA | 4,654 | 7.1% | 1,036 | 42,316 | 1,979,791 | 14,193,873 | $241 | $48 | $0.0034 | 0.004 |
+| Central | EB1 | 4,623 | 6.4% | 1,029 | 41,925 | 1,958,019 | 9,294,035 | $239 | $48 | $0.0051 | 0.006 |
+| Central | EB2 | 4,654 | 7.1% | 1,036 | 42,316 | 1,979,791 | 9,016,938 | $241 | $48 | $0.0054 | 0.007 |
+| Central | EC | 4,528 | 4.2% | 1,011 | 40,770 | 1,893,643 | 9,804,248 | $231 | $46 | $0.0047 | 0.004 |
+| Central | ED | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 3,168,501 | $216 | $43 | $0.0136 | n/a |
+| High | EA | 4,980 | 14.6% | 1,097 | 46,385 | 2,206,285 | 15,817,692 | $269 | $54 | $0.0034 | 0.006 |
+| High | EB1 | 4,914 | 13.1% | 1,085 | 45,548 | 2,159,694 | 10,251,313 | $263 | $53 | $0.0051 | 0.010 |
+| High | EB2 | 4,980 | 14.6% | 1,097 | 46,385 | 2,206,285 | 10,048,501 | $269 | $54 | $0.0054 | 0.012 |
+| High | EC | 4,718 | 8.6% | 1,048 | 43,107 | 2,023,808 | 10,478,172 | $247 | $49 | $0.0047 | 0.007 |
+| High | ED | 4,344 | 0.0% | 975 | 38,532 | 1,769,058 | 3,168,501 | $216 | $43 | $0.0136 | n/a |
+
+Reference ED at month 6: 4,344 active members, eligible net revenue $216, fan pool $43 a month.
+
 ## R14. Decisions needed
 
 Genuine founder decisions only; implementation of the engine, qualification,
@@ -913,9 +1027,10 @@ with staging and must complete before activation.
   90%, fake accounts 35% a week, false positive holds 0.2% a week), accurate
   reviewers, and every monetization parameter. Replace them with staging and
   pilot measurements.
-* **Behaviour does not respond to rules** except through the scripted swap
-  model (X3) and the creator and fan response scenarios (X4). Acquisition,
-  activation and retention effects are not modelled; the pilot should
+* **Behaviour does not respond to rules** in the agent simulation except
+  through the scripted swap model (X3) and the creator and fan response
+  scenarios (X4). Acquisition, activation and retention effects are covered
+  only by the assumption-based growth sensitivity (R5.1, X12); the pilot must
   measure them, with Weekly Active Creator-Consumer Connections as the
   headline measure.
 * **Platform sizes** are resampled from the 1,003 account run (X7), so they

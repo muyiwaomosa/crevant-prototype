@@ -11,6 +11,7 @@ import { buildExtWorld, runExt, RESPONSE_MODERATE } from './ext-world.mjs';
 import { summarizeExt, slotValue, PATTERNS } from './ext-metrics.mjs';
 import { monetize, MONETIZATION, scaleDistribution, samplesFrom, SPLIT, incremental } from './ext-economics.mjs';
 import { SCENARIOS, runScenario } from './ext-scenarios.mjs';
+import { project, RANGES, WEIGHTS, growthTable } from './ext-growth.mjs';
 import { mulberry32 } from './world.mjs';
 
 const plain = (cfg, over = {}) => new ExtLoyaltyEngine({ ...cfg, integrity: {}, emergency: {}, ...over });
@@ -345,4 +346,25 @@ test('scenarios: bonus limit leaves base intact; repeated opening earns once; fa
   assert.ok(sc11.total <= 0 + 1e-9 || sc11.suspended === 1);
   assert.ok(sc11.gross > 0);
   assert.equal(SCENARIOS.length, 12);
+});
+
+test('growth sensitivity: no uplift changes nothing; uplifts raise activity monotonically; ED is the reference', () => {
+  const flow = { qualified30: 300000, activeAuthentic: 900, totalPoints30: 1400000, authenticPoints30: 1360000, waccc: 8000 };
+  const none = project(flow, 1, RANGES.none);
+  assert.deepEqual(none, project(flow, 0, RANGES.high));
+  const seq = ['low', 'central', 'high'].map((k) => project(flow, 1, RANGES[k]));
+  for (let i = 1; i < seq.length; i++) {
+    assert.ok(seq[i].active > seq[i - 1].active);
+    assert.ok(seq[i].qualified30 > seq[i - 1].qualified30);
+    assert.ok(seq[i].waccc > seq[i - 1].waccc);
+  }
+  assert.equal(WEIGHTS.ED, 0);
+  const t = growthTable([
+    { id: 'ED', flow: { ...flow, totalPoints30: 500000 } },
+    { id: 'EB2', flow },
+  ]);
+  const eb2None = t.rows.find((r) => r.range === 'none' && r.id === 'EB2');
+  const eb2High = t.rows.find((r) => r.range === 'high' && r.id === 'EB2');
+  assert.equal(eb2None.dRev, 0);
+  assert.ok(eb2High.dRev > 0 && eb2High.ratio > 0);
 });
