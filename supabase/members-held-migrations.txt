@@ -27,3 +27,4 @@
 20270105000000 SP-MVP-EXT-001 stream B content classification queue (foundations, switch content_classification off): held until the founder approves classification for member Production (decision D03)
 20270106000000 SP-MVP-EXT-001 stream C reading sessions, LR-03 foundations (switch reading_sessions off): held until an authorized integrated SP-MVP-EXT-001 release for member Production
 20270106500000 SP-MVP-EXT-001 integration of streams A, B and C (classifier snapshot, observed creator profile, founder backfill; existing switches, off): held with the five stream migrations until an authorized integrated release
+20270111000000 SP-MVP-EXT-001 stream D intentional Discover ranking (FR-01 foundations, switch goal_discover off; reads the held taxonomy, focus, creator profile and classification stores): held until an authorized integrated SP-MVP-EXT-001 release

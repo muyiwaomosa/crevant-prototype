@@ -70,3 +70,5 @@
 064_reading_sessions.sql 20270106000000
 065_reading_separation.sql 20270106000000
 066_intelligence_integration.sql 20270106500000
+073_discover_ranking.sql 20270111000000
+074_discover_ranking_separation.sql 20270111000000

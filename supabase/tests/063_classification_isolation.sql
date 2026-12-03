@@ -19,7 +19,10 @@ declare
     'public.app_founder_classification_retry', 'public.app_founder_set_classification_settings',
     'public.app_my_post_labels', 'public.app_remove_post_label',
     -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile (self and founder only) and the founder's backfill.
-    'public.app_observed_creator_profile', 'public.app_founder_classification_backfill'];
+    'public.app_observed_creator_profile', 'public.app_founder_classification_backfill',
+    -- SP-MVP-EXT-001 stream D (20270111000000): Discover's two guarded label readers (accepted or confirmed only,
+    -- switch on, shadow mode off; observed creator topics only after the P18 opt-in; checked in 073). Server only.
+    'discover.post_labels', 'discover.creator_observed_topics'];
   readers text[];
   views text[];
   nosy text[];
