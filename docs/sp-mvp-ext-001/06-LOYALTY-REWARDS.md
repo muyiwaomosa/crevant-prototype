@@ -25,10 +25,12 @@ gam2-v1 inventory are kept unchanged as history in Part 2.
 Simulation code: `scripts/loyalty-sim/` (plain Node, no dependencies).
 Revised model: `ext-configs.mjs`, `ext-engine.mjs`, `ext-world.mjs`,
 `ext-metrics.mjs`, `ext-economics.mjs`, `ext-scenarios.mjs`, `ext-run.mjs`,
-`ext-growth.mjs` (growth sensitivity, R5.1).
+`ext-growth.mjs` (growth sensitivity, R5.1), `ext-sustainability.mjs`
+(funding and incentive sustainability, 23).
 Run `node scripts/loyalty-sim/ext-run.mjs` (about 15 minutes for 1,003 accounts
 over 84 days) and `node scripts/loyalty-sim/ext-growth.mjs` (about one
-minute); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs` and 20 for the revised model in `ext-sim.test.mjs`, all with fixed seeds).
+minute) and `node scripts/loyalty-sim/ext-sustainability.mjs` (about two
+minutes); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs`, 20 for the revised model in `ext-sim.test.mjs` and 7 for the sustainability module in `ext-sustainability.test.mjs`, all with fixed seeds).
 
 # Part 1. Revised assessment (December 3, second round)
 
@@ -92,7 +94,14 @@ minute); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round 
    divided by points), any issuance is fundable by construction; issuance then
    sets the value of a point, not a liability. Points must therefore never be
    given a fixed value, and the emergency controls (bonus pause, base factor,
-   ceilings) stay available.
+   ceilings) stay available. **Funding and incentive sustainability are
+   assessed separately in [23-ECONOMIC-SUSTAINABILITY.md](23-ECONOMIC-SUSTAINABILITY.md)**
+   (founder direction of December 3, consolidated, section 3): floating value
+   keeps funding sustainable by construction, but at a moderate $4 eCPM the
+   pool is worth under one cent a month per active member (hypothetical), at
+   any platform size and under any earning structure, so the pilot incentive
+   must be non-monetary recognition (Boost status, feedback, the
+   relationship) and the pilot must test whether it works.
 6. **Rewards and revenue together.** In the moderate response scenario,
    creators post 16% more authentic posts, authentic qualified views rise 9%
    and eligible revenue rises 9%. Revenue grows with authentic consumption,
@@ -412,6 +421,12 @@ value unfundable. The alternatives, if the founder wants a firmer bound:
 points; (c) the emergency controls in R9 (bonus pause, base factor, member
 and relationship ceilings), which touch 7 genuine members of 960 under EB2;
 (d) a separately funded marketplace budget, only once it exists.
+
+**Extended in 23.** Funding sustainability, incentive sustainability, point
+dilution, creator earning potential, advertiser demand, platform contribution
+margin and marketplace redemption economics are assessed separately in
+[23-ECONOMIC-SUSTAINABILITY.md](23-ECONOMIC-SUSTAINABILITY.md), with no
+publishing or revenue uplift in the baseline.
 
 ## R8. Recommended model
 
@@ -998,6 +1013,7 @@ safeguards continues without them (section 7.12).
 | L8 | Qualification threshold | Replace lifetime 2,500 with a relationship-based condition when the economy is reconsidered | Not needed while the economy is off |
 | L9 | Values | Base 4, bonus 4 and 10, budget 100 and the integrity thresholds set after staging telemetry and the usability test | Yes |
 | L10 | Usability test | Approve the R11 protocol and tester recruitment | Not applicable |
+| L11 | Valuation basis and marketplace (23, E1 to E5) | Floating value approved in principle; if settlement is ever designed, period valuation, legacy points outside it, breakage to the fan pool; no pool-funded marketplace before pilot evidence | Yes, while points are simulated |
 
 Unchanged from the direction: no points for AI-classified content outside the
 Clique (D05); legacy gam2-v1 points kept as earned (D06); gam2-v2 and Rules
