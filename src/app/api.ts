@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
+import { createLoyaltyApi, type LoyaltySummary } from './api/loyalty'
+export * from './api/foundations'
+// SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
+export * from './api/reading'
+// SP-MVP-EXT-001 B2: creator correction proposals live in their own module.
+export * from './api/labelProposals'
 
 /**
  * The members area's data layer (Release 1: the social core).
@@ -723,6 +729,26 @@ export type Features = {
    * database without app_member_follow_list never shows links to a list it can't load.
    */
   followLists?: boolean
+  /**
+   * 20270106000000 (SP-MVP-EXT-001 LR-03 foundations): server-issued reading sessions may be
+   * reported (switch reading_sessions, created off; absent means off, so the tracker stays inert).
+   */
+  readingSessions?: boolean
+  /**
+   * 20270110000000 (SP-MVP-EXT-001 C2 foundations): the Clique loyalty engine may be shown
+   * (switch clique_loyalty, created off; absent means off, so nothing about it appears).
+   */
+  cliqueLoyalty?: boolean
+  /**
+   * SP-MVP-EXT-001 round 2 switches (integration 2; each created off, absent means off): member preferences and the
+   * P18 opt-in (20270108000000), creator label proposals and classified outcomes (20270109000000), and the intentional
+   * Discover ranking (20270111000000). No screen reads them yet.
+   */
+  memberPreferences?: boolean
+  observedSummaryConsent?: boolean
+  labelProposals?: boolean
+  classificationOutcomes?: boolean
+  goalDiscover?: boolean
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -1334,6 +1360,12 @@ export interface AppApi {
   myCampaignReport(campaignId: string): Promise<CampaignReport>
   /** Privacy requests and switches (20261212000000). */
   features(): Promise<Features | null>
+  /**
+   * SP-MVP-EXT-001 (C2, round 3): the member's own Clique loyalty account (app_loyalty_summary): each Clique
+   * creator's Boost status. null while clique_loyalty is off or before 20270110000000 (member Production today).
+   * Optional: a data layer without it shows the levels as before.
+   */
+  loyaltySummary?(): Promise<LoyaltySummary | null>
   founderSwitches(): Promise<FounderSwitches | null>
   founderSetSwitch(feature: SwitchFeature, enabled: boolean, reason: string): Promise<void>
   /** Progression (20261217000000); null where it is not applied. */
@@ -4303,8 +4335,10 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
     },
+    // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
+    loyaltySummary: () => createLoyaltyApi(client).summary(),
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')
       if (error) {

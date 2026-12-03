@@ -10,7 +10,7 @@ name: Photo cleanup schedule check on staging
 # confirmation. Those steps need their own reviewed change and approval.
 #
 # Safeguards, none of which depend on the others:
-#   * Started by hand only, from main, by the repository owner, and only
+#   * Started by hand only, from the protected staging branch, by the repository owner, and only
 #     re-run by the repository owner (github.actor and github.triggering_actor).
 #   * The staging environment (and its approval rule, where configured).
 #   * The typed project reference must match the staging project, as must the
@@ -48,7 +48,7 @@ env:
 jobs:
   check:
     name: Photo cleanup schedule, check mode on staging (rolled back)
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
@@ -58,6 +58,11 @@ jobs:
       REQUIRE_VERIFY_FULL: '1'
     steps:
       - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
 
       - name: Verify the target is the approved staging project
         env:

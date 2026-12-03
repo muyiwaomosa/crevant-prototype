@@ -363,7 +363,8 @@ else bad "checks after activation (exit $code): $(grep -E 'ERROR|FAIL' <<<"$out"
 # Each independent migration's own check ran (not held, not skipped) without the held migrations.
 for v in $ind; do
   c=$(awk -v v="$v" '$2 == v {print $1}' supabase/members-checks.txt)
-  nheld=$(scripts/db/members-subset.sh held | wc -l | tr -d ' ')
+  # Held checks, not held migrations: one migration may have two checks (20270105000000, 20270106000000) or none.
+  nheld=$(awk 'NR == FNR { h[$1]; next } !/^#/ && ($2 in h)' <(scripts/db/members-subset.sh held) supabase/members-checks.txt | wc -l | tr -d ' ')
   if [ -n "$c" ] && grep -q "^Running supabase/tests/$c" <<<"$out" && grep -qF "checks passed (0 skipped, $nheld held)" <<<"$out"; then
     ok "independent migration $v: its check $c ran and passed with the held migrations left out"
   else bad "independent migration $v: its check did not run"; fi

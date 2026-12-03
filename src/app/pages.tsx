@@ -10,7 +10,7 @@ import { clearSessionCaches } from './sessionCaches'
 import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
-import { usePublishedRecognition, useRecognize } from './recognition'
+import { useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { TourReplayRow } from './tour'
 import { PostTile } from './tiles'
@@ -24,6 +24,7 @@ import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profil
 import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide, useFeatures } from './onboarding'
 import { PostComposer, usePhotosEnabled } from './media'
+import { POST_LIVE } from './publishing'
 import { PictureAvatar, ProfilePictureField } from './avatars'
 import { SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
@@ -606,14 +607,12 @@ function QuietFeed() {
 // Create a post.
 
 /** UX-46: the confirmation after publishing from Create (with a "View post" action). */
-export const POSTED_TOAST = 'Your post is live.'
+export const POSTED_TOAST = POST_LIVE
 
 export function ComposePage() {
-  const api = useAppApi()
   const navigate = useNavigate()
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
-  const published = usePublishedRecognition()
   const toast = useToast()
   return (
     <>
@@ -624,19 +623,15 @@ export function ComposePage() {
           label="Write a post"
           placeholder="What do you want to share?"
           rows={6}
-          onPost={async ({ text, requestId, photo, video, topic }) => {
-            const id = await (video
-              ? api.createVideoPost(text, requestId, video.uploadId)
-              : photo
-                ? api.createPhotoPost(text, requestId, photo.uploadId, photo.description)
-                : api.createPost(text, requestId))
-            await categorize(api, id, topic)
-            // UX-46: publishing completes the create flow. Home replaces the composer in history,
-            // so Back never reopens it; the new post is one tap away in the toast.
-            navigate('/app', { replace: true })
-            toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
-            // Verified creator progress, read back from the server.
-            published()
+          // Publishing refinement: the members area holds the publish (and reads back creator progress),
+          // so the member may leave Create while it finishes. If they are still here when the server
+          // confirms the post, Create closes as before (UX-46).
+          background={{
+            onLive: (id) => {
+              // Home replaces the composer in history, so Back never reopens it; the new post is one tap away in the toast.
+              navigate('/app', { replace: true })
+              toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
+            },
           }}
         />
       </Card>
@@ -936,7 +931,7 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.015em] text-ink-900">{member.displayName}</h1>
             <OfficialBadge memberId={member.id} size="md" />
-            <LevelBadge c={connection} />
+            <LevelBadge c={connection} memberId={member.id} />
           </div>
           <p className="mt-0.5 break-all text-body text-ink-500">@{member.username}</p>
           <MemberConnectionPanel c={connection} name={member.displayName} />

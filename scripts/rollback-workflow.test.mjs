@@ -85,11 +85,12 @@ test('the workflow has exactly the switch-scope job and the rollback job, in tha
   assert.equal(key(rollback, 'needs'), 'switch-scope', 'the rollback job must wait for the switch-scope job')
 })
 
-test('only the owner may start or re-run either job, and only from main', () => {
+test('only the owner may start or re-run either job, and only from the protected staging branch', () => {
   const OWNER = 'muyiwaomosa'
-  const run = (over) => ({ ref: 'refs/heads/main', repository_owner: OWNER, actor: OWNER, triggering_actor: OWNER, ...over })
+  const run = (over) => ({ ref: 'refs/heads/staging', repository_owner: OWNER, actor: OWNER, triggering_actor: OWNER, ...over })
   const scenarios = [
-    ['the owner starts it from main', run({}), true],
+    ['the owner starts it from staging', run({}), true],
+    ['the owner starts it from main (the Production branch)', run({ ref: 'refs/heads/main' }), false],
     ['the owner re-runs their own run', run({ actor: OWNER, triggering_actor: OWNER }), true],
     ["a collaborator re-runs the owner's run (actor stays the owner)", run({ actor: OWNER, triggering_actor: 'collaborator' }), false],
     ['a collaborator starts it', run({ actor: 'collaborator', triggering_actor: 'collaborator' }), false],

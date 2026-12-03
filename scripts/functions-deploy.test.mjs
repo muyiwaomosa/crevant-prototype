@@ -108,14 +108,18 @@ const server = http.createServer((req, res) => {
   res.writeHead(401, { 'Content-Type': 'application/json', 'X-Splitpost-Build': build })
   res.end('{"error":"not_signed_in"}')
 })
-server.listen(0, '127.0.0.1', () => { fs.writeFileSync(process.env.FAKE_PORT_FILE, String(server.address().port)) })
+// Written whole, then renamed: the test never reads a port file that exists but is still empty.
+server.listen(0, '127.0.0.1', () => {
+  fs.writeFileSync(process.env.FAKE_PORT_FILE + '.tmp', String(server.address().port))
+  fs.renameSync(process.env.FAKE_PORT_FILE + '.tmp', process.env.FAKE_PORT_FILE)
+})
 `
 
 /** A throwaway repository: main has (optionally) a member Production config; returns helpers. */
 function setup({ member = true, postMediaApproved = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fn-deploy-test-'))
   const repo = join(dir, 'repo')
-  for (const p of ['scripts/functions', 'scripts/supabase-projects.mjs', 'config', 'supabase/functions', 'supabase/config.toml', 'supabase/templates', '.github/workflows/deploy-db-staging.yml', 'docs/function-evidence-log.md']) {
+  for (const p of ['scripts/functions', 'scripts/supabase-projects.mjs', 'scripts/staging-release.mjs', 'config', 'supabase/functions', 'supabase/config.toml', 'supabase/templates', '.github/workflows/deploy-db-staging.yml', 'docs/function-evidence-log.md']) {
     cpSync(join(SRC, p), join(repo, p), { recursive: true })
   }
   rmSync(join(repo, 'supabase/functions/_shared/policy.test.ts'), { force: true })
@@ -136,6 +140,7 @@ function setup({ member = true, postMediaApproved = false } = {}) {
   }
   sh(dir, 'git', ['clone', '-q', '--bare', repo, join(dir, 'origin.git')])
   g('remote', 'add', 'origin', join(dir, 'origin.git'))
+  g('push', '-q', 'origin', 'main:staging')
   g('fetch', '-q', 'origin')
   const bin = join(dir, 'bin')
   mkdirSync(bin)
@@ -144,8 +149,12 @@ function setup({ member = true, postMediaApproved = false } = {}) {
   writeFileSync(join(dir, 'endpoint.cjs'), FAKE_ENDPOINT)
   writeFileSync(join(dir, 'state.json'), '{}')
   const endpoint = spawn('node', [join(dir, 'endpoint.cjs')], { env: { ...process.env, FAKE_STATE: join(dir, 'state.json'), FAKE_PORT_FILE: join(dir, 'port') }, stdio: 'ignore' })
-  for (let i = 0; i < 200 && !existsSync(join(dir, 'port')); i++) execFileSync('sleep', ['0.05'])
-  const port = readFileSync(join(dir, 'port'), 'utf8')
+  // Under load the endpoint can take longer than 10 s to start (integration 3 saw this flake): wait up to 60 s for
+  // its port, which it writes atomically, and fail with a clear message rather than an empty or missing port.
+  const portFile = join(dir, 'port')
+  for (const until = Date.now() + 60000; !existsSync(portFile) && Date.now() < until;) execFileSync('sleep', ['0.05'])
+  const port = existsSync(portFile) ? readFileSync(portFile, 'utf8').trim() : ''
+  if (!/^[0-9]+$/.test(port)) throw new Error('the fake endpoint did not start within 60 s')
   const head = () => g('rev-parse', 'HEAD')
   const state = (patch = {}) => {
     const commit = head()
@@ -168,8 +177,22 @@ function setup({ member = true, postMediaApproved = false } = {}) {
     if (patch.gh) s.gh = { 'repos/test/repo': { owner: { login: 'founder' } }, ...patch.gh }
     writeFileSync(join(dir, 'state.json'), JSON.stringify(s))
   }
+  // The protected staging tip as GitHub would report it: the branch (protected, at
+  // this commit) and the commit (signed by GitHub when PR #1 was merged).
+  const releaseApi = (sha, over = {}) => ({
+    'repos/test/repo/branches/staging': { name: 'staging', protected: true, commit: { sha }, ...(over.branch ?? {}) },
+    'repos/test/repo/rules/branches/staging': over.rules ?? [{ type: 'pull_request', parameters: { required_approving_review_count: 0 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'App (types, unit tests, build, secret scan)' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }],
+    [`repos/test/repo/commits/${sha}`]: { sha, committer: { login: 'web-flow' }, commit: { message: 'Merge pull request #1 from test/release', verification: { verified: true, reason: 'valid' } }, ...(over.commit ?? {}) },
+  })
   const run = (args) => {
     writeFileSync(join(dir, 'log'), '')
+    // Unless a test says otherwise, staging deploys run at the protected, verified staging tip (HEAD).
+    const s0 = JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))
+    if (!s0.noStagingSync) {
+      g('push', '-q', '-f', 'origin', 'HEAD:refs/heads/staging')
+      s0.gh = { ...(s0.gh ?? {}), ...releaseApi(head(), s0.releaseOver ?? {}) }
+      writeFileSync(join(dir, 'state.json'), JSON.stringify(s0))
+    }
     const r = spawnSync('node', [join(repo, 'scripts/functions/deploy.mjs'), ...args], {
       cwd: repo, encoding: 'utf8',
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_STATE: join(dir, 'state.json'), FAKE_LOG: join(dir, 'log'), FAKE_DIR: dir, FUNCTIONS_TEST_GITHUB_REPO: 'test/repo', FUNCTIONS_TEST_BASE_URL: `http://127.0.0.1:${port}` },
@@ -179,7 +202,7 @@ function setup({ member = true, postMediaApproved = false } = {}) {
   }
   const st = () => JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))
   const evidence = () => readFileSync(join(repo, 'docs/function-evidence-log.md'), 'utf8')
-  return { dir, repo, g, head, state, run, st, evidence, cleanup: () => { endpoint.kill(); rmSync(dir, { recursive: true, force: true }) } }
+  return { dir, repo, g, head, state, run, st, evidence, releaseApi, cleanup: () => { endpoint.kill(); rmSync(dir, { recursive: true, force: true }) } }
 }
 function dbRun(commit, over = {}) {
   return { id: 500, path: '.github/workflows/deploy-db-members-production.yml', event: 'workflow_dispatch', head_branch: 'main', display_title: `member database check at ${commit}`, head_sha: commit, actor: { login: 'founder' }, triggering_actor: { login: 'founder' }, status: 'completed', conclusion: 'success', updated_at: new Date().toISOString(), ...over }
@@ -386,9 +409,93 @@ test('refusals before anything is deployed', () => {
     r = t.run(deployArgs('avatar', STAGING, c))
     assert.match(r.out, /not clean/); assert.equal(r.deploys.length, 0)
     t.g('commit', '-q', '-am', 'local only')
+    t.state({ noStagingSync: true })
     r = t.run(deployArgs('avatar', STAGING, t.head()))
+    assert.match(r.out, /not on origin\/staging/); assert.equal(r.deploys.length, 0)
+    // Member Production is anchored to main: a commit that is only on staging is refused.
+    t.g('push', '-q', '-f', 'origin', 'HEAD:refs/heads/staging')
+    t.state({ noStagingSync: true, gh: { 'repos/test/repo/actions/runs/500': dbRun(t.head()), 'repos/test/repo/actions/runs/500/jobs': dbJobs('success') } })
+    r = t.run(deployArgs('avatar', MEMBER, t.head()))
     assert.match(r.out, /not on origin\/main/); assert.equal(r.deploys.length, 0)
   } finally { t.cleanup() }
+})
+
+test('independent staging release: staging deploys only the protected, verified, reviewed staging tip', () => {
+  const t = setup()
+  try {
+    const c = t.head()
+    for (const [what, over, re] of [
+      ['an unprotected staging branch (no ruleset)', { rules: [] }, /staging branch is not protected as required/],
+      ['a ruleset that allows force pushes', { rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 0 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'x' }] } }, { type: 'deletion' }] }, /missing rules: non_fast_forward/],
+      ['a staging tip at another commit (GitHub view)', { branch: { commit: { sha: 'e'.repeat(40) } } }, /not the current tip of staging/],
+      ['an unsigned commit', { commit: { commit: { message: 'Merge pull request #1 from test/release', verification: { verified: false, reason: 'unsigned' } } } }, /signature is not verified by GitHub \(unsigned\)/],
+      ['a commit pushed directly (not made by GitHub)', { commit: { committer: { login: 'founder' } } }, /not made by GitHub merging a pull request/],
+      ['a commit that names no pull request', { commit: { commit: { message: 'direct change', verification: { verified: true, reason: 'valid' } } } }, /does not name the pull request/],
+    ]) {
+      t.state({ releaseOver: over })
+      const r = t.run(deployArgs('avatar', STAGING, c))
+      assert.equal(r.code, 1, what); assert.match(r.out, re, what); assert.equal(r.deploys.length, 0, what)
+    }
+    // GitHub can't be read: refused (fail closed).
+    t.state({ noStagingSync: true })
+    let r = t.run(deployArgs('avatar', STAGING, c))
+    assert.equal(r.code, 1); assert.match(r.out, /staging branch could not be read/); assert.equal(r.deploys.length, 0)
+    // On staging but no longer its tip (staging moved on): refused before anything is called.
+    writeFileSync(join(t.repo, 'docs/later.md'), 'later\n'); t.g('add', '-A'); t.g('commit', '-q', '-m', 'later')
+    t.g('push', '-q', '-f', 'origin', 'HEAD:refs/heads/staging')
+    t.g('checkout', '-q', c)
+    t.state({ noStagingSync: true })
+    r = t.run(deployArgs('avatar', STAGING, c))
+    assert.equal(r.code, 1); assert.match(r.out, /not the current tip of origin\/staging/); assert.equal(r.deploys.length, 0)
+    assert.ok(!r.calls.some((x) => x[0] === 'supabase' && x[1] === 'functions'), 'no functions call')
+  } finally { t.cleanup() }
+})
+
+test('classify-posts: deployed to staging only (stand-in provider, no key); never member Production, whatever the approvals say', () => {
+  const t = setup({ postMediaApproved: true })
+  try {
+    if (!existsSync(join(t.repo, 'supabase/functions/classify-posts/index.ts'))) {
+      // A branch without the classification worker (main): a stand-in, for the deploy mechanics only.
+      mkdirSync(join(t.repo, 'supabase/functions/classify-posts'), { recursive: true })
+      writeFileSync(join(t.repo, 'supabase/functions/classify-posts/index.ts'), "import { BUILD_HEADER } from '../_shared/policy.ts'\nDeno.serve(() => new Response(null, { status: 404, headers: { [BUILD_HEADER]: 'x' } }))\n")
+      t.g('add', '-A'); t.g('commit', '-q', '-m', 'classify-posts stand-in'); t.g('push', '-q', 'origin', 'main')
+    }
+    const c = t.head()
+    t.state()
+    let r = t.run(deployArgs('classify-posts', MEMBER, c))
+    assert.equal(r.code, 1); assert.match(r.out, /classify-posts is deployed to staging only/); assert.equal(r.calls.length, 0, 'refused before any call')
+    r = t.run(['rollback', '--target', 'member-production', '--function', 'classify-posts', '--commit', c, '--confirm', phraseFor('rollback', 'classify-posts', MEMBER, c), '--operator', 'founder', '--reason', 'test reason', '--db-check-run', '500'])
+    assert.equal(r.code, 1); assert.match(r.out, /staging only/); assert.equal(r.calls.length, 0)
+    // On member Production it is an unexpected function: any other deploy there refuses while it is present.
+    t.state({ functions: { [MEMBER]: [{ slug: 'classify-posts', version: 1, status: 'ACTIVE', verify_jwt: false }] } })
+    r = t.run(deployArgs('avatar', MEMBER, c))
+    assert.match(r.out, /unexpected function\(s\): classify-posts/); assert.equal(r.deploys.length, 0)
+    // Staging: deployed like any other function, at the verified staging tip, read back through its worker route.
+    t.state()
+    r = t.run(deployArgs('classify-posts', STAGING, c))
+    assert.equal(r.code, 0, r.out)
+    assert.equal(r.deploys.length, 1)
+    assert.deepEqual(r.deploys[0].slice(0, 9), ['supabase', 'functions', 'deploy', 'classify-posts', '--project-ref', STAGING, '--no-verify-jwt', '--use-api', '--workdir'])
+    const out = JSON.parse(r.out.slice(r.out.indexOf('{')))
+    assert.equal(out.state, 'deployed, unverified')
+    assert.match(out.next, /from the staging branch with target staging, function classify-posts/)
+    // Once there, later staging deploys of other functions still work (it is expected on staging).
+    r = t.run(deployArgs('post-media', STAGING, c))
+    assert.equal(r.code, 0, r.out)
+  } finally { t.cleanup() }
+})
+
+test('unit: the ledger records classify-posts on staging only; rollbacks verified on the staging branch count for staging only', () => {
+  const c = 'a'.repeat(40)
+  const e = { target: 'staging', ref: STAGING, function: 'classify-posts', commit: c, version: 1, build: `${c}.${'b'.repeat(64)}`, approvedBy: 'founder', approvedAt: '2026-12-03', verifyRunId: 9 }
+  assert.deepEqual(ledgerProblems({ deployments: [e] }), [])
+  assert.deepEqual(ledgerProblems({ deployments: [{ ...e, target: 'member-production', ref: MEMBER }] }), ['deployment 1: classify-posts may only be recorded on staging'])
+  const run = (over) => ({ id: 9, path: '.github/workflows/verify-functions.yml', event: 'workflow_dispatch', head_branch: 'staging', actor: { login: 'founder' }, triggering_actor: { login: 'founder' }, status: 'completed', conclusion: 'success', display_title: `verify staging avatar deployed ${c} v1`, ...over })
+  const entry = { function: 'avatar', commit: c, version: 1, verifyRunId: 9 }
+  assert.doesNotThrow(() => checkVerifyRun(run(), entry, 'staging', { owner: 'founder' }))
+  assert.doesNotThrow(() => checkVerifyRun(run({ head_branch: 'main' }), entry, 'staging', { owner: 'founder' }), 'verified on main before the independent release')
+  assert.throws(() => checkVerifyRun(run({ head_branch: 'claude/x' }), entry, 'staging', { owner: 'founder' }), /started by hand on staging or main/)
+  assert.throws(() => checkVerifyRun(run({ head_branch: 'staging', display_title: `verify member-production avatar deployed ${c} v1` }), entry, 'member-production', { owner: 'founder' }), /started by hand on main/)
 })
 
 test('after the deploy: JWT on, an unexpected function, an unchanged version, inexact source or an old served build fail verification', () => {

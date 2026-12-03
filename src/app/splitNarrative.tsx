@@ -341,7 +341,9 @@ export const QUALIFY_TITLE = 'How close you are to qualifying'
 
 /** The member's level, from the server's progression: "Level 3 of 6, Contributor · 1,260 points to Influencer". */
 export function LevelLine({ p }: { p: ConnectionProgress }) {
-  if (!p.levelName) return null
+  // With clique_loyalty on, Boost statuses (per Clique creator) replace the levels.
+  const boost = useConnection()?.boost
+  if (!p.levelName || boost) return null
   const of = p.levels.length > 0 ? ` of ${p.levels.length}` : ''
   const next = p.nextName && p.remaining !== null && p.remaining > 0 ? ` · ${fmt(p.remaining)} points to ${p.nextName}` : ''
   return (

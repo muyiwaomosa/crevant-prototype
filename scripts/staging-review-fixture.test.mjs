@@ -15,11 +15,11 @@ const walk = (dir) => readdirSync(join(root, dir)).flatMap((n) => (statSync(join
 
 const WORKFLOW = '.github/workflows/staging-review-fixture.yml'
 const SQL = 'scripts/db/staging-review-fixture.sql'
-const OWNER_IF = "    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"
+const OWNER_IF = "    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"
 const STAGING_REF = 'kpudeppgokpjhvaqrprn'
 const MENTIONS = /review[-_]fixture|STAGING_FIXTURE_MEMBER_EMAIL|staging-fixture\.invalid/i
 
-test('the fixture workflow is started by hand only, from main, by the owner only', () => {
+test('the fixture workflow is started by hand only, from the protected staging branch, by the owner only', () => {
   const t = read(WORKFLOW)
   assert.match(t, /^on:\n {2}workflow_dispatch:$/m)
   assert.doesNotMatch(t, /^ {2}(push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch|workflow_call):/m)
