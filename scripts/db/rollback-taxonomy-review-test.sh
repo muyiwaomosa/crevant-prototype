@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests the staging rollback of 20270112000000 (SP-MVP-EXT-001 round 3,
 # stream T: taxonomy review, the focus consent trigger, Discover settings on
-# the deletion register and in the access copy),
+# the deletion register and in the access copy; integration 3: app_features
+# and discover.member_targets replaced, restored by the rollback),
 # scripts/db/staging-rollback-taxonomy-review.sql, against a LOCAL Supabase
 # database. Called by scripts/db/rollback-test.sh, newest first.
 set -uo pipefail
@@ -32,6 +33,22 @@ check_then_apply "select to_regclass('taxonomy.review_delegates') is null and to
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'feature_switches_feature_check')) ~ 'goal_discover'
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'deletion_register_kind_check')) !~ 'discover_settings'
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'deletion_register_kind_check')) ~ 'creator_signals'"
+# app_features and discover.member_targets come back exactly as 20270110000000 and 20270111000000 wrote them
+# (compared with the function bodies in those migration files).
+body_md5() { python3 - "$1" "$2" <<'PY'
+import hashlib, sys
+s = open(sys.argv[1]).read()
+i = s.index(sys.argv[2]); i = s.index('as $$', i) + len('as $$'); j = s.index('\n$$;', i) + 1
+print(hashlib.md5(s[i:j].encode()).hexdigest())
+PY
+}
+want="$(body_md5 supabase/migrations/20270110000000_clique_loyalty_engine.sql 'create or replace function public.app_features()'),$(body_md5 supabase/migrations/20270111000000_discover_ranking.sql 'create function discover.member_targets(p_member uuid)')"
+got=$(q "select md5(prosrc) from pg_proc where oid = 'public.app_features()'::regprocedure")","$(q "select md5(prosrc) from pg_proc where oid = 'discover.member_targets(uuid)'::regprocedure")
+if [ "$got" = "$want" ]; then
+  ok "app_features and discover.member_targets are restored as 20270110000000 and 20270111000000 wrote them"
+else
+  bad "app_features or discover.member_targets not restored ($got, expected $want)"
+fi
 after=$(kept)
 if [ "${after%|*}" = "${KEPT_BEFORE%|*}" ] && [ "${after##*|}" = "$(sed 's/,taxonomy_delegated_review=false//; s/^taxonomy_delegated_review=false,//' <<<"${KEPT_BEFORE##*|}")" ]; then
   ok "every member, post, video session and other switch is kept"

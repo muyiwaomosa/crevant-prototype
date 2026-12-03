@@ -632,6 +632,26 @@ test('a held migration released before a held one it needs is refused, older or 
     assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000'])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
+  // Integration 3: each round 3 migration released on top of the round 2 unit is itself a unit; T alone is refused.
+  for (const v of round3) {
+    withFixture((fx) => {
+      fx.release(['20261225000000', ...six, ...round2, v])
+      assert.deepEqual(fx.problems(), [], `the ten with the official account and ${v} are a release unit`)
+    })
+  }
+  withFixture((fx) => {
+    // Stream A with B2's unit only (no switch, no app_features): accepted while T, L and C2 stay held.
+    fx.release(['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000', '20270109000000', '20270114000000'])
+    assert.deepEqual(fx.problems(), [], 'stream A with the classification unit is a release unit')
+  })
+  withFixture((fx) => {
+    // Stream T alone: its app_features names every earlier switch and it replaces discover.member_targets.
+    fx.release(['20270112000000'])
+    const p = fx.problems()
+    for (const x of ["uses the value 'clique_loyalty'", "uses the value 'goal_discover'", 'discover.member_targets']) {
+      assert.ok(p.some((l) => l.startsWith('R') && l.includes('20270112000000') && l.includes(x)), `${x}\n${p.join('\n')}`)
+    }
+  })
   withFixture((fx) => {
     // Loyalty alone is refused: it reads the newer Discover ranking and the older preferences and corrections.
     fx.release(['20270110000000'])
@@ -652,7 +672,8 @@ test('a held migration released before a held one it needs is refused, older or 
     20270109000000: ['20270104000000', '20270105000000', '20270106500000'],
     20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000'],
     20270111000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270108000000'],
-    20270112000000: ['20270104000000', '20270104100000', '20270104200000', '20270108000000', '20270111000000'],
+    // Integration 3: 20270112000000 replaces app_features (naming every switch) and discover.member_targets.
+    20270112000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270110000000', '20270111000000'],
     20270113000000: ['20261225000000', '20270106000000', '20270110000000'],
     20270114000000: ['20270105000000', '20270109000000'],
   })
@@ -671,8 +692,9 @@ test('a held migration released before a held one it needs is refused, older or 
   // Round 3 stream L redefines C2's award path and progress: never without C2 (C2 alone stays possible).
   assert.deepEqual([...closure('20270113000000')].sort(), [...closure('20270110000000'), '20270113000000'].sort())
   assert.deepEqual([...closure('20270111000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000'])
-  // Round 3, stream T: with the stores it reads, the preferences and the Discover ranking.
-  assert.deepEqual([...closure('20270112000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000', '20270112000000'])
+  // Round 3, stream T: its app_features names every switch (integration 3), so it closes over all ten plus the
+  // official account, like the loyalty engine; L closes over C2's; A over B2's only (it names no switch).
+  assert.deepEqual([...closure('20270112000000')].sort(), ['20261225000000', ...six, ...round2, '20270112000000'].sort())
   // Round 3 stream A releases only with the classification unit it replaces the gate of (B2's closure).
   assert.deepEqual([...closure('20270114000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000', '20270114000000'])
   assert.equal(six.length, 6)

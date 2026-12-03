@@ -10,8 +10,8 @@ SQL=scripts/db/staging-rollback-loyalty-structure.sql
 PHRASE='REMOVE STAGING LOYALTY STRUCTURE'
 V=20270113000000
 PRESENT="to_regclass('sim.loyalty_authority_events') is not null and to_regprocedure('ops.set_loyalty_candidate_in_force(text, text, text)') is not null"
-NEXT_SQL=scripts/db/staging-rollback-discover-ranking.sql
-NEXT_LABEL='the Discover ranking'
+NEXT_SQL=scripts/db/staging-rollback-taxonomy-review.sql
+NEXT_LABEL='the taxonomy review'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "a configuration put in force" "select ops.set_loyalty_fallback_in_force('founder', 'rollback test');" "control changes, awards or ledger entries"

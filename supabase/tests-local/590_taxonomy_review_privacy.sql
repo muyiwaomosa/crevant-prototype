@@ -22,7 +22,9 @@
 --      clearing it while on) is on the deletion register, member id only;
 --      the restore step turns it off again;
 --   6. the access copy holds the Discover settings, focus areas, consents
---      and P18 decisions whatever the switches, and is the member's own.
+--      and P18 decisions whatever the switches, and is the member's own;
+--   7. (integration 3) a consent-required aspiration is never offered through
+--      a broader life area or domain selection without consent.
 --
 --   F 0001 founder   D 0002 delegate   M 0003 member   X 0004 member   C 0005 creator
 \set ON_ERROR_STOP on
@@ -438,6 +440,102 @@ begin
     raise exception 'FAIL: access copy: visitors can call it';
   end if;
   raise notice 'PASS: access copy: app_my_personalisation_copy holds the Discover settings (behavioural opt-in and since when, perspectives), focus areas with priorities, consents with wording versions and every P18 decision, with every switch off; each member sees only their own; not for visitors';
+end $$;
+
+-- ===========================================================================
+-- 7. Integration 3 (defect found by stream T): a consent-required aspiration
+-- is never offered through a broader life area or domain selection without
+-- consent. A second fixture release where the cultural community aspiration
+-- (high) is the ONLY route to one topic (top.heritage_language), and its
+-- route is marked active in this rolled-back fixture only (what approving
+-- batch T-B03 would do; no real mapping is approved).
+\o /dev/null
+select taxonomy.activate_version(taxonomy.load_version($j${
+  "release": "tr-test-2", "source": {},
+  "nodes": [
+    {"id": "dim.community", "kind": "dimension", "label": "Community"},
+    {"id": "dom.community.belonging", "kind": "domain", "parent": "dim.community", "label": "Belonging", "sensitivity": "elevated"},
+    {"id": "goal.community.belonging.culture", "kind": "focus_area", "parent": "dom.community.belonging", "label": "Connect with my cultural community", "sensitivity": "high", "intention_type": "explore"},
+    {"id": "goal.community.belonging.local", "kind": "focus_area", "parent": "dom.community.belonging", "label": "Get to know my neighbours", "intention_type": "explore"},
+    {"id": "out.heritage", "kind": "outcome", "label": "Heritage"},
+    {"id": "out.neighbourhood", "kind": "outcome", "label": "Neighbourhood"},
+    {"id": "cap.heritage_language", "kind": "capability", "label": "Heritage language"},
+    {"id": "cap.hosting", "kind": "capability", "label": "Hosting"},
+    {"id": "int.community", "kind": "interest", "label": "Community & giving back"},
+    {"id": "top.local_events", "kind": "topic", "parent": "int.community", "label": "Local events"},
+    {"id": "top.heritage_language", "kind": "topic", "parent": "int.community", "label": "Heritage languages"}
+  ],
+  "mappings": [
+    {"from": "dim.community", "relation": "explores", "to": "top.local_events"},
+    {"from": "goal.community.belonging.local", "relation": "leads_to", "to": "out.neighbourhood"},
+    {"from": "out.neighbourhood", "relation": "needs", "to": "cap.hosting"},
+    {"from": "cap.hosting", "relation": "maps_to", "to": "top.local_events"},
+    {"from": "goal.community.belonging.culture", "relation": "leads_to", "to": "out.heritage"},
+    {"from": "out.heritage", "relation": "needs", "to": "cap.heritage_language"},
+    {"from": "cap.heritage_language", "relation": "maps_to", "to": "top.heritage_language"}
+  ]}$j$, 'test', 'integration 3 fixture'), 'test', 'integration 3 fixture');
+select taxonomy.review_mapping((select id from taxonomy.versions where release = 'tr-test-2'), m[1], m[2], m[3], 'active',
+                               'founder:test-fixture', 'test', 'fixture only: as if batch T-B03 were approved')
+from (values (array['goal.community.belonging.culture', 'leads_to', 'out.heritage']), (array['goal.community.belonging.local', 'leads_to', 'out.neighbourhood']),
+             (array['out.heritage', 'needs', 'cap.heritage_language']), (array['out.neighbourhood', 'needs', 'cap.hosting']),
+             (array['cap.heritage_language', 'maps_to', 'top.heritage_language']), (array['cap.hosting', 'maps_to', 'top.local_events']),
+             (array['dim.community', 'explores', 'top.local_events'])) x(m)
+where (select review_status from taxonomy.mappings where version_id = (select id from taxonomy.versions where release = 'tr-test-2')
+       and from_id = m[1] and relation = m[2] and to_id = m[3]) <> 'active';
+\o
+do $$
+declare
+  v_ver bigint := (select id from taxonomy.versions where release = 'tr-test-2');
+  t jsonb;
+  sel text;
+  has_heritage boolean;
+begin
+  perform pg_temp.switch('focus_areas', true);
+  if taxonomy.active_version() <> v_ver
+     or exists (select 1 from taxonomy.mappings where version_id = v_ver and review_status <> 'active')
+     or (select sensitivity from taxonomy.nodes where version_id = v_ver and id = 'goal.community.belonging.culture') <> 'high'
+     or focus.needs_consent('dim.community') then
+    raise exception 'FAIL: broader selection: the fixture is not as intended (every route active, culture high, Community needs no consent)';
+  end if;
+  -- The member chooses the whole life area, then the domain: no consent asked (Community is standard).
+  foreach sel in array array['dim.community', 'dom.community.belonging'] loop
+    perform pg_temp.call('0002', format('select public.app_set_focus_areas(%L::jsonb)', jsonb_build_array(jsonb_build_object('id', sel))));
+    if not exists (select 1 from focus.member_selections where member_id = pg_temp.u('0002') and node_id = sel)
+       or exists (select 1 from focus.member_consents where member_id = pg_temp.u('0002') and ended_at is null) then
+      raise exception 'FAIL: broader selection: the fixture selection % was not stored without consent', sel;
+    end if;
+    t := discover.member_targets(pg_temp.u('0002'));
+    if not exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.local_events' and e.value ->> 'route' in ('aspiration', 'capability')) then
+      raise exception 'FAIL: broader selection: the control (the ordinary aspiration''s topic) is not offered through %, so the check below proves nothing: %', sel, t;
+    end if;
+    if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language' and e.value ->> 'route' in ('aspiration', 'capability')) then
+      raise exception 'FAIL: broader selection: choosing % offered the cultural community aspiration''s route without consent: %', sel, t;
+    end if;
+  end loop;
+  -- With the express consent, the same broader choice reaches it: the gate is the consent, nothing else.
+  perform pg_temp.call('0002', 'select public.app_grant_focus_consent(''dim.community'', ''focus-consent-community-v1'')');
+  t := discover.member_targets(pg_temp.u('0002'));
+  has_heritage := exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language' and e.value ->> 'route' in ('aspiration', 'capability'));
+  if not has_heritage then
+    raise exception 'FAIL: broader selection: with consent the aspiration''s route is still missing: %', t;
+  end if;
+  -- Withdrawing ends it at once (the selection under the life area goes too).
+  perform pg_temp.call('0002', 'select public.app_withdraw_focus_consent(''dim.community'')');
+  t := discover.member_targets(pg_temp.u('0002'));
+  if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language') then
+    raise exception 'FAIL: broader selection: after withdrawal the aspiration''s route is still offered: %', t;
+  end if;
+  -- A selection that predates the consent trigger (a direct write with the trigger bypassed) is also not served.
+  alter table focus.member_selections disable trigger member_selections_high_consent;
+  insert into focus.member_selections (member_id, node_id, kind, dimension_id) values (pg_temp.u('0002'), 'goal.community.belonging.culture', 'focus_area', 'dim.community');
+  alter table focus.member_selections enable trigger member_selections_high_consent;
+  t := discover.member_targets(pg_temp.u('0002'));
+  if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language') then
+    raise exception 'FAIL: broader selection: a consent-less selection of the aspiration itself was served: %', t;
+  end if;
+  delete from focus.member_selections where member_id = pg_temp.u('0002');
+  perform pg_temp.switch('focus_areas', false);
+  raise notice 'PASS: broader selection: choosing Community or Belonging (no consent asked) never offers the cultural community aspiration''s route, even with every mapping on it active; with the express consent the same choice reaches it, withdrawing ends it, and a consent-less selection of the aspiration itself is not served';
 end $$;
 
 rollback;

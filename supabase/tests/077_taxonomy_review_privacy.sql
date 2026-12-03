@@ -14,7 +14,9 @@
 -- empty search path; the consent trigger guards focus selections; turning
 -- behavioural Discover personalisation off reaches the deletion register
 -- (kind discover_settings) and the restore step is owner only; the access
--- copy reads the Discover settings for the signed-in member only.
+-- copy reads the Discover settings for the signed-in member only; the last
+-- app_features names every switch, taxonomy_delegated_review included; Discover
+-- reaches a consent-required aspiration only with consent (integration 3).
 
 \set ON_ERROR_STOP on
 select to_regprocedure('public.app_taxonomy_delegate_review_mapping(bigint, text, text, text, text, text, text)') is not null as taxonomy_review_applied \gset
@@ -131,6 +133,21 @@ begin
   if pg_get_constraintdef((select oid from pg_constraint where conrelid = 'ops.deletion_register'::regclass and conname = 'deletion_register_kind_check')) !~ 'discover_settings'
      or not exists (select 1 from pg_trigger where tgrelid = 'discover.member_settings'::regclass and tgname = 'member_settings_behavioural_register' and tgenabled = 'O') then
     bad := bad || 'turning behavioural Discover personalisation off does not reach the deletion register'::text;
+  end if;
+
+  -- Integration 3: the last app_features definition names every SP-MVP-EXT-001 switch, round 3's included.
+  foreach t in array array['focus_areas', 'creator_profiles', 'content_classification', 'reading_sessions',
+                           'member_preferences', 'observed_summary_consent', 'label_proposals', 'classification_outcomes',
+                           'classification_real_provider', 'clique_loyalty', 'goal_discover', 'taxonomy_delegated_review'] loop
+    if position(pg_catalog.format('%L, ops.feature_on(%L)', t, t) in (select prosrc from pg_proc where oid = 'public.app_features()'::regprocedure)) = 0 then
+      bad := bad || ('app_features does not name the ' || t || ' switch');
+    end if;
+  end loop;
+  -- Integration 3: Discover reaches a consent-required aspiration only with an active consent to its life area,
+  -- also through a broader selection.
+  src := (select prosrc from pg_proc where oid = 'discover.member_targets(uuid)'::regprocedure);
+  if position('g.sensitivity <> ''high''' in src) = 0 or position('focus.member_consents' in src) = 0 then
+    bad := bad || 'Discover can offer a consent-required aspiration through a broader life area without consent'::text;
   end if;
 
   if cardinality(bad) > 0 then

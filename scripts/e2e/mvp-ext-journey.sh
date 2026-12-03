@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SP-MVP-EXT-001 end-to-end journey (rounds 1 and 2) on a LOCAL Supabase
+# SP-MVP-EXT-001 end-to-end journey (rounds 1 to 3) on a LOCAL Supabase
 # stack, in one repeatable run:
 #   1. the round 2 switches off (mvp-ext-journey.mjs reset), then the original
 #      intelligence journey (26 checks; it expects a reading qualification to
@@ -14,6 +14,10 @@
 #      with the candidate's typed phrase, and adds the round 3 cases: an open
 #      earns nothing, a late reading never pays its own bonus, a block costs
 #      no Clique slot, and the emergency controls' authority and review date.
+#      Integration 3 adds, when applied: stream T (the Ask purpose in member
+#      wording, cultural community consent, the Discover settings in the
+#      access copy and on the deletion register) and stream A (the
+#      classification gate failing closed with the stand-in provider).
 #
 # Point it at a running local stack that has every migration applied (its own
 # project id and ports; never a shared or hosted one):

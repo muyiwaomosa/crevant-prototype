@@ -10,8 +10,8 @@ SQL=scripts/db/staging-rollback-classification-fail-closed.sql
 PHRASE='REMOVE STAGING CLASSIFICATION FAIL CLOSED'
 V=20270114000000
 PRESENT="position('prices_not_set' in (select prosrc from pg_proc where oid = to_regprocedure('intel.gate(bigint)'))) > 0"
-NEXT_SQL=scripts/db/staging-rollback-discover-ranking.sql
-NEXT_LABEL='the Discover ranking'
+NEXT_SQL=scripts/db/staging-rollback-loyalty-structure.sql
+NEXT_LABEL='the loyalty structure'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "the real provider switch on" "update ops.feature_switches set enabled = true where feature = 'classification_real_provider';" "classification_real_provider switch is on"

@@ -28,6 +28,14 @@
 // slot, a delegate's emergency pause carries its review date, and an
 // unrecorded actor is refused.
 //
+// Round 3 (integration 3), when applied: stream T (20270112000000) the Ask
+// purpose in natural member wording, express consent for the cultural
+// community aspiration (also never reached through Community without it),
+// and the Discover settings in the member's access copy and on the deletion
+// register; stream A (20270114000000) the classification gate failing
+// closed with the stand-in provider (caps of zero, an external provider
+// without prices) and recovering once the caps are set again.
+//
 // Usage: node scripts/e2e/mvp-ext-journey.mjs [reset]
 //   reset   only switch the round 2 switches off and put back loyalty-v0 and
 //           the emergency controls (before the original journey runs)
@@ -45,9 +53,9 @@ if (!/@(127\.0\.0\.1|localhost):/.test(DB_URL) || !/^http:\/\/(127\.0\.0\.1|loca
   throw new Error('Refusing: the journey only runs against a local stack.')
 }
 
-// The round 2 switches (all created off by their migrations).
+// The round 2 switches and round 3's taxonomy_delegated_review (all created off by their migrations).
 const ROUND2 = ['member_preferences', 'observed_summary_consent', 'label_proposals', 'classification_outcomes',
-  'classification_real_provider', 'clique_loyalty', 'goal_discover']
+  'classification_real_provider', 'clique_loyalty', 'goal_discover', 'taxonomy_delegated_review']
 const ALL = ['focus_areas', 'creator_profiles', 'content_classification', 'reading_sessions', ...ROUND2]
 const ACTOR = 'mvp-ext-journey'
 
@@ -132,6 +140,10 @@ const newPost = async (u, body, topic) => {
 // The worker, as deployed, with the stub provider wrapped to count calls.
 const calls = []
 const countingStub = { ...stubProvider, async classify(req, tax, model, prices) { calls.push(req.text); return stubProvider.classify(req, tax, model, prices) } }
+// Round 3 (stream A): a stand-in registered under the external provider's name, which only counts; it never reaches
+// the network. The gate must refuse before it is ever asked.
+const externalCalls = []
+const countingExternal = { ...stubProvider, async classify(req, tax, model, prices) { externalCalls.push(req.text); return stubProvider.classify(req, tax, model, prices) } }
 const deps = {
   serviceRpc: async (fn, body) => {
     try {
@@ -139,7 +151,7 @@ const deps = {
       return r.ok ? { ok: true, data: r.data } : { ok: false, status: r.status, code: 'rpc_failed' }
     } catch { return { ok: false, status: 503, code: 'unavailable' } }
   },
-  providers: { stub: countingStub },
+  providers: { stub: countingStub, anthropic: countingExternal },
   fallbackTaxonomy: null,
   workerKeyMatches: () => false,
   now: () => Date.now(),
@@ -576,6 +588,75 @@ try {
   }
 
   // =========================================================================
+  // 8. Round 3, stream T (20270112000000): Ask, cultural community consent, Discover settings in the access copy
+  const [{ tApplied }] = await sql`select to_regprocedure('public.app_my_personalisation_copy()') is not null as "tApplied"`
+  if (tApplied) {
+    const taxM = await as(M, 'app_taxonomy')
+    const ask = (taxM.nodes ?? []).find((n) => n.id === 'pur.ask')
+    const [{ snap }] = await sql`select taxonomy.classifier_snapshot() -> 'facets' -> 'purpose' ? 'pur.ask' as snap`
+    ok(ask?.member_label === 'Asking for ideas or help' && snap === true,
+       'the Ask purpose is offered to the classifier and shown to members as "Asking for ideas or help"', ask)
+    const T1 = await mk('culture')
+    const noCons = await attempt(T1, 'app_set_focus_areas', { p_selections: [{ id: 'goal.community.belonging.culture' }] })
+    const community = await attempt(T1, 'app_set_focus_areas', { p_selections: [{ id: 'dim.community' }] })
+    const [{ reach }] = await sql`select exists (select 1 from focus.member_selections where member_id = ${T1.id} and node_id = 'goal.community.belonging.culture') as reach`
+    await as(T1, 'app_grant_focus_consent', { p_dimension: 'dim.community', p_consent_text: 'focus-consent-community-v1' })
+    const withCons = await attempt(T1, 'app_set_focus_areas', { p_selections: [{ id: 'goal.community.belonging.culture' }, { id: 'dim.community' }] })
+    await as(T1, 'app_withdraw_focus_consent', { p_dimension: 'dim.community' })
+    const [{ left }] = await sql`select count(*)::int as left from focus.member_selections where member_id = ${T1.id} and node_id = 'goal.community.belonging.culture'`
+    ok(!noCons.ok && /consent_required/.test(noCons.error) && community.ok && !reach && withCons.ok && left === 0,
+       'Connect with my cultural community needs express consent even under Community (standard); choosing Community asks none and stores no aspiration; withdrawing removes it',
+       { noCons: noCons.error, community: community.ok, withCons: withCons.ok, left })
+    // The Discover settings in the member's own copy, and turning behavioural off on the deletion register.
+    const [{ n0 }] = await sql`select count(*)::int as n0 from ops.deletion_register where kind = 'discover_settings' and target_id = ${T1.id}`
+    await as(T1, 'app_set_discover_ranking_settings', { p_behavioural: true, p_perspectives: ['per.personal_experience'] })
+    const copy = await as(T1, 'app_my_personalisation_copy')
+    await as(T1, 'app_set_discover_ranking_settings', { p_behavioural: false, p_perspectives: [] })
+    const [{ n1 }] = await sql`select count(*)::int as n1 from ops.deletion_register where kind = 'discover_settings' and target_id = ${T1.id}`
+    const otherCopy = await as(O, 'app_my_personalisation_copy')
+    ok(copy.discover_settings?.stored === true && copy.discover_settings?.behavioural === true && copy.discover_settings?.behavioural_since
+       && copy.discover_settings?.perspectives?.[0]?.id === 'per.personal_experience' && Array.isArray(copy.focus?.consents) && copy.focus.consents.length >= 1
+       && n1 === n0 + 1 && otherCopy.discover_settings?.stored !== true,
+       'the member\'s data copy holds their Discover settings (behavioural since, perspectives) and focus consents; turning behavioural off is on the deletion register; nobody else sees it',
+       { discover: copy.discover_settings, registered: n1 - n0 })
+  }
+
+  // =========================================================================
+  // 9. Round 3, stream A (20270114000000): the classification gate fails closed, with the stand-in provider
+  const [{ aApplied }] = await sql`select position('prices_not_set' in (select prosrc from pg_proc where oid = 'intel.gate(bigint)'::regprocedure)) > 0 as "aApplied"`
+  if (aApplied) {
+    const state = async () => (await sql`select intel.gate(0) ->> 'state' as s`)[0].s
+    await drain()
+    // Caps of zero: a cap reached. Nothing is classified and the stand-in is never asked.
+    await as(F, 'app_founder_set_classification_settings', { p_daily_cap_usd: 0, p_monthly_cap_usd: 0, p_accept_threshold: 0.85, p_review_threshold: 0.7,
+      p_shadow_mode: true, p_provider: 'stub', p_model: 'stub-keyword-v1', p_prompt_version: 'p0', p_taxonomy_version: '', p_reason: 'journey: caps of zero' })
+    const capText = 'How I planned my first week as a team lead, step by step'
+    const pCap = await newPost(C, capText, 'learning')
+    calls.length = 0
+    await drain()
+    const capState = await state()
+    const [capLabels] = await sql`select count(*)::int as n from intel.post_labels where post_id = ${pCap}`
+    // An external provider name with its switch on, shadow mode on and no prices: refused before any call.
+    await sql`update intel.settings set provider = 'anthropic', model = 'stand-in-external', daily_cap_usd = 5, monthly_cap_usd = 50,
+                                        price_input_per_mtok_usd = 0, price_output_per_mtok_usd = 0, shadow_mode = true where id`
+    externalCalls.length = 0
+    await drain()
+    const priceState = await state()
+    const [priceLabels] = await sql`select count(*)::int as n from intel.post_labels where post_id = ${pCap}`
+    ok(['monthly_cap_reached', 'daily_cap_reached'].includes(capState) && !calls.includes(capText) && capLabels.n === 0
+       && priceState === 'prices_not_set' && externalCalls.length === 0 && priceLabels.n === 0,
+       'fail closed: caps of zero stop the stand-in before any call; an external provider with no prices is refused (prices_not_set) and never asked',
+       { capState, priceState, stub: calls.filter((t) => t === capText).length, external: externalCalls.length })
+    // The caps set again with the stand-in: the waiting post is classified once.
+    await classify(true, 'journey: caps back with the stand-in')
+    calls.length = 0
+    await drain()
+    const [afterLabels] = await sql`select count(*)::int as n from intel.post_labels where post_id = ${pCap}`
+    ok(await state() === 'ok' && calls.filter((t) => t === capText).length === 1 && afterLabels.n > 0,
+       'with the caps set again and the stand-in, the waiting post is classified with one call', { calls: calls.length, labels: afterLabels.n })
+  }
+
+  // =========================================================================
   // 7. Home unchanged
   const homeOn = await home()
   await setSwitches(ROUND2, false)
@@ -590,6 +671,10 @@ try {
   await setSwitches(ROUND2, false)
   await resetLoyalty()
   const s = saved.classification
+  await sql`update intel.settings set provider = ${s.provider}, model = ${s.model}, daily_cap_usd = ${s.daily_cap_usd}, monthly_cap_usd = ${s.monthly_cap_usd},
+                                      price_input_per_mtok_usd = ${s.price_input_per_mtok_usd}, price_output_per_mtok_usd = ${s.price_output_per_mtok_usd}
+                                  where id and (provider, model, daily_cap_usd, monthly_cap_usd, price_input_per_mtok_usd, price_output_per_mtok_usd)
+                                        is distinct from (${s.provider}, ${s.model}, ${s.daily_cap_usd}, ${s.monthly_cap_usd}, ${s.price_input_per_mtok_usd}, ${s.price_output_per_mtok_usd})`
   await sql`update intel.settings set shadow_mode = ${s.shadow_mode} where id and shadow_mode is distinct from ${s.shadow_mode}`
   await sql`update intel.settings set proposal_limits = ${sql.json(saved.limits.proposal_limits)} where id and proposal_limits is distinct from ${sql.json(saved.limits.proposal_limits)}`
   console.log('      restored: round 2 switches off, loyalty-v0, no emergency control, shadow mode and proposal limits as before; this run\'s Discover posts deleted')

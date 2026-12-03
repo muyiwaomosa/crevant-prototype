@@ -8,10 +8,13 @@
 -- HELD from member Production (supabase/members-held-migrations.txt): it
 -- builds on the held taxonomy (20270104000000), focus store (20270104100000),
 -- creator profile store (20270104200000), member preferences and P18
--- (20270108000000) and Discover ranking (20270111000000). It replaces NO
--- object an older migration defines: every change below is a new table, a
--- new function, a new trigger or a value added to a shared list by reading
--- and widening it (the hold guard's rules R1 to R4).
+-- (20270108000000) and Discover ranking (20270111000000). Integration 3
+-- added sections 6 and 7, which replace two objects of older HELD migrations
+-- (public.app_features of 20270110000000, discover.member_targets of
+-- 20270111000000), so this migration also needs every migration whose switch
+-- app_features names; every other change is a new table, a new function, a
+-- new trigger or a value added to a shared list by reading and widening it
+-- (the hold guard's rules R1 to R4).
 --
 --   1. Switch taxonomy_delegated_review, OFF.
 --   2. Delegated mapping review. 20270108000000's
@@ -63,6 +66,17 @@
 --      one place, whatever the switches: focus areas, consents and the
 --      introduction, the creator profile, the P18 decisions, and the Discover
 --      ranking settings (behavioural opt-in and since when, perspectives).
+--   6. (Integration 3) public.app_features() names taxonomy_delegated_review
+--      beside every earlier switch: the last definition names every switch.
+--   7. (Integration 3, defect found by stream T) Discover offered every
+--      aspiration beneath a whole life area or domain the member chose, so a
+--      member who chose Community would have been offered "Connect with my
+--      cultural community" (high) without the consent that choice needs on
+--      its own, once its mapping (batch T-B03) were approved.
+--      discover.member_targets now reaches a high sensitivity aspiration (or
+--      one under a high sensitivity domain) only while the member holds an
+--      active express consent to its life area, whether it was chosen
+--      directly or through a broader selection. No mapping is approved here.
 
 -- ---------------------------------------------------------------------------
 -- 1. The switch, off (widened from the list in force).
@@ -448,3 +462,156 @@ $$;
 comment on function public.app_my_personalisation_copy() is 'The signed-in member''s access copy of everything the SP-MVP-EXT-001 stores hold about them, whatever the switches: focus areas with priorities, consent records with wording versions, the pause and the introduction; the declared creator profile; every P18 opt-in and withdrawal; and the Discover ranking settings (behavioural opt-in and since when, perspectives, and the interests learned while it is on). The labels on each own post and own label proposals have their own access reads (app_my_post_labels, app_my_label_proposals). Own data only; nobody else, the founder included, can read it.';
 revoke all on function public.app_my_personalisation_copy() from public, anon;
 grant execute on function public.app_my_personalisation_copy() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. public.app_features(): 20270110000000's answer plus the round 3 switch
+-- taxonomy_delegated_review (integration 3). This is the last definition, so
+-- it names every SP-MVP-EXT-001 switch. The client reads a missing name as
+-- off, and no member screen uses this one yet.
+
+create or replace function public.app_features()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+begin
+  return pg_catalog.jsonb_build_object(
+    'ads', ops.feature_on('ads'),
+    'sharing', ops.feature_on('sharing'),
+    'video_posts', ops.feature_on('video_posts'),
+    'video_playback', ops.feature_on('video_playback'),
+    'progression', ops.feature_on('progression'),
+    'profile_reposts', ops.feature_on('profile_reposts'),
+    'follow_lists_public', ops.feature_on('follow_lists_public'),
+    'focus_areas', ops.feature_on('focus_areas'),
+    'creator_profiles', ops.feature_on('creator_profiles'),
+    'content_classification', ops.feature_on('content_classification'),
+    'reading_sessions', ops.feature_on('reading_sessions'),
+    'member_preferences', ops.feature_on('member_preferences'),
+    'observed_summary_consent', ops.feature_on('observed_summary_consent'),
+    'label_proposals', ops.feature_on('label_proposals'),
+    'classification_outcomes', ops.feature_on('classification_outcomes'),
+    'classification_real_provider', ops.feature_on('classification_real_provider'),
+    'clique_loyalty', ops.feature_on('clique_loyalty'),
+    'goal_discover', ops.feature_on('goal_discover'),
+    'taxonomy_delegated_review', ops.feature_on('taxonomy_delegated_review'),
+    'photos', coalesce((select m.photos_enabled from ops.media_settings m where m.id), false),
+    'rewards', not coalesce((select r.paused from sim.reward_settings r limit 1), false));
+end;
+$$;
+revoke all on function public.app_features() from public, anon;
+grant execute on function public.app_features() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 7. discover.member_targets: 20270111000000's definition, with one change in
+-- the goals step (integration 3, defect found by stream T): a consent
+-- required aspiration is never reached through a broader life area or domain
+-- selection without an active consent to that life area. Everything else is
+-- unchanged.
+
+create or replace function discover.member_targets(p_member uuid)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  c jsonb := discover.active_params();
+  v_ver bigint := taxonomy.active_version();
+  v_prio numeric := (c ->> 'priority_multiplier')::numeric;
+begin
+  return coalesce((
+    with
+    declared as (
+      select discover.interest_key(mt.topic, v_ver) as key, mt.topic as slug, t.label
+      from social.member_topics mt join social.topics t on t.slug = mt.topic and t.active
+      where mt.user_id = p_member
+    ),
+    sel as (
+      select s.node_id, s.kind, s.dimension_id, s.is_priority,
+             case when s.is_priority then v_prio else 1 end as m
+      from discover.focus_selections(p_member) s
+      where v_ver is not null
+        and exists (select 1 from taxonomy.nodes d where d.version_id = v_ver and d.id = s.dimension_id and d.kind = 'dimension' and d.status = 'active')
+    ),
+    -- The focus areas (goals) each selection stands for.
+    goals as (
+      select sel.node_id as sel_id, sel.dimension_id as dim, sel.m, g.id as goal_id
+      from sel
+      join taxonomy.nodes g on g.version_id = v_ver and g.kind = 'focus_area' and g.status = 'active'
+      left join taxonomy.nodes dom on dom.version_id = v_ver and dom.id = g.parent_id
+      where (g.id = sel.node_id or g.parent_id = sel.node_id or dom.parent_id = sel.node_id)
+        -- Integration 3: an aspiration that needs express consent (high itself, or under a high domain) only
+        -- with an active consent to its life area, chosen directly or through a broader life area or domain.
+        and ((g.sensitivity <> 'high' and coalesce(dom.sensitivity, 'standard') <> 'high')
+             or exists (select 1 from focus.member_consents fc
+                        where fc.member_id = p_member and fc.dimension_id = sel.dimension_id and fc.ended_at is null))
+    ),
+    -- Integration 2: only mappings in use (20270108000000: proposed_active or human reviewed active); a mapping
+    -- pending human review is stored but never served, here as in taxonomy.usable_mappings().
+    explores as (
+      select distinct sel.dimension_id as dim, max(sel.m) over (partition by sel.dimension_id) as m, mp.to_id as topic
+      from sel join taxonomy.mappings mp on mp.version_id = v_ver and mp.from_id = sel.dimension_id and mp.relation = 'explores'
+        and mp.review_status in ('proposed_active', 'active')
+    ),
+    ctx_interest as (
+      select distinct e.dim, e.m, par.id as interest_id, par.id as key, coalesce(par.member_label, par.label) as label, par.sensitivity
+      from explores e
+      join taxonomy.nodes t on t.version_id = v_ver and t.id = e.topic and t.kind = 'topic'
+      join taxonomy.nodes par on par.version_id = v_ver and par.id = t.parent_id and par.kind = 'interest' and par.status = 'active'
+    ),
+    ctx_topic as (
+      select distinct ci.dim, t.id as topic
+      from ctx_interest ci join taxonomy.nodes t on t.version_id = v_ver and t.parent_id = ci.interest_id and t.kind = 'topic' and t.status = 'active'
+    ),
+    cap_topic as (
+      select g.dim, max(g.m) as m, m3.to_id as topic
+      from goals g
+      join taxonomy.mappings m1 on m1.version_id = v_ver and m1.from_id = g.goal_id and m1.relation = 'leads_to' and m1.review_status in ('proposed_active', 'active')
+      join taxonomy.mappings m2 on m2.version_id = v_ver and m2.from_id = m1.to_id and m2.relation = 'needs' and m2.review_status in ('proposed_active', 'active')
+      join taxonomy.mappings m3 on m3.version_id = v_ver and m3.from_id = m2.to_id and m3.relation = 'maps_to' and m3.review_status in ('proposed_active', 'active')
+      join taxonomy.nodes t on t.version_id = v_ver and t.id = m3.to_id and t.kind = 'topic' and t.status = 'active'
+      group by g.dim, m3.to_id
+    ),
+    learned as (
+      select discover.interest_key(x.slug, v_ver) as key, t.label
+      from unnest(discover.learned_interests(p_member, c)) x(slug) join social.topics t on t.slug = x.slug
+    ),
+    targets as (
+      select d.key, 'interest' as kind, 'declared_interest' as route, (c ->> 'w_declared_interest')::numeric as w, null::text as dim,
+             coalesce(n.sensitivity, 'standard') as sens, coalesce(n.member_label, d.label) as label
+      from declared d left join taxonomy.nodes n on n.version_id = v_ver and n.id = d.key
+      union all
+      select ct.topic, 'topic', 'aspiration', (c ->> 'w_aspiration')::numeric * ct.m, ct.dim, n.sensitivity, coalesce(n.member_label, n.label)
+      from cap_topic ct join taxonomy.nodes n on n.version_id = v_ver and n.id = ct.topic
+      where exists (select 1 from ctx_topic x where x.dim = ct.dim and x.topic = ct.topic)
+      union all
+      select ct.topic, 'topic', 'capability', (c ->> 'w_capability_anchored')::numeric * ct.m, ct.dim, n.sensitivity, coalesce(n.member_label, n.label)
+      from cap_topic ct join taxonomy.nodes n on n.version_id = v_ver and n.id = ct.topic
+      where not exists (select 1 from ctx_topic x where x.dim = ct.dim and x.topic = ct.topic)
+      union all
+      select e.topic, 'topic', 'dimension', (c ->> 'w_dimension')::numeric * e.m, e.dim, n.sensitivity, coalesce(n.member_label, n.label)
+      from explores e join taxonomy.nodes n on n.version_id = v_ver and n.id = e.topic and n.status = 'active'
+      union all
+      select ci.key, 'interest', 'dimension_interest', (c ->> 'w_dimension_interest')::numeric * ci.m, ci.dim, ci.sensitivity, ci.label
+      from ctx_interest ci
+      union all
+      select l.key, 'interest', 'behavioural', (c ->> 'w_behavioural')::numeric, null, 'standard', l.label
+      from learned l
+      union all
+      select x.topic, 'topic', 'context', 0, x.dim, null, null from ctx_topic x
+      union all
+      select ci.key, 'interest', 'context', 0, ci.dim, null, null from ctx_interest ci
+    )
+    select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('key', t.key, 'kind', t.kind, 'route', t.route, 'w', t.w, 'dim', t.dim,
+                                                              'sens', t.sens, 'label', t.label)
+                                order by t.route, t.key, t.dim)
+    from targets t), '[]'::jsonb);
+end;
+$$;
+comment on function discover.member_targets(uuid) is 'The member''s Discover targets (declared interests, aspirations through outcomes, capabilities and topics with the context rule, the dimension''s topics and interests, behavioural interests when turned on, and the context anchors), weighted by the active parameters; priorities multiply, never exclude. An aspiration that needs express consent (high, or under a high domain) is reached only with an active consent to its life area, also through a broader selection (20270112000000). Computed on read; nothing stored. Server use only.';
+revoke all on function discover.member_targets(uuid) from public, anon, authenticated, service_role;
