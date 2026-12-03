@@ -145,3 +145,27 @@ Production, and again by you on Production after activation.
 | Migration conflicts across streams | One migration owner per stream, CI guards |
 | Holiday capacity | Front-load streams A to C before Dec 19 |
 | Rework of legacy points | No conversion; gam2-v1 rows kept and labelled |
+
+## 10. Activation requirements carried forward from SP-UX-002 (closed Dec 3)
+
+SP-UX-002 is closed. Everything below is built and deployed but switched off,
+or still needs a decision. Each one now belongs to this plan, so release
+closure loses nothing. None is activated by this plan; each needs your
+authorization at the stage shown.
+
+| Item | State on Production | Depends on | Where it lands in this plan |
+|---|---|---|---|
+| UX-50 profile covers (`profile_covers`) | Implemented, off; header live with default cover | Member Privacy Notice 1.1 approved, published and required, then your activation and functional acceptance | Combined policy release (D07); activate with the pilot policy set |
+| UX-48 immediate server-confirmed points | Superseded; requirement mandatory | Loyalty structure (L1), values (L2, L3), Rules (D07) | EXT-WP5, checklist item E3 |
+| Rewards pause, M5 cap settings, unified economy | Paused, caps on, economy off | Loyalty engine and Rules; unified economy is a commercial decision (C1) | EXT-WP5; C1 after the pilot |
+| `follow_lists_public` (others' follow lists) | Off | FR-08 notice line in Privacy Notice 1.1 | Combined policy release (D07) |
+| `profile_reposts` (visitor Reposts tab) | Off | Notice 1.1 | Combined policy release (D07) |
+| `discover_affinity` (M6) | Off | FR-01 rules, notice 1.1, P9 default off | EXT-WP4 (goal and creator sources added to the same rules) |
+| `post_connection_scores` (M6b) | Off | FR-03, recommended deferred | Group 4 decision FR-03 |
+| `ads` with `adsApproved` | Off, not approved | FR-05 policy texts, counsel | Group 5 (C5); unchanged path |
+| External registration and pilot access | Closed | Scenario choice (D08), policies, your activation | Group 4 (ACT) |
+| `direct_messages` (UX-42) | Not applied (20261231930000 on its own branch) | FR-07 D1 to D11 | After pilot launch, unchanged recommendation |
+| Policy items FR-01 to FR-08 and the Rules 1.2 / Privacy Notice 1.1 drafts | Unpublished | Folded into the combined policy release | D07 |
+| Post Insights gaps (verified shares and video viewers while paused) | Known gap | Replacing approved M2 functions | Revisit with EXT-WP6 founder and creator insights |
+| Privacy gaps G1 and G2 (found in this assessment) | Live today | P7 | Independent small release |
+

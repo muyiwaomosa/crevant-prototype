@@ -6,7 +6,7 @@ prepared under delegated authority; none is an approval until you record it.
 You can answer in bulk, for example "approve all group 1 recommendations except
 L1". Evidence for each row is in the document named.
 
-**Already decided by you (Dec 3):** UX-48 is superseded by the revised loyalty
+**Already decided by you (Dec 3):** SP-UX-002 correction release closed and main reopened under release governance (UX-49 and UX-51 accepted, UX-50 implemented with activation pending policy approval); UX-48 is superseded by the revised loyalty
 strategy (not completed, not abandoned); gam2-v1 is not activated on
 Production; Production rewards stay paused; immediate, server-confirmed points
 recognition is mandatory in the revised MVP; loyalty values are set after

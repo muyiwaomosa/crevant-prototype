@@ -138,8 +138,8 @@ to off. Decision P7 and P9.
 
 ## 5. Recommended path
 
-1. **Now:** merge PR #196 (Home and Profile corrections) after your staging
-   check; it unfreezes main. Keep Production rewards paused.
+1. **Done Dec 3:** PR #196 merged and accepted; SP-UX-002 closed; main reopened.
+   Production rewards stay paused.
 2. **This week:** make the consolidated decisions in `10-DECISION-REGISTER.md`.
    Only six are needed to start building at full speed (D01 seed direction,
    D02 naming and defaults, D03 provider and budget, D04 structure, D05,

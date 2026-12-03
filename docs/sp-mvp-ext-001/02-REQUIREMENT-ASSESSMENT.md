@@ -970,3 +970,15 @@ with a fake provider, ON-01 to ON-05 with a draft seed, LR-03 reading
 sessions, LR-05 cooldown mechanics, RI-01 to RI-04, PS-01, PS-02, OPS-1 to
 OPS-4 and the Control Center wiring of existing pilot reads, all on local
 stacks and staging behind switches that are off.
+
+## 5. SP-UX-002 closure status in the traceability matrix (Dec 3)
+
+| Requirement | Status | Stage reached | Carried into |
+|---|---|---|---|
+| UX-49 Home navigation simplification | Accepted | Built, deployed, accepted (Production, Dec 3) | DI-04 Home regression suite protects it |
+| UX-51 Profile duplicated navigation | Accepted | Built, deployed, accepted | None |
+| UX-50 Profile cover and Cobalt Signature profile | Implemented; activation and functional acceptance pending | Built, deployed (switch off) | 07 section 10; D07 policy release |
+| UX-48 Connection Points experience | Superseded by SP-MVP-EXT-001 loyalty strategy; immediate server-confirmed recognition mandatory | Not activated (gam2-v1 stays paused) | LR-06, EXT-WP5, checklist E3 |
+
+Stage vocabulary as in 01 section 6: built, deployed, activated, accepted.
+
