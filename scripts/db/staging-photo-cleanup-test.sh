@@ -76,7 +76,7 @@ wait_finished() { # wait_finished <at least n> (the job runs every 5 seconds mea
 }
 others_fp() { "${PSQL[@]}" -c "select jobid || '|' || jobname || '|' || md5(command) || '|' || schedule from cron.job where jobname <> 'post-media-drain' order by jobid"; }
 
-base_env=(GITHUB_ACTIONS=true GITHUB_REF=refs/heads/main STAGING_DATABASE_URL="$DB_URL" SCHEDULE_CHECK_LOCAL_TEST=1
+base_env=(GITHUB_ACTIONS=true GITHUB_REF=refs/heads/staging STAGING_DATABASE_URL="$DB_URL" SCHEDULE_CHECK_LOCAL_TEST=1
           SCHEDULE_CHECK_EPOCH="$SAFE_EPOCH" SCHEDULE_CHECK_SLEEP="$tmp/fake-sleep" SCHEDULE_TEST_INTERVAL='5 seconds' SCHEDULE_TEST_WAIT_MAX=60
           EXPECTED_PROJECT_REF=$REF SUPABASE_PROJECT_REF=$REF CONFIRM_PROJECT_REF=$REF)
 A() { # A <mode> <phrase> [VAR=value ...] -- [args]
@@ -111,7 +111,9 @@ OTHERS=$(others_fp)
 
 # --- 1. Refusals before connecting --------------------------------------------------
 out=$(A verify '' GITHUB_REF=refs/heads/claude/x); code=$?
-[ $code -ne 0 ] && grep -q 'only from the main branch' <<<"$out" && ok "refuses outside main" || bad "branch (exit $code): $out"
+[ $code -ne 0 ] && grep -q 'only from the protected staging branch' <<<"$out" && ok "refuses outside the staging branch" || bad "branch (exit $code): $out"
+out=$(A verify '' GITHUB_REF=refs/heads/main); code=$?
+[ $code -ne 0 ] && grep -q 'only from the protected staging branch' <<<"$out" && ok "refuses main (the Production branch)" || bad "main branch (exit $code): $out"
 out=$(A apply "$APPLY" -- --force); code=$?
 [ $code -ne 0 ] && grep -q 'takes no arguments' <<<"$out" && [ "$(method)" = pg_net ] && ok "refuses arguments" || bad "arguments (exit $code): $out"
 out=$(A restore-previous ''); code=$?

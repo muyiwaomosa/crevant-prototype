@@ -12,8 +12,13 @@
 //   build       every response carries X-Splitpost-Build equal to
 //               "<expected commit>.<digest of that commit's source>", computed
 //               here from the commit itself, and X-Content-Type-Options: nosniff
-//   absence     member Production: join-waitlist is not deployed (404), and
-//               post-media is not deployed unless approved (404)
+//   absence     member Production: join-waitlist is not deployed (404),
+//               post-media is not deployed unless approved (404), and
+//               classify-posts is never deployed (404)
+//   worker      classify-posts (staging only): not a browser function, so no
+//               origin gets any CORS grant; POST /run refuses without the
+//               worker key and with a wrong one (401 not_signed_in); every
+//               other route and method answers 404 or 405
 // Membership authorization (a signed-in non-member is refused) needs real
 // accounts, so it is tested on local Supabase (e2e/functions-policy.e2e.cjs)
 // and by the existing avatar and post-media edge suites, not here.
@@ -30,6 +35,7 @@ export const ROUTES = {
   avatar: ['upload', 'remove', 'urls', 'cleanup'],
   'post-media': ['photo', 'links', 'cleanup', 'deletions', 'mod-photo', 'mod-drain', 'check', 'drain'],
   'waitlist-bridge': ['import', 'send', 'replace', 'forget-email'],
+  'classify-posts': ['run'],
 }
 const PREVIEW = 'https://splitpost-app-git-main-crevant.vercel.app'
 const MEMBER_APP = 'https://app.splitpost.ca'
@@ -83,9 +89,10 @@ export async function verify(o, fetchImpl = fetch) {
   if (testMode && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o['base-url'] ?? '')) throw new Error('--base-url, --config-root and --skip-absence are for local tests only (a local --base-url is required)')
   if (!['staging', 'member-production'].includes(o.target)) throw new Error('--target must be staging or member-production')
   if (!['deployed', 'removed'].includes(o.mode)) throw new Error('--mode must be deployed or removed')
-  const fns = o.mode === 'removed' ? ['avatar', 'post-media', 'join-waitlist'] : ['avatar', 'post-media', 'waitlist-bridge']
+  const fns = o.mode === 'removed' ? ['avatar', 'post-media', 'classify-posts', 'join-waitlist'] : ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts']
   if (!fns.includes(o.function)) throw new Error(`--function must be one of ${fns.join(', ')} in ${o.mode} mode`)
   if (o.function === 'join-waitlist' && o.target !== 'member-production') throw new Error('join-waitlist is verified absent on member Production only')
+  if (o.function === 'classify-posts' && o.mode === 'deployed' && o.target !== 'staging') throw new Error('classify-posts is never deployed to member Production (AI classification is not authorized there), so it is not verified as deployed')
   if (!/^[0-9a-f]{40}$/.test(o.commit ?? '')) throw new Error('--commit must be a full 40 character SHA')
 
   const configRoot = o['config-root'] ?? '.'
@@ -138,7 +145,34 @@ export async function verify(o, fetchImpl = fetch) {
     check(present.length === 0, 'cors', `${what}: no CORS grant (found ${present.join(', ') || 'none'})`)
   }
 
-  for (const route of ROUTES[o.function]) {
+  if (o.function === 'classify-posts') {
+    // A worker, not a browser function: no CORS for any origin, the worker key or nothing.
+    const path = 'classify-posts/run'
+    for (const origin of [approved, ...disallowed]) {
+      let r = await call(path, { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' } })
+      await r.body?.cancel?.()
+      noCors(r, `run preflight from ${origin}`)
+      r = await call(path, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}' })
+      await r.body?.cancel?.()
+      noCors(r, `run POST from ${origin}`)
+      check(r.status === 401, 'auth', `run POST from ${origin} without the worker key is refused (got ${r.status})`)
+    }
+    for (const [what, headers] of [['no worker key', {}], ['a wrong worker key', { 'x-classify-worker-key': 'x'.repeat(40) }], ['a member bearer token', { Authorization: 'Bearer not.a.token' }]]) {
+      const r = await call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}' })
+      const text = await r.text()
+      check(r.status === 401, 'auth', `run: ${what} is refused (got ${r.status})`)
+      check(/not_signed_in/.test(text), 'auth', `run: ${what} says not_signed_in`)
+      common(r, `run (${what})`, text)
+    }
+    for (const [what, p, method] of [['GET /run', path, 'GET'], ['another route', 'classify-posts/other', 'POST']]) {
+      const r = await call(p, { method, headers: { 'Content-Type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) })
+      await r.body?.cancel?.()
+      check(r.status === 404 || r.status === 405, 'auth', `${what} is refused (got ${r.status})`)
+      check(buildOk(r), 'build', `${what}: build stamp is ${expectedBuild.slice(0, 12)}...`)
+    }
+  }
+
+  for (const route of o.function === 'classify-posts' ? [] : ROUTES[o.function]) {
     const path = `${o.function}/${route}`
     // CORS: the approved origin, exactly.
     let r = await call(path, { method: 'OPTIONS', headers: { Origin: approved, 'Access-Control-Request-Method': 'POST' } })
@@ -178,7 +212,7 @@ export async function verify(o, fetchImpl = fetch) {
   }
 
   if (o.target === 'member-production' && !o.skipAbsence) {
-    const absent = ['join-waitlist']
+    const absent = ['join-waitlist', 'classify-posts']
     if (approvals.postMediaFunctionApproved !== true) absent.push('post-media')
     for (const fn of absent) {
       const r = await call(`${fn}/verify-absent`, { method: 'POST' })

@@ -14,7 +14,7 @@ name: Staging review fixture
 #   remove   delete every fixture account and what they made
 #
 # Safeguards:
-#   * Started by hand only, from main, by the repository owner (actor and
+#   * Started by hand only, from the protected staging branch, by the repository owner (actor and
 #     triggering actor); the staging environment and its secrets only.
 #   * The connection must be the hard-coded staging project, with full TLS
 #     certificate verification (scripts/db/verify-staging-target.sh).
@@ -63,7 +63,7 @@ jobs:
   # secrets, never the staging environment's.
   secret-scope:
     name: Refuse a fixture address stored outside the staging environment
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -79,7 +79,7 @@ jobs:
   fixture:
     name: ${{ inputs.mode == 'remove' && 'Remove the staging review fixture' || inputs.mode == 'dry-run' && 'Dry run the staging review fixture (no changes)' || 'Seed the staging review fixture' }}
     needs: secret-scope
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
@@ -89,6 +89,11 @@ jobs:
       REQUIRE_VERIFY_FULL: '1'
     steps:
       - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
 
       - name: Verify the target is the approved staging project, with full TLS verification
         env:

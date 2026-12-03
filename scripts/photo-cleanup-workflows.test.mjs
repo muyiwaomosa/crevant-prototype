@@ -106,13 +106,14 @@ for (const [label, f] of Object.entries(FLOWS)) {
     }
   })
 
-  test(`${label}: only the owner may start or re-run it, and only from main`, () => {
+  test(`${label}: only the owner may start or re-run it, and only from the protected staging branch`, () => {
     const OWNER = 'muyiwaomosa'
-    const run = (over) => ({ ref: 'refs/heads/main', repository_owner: OWNER, actor: OWNER, triggering_actor: OWNER, ...over })
+    const run = (over) => ({ ref: 'refs/heads/staging', repository_owner: OWNER, actor: OWNER, triggering_actor: OWNER, ...over })
     const cond = key(J[f.job], 'if')
     assert.ok(cond)
     for (const [what, ctx, want] of [
-      ['the owner from main', run({}), true],
+      ['the owner from staging', run({}), true],
+      ['the owner from main (the Production branch)', run({ ref: 'refs/heads/main' }), false],
       ['the owner from another branch', run({ ref: 'refs/heads/claude/x' }), false],
       ['a collaborator', run({ actor: 'c', triggering_actor: 'c' }), false],
       ["a collaborator re-running the owner's run", run({ triggering_actor: 'c' }), false],
@@ -121,8 +122,12 @@ for (const [label, f] of Object.entries(FLOWS)) {
   })
 
   test(`${label}: checkout, the staging target check, then the wrapper; nothing conditional; inputs only through env`, () => {
-    const s = steps(J[f.job])
-    assert.equal(s.length, 3)
+    const all = steps(J[f.job])
+    assert.equal(all.length, 4)
+    assert.equal(all[1].name, 'The run is on the protected staging branch at a verified, reviewed commit')
+    assert.equal(all[1].run, 'node scripts/staging-release.mjs gate')
+    assert.deepEqual(all[1].env, { GH_TOKEN: '${{ github.token }}' }, 'the gate gets only the read-only run token')
+    const s = [all[0], all[2], all[3]]
     assert.equal(s[0].uses, 'actions/checkout@v4')
     assert.equal(s[1].run, 'scripts/db/verify-staging-target.sh')
     assert.equal(s[2].run, f.wrapper)

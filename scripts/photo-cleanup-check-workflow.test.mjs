@@ -80,25 +80,30 @@ test('one job, in the staging environment, read-only token, sharing the database
   }
 })
 
-test('only the owner may start or re-run it, and only from main', () => {
+test('only the owner may start or re-run it, and only from the protected staging branch', () => {
   const OWNER = 'muyiwaomosa'
-  const run = (over) => ({ ref: 'refs/heads/main', repository_owner: OWNER, actor: OWNER, triggering_actor: OWNER, ...over })
+  const run = (over) => ({ ref: 'refs/heads/staging', repository_owner: OWNER, actor: OWNER, triggering_actor: OWNER, ...over })
   const cond = key(J.check, 'if')
   assert.ok(cond, 'the job has no condition')
   for (const [what, ctx, want] of [
-    ['the owner starts it from main', run({}), true],
+    ['the owner starts it from staging', run({}), true],
+    ['the owner starts it from main (the Production branch)', run({ ref: 'refs/heads/main' }), false],
     ['the owner starts it from another branch', run({ ref: 'refs/heads/claude/x' }), false],
     ['the owner starts it from a tag', run({ ref: 'refs/tags/v1' }), false],
     ['a collaborator starts it', run({ actor: 'collaborator', triggering_actor: 'collaborator' }), false],
     ["a collaborator re-runs the owner's run", run({ triggering_actor: 'collaborator' }), false],
     ['a bot re-runs it', run({ triggering_actor: 'github-actions[bot]' }), false],
   ]) assert.equal(evaluate(cond, ctx), want, what)
-  assert.match(wrapper, /\[ "\$\{GITHUB_REF:-\}" = refs\/heads\/main \] \|\| fail/, 'the wrapper also refuses outside main')
+  assert.match(wrapper, /\[ "\$\{GITHUB_REF:-\}" = refs\/heads\/staging \] \|\| fail/, 'the wrapper also refuses outside the staging branch')
 })
 
-test('steps: checkout, the staging target check, then the wrapper; nothing conditional or allowed to fail', () => {
-  const s = steps(J.check)
-  assert.equal(s.length, 3)
+test('steps: checkout, the staging release gate, the staging target check, then the wrapper; nothing conditional or allowed to fail', () => {
+  const all = steps(J.check)
+  assert.equal(all.length, 4)
+  assert.equal(all[1].name, 'The run is on the protected staging branch at a verified, reviewed commit')
+  assert.equal(all[1].run, 'node scripts/staging-release.mjs gate')
+  assert.deepEqual(all[1].env, { GH_TOKEN: '${{ github.token }}' }, 'the gate gets only the read-only run token')
+  const s = [all[0], all[2], all[3]]
   assert.equal(s[0].uses, 'actions/checkout@v4')
   assert.equal(s[1].run, 'scripts/db/verify-staging-target.sh')
   assert.equal(s[2].run, WRAPPER_PATH)
@@ -141,7 +146,7 @@ test('the pinned checksum is the reviewed scheduler script, and the wrapper chec
   const at = (re) => wrapper.search(re)
   const firstConnect = at(/^PSQL=\(psql/m)
   for (const [what, re] of [
-    ['the branch check', /refs\/heads\/main \] \|\| fail/],
+    ['the branch check', /refs\/heads\/staging \] \|\| fail/],
     ['the checksum check', /\[ "\$actual" = "\$SCRIPT_SHA256" \] \|\| fail/],
     ['the connection string check', /\[ -n "\$\{STAGING_DATABASE_URL:-\}" \] \|\| fail/],
     ['the TLS check', /\[ "\$\{PGSSLMODE:-\}" = verify-full \]/],

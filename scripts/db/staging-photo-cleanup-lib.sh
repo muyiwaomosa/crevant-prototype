@@ -31,7 +31,7 @@ fail() { echo "::error::$1"; echo "Refused: $1" >&2; exit 1; }
 # guard <number of arguments> <sql script> <pinned sha256>
 guard() {
   [ "$1" -eq 0 ] || fail "this takes no arguments."
-  [ "${GITHUB_REF:-}" = refs/heads/main ] || fail "runs only from the main branch."
+  [ "${GITHUB_REF:-}" = refs/heads/staging ] || fail "runs only from the protected staging branch."
   [ -f "$2" ] || fail "$2 is missing."
   local actual
   actual=$(sha256sum "$2" | cut -d' ' -f1)
