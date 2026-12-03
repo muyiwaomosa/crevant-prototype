@@ -132,6 +132,22 @@
     "app_my_label_proposals": {
       "migration": "20270109000000_classification_corrections.sql",
       "note": "SP-MVP-EXT-001 B2. createLabelProposalsApi().mine returns null when the function is missing (PGRST202); the server answers [] while a switch is off. Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_loyalty_award": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().award returns null when the function is missing (PGRST202) or refuses (not_available). Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+    },
+    "app_loyalty_summary": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().summary returns null when the function is missing (PGRST202) or answers {available: false} while the switch is off. Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+    },
+    "app_points_balance": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().balance (My Split's one balance over the legacy and loyalty ledgers) returns null when the function is missing (PGRST202) or answers {available: false} while the switch is off; the existing app_my_points stays the balance until then. Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+    },
+    "app_points_activity": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().activity (one Points activity over both ledgers) returns null when the function is missing (PGRST202); the server answers an empty list while the switch is off, and the existing app_my_points_history stays in use until then. Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
     }
   }
 }

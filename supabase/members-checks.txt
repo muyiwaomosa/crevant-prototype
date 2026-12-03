@@ -74,3 +74,5 @@
 068_creator_privacy_p18.sql 20270108000000
 069_label_proposals.sql 20270109000000
 070_classification_hybrid.sql 20270109000000
+071_clique_loyalty.sql 20270110000000
+072_loyalty_separation.sql 20270110000000

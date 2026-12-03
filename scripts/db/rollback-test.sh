@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-MVP-EXT-001 (B2 classification corrections 20270109000000,
+# Later migrations follow the waitlist: SP-MVP-EXT-001 (C2's Clique loyalty engine 20270110000000, scripts/db/rollback-clique-loyalty-test.sh;
+# B2 classification corrections 20270109000000,
 # scripts/db/rollback-classification-corrections-test.sh; stream A2's member preferences 20270108000000,
 # scripts/db/rollback-member-preferences-test.sh; the integration 20270106500000,
 # scripts/db/rollback-intelligence-integration-test.sh; stream C's reading sessions
@@ -182,6 +183,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270110000000|scripts/db/staging-rollback-clique-loyalty.sql|scripts/db/rollback-clique-loyalty-test.sh|the Clique loyalty engine|the rollback refuses while a later migration exists, the switch, configuration or emergency controls were changed, any award, ledger entry, signal or control change is recorded or another function uses its records, and otherwise removes only its tables, functions (the one balance and Points activity included) and triggers, leaves the legacy ledger untouched and restores app_features"
   "20270109000000|scripts/db/staging-rollback-classification-corrections.sql|scripts/db/rollback-classification-corrections-test.sh|the classification corrections|the rollback refuses while a later migration exists, a switch or the rules were changed, or any proposal, capability label or founder record exists, and otherwise restores the five functions it replaced and removes only its own objects"
   "20270108000000|scripts/db/staging-rollback-member-preferences.sql|scripts/db/rollback-member-preferences-test.sh|the member preferences|the rollback refuses while a later migration exists, a switch was changed, an introduction, opt-in, review, intention type or mapping detail is recorded or another function uses its objects, and otherwise restores the twelve functions and removes only its own objects and names"
   "20270106500000|scripts/db/staging-rollback-intelligence-integration.sql|scripts/db/rollback-intelligence-integration-test.sh|the intelligence integration|the rollback refuses while a later migration exists or a backfill is recorded, and otherwise removes only the snapshot, the observed profile and the backfill"

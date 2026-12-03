@@ -101,7 +101,10 @@ begin
                               'app_founder_taxonomy_mappings', 'app_founder_taxonomy_review_mapping',
                               -- 20270109000000 adds proposal review, the outcome comparison and the classifier rules; checked in 069 and 070.
                               'app_founder_label_proposals', 'app_founder_label_proposal_decide', 'app_founder_outcome_comparison',
-                              'app_founder_set_classifier_rules'))
+                              'app_founder_set_classifier_rules',
+                              -- 20270110000000 adds the loyalty hold resolution, reversal, signal, overview and reconciliation functions; checked in 071.
+                              'app_founder_loyalty_resolve_hold', 'app_founder_loyalty_reverse', 'app_founder_loyalty_signal',
+                              'app_founder_loyalty_resolve_signal', 'app_founder_loyalty_overview', 'app_founder_loyalty_reconciliation'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

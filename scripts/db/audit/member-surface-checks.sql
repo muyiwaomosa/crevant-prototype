@@ -431,6 +431,16 @@ begin
                                   'public.app_founder_label_proposal_decide(bigint,text,text,boolean)', 'public.app_founder_outcome_comparison(integer)',
                                   'public.app_founder_set_classifier_rules(jsonb,jsonb,text)'];
   end if;
+  -- SP-MVP-EXT-001 C2 (20270110000000): the Clique loyalty engine (refused or empty while clique_loyalty is off)
+  -- with the one balance and Points activity, and the founder's hold resolution, reversal, signal, overview and reconciliation.
+  if to_regclass('sim.loyalty_awards') is not null then
+    expected := expected || array['public.app_loyalty_award(uuid)', 'public.app_loyalty_summary()',
+                                  'public.app_points_balance()', 'public.app_points_activity(timestamp with time zone,integer)',
+                                  'public.app_founder_loyalty_resolve_hold(bigint,text,text)', 'public.app_founder_loyalty_reverse(bigint,text)',
+                                  'public.app_founder_loyalty_signal(text,uuid,uuid,uuid,text)', 'public.app_founder_loyalty_resolve_signal(bigint,text,text)',
+                                  'public.app_founder_loyalty_overview(timestamp with time zone,timestamp with time zone)',
+                                  'public.app_founder_loyalty_reconciliation()'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

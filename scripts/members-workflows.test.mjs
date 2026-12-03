@@ -215,7 +215,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-GAM-003 Production release (founder, Nov 29): the Connection Economy, the Discover corrections and the qualification basis guard are released, independent of the held ones.
   // SP-MVP-EXT-001 streams A, B and C (foundations, switches off): held until an authorized integrated release (classification: D03).
   // SP-MVP-EXT-001 B2 (20270109000000: correction proposals, hybrid outcomes, real provider gate; switches off): held with them.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000'])
+  // SP-MVP-EXT-001 C2 (the Clique loyalty engine, switch clique_loyalty off): held until the founder approves a loyalty configuration and an integrated release.
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -241,6 +242,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 round 2, stream A2 (taxonomy v0.2 structure, member preferences, creator privacy, P18; switches off): held with them
   // (post-media first: it must report creator_signals). B2 classification corrections: held with them.
   assert.ok(!unheld.includes('20270108000000') && !unheld.includes('20270109000000'))
+  assert.ok(!unheld.includes('20270110000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
