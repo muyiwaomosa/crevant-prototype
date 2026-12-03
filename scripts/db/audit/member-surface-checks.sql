@@ -382,6 +382,22 @@ begin
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := expected || array['public.app_discover_settings()', 'public.app_set_discover_personalised(boolean)', 'public.app_reset_discover_learning()'];
   end if;
+  -- SP-MVP-EXT-001 stream A foundations (20270104000000 to 20270104200000): the taxonomy (member read and founder
+  -- functions), the private member focus store and the creator profile store, all behind switches created off.
+  if to_regprocedure('public.app_taxonomy()') is not null then
+    expected := expected || array['public.app_taxonomy()', 'public.app_founder_taxonomy_versions()', 'public.app_founder_taxonomy_version(bigint)',
+                                  'public.app_founder_taxonomy_changes(bigint)', 'public.app_founder_taxonomy_load(jsonb,text)',
+                                  'public.app_founder_taxonomy_activate(bigint,text)', 'public.app_founder_taxonomy_edit(bigint,text,jsonb,text)'];
+  end if;
+  if to_regprocedure('public.app_my_focus()') is not null then
+    expected := expected || array['public.app_my_focus()', 'public.app_set_focus_intents(text[])', 'public.app_set_focus_areas(jsonb)',
+                                  'public.app_remove_focus_area(text)', 'public.app_grant_focus_consent(text,text)', 'public.app_withdraw_focus_consent(text)',
+                                  'public.app_clear_my_focus()', 'public.app_set_focus_paused(boolean)'];
+  end if;
+  if to_regprocedure('public.app_my_creator_profile()') is not null then
+    expected := expected || array['public.app_my_creator_profile()', 'public.app_set_creator_profile(jsonb)', 'public.app_clear_creator_profile()',
+                                  'public.app_creator_profile(uuid)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
