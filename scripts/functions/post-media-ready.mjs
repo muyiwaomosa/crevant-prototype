@@ -21,6 +21,11 @@
 //       origin/staging, recomputes that commit's post-media digest, which must
 //       equal the served one, and then the static check. Prints READY or
 //       refuses (exit 1).
+//   node scripts/functions/post-media-ready.mjs live --switch focus_areas|member_preferences
+//       The same, and only when READY, prints the one statement that turns
+//       that switch on in the staging SQL editor, recording the verified
+//       build in the switch's audit row. No READY, no statement: the switch
+//       has no other documented path on staging.
 // Test only: live --base-url http://127.0.0.1:<port> --anchor <git ref>
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -42,6 +47,24 @@ export function sourceProblems(root) {
   if (!m) return ['post-media has no REPORTED_CHANGES list (an older build): redeploy it from the staging tip']
   const listed = new Set([...m[1].matchAll(/'([a-z_]+:[a-z_]+)'/g)].map((x) => x[1]))
   return Object.entries(REQUIRED_KINDS).filter(([, kind]) => !listed.has(kind)).map(([sw, kind]) => `post-media does not report ${kind}, so ${sw} must stay off: redeploy post-media from the staging tip first`)
+}
+
+/**
+ * The staging SQL editor statement for one switch, recording the verified
+ * post-media build in the audit row (ops.feature_switch_events). Only for the
+ * two switches that depend on post-media; staging only.
+ */
+export function switchOnStatement(sw, served) {
+  if (!Object.hasOwn(REQUIRED_KINDS, sw)) throw new Error('--switch must be focus_areas or member_preferences')
+  if (!parseBuild(served)) throw new Error('no verified post-media build')
+  const reason = `staging acceptance: post-media ${served.slice(0, 12)} verified ready (post-media-ready.mjs)`
+  return [
+    '-- STAGING ONLY (kpudeppgokpjhvaqrprn). One switch, then the acceptance rows for it (21-STAGING-ACCEPTANCE-PLAN.md).',
+    'begin;',
+    `update ops.feature_switches set enabled = true, updated_at = pg_catalog.now(), updated_by = 'founder:staging-sql-editor' where feature = '${sw}' and not enabled;`,
+    `insert into ops.feature_switch_events (feature, enabled, reason, changed_by) values ('${sw}', true, '${reason}', 'founder:staging-sql-editor');`,
+    'commit;',
+  ].join('\n')
 }
 
 /** Parses an X-Splitpost-Build value "<40 hex commit>.<64 hex digest>". */
@@ -99,8 +122,11 @@ if (/[\\/]scripts[\\/]functions[\\/]post-media-ready\.mjs$/.test(process.argv[1]
     done(sourceProblems(root), 'post-media reports focus_areas:changed and creator_signals:changed.')
   } else if (action === 'live') {
     if (opt('--base-url') === undefined) git(['fetch', '--quiet', 'origin', 'main', 'staging'])
+    const sw = opt('--switch')
+    if (sw !== undefined && !Object.hasOwn(REQUIRED_KINDS, sw)) { console.error('--switch must be focus_areas or member_preferences'); process.exit(2) }
     const r = await live({ baseUrl: opt('--base-url'), anchor: opt('--anchor') ?? 'origin/staging' })
     done(r.problems, `READY: staging post-media serves ${r.served}, which reports both kinds. focus_areas, then member_preferences, may be switched on, one at a time.`)
+    if (sw) console.log(`\nPaste into the staging project's SQL editor (never member Production):\n\n${switchOnStatement(sw, r.served)}`)
   } else {
     console.error('usage: post-media-ready.mjs check --source-root <dir> | live')
     process.exit(2)

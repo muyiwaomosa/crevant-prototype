@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { live, parseBuild, REQUIRED_KINDS, sourceProblems } from './functions/post-media-ready.mjs'
+import { live, parseBuild, REQUIRED_KINDS, sourceProblems, switchOnStatement } from './functions/post-media-ready.mjs'
 import { sourceDigest } from './functions/source-digest.mjs'
 
 const root = new URL('..', import.meta.url).pathname
@@ -101,3 +101,16 @@ test('an older post-media build (before the focus_areas kind) is refused by the 
   assert.match(r.problems.join(' '), /focus_areas must stay off|no REPORTED_CHANGES/)
 })
 
+
+test('the switch statement exists only for the two dependent switches and a verified build, and is audited', () => {
+  const build = `${'a'.repeat(40)}.${'b'.repeat(64)}`
+  const sql = switchOnStatement('focus_areas', build)
+  assert.match(sql, /^-- STAGING ONLY \(kpudeppgokpjhvaqrprn\)/)
+  assert.match(sql, /update ops\.feature_switches set enabled = true, .* where feature = 'focus_areas' and not enabled;/)
+  assert.match(sql, /insert into ops\.feature_switch_events \(feature, enabled, reason, changed_by\) values \('focus_areas', true, 'staging acceptance: post-media aaaaaaaaaaaa verified ready \(post-media-ready\.mjs\)', 'founder:staging-sql-editor'\);/)
+  const reason = /values \('focus_areas', true, '([^']*)'/.exec(sql)[1]
+  assert.ok(reason.length >= 3 && reason.length <= 300, 'fits the audit row check')
+  assert.match(switchOnStatement('member_preferences', build), /where feature = 'member_preferences'/)
+  for (const bad of ['goal_discover', 'clique_loyalty', "focus_areas'; drop table x; --"]) assert.throws(() => switchOnStatement(bad, build), /focus_areas or member_preferences/)
+  assert.throws(() => switchOnStatement('focus_areas', 'unstamped'), /no verified post-media build/)
+})
