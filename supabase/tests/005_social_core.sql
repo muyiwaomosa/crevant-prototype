@@ -197,6 +197,10 @@ declare
   reading text[] := array['app_founder_reading_telemetry', 'app_reading_session_end', 'app_reading_session_report', 'app_reading_session_start'];
   -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile and the founder's backfill.
   integration text[] := array['app_founder_classification_backfill', 'app_observed_creator_profile'];
+  -- SP-MVP-EXT-001 stream D (20270111000000): the intentional Discover ranking (goal_discover), the member's settings and the founder's versions.
+  discover_ranking text[] := array['app_clear_discover_ranking_settings', 'app_discover_for_you', 'app_discover_ranking_settings',
+    'app_founder_discover_ranking_activate', 'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose',
+    'app_set_discover_ranking_settings'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -318,6 +322,9 @@ begin
   end if;
   if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || integration) x);
+  end if;
+  if to_regprocedure('public.app_discover_for_you(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_ranking) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
