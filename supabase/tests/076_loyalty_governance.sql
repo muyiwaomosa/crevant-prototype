@@ -100,7 +100,7 @@ begin
     where (n.nspname = 'sim' and p.proname in ('loyalty_actor_authority', 'loyalty_emergency_effective', 'loyalty_control_authority',
                                                'loyalty_control_guard', 'loyalty_candidate_guard', 'loyalty_creator_side_safety',
                                                'loyalty_member_safety_act', 'loyalty_safety_exempt', 'loyalty_qualification_counts',
-                                               'loyalty_expire_holds', 'loyalty_progress'))
+                                               'loyalty_expire_holds', 'loyalty_progress', 'loyalty_progress_at'))
        or (n.nspname = 'ops' and p.proname in ('set_loyalty_delegate', 'set_loyalty_delegate_revoked', 'set_loyalty_emergency_until',
                                                'set_loyalty_candidate_in_force', 'set_loyalty_fallback_in_force'))
   loop

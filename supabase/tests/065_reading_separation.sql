@@ -47,8 +47,8 @@ begin
       and not ((n.nspname = 'public' and p.proname in ('app_reading_session_start', 'app_reading_session_report', 'app_reading_session_end',
                                                         'app_founder_reading_telemetry'))
                or (n.nspname = 'sim' and (p.proname like 'reading\_%' or p.proname = 'video_loyalty_hook'))
-               -- The loyalty engine (20270110000000, check 072) consumes qualifications only, never sessions, reports or refusals.
-               or (n.nspname = 'sim' and p.proname in ('loyalty_award', 'loyalty_progress')
+               -- The loyalty engine (20270110000000, check 072; 20270113000000's strict and inclusive progress) consumes qualifications only, never sessions, reports or refusals.
+               or (n.nspname = 'sim' and p.proname in ('loyalty_award', 'loyalty_progress', 'loyalty_progress_at')
                    and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') !~ '\msim\.reading_(sessions|reports|rejections)\M'))
   loop
     bad := bad || (r.name || ' reads the reading records');
