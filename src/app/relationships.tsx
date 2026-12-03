@@ -7,6 +7,7 @@ import { SUPPORT_CHOICES, type Audience, type FollowedCreator, type Relationship
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
 import { useIsOfficial } from './officialContext'
+import { suppressFollowSources } from './privacyThresholds'
 
 /**
  * Relationships and Home (IP-2, SP-DESIGN-002). Three stages: Following,
@@ -417,7 +418,8 @@ export function audienceStory(a: Audience): {
   next: string
 } {
   const change = a.newFollowers7d - a.newFollowersPrev7d
-  const topSource = Object.entries(a.followSources).sort((x, y) => y[1] - x[1])[0]
+  // Suppressed again here so no audience read, whatever its source, names a channel for fewer than the minimum.
+  const topSource = Object.entries(suppressFollowSources(a.followSources)).sort((x, y) => y[1] - x[1])[0]
   const happened =
     a.newFollowers7d > 0
       ? `${a.newFollowers7d} new ${a.newFollowers7d === 1 ? 'follower' : 'followers'} this week${change > 0 ? `, ${change} more than last week` : change < 0 ? `, ${-change} fewer than last week` : ''}.`

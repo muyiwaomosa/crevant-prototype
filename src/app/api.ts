@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { createLoyaltyApi, type LoyaltySummary } from './api/loyalty'
+import { suppressFollowSources } from './privacyThresholds'
 export * from './api/foundations'
 // SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
 export * from './api/reading'
@@ -3397,7 +3398,8 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         activeSupporterCount: num(r.active_supporter_count as number),
         newFollowers7d: num(r.new_followers_7d as number),
         newFollowersPrev7d: num(r.new_followers_prev_7d as number),
-        followSources: counts(r.follow_sources_28d),
+        // Small per-source counts never reach the screen (privacyThresholds.ts, provisional minimum).
+        followSources: suppressFollowSources(counts(r.follow_sources_28d)),
         supportIntentCount: num(r.support_intent_count as number),
         supportByChoice: counts(r.support_by_choice) as Partial<Record<SupportChoice, number>>,
         posts28d: num(r.posts_28d as number),
