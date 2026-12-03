@@ -29,7 +29,8 @@ const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
 const f2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
 const pct = (n) => `${(Math.round(n * 1000) / 10).toFixed(1)}%`;
 const usd = (n) => `$${n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
-const usd2 = (n) => `$${f2(n)}`;
+const usd2 = (n) => (Math.abs(n) > 0 && Math.abs(n) < 0.1 ? `$${n.toFixed(4)}` : `$${f2(n)}`);
+const f3 = (n) => n.toFixed(3);
 const ratio = (a, b) => (b > 0 ? `${f1(a / b)} to 1` : 'n/a');
 const table = (head, rows) => {
   const line = (cells) => `| ${cells.join(' | ')} |`;
@@ -71,9 +72,16 @@ export function swapPlan(world, cfg) {
 
 export function simulateExt({ seed = 20261203, members = 1000, days = 84, light = false } = {}) {
   const world = buildExtWorld({ seed, members });
+  // Keeps only the summary and a few derived measures: full runs are large.
   const run = (cfg, w = world, opts = {}, d = days) => {
     const r = runExt(w, cfg, d, opts);
-    return { cfg, r, s: summarizeExt(r) };
+    const x = {
+      reachAll: reachAll(r),
+      reachReturningPlus: reachKind(r, 'returning', 2),
+      addsRefused: [...r.log.addsRefused.values()].reduce((a, b) => a + b, 0),
+      cyclerClique: median(r.world.members.filter((m) => m.kind === 'cycler').map((m) => r.engine.clique(m.id).size)),
+    };
+    return { cfg, s: summarizeExt(r), x };
   };
   const out = { seed, members, days, world };
   out.main = ALTERNATIVES.map((cfg) => run(cfg));
@@ -285,7 +293,7 @@ export function reportExt(opts = {}) {
       const flat = monetize(r1.s.flow, m, { scale, revenueFrom: edR0.s.flow });
       const inc = incremental(base, alt, 0.001);
       const incFlat = incremental(base, flat, 0.001);
-      return [m.name, usd(alt.eligible), usd(alt.fanPool), usd2(alt.eligiblePer1000Points), usd2(alt.fanPoolPer1000Points), usd2(alt.creatorPerRelationship), usd(alt.margin), usd(alt.byValue[1].shortfall), inc.ratio == null ? 'n/a' : f2(inc.ratio), incFlat.ratio == null ? 'n/a' : f2(incFlat.ratio)];
+      return [m.name, usd(alt.eligible), usd(alt.fanPool), usd2(alt.eligiblePer1000Points), usd2(alt.fanPoolPer1000Points), usd2(alt.creatorPerRelationship), usd(alt.margin), usd(alt.byValue[1].shortfall), inc.ratio == null ? 'n/a' : f3(inc.ratio), incFlat.ratio == null ? 'n/a' : f3(incFlat.ratio)];
     });
     out.push(
       table(['Scenario', 'Eligible net revenue', 'Fan pool', 'Eligible revenue per 1,000 points', 'Fan pool per 1,000 points', 'Creator earnings per relationship', 'Margin before rewards', 'Shortfall at $0.001 a point', 'Incremental revenue per $1 of incremental reward funding at $0.001', 'Same, participation up and revenue flat'], rows),
@@ -311,7 +319,7 @@ export function reportExt(opts = {}) {
         sizeRows.push([x.cfg.id, f0(N), f0(d.active), f0(d.total), f0(d.perActive), f0(d.perCreator), pct(d.top1), pct(d.top10), pct(d.abusiveShare)]);
       }
     }
-    out.push(table(['Alternative', 'Members', 'Active (50%)', 'Points a month', 'Per active member', 'Per creator', 'Top 1%', 'Top 10%', 'Abusive share (4% of active accounts)'], sizeRows));
+    out.push(table(['Alternative', 'Members', 'Active (50%)', 'Points a month', 'Per active member', 'Per creator', 'Top 1%', 'Top 10%', 'Abusive share (4% of active accounts are uncaught abusive accounts)'], sizeRows));
     out.push(`\nParticipation assumptions at 10,000 members:\n`);
     const parts = [
       ['Low: 30% active, 2% abusive', 0.3, 0.02],
@@ -342,8 +350,8 @@ export function reportExt(opts = {}) {
         return [
           x.p.name,
           `end of week ${first}`,
-          pct(reachAll(x.early.r)),
-          pct(reachAll(x.full.r)),
+          pct(x.early.x.reachAll),
+          pct(x.full.x.reachAll),
           f0(x.full.s.genuineMedian30),
           pct(x.full.s.total / sim.progression[0].full.s.total),
         ];
@@ -367,8 +375,8 @@ export function reportExt(opts = {}) {
       table(['Grace rule', 'Returning members: median per 30 days', 'Returning members: relationships at Boost Plus', 'All genuine: at Boost or above', 'Genuine median per 30 days'], sim.grace.map((x) => [
         x.label,
         f0(x.s.kindMedian30.returning),
-        pct(reachKind(x.r, 'returning', 2)),
-        pct(reachAll(x.r)),
+        pct(x.x.reachReturningPlus),
+        pct(x.x.reachAll),
         f0(x.s.genuineMedian30),
       ])),
     );
@@ -376,8 +384,8 @@ export function reportExt(opts = {}) {
     out.push(
       table(['Cooldown days', ...sim.cooldown.map((x) => String(x.c))], [
         ['Slot cycler: median per 30 days', ...sim.cooldown.map((x) => f0(x.s.kindMedian30.cycler))],
-        ['Slot cycler: additions refused (waiting for a slot)', ...sim.cooldown.map((x) => f0([...x.r.log.addsRefused.entries()].reduce((s, [, v]) => s + v, 0)))],
-        ['Slot cycler: Clique size on the last day, median', ...sim.cooldown.map((x) => f0(median(x.r.world.members.filter((m) => m.kind === 'cycler').map((m) => x.r.engine.clique(m.id).size))))],
+        ['Slot cycler: additions refused (waiting for a slot)', ...sim.cooldown.map((x) => f0(x.x.addsRefused))],
+        ['Slot cycler: Clique size on the last day, median', ...sim.cooldown.map((x) => f0(x.x.cyclerClique))],
         ['Genuine median per 30 days', ...sim.cooldown.map((x) => f0(x.s.genuineMedian30))],
         ['Abusive share', ...sim.cooldown.map((x) => pct(x.s.abusiveShare))],
       ]),

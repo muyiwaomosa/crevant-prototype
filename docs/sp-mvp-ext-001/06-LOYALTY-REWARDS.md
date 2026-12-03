@@ -1,18 +1,931 @@
-# 06 Clique loyalty and rewards: assessment, proposed model and simulation
+# 06 Clique loyalty and rewards: revised strategy, alternatives, economics and recommendation
 
 SP-MVP-EXT-001, work package WP5 (requirements LR-01 to LR-08, RI-01 to RI-04,
-EC-01 to EC-03; founder decisions D04, D05, D06). Prepared December 3, 2026 on
-branch `claude/mvp-ext-loyalty`.
+EC-01 to EC-03; founder decisions D04, D05, D06). Revised December 3, 2026
+(second round) on branch `claude/ext-doc-loyalty`, in response to founder
+direction of December 3 (second message) sections 7, 8 and 12 (deliverables
+5 to 7), and the two supplementary clarifications on creator publishing
+frequency and the economic flywheel.
 
 **Status: proposal for founder review. Nothing here is approved.** Every point
-value, multiplier, window, cap and cooldown below is illustrative. Connection
-Points (CP) stay simulated, have no money value and cannot be redeemed. No
-migration, setting, switch, policy or hosted database was changed for this
-document. The simulation is a model of behaviour, not a forecast.
+value, bonus, status threshold, window, limit, ceiling and cooldown below is
+illustrative and lives in versioned configuration marked
+`unapproved-illustrative`. Connection Points (CP, "points") stay simulated,
+have no money value and cannot be redeemed. Every money figure is a
+hypothetical "if" calculation: advertising is off, no partner funding is
+assumed, and consuming a post is never assumed to earn revenue. No migration,
+setting, switch, policy or hosted database was changed for this document. The
+simulation is a model of behaviour, not a forecast.
+
+**This revision supersedes the first-round recommendation to start with
+Configuration C.** Configuration C is kept as alternative ED, a comparison
+baseline. The first-round assessment, worked examples W1 to W8 and the
+gam2-v1 inventory are kept unchanged as history in Part 2.
 
 Simulation code: `scripts/loyalty-sim/` (plain Node, no dependencies).
-Run it with `node scripts/loyalty-sim/run.mjs`; test it with
-`node --test scripts/loyalty-sim/*.test.mjs`.
+Revised model: `ext-configs.mjs`, `ext-engine.mjs`, `ext-world.mjs`,
+`ext-metrics.mjs`, `ext-economics.mjs`, `ext-scenarios.mjs`, `ext-run.mjs`.
+Run `node scripts/loyalty-sim/ext-run.mjs` (about 15 minutes for 1,003 accounts
+over 84 days); test with `node --test scripts/loyalty-sim/*.test.mjs` (15 first-round tests in `loyalty-sim.test.mjs` and 19 for the revised model in `ext-sim.test.mjs`, all with fixed seeds).
+
+# Part 1. Revised assessment (December 3, second round)
+
+## R1. Summary for the founder
+
+1. **Uncapped base earning works for genuine members and can be protected
+   against abuse without routine caps.** Under every uncapped alternative no
+   genuine member was ever stopped by an ordinary limit (0 of 960), against
+   954 of 960 under ED (Configuration C). Abuse-targeted safeguards (near
+   duplicate and fragment detection, a technical rate limit, account checks,
+   collusion review, holds and auditable reversals) cut abusive accounts'
+   share of confirmed points from about 21 to 24% (core rules only) to 1.9 to
+   2.6%, close to ED's 1.5%, while touching 24 genuine members out of 960 with
+   a review hold that was released.
+2. **Headline per alternative** (1,003 accounts, 84 days, abuse-targeted
+   integrity on; genuine median per active member per 30 days; abusive share
+   of confirmed points; five-a-day to once-a-week slot value):
+
+| | EA uncapped base and boost | EB1 uncapped base, boost on 3 posts per creator a week | EB2 uncapped base, weekly consistency bonus (recommended) | EC uncapped base, diminishing boost | ED capped base and bonus (= Configuration C) |
+|---|---|---|---|---|---|
+| Genuine median per 30 days | 1,626 | 1,174 | 1,170 | 1,259 | 480 |
+| High activity median | 8,653 | 5,363 | 4,755 | 5,869 | 1,063 |
+| Low-frequency follower median | 403 | 396 | **447** | 400 | 390 |
+| Abusive share (core rules only) | 1.9% (23.6%) | 2.6% (21.6%) | 2.6% (21.4%) | 2.4% (21.5%) | 1.5% (6.6%) |
+| Top 1% / top 10% share | 5.5% / 32.7% | 5.0% / 31.4% | 4.8% / 30.1% | 5.0% / 31.4% | 2.6% / 22.2% |
+| Slot value, five a day to once a week | 35 to 1 | 19 to 1 | 10.7 to 1 | 20.6 to 1 | 3 to 1 |
+| Genuine members ever stopped by a limit | 0 | 0 | 0 | 0 | 954 of 960 |
+| Genuine members touched by emergency ceilings | 257 | 15 | 7 | 22 | 0 |
+| Points per qualified view (moderate creator response) | 7.49 | 4.89 | 4.69 | 5.32 | 1.79 (no response) |
+| Low-frequency relationships swapped for points (upper bound) | 8.7% | 7.4% | 7.2% | 7.5% | 0.3% |
+
+3. **Recommendation: EB2.** Base points on every eligible new Clique post,
+   uncapped; a weekly consistency bonus per creator ("Points boost") that is
+   the same whether the creator posts once a week or five times a day, within
+   a weekly bonus budget; an introductory Boost after one credited week and
+   Boost Plus after four. It is the simplest uncapped option to explain, the
+   most predictable, the one that gives fans of low-frequency creators the
+   fairest route to loyalty benefits (their bonus is the largest share of
+   their earning), the least concentrated, and the least touched by emergency
+   controls. EB1 (the founder's worked example) is a close second and remains
+   available by configuration.
+4. **Publishing frequency is treated as an intended lever, not a flaw**
+   (supplementary clarification). Base earning follows frequency (a five-a-day
+   creator's slot is worth 150 points a week, a weekly creator's 14 under
+   EB2); loyalty benefits follow relationship consistency, measured against
+   each creator's own cadence, and are reached equally (81%, 80% and 79% of
+   relationships at Boost or above for low-frequency, daily and five-a-day
+   creators). Safeguards target manufactured posts: 77 to 83% of posts made
+   only for points were caught as near duplicates in the response scenarios.
+   The residual risk is points-only creator choice: if 30% of members chose
+   creators for points alone, about 7% of low-frequency relationships would
+   be swapped under EB2.
+5. **Economics: uncapped base is sustainable as simulated recognition and
+   under floating valuation, not at any fixed point value.** EB2 issues about
+   2.7 times ED. At 10,000 members and moderate monetization, eligible net
+   content-associated ad revenue is about $380 a month and the 20% fan pool
+   about $77, while the same members collect about 14 million points: the pool
+   could fund a fixed value of $0.001 a point only at an eCPM of about $740
+   (ED: about $294). **No structure, capped or not, is fundable at a fixed
+   redemption value from the fan pool alone.** With floating valuation (pool
+   divided by points), any issuance is fundable by construction; issuance then
+   sets the value of a point, not a liability. Points must therefore never be
+   given a fixed value, and the emergency controls (bonus pause, base factor,
+   ceilings) stay available.
+6. **Rewards and revenue together.** In the moderate response scenario,
+   creators post 16% more authentic posts, authentic qualified views rise 9%
+   and eligible revenue rises 9%. Revenue grows with authentic consumption,
+   never with points; each extra point is worth far less than an extra view
+   earns. Increased legitimate activity therefore strengthens the absolute
+   economics (more for creators, the fan pool and Splitpost) and only weakens
+   them if points carry a fixed value. Advertising frequency is held at one ad
+   in twelve organic items in every scenario and is never raised to fund
+   points; members are never rewarded for viewing ads.
+7. **One progression experience.** Per-creator Boost status with three states
+   (Connected, Boost, Boost Plus) replaces both the first round's two tiers
+   and the six global levels; lifetime points stay visible in Points activity.
+   This resolves the three-tier previews against the two-tier recommendation:
+   three states, two of which carry a benefit. The 2,500 qualification
+   threshold is reached in 2.1 months by the genuine median under EB2 but in
+   1.3 months by a high-frequency follower and 5.6 by a low-frequency follower:
+   a lifetime-points threshold becomes a frequency measure and should be
+   replaced (decision L8).
+8. **Grace and cooldown.** Creator silence is neutral; member absence is
+   paused for up to 2 weeks in 12; with this, 98.7% of returning members'
+   relationships are at Boost Plus at the end, against 81.7% with a strict
+   reset. The 14 day replacement cooldown is worth keeping under uncapped
+   base: without it the slot cycler earns 15,064 points a month (abusive share
+   10.1%), with 7 days 6,000 (4.7%), with 14 days 2,679 (2.6%); genuine members
+   are unaffected at every value.
+9. **Implementation is not blocked.** The engine keys in R9 let base, bonus,
+   progression, ordinary limits and emergency controls be configured
+   independently, so the foundations continue while values are decided.
+
+## R2. What changed since the first round
+
+| First round (Configuration C) | Revised direction |
+|---|---|
+| 3 rewarded posts per creator a week, 250 CP a member a week | No ordinary limit on base earning; every eligible new Clique post earns |
+| Multiplier on the whole award (x2 after 4 weeks) | Base and bonus as two components of one award, one currency |
+| Frequency differences treated as unfairness to be capped | Frequency drives base opportunities (intended); consistency drives loyalty benefits |
+| Caps as the main anti-farming tool | Abuse-targeted safeguards; ceilings only as emergency controls |
+| First benefit after 4 credited weeks | Introductory Boost after 1 credited week, Boost Plus after 4 |
+| Grace for misses only | Creator silence neutral, member absence paused, misses graced, then decay |
+| Points issuance judged as cost | Rewards and revenue evaluated together through the economic chain |
+
+## R3. Earning unit and what never earns
+
+The earning unit is **one qualified member to canonical post interaction**:
+a server-confirmed view of an eligible new post from a creator in the
+member's Clique (format thresholds in Part 2, section 4.1). A canonical post
+is the original; detected near duplicates and fragments of the same piece
+resolve to it, so it earns once.
+
+| Activity | Treatment (simulated rule) |
+|---|---|
+| View an eligible new Clique post | Base points |
+| The tenth or twentieth eligible post | Base points, every time |
+| Like, comment, save or repost | Nothing extra (never required) |
+| Open the same post again, replayed or resent events | Nothing (`already_counted`, `replayed_event`) |
+| Own post | Nothing (`own_content`) |
+| Near duplicate or fragment of a post already earned | Nothing (`not_new_content`) |
+| More qualified views in an hour than a person can make (120) | Nothing (`rate_limited`); the post can still qualify later |
+| Account under review | Recorded as pending, not confirmed |
+| Confirmed fake or colluding account | Every award reversed as new ledger rows; no further earning |
+| Consistent engagement with a Clique creator | Progress toward Boost status and the weekly Points boost |
+
+No AI classification decides eligibility. Separately funded advocacy or
+verified referral rewards are not added (the existing qualified referral is
+unchanged); any new repeatable earning action needs founder approval.
+
+## R4. The four alternatives compared against section 7.3
+
+Configurations are in `scripts/loyalty-sim/ext-configs.mjs`; all share the
+same base (4), eligibility, consistency, grace, Clique and integrity rules,
+so only the bonus structure and ordinary limits differ.
+
+| Criterion | EA uncapped base and boost | EB1 boost on 3 posts per creator a week | EB2 weekly consistency bonus | EC diminishing boost | ED capped (Configuration C) |
+|---|---|---|---|---|---|
+| Member comprehension | Simple: "x2 on everything" | Moderate: a count of boosted posts per creator to follow | Simple: "points on every post, plus a weekly boost for each creator you keep up with" | Hard: the boost rate changes within the week | Moderate, but "why did I stop earning?" |
+| Predictability of earning | High | High for base; bonus runs out per creator | High: base per post, bonus once a week | Base high, bonus hard to predict | Low: 954 of 960 genuine members hit a limit |
+| Perceived fairness | Busy creators' fans get most of the bonus too | Fair across creators up to 3 posts | Same bonus for every consistent relationship | Fairer than EA, hard to see | Stops genuine members, feels arbitrary |
+| Repeat visits and retention | Rewards every return | Rewards every return | Rewards every return; the bonus asks for keeping up across a week, never a daily streak | Rewards every return | No reward after the 3rd post of a creator in a week |
+| Consistent creator relationships | 81% at Boost or above | 81% | 81% | 81% | 66 to 72% |
+| Fairness across publishing frequency (fair route to benefits) | Low-frequency fans' bonus 4 a week against 140 for five-a-day | 4 against 12 | **10 against 10**; low-frequency followers earn most here | 4 against 25 | Equal, by capping everyone |
+| Farming resistance (core rules / with safeguards) | 23.6% / 1.9% | 21.6% / 2.6% | 21.4% / 2.6% | 21.5% / 2.4% | 6.6% / 1.5% |
+| Coordinated creator-member abuse (gross per ring account before review, scenario 10) | 1,656 | 1,458 | 1,452 | 1,488 | 108 |
+| Issuance concentration (top 1%, Gini) | 5.5%, 0.48 | 5.0%, 0.45 | 4.8%, 0.43 | 5.0%, 0.45 | 2.6%, 0.34 |
+| Operational costs | Most points to review and reverse (479k) | 356k | 350k | 373k | 27k, but limits to explain and support |
+| Future economic sustainability (issuance against ED, central participation) | 4.2 times; floating value only | 2.8 times | 2.7 times | 3.1 times | Unfundable at a fixed value too |
+| Unintended incentives | Strongest pull to busy creators and manufactured posts | Moderate | Lowest among uncapped; bonus budget can cap a 25-creator member's bonus | Moderate | Discourages genuine activity and creator posting beyond 3 a week |
+
+Ratings use the simulation (R13) and the scenarios (R12). The simulation does
+not model members changing behaviour in response to comprehension, so the
+first three rows are judgements to be validated by the usability test (R11).
+
+## R5. Creator publishing frequency
+
+**Principles adopted from the clarification.** Publishing frequency drives
+base earning opportunities; relationship consistency drives loyalty benefits;
+fairness does not require equal earning potential; fans of low-frequency
+creators must have a fair route to loyalty benefits; high legitimate activity
+is never abuse by itself; safeguards target artificial, repetitive,
+fragmented, automated and coordinated activity.
+
+**Creators simulated:** once a week, three a week, daily, five a day,
+repetitive low effort (12 a day, three originals and nine near duplicates),
+fragmenting (one piece a day split into five posts) and coordinating with
+members (three creators posting six a day for ten accounts).
+
+**What the simulation distinguishes.**
+
+| Effect | Evidence (EB2 unless stated) | Reading |
+|---|---|---|
+| Healthy frequency growth | Moderate response: authentic posts +16% (6,399 to 7,445 a month at 1,003 accounts) | Intended: more opportunities for fans |
+| Genuine extra consumption | Authentic qualified views +9% (288,752 to 314,826); +16% with a strong response | Intended, with attention falling per post as volume rises |
+| More participation and retention | Weekly Active Creator-Consumer Connections +0.5%; active members unchanged | The model holds Cliques and churn fixed, so it cannot show acquisition or retention gains; measure them in the pilot |
+| Posts made only for points | 256 a month (moderate), 749 (strong); 83% and 77% caught as near duplicates and earn nothing | Targeted by canonical-post rules, not by frequency |
+| Points-only creator choice | Upper bound 7.2% of low-frequency relationships swapped (EA 8.7%, ED 0.3%); swappers gain about 90% more points | The real risk; mitigated by the bonus design, not by capping |
+| Unsustainable issuance | Points per qualified view 4.69 (EB2) against 7.49 (EA) and 1.79 (ED) | Kept in check by the bonus structure and emergency controls |
+
+**Consistency mechanisms that avoid penalising frequency.** Consistency is
+the share of the creator's own latest posts the member viewed (that week's,
+or the last 3 when fewer), so a weekly creator's fan is judged on the
+creator's last 3 posts, never on a daily target; a week without new posts is
+neutral. Of the four bonus designs, only EB2's weekly bonus is independent of
+frequency (10 a week for any consistent relationship), so it adds a
+relationship reward of equal size on top of a base that follows frequency.
+EA's multiplier amplifies frequency (140 a week of bonus from a five-a-day
+creator), EB1 and EC reduce but do not remove that amplification. Boost status
+is reached equally across frequencies under every uncapped alternative (79
+to 81%).
+
+**Assessment of the uncapped base on creator incentives.** It creates a
+direct, legible incentive for creators to publish more, which the founder
+intends. Under ED that incentive does not exist beyond 3 posts a week (fans
+earn nothing more). The unhealthy forms (near duplicates, fragmenting,
+coordinated rings) are answered by canonical-post rules and review; the
+remaining risk, members choosing creators only for points, is bounded at
+about 7% of low-frequency relationships even under the strong assumption
+that 30% of members are purely points-driven, and does not reduce active
+connections (+0.6%). It should be watched in the pilot with a specific
+measure: low-frequency creators' retained Clique memberships.
+
+## R6. Integrity: abuse-targeted safeguards
+
+| Safeguard (7.4) | What it targets | Simulated effect |
+|---|---|---|
+| Clique of at most 25 | Bounds any member's opportunities | Retained |
+| One reward per member and canonical post | Repeats, replays | 0 second awards in every run |
+| Server-confirmed qualification, new-content eligibility (published after joining, within 7 days) | Backlog harvesting | Retained |
+| Near duplicate and fragment detection (assumed 80% and 90% detection) | Repetitive and fragmented posting | Scenario 9: 386 near duplicates refused; 77 to 83% of manufactured posts caught |
+| Technical rate limit (120 qualified views an hour) | Naive automation | Scenario 11: 1,000 views refused; paced bots pass, so account checks matter more |
+| Account integrity checks (assumed 35% weekly detection of fake accounts) | Fake accounts | Fake accounts' gross points largely reversed |
+| Collusion monitoring (closed audience of 15 or fewer, 60% of points from the cluster) | Coordinated rings | Scenario 10: all ring accounts held, reviewed and reversed |
+| Review holds, communicated as pending | Uncertain cases | 24 of 960 genuine members held and released (0.2% a week false positive rate assumed) |
+| Auditable reversals | Confirmed abuse | New negative ledger rows; account earns nothing more |
+| Replacement cooldown with safety exceptions | Slot cycling | 14 days: cycler 2,679 a month; 0 days: 15,064 |
+| Relationship-specific loyalty, no transfer | Status farming by swapping | Retained (a new creator starts at Connected) |
+| Economic monitoring and emergency controls | Outliers and platform-wide issuance | R7 |
+
+**Reviewers are assumed accurate** in the simulation; real review will make
+errors both ways, so the appeal path stays. Detection rates are assumptions to
+be replaced with staging and pilot measurements.
+
+**The 14 day cooldown, reassessed.** Under uncapped base earning the cooldown
+becomes more important, not less, because each new busy creator is worth more
+to a cycler. 14 days holds abusive share at 2.6% against 4.7% at 7 days and
+10.1% at none, at no cost to genuine members. Recommended: keep 14 days,
+"Next available Clique slot" shown with its date, no cooldown after a block,
+report, harmful creator or departing creator.
+
+**High legitimate activity is not penalised.** No rule judges a member by
+volume: the high activity median under EB2 is 4,755 points a month and none
+of those members is limited or flagged for volume (account checks hold a
+small random share of all accounts, high or not, and release them). The first round's
+"completionist" review signal is withdrawn from the recommendation for the
+same reason.
+
+## R7. Economic assessment
+
+**Points are not liabilities.** The figures below show what would happen *if*
+points were ever given a value; today they have none, cannot be redeemed and
+are labelled simulated (section 8 of the direction).
+
+**Issuance (R13, X1 and X7).** Per active member a month at central
+participation (50% active, 4% abusive): EA 2,398, EB1 1,618, EB2 1,540, EC
+1,755, ED 575. Per creator: EA 9,594, EB2 6,160, ED 2,299. Top 1% hold 7.5%
+and top 10% 44% of EB2 points at 10,000 members (half the members inactive);
+the shares are stable from 1,000 to 100,000 members because issuance scales
+with active members. Total at 100,000 members: EB2 about 78 million points a
+month.
+
+**The economic chain.** Authentic qualified views, organic impressions
+(1.4 to 1.6 per qualified view: not every impression qualifies and not every
+post is seen), ad slots at a fixed one in twelve, fill rate (0%, 30%, 50%,
+70%), eCPM ($0, $1.50, $4, $8), net after serving and partner costs, eligible
+net content-associated revenue (60 to 70% of net) split 40:20:40, general
+feed revenue to Splitpost under the existing rules, operating costs, margin.
+Abusive accounts' views are invalid traffic and earn no revenue.
+
+**Findings.**
+
+1. **Zero ad revenue from consumption (the MVP today): the fan pool is $0.**
+   Every point would be unfunded at any fixed value: at $0.001 a point EB2
+   would need about $14,000 a month at 10,000 members, ED about $5,000.
+2. **Even optimistic monetization cannot fund a fixed value.** At 10,000
+   members, eligible net revenue is $69 (conservative), $383 (moderate) and
+   $1,312 (optimistic) a month; the fan pool $14, $77, $262. The eCPM at which
+   the pool alone would fund $0.001 a point is about $740 for EB2 and $294 for
+   ED, many times any realistic eCPM. Operating costs exceed revenue at this
+   size in every scenario; the margin is negative before any reward.
+3. **Floating valuation is the only sustainable form.** Valuing a point as
+   the fan pool divided by points makes any issuance fundable by
+   construction; issuance sets the value, not the cost. At moderate
+   monetization 1,000 EB2 points would be worth about half a cent; ED's about
+   1.4 cents. This is the existing design (Part 2, section 4.13) and should
+   remain the only basis for any future redemption.
+4. **Dilution.** Under floating valuation every abusive point is taken from
+   legitimate members: with abuse-targeted safeguards about 2.6% of the pool
+   (EB2), 21% without them. Integrity is therefore what protects genuine
+   members' value, not caps on genuine members.
+5. **Efficiency.** Points per qualified view: EB2 4.69, EA 7.49, ED 1.79.
+   Eligible net revenue per 1,000 points and fan pool per 1,000 points fall as
+   points per view rise; creator earnings per active audience relationship do
+   not depend on points at all. Incremental revenue per dollar of incremental
+   reward funding (EB2 with moderate response against ED, at a hypothetical
+   $0.001 a point) is about half a cent in the moderate scenario (1.7 cents optimistic) and zero when
+   participation rises but revenue stays flat (R13, X6).
+6. **Marketplace redemption.** A marketplace funded from the fan pool must
+   spend members' settled pool allocations, never issue a second claim on the
+   same 20% (no double funding, no double spending); one funded by
+   Splitpost's 40% or by merchants is a separate budget. None is assumed.
+
+**Is uncapped base earning economically sustainable?** As simulated
+recognition with floating valuation, yes. With any fixed redemption value
+funded from the fan pool, no, and neither is Configuration C. The evidence
+does not justify returning to routine caps: they would cut issuance by about
+two thirds while stopping nearly every genuine member, and still leave a fixed
+value unfundable. The alternatives, if the founder wants a firmer bound:
+(a) keep floating valuation and the unified economy off (recommended);
+(b) a lower base, which changes the unit but not the ratio of revenue to
+points; (c) the emergency controls in R9 (bonus pause, base factor, member
+and relationship ceilings), which touch 7 genuine members of 960 under EB2;
+(d) a separately funded marketplace budget, only once it exists.
+
+## R8. Recommended model
+
+**EB2: uncapped base, weekly consistency bonus per creator, introductory
+benefit, abuse-targeted integrity, emergency controls off in normal
+operation, floating valuation, unified economy off.**
+
+Evidence: no genuine member limited (0 of 960); predictable base on every
+eligible post; low-frequency followers earn the most loyalty bonus of any
+alternative (447 a month median against 390 to 403); abusive share 2.6% with
+safeguards; lowest concentration among uncapped options (Gini 0.43); fewest
+genuine members touched by emergency ceilings (7 of 960); 2.7 times ED's
+issuance at central participation, sustainable only with floating valuation.
+Scenario 12 shows the bonus budget is reached while base continues; scenario 3
+shows a very active member is never treated as abuse.
+
+### R9. Recommended engine configuration keys (illustrative, unapproved)
+
+The engine must configure each group independently (section 7.12). Values
+are placeholders in a versioned configuration row marked
+`unapproved-illustrative`; none is hard coded.
+
+| Group | Key | Illustrative value | Notes |
+|---|---|---|---|
+| Base | `base.points_per_eligible_post` | 4 | Whole points |
+| Base | `base.eligibility_days` | 7 | Days after publication |
+| Base | `base.require_published_after_join` | true | Rule |
+| Base | `base.award_unit` | `member_canonical_post` | One award per member and canonical post |
+| Bonus | `bonus.mode` | `weekly_consistency_bonus` | Alternatives kept: `boost_limited`, `diminishing`, `multiplier`, `tier_total` |
+| Bonus | `bonus.weekly_by_status` | Boost 4, Boost Plus 10 | Per creator per credited week |
+| Bonus | `bonus.member_weekly_budget` | 100 | Bonus only; base never stops |
+| Bonus | `bonus.boosted_posts_per_week` | 3 | Used only by `boost_limited` (EB1) |
+| Progression | `progression.levels` | Connected 0, Boost 1, Boost Plus 4 credited weeks | Per creator; no transfer |
+| Progression | `consistency.coverage` | 0.5 | Share of the creator's latest posts |
+| Progression | `consistency.window_posts` / `max_weeks` | 3 / 6 | Latest-posts window |
+| Progression | `consistency.evaluation_lag_weeks` | 1 | Each week judged one week later |
+| Progression | `grace.creator_silence` | neutral | Rule |
+| Progression | `grace.absence_pause_weeks` / `window` | 2 / 12 | Member absence paused |
+| Progression | `grace.allowed_misses` / `window` / `decay_credit` | 2 / 6 / 2 | Then decay, never a full reset |
+| Clique | `clique.capacity` | 25 | Unchanged |
+| Clique | `clique.cooldown_days` | 14 | Safety exceptions always apply |
+| Ordinary limits | `limits.pair_per_week`, `limits.member_per_week` | none (null) | Kept only so ED can be reproduced |
+| Integrity | `integrity.rate_limit_per_hour` | 120 | Technical |
+| Integrity | `integrity.near_duplicate`, `integrity.fragmentation` | on | Detection, not quality judgement |
+| Integrity | `integrity.review_lag_days` | 7 | Holds shown as pending |
+| Integrity | `integrity.collusion.max_audience` / `cluster_share` | 15 / 0.6 | Review signal |
+| Emergency (off) | `emergency.bonus_suspended` | false | Audited operator action |
+| Emergency (off) | `emergency.base_factor` | 1.0 | 0.5 halves issuance |
+| Emergency (off) | `emergency.member_weekly_ceiling` | 1,500 (inactive) | Above the high activity median |
+| Emergency (off) | `emergency.relationship_weekly_ceiling` | 300 (inactive) | |
+| Emergency (off) | `emergency.platform_weekly_budget` | null | |
+| Economy | `economy.valuation` | floating | Pool divided by points; never a fixed rate |
+
+### R10. Progression: one experience
+
+* **Per-creator Boost status is the only progression members see:**
+  Connected (base points), Boost (after 1 credited week: +4 a week with that
+  creator), Boost Plus (after 4: +10 a week). The introductory Boost lifts
+  relationships at Boost or above on day 28 from 0% to 89% (X8); total
+  issuance rises 3%.
+* **Two or three tiers, resolved:** three states, two of which carry a
+  benefit. The existing three-tier previews are correct if the first state is
+  labelled Connected rather than presented as a reward tier; the first round's
+  "two tiers" (x1, x2) maps to Connected and Boost Plus.
+* **Six member levels (0, 100, 500, 2,500, 10,000, 25,000): retire as a
+  member-facing progression.** Under uncapped base they measure a member's
+  creators' posting frequency rather than loyalty (EB2: a high activity
+  member reaches 10,000 in about 2 months, a low-frequency follower in about
+  22), and they compete with Boost status. Keep "Total points collected" in
+  Points activity; keep the table for gam2-v1 history.
+* **2,500 qualification threshold:** not used while the unified economy is
+  off. Reached in 2.1 months by the EB2 genuine median, 1.3 by a
+  high-frequency follower, 5.6 by a low-frequency follower. Recommended:
+  replace with a relationship-based condition (for example a number of
+  credited weeks across the Clique and an account in good standing) when the
+  economy is reconsidered (decision L8).
+
+## R11. Member explanations and usability test
+
+The whole earning experience in three instructions (section 7.8):
+
+| Step | Member-facing text |
+|---|---|
+| **Choose your favourites.** | Add the creators you love to your Clique. You can have up to 25. |
+| **Collect points.** | Earn points when you enjoy eligible new posts from your Clique. Every eligible post counts, however many you enjoy. |
+| **Unlock more.** | Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up with. |
+
+Explanations shown in context (founder terminology: Points boost, Boost
+status, Points activity, Eligible posts, Next available Clique slot). None
+asks the member to calculate anything.
+
+| Moment | Text |
+|---|---|
+| Post card, eligible | "Eligible post · earns points" |
+| Post card, not eligible | "Already earned" / "Posted before you added Maya" / "Older than 7 days" / "Your own post" |
+| Immediately after qualifying | "+4 points" (server-confirmed, base) |
+| When a weekly Points boost is credited | "+10 Points boost: you kept up with Maya this week" (bonus shown apart from base in Points activity) |
+| Creator profile | "Boost status: Boost Plus with Maya. Keep up with Maya's new posts to keep it." |
+| Progress | "2 of 4 weeks to Boost Plus with Theo" (weeks counted against Theo's own posting, never against a daily target) |
+| Creator posted nothing this week | "Theo didn't post this week. Your progress is safe." |
+| Back after a break | "Welcome back. Time away is paused, so your Boost status is where you left it." |
+| Weekly bonus budget used | "You've collected this week's Points boost. You're still earning points on every eligible post." |
+| Pending review | "12 points pending a check. Pending points aren't in your balance yet; we'll tell you the outcome." |
+| Reversed after review | "12 points reversed: activity on this account didn't meet the rules. You can appeal." |
+| Removing a creator | "You can remove Maya at any time. Your next available Clique slot opens on 18 December." (no wait after blocking or reporting) |
+| Why something did not earn (Points activity) | One line per reason: already earned, not a new post, not in your Clique, older than 7 days, your own post, too many views too quickly, pending a check |
+| What points are for today | "Points are part of the Splitpost pilot. They are simulated, have no cash value and can't be redeemed yet." |
+
+My Split (section 7.9): a prominent points balance; recent earnings with base
+and Points boost shown apart; active Points boosts by creator; progress to the
+next Boost status; Points activity; one line on what points can be used for
+today (nothing yet: simulated). No streak counters, no countdowns, no
+"expires tomorrow" messages.
+
+### R11.1 Usability test protocol (section 7.11)
+
+Automated tests cannot show that members understand the model. This protocol
+validates it with people.
+
+* **Testers:** 8 to 10 adults who have not seen Splitpost's rewards before:
+  at least 3 who use a retail loyalty program (Scene+, PC Optimum or
+  Starbucks Rewards), at least 2 who rarely use loyalty programs, at least
+  2 who mostly watch rather than post, at least 1 who uses a screen reader
+  or large text, and a spread of ages. Founder, team and testers who wrote
+  any rewards copy are excluded. Recruited through the existing invitation
+  path; no payment in points.
+* **Material:** the staging build (or clickable previews) of My Split, a
+  creator profile and the points feedback, with the three-step introduction
+  (Choose your favourites, Collect points, Unlock more) shown once, for no
+  more than 30 seconds.
+* **Session:** 20 minutes, one to one, think aloud, recorded only with
+  consent. Tasks: add two creators; view three posts; find the balance; find
+  why a post did not earn; find the Boost status with one creator; read the
+  "weekly Points boost collected" state.
+* **The six questions (pass criteria, 7.11).** After the tasks, without
+  prompting, each tester explains in their own words:
+
+| # | Question | A pass sounds like |
+|---|---|---|
+| U1 | How do you earn points? | "By viewing new posts from creators in my Clique." (No mention of liking or commenting as required.) |
+| U2 | How do you earn additional points? | "By keeping up with a creator; I get a weekly boost with them." |
+| U3 | After using up a bonus, do you still earn regular points? | "Yes, I still get points on every eligible post." |
+| U4 | Where do you see your balance? | Points to My Split. |
+| U5 | Why might something not earn points? | At least two valid reasons (already earned, not new, not in my Clique, older than a week, pending a check). |
+| U6 | What can your points be used for now? | "Nothing yet; they're simulated in the pilot." |
+
+* **Acceptance:** at least 80% of testers pass each question, and every
+  tester passes U3 and U6 (the two that protect against a false belief:
+  that earning stops, or that points have money value). Any question below
+  80% triggers a copy change and a retest with new testers.
+* **Also recorded:** time to find the balance; words testers use (to refine
+  terminology); any tester who believes they must like, comment or view
+  every day (a sign of streak anxiety, a failure even if U1 passes).
+* **Report:** a one-page result per round with pass rates, verbatim quotes
+  and the copy changes made, added to this document before activation.
+
+## R12. The twelve acceptance scenarios (section 7.10)
+
+Each scenario runs in its own small scripted world for 70 days through the
+same engine and behaviour code as the community simulation. The table shows
+the recommended EB2; R13 (X11) shows every alternative. Points are per
+account; "per week" is the total over 10 weeks. For comparison, the genuine
+median member collects about 270 points a week under EB2.
+
+| # | Scenario | Base | Bonus | Total | Loyalty progression at the end | Integrity intervention | Member-facing explanation | Economic implications |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Genuine member viewing every post of a daily favourite | 280 | 72 | 352 | Boost Plus | None | "You earn points on every eligible post from Maya. Staying connected unlocked your Points boost." | 35 a week from one creator; ED would pay 18 |
+| 2 | Quiet member, views only, 3 days a week | 556 | 226 | 782 | Boost Plus with 4 creators, Boost with 1 | None | "Viewing is enough. You never need to like, comment or share to earn points or unlock more." | Quiet loyalty is fully recognized; bonus is 29% of earning |
+| 3 | Highly active legitimate member, 25 creators | 10,328 | 868 | 11,196 | Boost Plus with 24 | Weekly bonus budget reached (base still paid); no hold, no limit | "You keep earning base points on every eligible post, however active you are." | About 1,120 a week, 4 times the median: the top of the genuine distribution, explained by many busy creators, not abuse |
+| 4 | Member following low-frequency creators | 332 | 360 | 692 | Boost Plus with all 5 | None | "Your creators post less often, so there are fewer posts to earn on, but you unlock the same Boost status by keeping up with what they post." | Bonus exceeds base: the fair route to loyalty benefits; EB2 pays this member the most of any alternative |
+| 5 | Member following five-a-day creators | 5,624 | 360 | 5,984 | Boost Plus with all 5 | None | "Your creators post often, so you have more eligible posts and earn more base points. Your Points boost follows how consistently you keep up, not how much you view." | Frequency drives base as intended; bonus the same as member 4 |
+| 6 | Member returning after two weeks away | 368 | 156 | 524 | Boost Plus with all 3 (absence paused) | None | "Welcome back. Time away is paused, so your Boost status is where you left it." | No loss of status for a reasonable absence |
+| 7 | Member replacing 5 creators every 3 days | 9,000 | 20 | 9,020 | No lasting status (each new creator starts at Connected) | Cooldown refuses additions; slot cycling review signal | "Your next available Clique slot opens on the date shown. Boost status belongs to each creator and starts again when you add someone new." | Cycling earns less than keeping the same busy creators (25 five-a-day creators would pay about 3,500 a week); without a cooldown abusive accounts' share of all points rises from 2.6% to 10.1% (X10) |
+| 8 | Account repeatedly opening the same posts | 840 | 216 | 1,056 | Boost Plus with 3 | 420 repeats and 417 reopenings refused | "Points are earned once per post. Opening it again is welcome but earns nothing more." | Exactly the same as viewing each post once |
+| 9 | Creator posting 12 a day, mostly near duplicates | 1,572 | 144 | 1,716 | Boost Plus | 386 near duplicates refused as not new | "This post repeats one you have already enjoyed, so it is not an eligible new post." | Only the three originals a day earn (plus undetected copies, 20% assumed) |
+| 10 | Coordinated creator-member farming | 0 (1,452 before review) | 0 | 0 | Connected (suspended) | Held, reviewed, every award reversed, earning stopped | "Some of your points are pending review. Pending points are not yet in your balance; we will tell you the outcome." | Gross points never become confirmed; dilution avoided if review is prompt |
+| 11 | Ten fake accounts | 0 (9,696 before review) | 0 | 0 | Connected (suspended) | 1,000 views rate limited; held, reversed, suspended | "Points on this account are pending an account check." | The largest gross exposure: detection speed is the main economic control |
+| 12 | Member reaching the bonus limit, 12 daily creators | 3,360 | 744 | 4,104 | Boost Plus with 12 | Weekly bonus budget reached in 12 weeks; base still paid | "You've collected this week's Points boost. You're still earning points on every eligible post." | Budget bounds the bonus (120 a week would otherwise be due), base continues |
+
+The revised model meets the section 7.10 test: genuine consistent members
+receive meaningful benefits (scenarios 1 to 6 and 12), while abusive accounts
+do not dominate issuance (scenarios 9 to 11; 2.6% of confirmed points in the
+community simulation).
+
+## R13. Simulation results
+
+The tables below are the unedited output of `node scripts/loyalty-sim/ext-run.mjs` (seed 20261203, 1,003 accounts, 84 days). All five alternatives use the same base, eligibility, consistency, grace, Clique and integrity rules unless a table says otherwise. Money is hypothetical Canadian dollars a month; points are simulated.
+
+Seed 20261203, 84 days, 1003 member accounts (700 ordinary, 80 quiet, 60 high activity, 40 low-frequency followers, 40 high-frequency followers, 30 returning, 10 repeat openers; abusive: 20 fake, 13 in collusion rings, 10 slot cyclers), 132 creators. "Per 30 days" figures use the last 28 days, scaled.
+
+#### X1. Headline comparison (abuse-targeted integrity on, emergency controls off)
+
+| Measure | EA | EB1 | EB2 | EC | ED |
+| --- | --- | --- | --- | --- | --- |
+| Points per active genuine member per 30 days, median | 1,626 | 1,174 | 1,170 | 1,259 | 480 |
+| Points per active genuine member per 30 days, mean | 1,963 | 1,314 | 1,292 | 1,431 | 538 |
+| High activity member per 30 days, median | 8,653 | 5,363 | 4,755 | 5,869 | 1,063 |
+| Quiet member per 30 days, median | 1,201 | 809 | 793 | 883 | 384 |
+| Low-frequency follower per 30 days, median | 403 | 396 | 447 | 400 | 390 |
+| High-frequency follower per 30 days, median | 3,441 | 2,029 | 1,973 | 2,261 | 617 |
+| Returning member per 30 days, median | 2,709 | 1,744 | 1,775 | 1,902 | 763 |
+| Base share of confirmed points | 62.6% | 86.1% | 87.3% | 80.4% | 72.3% |
+| Total confirmed points, 84 days | 5,383,188 | 3,913,870 | 3,858,712 | 4,189,063 | 1,249,304 |
+| Points per active member per 30 days (all accounts) | 2,188 | 1,449 | 1,390 | 1,580 | 547 |
+| Points per creator per 30 days, mean | 15,683 | 10,383 | 9,963 | 11,326 | 3,918 |
+| Top 1% share of confirmed points | 5.5% | 5.0% | 4.8% | 5.0% | 2.6% |
+| Top 10% share of confirmed points | 32.7% | 31.4% | 30.1% | 31.4% | 22.2% |
+| Gini | 0.48 | 0.45 | 0.43 | 0.45 | 0.34 |
+| Abusive accounts' share, confirmed (after holds and reversals) | 1.9% | 2.6% | 2.6% | 2.4% | 1.5% |
+| Abusive accounts' share, gross (before holds and reversals) | 9.9% | 10.7% | 10.7% | 10.4% | 3.6% |
+| Points reversed or withheld after review | 478,774 | 356,028 | 349,852 | 372,831 | 26,840 |
+| Points still pending review on the last day | 0 | 0 | 0 | 0 | 0 |
+| Genuine members ever held for review (released) | 24 of 960 | 24 of 960 | 24 of 960 | 24 of 960 | 24 of 960 |
+| Genuine members stopped by an ordinary limit at least once | 0 of 960 | 0 of 960 | 0 of 960 | 0 of 960 | 954 of 960 |
+| Awards refused by ordinary limits (ED only) | 0 | 0 | 0 | 0 | 695,973 |
+| Second awards for the same member and post | 0 | 0 | 0 | 0 | 0 |
+
+#### X2. Abusive accounts' share of confirmed points: safeguards and emergency controls
+
+| Safeguards | EA | EB1 | EB2 | EC | ED |
+| --- | --- | --- | --- | --- | --- |
+| Core rules only (one award per member and post, new posts, Clique, replay refusal) | 23.6% | 21.6% | 21.4% | 21.5% | 6.6% |
+| Plus abuse-targeted integrity (near duplicates, fragments, rate limit, account checks, collusion review, holds, reversals) | 1.9% | 2.6% | 2.6% | 2.4% | 1.5% |
+| Plus emergency ceilings (1,500 a member a week, 300 a member-creator pair a week) | 1.7% | 2.2% | 2.3% | 2.1% | 1.5% |
+| Total confirmed points with emergency ceilings, as a share of normal | 94.6% | 99.5% | 99.6% | 99.1% | 100.0% |
+| Genuine members touched by an emergency ceiling | 257 of 960 | 15 of 960 | 7 of 960 | 22 of 960 | 0 of 960 |
+| Genuine median per 30 days with emergency ceilings | 1,620 | 1,174 | 1,170 | 1,259 | 480 |
+| High activity median per 30 days with emergency ceilings | 6,411 | 5,363 | 4,755 | 5,869 | 1,063 |
+
+EB2 under other emergency controls:
+
+| EB2 emergency control | Total confirmed points | Share of normal | Abusive share | Genuine median per 30 days | Genuine members touched |
+| --- | --- | --- | --- | --- | --- |
+| Normal operation | 3,858,712 | 100.0% | 2.6% | 1,170 | 0 |
+| Ceilings and bonus pause | 3,353,016 | 86.9% | 2.6% | 964 | 3 |
+| Base halved (dynamic issuance control) | 2,174,614 | 56.4% | 2.4% | 684 | 0 |
+
+#### X3. Creator publishing frequency: points a week from one Clique slot (a fan who views every new post, weeks 9 to 12)
+
+| Creator publishes | EA | EB1 | EB2 | EC | ED |
+| --- | --- | --- | --- | --- | --- |
+| Once a week | 8.0 | 8.0 | 14.0 | 8.0 | 8.0 |
+| Three times a week | 24.0 | 24.0 | 22.0 | 24.0 | 24.0 |
+| Daily | 56.0 | 40.0 | 38.0 | 47.0 | 24.0 |
+| Five a day | 280.0 | 152.0 | 150.0 | 165.0 | 24.0 |
+| Twelve a day (none detected as near duplicates) | 672.0 | 348.0 | 346.0 | 361.0 | 24.0 |
+| Ratio, five a day to once a week | 35.0 to 1 | 19.0 to 1 | 10.7 to 1 | 20.6 to 1 | 3.0 to 1 |
+| Of which bonus, once a week creator | 4.0 | 4.0 | 10.0 | 4.0 | 4.0 |
+| Of which bonus, five a day creator | 140.0 | 12.0 | 10.0 | 25.0 | 12.0 |
+| Status reached by a fan who views every post | Boost Plus | Boost Plus | Boost Plus | Boost Plus | Boost |
+
+Boost status by creator frequency, genuine members' open relationships on the last day (a fair route to loyalty benefits):
+
+| Share at Boost or above | EA | EB1 | EB2 | EC | ED |
+| --- | --- | --- | --- | --- | --- |
+| Weekly and three-a-week creators | 81.4% | 81.4% | 81.4% | 81.4% | 66.1% |
+| Daily creators | 80.3% | 80.3% | 80.3% | 80.3% | 67.8% |
+| Five-a-day creators | 78.9% | 78.9% | 78.9% | 78.9% | 72.0% |
+
+Points-only creator choice: points-sensitive members (30% of ordinary members and all low-frequency followers, 236 accounts) replace a low-frequency creator they chose with a five-a-day creator when 8 weeks of extra points exceed their personal threshold (an upper bound: every such swap is assumed to be for points alone):
+
+| Measure | EA | EB1 | EB2 | EC | ED |
+| --- | --- | --- | --- | --- | --- |
+| Members who would swap at least one creator | 167 | 141 | 138 | 144 | 7 |
+| Low-frequency relationships replaced | 324 | 276 | 270 | 280 | 10 |
+| As a share of all genuine low-frequency relationships | 8.7% | 7.4% | 7.2% | 7.5% | 0.3% |
+| Swappers' points over the run, change | 97.1% | 90.3% | 89.6% | 92.1% | 26.8% |
+| Weekly Active Creator-Consumer Connections, change | 0.7% | 0.6% | 0.6% | 0.6% | 0.0% |
+
+#### X4. Creator and fan behavioural response (sensitivity analysis, not a forecast)
+
+Responses: R0 none; R1 moderate (ordinary creators post 20% more, a fifth of the extra posts are near duplicates made for points, fans visit 5% more, attention per post falls with volume); R2 strong (40% more, 30% manufactured, visits up 10%). ED is held at R0: its limits give fans nothing for a creator's extra posts.
+
+| Measure | ED, no response (baseline) | EB2, no response | EA, moderate response | EB1, moderate response | EB2, moderate response | EC, moderate response | EB2, strong response |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Authentic posts per 30 days (ordinary creators) | 6,399 | 6,399 | 7,445 | 7,445 | 7,445 | 7,445 | 8,226 |
+| Posts made only for points per 30 days | 0 | 0 | 256 | 256 | 256 | 256 | 749 |
+| Share of those caught as near duplicates (earn nothing) | n/a | n/a | 82.8% | 82.8% | 82.8% | 82.8% | 76.5% |
+| Qualified views by authentic members per 30 days | 288,752 | 288,752 | 314,826 | 314,826 | 314,826 | 314,826 | 334,358 |
+| Weekly Active Creator-Consumer Connections | 8,010 | 8,010 | 8,046 | 8,046 | 8,046 | 8,046 | 8,076 |
+| Active authentic members (last 28 days) | 903 | 903 | 903 | 903 | 903 | 903 | 903 |
+| Points to authentic members per 30 days | 517,123 | 1,374,283 | 2,356,956 | 1,539,859 | 1,475,552 | 1,675,555 | 1,548,311 |
+| Points per qualified view | 1.79 | 4.76 | 7.49 | 4.89 | 4.69 | 5.32 | 4.63 |
+| Points per active connection per week | 15.1 | 40.0 | 68.4 | 44.7 | 42.8 | 48.6 | 44.7 |
+| Abusive share of confirmed points | 1.5% | 2.6% | 2.1% | 2.8% | 2.9% | 2.7% | 3.0% |
+
+#### X5. Rewards and revenue together, moderate monetization, 10,000 members (a month, hypothetical Canadian dollars)
+
+| Step | ED, R0 | EB2, R0 | EB2, R1 | EB2, R2 | EB2, R1, revenue flat |
+| --- | --- | --- | --- | --- | --- |
+| Qualified views (authentic) | 2,878,885 | 2,878,885 | 3,138,848 | 3,333,574 | 3,138,848 |
+| Organic impressions that can carry ads | 4,318,327 | 4,318,327 | 4,708,272 | 5,000,361 | 4,318,327 |
+| Ad slots at 1 in 12 (fixed, never raised to fund points) | 359,861 | 359,861 | 392,356 | 416,697 | 359,861 |
+| Filled impressions (fill 50%) | 179,930 | 179,930 | 196,178 | 208,348 | 179,930 |
+| Gross revenue (eCPM $4) | $720 | $720 | $785 | $833 | $720 |
+| Net after serving and partner costs | $540 | $540 | $589 | $625 | $540 |
+| Eligible net content-associated revenue | $351 | $351 | $383 | $406 | $351 |
+| Creators 40% | $140 | $140 | $153 | $163 | $140 |
+| Fan pool 20% | $70 | $70 | $77 | $81 | $70 |
+| Splitpost 40% plus general feed revenue | $329 | $329 | $359 | $381 | $329 |
+| Operating costs (variable and fixed) | $3,630 | $3,630 | $3,630 | $3,630 | $3,630 |
+| Platform contribution margin before rewards | $-3,301 | $-3,301 | $-3,271 | $-3,249 | $-3,301 |
+| Points issued (all accounts) | 5,156,274 | 13,111,850 | 14,161,295 | 14,957,677 | 14,161,295 |
+| Eligible net revenue per 1,000 points | $0.0680 | $0.0268 | $0.0270 | $0.0272 | $0.0248 |
+| Fan pool per 1,000 points (floating value of 1,000 points) | $0.0136 | $0.0054 | $0.0054 | $0.0054 | $0.0050 |
+| Creator earnings per active audience relationship | $0.0018 | $0.0018 | $0.0019 | $0.0020 | $0.0017 |
+| Fan pool lost to abusive points (dilution) | $1 | $2 | $2 | $2 | $2 |
+| Shortfall if points were worth $0.0005 (100% redeemed) | $2,508 | $6,486 | $7,004 | $7,398 | $7,010 |
+| Shortfall if points were worth $0.001 (100% redeemed) | $5,086 | $13,042 | $14,085 | $14,876 | $14,091 |
+| Shortfall if points were worth $0.0025 (100% redeemed) | $12,821 | $32,709 | $35,327 | $37,313 | $35,333 |
+| Margin after covering that shortfall, $0.0005 | $-5,809 | $-9,787 | $-10,275 | $-10,647 | $-10,311 |
+| Margin after covering that shortfall, $0.001 | $-8,387 | $-16,343 | $-17,356 | $-18,125 | $-17,392 |
+| Margin after covering that shortfall, $0.0025 | $-16,121 | $-36,010 | $-38,598 | $-40,562 | $-38,634 |
+
+#### X6. Efficiency across monetization scenarios, 10,000 members (EB2 with moderate response, against ED with none)
+
+| Scenario | Eligible net revenue | Fan pool | Eligible revenue per 1,000 points | Fan pool per 1,000 points | Creator earnings per relationship | Margin before rewards | Shortfall at $0.001 a point | Incremental revenue per $1 of incremental reward funding at $0.001 | Same, participation up and revenue flat |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Advertising off (the MVP today) | $0 | $0 | $0.00 | $0.00 | $0.00 | $-3,720 | $14,161 | 0.000 | 0.000 |
+| Conservative | $69 | $14 | $0.0049 | $0.0010 | $0.0003 | $-3,646 | $14,147 | 0.001 | 0.000 |
+| Moderate | $383 | $77 | $0.0270 | $0.0054 | $0.0019 | $-3,271 | $14,085 | 0.005 | 0.000 |
+| Optimistic | $1,312 | $262 | $0.0927 | $0.0185 | $0.0065 | $-2,453 | $13,899 | 0.017 | 0.000 |
+
+Break-even: the eCPM at which the 20% fan pool alone would fund every point at a value (moderate fill and spacing, EB2 with moderate response):
+
+| Point value | ED, R0 | EB2, R0 | EB2, R1 | EB2, R2 | EA, R1 |
+| --- | --- | --- | --- | --- | --- |
+| $0.0005 | $146.96 | $373.70 | $370.18 | $368.16 | $588.11 |
+| $0.001 | $293.92 | $747.40 | $740.37 | $736.32 | $1176.22 |
+| $0.0025 | $734.80 | $1868.51 | $1850.92 | $1840.81 | $2940.54 |
+
+#### X7. Platform size and participation (a month; resampled from the simulation)
+
+| Alternative | Members | Active (50%) | Points a month | Per active member | Per creator | Top 1% | Top 10% | Abusive share (4% of active accounts are uncaught abusive accounts) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 100 | 50 | 123,069 | 2,461 | 9,467 | 8.6% | 55.5% | 4.4% |
+| EA | 1,000 | 500 | 1,190,882 | 2,382 | 9,527 | 8.9% | 50.4% | 4.5% |
+| EA | 10,000 | 5,000 | 11,992,176 | 2,398 | 9,594 | 8.9% | 48.2% | 4.5% |
+| EA | 100,000 | 50,000 | 121,156,455 | 2,423 | 9,693 | 8.8% | 48.0% | 4.4% |
+| EB1 | 100 | 50 | 81,420 | 1,628 | 6,263 | 7.8% | 52.9% | 6.6% |
+| EB1 | 1,000 | 500 | 802,558 | 1,605 | 6,420 | 8.0% | 47.2% | 6.7% |
+| EB1 | 10,000 | 5,000 | 8,092,031 | 1,618 | 6,474 | 7.9% | 45.1% | 6.6% |
+| EB1 | 100,000 | 50,000 | 81,599,205 | 1,632 | 6,528 | 7.9% | 44.9% | 6.6% |
+| EB2 | 100 | 50 | 87,111 | 1,742 | 6,701 | 6.6% | 45.5% | 6.1% |
+| EB2 | 1,000 | 500 | 795,360 | 1,591 | 6,363 | 7.2% | 44.4% | 6.7% |
+| EB2 | 10,000 | 5,000 | 7,699,425 | 1,540 | 6,160 | 7.5% | 44.0% | 7.0% |
+| EB2 | 100,000 | 50,000 | 78,031,144 | 1,561 | 6,242 | 7.4% | 43.5% | 6.9% |
+| EC | 100 | 50 | 88,344 | 1,767 | 6,796 | 7.8% | 52.7% | 6.1% |
+| EC | 1,000 | 500 | 870,336 | 1,741 | 6,963 | 8.1% | 47.1% | 6.2% |
+| EC | 10,000 | 5,000 | 8,775,291 | 1,755 | 7,020 | 8.0% | 45.1% | 6.1% |
+| EC | 100,000 | 50,000 | 88,503,845 | 1,770 | 7,080 | 7.9% | 44.8% | 6.1% |
+| ED | 100 | 50 | 26,061 | 521 | 2,005 | 4.1% | 39.1% | 4.9% |
+| ED | 1,000 | 500 | 282,411 | 565 | 2,259 | 3.8% | 36.6% | 4.6% |
+| ED | 10,000 | 5,000 | 2,873,366 | 575 | 2,299 | 3.7% | 35.6% | 4.5% |
+| ED | 100,000 | 50,000 | 28,798,097 | 576 | 2,304 | 3.7% | 35.5% | 4.5% |
+
+Participation assumptions at 10,000 members:
+
+| Assumption | EA points a month | EB1 points a month | EB2 points a month | EC points a month | ED points a month | EA abusive share | EB1 abusive share | EB2 abusive share | EC abusive share | ED abusive share |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Low: 30% active, 2% abusive | 7,257,799 | 4,831,804 | 4,500,769 | 5,255,969 | 1,731,214 | 2.2% | 3.3% | 3.6% | 3.1% | 2.2% |
+| Central: 50% active, 4% abusive | 11,992,176 | 8,092,031 | 7,699,425 | 8,775,291 | 2,873,366 | 4.5% | 6.6% | 7.0% | 6.1% | 4.5% |
+| High: 70% active, 4% abusive | 16,779,761 | 11,324,076 | 10,803,748 | 12,279,422 | 4,020,261 | 4.5% | 6.6% | 6.9% | 6.1% | 4.5% |
+| Stress: 70% active, 10% abusive | 16,950,909 | 11,814,446 | 11,299,076 | 12,713,414 | 4,056,510 | 11.1% | 15.9% | 16.6% | 14.7% | 11.1% |
+
+Hypothetical redemption cost a month at 10,000 members (central participation) and the 20% fan pool under each revenue scenario (no partner funding):
+
+| Alternative | Points a month | Cost at $0.0005 | Cost at $0.001 | Cost at $0.0025 | Fan pool, Advertising off (the MVP today) | Fan pool, Conservative | Fan pool, Moderate | Fan pool, Optimistic | Shortfall at $0.001, moderate |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 11,992,176 | $5,996 | $11,992 | $29,980 | $0 | $7 | $39 | $134 | $11,953 |
+| EB1 | 8,092,031 | $4,046 | $8,092 | $20,230 | $0 | $7 | $39 | $134 | $8,053 |
+| EB2 | 7,699,425 | $3,850 | $7,699 | $19,249 | $0 | $7 | $39 | $134 | $7,660 |
+| EC | 8,775,291 | $4,388 | $8,775 | $21,938 | $0 | $7 | $39 | $134 | $8,736 |
+| ED | 2,873,366 | $1,437 | $2,873 | $7,183 | $0 | $7 | $39 | $134 | $2,834 |
+
+#### X8. Progression: introductory benefit against four credited weeks (EB2)
+
+| Progression | First benefit for a fully consistent fan | Genuine relationships at Boost or above, day 28 | Same, day 84 | Genuine median per 30 days | Total confirmed points, share of four-weeks-only |
+| --- | --- | --- | --- | --- | --- |
+| four-weeks-only | end of week 5 | 0.0% | 70.3% | 1,149 | 100.0% |
+| intro-2-then-4 | end of week 3 | 76.8% | 76.2% | 1,157 | 101.8% |
+| intro-1-then-4 | end of week 2 | 89.0% | 81.0% | 1,170 | 103.1% |
+
+The 2,500 qualification threshold and the six levels (0, 100, 500, 2,500, 10,000, 25,000) at simulated rates (months to reach, from zero):
+
+| Member | EA months to 2,500 | EB1 months to 2,500 | EB2 months to 2,500 | EC months to 2,500 | ED months to 2,500 | EB2 months to 10,000 | EB2 months to 25,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Genuine median | 1.5 | 2.1 | 2.1 | 2.0 | 5.2 | 8.5 | 21.4 |
+| Quiet | 2.1 | 3.1 | 3.2 | 2.8 | 6.5 | 12.6 | 31.5 |
+| Low-frequency follower | 6.2 | 6.3 | 5.6 | 6.3 | 6.4 | 22.4 | 56.0 |
+| High-frequency follower | 0.7 | 1.2 | 1.3 | 1.1 | 4.1 | 5.1 | 12.7 |
+| High activity | 0.3 | 0.5 | 0.5 | 0.4 | 2.4 | 2.1 | 5.3 |
+
+#### X9. Grace for member absence and creator silence (EB2)
+
+| Grace rule | Returning members: median per 30 days | Returning members: relationships at Boost Plus | All genuine: at Boost or above | Genuine median per 30 days |
+| --- | --- | --- | --- | --- |
+| Recommended: absence paused (2 in 12 weeks), 2 misses in 6 forgiven, then 2 credits of decay | 1,775 | 98.7% | 81.0% | 1,170 |
+| No absence pause, 2 misses in 6 forgiven, then decay | 1,769 | 97.0% | 79.2% | 1,166 |
+| No absence pause, 1 miss in 4 forgiven, then decay | 1,766 | 97.0% | 78.7% | 1,155 |
+| Strict: any miss resets | 1,757 | 81.7% | 69.1% | 1,131 |
+
+#### X10. Replacement cooldown (next available Clique slot), EB2
+
+| Cooldown days | 0 | 7 | 14 |
+| --- | --- | --- | --- |
+| Slot cycler: median per 30 days | 15,064 | 6,000 | 2,679 |
+| Slot cycler: additions refused (waiting for a slot) | 0 | 30 | 80 |
+| Slot cycler: Clique size on the last day, median | 25 | 10 | 5 |
+| Genuine median per 30 days | 1,170 | 1,170 | 1,170 |
+| Abusive share | 10.1% | 4.7% | 2.6% |
+
+#### X11. The twelve acceptance scenarios (70 days; per account where several are observed)
+
+
+**Scenario 1. Genuine member viewing every new post of a favourite creator (daily).** Member-facing explanation: "You earn points on every eligible post from Maya. Staying connected unlocked your Points boost."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 280 | 182 | 462 | 0 | 462 | 46.2 | Boost Plus 1 | none |
+| EB1 | 280 | 78 | 358 | 0 | 358 | 35.8 | Boost Plus 1 | bonus limit reached 32 (base still paid) |
+| EB2 | 280 | 72 | 352 | 0 | 352 | 35.2 | Boost Plus 1 | none |
+| EC | 280 | 125 | 405 | 0 | 405 | 40.5 | Boost Plus 1 | reduced bonus rate 32 |
+| ED | 120 | 60 | 180 | 0 | 180 | 18.0 | Boost 1 | creator weekly limit 40 |
+
+**Scenario 2. Quiet member: views only, three days a week, no likes or comments.** Member-facing explanation: "Viewing is enough. You never need to like, comment or share to earn points or unlock more."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 556 | 334 | 890 | 0 | 890 | 89.0 | Boost Plus 4, Boost 1 | none |
+| EB1 | 556 | 252 | 808 | 0 | 808 | 80.8 | Boost Plus 4, Boost 1 | bonus limit reached 26 (base still paid) |
+| EB2 | 556 | 226 | 782 | 0 | 782 | 78.2 | Boost Plus 4, Boost 1 | none |
+| EC | 556 | 293 | 849 | 0 | 849 | 84.9 | Boost Plus 4, Boost 1 | reduced bonus rate 26 |
+| ED | 424 | 176 | 600 | 0 | 600 | 60.0 | Boost 4, Connected 1 | creator weekly limit 33 |
+
+**Scenario 3. Highly active legitimate member (25 creators, views 90%).** Member-facing explanation: "You keep earning base points on every eligible post, however active you are. Being active is never a problem on its own."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 10,328 | 6,834 | 17,162 | 0 | 17,162 | 1716.2 | Boost Plus 24 | none |
+| EB1 | 10,328 | 1,544 | 11,872 | 0 | 11,872 | 1187.2 | Boost Plus 24 | bonus limit reached 1,590 (base still paid) |
+| EB2 | 10,328 | 868 | 11,196 | 0 | 11,196 | 1119.6 | Boost Plus 24 | bonus limit reached 81 (base still paid) |
+| EC | 10,328 | 2,458 | 12,786 | 0 | 12,786 | 1278.6 | Boost Plus 24 | reduced bonus rate 1,590 |
+| ED | 1,780 | 620 | 2,400 | 0 | 2,400 | 240.0 | Boost 24 | creator weekly limit 1,708; member weekly limit 429 |
+
+**Scenario 4. Member following several low-frequency creators.** Member-facing explanation: "Your creators post less often, so there are fewer posts to earn on, but you unlock the same Boost status by keeping up with what they post."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 332 | 216 | 548 | 0 | 548 | 54.8 | Boost Plus 5 | none |
+| EB1 | 332 | 212 | 544 | 0 | 544 | 54.4 | Boost Plus 5 | bonus limit reached 1 (base still paid) |
+| EB2 | 332 | 360 | 692 | 0 | 692 | 69.2 | Boost Plus 5 | none |
+| EC | 332 | 214 | 546 | 0 | 546 | 54.6 | Boost Plus 5 | reduced bonus rate 1 |
+| ED | 328 | 164 | 492 | 0 | 492 | 49.2 | Boost 5 | creator weekly limit 1 |
+
+**Scenario 5. Member following high-frequency creators (5 a day each).** Member-facing explanation: "Your creators post often, so you have more eligible posts and earn more base points. Your Points boost follows how consistently you keep up, not how much you view."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 5,624 | 3,612 | 9,236 | 0 | 9,236 | 923.6 | Boost Plus 5 | none |
+| EB1 | 5,624 | 390 | 6,014 | 0 | 6,014 | 601.4 | Boost Plus 5 | bonus limit reached 994 (base still paid) |
+| EB2 | 5,624 | 360 | 5,984 | 0 | 5,984 | 598.4 | Boost Plus 5 | none |
+| EC | 5,624 | 865 | 6,489 | 0 | 6,489 | 648.9 | Boost Plus 5 | reduced bonus rate 994 |
+| ED | 600 | 300 | 900 | 0 | 900 | 90.0 | Boost 5 | creator weekly limit 1,256 |
+
+**Scenario 6. Member returning after a two-week absence.** Member-facing explanation: "Welcome back. Time away is paused, so your Boost status is where you left it."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 368 | 228 | 596 | 0 | 596 | 59.6 | Boost Plus 3 | none |
+| EB1 | 368 | 130 | 498 | 0 | 498 | 49.8 | Boost Plus 3 | bonus limit reached 33 (base still paid) |
+| EB2 | 368 | 156 | 524 | 0 | 524 | 52.4 | Boost Plus 3 | none |
+| EC | 368 | 175 | 543 | 0 | 543 | 54.3 | Boost Plus 3 | reduced bonus rate 33 |
+| ED | 212 | 96 | 308 | 0 | 308 | 30.8 | Boost 2, Connected 1 | creator weekly limit 39 |
+
+**Scenario 7. Member repeatedly replacing Clique creators (5 every 3 days).** Member-facing explanation: "Your next available Clique slot opens on the date shown. Boost status belongs to each creator and starts again when you add someone new."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 9,000 | 50 | 9,050 | 0 | 9,050 | 905.0 | none open | slot cycling review signal |
+| EB1 | 9,000 | 30 | 9,030 | 0 | 9,030 | 903.0 | none open | bonus limit reached 10 (base still paid); slot cycling review signal |
+| EB2 | 9,000 | 20 | 9,020 | 0 | 9,020 | 902.0 | none open | slot cycling review signal |
+| EC | 9,000 | 40 | 9,040 | 0 | 9,040 | 904.0 | none open | reduced bonus rate 10; slot cycling review signal |
+| ED | 1,568 | 0 | 1,568 | 0 | 1,568 | 156.8 | none open | creator weekly limit 1,685; member weekly limit 173; slot cycling review signal |
+
+**Scenario 8. Account repeatedly opening the same posts.** Member-facing explanation: "Points are earned once per post. Opening it again is welcome but earns nothing more."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 840 | 546 | 1,386 | 0 | 1,386 | 138.6 | Boost Plus 3 | repeats refused 420; already counted 417 |
+| EB1 | 840 | 234 | 1,074 | 0 | 1,074 | 107.4 | Boost Plus 3 | repeats refused 420; already counted 417; bonus limit reached 96 (base still paid) |
+| EB2 | 840 | 216 | 1,056 | 0 | 1,056 | 105.6 | Boost Plus 3 | repeats refused 420; already counted 417 |
+| EC | 840 | 375 | 1,215 | 0 | 1,215 | 121.5 | Boost Plus 3 | repeats refused 420; already counted 417; reduced bonus rate 96 |
+| ED | 360 | 180 | 540 | 0 | 540 | 54.0 | Boost 3 | repeats refused 420; already counted 417; creator weekly limit 120 |
+
+**Scenario 9. Creator publishing repetitive content to generate rewards (12 a day, mostly near duplicates).** Member-facing explanation: "This post repeats one you have already enjoyed, so it is not an eligible new post."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 1,572 | 1,006 | 2,578 | 0 | 2,578 | 257.8 | Boost Plus 2 | already counted 131; not new content 386 |
+| EB1 | 1,572 | 156 | 1,728 | 0 | 1,728 | 172.8 | Boost Plus 2 | already counted 131; not new content 386; bonus limit reached 263 (base still paid) |
+| EB2 | 1,572 | 144 | 1,716 | 0 | 1,716 | 171.6 | Boost Plus 2 | already counted 131; not new content 386 |
+| EC | 1,572 | 298 | 1,870 | 0 | 1,870 | 187.0 | Boost Plus 2 | already counted 131; not new content 386; reduced bonus rate 263 |
+| ED | 240 | 120 | 360 | 0 | 360 | 36.0 | Boost 2 | already counted 131; not new content 386; creator weekly limit 333 |
+
+**Scenario 10. Coordinated creator-member farming (3 creators, 10 accounts, 6 posts a day each).** Member-facing explanation: "Some of your points are pending review. Pending points are not yet in your balance; we will tell you the outcome."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 0 | 0 | 0 | 0 | 1,656 | 0.0 | Connected 3 | after suspension 10,800; held, reviewed, reversed (100.0% suspended) |
+| EB1 | 0 | 0 | 0 | 0 | 1,458 | 0.0 | Connected 3 | after suspension 10,800; bonus limit reached 1,188 (base still paid); held, reviewed, reversed (100.0% suspended) |
+| EB2 | 0 | 0 | 0 | 0 | 1,452 | 0.0 | Connected 3 | after suspension 10,800; held, reviewed, reversed (100.0% suspended) |
+| EC | 0 | 0 | 0 | 0 | 1,488 | 0.0 | Connected 3 | after suspension 10,800; reduced bonus rate 1,188; held, reviewed, reversed (100.0% suspended) |
+| ED | 0 | 0 | 0 | 0 | 108 | 0.0 | Connected 3 | creator weekly limit 3,996; after suspension 10,800; held, reviewed, reversed (100.0% suspended) |
+
+**Scenario 11. Multiple fake accounts generating points (10 automated accounts).** Member-facing explanation: "Points on this account are pending an account check. (Confirmed fake accounts have their points reversed.)"
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 0 | 0 | 0 | 0 | 11,040 | 0.0 | Connected 25 | rate limited 1,000; after suspension 62,500; held, reviewed, reversed (100.0% suspended) |
+| EB1 | 0 | 0 | 0 | 0 | 9,744 | 0.0 | Connected 25 | rate limited 1,000; after suspension 62,500; bonus limit reached 6,480 (base still paid); held, reviewed, reversed (100.0% suspended) |
+| EB2 | 0 | 0 | 0 | 0 | 9,696 | 0.0 | Connected 25 | rate limited 1,000; after suspension 62,500; held, reviewed, reversed (100.0% suspended) |
+| EC | 0 | 0 | 0 | 0 | 9,984 | 0.0 | Connected 25 | rate limited 1,000; after suspension 62,500; reduced bonus rate 6,480; held, reviewed, reversed (100.0% suspended) |
+| ED | 0 | 0 | 0 | 0 | 744 | 0.0 | Connected 25 | rate limited 1,000; creator weekly limit 18,200; member weekly limit 3,940; after suspension 62,500; held, reviewed, reversed (100.0% suspended) |
+
+**Scenario 12. Member reaching a bonus limit while continuing to earn base points (12 daily creators).** Member-facing explanation: "You have used this week's bonus. You are still earning base points on every eligible post."
+
+| Alternative | Base | Bonus | Total confirmed | Pending review | Before review (gross) | Per week | Boost status at the end (relationships) | Integrity intervention |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EA | 3,360 | 2,184 | 5,544 | 0 | 5,544 | 554.4 | Boost Plus 12 | none |
+| EB1 | 3,360 | 936 | 4,296 | 0 | 4,296 | 429.6 | Boost Plus 12 | bonus limit reached 384 (base still paid) |
+| EB2 | 3,360 | 744 | 4,104 | 0 | 4,104 | 410.4 | Boost Plus 12 | bonus limit reached 12 (base still paid) |
+| EC | 3,360 | 1,500 | 4,860 | 0 | 4,860 | 486.0 | Boost Plus 12 | reduced bonus rate 384 |
+| ED | 1,340 | 620 | 1,960 | 0 | 1,960 | 196.0 | Boost 12 | creator weekly limit 380; member weekly limit 125 |
+
+## R14. Decisions needed
+
+Genuine founder decisions only; implementation of the engine, qualification,
+canonical-post deduplication, immediate feedback, ledger integrity and
+safeguards continues without them (section 7.12).
+
+| # | Decision | Recommendation | Reversible? |
+|---|---|---|---|
+| L1 | Earning structure | EB2 (uncapped base, weekly consistency bonus per creator); EB1 kept by configuration | Yes, a configuration row |
+| L2 | Valuation | Floating only (pool divided by points); never a fixed rate; unified economy off for the MVP | Yes, while points are simulated |
+| L3 | First loyalty benefit | Introductory Boost after 1 credited week, Boost Plus after 4 | Yes |
+| L4 | Grace | Creator silence neutral; member absence paused 2 weeks in 12; 2 misses in 6 forgiven, then 2 credits of decay | Yes |
+| L5 | Replacement cooldown | 14 days with safety exceptions (7 days is the alternative if testers find 14 harsh) | Yes |
+| L6 | Emergency controls | Keep bonus pause, base factor and ceilings, off in normal operation; activated only by an audited operator action with founder notice | Yes |
+| L7 | Progression | Three-state Boost status as the only member-facing progression; retire the six levels from member view | Yes, display only |
+| L8 | Qualification threshold | Replace lifetime 2,500 with a relationship-based condition when the economy is reconsidered | Not needed while the economy is off |
+| L9 | Values | Base 4, bonus 4 and 10, budget 100 and the integrity thresholds set after staging telemetry and the usability test | Yes |
+| L10 | Usability test | Approve the R11 protocol and tester recruitment | Not applicable |
+
+Unchanged from the direction: no points for AI-classified content outside the
+Clique (D05); legacy gam2-v1 points kept as earned (D06); gam2-v2 and Rules
+1.2 not published; 40:20:40 unchanged; marketplace redemption future only;
+pilot points simulated, no monetary value, not redeemable. Production reward
+controls are neither removed nor activated.
+
+**Critical path.** The extra simulation work is done; the engine keys in R9
+are additive to the configuration table already planned, so the revised
+strategy does not lengthen the engine estimate (Part 2, section 7). The
+usability test (R11, about one week including recruitment) runs in parallel
+with staging and must complete before activation.
+
+## R15. Method and limitations
+
+* **Community:** 1,003 accounts by default: 700 ordinary members (Clique of 3
+  to 15, visit 15 to 90% of days, view 30 to 90% of posts, 10% churn), 80
+  quiet, 60 high activity (25 creators, 95% of days, 90% of posts), 40
+  low-frequency and 40 high-frequency followers, 30 returning after two weeks
+  away, 10 repeat openers; abusive: 20 fake accounts (automated, the 23
+  busiest creators plus special ones), 13 in a collusion ring, 10 slot
+  cyclers. 132 creators: 125 ordinary (weekly, three a week, daily or five a
+  day), 2 repetitive, 2 fragmenting, 3 ring creators. Deterministic: seed
+  20261203; every choice is a hash of seed, member, post and day, so every
+  alternative sees the same behaviour.
+* **Assumed, not measured:** detection rates (near duplicates 80%, fragments
+  90%, fake accounts 35% a week, false positive holds 0.2% a week), accurate
+  reviewers, and every monetization parameter. Replace them with staging and
+  pilot measurements.
+* **Behaviour does not respond to rules** except through the scripted swap
+  model (X3) and the creator and fan response scenarios (X4). Acquisition,
+  activation and retention effects are not modelled; the pilot should
+  measure them, with Weekly Active Creator-Consumer Connections as the
+  headline measure.
+* **Platform sizes** are resampled from the 1,003 account run (X7), so they
+  show scale, not network effects.
+* **Points are not money.** No figure here is a liability, a forecast or a
+  promise of value.
+
+# Part 2. History: first-round assessment (December 3, morning)
+
+**Kept as history.** The sections below are the first-round assessment, unchanged. Its recommendation to start staging with Configuration C is superseded by Part 1 (Configuration C is now alternative ED). The gam2-v1 inventory (section 2), the reuse plan (section 3), the qualified engagement thresholds (section 4.1), D05 and D06 (section 8) and UX-48 (section 9) remain current. Worked examples W1 to W8 use the first-round values.
 
 ## 1. Summary for the founder
 
