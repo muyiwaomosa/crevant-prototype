@@ -74,6 +74,14 @@ us not to make; it is not built.
 * **Reduced motion**: every transition and the indeterminate animation are
   `motion-safe` only.
 
+* **One publish at a time from Create** (follow-up, founder check c): while a
+  post is publishing, Create lets the member draft another; Post waits with
+  "Your other post is still publishing. You can post this one as soon as it's
+  live." and becomes available once the first is live. One publish stays in
+  flight, nothing interrupts it, and each post keeps its own request id, so
+  neither is stored twice. A video chosen for the second post still starts
+  getting ready straight away (its checks and errors show early, as before).
+
 ## 4. What did not change, and why
 
 * Every safeguard: browser checks (`preparePhoto`, `checkVideo`), the post-media
@@ -103,10 +111,42 @@ us not to make; it is not built.
   following to "live"; failure away from Create with Try again (posted once);
   Edit restoring the caption; offline, and the close-tab prompt.
 * `e2e/publishing-journey.e2e.cjs` via `scripts/e2e/publishing-journey.sh`
-  (49 checks, local Supabase with Storage and the Edge runtime, 390 and 1280 px):
+  (57 checks, local Supabase with Storage and the Edge runtime, 390 and 1280 px):
   held server answer, throttled photo and video uploads, an aborted photo
-  request, an aborted video chunk, a dropped connection, navigation during
-  publishing, reduced motion, WCAG 2.2 AA and CSP.
+  request, an aborted video chunk, a dropped connection, every primary
+  destination during publishing, a second post meanwhile, responsiveness while
+  a video is converted, reduced motion, WCAG 2.2 AA and CSP.
+* `src/app/app.test.tsx`, "across every destination, and a second post
+  meanwhile" (1): the six destinations, then the waiting second post, each
+  stored once.
+
+## 5a. Founder acceptance checks (verified before staging)
+
+| Check | Evidence |
+|---|---|
+| a. The compact line feels native to Cobalt Signature | Card, type and Cobalt line from the design tokens; previews 3, 6, 7 and 8; founder visual acceptance on staging (row 77) |
+| b. Publishing continues across Home, Discover, Clique, My Split, Profile and Settings | vitest "across every destination"; journey visits all six during a throttled video upload at 390 and 1280 px, the line present and the publish active on each, then one post |
+| c. Another post during an active upload | vitest and journey: the second post drafts, Post waits with the message, then posts once; the video post is stored once |
+| d. Video publishing does not slow the app | Journey step 6, below |
+| e. Success and retry accurate and server confirmed | State machine tests; journey checks no confirmation and no stored post while the server answer is held, and one post after every Try again |
+
+**Responsiveness (check d)**, journey step 6: a 20 s 1080p clip converted in
+the browser (headless Chromium, 390 px, local stack). Navigation is click to
+the next painted frame across Discover, My Split and Home; scrolling is a
+300 px scroll to the second frame; the stall is the longest delay of a 50 ms
+timer.
+
+| | Navigations | Navigation median | Navigation max | Scroll median | Long tasks (over 50 ms) | Worst stall |
+|---|---|---|---|---|---|---|
+| Nothing publishing | 6 | 73 ms | 100 ms | 28 ms | 0 | 9 ms |
+| While the video is prepared | 12 | 202 ms | 294 ms | 23 ms | 0 | 27 ms |
+
+Navigation is slower while the browser converts the video (the conversion
+shares the processor) but stays well under a third of a second, with no long
+task and no visible stall. The check is deliberately loose (every navigation
+under 3 s, median under 1 s or four times idle) so slower CI machines don't
+fail it; the numbers are printed as METRIC lines on every run. A real phone
+will be slower than this machine: row 80 on staging is the real test.
 
 ## 6. Previews
 
@@ -115,4 +155,4 @@ us not to make; it is not built.
 
 ## 7. Staging acceptance
 
-Rows 65 to 76, "Publishing experience", in `docs/STAGING-ACCEPTANCE.md`.
+Rows 65 to 81 (77 to 81 are the founder's acceptance checks), "Publishing experience", in `docs/STAGING-ACCEPTANCE.md`.

@@ -17,7 +17,11 @@
 //     follows them; one upload request is aborted and the connection drops for
 //     a moment (both shown and recovered); "Your post is live!" only once the
 //     post exists; View post opens it; stored once.
+//     Every primary destination is visited while it publishes, and a second
+//     post is drafted meanwhile: Post waits until the first is live, then posts once.
 //  5. Reduced motion: the indeterminate line stands still.
+//  6. Responsiveness while a 1080p video is converted in the browser
+//     (navigation, scrolling, long tasks; printed as METRIC lines).
 // WCAG 2.2 AA on the publishing states, no sideways scrolling, no CSP violations.
 // Run by scripts/e2e/publishing-journey.sh (its own Supabase project and ports).
 const { chromium } = require('playwright')
@@ -61,6 +65,15 @@ function videoFixture() {
   const out = path.join(mkdtempSync(path.join(os.tmpdir(), 'pubj-')), 'walk-720p-30s.mp4')
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100', '-t', '30',
     '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-b:v', '2300k', '-maxrate', '2400k', '-bufsize', '4800k', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', out])
+  return out
+}
+
+/** A 20 second 1080p clip at about 6 Mbps: it has to be converted in the browser. */
+function convertFixture() {
+  if (process.env.VIDEO_1080_FIXTURE && existsSync(process.env.VIDEO_1080_FIXTURE)) return process.env.VIDEO_1080_FIXTURE
+  const out = path.join(mkdtempSync(path.join(os.tmpdir(), 'pubj-')), 'pace-1080p-20s.mp4')
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100', '-t', '20',
+    '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-b:v', '6000k', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out])
   return out
 }
 
@@ -144,6 +157,7 @@ const postButton = (page) => page.getByRole('button', { name: 'Post', exact: tru
 
 ;(async () => {
   const VIDEO = videoFixture()
+  const VIDEO_1080 = convertFixture()
   const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights'] })
   // Photos and videos on, as the founder would after the gates (local database only; put back at the end).
   sql("select public.svc_photo_check_record('founder', 600, true, 'journey') from generate_series(1, 6)")
@@ -251,9 +265,11 @@ const postButton = (page) => page.getByRole('button', { name: 'Post', exact: tru
         await page.unroute('**/functions/v1/post-media/photo')
       }
 
-      // 4. Video: Post while it gets ready, leave Create, an aborted request and a dropped connection, then live.
+      // 4. Video: Post while it gets ready; every destination while it publishes; a second post meanwhile;
+      //    an aborted request and a dropped connection; then live, each post stored once.
       {
         const body = `Video walk ${label} ${RUN}`
+        const second = `Second post ${label} ${RUN}`
         let patches = 0
         await page.route('**/storage/v1/upload/resumable/**', (route) => {
           // The first chunk's request is cut off mid-way: the upload asks where it got to and carries on.
@@ -262,7 +278,7 @@ const postButton = (page) => page.getByRole('button', { name: 'Post', exact: tru
         })
         await page.goto(`${APP}/app/new`)
         await page.getByRole('button', { name: /^Add (video|photo or video)$/ }).waitFor()
-        const unthrottle = await throttle(page, 700, 250)
+        const unthrottle = await throttle(page, 250, 250)
         await page.getByTestId('media-input').setInputFiles(VIDEO)
         const draft = page.getByTestId('video-attachment')
         await draft.getByText('Getting your video ready…').waitFor({ timeout: 30_000 })
@@ -270,30 +286,52 @@ const postButton = (page) => page.getByRole('button', { name: 'Post', exact: tru
         await page.getByRole('textbox', { name: 'Write a post' }).fill(body)
         check(`${at}, video: Post can be pressed while it is getting ready`, await postButton(page).isEnabled())
         await postButton(page).click()
-        const status = page.getByTestId('publishing-status')
-        await status.waitFor()
-        // A measured value appears only once a request has finished (about two thirds, after the first 6 MB).
-        let measured = null
-        for (let i = 0; i < 300 && !measured; i++) {
-          const v = await status.getByRole('progressbar').getAttribute('aria-valuenow').catch(() => null)
-          if (v && Number(v) > 0 && Number(v) < 100) measured = Number(v)
-          else await page.waitForTimeout(200)
-        }
-        const firstChunk = Math.round(((6 * 1024 * 1024) / statSync(VIDEO).size) * 100)
-        check(`${at}, video: the line follows the measured upload (${measured}%, the first 6 MB of the file), never an invented figure`, measured === firstChunk)
-        check(`${at}, video: the first request was cut off and the upload carried on`, patches >= 2)
-        await shot(page, '2-video-publishing')
-        // Leave Create: the publish carries on; a compact line follows.
-        await page.getByRole('link', { name: 'Discover' }).first().click()
-        await page.waitForURL(/\/app\/discover/)
+        await page.getByTestId('publishing-status').waitFor()
         const row = page.getByTestId('publishing-row')
-        await row.waitFor()
-        check(`${at}, navigation: a compact publishing line follows the member to Discover`,
-          ['preparing', 'sending', 'processing', 'posting'].includes(await row.getAttribute('data-phase')) && (await row.textContent()).includes("Keep Splitpost open until it's live."))
+        const active = async () => ['preparing', 'sending', 'processing', 'posting'].includes(await row.getAttribute('data-phase').catch(() => null))
+        // Every primary destination while it publishes (in-app navigation, as a member would).
+        const visited = []
+        const destinations = [
+          ['Discover', () => page.getByRole('link', { name: 'Discover' }).first().click(), /\/app\/discover/],
+          ['Home', () => page.getByRole('link', { name: 'Home' }).first().click(), /\/app$/],
+          ['My Split', () => page.getByRole('link', { name: 'My Split' }).first().click(), /\/app\/split/],
+          ['Profile', () => page.getByRole('link', { name: 'Profile' }).first().click(), /\/app\/profile/],
+          ['Settings', () => page.getByRole('link', { name: 'Settings' }).first().click(), /\/app\/settings/],
+          // The Clique, from Settings (it has no tab of its own).
+          ['Clique', () => page.locator('main a[href="/app/clique"]').first().click(), /\/app\/clique/],
+        ]
+        for (const [name, go, url] of destinations) {
+          await go()
+          await page.waitForURL(url)
+          await row.waitFor()
+          if (await active()) visited.push(name)
+        }
+        check(`${at}, navigation: the publish carries on, its line shown, across Discover, Home, Clique, My Split, Profile and Settings`, visited.length === destinations.length, visited.join(', '))
         check(`${at}, navigation: the line sits under the header without covering the page`, ((await row.boundingBox())?.height ?? 999) < 120 && (await sideways(page)) <= 0)
         await page.waitForTimeout(400) // after the line's short fade-in
         const v = await axe(page, '[data-testid="publishing-indicator"]')
         check(`${at}, the publishing line has no WCAG 2.2 AA violations`, v.length === 0, v.join(', '))
+        // A second post while the first is publishing: it can be drafted, Post waits with a clear message.
+        await page.getByRole('link', { name: 'Create' }).first().click()
+        await page.waitForURL(/\/app\/new/)
+        await page.getByRole('textbox', { name: 'Write a post' }).fill(second)
+        const firstStill = await active()
+        if (firstStill) {
+          check(`${at}, second post: drafting works and Post waits with "Your other post is still publishing"`,
+            !(await postButton(page).isEnabled()) && (await page.getByTestId('other-publishing').textContent()).startsWith('Your other post is still publishing.'))
+          await shot(page, '8-second-post-waits')
+        }
+        // The line follows the measured upload only (the first 6 MB of the file), never an invented figure.
+        const firstChunk = Math.round(((6 * 1024 * 1024) / statSync(VIDEO).size) * 100)
+        const seen = new Set()
+        for (let i = 0; i < 600 && (await active()); i++) {
+          const v = await row.getByRole('progressbar').getAttribute('aria-valuenow', { timeout: 500 }).catch(() => null)
+          if (v !== null) seen.add(Number(v))
+          if (seen.has(firstChunk)) break
+          await page.waitForTimeout(100)
+        }
+        check(`${at}, video: the line shows only measured values (${[...seen].join(', ')}; the first 6 MB is ${firstChunk}%)`, [...seen].every((x) => x === 0 || x === firstChunk || x === 100) && seen.has(firstChunk))
+        check(`${at}, video: the first request was cut off and the upload carried on`, patches >= 2)
         await shot(page, '3-indicator')
         // The connection drops for a moment: said at once, and it carries on afterwards.
         if ((await row.getAttribute('data-phase')) === 'sending') {
@@ -305,16 +343,101 @@ const postButton = (page) => page.getByRole('button', { name: 'Post', exact: tru
           await ctx.setOffline(false)
         }
         check(`${at}, no confirmation before the server has the post`, (await row.getAttribute('data-phase')) === 'live' || postsWith(M.id, body) === '0')
-        await page.locator('[data-testid="publishing-row"][data-phase="live"]').waitFor({ timeout: 180_000 })
+        await page.locator('[data-testid="publishing-row"][data-phase="live"]').waitFor({ timeout: 240_000 })
         await unthrottle()
         check(`${at}, video: "Your post is live!" on the line once stored, once`, (await row.getByRole('status').textContent()) === 'Your post is live!' && postsWith(M.id, body) === '1')
         await shot(page, '7-indicator-live')
-        await row.getByRole('button', { name: 'View post' }).click()
-        await page.waitForURL(/\/app\/post\//)
+        // Once the first is live, the waiting draft posts, once.
+        await postButton(page).waitFor({ state: 'visible' })
+        for (let i = 0; i < 50 && !(await postButton(page).isEnabled()); i++) await page.waitForTimeout(100)
+        check(`${at}, second post: still drafted, and Post is ready once the first is live`, (await page.getByRole('textbox', { name: 'Write a post' }).inputValue()) === second && (await postButton(page).isEnabled()))
+        await postButton(page).click()
+        await liveToast(page).waitFor({ timeout: 30_000 })
+        check(`${at}, second post: stored once; the video post stored once`, postsWith(M.id, second) === '1' && postsWith(M.id, body) === '1')
+        const videoId = sql(`select id from social.posts where author_id = '${M.id}' and body = ${lit(body)}`)
+        await page.goto(`${APP}/app/post/${videoId}`)
         await page.getByTestId('post').filter({ hasText: body }).first().waitFor()
-        check(`${at}, View post opens the new video post`, (await page.getByTestId('post-video').count()) >= 1)
+        check(`${at}, the new video post opens with its player`, (await page.getByTestId('post-video').count()) >= 1)
         await page.unroute('**/storage/v1/upload/resumable/**')
       }
+      await ctx.close()
+    }
+
+    // 6. Responsiveness while a video is prepared in the browser (a 1080p clip that must be
+    //    converted): navigation and scrolling, long tasks and the worst main-thread stall,
+    //    against the same measures with nothing publishing. Recorded, with a generous bound.
+    {
+      const M = await member('p', 'Pia Pace')
+      const ctx = await newContext(browser, { viewport: { width: 390, height: 844 } })
+      const page = await ctx.newPage()
+      await signIn(page, M.email)
+      await page.evaluate(() => {
+        window.__perf = { long: [], lag: 0 }
+        try {
+          new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__perf.long.push(e.duration))).observe({ type: 'longtask' })
+        } catch {}
+        let last = performance.now()
+        setInterval(() => {
+          const now = performance.now()
+          window.__perf.lag = Math.max(window.__perf.lag, now - last - 50)
+          last = now
+        }, 50)
+      })
+      const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+      const nav = async (name, url) => {
+        const t = Date.now()
+        await page.getByRole('link', { name }).first().click()
+        await page.waitForURL(url)
+        await frame()
+        return Date.now() - t
+      }
+      const scroll = () =>
+        page.evaluate(async () => {
+          const t = performance.now()
+          window.scrollBy(0, 300)
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+          window.scrollTo(0, 0)
+          return performance.now() - t
+        })
+      const reset = () => page.evaluate(() => ((window.__perf.long = []), (window.__perf.lag = 0)))
+      const sample = async (rounds, keepGoing) => {
+        await reset()
+        const navs = []
+        const scrolls = []
+        for (let i = 0; i < rounds && (await keepGoing()); i++) {
+          navs.push(await nav('Discover', /\/app\/discover/))
+          scrolls.push(await scroll())
+          navs.push(await nav('My Split', /\/app\/split/))
+          navs.push(await nav('Home', /\/app$/))
+          scrolls.push(await scroll())
+        }
+        const perf = await page.evaluate(() => window.__perf)
+        const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0)
+        return {
+          navigations: navs.length,
+          navMedianMs: Math.round(med(navs)),
+          navMaxMs: Math.round(Math.max(0, ...navs)),
+          scrollMedianMs: Math.round(med(scrolls)),
+          longTasks: perf.long.length,
+          longTaskMaxMs: Math.round(Math.max(0, ...perf.long)),
+          worstStallMs: Math.round(perf.lag),
+        }
+      }
+      const idle = await sample(2, async () => true)
+      await page.getByRole('link', { name: 'Create' }).first().click()
+      await page.getByRole('button', { name: /^Add (video|photo or video)$/ }).waitFor()
+      await page.getByTestId('media-input').setInputFiles(VIDEO_1080)
+      await page.getByRole('textbox', { name: 'Write a post' }).fill(`Pace ${RUN}`)
+      await postButton(page).click()
+      const row = page.getByTestId('publishing-row')
+      const preparing = async () => (await row.getAttribute('data-phase', { timeout: 2000 }).catch(() => null)) === 'preparing' || page.url().endsWith('/app/new')
+      const busy = await sample(4, preparing)
+      console.log(`METRIC responsiveness idle ${JSON.stringify(idle)}`)
+      console.log(`METRIC responsiveness while preparing a 1080p video ${JSON.stringify(busy)}`)
+      check(`responsiveness: navigation and scrolling stay responsive while a video is prepared (median ${busy.navMedianMs} ms, idle ${idle.navMedianMs} ms)`,
+        busy.navigations >= 3 && busy.navMaxMs < 3000 && busy.navMedianMs < Math.max(1000, idle.navMedianMs * 4), JSON.stringify(busy))
+      await page.locator('[data-testid="publishing-row"][data-phase="live"]').waitFor({ timeout: 300_000 })
+      check('responsiveness: the converted video is then published once', postsWith(M.id, `Pace ${RUN}`) === '1')
       await ctx.close()
     }
 

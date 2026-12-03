@@ -11013,3 +11013,58 @@ describe('publishing refinement: Create publishes without holding the member', (
     expect(after.defaultPrevented).toBe(false)
   })
 })
+
+describe('publishing refinement: across every destination, and a second post meanwhile', () => {
+  it('a video keeps publishing across Home, Discover, Clique, My Split, Profile and Settings; a second post can be drafted but waits, then posts once', async () => {
+    const f = fakeApi('me', { video: true })
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    f.api.uploadVideoFile = async (_t, _file, onProgress) => {
+      onProgress(0.4)
+      await gate
+      onProgress(1)
+    }
+    const sent: string[] = []
+    const createPost = f.api.createPost.bind(f.api)
+    f.api.createPost = async (b, r) => (sent.push(`${b}|${r}`), createPost(b, r))
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
+    await screen.findByTestId('video-attachment')
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'First, a video' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await screen.findByTestId('publishing-status')
+    const stillPublishing = async () => {
+      const row = await screen.findByTestId('publishing-row')
+      expect(['preparing', 'sending', 'processing']).toContain(row.getAttribute('data-phase'))
+    }
+    for (const name of ['Home', 'Discover', 'My Split', 'Profile', 'Settings']) {
+      fireEvent.click(screen.getAllByRole('link', { name })[0])
+      await stillPublishing()
+    }
+    // The Clique, through an in-app link (it has no tab of its own).
+    await waitFor(() => expect(document.querySelector('a[href="/app/clique"]')).not.toBeNull())
+    fireEvent.click(document.querySelector('a[href="/app/clique"]')!)
+    await stillPublishing()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
+    const box = (await screen.findByLabelText('Write a post')) as HTMLTextAreaElement
+    // The first post's line is still there, on Create too.
+    expect(screen.getByTestId('publishing-row')).toBeTruthy()
+    fireEvent.change(box, { target: { value: 'Second, words' } })
+    const post = screen.getByRole('button', { name: 'Post' })
+    expect(post.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByTestId('other-publishing').textContent).toBe("Your other post is still publishing. You can post this one as soon as it's live.")
+    fireEvent.click(post)
+    expect(sent).toEqual([])
+    release()
+    await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(false))
+    expect(screen.queryByTestId('other-publishing')).toBeNull()
+    expect(box.value).toBe('Second, words')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    expect(await screen.findByText(POSTED_TOAST)).toBeTruthy()
+    expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
+    expect(sent).toHaveLength(1)
+    expect(f.posts.filter((p) => p.body === 'Second, words')).toHaveLength(1)
+  })
+})

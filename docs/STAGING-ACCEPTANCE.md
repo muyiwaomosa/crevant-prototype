@@ -369,6 +369,16 @@ Frontend only (`docs/sp-ux-002/PUBLISHING-REFINEMENT.md`); no migration. Before 
 | 75 | Phone settings: reduce motion on; repeat row 65 | The line is a still, faint bar; nothing slides |
 | 76 | After rows 65 to 74, check your profile | Each post appears exactly once (no duplicates from Try again or double taps) |
 
+**Founder acceptance checks (the founder's conditions for accepting this refinement):**
+
+| # | Check | Accept when |
+|---|---|---|
+| 77 | The compact publishing line feels native to Cobalt Signature (rows 69 to 71, phone and laptop) | It reads as part of the app: same card, type, Cobalt line and spacing as the rest of Splitpost; nothing looks bolted on |
+| 78 | Publishing continues reliably across Home, Discover, Clique, My Split, Profile and Settings | During row 68, visit each in turn (the Clique from Settings, Your Clique): the line stays on every page and the post goes live once |
+| 79 | Starting another post during an active upload is handled gracefully | During row 68, open Create and write a second post: it can be drafted; Post waits with "Your other post is still publishing. You can post this one as soon as it's live." Nothing interrupts the first; once it is live, Post the second: each appears once |
+| 80 | Video publishing does not noticeably slow the rest of the app | During row 67 or 68 with a long video, move between pages and scroll: it feels as quick as with nothing publishing |
+| 81 | Success and retry states stay accurate and server confirmed | Across rows 65 to 79, "Your post is live!" never appears before the post opens with View post, and every Try again ends with exactly one post |
+
 ---
 
 ## 4. PB-1, member Production operations (needs your approval)

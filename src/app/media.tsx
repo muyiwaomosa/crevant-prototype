@@ -476,8 +476,11 @@ function PhotoComposer({
   const length = [...text.trim()].length;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
+  // One publish at a time from Create: another post may be drafted meanwhile, and posted once the first is live.
+  const otherPublishing = held && store!.entries.some((e) => e.job !== job && isActive(e.job.snapshot.phase));
   const cannotPost =
     busy ||
+    otherPublishing ||
     over ||
     // In place, a video must be ready first (as before); on Create it can still be on its way.
     (withVideo && (held ? videoFailed : !videoReady)) ||
@@ -773,6 +776,11 @@ function PhotoComposer({
       </div>
       {topics && topics.length > 0 && !topic && <TopicPrompt id={topicHint} />}
       {reading && <Spinner label="Getting your photo ready…" />}
+      {otherPublishing && !publishing && (
+        <p role="status" className="text-meta leading-snug text-ink-600" data-testid="other-publishing">
+          Your other post is still publishing. You can post this one as soon as it's live.
+        </p>
+      )}
       {error !== null && <ErrorNote error={error} />}
     </form>
   );
