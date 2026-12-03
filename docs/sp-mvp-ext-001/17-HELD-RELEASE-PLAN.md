@@ -11,7 +11,82 @@ database or a GitHub workflow. Every result below comes from local databases
 (a throwaway PostgreSQL 16 and a local Supabase stack, project `heldguard-stg`,
 ports 5642x) and from temporary copies of the migration folder.
 
-## 1. Summary
+## 0. Integration 2 update (`claude/ext-integration-2`)
+
+Streams A2 (20270108000000), B2 (20270109000000), C2 (20270110000000) and D
+(20270111000000) are now integrated with the guard, the six and SP-UX-002's
+publishing refinement (status: `18-INTEGRATED-STATUS.md`). This section
+replaces the "to be pinned" parts below; sections 1 to 5 stay as the history
+of the first six.
+
+### 0.1 The full held set and its dependency closure
+
+All ten are held for member Production (`supabase/members-held-migrations.txt`,
+asserted in `scripts/members-workflows.test.mjs`); every switch is created
+off. `heldDependencies()` now pins:
+
+| Version | Stream | Needs (held) | Switches (created off) | Checks |
+| --- | --- | --- | --- | --- |
+| 20270104000000 taxonomy foundation | A | 20270104100000, 20270104200000 | none | 059 |
+| 20270104100000 member focus store | A | 20270104000000 | `focus_areas` | 060 |
+| 20270104200000 creator profile store | A | 20270104000000 | `creator_profiles` | 061 |
+| 20270105000000 classification queue | B | none | `content_classification` | 062, 063 |
+| 20270106000000 reading sessions | C | 20270104100000, 20270104200000, 20270105000000 | `reading_sessions` | 064, 065 |
+| 20270106500000 integration | A, B, C | 20270104000000, 20270104200000, 20270105000000 | none | 066 |
+| 20270108000000 member preferences | A2 | **20261225000000**, 20270104000000, 20270104100000, 20270104200000, 20270105000000, 20270106500000 | `member_preferences`, `observed_summary_consent` | 067, 068 |
+| 20270109000000 classification corrections | B2 | 20270104000000, 20270105000000, 20270106500000 | `label_proposals`, `classification_outcomes`, `classification_real_provider` | 069, 070 |
+| 20270110000000 Clique loyalty engine | C2 | **20261225000000**, 20270104100000, 20270104200000, 20270105000000, 20270106000000, 20270108000000, 20270109000000, 20270111000000 | `clique_loyalty` | 071, 072 |
+| 20270111000000 Discover ranking | D | 20270104000000, 20270104100000, 20270104200000, 20270105000000, 20270108000000 | `goal_discover` | 073, 074 |
+
+Closure: the loyalty engine's closure is **all ten plus 20261225000000** (the
+official account, BL-009): 20270108000000 replaces
+`public.app_set_profile_details` after 20261225000000 replaced it (R1) and
+calls `social.official_onboarding_follow` (R2); 20270110000000 calls
+`social.is_official` (R2). 20270110000000 needs the NEWER 20270111000000
+because its `app_features` names `goal_discover`. So:
+
+* **Staging**: the ten, as one push. Staging already holds 20261225000000
+  (it holds every migration through 20261231920000), so the unit is closed.
+* **Member Production**: the ten plus 20261225000000 are the smallest unit
+  containing round 2 (test: releasing the ten alone gives exactly those three
+  problems; with 20261225000000 none). 20261225000000 is older than the
+  independent migrations already recorded there, so releasing it is the out
+  of order change of section 2.4 (not built; its own reviewed change). Units
+  that need no official account: A; B; A + B + integration; A + B + C;
+  the six; the six plus 20270109000000 (B2).
+
+### 0.2 Can staging receive this without a merge to `main`?
+
+* **Database: no, not through the reviewed workflow.** Both jobs of
+  `deploy-db-staging.yml` carry `if: github.ref == 'refs/heads/main'`; a
+  `workflow_dispatch` run uses the workflow file of the branch it is started
+  from, and every branch has that line, so a run from
+  `claude/ext-integration-2` is skipped. Independently, the GitHub `staging`
+  environment allows only `main` as a deployment branch
+  (docs/STAGING-DATABASE.md), so no other ref can read `STAGING_DATABASE_URL`.
+  Changing either is a workflow or environment change (yours, reviewed); not
+  proposed here. The only route without `main` is you running the pinned CLI
+  by hand from your computer (`supabase db push --db-url <staging>` with the
+  head checked out), which skips the workflow's guards (target check,
+  membership gate, approved list, throwaway test run). Not recommended.
+* **Frontend: technically yes.** The staging app (`splitpost-app`, Preview)
+  builds the `staging` branch, whatever commit it holds; the rule that
+  `staging` only ever moves to reviewed, merged `main` commits is a process
+  rule (docs/STAGING-ACCEPTANCE.md), not a technical one. Moving `staging` to
+  the integrated head before the database would serve inert modules (every
+  new call has a fallback, `config/rpc-ahead-of-production.json`), but it
+  breaks that rule, so it needs your explicit say.
+* **What a merge to `main` deploys to member Production.** `splitpost-app`'s
+  Production (app.splitpost.ca) builds `main`, so any merge to `main` ships
+  the frontend to members: the round 1 and 2 client modules, all inactive (the
+  database answers the switches off or the functions are absent, and each
+  call falls back), plus the publishing refinement, which is live UI. The
+  member Production database is untouched: `deploy-db-members-production.yml`
+  runs only by hand, and even then leaves every held migration out. The
+  Production compatibility sweep (this frontend against a database at member
+  Production's schema) is the proof that the inactive code is harmless there;
+  its result is in `18-INTEGRATED-STATUS.md`.
+
 
 * **A real bypass existed in the revised rule (bd5b3db).** It looked only at
   held migrations OLDER than each independent one. PL/pgSQL bodies are not
@@ -199,7 +274,7 @@ line.
 | 20270105000000 classification queue | B | none (`taxonomy.classifier_snapshot` only behind an existence check) | `content_classification` | 062, 063 |
 | 20270106000000 reading sessions | C | 20270104100000, 20270104200000, 20270105000000 (switch names in `app_features`) | `reading_sessions` | 064, 065 |
 | 20270106500000 integration | A, B, C | 20270104000000, 20270104200000, 20270105000000 | none | 066 |
-| 20270108000000 to 20270111000000 | A2, B2, C2, D | to be pinned when they land | each its own | 067 to 074 |
+| 20270108000000 to 20270111000000 | A2, B2, C2, D | pinned in section 0.1 (with 20261225000000) | each its own | 067 to 074 |
 
 Release units (each closed under its needs): **A**; **B**; **A + B +
 integration**; **A + B + C**; **all six**. Reading sessions cannot go without
@@ -347,49 +422,86 @@ select count(*) from supabase_migrations.schema_migrations where version >= '202
 ## 6. Your staging action
 
 **One authorization: "Release integrated head B to staging."** It covers the
-three steps below, which only you can take (each is founder-only by design),
-and authorizes me to move the `staging` branch to the same commit.
+steps below, which only you can take (each is founder-only by design), and
+authorizes me to move the `staging` branch to the same commit.
 
-**B (the exact commit)**: the final integrated head of `claude/ext-integration`
-once streams A2, B2, C2 and D have landed (to be filled in then). Current
-candidate: **8d76188** plus this branch (guard and documentation only, no
-migration). Its migration list then grows by the four reserved streams; the
-dry run above is repeated on B before I ask.
+**B (the exact commit)**: the head of `claude/ext-integration-2`,
+**HEAD_PLACEHOLDER** (the integration of the guard, A2, B2, C2, D and the
+publishing refinement on `claude/ext-integration` 8d76188, which is based on
+`main` 271fdf5). The only commit after it on the branch records this hash in
+the documentation; either commit gives the same migrations and code.
 
 Steps (about ten minutes):
 
-1. **Merge** the pull request of B into `main` (I open it, with the checks
-   green). `main` then equals B's tree (B is based on `main` 271fdf5). The
-   member app on `main` gains only inert client modules; member Production's
-   database is untouched (all migrations held).
+1. **Merge** a pull request of B into `main` (I open it when you say so, with
+   the checks green; none is open). `main` then equals B's tree. This is the
+   step that deploys to member Production: `splitpost-app` builds `main` for
+   app.splitpost.ca, so members get the inert round 1 and 2 client modules and
+   the publishing refinement (live UI). Member Production's database is
+   untouched: every SP-MVP-EXT migration is held and
+   `deploy-db-members-production.yml` runs only by hand.
 2. **Actions, "Deploy database to staging", Run workflow**: branch `main`,
-   mode `apply`, `confirm_project_ref` `kpudeppgokpjhvaqrprn`. **Approve** the
-   `staging` environment when asked.
-3. Optional now, required before `focus_areas` is switched on in staging:
-   deploy post-media to staging from `main` (command in section 5) and run
-   "Verify Edge Functions".
+   mode `plan` first, then `apply`, `confirm_project_ref`
+   `kpudeppgokpjhvaqrprn`. **Approve** the `staging` environment when asked.
+3. Before `focus_areas` or `member_preferences` is switched on in staging:
+   deploy post-media to staging from `main` (command in section 5; it reports
+   the `focus_areas` and `creator_signals` register kinds) and run "Verify
+   Edge Functions".
 
-**Expected**: the plan step lists exactly the migrations from 20270104000000
-on (six now; ten once the streams land), the apply step applies them in
-order, "Staging security and separation checks passed", and the migration
-list shows them on both sides. All new switches stay off; nothing changes for
-members on staging until a switch is turned on.
+**A main merge is required** for the database (section 0.2). Without one, only
+the frontend could reach staging, by moving `staging` to B against the
+"merged main only" rule; I do not do that unless you say so.
 
-**Before** (me): repeat on B the guard tests, `test-guards.sh`, `test.sh`,
-`members-workflow-test.sh`, the staging mirror push, checks and rollback
-cycle, `check-rpc-compat` and the Production compatibility sweep; open the
-pull request with the results; confirm from the last staging run log that
-staging's newest recorded migration is 20261231920000.
+**Expected**: the plan lists exactly the ten migrations 20270104000000 to
+20270111000000, in order; the apply applies them; all 73 checks pass ("Staging
+security and separation checks passed"); the migration list shows 71 on both
+sides; all eleven SP-MVP-EXT switches are off (`app_features` names them);
+nothing changes for members on staging until a switch is turned on. This is
+exactly what the local dry run of section 7 showed.
 
-**After** (me): read the run log (plan list, apply list, checks, migration
-list) and report it; move `staging` to B without force
-(`git checkout -B stg-move origin/staging; git merge --no-ff --no-commit -s ours B; git read-tree -u --reset B; git commit; git push origin stg-move:staging`)
-so the staging site builds the same code; smoke test the staging site
-(Home, Discover, profile, Settings; the new modules answer "unavailable"
-while switched off); record the evidence in this document. If anything fails,
-I stop and give you the staging rollback order of section 4.
+**After** (me): read the run log and report it; move `staging` to B without
+force (`git checkout -B stg-move origin/staging; git merge --no-ff --no-commit -s ours B; git read-tree -u --reset B; git commit; git push origin stg-move:staging`);
+smoke test the staging site (Home, Discover, profile, Settings, Create; the
+new modules answer "unavailable" while switched off); record the evidence
+here. If anything fails, I stop and give you the staging rollback order:
+discover-ranking, clique-loyalty, classification-corrections,
+member-preferences, then the six of section 4 (each with a check mode and its
+phrase; tested as one chain).
 
 ## 7. Evidence
+
+### Integration 2 (`claude/ext-integration-2`, all ten held migrations)
+
+* `node --test scripts/*.test.mjs`: 353 passed (the hold rules with the ten
+  and the closure above; releasing the ten without 20261225000000 gives
+  exactly three problems).
+* `test-guards.sh` 154 passed; `check-approved-migrations.sh` 71 approved and
+  unchanged; `check-rpc-compat.mjs` passed (41 ahead of Production, each
+  allowlisted with its fallback).
+* `scripts/db/test.sh` on a fresh PostgreSQL 16: 71 migrations, 73 shared
+  checks, 156 local test files, concurrency tests: passed.
+* `members-workflow-test.sh`: 101 passed. It had 38 failures on the merged
+  set: A2's change to check 008 named `taxonomy.selection_limit` directly,
+  which PL/pgSQL plans even when an earlier condition is false, so the check
+  failed where the held taxonomy is absent (every member Production run).
+  Fixed by reading it through EXECUTE behind the existence check.
+* `rollback-test.sh` (the whole chain, newest first, on a fresh local stack
+  with two accounts): 231 passed, 0 failed; the four new rollbacks 15, 17,
+  15 and 16 checks. The chain needs at least one account in the database
+  (several refusals are proved by writing a member's row).
+* Production compatibility sweep (`production-schema-compat.sh`, project
+  `int2-compat`, ports +3300): 136 of 136.
+* **Staging dry run** (local stack `int2-ext` holding staging's 61 migrations
+  through 20261231920000, matching `origin/staging`): staging's 57 checks
+  passed before; membership gate `gate_pending=false`, pending exactly the
+  ten; approved list passed; CLI 2.122.1 `db push --dry-run` "Would push" the
+  ten in version order; `db push --yes` applied them; all 73 checks passed
+  after; migration list 71 local and 71 remote; the eleven switches false; no
+  table grant to `anon` or `authenticated` in `taxonomy`, `focus`, `intel`,
+  `signals` or `discover`.
+
+### Earlier (the six)
+
 
 * `node --test scripts/members-workflows.test.mjs`: 70 passed. The hold rules
   on the repository (no problems) and nine synthetic cases on temporary
