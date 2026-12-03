@@ -15,12 +15,15 @@ else until that release is accepted.
 
 ## 0. New: SP-MVP-EXT-001 scope extension (Dec 3)
 
-Assessment delivered on branch `claude/sp-mvp-ext-001`, folder
-`docs/sp-mvp-ext-001/`. Start with `01-STRATEGIC-IMPACT.md`, then decide in
-`10-DECISION-REGISTER.md` (section A is what is needed this week). Headlines:
-keep Production rewards paused and close UX-48 as paused by decision (X1);
-approve loyalty structure, set values after a staging run (D04); external pilot
-realistically about Feb 15, 2027 with an internal alpha in January (D08).
+Full assessment (including your creator intelligence extension CR-01 to CR-12)
+on branch `claude/sp-mvp-ext-001`, folder `docs/sp-mvp-ext-001/` (01 to 12 plus
+taxonomy, policy drafts and interactive previews). Start with
+`01-STRATEGIC-IMPACT.md`; decide in `10-DECISION-REGISTER.md`, group 1 first.
+UX-48 is superseded (your decision). Recommended delivery: Scenario B, internal
+trial Jan 11, controlled external pilot about Feb 1, 2027 (`12`).
+Structure-neutral foundations are being built on `claude/ext-stream-a-foundations`,
+`claude/ext-stream-b-classification` and `claude/ext-stream-c-reading`, every
+switch off, nothing hosted touched.
 
 ## 1. Where things stand
 
