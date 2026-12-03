@@ -58,3 +58,8 @@ acceptance and Dec 23 launch: no new risk from implementation; policy and counse
 items remain the critical path.
 
 See DELEGATED-DECISIONS.md for decisions taken and those reserved.
+
+
+## UX-48 (Dec 3)
+
+Superseded by the revised loyalty strategy (founder decision). Production rewards stay paused; gam2-v1 is not activated. Immediate, server-confirmed points recognition carries into the new loyalty model as a mandatory requirement. The activation plan `UX-48-POINTS-ACTIVATION.md` (on PR #196's branch) is kept for reference only and will not be executed.
