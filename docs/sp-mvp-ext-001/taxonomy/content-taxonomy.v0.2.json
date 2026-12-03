@@ -1,0 +1,2399 @@
+{
+  "$schema_note": "Splitpost universal content taxonomy seed, release tx-0.2. PROPOSAL for founder review (decision D01). Not approved.",
+  "kind": "splitpost.content-taxonomy",
+  "version": "0.2.0",
+  "release": "tx-0.2",
+  "status": "draft",
+  "needs_matrix_release": "tx-0.2",
+  "sensitivity_levels": {
+    "standard": "Ordinary content and interests. May be inferred from behaviour only if the interest is on the existing inference allowlist. May be used for contextual ads where ads rules already allow it.",
+    "elevated": "Personal life areas (relationships, parenting, money, career setbacks). Declared selections only; never inferred; never used for ads or shown to creators; aggregate reports suppress small cohorts.",
+    "high": "Health, emotional wellbeing, faith, debt hardship, relationship conflict, grief. Everything for elevated, plus: questions are always skippable, never asked first, never used in any creator-visible or advertiser-visible analytics, and posts on these topics get the separate advice safety controls (CI-06). Recommendation explanations stay private and never name a problem."
+  },
+  "facets": {
+    "topics": "Controlled topic IDs (topics[]). Zero or more; empty means unknown.",
+    "purpose": "One primary and an optional secondary from purposes[].",
+    "format": "Set by rule from social.posts.media_kind; never by AI.",
+    "problems": "Optional. Only when the post itself names the problem. IDs from the needs matrix problems[].",
+    "outcomes": "Not classified in MVP: derived at match time from topics through capabilities (see doc 04 section 5). Field reserved.",
+    "skills": "Capability IDs from the needs matrix. Not classified in MVP; derived. Field reserved.",
+    "perspective": "Zero or more from perspectives[]; only when explicitly evidenced in the post. Never inferred about members.",
+    "commercial": "Boolean flag: the post promotes something the author sells or is paid to promote.",
+    "provenance": "See provenance_fields[].",
+    "creator_subjects": "CR-04: interests[] as subjects and topics[] as optional specific topics. Declared by the creator; never restricts what they may publish.",
+    "creator_background": "CR-06: creator_backgrounds[]. Self-declared only in MVP; the verified value is reserved and unused. Describes the creator, never a post; not inferred."
+  },
+  "interests": [
+    {
+      "id": "int.food",
+      "legacy_slug": "food",
+      "label": "Food & cooking",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 10
+    },
+    {
+      "id": "int.money",
+      "legacy_slug": "money",
+      "label": "Money & business",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 20,
+      "note": "Standard and inferable today (20261231900000), kept as is. The budgeting, debt and family money topics beneath it carry their own elevated or high flags and are never inferred."
+    },
+    {
+      "id": "int.tech",
+      "legacy_slug": "tech",
+      "label": "Tech",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 30
+    },
+    {
+      "id": "int.learning",
+      "legacy_slug": "learning",
+      "label": "Learning",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 40
+    },
+    {
+      "id": "int.music",
+      "legacy_slug": "music",
+      "label": "Music",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 50
+    },
+    {
+      "id": "int.film",
+      "legacy_slug": "film",
+      "label": "Film & TV",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 60
+    },
+    {
+      "id": "int.comedy",
+      "legacy_slug": "comedy",
+      "label": "Comedy",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 70
+    },
+    {
+      "id": "int.gaming",
+      "legacy_slug": "gaming",
+      "label": "Gaming",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 80
+    },
+    {
+      "id": "int.art",
+      "legacy_slug": "art",
+      "label": "Art & design",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 90
+    },
+    {
+      "id": "int.style",
+      "legacy_slug": "style",
+      "label": "Fashion & beauty",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 100
+    },
+    {
+      "id": "int.books",
+      "legacy_slug": "books",
+      "label": "Books & writing",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 110
+    },
+    {
+      "id": "int.fitness",
+      "legacy_slug": "fitness",
+      "label": "Fitness",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 120
+    },
+    {
+      "id": "int.sports",
+      "legacy_slug": "sports",
+      "label": "Sports",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 130
+    },
+    {
+      "id": "int.wellness",
+      "legacy_slug": "wellness",
+      "label": "Health & wellness",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "high",
+      "inferable_today": false,
+      "sort_order": 140,
+      "note": "Never inferred (discover_inferable_topics) and never used for contextual ads (ads.topic_is_sensitive)."
+    },
+    {
+      "id": "int.faith",
+      "legacy_slug": "faith",
+      "label": "Faith & Spirituality",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "high",
+      "inferable_today": false,
+      "sort_order": 150,
+      "note": "Never inferred and never used for contextual ads, as today."
+    },
+    {
+      "id": "int.travel",
+      "legacy_slug": "travel",
+      "label": "Travel",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "standard",
+      "inferable_today": true,
+      "sort_order": 160
+    },
+    {
+      "id": "int.family",
+      "legacy_slug": "family",
+      "label": "Family & parenting",
+      "origin": "existing",
+      "status": "active",
+      "sensitivity": "elevated",
+      "inferable_today": false,
+      "sort_order": 170,
+      "note": "Never inferred today (family status). Kept that way."
+    },
+    {
+      "id": "int.relationships",
+      "legacy_slug": null,
+      "label": "Relationships & dating",
+      "origin": "proposed",
+      "status": "proposed",
+      "sensitivity": "elevated",
+      "inferable_today": false,
+      "sort_order": 180,
+      "note": "Proposed new interest. Not inferable."
+    },
+    {
+      "id": "int.career",
+      "legacy_slug": null,
+      "label": "Career & work",
+      "origin": "proposed",
+      "status": "proposed",
+      "sensitivity": "standard",
+      "inferable_today": false,
+      "sort_order": 190,
+      "note": "Proposed new interest. Not inferable until the founder adds it to the allowlist."
+    },
+    {
+      "id": "int.growth",
+      "legacy_slug": null,
+      "label": "Personal growth",
+      "origin": "proposed",
+      "status": "proposed",
+      "sensitivity": "standard",
+      "inferable_today": false,
+      "sort_order": 200,
+      "note": "Proposed new interest. Not inferable until the founder adds it to the allowlist."
+    },
+    {
+      "id": "int.community",
+      "legacy_slug": null,
+      "label": "Community & giving back",
+      "origin": "proposed",
+      "status": "proposed",
+      "sensitivity": "standard",
+      "inferable_today": false,
+      "sort_order": 210,
+      "note": "Proposed new interest."
+    },
+    {
+      "id": "int.stories",
+      "legacy_slug": null,
+      "label": "Life moments & stories",
+      "origin": "proposed",
+      "status": "proposed",
+      "sensitivity": "standard",
+      "inferable_today": false,
+      "sort_order": 220,
+      "note": "Proposed new interest: birthdays, anniversaries, everyday stories (ON-03 \"personal stories\")."
+    }
+  ],
+  "topics": [
+    {
+      "id": "top.marriage",
+      "label": "Marriage & partnership",
+      "interest": "int.relationships",
+      "sensitivity": "elevated",
+      "everyday": true,
+      "synonyms": [
+        "husband",
+        "wife",
+        "spouse",
+        "anniversary",
+        "married life",
+        "engaged",
+        "premarital",
+        "marriage preparation"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.dating",
+      "label": "Dating",
+      "interest": "int.relationships",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "relationships",
+        "single life",
+        "first date"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.friendship",
+      "label": "Friendship",
+      "interest": "int.relationships",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "friends",
+        "best friend"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships",
+        "dim.community"
+      ]
+    },
+    {
+      "id": "top.communication",
+      "label": "Communication",
+      "interest": "int.relationships",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "listening",
+        "talking it through",
+        "conversations"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships",
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.conflict_resolution",
+      "label": "Working through conflict",
+      "interest": "int.relationships",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "arguments",
+        "disagreements",
+        "fighting"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships",
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.boundaries",
+      "label": "Healthy boundaries",
+      "interest": "int.relationships",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "saying no",
+        "limits"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships",
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.parenting",
+      "label": "Parenting",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": true,
+      "synonyms": [
+        "raising kids",
+        "mom life",
+        "dad life",
+        "toddlers",
+        "teens"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.child_development",
+      "label": "Child development",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "milestones",
+        "early years"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.family_life",
+      "label": "Family life",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": true,
+      "synonyms": [
+        "siblings",
+        "grandparents",
+        "family time",
+        "family relationships",
+        "extended family"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.home_living",
+      "label": "Home & everyday living",
+      "interest": "int.family",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "home",
+        "organising",
+        "cleaning",
+        "decor"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.celebrations",
+      "label": "Celebrations",
+      "interest": "int.stories",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "birthday",
+        "anniversary",
+        "wedding",
+        "graduation",
+        "party"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "context_neutral": true
+    },
+    {
+      "id": "top.personal_stories",
+      "label": "Personal stories",
+      "interest": "int.stories",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "my story",
+        "life update",
+        "testimony",
+        "everyday life",
+        "day in the life"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "context_neutral": true
+    },
+    {
+      "id": "top.grief_loss",
+      "label": "Grief & loss",
+      "interest": "int.stories",
+      "sensitivity": "high",
+      "everyday": true,
+      "synonyms": [
+        "bereavement",
+        "remembering",
+        "memorial"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.health",
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.budgeting",
+      "label": "Budgeting",
+      "interest": "int.money",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "budget",
+        "spending plan"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.finances"
+      ]
+    },
+    {
+      "id": "top.debt_repayment",
+      "label": "Paying off debt",
+      "interest": "int.money",
+      "sensitivity": "high",
+      "everyday": false,
+      "synonyms": [
+        "debt free",
+        "credit card debt",
+        "loans"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.finances"
+      ]
+    },
+    {
+      "id": "top.saving",
+      "label": "Saving",
+      "interest": "int.money",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "emergency fund",
+        "savings"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.finances"
+      ]
+    },
+    {
+      "id": "top.investing_basics",
+      "label": "Investing basics",
+      "interest": "int.money",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "investing",
+        "stocks",
+        "retirement"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.finances"
+      ]
+    },
+    {
+      "id": "top.side_income",
+      "label": "Side income",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "side hustle",
+        "extra income",
+        "freelancing"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.finances",
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.family_finances",
+      "label": "Money & family",
+      "interest": "int.money",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "money and marriage",
+        "kids and money",
+        "joint finances"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.finances",
+        "dim.relationships"
+      ]
+    },
+    {
+      "id": "top.entrepreneurship",
+      "label": "Starting a business",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "startup",
+        "founder",
+        "small business"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career",
+        "dim.finances"
+      ]
+    },
+    {
+      "id": "top.sales_marketing",
+      "label": "Sales & marketing",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "selling",
+        "marketing",
+        "customers"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.business_operations",
+      "label": "Running a business",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "operations",
+        "hiring",
+        "cash flow"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.career_growth",
+      "label": "Career growth",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "promotion",
+        "raise",
+        "career development",
+        "professional development"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.leadership",
+      "label": "Leadership",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "managing people",
+        "team lead",
+        "manager"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.job_search",
+      "label": "Job search & interviews",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "interview",
+        "resume",
+        "CV",
+        "hiring"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.negotiation",
+      "label": "Negotiation",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "salary negotiation",
+        "asking for a raise"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.workplace_relationships",
+      "label": "Working with others",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "coworkers",
+        "colleagues",
+        "my boss",
+        "teamwork"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.public_speaking",
+      "label": "Public speaking",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "presenting",
+        "speeches"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.career",
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.learning_education",
+      "label": "Learning & education",
+      "interest": "int.learning",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "study",
+        "courses",
+        "school"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.technology",
+      "label": "Technology",
+      "interest": "int.tech",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "tech",
+        "gadgets",
+        "AI",
+        "apps"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.personal_growth",
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.habits_productivity",
+      "label": "Habits & productivity",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "discipline",
+        "routines",
+        "productivity",
+        "procrastination"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.personal_growth",
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.confidence",
+      "label": "Confidence",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "self belief",
+        "self esteem"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.reflection_journaling",
+      "label": "Reflection & journaling",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "journaling",
+        "gratitude"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.personal_growth",
+        "dim.purpose_faith"
+      ]
+    },
+    {
+      "id": "top.purpose_values",
+      "label": "Purpose & values",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "meaning",
+        "calling",
+        "values",
+        "vocation",
+        "purposeful living"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.purpose_faith",
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.sleep",
+      "label": "Sleep",
+      "interest": "int.wellness",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "rest",
+        "insomnia"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.stress_rest",
+      "label": "Stress & rest",
+      "interest": "int.wellness",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "burnout",
+        "relaxation",
+        "self care"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.emotional_wellbeing",
+      "label": "Emotional wellbeing",
+      "interest": "int.wellness",
+      "sensitivity": "high",
+      "everyday": false,
+      "synonyms": [
+        "mental health",
+        "anxiety",
+        "feelings"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.nutrition",
+      "label": "Nutrition & meal planning",
+      "interest": "int.wellness",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "healthy eating",
+        "meal prep",
+        "diet"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.fitness_exercise",
+      "label": "Fitness & exercise",
+      "interest": "int.fitness",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "workout",
+        "gym",
+        "running",
+        "training"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.health",
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.faith_spirituality",
+      "label": "Faith & spirituality",
+      "interest": "int.faith",
+      "sensitivity": "high",
+      "everyday": true,
+      "synonyms": [
+        "faith",
+        "church",
+        "God",
+        "belief"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.purpose_faith"
+      ]
+    },
+    {
+      "id": "top.spiritual_practices",
+      "label": "Prayer, study & reflection",
+      "interest": "int.faith",
+      "sensitivity": "high",
+      "everyday": false,
+      "synonyms": [
+        "prayer",
+        "devotional",
+        "scripture",
+        "worship"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.purpose_faith"
+      ]
+    },
+    {
+      "id": "top.volunteering",
+      "label": "Volunteering & service",
+      "interest": "int.community",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "volunteer",
+        "charity",
+        "serving"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.community"
+      ]
+    },
+    {
+      "id": "top.mentoring",
+      "label": "Mentoring",
+      "interest": "int.community",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "mentor",
+        "mentee",
+        "coaching"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.community",
+        "dim.career"
+      ]
+    },
+    {
+      "id": "top.local_community",
+      "label": "Local community",
+      "interest": "int.community",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "neighbourhood",
+        "local events",
+        "meetups"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.community"
+      ]
+    },
+    {
+      "id": "top.food_cooking",
+      "label": "Food & cooking",
+      "interest": "int.food",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "recipes",
+        "baking",
+        "restaurants"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.travel",
+      "label": "Travel",
+      "interest": "int.travel",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "trips",
+        "holiday",
+        "vacation",
+        "road trip"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.style_beauty",
+      "label": "Fashion & beauty",
+      "interest": "int.style",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "outfits",
+        "makeup",
+        "skincare"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.music",
+      "label": "Music",
+      "interest": "int.music",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "songs",
+        "concerts",
+        "playlists",
+        "singing"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.film_tv",
+      "label": "Film & TV",
+      "interest": "int.film",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "movies",
+        "series",
+        "shows"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.comedy",
+      "label": "Comedy",
+      "interest": "int.comedy",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "funny",
+        "jokes",
+        "memes",
+        "humour"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.gaming",
+      "label": "Gaming",
+      "interest": "int.gaming",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "video games",
+        "esports"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.art_design",
+      "label": "Art & design",
+      "interest": "int.art",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "drawing",
+        "painting",
+        "design"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.photography_crafts",
+      "label": "Photography & crafts",
+      "interest": "int.art",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "photography",
+        "crafts",
+        "DIY",
+        "knitting"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle"
+      ]
+    },
+    {
+      "id": "top.books_writing",
+      "label": "Books & writing",
+      "interest": "int.books",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "reading",
+        "book club",
+        "poetry"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.personal_growth"
+      ]
+    },
+    {
+      "id": "top.sports",
+      "label": "Sports",
+      "interest": "int.sports",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "football",
+        "soccer",
+        "basketball",
+        "match highlights"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.outdoors",
+      "label": "Outdoors & adventure",
+      "interest": "int.sports",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "hiking",
+        "camping",
+        "nature",
+        "recreation"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.1",
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.health"
+      ]
+    },
+    {
+      "id": "top.intimacy",
+      "label": "Trust & intimacy",
+      "interest": "int.relationships",
+      "sensitivity": "high",
+      "everyday": false,
+      "synonyms": [
+        "emotional intimacy",
+        "closeness",
+        "trust"
+      ],
+      "dimensions": [
+        "dim.relationships"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.singleness",
+      "label": "Single life",
+      "interest": "int.relationships",
+      "sensitivity": "elevated",
+      "everyday": true,
+      "synonyms": [
+        "single",
+        "singleness",
+        "single life"
+      ],
+      "dimensions": [
+        "dim.relationships"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.early_years",
+      "label": "Babies & early years",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "toddlers",
+        "newborn",
+        "early childhood"
+      ],
+      "dimensions": [
+        "dim.relationships"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.parenting_teens",
+      "label": "Parenting teens",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "teenagers",
+        "teens",
+        "adolescence"
+      ],
+      "dimensions": [
+        "dim.relationships"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.blended_families",
+      "label": "Blended & step families",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "stepfamily",
+        "step-parent",
+        "co-parenting"
+      ],
+      "dimensions": [
+        "dim.relationships"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.caregiving",
+      "label": "Caregiving",
+      "interest": "int.family",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "caring for parents",
+        "carer",
+        "eldercare"
+      ],
+      "dimensions": [
+        "dim.relationships",
+        "dim.health"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.personal_finance",
+      "label": "Personal finance basics",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "financial literacy",
+        "money basics",
+        "how money works"
+      ],
+      "dimensions": [
+        "dim.finances"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.financial_planning",
+      "label": "Financial planning",
+      "interest": "int.money",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "financial plan",
+        "FIRE",
+        "financial independence",
+        "wealth building"
+      ],
+      "dimensions": [
+        "dim.finances"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.retirement",
+      "label": "Retirement planning",
+      "interest": "int.money",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "retirement",
+        "pension",
+        "RRSP",
+        "401k"
+      ],
+      "dimensions": [
+        "dim.finances"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.career_change",
+      "label": "Career change",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "career transition",
+        "changing careers",
+        "pivot"
+      ],
+      "dimensions": [
+        "dim.career"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.project_management",
+      "label": "Project management",
+      "interest": "int.career",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "projects",
+        "planning",
+        "agile"
+      ],
+      "dimensions": [
+        "dim.career"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.critical_thinking",
+      "label": "Critical thinking & problem-solving",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "problem solving",
+        "reasoning",
+        "logic"
+      ],
+      "dimensions": [
+        "dim.personal_growth",
+        "dim.career"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.decision_making",
+      "label": "Decision-making",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "decisions",
+        "choices"
+      ],
+      "dimensions": [
+        "dim.personal_growth",
+        "dim.career"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.mindset_resilience",
+      "label": "Mindset & resilience",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "mindset",
+        "resilience",
+        "perseverance",
+        "grit"
+      ],
+      "dimensions": [
+        "dim.personal_growth"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.character",
+      "label": "Character & integrity",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "integrity",
+        "character",
+        "virtue"
+      ],
+      "dimensions": [
+        "dim.personal_growth",
+        "dim.purpose_faith"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.wisdom",
+      "label": "Wisdom & life lessons",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "wisdom",
+        "life lessons"
+      ],
+      "dimensions": [
+        "dim.personal_growth",
+        "dim.purpose_faith"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.gifts_strengths",
+      "label": "Gifts & strengths",
+      "interest": "int.growth",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "gifts",
+        "talents",
+        "strengths"
+      ],
+      "dimensions": [
+        "dim.purpose_faith",
+        "dim.personal_growth"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.identity",
+      "label": "Identity & self-understanding",
+      "interest": "int.growth",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "identity",
+        "who am I",
+        "self-awareness"
+      ],
+      "dimensions": [
+        "dim.purpose_faith",
+        "dim.personal_growth"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.mobility",
+      "label": "Mobility & strength",
+      "interest": "int.fitness",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "mobility",
+        "flexibility",
+        "strength training"
+      ],
+      "dimensions": [
+        "dim.health"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.healthy_living",
+      "label": "Healthy living",
+      "interest": "int.fitness",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "healthy lifestyle",
+        "wellbeing habits"
+      ],
+      "dimensions": [
+        "dim.health"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.health_literacy",
+      "label": "Health information",
+      "interest": "int.wellness",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "health literacy",
+        "health news",
+        "understanding studies"
+      ],
+      "dimensions": [
+        "dim.health"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.culture_heritage",
+      "label": "Culture & heritage",
+      "interest": "int.art",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "culture",
+        "heritage",
+        "festivals",
+        "museums"
+      ],
+      "dimensions": [
+        "dim.lifestyle",
+        "dim.community"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.community_organising",
+      "label": "Community leadership & organising",
+      "interest": "int.community",
+      "sensitivity": "standard",
+      "everyday": false,
+      "synonyms": [
+        "community leadership",
+        "organising",
+        "events"
+      ],
+      "dimensions": [
+        "dim.community"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.social_impact",
+      "label": "Social impact & causes",
+      "interest": "int.community",
+      "sensitivity": "elevated",
+      "everyday": false,
+      "synonyms": [
+        "causes",
+        "social impact",
+        "charity"
+      ],
+      "dimensions": [
+        "dim.community"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    },
+    {
+      "id": "top.cultural_communities",
+      "label": "Cultural communities",
+      "interest": "int.community",
+      "sensitivity": "elevated",
+      "everyday": true,
+      "synonyms": [
+        "diaspora",
+        "cultural community",
+        "heritage community"
+      ],
+      "dimensions": [
+        "dim.community"
+      ],
+      "status": "active",
+      "introduced_in": "tx-0.2"
+    }
+  ],
+  "purposes": [
+    {
+      "id": "pur.educate",
+      "label": "Educate",
+      "description": "Explains or informs: how something works, what someone learned.",
+      "in_source": true,
+      "status": "active",
+      "goal_eligible": true
+    },
+    {
+      "id": "pur.equip",
+      "label": "Equip",
+      "description": "Gives practical steps, tools, templates or how-to.",
+      "in_source": true,
+      "status": "active",
+      "goal_eligible": true
+    },
+    {
+      "id": "pur.inspire",
+      "label": "Inspire",
+      "description": "Encourages or motivates: stories of progress, faith, perseverance.",
+      "in_source": true,
+      "status": "active",
+      "goal_eligible": true
+    },
+    {
+      "id": "pur.express",
+      "label": "Express",
+      "description": "Shares a moment, feeling, opinion or creative work.",
+      "in_source": true,
+      "status": "active",
+      "goal_eligible": false
+    },
+    {
+      "id": "pur.connect",
+      "label": "Connect",
+      "description": "Invites conversation or marks a relationship: celebrations, shout-outs, questions to friends.",
+      "in_source": true,
+      "status": "active",
+      "goal_eligible": false
+    },
+    {
+      "id": "pur.entertain",
+      "label": "Entertain",
+      "description": "Mainly for enjoyment: humour, highlights, performances.",
+      "in_source": true,
+      "status": "active",
+      "goal_eligible": false
+    },
+    {
+      "id": "pur.ask",
+      "label": "Ask",
+      "description": "PROPOSED optional seventh value: asks for advice, recommendations or help, or asks the community a question. Never served as an answer to an aspiration.",
+      "in_source": false,
+      "status": "proposed",
+      "goal_eligible": false
+    }
+  ],
+  "formats": [
+    {
+      "id": "fmt.text",
+      "label": "Text",
+      "maps_to": "social.posts media_kind is null",
+      "status": "active"
+    },
+    {
+      "id": "fmt.photo",
+      "label": "Photo",
+      "maps_to": "social.posts media_kind = 'photo' (with or without caption)",
+      "status": "active"
+    },
+    {
+      "id": "fmt.video",
+      "label": "Video",
+      "maps_to": "social.posts media_kind = 'video' (with or without caption)",
+      "status": "active"
+    }
+  ],
+  "perspectives": [
+    {
+      "id": "per.personal_experience",
+      "label": "Personal experience",
+      "evidence_required": "The post says it is the author's own experience (\"we\", \"I tried\", \"my story\").",
+      "status": "active"
+    },
+    {
+      "id": "per.professional",
+      "label": "Professional",
+      "evidence_required": "The post states a professional role (\"as a nurse\", \"I am a financial planner\"). Self-declared, never verified, never shown as a credential.",
+      "status": "active"
+    },
+    {
+      "id": "per.faith_based",
+      "label": "Faith based",
+      "evidence_required": "The post explicitly draws on faith, scripture or prayer.",
+      "status": "active"
+    },
+    {
+      "id": "per.research_based",
+      "label": "Research based",
+      "evidence_required": "The post cites research, data or a named source.",
+      "status": "active"
+    },
+    {
+      "id": "per.opinion",
+      "label": "Opinion",
+      "evidence_required": "The post presents a view as the author's opinion.",
+      "status": "active"
+    }
+  ],
+  "provenance_fields": [
+    {
+      "field": "source",
+      "meaning": "Who produced the label: ai, creator, founder_review, rule (for example format from media_kind)."
+    },
+    {
+      "field": "confidence",
+      "meaning": "Per label, 0 to 1, from the classifier. Below the threshold (D03) the label is not stored as accepted."
+    },
+    {
+      "field": "taxonomy_release",
+      "meaning": "The taxonomy release the labels were chosen from, for example tx-0.1."
+    },
+    {
+      "field": "model",
+      "meaning": "Provider model ID and prompt version, for example provider/model@prompt-v1. Null for rule and human labels."
+    },
+    {
+      "field": "content_revision",
+      "meaning": "The post revision classified (social.posts edited_at at the time, or a hash of the body and caption)."
+    },
+    {
+      "field": "inputs_used",
+      "meaning": "Which public inputs were read: text, caption, transcript, image. Never private goals or messages."
+    },
+    {
+      "field": "review_state",
+      "meaning": "unreviewed, auto_accepted, needs_review, confirmed, corrected, rejected."
+    },
+    {
+      "field": "classified_at",
+      "meaning": "Timestamp of the classification."
+    },
+    {
+      "field": "reviewed_by",
+      "meaning": "creator or founder when a person confirmed or corrected; null otherwise."
+    }
+  ],
+  "not_mapped": {
+    "ads.categories": "Commercial ad categories stay a separate list by design (20261208000000: never derived from content interests). Not mapped.",
+    "ops.pilot_creators.categories": "Uses a subset of the legacy interest slugs (food, money, travel, tech, music, art, fitness, books, wellness); resolves through interests[].legacy_slug."
+  },
+  "mappings": [
+    {"from":"top.celebrations","relation":"typical_purpose","to":"pur.connect","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.celebrations","relation":"typical_purpose","to":"pur.express","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.personal_stories","relation":"typical_purpose","to":"pur.express","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.personal_stories","relation":"typical_purpose","to":"pur.inspire","strength":"supporting","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.comedy","relation":"typical_purpose","to":"pur.entertain","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.gaming","relation":"typical_purpose","to":"pur.entertain","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.film_tv","relation":"typical_purpose","to":"pur.entertain","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.film_tv","relation":"typical_purpose","to":"pur.express","strength":"supporting","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.music","relation":"typical_purpose","to":"pur.entertain","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.music","relation":"typical_purpose","to":"pur.express","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.sports","relation":"typical_purpose","to":"pur.entertain","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.travel","relation":"typical_purpose","to":"pur.express","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.style_beauty","relation":"typical_purpose","to":"pur.express","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.art_design","relation":"typical_purpose","to":"pur.express","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.food_cooking","relation":"typical_purpose","to":"pur.equip","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.food_cooking","relation":"typical_purpose","to":"pur.express","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.job_search","relation":"typical_purpose","to":"pur.equip","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.job_search","relation":"typical_purpose","to":"pur.educate","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.habits_productivity","relation":"typical_purpose","to":"pur.equip","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.investing_basics","relation":"typical_purpose","to":"pur.educate","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"elevated","introduced_in":"tx-0.2"},
+    {"from":"top.personal_finance","relation":"typical_purpose","to":"pur.educate","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.health_literacy","relation":"typical_purpose","to":"pur.educate","strength":"core","context":{"mode":"unconditional"},"status":"pending_human_review","sensitivity":"elevated","review_reason":"close to the clinical safety boundary","introduced_in":"tx-0.2"},
+    {"from":"top.local_community","relation":"typical_purpose","to":"pur.connect","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.cultural_communities","relation":"typical_purpose","to":"pur.connect","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"elevated","introduced_in":"tx-0.2"},
+    {"from":"top.singleness","relation":"typical_purpose","to":"pur.express","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"elevated","introduced_in":"tx-0.2"},
+    {"from":"top.grief_loss","relation":"typical_purpose","to":"pur.express","strength":"core","context":{"mode":"unconditional"},"status":"pending_human_review","sensitivity":"high","review_reason":"high sensitivity","introduced_in":"tx-0.2"},
+    {"from":"top.grief_loss","relation":"typical_purpose","to":"pur.connect","strength":"strong","context":{"mode":"unconditional"},"status":"pending_human_review","sensitivity":"high","review_reason":"high sensitivity","introduced_in":"tx-0.2"},
+    {"from":"top.faith_spirituality","relation":"typical_purpose","to":"pur.inspire","strength":"core","context":{"mode":"unconditional"},"status":"pending_human_review","sensitivity":"high","review_reason":"high sensitivity","introduced_in":"tx-0.2"},
+    {"from":"top.faith_spirituality","relation":"typical_purpose","to":"pur.express","strength":"strong","context":{"mode":"unconditional"},"status":"pending_human_review","sensitivity":"high","review_reason":"high sensitivity","introduced_in":"tx-0.2"},
+    {"from":"top.wisdom","relation":"typical_purpose","to":"pur.inspire","strength":"core","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"},
+    {"from":"top.mindset_resilience","relation":"typical_purpose","to":"pur.inspire","strength":"strong","context":{"mode":"unconditional"},"status":"proposed_active","sensitivity":"standard","introduced_in":"tx-0.2"}
+  ],
+  "examples": [
+    {
+      "id": "ex.01",
+      "source": "acceptance",
+      "post": "Celebrating 10 years of marriage today. Photo of the two of us at dinner.",
+      "format": "fmt.photo",
+      "topics": [
+        "top.marriage",
+        "top.celebrations"
+      ],
+      "purpose": {
+        "primary": "pur.express",
+        "secondary": "pur.connect"
+      },
+      "problems": [],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "No problem or outcome. Discoverable under marriage and celebrations as an ordinary life moment, not advice.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.02",
+      "source": "acceptance",
+      "post": "Five ways we stopped arguing about money (after 3 years of trying).",
+      "format": "fmt.text",
+      "topics": [
+        "top.marriage",
+        "top.family_finances",
+        "top.conflict_resolution"
+      ],
+      "purpose": {
+        "primary": "pur.educate",
+        "secondary": "pur.express"
+      },
+      "problems": [
+        "prb.money_conflict"
+      ],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "Problem tag allowed because the post names it. Outcomes are derived through the matrix, not classified.",
+      "derived_aspirations": [
+        "goal.personal_growth.communication.listen",
+        "goal.relationships.family.get_along",
+        "goal.relationships.friendships.disagree_well",
+        "goal.relationships.marriage.closer",
+        "goal.relationships.marriage.communicate",
+        "goal.relationships.marriage.prepare"
+      ]
+    },
+    {
+      "id": "ex.03",
+      "source": "acceptance",
+      "post": "A funny football clip (goalkeeper slips, crowd laughs).",
+      "format": "fmt.video",
+      "topics": [
+        "top.sports",
+        "top.comedy"
+      ],
+      "purpose": {
+        "primary": "pur.entertain",
+        "secondary": null
+      },
+      "problems": [],
+      "perspective": [],
+      "notes": "No goal required. Matches members with sports or comedy interests.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.04",
+      "source": "acceptance",
+      "post": "Uncaptioned photo; subject unclear.",
+      "format": "fmt.photo",
+      "topics": [],
+      "purpose": {
+        "primary": null,
+        "secondary": null
+      },
+      "problems": [],
+      "perspective": [],
+      "unclassified": true,
+      "notes": "Stays unclassified (or a supported visual topic only if media analysis is approved and confident). Still reaches followers on Home. Never an invented problem.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.05",
+      "source": "additional",
+      "post": "Happy 40th birthday to my big brother! Still beating me at everything.",
+      "format": "fmt.photo",
+      "topics": [
+        "top.celebrations",
+        "top.family_life"
+      ],
+      "purpose": {
+        "primary": "pur.connect",
+        "secondary": "pur.express"
+      },
+      "problems": [],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "Birthday acceptance scenario: visible to followers as today; discoverable by members interested in life moments; never labelled career or marriage advice.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.06",
+      "source": "additional",
+      "post": "One year managing a team. Biggest lesson: praise in public, give feedback in private, and ask before you assume.",
+      "format": "fmt.text",
+      "topics": [
+        "top.leadership",
+        "top.workplace_relationships"
+      ],
+      "purpose": {
+        "primary": "pur.equip",
+        "secondary": "pur.educate"
+      },
+      "problems": [],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "Promotion acceptance scenario: a member with goal \"Get promoted or take on a bigger role\" reaches this post through cap.leadership to top.leadership, though \"promotion\" is never mentioned.",
+      "derived_aspirations": [
+        "goal.career.advancement.develop",
+        "goal.career.advancement.promotion",
+        "goal.career.advancement.work_well",
+        "goal.career.business.develop",
+        "goal.career.business.grow",
+        "goal.career.leadership.feedback",
+        "goal.career.leadership.lead_well",
+        "goal.career.other.other"
+      ]
+    },
+    {
+      "id": "ex.07",
+      "source": "additional",
+      "post": "15 minute weeknight dinner: one pan, five ingredients. Recipe in the caption.",
+      "format": "fmt.video",
+      "topics": [
+        "top.food_cooking",
+        "top.nutrition"
+      ],
+      "purpose": {
+        "primary": "pur.equip",
+        "secondary": "pur.entertain"
+      },
+      "problems": [],
+      "perspective": [],
+      "notes": "Ordinary food content that also serves health and home goals.",
+      "derived_aspirations": [
+        "goal.health.nutrition.eat_well",
+        "goal.health.nutrition.plan_meals",
+        "goal.lifestyle.home.calm_home",
+        "goal.lifestyle.home.cook_more",
+        "goal.lifestyle.other.other"
+      ]
+    },
+    {
+      "id": "ex.08",
+      "source": "additional",
+      "post": "The verse I read every morning before work, and why it steadies me.",
+      "format": "fmt.text",
+      "topics": [
+        "top.faith_spirituality",
+        "top.spiritual_practices"
+      ],
+      "purpose": {
+        "primary": "pur.inspire",
+        "secondary": "pur.express"
+      },
+      "problems": [],
+      "perspective": [
+        "per.faith_based",
+        "per.personal_experience"
+      ],
+      "notes": "Faith-based perspective is explicit in the post. Nothing is inferred about readers. Shown in Discover only to members who chose faith interests or goals.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.09",
+      "source": "additional",
+      "post": "Sunset over Lisbon from the castle walls. 10/10 would climb again.",
+      "format": "fmt.photo",
+      "topics": [
+        "top.travel"
+      ],
+      "purpose": {
+        "primary": "pur.express",
+        "secondary": "pur.entertain"
+      },
+      "problems": [],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "Recreational. Not linked to the \"Travel more\" goal unless it gives practical tips.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.10",
+      "source": "additional",
+      "post": "Paid off my last credit card today. Here is the simple spreadsheet I used for 18 months.",
+      "format": "fmt.photo",
+      "topics": [
+        "top.debt_repayment",
+        "top.budgeting",
+        "top.personal_stories"
+      ],
+      "purpose": {
+        "primary": "pur.inspire",
+        "secondary": "pur.equip"
+      },
+      "problems": [
+        "prb.debt_stress"
+      ],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "High sensitivity topic: financial advice safety controls apply (CI-06). Classification is not endorsement.",
+      "derived_aspirations": [
+        "goal.finances.debt_budgeting.budget",
+        "goal.finances.literacy.understand",
+        "goal.finances.saving_wealth.savings"
+      ]
+    },
+    {
+      "id": "ex.11",
+      "source": "additional",
+      "post": "Any tips for getting a two year old to sleep past 5am? Asking for a very tired friend (me).",
+      "format": "fmt.text",
+      "topics": [
+        "top.parenting",
+        "top.child_development"
+      ],
+      "purpose": {
+        "primary": "pur.connect",
+        "secondary": "pur.entertain"
+      },
+      "proposed_purpose": "pur.ask",
+      "problems": [],
+      "perspective": [
+        "per.personal_experience"
+      ],
+      "notes": "Shows the case for \"ask\": a question is not educational content and should not be recommended as advice to members working on parenting goals.",
+      "derived_aspirations": []
+    },
+    {
+      "id": "ex.12",
+      "source": "additional",
+      "post": "New study: a 10 minute walk after meals lowered blood sugar spikes in adults (link to the journal).",
+      "format": "fmt.text",
+      "topics": [
+        "top.fitness_exercise",
+        "top.nutrition"
+      ],
+      "purpose": {
+        "primary": "pur.educate",
+        "secondary": null
+      },
+      "problems": [],
+      "perspective": [
+        "per.research_based"
+      ],
+      "notes": "Research-based perspective only because the post cites a study. Health claims go through safety controls, not the classifier.",
+      "derived_aspirations": [
+        "goal.health.everyday.healthy_living",
+        "goal.health.fitness.mobility",
+        "goal.health.fitness.move_more",
+        "goal.health.fitness.personal_best",
+        "goal.health.nutrition.eat_well",
+        "goal.health.nutrition.plan_meals"
+      ]
+    },
+    {
+      "id": "ex.13",
+      "source": "additional",
+      "post": "My budgeting course opens Monday. 20% off for the first 50 people.",
+      "format": "fmt.text",
+      "topics": [
+        "top.budgeting"
+      ],
+      "purpose": {
+        "primary": "pur.equip",
+        "secondary": null
+      },
+      "problems": [],
+      "perspective": [],
+      "commercial": true,
+      "notes": "Promotion is a commercial flag, not a purpose. Discover can demote or exclude commercial posts from goal matching (proposal).",
+      "derived_aspirations": []
+    }
+  ],
+  "intents": [
+    {
+      "id": "itn.learn_grow",
+      "label": "Learn and grow",
+      "member_help": "Find people and posts that help with the things you are working on",
+      "questions": [
+        "qst.focus_areas"
+      ],
+      "grants_nothing": true,
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "itn.connect_explore",
+      "label": "Connect and explore",
+      "member_help": "Follow people and enjoy posts about what you love",
+      "questions": [
+        "qst.interests"
+      ],
+      "grants_nothing": true,
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "itn.create_share",
+      "label": "Create and share",
+      "member_help": "Share your own posts and build an audience",
+      "questions": [
+        "qst.sharing",
+        "qst.subjects",
+        "qst.creator_outcomes"
+      ],
+      "grants_nothing": true,
+      "sort_order": 30,
+      "status": "active"
+    }
+  ],
+  "questions": [
+    {
+      "id": "qst.focus_areas",
+      "prompt": "Which parts of life are you focusing on?",
+      "source": "needs matrix dimensions, domains and focus areas",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.interests",
+      "prompt": "What are you into?",
+      "source": "interests (social.member_topics, existing step)",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.sharing",
+      "prompt": "What would you like to share?",
+      "source": "sharing_intents",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.subjects",
+      "prompt": "What do you enjoy creating content about?",
+      "source": "interests and optional specific topics",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.creator_outcomes",
+      "prompt": "How would you like your content to help people?",
+      "source": "needs matrix outcomes with creator_selectable true; shown only when a chosen sharing intent enables it",
+      "rule": "optional, conditional"
+    },
+    {
+      "id": "qst.background",
+      "prompt": "What shapes what you share?",
+      "source": "creator_backgrounds; recommended for Settings and a later prompt, not onboarding",
+      "rule": "optional, deferred"
+    }
+  ],
+  "sharing_intents": [
+    {
+      "id": "shr.teaching",
+      "label": "Teaching and education",
+      "purposes": [
+        "pur.educate",
+        "pur.equip"
+      ],
+      "asks_creator_outcomes": true,
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "shr.inspiration",
+      "label": "Inspiration and encouragement",
+      "purposes": [
+        "pur.inspire"
+      ],
+      "asks_creator_outcomes": true,
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "shr.personal_life",
+      "label": "Personal life and experiences",
+      "purposes": [
+        "pur.express",
+        "pur.connect"
+      ],
+      "asks_creator_outcomes": false,
+      "sort_order": 30,
+      "status": "active"
+    },
+    {
+      "id": "shr.entertainment",
+      "label": "Entertainment and creativity",
+      "purposes": [
+        "pur.entertain",
+        "pur.express"
+      ],
+      "asks_creator_outcomes": false,
+      "sort_order": 40,
+      "status": "active"
+    },
+    {
+      "id": "shr.conversations",
+      "label": "Conversations and perspectives",
+      "purposes": [
+        "pur.connect",
+        "pur.express",
+        "pur.ask"
+      ],
+      "asks_creator_outcomes": false,
+      "sort_order": 50,
+      "status": "active"
+    }
+  ],
+  "creator_backgrounds": [
+    {
+      "id": "bkg.professional",
+      "label": "Professional expertise",
+      "related_perspective": "per.professional",
+      "sensitivity": "elevated",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 10,
+      "status": "active",
+      "note": "Reveals employer or occupation when described."
+    },
+    {
+      "id": "bkg.personal_experience",
+      "label": "Personal experience",
+      "related_perspective": "per.personal_experience",
+      "sensitivity": "elevated",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 20,
+      "status": "active",
+      "note": "May reveal life events; description optional."
+    },
+    {
+      "id": "bkg.education",
+      "label": "Formal education or qualifications",
+      "related_perspective": null,
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 30,
+      "status": "active",
+      "note": "Self-declared; never shown as a credential (CR-12)."
+    },
+    {
+      "id": "bkg.research_learning",
+      "label": "Research and independent learning",
+      "related_perspective": "per.research_based",
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 40,
+      "status": "active"
+    },
+    {
+      "id": "bkg.faith_values",
+      "label": "Faith and personal values",
+      "related_perspective": "per.faith_based",
+      "sensitivity": "high",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 50,
+      "status": "active",
+      "note": "Religious belief is special category data: private by default, never used for ads or inference, public only by the creator's explicit choice."
+    },
+    {
+      "id": "bkg.hobbies_creative",
+      "label": "Hobbies and creative interests",
+      "related_perspective": null,
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 60,
+      "status": "active"
+    },
+    {
+      "id": "bkg.everyday_life",
+      "label": "Everyday life",
+      "related_perspective": null,
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 200,
+      "sort_order": 70,
+      "status": "active"
+    }
+  ],
+  "creator_subject_rules": [
+    "Subjects are chosen from interests[]; specific topics from topics[] beneath a chosen subject. Same IDs as post classification, so declared and observed supply compare directly (CR-07).",
+    "Declaring a subject never restricts publishing on any other subject (CR-08).",
+    "Pre-fill (doc 11): suggestions come from the member's interests and, for Learn plus Create, from chosen focus-area domains. Only standard sensitivity subjects are pre-ticked; elevated and high are suggested unticked, because creator subjects can be made public."
+  ],
+  "based_on": "tx-0.1"
+}
