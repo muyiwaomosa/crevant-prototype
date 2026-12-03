@@ -349,6 +349,10 @@ li:first-child > .act-row, li.act-row:first-child { border-top: 0; }
 .avail dt { font-weight: 700; }
 .avail dd { margin: 2px 0 0; color: var(--ink-700); font-size: var(--t-meta); }
 .hero::before { height: 56px; }
+.boost.plus { background: #fde6d2; border-color: #eab58a; }
+.bar2 { height: 8px; border-radius: 8px; background: var(--ink-100); overflow: hidden; margin-top: 10px; }
+.bar2 > div { height: 100%; background: var(--apricot); border-radius: 8px; }
+.bonus-card { border-color: #f3cfae; background: var(--apricot-tint); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 body.shot *, body.shot *::before, body.shot *::after { animation: none !important; transition: none !important; }
@@ -440,8 +444,8 @@ Object.assign(P, {
 const EX = '<span class="example" title="Illustrative value, not approved">illustrative</span>';
 
 /* ---------- Illustrative loyalty values (NOT approved; would live in versioned configuration) ---------- */
-const V = { base: 4, mult: 2, boosted: 3, weeks: 3, slotDays: 14 };
-const boostedPts = V.base * V.mult;
+/* EB2 (06-LOYALTY-REWARDS R8 to R10): uncapped base, weekly consistency bonus per creator within a weekly bonus budget. */
+const V = { base: 4, boost: 4, plus: 10, budget: 100, boostWeeks: 1, plusWeeks: 4, slotDays: 14, cliqueSize: 14 };
 
 /* ---------- Sample data ---------- */
 const MATTERS = [
@@ -477,11 +481,11 @@ const OB = {
   skip: { who: 'Sam', name: 'Sam Taylor', user: 'samtaylor', intents: [], interests: [], consent: [], now: [], subjects: [], spec: [], purposes: [] },
 };
 const CLIQUE = [
-  { id: 'lena', name: 'Lena Fischer', st: 'boost', left: 1 },
-  { id: 'priya', name: 'Priya Raman', st: 'boost', left: 0 },
-  { id: 'hana', name: 'Hana Sato', st: 'build', wk: 2 },
-  { id: 'theo', name: 'Theo Lindqvist', st: 'build', wk: 1, quiet: true },
-  { id: 'marcus', name: 'Marcus Bell', st: 'build', wk: 0, isNew: true },
+  { id: 'lena', name: 'Lena Fischer', st: 'plus' },
+  { id: 'priya', name: 'Priya Raman', st: 'plus' },
+  { id: 'hana', name: 'Hana Sato', st: 'boost', wk: 2 },
+  { id: 'theo', name: 'Theo Lindqvist', st: 'boost', wk: 3, quiet: true },
+  { id: 'marcus', name: 'Marcus Bell', st: 'connected', isNew: true },
 ];
 const first = (n) => n.split(' ')[0];
 
@@ -503,15 +507,16 @@ const SCREENS = [
   { id: '6', t: '6a. Create (unchanged)', note: 'The existing Create screen exactly as it is today. Tap Post to see what happens after publishing.' },
   { id: '6b', t: '6b. After publishing: suggested topics', note: 'The post is live immediately. A moment later an optional "Suggested topics" row appears under the author\'s own post.' },
   { id: '7', t: '7. Optional topic corrections', note: 'Tap a suggestion to keep it, remove it with ×, or add one from search. Closing without changes is fine.' },
-  { id: '8', t: '8a. Your Clique: points boosts', note: 'One progression experience: Building, then Boost status (2× on a limited number of posts, illustrative). Shows a used-up boost with base points continuing, a paused quiet creator and the Next available Clique slot.' },
-  { id: '8b', t: '8b. Creator profile: your points with Lena', note: 'Lena chose to show her subjects and kind of posts. Below, private to the viewer: their Boost status and boosted posts left, shown simply.' },
-  { id: '9', t: '9a. Points feedback: boosted post', note: 'Subtle, immediate and server confirmed. Splits base and boost points. No float, no pop, no streak. Use Reset screen to replay.' },
-  { id: '9b', t: '9b. Points feedback: boost used up, base continues', note: 'Boosted posts with Priya are used up this week. The member still earns base points and is told so plainly.' },
-  { id: '9c', t: '9c. Points feedback: pending review', note: 'An integrity check holds the award. The wording is accurate and neutral, and nothing is asked of the member.' },
-  { id: '10', t: '10a. My Split: points account', note: 'A familiar loyalty account: prominent balance, how it works, active boosts, progress to the next benefit, recent earnings and rewards availability.' },
-  { id: '10b', t: '10b. Points activity', note: 'Every entry, including pending, not earned (with the reason) and a reversal. Filter with the chips. Tap a pending or not-earned entry.' },
-  { id: '10c', t: '10c. Why didn\'t this earn points?', note: 'Plain reason for one entry, plus the full list of what does and doesn\'t earn. Nothing material is hidden.' },
-  { id: '10d', t: '10d. Pending review', note: 'What pending means, what happens next and that no action is needed.' },
+  { id: '8', t: '8a. Your Clique: Boost status', note: 'One progression, three states per creator: Connected, Boost (after 1 credited week, +4 a week) and Boost Plus (after 4, +10 a week). Creator silence is neutral. All values illustrative.' },
+  { id: '8b', t: '8b. Creator profile: your Boost status with Lena', note: 'Lena chose to show her subjects and kind of posts. Below, private to the viewer: Boost status with Lena and the weekly Points boost, shown simply.' },
+  { id: '9', t: '9a. Points feedback: base points', note: 'Subtle, immediate, server confirmed: +4 base on an eligible new Clique post. No float, no pop, no streak. Use Reset screen to replay.' },
+  { id: '9b', t: '9b. Points feedback: weekly Points boost', note: 'The weekly consistency bonus arrives as its own confirmed entry, apart from base points.' },
+  { id: '9c', t: '9c. Points feedback: bonus budget used, base continues', note: 'This week\'s bonus budget is collected. Base points continue on every eligible post, and the member is told so plainly.' },
+  { id: '9d', t: '9d. Points feedback: pending review', note: 'An integrity check holds the award. Accurate, neutral wording; pending points are not in the balance yet.' },
+  { id: '10', t: '10a. My Split: points account', note: 'A familiar loyalty account: balance, how it works, this week\'s Points boosts against the weekly budget, Boost status by creator, recent earnings and what points are for today.' },
+  { id: '10b', t: '10b. Points activity', note: 'Base and Points boost as separate entries, pending, not earned with the reason, a reversal with appeal, and total points collected. Tap a pending or not-earned entry.' },
+  { id: '10c', t: '10c. Why didn\'t this earn points?', note: 'Plain reason for one entry, plus every reason an activity might not earn.' },
+  { id: '10d', t: '10d. Pending review', note: 'What pending means, that it is not in the balance yet, and that we will tell the member the outcome.' },
   { id: '11', t: '11. Control Center: topics and interests', note: 'Founder taxonomy versions: draft vs active, add, merge, deprecate, synonyms, a mapping editor and publish with an audit note.' },
   { id: '12', t: '12. Control Center: demand and supply', note: 'Aggregated interest by domain against declared and active sharers and eligible posts, with small groups suppressed.' },
   { id: '13', t: '13. Settings > What you share', note: 'Declared subjects and kinds of post are private until the member turns on "Show on my profile" (each separately). Background and what you hope people take away stay private. 200 character description.' },
@@ -557,32 +562,31 @@ function shell(active, inner, ctx, opts = {}) {
   <nav class="pillbar" aria-label="Primary">${nav('nav')}</nav>`;
 }
 function ctxClique() {
-  return `<div class="card pad"><p class="h3">Your Clique</p><div class="row" style="margin-top:10px">${CLIQUE.map((m) => `<img class="avatar sm ring" src="${IMG[m.id]}" alt="">`).join('')}</div><p class="meta" style="margin-top:8px">5 creators. Their new posts come first on Home and are eligible for points.</p></div>`;
+  return `<div class="card pad"><p class="h3">Your Clique</p><div class="row" style="margin-top:10px">${CLIQUE.map((m) => `<img class="avatar sm ring" src="${IMG[m.id]}" alt="">`).join('')}</div><p class="meta" style="margin-top:8px">${V.cliqueSize} creators (5 shown). Their new posts come first on Home and are eligible for points.</p></div>`;
 }
 function ctxPrivate(extra = '') {
   return `<div class="card pad stack"><p class="h3">Private to you</p><p class="meta">What matters to you, your current priorities and the reasons behind suggestions are never shown on your profile, to creators or to advertisers.</p>${extra}</div>`;
 }
 function ctxPoints() {
-  return `<div class="card pad stack"><p class="h3">How points work</p>${howSteps(true)}<p class="cap">Values are ${EX}. Pilot points are simulated, have no current monetary value and can't be redeemed. Member levels are being reassessed.</p></div>`;
+  return `<div class="card pad stack"><p class="h3">How points work</p>${howSteps(true)}<p class="cap">Every eligible post earns ${V.base}. Points boost: Boost +${V.boost}, Boost Plus +${V.plus} a week per creator, up to ${V.budget} a week in total. ${EX}</p><p class="cap">Creator silence never counts against you, and time away is paused. Points are simulated, have no cash value and can't be redeemed yet. The six member levels are proposed to be retired.</p></div>`;
 }
 const page = (title, sub) => `<div class="page-h"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
 const segs = (n, of, cls, label) => `<span class="segs ${cls}" role="img" aria-label="${label}">${Array.from({ length: of }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
 function howSteps(compact) {
-  const s = [['users', 'Choose your favourites.', 'Add the creators you love to your Clique.'], ['zap', 'Collect points.', 'Earn points when you enjoy eligible new posts from your Clique.'], ['gift', 'Unlock more.', 'Stay connected to unlock a points boost.']];
+  const s = [['users', 'Choose your favourites.', 'Add the creators you love to your Clique. You can have up to 25.'], ['zap', 'Collect points.', 'Earn points when you enjoy eligible new posts from your Clique. Every eligible post counts, however many you enjoy.'], ['gift', 'Unlock more.', 'Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up with.']];
   return `<ol class="${compact ? 'stack' : 'steps3'}" style="list-style:none;padding:0;margin:0">${s.map(([i, h, d]) => `<li class="step3"><span class="well">${ic(i, 'sm')}</span><span><b>${h}</b> <span class="meta" style="color:var(--ink-700)">${d}</span></span></li>`).join('')}</ol>`;
 }
-/* One progression experience: two states only. */
+/* One progression experience (EB2): Boost status per creator with three states. */
+const STATE = { connected: 'Connected', boost: 'Boost', plus: 'Boost Plus' };
 function boostChip(m) {
-  if (m.st === 'boost') return `<span class="boost">${ic('zap')} Boost status · ${V.mult}× points</span>`;
-  return `<span class="tier">${m.isNew ? 'New' : 'Building'}</span>`;
+  if (m.st === 'connected') return '<span class="tier">Connected</span>';
+  return `<span class="boost ${m.st === 'plus' ? 'plus' : ''}">${ic('zap')} ${STATE[m.st]} · +${m.st === 'plus' ? V.plus : V.boost} a week</span>`;
 }
 function boostDetail(m, short) {
   const n = first(m.name);
-  if (m.st === 'boost' && m.left > 0) return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.left, V.boosted, 'pts', `${m.left} of ${V.boosted} boosted posts left`)}<span class="cap"><b style="color:var(--ink)">${m.left} of ${V.boosted} boosted posts left</b> this week ${EX}</span></div>${short ? '' : `<p class="cap" style="margin-top:4px">Boosted posts earn ${boostedPts} points. Every other eligible post earns ${V.base}.</p>`}`;
-  if (m.st === 'boost') return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(0, V.boosted, 'pts', `0 of ${V.boosted} boosted posts left`)}<span class="cap">This week's boosted posts are used up. Back on Monday.</span></div><p class="meta" style="margin-top:4px;color:var(--success);font-weight:600">You're still earning ${V.base} points per eligible post.</p>`;
-  if (m.quiet) return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.wk, V.weeks, 'wk', `${m.wk} of ${V.weeks} weeks`)}<span class="cap">${m.wk} of ${V.weeks} weeks to Boost status</span></div><div class="info" style="margin-top:8px">${ic('pause', 'sm')}<span>${n} hasn't posted lately. Your progress is <b>paused, not lost</b>.</span></div>`;
-  if (m.isNew) return `<p class="cap" style="margin-top:8px">Just added. Progress starts with ${n}'s next new post.</p>`;
-  return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.wk, V.weeks, 'wk', `${m.wk} of ${V.weeks} weeks`)}<span class="cap"><b style="color:var(--ink)">${V.weeks - m.wk} more week${V.weeks - m.wk > 1 ? 's' : ''}</b> of enjoying ${n}'s new posts to reach Boost status ${EX}</span></div>`;
+  if (m.st === 'plus') return `<p class="cap" style="margin-top:8px">${short ? '' : `<b style="color:var(--ink)">Boost status: Boost Plus with ${n}.</b> `}Keep up with ${n}'s new posts to keep it. ${EX}</p>`;
+  if (m.st === 'boost') return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.wk, V.plusWeeks, 'wk', `${m.wk} of ${V.plusWeeks} weeks to Boost Plus`)}<span class="cap"><b style="color:var(--ink)">${m.wk} of ${V.plusWeeks} weeks</b> to Boost Plus with ${n} ${EX}</span></div>${m.quiet ? `<div class="info" style="margin-top:8px">${ic('pause', 'sm')}<span>${n} didn't post this week. Your progress is safe.</span></div>` : ''}`;
+  return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(0, V.boostWeeks, 'wk', `0 of ${V.boostWeeks} week to Boost`)}<span class="cap">${m.isNew ? 'Just added. ' : ''}Keep up with ${n}'s new posts for <b style="color:var(--ink)">${V.boostWeeks} week</b> to reach Boost ${EX}</span></div>`;
 }
 
 /* ---------- Onboarding: one recommended flow (replaces journeys A to D) ---------- */
@@ -906,7 +910,7 @@ function scrTopics() {
   return scrPublished() + sheet;
 }
 
-/* ---------- 8. Your Clique: points boosts (one progression, two states) ---------- */
+/* ---------- 8. Your Clique: Boost status (EB2, one progression, three states) ---------- */
 function scrClique() {
   const c = S.clique;
   const rows = CLIQUE.filter((m) => !c.removed.has(m.id)).map((m) => `
@@ -917,7 +921,7 @@ function scrClique() {
           <div class="row between" style="align-items:flex-start;gap:8px"><div class="grow"><p class="h3">${m.name}</p><div style="margin-top:4px">${boostChip(m)}</div></div>
           <button type="button" class="btn outline sm" data-act="cask" data-id="${m.id}">Remove</button></div>
           ${boostDetail(m, true)}
-          ${c.confirm === m.id ? `<div class="note" style="margin-top:8px" role="group" aria-label="Confirm remove">${ic('info', 'sm')}<span>Remove ${first(m.name)} from your Clique? You'll still follow ${first(m.name)}. Boost progress stays with ${first(m.name)} and doesn't move to other creators; if you add ${first(m.name)} back later, it starts again.</span></div>
+          ${c.confirm === m.id ? `<div class="note" style="margin-top:8px" role="group" aria-label="Confirm remove">${ic('info', 'sm')}<span>You can remove ${first(m.name)} at any time. You'll still follow ${first(m.name)}. Boost status stays with ${first(m.name)} and doesn't move to other creators. Your next available Clique slot opens on 18 December ${EX}.</span></div>
             <div class="row" style="margin-top:8px"><button type="button" class="btn primary sm" data-act="crm" data-id="${m.id}">Remove</button><button type="button" class="btn outline sm" data-act="ckeep">Keep</button></div>` : ''}
         </div>
       </div>
@@ -927,24 +931,25 @@ function scrClique() {
     ${page('Your Clique', 'The creators you love most, from the people you follow. Their new posts come first on Home and are eligible for points.')}
     <div class="stack">
       <section class="card pad" aria-labelledby="cb-h">
-        <div class="row between"><h2 class="h2" id="cb-h">Points boosts</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
-        <p class="meta" style="margin-top:4px">Every eligible new post earns ${V.base} points. Enjoy a creator's new posts for ${V.weeks} weeks ${EX} to reach <b>Boost status</b>: ${V.mult}× points on up to ${V.boosted} of their posts each week. Quiet weeks never count against you.</p>
+        <div class="row between"><h2 class="h2" id="cb-h">Boost status</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
+        <p class="meta" style="margin-top:4px">Every eligible new post earns ${V.base} points. Keep up with a creator's new posts and you unlock a <b>Points boost</b>, a weekly bonus for that creator: <b>Boost</b> +${V.boost} after ${V.boostWeeks} week, <b>Boost Plus</b> +${V.plus} after ${V.plusWeeks} ${EX}. Weeks are counted against each creator's own posting, never a daily target.</p>
         <ul style="margin-top:6px" aria-label="Clique creators">${rows}</ul>
+        <p class="cap" style="margin-top:6px">${V.cliqueSize - 5} more creators in your Clique · <button type="button" class="link" style="font-size:var(--t-caption);min-height:28px" data-act="noop">Show all</button></p>
       </section>
       <section class="card pad" aria-labelledby="sl-h">
         <div class="row"><span style="color:var(--primary)">${ic('clock')}</span><h2 class="h2" id="sl-h">Clique places</h2></div>
-        <p class="meta" style="margin-top:6px;color:var(--ink-700)">${5 - removedN} of 25 places used.</p>
-        ${removedN ? `<p class="meta" style="margin-top:6px"><b style="color:var(--ink)">Next available Clique slot: 17 Dec</b> ${EX}. Applies only once your Clique is full.</p>` : ''}
-        <p class="meta" style="margin-top:6px">When your Clique is full, a place you free up opens again after ${V.slotDays} days ${EX}. This keeps boosts fair. You can always remove anyone, at any time, and unfollow or block as usual.</p>
+        <p class="meta" style="margin-top:6px;color:var(--ink-700)">${V.cliqueSize - removedN} of 25 places used.</p>
+        ${removedN ? `<p class="meta" style="margin-top:6px"><b style="color:var(--ink)">Next available Clique slot: 18 December</b> ${EX}</p>` : ''}
+        <p class="meta" style="margin-top:6px">After you remove someone, your next Clique slot opens ${V.slotDays} days later ${EX}. This keeps Points boosts fair. You can always remove anyone, at any time, and there's no wait after blocking or reporting.</p>
       </section>
       <section class="card pad">
         <button type="button" class="row between" style="width:100%;background:none;border:0;padding:0;text-align:left;min-height:40px" data-act="how" aria-expanded="${c.howOpen}"><span class="h2">How points work</span>${ic(c.howOpen ? 'up' : 'down')}</button>
-        ${c.howOpen ? `<div style="margin-top:10px">${howSteps(true)}</div><ul class="stack meta" style="margin-top:12px;color:var(--ink-700)"><li>Each new Clique post earns once. Opening it again, liking, saving or reposting doesn't add more.</li><li>When boosted posts run out for the week, you keep earning ${V.base} points per eligible post.</li><li>Boost status belongs to one creator and doesn't move to others.</li><li>All values are ${EX}. Pilot points are simulated and can't be redeemed.</li></ul>` : ''}
+        ${c.howOpen ? `<div style="margin-top:10px">${howSteps(true)}</div><ul class="stack meta" style="margin-top:12px;color:var(--ink-700)"><li>Each new Clique post earns once. Opening it again, liking, saving or reposting doesn't add more.</li><li>Points boosts are capped at ${V.budget} a week in total. After that you keep earning on every eligible post.</li><li>If a creator doesn't post, your progress is safe. If you're away, time away is paused.</li><li>Boost status belongs to one creator and doesn't move to others.</li><li>All values are ${EX}. Points are simulated and can't be redeemed yet.</li></ul>` : ''}
       </section>
     </div>`, ctxPoints(), { settings: true });
 }
 
-/* ---------- 8b. Creator profile: what Lena shows, and your points with Lena ---------- */
+/* ---------- 8b. Creator profile: what Lena shows, and your Boost status with Lena ---------- */
 function scrProfileLoyal() {
   const m = CLIQUE[0];
   return shell('', `
@@ -957,38 +962,43 @@ function scrProfileLoyal() {
     <div class="card counts" style="margin-top:12px"><div><b>212</b><span>Followers</span></div><div><b>96</b><span>Following</span></div><div><b>18</b><span>In Cliques</span></div></div>
     <div class="row" style="margin-top:12px"><button type="button" class="btn primary grow" data-act="noop">${ic('check', 'sm')} Following</button><button type="button" class="btn secondary grow" data-act="go" data-to="8" style="background:var(--seafoam-tint);color:var(--seafoam-text)">${ic('check', 'sm')} In your Clique</button></div>
     <section class="card pad" style="margin-top:12px;border-color:#f3cfae" aria-labelledby="ly-h">
-      <div class="row between"><h2 class="h2" id="ly-h">Your points with Lena</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
+      <div class="row between"><h2 class="h2" id="ly-h">Your Boost status with Lena</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
       <div style="margin-top:10px">${boostChip(m)}</div>
       ${boostDetail(m)}
+      <p class="cap" style="margin-top:4px">Every eligible new post from Lena earns ${V.base} points. On top, a +${V.plus} Points boost each week you keep up. Last week's was added on Monday.</p>
       <p class="cap" style="margin-top:8px">Lena doesn't see this.</p>
       <div class="row wrap" style="gap:4px"><button type="button" class="link" data-act="go" data-to="10b">Points activity</button><button type="button" class="link" data-act="go" data-to="8">Manage your Clique</button></div>
     </section>
     <div class="row" role="tablist" aria-label="Lena's content" style="margin-top:16px;gap:8px"><button class="tab" role="tab" aria-selected="true" data-act="noop">Posts</button><button class="tab" role="tab" aria-selected="false" data-act="noop">Reposts</button></div>
-    <article class="card post" style="margin-top:10px"><div class="post-h"><img class="avatar ring" src="${IMG.lena}" alt=""><div><p class="post-name">Lena Fischer <span class="chip clique">Clique</span></p><p class="meta">@lena · 1d ago · Photography</p></div></div><p class="post-text">Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.</p><p class="cap" style="margin-top:8px;display:flex;gap:6px;align-items:center">${ic('check', 'xs')} You earned ${boostedPts} points on this post</p></article>`,
+    <article class="card post" style="margin-top:10px"><div class="post-h"><img class="avatar ring" src="${IMG.lena}" alt=""><div><p class="post-name">Lena Fischer <span class="chip clique">Clique</span></p><p class="meta">@lena · 1d ago · Photography</p></div></div><p class="post-text">Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.</p><p class="cap" style="margin-top:8px;display:flex;gap:6px;align-items:center">${ic('check', 'xs')} Already earned · ${V.base} points</p></article>`,
   ctxPoints());
 }
 
 /* ---------- 9. Points feedback on Home ---------- */
 const FEED = {
-  '9': { k: 'lena', name: 'Lena Fischer', text: 'Slow Sunday: a paperback, green tea and the last frames on a roll of film.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Photography', kind: 'boost', bal: [1240, 1248], today: [4, 12] },
-  '9b': { k: 'priya', name: 'Priya Raman', text: 'Balcony runner beans went straight into tonight\'s 25 minute curry.', img: 'pHarvest', alt: 'Runner beans growing on a balcony', topic: 'Food & cooking', kind: 'base', bal: [1248, 1252], today: [12, 16] },
-  '9c': { k: 'hana', name: 'Hana Sato', text: 'Notes from a rainy reading week: three books, one I couldn\'t put down.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Books', kind: 'pending', bal: [1252, 1252], today: [16, 16] },
+  '9': { k: 'lena', name: 'Lena Fischer', text: 'Slow Sunday: a paperback, green tea and the last frames on a roll of film.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Photography', kind: 'base', bal: [1248, 1252], today: [8, 12] },
+  '9b': { k: 'lena', name: 'Lena Fischer', text: 'Slow Sunday: a paperback, green tea and the last frames on a roll of film.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Photography', kind: 'bonus', bal: [1238, 1248], today: [0, 10] },
+  '9c': { k: 'priya', name: 'Priya Raman', text: 'Balcony runner beans went straight into tonight\'s 25 minute curry.', img: 'pHarvest', alt: 'Runner beans growing on a balcony', topic: 'Food & cooking', kind: 'budget', bal: [1252, 1256], today: [12, 16] },
+  '9d': { k: 'hana', name: 'Hana Sato', text: 'Notes from a rainy reading week: three books, one I couldn\'t put down.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Books', kind: 'pending', bal: [1256, 1256], today: [16, 16] },
 };
 function earnedLine(f) {
-  if (f.kind === 'boost') return `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span><b>+${boostedPts} points</b> · ${V.base} base + ${boostedPts - V.base} boost</span><span class="cap" style="color:inherit">1 boosted post left with Lena this week</span></div>`;
-  if (f.kind === 'base') return `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span><b>+${V.base} points</b> · base</span><span class="cap" style="color:inherit">Boosted posts with Priya are used up this week. You're still earning ${V.base} points per eligible post.</span></div>`;
-  return `<div class="earned pend" role="status"><span class="ok" style="background:var(--warning)">${ic('hourglass', 'xs')}</span><span><b>Points pending</b> · a quick check first</span><button type="button" class="link" style="font-size:var(--t-caption);min-height:28px;padding:0" data-act="go" data-to="10d">What this means</button></div>`;
+  if (f.kind === 'base') return `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span><b>+${V.base} points</b> · confirmed</span></div>`;
+  if (f.kind === 'budget') return `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span><b>+${V.base} points</b> · confirmed</span><span class="cap" style="color:inherit">You've collected this week's Points boost. You're still earning points on every eligible post.</span></div>`;
+  if (f.kind === 'bonus') return '';
+  return `<div class="earned pend" role="status"><span class="ok" style="background:var(--warning)">${ic('hourglass', 'xs')}</span><span><b>${V.base} points pending a check</b></span><button type="button" class="link" style="font-size:var(--t-caption);min-height:28px;padding:0" data-act="go" data-to="10d">What this means</button></div>`;
 }
 function pointsToast(f) {
-  const body = f.kind === 'boost' ? `<span class="pt-num">+${boostedPts}</span><span><b>Connection Points</b><span class="cap" style="display:block">${V.base} base + ${boostedPts - V.base} boost with Lena · confirmed</span></span>`
-    : f.kind === 'base' ? `<span class="pt-num">+${V.base}</span><span><b>Connection Points</b><span class="cap" style="display:block">Base points · confirmed. Still earning on every eligible post.</span></span>`
-    : `<span class="pt-num" style="color:var(--warning)">${ic('hourglass')}</span><span><b>Points pending</b><span class="cap" style="display:block">We'll add them once a quick check is done.</span></span>`;
+  const body = f.kind === 'base' ? `<span class="pt-num">+${V.base}</span><span><b>Connection Points</b><span class="cap" style="display:block">Eligible post from Lena · confirmed</span></span>`
+    : f.kind === 'bonus' ? `<span class="pt-num">+${V.plus}</span><span><b>Points boost</b><span class="cap" style="display:block">You kept up with Lena last week · confirmed</span></span>`
+    : f.kind === 'budget' ? `<span class="pt-num">+${V.base}</span><span><b>Connection Points</b><span class="cap" style="display:block">Still earning on every eligible post</span></span>`
+    : `<span class="pt-num" style="color:var(--warning)">${ic('hourglass')}</span><span><b>Points pending a check</b><span class="cap" style="display:block">Not in your balance yet. We'll tell you the outcome.</span></span>`;
   return `<div class="ptoast" role="status">${body}</div>`;
 }
 function scrHome() {
   const f = FEED[screen] || FEED['9'];
   const ph = S.home.phase;
   const bal = ph ? f.bal[1] : f.bal[0];
+  const bonusCard = f.kind === 'bonus' && ph ? `<section class="card pad bonus-card" role="status" aria-label="Points boost"><div class="row" style="align-items:flex-start"><img class="avatar sm ring" src="${IMG.lena}" alt=""><div class="grow"><p class="h3">+${V.plus} Points boost: you kept up with Lena last week</p><p class="cap">Boost Plus with Lena · added on its own, apart from your base points ${EX}</p></div><span class="amt mile">+${V.plus}</span></div></section>` : '';
   return shell('home', `
     <div class="stack">
       <section class="card clique-row" aria-label="Your Clique"><span class="lbl">YOUR<br>CLIQUE</span>${CLIQUE.map((m) => `<img class="avatar ring" src="${IMG[m.id]}" alt="${first(m.name)}">`).join('')}</section>
@@ -996,11 +1006,12 @@ function scrHome() {
         <div class="row between"><div class="row" style="gap:8px"><span style="width:28px;height:28px">${LOGO}</span><span class="eyebrow" style="color:#fff">Connection Points</span></div><span class="sim">Simulated</span></div>
         <div class="row between" style="margin-top:6px"><span class="num">${bal.toLocaleString('en-CA')}</span><div class="today">+${ph ? f.today[1] : f.today[0]}<span style="display:block;font-family:var(--font-body);font-size:11px;font-weight:600">today</span></div></div>
       </section>
+      ${bonusCard}
       <article class="card post" aria-label="Post by ${f.name}">
         <div class="post-h"><img class="avatar ring" src="${IMG[f.k]}" alt=""><div class="grow"><p class="post-name">${f.name} <span class="chip clique">Clique</span></p><p class="meta">@${f.k} · 2h ago · ${f.topic}</p></div><button type="button" class="icon-btn" aria-label="More" data-act="noop">${ic('more')}</button></div>
         <p class="post-text">${f.text}</p>
         <div class="post-media"><img src="${IMG[f.img]}" alt="${f.alt}"></div>
-        ${ph ? earnedLine(f) : `<p class="elig">${ic('zap', 'xs')} Eligible for points</p>`}
+        ${f.kind === 'bonus' ? `<p class="elig" style="color:var(--muted)">${ic('check', 'xs')} Already earned</p>` : ph ? earnedLine(f) : `<p class="elig">${ic('zap', 'xs')} Eligible post · earns points</p>`}
         <div class="post-actions"><span>${ic('heart', 'sm')} 4</span><span>${ic('comment', 'sm')} 3</span><span>${ic('repost', 'sm')}</span><span>${ic('share', 'sm')}</span><span>${ic('save', 'sm')}</span><span class="end">${ic('eye', 'sm')} 10</span></div>
       </article>
       <p class="cap">Points are confirmed by the server once you've had a real look at a new Clique post. Liking, saving or opening it again doesn't add more. Values are ${EX}.</p>
@@ -1011,54 +1022,56 @@ function scrHome() {
 
 /* ---------- 10. My Split: a familiar points account ---------- */
 const ACT = [
-  { day: 'Today', k: 'hana', t: 'Notes from a rainy reading week', kind: 'pend', amt: 'Pending', d: 'Quick check in progress', sheet: 'pending' },
-  { day: 'Today', k: 'priya', t: 'Balcony beans, 25 minute curry', kind: 'plus', amt: `+${V.base}`, d: `${V.base} base · boosted posts used up this week` },
-  { day: 'Today', k: 'lena', t: 'Slow Sunday, last frames on a roll', kind: 'plus', amt: `+${boostedPts}`, d: `${V.base} base + ${boostedPts - V.base} boost` },
-  { day: 'Today', k: 'lena', t: 'Slow Sunday (opened again)', kind: 'zero', amt: '0', d: 'Already earned on this post', sheet: 'noearn' },
-  { day: 'Yesterday', k: 'priya', t: 'Market haul: what $20 bought this week', kind: 'plus', amt: `+${boostedPts}`, d: `${V.base} base + ${boostedPts - V.base} boost · last boosted post this week` },
-  { day: 'Yesterday', k: 'amara', t: 'Your post: three-jar budget', kind: 'zero', amt: '0', d: 'Your own posts don\'t earn points', sheet: 'noearn' },
-  { day: 'Yesterday', k: 'eli', t: 'Every sound my kettle makes', kind: 'zero', amt: '0', d: 'Eli isn\'t in your Clique', sheet: 'noearn' },
-  { day: 'Yesterday', k: 'hana', t: 'Second-hand bookshop crawl', kind: 'plus', amt: `+${V.base}`, d: `${V.base} base` },
-  { day: '1 Dec', k: 'lena', t: 'Boost status with Lena', kind: 'mile', amt: `${V.mult}×`, d: `${V.mult}× points on up to ${V.boosted} of Lena's posts a week` },
-  { day: '30 Nov', k: 'theo', t: 'Removed post: ridge trail repost', kind: 'minus', amt: `−${V.base}`, d: 'Reversed: the post was removed as a duplicate' },
+  { day: 'Today', k: 'hana', t: 'Notes from a rainy reading week', kind: 'pend', amt: 'Pending', d: `${V.base} points pending a check · not in your balance yet`, sheet: 'pending' },
+  { day: 'Today', k: 'priya', t: 'Balcony beans, 25 minute curry', kind: 'plus', amt: `+${V.base}`, d: 'Base points' },
+  { day: 'Today', k: 'lena', t: 'Slow Sunday, last frames on a roll', kind: 'plus', amt: `+${V.base}`, d: 'Base points' },
+  { day: 'Today', k: 'lena', t: 'Slow Sunday (opened again)', kind: 'zero', amt: '0', d: 'Already earned', sheet: 'noearn' },
+  { day: 'Monday', k: 'lena', t: 'Points boost: you kept up with Lena', kind: 'mile', amt: `+${V.plus}`, d: 'Boost Plus · last week' },
+  { day: 'Monday', k: 'priya', t: 'Points boost: you kept up with Priya', kind: 'mile', amt: `+${V.plus}`, d: 'Boost Plus · last week' },
+  { day: 'Monday', k: 'hana', t: 'Points boost: you kept up with Hana', kind: 'mile', amt: `+${V.boost}`, d: 'Boost · last week' },
+  { day: 'Monday', k: 'theo', t: 'Points boost with Theo', kind: 'zero', amt: '0', d: `Last week's ${V.budget} point Points boost budget was already collected`, sheet: 'noearn' },
+  { day: 'Yesterday', k: 'amara', t: 'Your post: three-jar budget', kind: 'zero', amt: '0', d: 'Your own post', sheet: 'noearn' },
+  { day: 'Yesterday', k: 'eli', t: 'Every sound my kettle makes', kind: 'zero', amt: '0', d: 'Not in your Clique', sheet: 'noearn' },
+  { day: '30 Nov', k: 'theo', t: 'Ridge trail repost', kind: 'minus', amt: `−${V.base}`, d: 'Reversed: a near duplicate of a post already earned. You can appeal.' },
 ];
+const DAY_ORDER = ['Today', 'Yesterday', 'Monday', '30 Nov'];
 function actRow(a) {
   const icon = { pend: 'hourglass', zero: 'ban', mile: 'zap', minus: 'undo', plus: 'check' }[a.kind];
   const inner = `<img class="avatar sm" src="${IMG[a.k]}" alt=""><span class="grow"><span class="h3" style="display:block;font-size:var(--t-meta)">${a.t}</span><span class="cap row" style="gap:4px;margin-top:2px">${ic(icon, 'xs')} ${a.d}</span></span><span class="amt ${a.kind}">${a.amt}</span>`;
   return a.sheet ? `<li><button type="button" class="act-row" data-act="asheet" data-id="${a.sheet}" aria-label="${a.t}: ${a.amt}. ${a.d}. Details">${inner}${ic('right', 'sm')}</button></li>` : `<li class="act-row">${inner}</li>`;
 }
 function scrSplit() {
-  const boosts = CLIQUE.filter((m) => m.st === 'boost');
-  const next = CLIQUE.filter((m) => m.st === 'build');
   return shell('split', `
     ${page('My Split', 'Don\'t just post. Get your split.')}
     <div class="stack">
       <section class="hero" aria-label="Connection Points balance">
         <div class="row between"><span class="lbl">Connection Points</span><span class="sim">Simulated</span></div>
-        <p class="big" style="margin-top:8px">1,252</p>
-        <div class="row" style="gap:18px;margin-top:6px;position:relative"><span><b>+16</b> <span class="on-dark">today</span></span><span><b>+164</b> <span class="on-dark">this month</span></span></div>
-        <p class="on-dark" style="font-size:var(--t-meta);margin-top:10px">Pilot points are simulated. They have no current monetary value and can't be redeemed.</p>
+        <p class="big" style="margin-top:8px">1,256</p>
+        <div class="row" style="gap:18px;margin-top:6px;position:relative"><span><b>+16</b> <span class="on-dark">today</span></span><span><b>+412</b> <span class="on-dark">this month</span></span></div>
+        <p class="on-dark" style="font-size:var(--t-meta);margin-top:10px">Points are part of the Splitpost pilot. They are simulated, have no cash value and can't be redeemed yet.</p>
       </section>
-      <section class="card pad" aria-labelledby="hw-h"><h2 class="h2" id="hw-h" style="margin-bottom:10px">How it works</h2>${howSteps(false)}<p class="cap" style="margin-top:10px">${V.base} points per eligible new Clique post. Boost status: ${V.mult}× on up to ${V.boosted} of that creator's posts a week. ${EX}</p></section>
+      <section class="card pad" aria-labelledby="hw-h"><h2 class="h2" id="hw-h" style="margin-bottom:10px">How it works</h2>${howSteps(false)}<p class="cap" style="margin-top:10px">${V.base} points per eligible new Clique post. Points boost per creator each week: Boost +${V.boost}, Boost Plus +${V.plus}, up to ${V.budget} a week in total. ${EX}</p></section>
+      <section class="card pad" aria-labelledby="wk-h">
+        <div class="row between wrap" style="gap:8px"><h2 class="h2" id="wk-h">Points boosts last week</h2><span class="boost">${ic('zap')} ${V.budget} of ${V.budget} collected</span></div>
+        <div class="bar2" role="img" aria-label="${V.budget} of ${V.budget} Points boost budget collected"><div style="width:100%"></div></div>
+        <p class="meta" style="margin-top:8px;color:var(--ink-700)">You kept up with 11 creators and collected the full weekly Points boost. Base points never stopped: you earned on every eligible post. ${EX}</p>
+        <p class="cap" style="margin-top:6px">Each week's Points boosts are added the following Monday.</p>
+      </section>
       <div class="two">
         <section class="card pad" aria-labelledby="ab-h">
-          <div class="row between"><h2 class="h2" id="ab-h">Your points boosts</h2><span class="chip tiny">${boosts.length} active</span></div>
-          <ul style="margin-top:4px">${boosts.map((m) => `<li class="cl-row row" style="align-items:flex-start"><img class="avatar sm ring" src="${IMG[m.id]}" alt=""><div class="grow"><div class="row between wrap" style="gap:6px"><p class="h3">${m.name}</p>${boostChip(m)}</div>${boostDetail(m, true)}</div></li>`).join('')}</ul>
+          <div class="row between"><h2 class="h2" id="ab-h">Boost status</h2><span class="chip tiny">${V.cliqueSize} creators</span></div>
+          <ul style="margin-top:4px">${CLIQUE.map((m) => `<li class="cl-row row" style="align-items:flex-start"><img class="avatar sm ring" src="${IMG[m.id]}" alt=""><div class="grow"><div class="row between wrap" style="gap:6px"><p class="h3">${m.name}</p>${boostChip(m)}</div>${m.st === 'plus' ? '' : boostDetail(m, true)}</div></li>`).join('')}</ul>
+          <button type="button" class="link" data-act="go" data-to="8">See all and manage your Clique</button>
         </section>
-        <section class="card pad" aria-labelledby="nb-h">
-          <h2 class="h2" id="nb-h">Next benefit</h2>
-          <ul style="margin-top:4px">${next.map((m) => `<li class="cl-row row" style="align-items:flex-start"><img class="avatar sm ring" src="${IMG[m.id]}" alt=""><div class="grow"><div class="row between wrap" style="gap:6px"><p class="h3">${m.name}</p>${boostChip(m)}</div>${boostDetail(m, true)}</div></li>`).join('')}</ul>
-          <button type="button" class="link" data-act="go" data-to="8">Manage your Clique</button>
+        <section class="card pad" aria-labelledby="re-h">
+          <div class="row between"><h2 class="h2" id="re-h">Recent earnings</h2><button type="button" class="link" data-act="go" data-to="10b">Points activity</button></div>
+          <ul style="margin-top:4px">${[ACT[0], ACT[1], ACT[4], ACT[6]].map(actRow).join('')}</ul>
         </section>
       </div>
-      <section class="card pad" aria-labelledby="re-h">
-        <div class="row between"><h2 class="h2" id="re-h">Recent earnings</h2><button type="button" class="link" data-act="go" data-to="10b">Points activity</button></div>
-        <ul style="margin-top:4px">${ACT.slice(0, 3).map(actRow).join('')}</ul>
-      </section>
       <section class="teaser" aria-labelledby="fr-h">
-        <div class="row wrap" style="gap:8px"><span style="color:var(--apricot-text)">${ic('gift')}</span><h2 class="h2" id="fr-h">Rewards</h2></div>
+        <div class="row wrap" style="gap:8px"><span style="color:var(--apricot-text)">${ic('gift')}</span><h2 class="h2" id="fr-h">What points are for</h2></div>
         <dl class="avail">
-          <div><dt>Now, during the pilot</dt><dd>No rewards are available. Points show how the program will work.</dd></div>
+          <div><dt>Today</dt><dd>Nothing yet. Points are simulated during the pilot, have no cash value and can't be redeemed.</dd></div>
           <div><dt>Later</dt><dd>Rewards are planned but not decided: what's offered, when, and how many points it takes. We'll tell you before anything changes.</dd></div>
         </dl>
       </section>
@@ -1067,14 +1080,15 @@ function scrSplit() {
 }
 function scrActivity() {
   const fl = S.act.filter;
-  const match = (a) => fl === 'all' || (fl === 'earned' && ['plus', 'mile', 'minus'].includes(a.kind)) || (fl === 'pend' && a.kind === 'pend') || (fl === 'none' && a.kind === 'zero');
+  const match = (a) => fl === 'all' || (fl === 'earned' && ['plus', 'minus'].includes(a.kind)) || (fl === 'boost' && a.kind === 'mile') || (fl === 'pend' && a.kind === 'pend') || (fl === 'none' && a.kind === 'zero');
   const list = ACT.filter(match);
-  const days = [...new Set(list.map((a) => a.day))];
-  const F = [['all', 'All'], ['earned', 'Earned'], ['pend', 'Pending'], ['none', 'Not earned']];
+  const days = DAY_ORDER.filter((d) => list.some((a) => a.day === d));
+  const F = [['all', 'All'], ['earned', 'Base'], ['boost', 'Points boosts'], ['pend', 'Pending'], ['none', 'Not earned']];
   const sheet = S.act.sheet ? actSheet(S.act.sheet) : '';
   return shell('split', `
     <button type="button" class="link muted row" style="gap:4px;padding-left:0" data-act="go" data-to="10">${ic('left', 'sm')} My Split</button>
     ${page('Points activity', 'Every point you earn, and why when you don\'t.')}
+    <p class="meta" style="margin-top:4px">Total points collected: <b style="color:var(--ink)">3,412</b> · Balance 1,256 (simulated)</p>
     <div class="row wrap" role="group" aria-label="Filter" style="gap:8px;margin:10px 0">${F.map(([k, l]) => `<button type="button" class="tab" style="min-height:36px;padding:5px 14px" data-act="afilter" data-id="${k}" aria-pressed="${fl === k}">${l}</button>`).join('')}</div>
     <section class="card pad" aria-label="Activity">
       ${days.map((d) => `<h2 class="cap" style="font-weight:700;margin-top:6px">${d}</h2><ul>${list.filter((a) => a.day === d).map(actRow).join('')}</ul>`).join('') || '<p class="meta">Nothing here.</p>'}
@@ -1082,9 +1096,10 @@ function scrActivity() {
     <section class="card pad" style="margin-top:12px" aria-labelledby="we-h">
       <h2 class="h2" id="we-h">What earns points</h2>
       <ul class="stack meta" style="margin-top:8px;color:var(--ink-700)">
-        <li class="row" style="align-items:flex-start">${ic('check', 'sm')}<span>Enjoying a new post from a creator in your Clique, once per post. No like, comment or share needed.</span></li>
-        <li class="row" style="align-items:flex-start">${ic('ban', 'sm')}<span>Not: opening a post again, liking, commenting, saving or reposting, your own posts, posts from outside your Clique, or posts from before a creator joined your Clique.</span></li>
-        <li class="row" style="align-items:flex-start">${ic('hourglass', 'sm')}<span>Some activity gets a quick check before points are added. Points can be reversed if a post is removed as a duplicate or activity turns out to be automated.</span></li>
+        <li class="row" style="align-items:flex-start">${ic('check', 'sm')}<span>Enjoying an eligible new post from a creator in your Clique: posted after you added them and in the last 7 days ${EX}. Once per post, however many you enjoy. No like, comment or share needed.</span></li>
+        <li class="row" style="align-items:flex-start">${ic('zap', 'sm')}<span>A weekly Points boost for each creator you keep up with, up to ${V.budget} a week in total ${EX}. Base points continue after that.</span></li>
+        <li class="row" style="align-items:flex-start">${ic('ban', 'sm')}<span>Not: opening a post again, liking, commenting, saving or reposting, your own posts, posts from outside your Clique, near duplicates of a post already earned, or too many views too quickly.</span></li>
+        <li class="row" style="align-items:flex-start">${ic('hourglass', 'sm')}<span>Some activity gets a check first. Pending points aren't in your balance until confirmed. Points can be reversed after review, and you can appeal.</span></li>
       </ul>
     </section>
     ${sheet}`,
@@ -1094,15 +1109,15 @@ function actSheet(kind) {
   const pend = kind === 'pending';
   const body = pend ? `
     <div class="row" style="margin-top:12px;align-items:flex-start"><img class="avatar" src="${IMG.hana}" alt=""><div class="grow"><p class="h3">Hana Sato</p><p class="meta">Notes from a rainy reading week</p></div><span class="amt pend">Pending</span></div>
-    <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">Your points are waiting on a quick check.</p>
-    <p class="meta" style="margin-top:6px;color:var(--ink-700)">We check some activity before adding points, to keep points fair for everyone. It doesn't mean you did anything wrong, and there's nothing you need to do.</p>
-    <ul class="stack meta" style="margin-top:12px;color:var(--ink-700)"><li class="row">${ic('clock', 'sm')}<span>Most checks finish within a day ${EX}.</span></li><li class="row">${ic('check', 'sm')}<span>If it's confirmed, the points appear here and in your balance.</span></li><li class="row">${ic('info', 'sm')}<span>If not, this entry will say why.</span></li></ul>`
+    <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">${V.base} points pending a check.</p>
+    <p class="meta" style="margin-top:6px;color:var(--ink-700)">Pending points aren't in your balance yet; we'll tell you the outcome. We check some activity before confirming points, to keep them fair for everyone. It doesn't mean you did anything wrong, and there's nothing you need to do.</p>
+    <ul class="stack meta" style="margin-top:12px;color:var(--ink-700)"><li class="row">${ic('clock', 'sm')}<span>Checks finish within 7 days ${EX}.</span></li><li class="row">${ic('check', 'sm')}<span>If confirmed, the points join your balance.</span></li><li class="row">${ic('info', 'sm')}<span>If not, this entry says why, and you can appeal.</span></li></ul>`
     : `
     <div class="row" style="margin-top:12px;align-items:flex-start"><img class="avatar" src="${IMG.lena}" alt=""><div class="grow"><p class="h3">Lena Fischer</p><p class="meta">Slow Sunday (opened again)</p></div><span class="amt zero">0</span></div>
     <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">You already earned points on this post.</p>
-    <p class="meta" style="margin-top:6px;color:var(--ink-700)">You earned ${boostedPts} points on it earlier today. Each post earns once, however many times you open, like or save it. You're still earning on Lena's other new posts.</p>
-    <p class="h3" style="margin-top:14px;font-size:var(--t-meta)">Other reasons an activity might not earn</p>
-    <ul class="stack cap" style="margin-top:6px;color:var(--ink-700)"><li>It's your own post.</li><li>The creator isn't in your Clique, or the post is from before they joined it.</li><li>It's a like, comment, save or repost rather than a new post.</li><li>The activity looks automated.</li></ul>`;
+    <p class="meta" style="margin-top:6px;color:var(--ink-700)">You earned ${V.base} points on it earlier today. Each post earns once, however many times you open, like or save it. You're still earning on Lena's other new posts.</p>
+    <p class="h3" style="margin-top:14px;font-size:var(--t-meta)">Every reason an activity might not earn</p>
+    <ul class="stack cap" style="margin-top:6px;color:var(--ink-700)"><li>Already earned.</li><li>Not a new post: a near duplicate of one you already earned on.</li><li>Not in your Clique.</li><li>Older than 7 days, or posted before you added the creator ${EX}.</li><li>Your own post.</li><li>Too many views too quickly.</li><li>Pending a check.</li><li>For a Points boost only: this week's ${V.budget} point Points boost budget was already collected. Base points continue.</li></ul>`;
   return `<div class="scrim" data-act="asheet" data-id=""><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="as-h" data-stop="1">
     <div class="grab"></div>
     <div class="row between"><h2 class="h2" id="as-h">${pend ? 'Pending review' : 'Why no points?'}</h2><button type="button" class="icon-btn" data-act="asheet" data-id="" aria-label="Close">${ic('x')}</button></div>
@@ -1318,7 +1333,7 @@ function scrOpportunities() {
 }
 
 /* ---------- Render and events ---------- */
-const RENDER = { 'o-skip': scrSkipDone, 'o-later': scrLater, '3': scrSettings, '4': scrDiscover, '5': scrWhy, '6': scrCreate, '6b': scrPublished, '7': scrTopics, '8': scrClique, '8b': scrProfileLoyal, '9': scrHome, '9b': scrHome, '9c': scrHome, '10': scrSplit, '10b': scrActivity, '10c': scrActivity, '10d': scrActivity, '11': scrTaxonomy, '12': scrDemand, '13': scrCreatorProfile, '13b': scrCreatorProfile, '13c': scrCreatorProfile, '14': scrOpportunities };
+const RENDER = { 'o-skip': scrSkipDone, 'o-later': scrLater, '3': scrSettings, '4': scrDiscover, '5': scrWhy, '6': scrCreate, '6b': scrPublished, '7': scrTopics, '8': scrClique, '8b': scrProfileLoyal, '9': scrHome, '9b': scrHome, '9c': scrHome, '9d': scrHome, '10': scrSplit, '10b': scrActivity, '10c': scrActivity, '10d': scrActivity, '11': scrTaxonomy, '12': scrDemand, '13': scrCreatorProfile, '13b': scrCreatorProfile, '13c': scrCreatorProfile, '14': scrOpportunities };
 const isJourney = (id) => /^o-[a-z]+$/.test(id) && !!STEP_RENDER[id.slice(2)];
 const renderOf = (id) => (isJourney(id) ? () => obScreen(id) : RENDER[id]);
 const app = document.getElementById('app');
@@ -1351,7 +1366,7 @@ function go(id, resetState) {
   if (id === 'o-skip') loadOb('skip');
   if (id === '5') S.disc.sheet = true;
   if (id === '7' && resetState) { S.topics.items[0].s = 'kept'; S.topics.q = 'fam'; }
-  if (['9', '9b', '9c'].includes(id)) startHome();
+  if (['9', '9b', '9c', '9d'].includes(id)) startHome();
   if (id === '10c') S.act.sheet = 'noearn';
   if (id === '10d') S.act.sheet = 'pending';
   if (id === '13b') S.cp.sheet = true;
