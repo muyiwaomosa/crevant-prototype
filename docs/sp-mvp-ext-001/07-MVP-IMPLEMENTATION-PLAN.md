@@ -65,7 +65,9 @@ Migration discipline stays as today: one migration owner per stream, numbered
 after 20261231930000 (messaging, held), every migration Production-compatible
 and checked by the static RPC guard and the Production compatibility sweep.
 
-## 5. Schedule (realistic)
+## 5. Schedule (superseded)
+
+Replaced by the three scenarios in `12-DELIVERY-SCENARIOS.md` (recommended: Scenario B). Creator intelligence CR-01 to CR-12 folds into EXT-WP1 (creator profile store), WP2 (intent-led onboarding, creator questions), WP3 (observed creator intelligence), WP4 (creator discovery and cold start) and WP6 (founder supply and demand, CR-11); about +18.5 engineer days full, +14.5 lean (02 section 1.13). The original single schedule is kept below for reference.
 
 | Dates | Milestone |
 |---|---|

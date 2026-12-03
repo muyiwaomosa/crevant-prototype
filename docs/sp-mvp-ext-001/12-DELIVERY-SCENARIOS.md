@@ -28,11 +28,11 @@ provided the Rules say so.
 | | Full | Lean |
 |---|---|---|
 | SP-MVP-EXT-001 base | 97.5 | 81 |
-| Creator intelligence CR-01 to CR-12 | +18.5 | +14.5 |
-| **Total base engineer days** | **116** | **95.5** |
+| Creator intelligence CR-01 to CR-12 | +18.5 (up to 24) | +14.5 (up to 15.5) |
+| **Total base engineer days** | **116 (up to 121.5)** | **95.5 (up to 96.5)** |
 | With 20% contingency | about 139 | about 115 |
 
-Lean keeps every pillar and every CR requirement; it defers perspective labels,
+The CR range reflects two independent estimates (02 section 1.13, inspected against code, and 11, from the onboarding design); I plan on the code-inspected figure. Lean keeps every pillar and every CR requirement; it defers perspective labels,
 media analysis, the full taxonomy editor and some pilot metrics to during the
 pilot. CR-11 (creator content opportunities, should-have) is in both.
 

@@ -17,7 +17,9 @@ Read this first. It summarises nine supporting documents:
 | 07 | `07-MVP-IMPLEMENTATION-PLAN.md` | Revised scope baseline, work packages, schedule, pilot impact |
 | 08 | `08-UX-PREVIEWS.md` and `previews/` | Interactive previews and screenshots of the twelve screens |
 | 09 | `09-PRIVACY-GOVERNANCE-RISK.md` and `policy-drafts/` | Data inventory, policy redlines (DRAFT), risk register |
-| 10 | `10-DECISION-REGISTER.md` | Every decision you need to make, in one place |
+| 10 | `10-DECISION-REGISTER.md` | Every decision you need to make, grouped by when it is needed |
+| 11 | `11-REGISTRATION-ARCHITECTURE.md` | Intent-led onboarding for consumers and creators, journeys and timings, creator intelligence model |
+| 12 | `12-DELIVERY-SCENARIOS.md` | Critical path and three delivery scenarios |
 
 ## 1. The headline
 
@@ -52,6 +54,25 @@ Three things need your attention before anything else:
    to 98 engineer days of work (97 to 117 with contingency), plus a loyalty
    staging run and counsel review. The realistic external pilot date is
    **mid-February 2027**, with an internal alpha in January. See section 5.
+
+## 1a. Creator intelligence (added Dec 3)
+
+The intelligence model now covers four sides: **consumer** (focus areas and
+interests, private), **creator** (declared purposes, subjects, outcomes and
+self-described background), **content** (AI labels on published posts) and
+**connection** (qualified reading and loyalty, plus anonymous "useful"
+feedback). Declared creator data solves the cold start for new creators;
+observed data grows as they publish; impact data stays out of ranking until the
+cohort is large. Nothing overwrites a declaration, nothing is inferred about a
+person, and popularity is never treated as expertise. There is still one
+account type: every member can create and consume, and nothing they answer
+limits what they can do. Onboarding opens with "What brings you to Splitpost?"
+and stays under two minutes for every journey by moving background questions to
+later prompts (11). Added effort: about 18.5 engineer days (14.5 lean), folded
+into the existing work packages.
+
+The schedule in section 5 below is superseded by the three scenarios in 12;
+I recommend Scenario B (controlled external pilot about Feb 1, 2027).
 
 ## 2. Where I challenge the proposal
 

@@ -1,119 +1,101 @@
 # SP-MVP-EXT-001 consolidated founder decision register
 
-Dec 3, 2026. Every item below is open. My recommendation is marked; nothing is
-treated as approved until you record your answer. Detail and evidence sit in
-the documents named in each row. You can answer them together, for example
-"approve all recommendations except X".
+Dec 3, 2026 (revised for creator intelligence and your assessment feedback).
+Every item is open unless marked **Decided**. Recommendations are mine,
+prepared under delegated authority; none is an approval until you record it.
+You can answer in bulk, for example "approve all group 1 recommendations except
+L1". Evidence for each row is in the document named.
 
-## A. Needed this week to build at full speed
+**Already decided by you (Dec 3):** UX-48 is superseded by the revised loyalty
+strategy (not completed, not abandoned); gam2-v1 is not activated on
+Production; Production rewards stay paused; immediate, server-confirmed points
+recognition is mandatory in the revised MVP; loyalty values are set after
+simulation and controlled testing; you review the loyalty structure before
+approving it.
 
-### X1. UX-48: resume today's points on Production for testing?
-* **Options:** (a) run the UX-48 plan (resume gam2-v1 for founder and test
-  accounts); (b) keep Production paused, close UX-48 as "paused by decision",
-  demonstrate the new loyalty model on staging.
-* **Recommended: (b).** Resuming would demonstrate the model being retired
-  (points for saves, comments, reposts) and create legacy points to explain.
-* **Risk:** you wait about two weeks to experience points. **Cost:** none.
-* **Proceed before decision:** yes; Production stays paused either way.
-* Evidence: 02 section 3.2; 06 section 9.
+Identifier note: your new creator requirements are cited CR-01 to CR-12,
+because CI-01 to CI-06 already name the content intelligence requirements.
 
-### D01. Taxonomy seed and ownership
-* **Options:** (a) approve the draft matrix and taxonomy as the starter set,
-  with you marking 10 to 12 priority pilot domains; (b) ask for a revised draft
-  first; (c) start with interests only.
-* **Recommended: (a)**, plus: you own wording and priorities; a named reviewer
-  checks high-sensitivity mappings before each version is published; the
-  catalogue grows from real pilot demand.
-* **Risk:** seed gaps; mitigated by "Other or not sure" and versioning.
-* **Cost:** your review time, about 2 hours. **Proceed:** yes, schema now.
-* Evidence: 03, 04.
+## Group 1. Needed immediately to unblock implementation
 
-### D02. Onboarding naming and defaults
-* **Options:** name the data "focus areas" or "goals"; priorities optional or
-  required; interest cap 5 or 8; members choose positive goals only (problems
-  internal) or also problems.
-* **Recommended:** "focus areas"; priorities optional and never exclusive;
-  keep the cap at 5 for now; positive goals only.
-* **Risk:** none material. **Proceed:** yes. Evidence: 03, 09 (P8).
+Foundations that need no decision are already being built (taxonomy tables,
+private preference and creator profile stores, the classification queue with a
+stand-in provider, server reading sessions), all behind switches that are off.
+These decisions unblock the rest.
 
-### D03. AI provider, inputs, budget and thresholds
-* **Options:** provider (Claude Haiku 5.5, an OpenAI or Google small model,
-  self-hosted); inputs (text only, or also images and transcripts); budget.
-* **Recommended:** Claude Haiku 5.5; text, captions and descriptions only;
-  $20 a month hard cap ($3 a day) plus a $25 provider workspace limit; accept
-  at 0.85 and review 0.70 to 0.85, provisional until the evaluation; shadow
-  mode until the 200-post evaluation passes; approve the evaluation run (about
-  $2 on staging); no training on posts and retention terms in writing before
-  any real post is sent (with P3).
-* **Cost:** about $1 for the whole pilot, $3 a month at 1,000 members, about
-  $240 a month at 100,000. **Proceed:** yes with a stub provider.
-* Evidence: 05.
+| ID | Decision | Recommendation | Rationale | Alternatives | Trade-offs |
+|---|---|---|---|---|---|
+| L1 | Loyalty **structure** (not values): checklist W8 in 06 | Approve the W8 checklist: qualification by format through server reading sessions; one award per member and new Clique post; consistency judged each week on the creator's latest posts (that week's, or the last 3 for slower creators); two tiers to start; grace and decay; caps always on; 14-day slot cooldown only when replacing, no transfer, tier restarts on rejoin, safety exceptions without cooldown; review-only farming signals; immediate server-confirmed +N CP (E3, mandatory) | The source structure lets 10 coordinated accounts out-earn a genuine fan and gives abusers 27% of points; this structure brings abuse to about 8 to 10% and treats weekly creators fairly (06, W7) | (a) Source structure; (b) four tiers (configuration B); (c) one award per week of consistent engagement instead of per post | Per-post gives instant feedback but invites open-and-scroll farming, bounded by caps; per-week is harder to farm but less immediate |
+| D01 | Taxonomy direction and ownership | Approve the draft matrix and taxonomy as the starter set; you own wording and priorities and mark 10 to 12 priority pilot domains; a named reviewer checks high-sensitivity mappings before each version | Content can grow from real demand; structure is versioned | Revised draft first; interests only | Your review time (about 2 hours) |
+| D02 | Naming and onboarding defaults | Members see "focus areas" (not "goals", already used for creator qualification); priorities optional and never exclusive; members choose positive outcomes, problems stay internal; interest cap stays 5 | Avoids a naming clash and disclosure of struggles | "Goals"; problem selection | None material |
+| RG1 | Reintroduce "What brings you to Splitpost?" (CR-02), partly reversing BL-005 | Yes: multi-select, skippable, changeable, private, grants nothing and is never read by ranking, eligibility or rewards | BL-005 removed a step that boxed members as creator or consumer; this design avoids that | Infer intent from behaviour; no intent step | Existing tests asserting the step is gone will be updated |
+| RG2 | Onboarding length | Keep the initial journey under 2 minutes: "About you" and creator background move to Settings and a prompt after a creator's third post (also T7) | Your principle: first meaningful connection, learn the rest progressively | Ask everything at once | Less creator data on day one; declared subjects still solve cold start |
+| D03 | AI provider, inputs, budget, thresholds | Claude Haiku 5.5; text, captions and descriptions only; $20 a month hard cap, $3 a day, $25 provider limit; accept 0.85, review 0.70 to 0.85 (provisional); shadow mode until a 200-post evaluation passes; approve the evaluation run (about $2, staging) | Cheapest adequate option, structured output, privacy terms available | OpenAI or Google small models; self-hosted | About $1 for the pilot, $3 a month at 1,000 members, about $240 a month at 100,000 |
+| D05 | Points for goal-aligned content outside the Clique | No points; private growth insights later | Would make AI labels a financial decision and invite keyword stuffing | A small award | None material |
+| D06 | Legacy transition | Keep gam2-v1 points exactly as earned and labelled; no conversion or reset; do not publish gam2-v2 or the Rules 1.2 draft as written; recalibrate the 2,500 CP target and levels; unified economy off so loyalty points take no fan-pool share in the MVP | No silent conversion; no double funding with a future marketplace; 40:20:40 unchanged | Convert; reset | Qualification target needs a new number later |
+| P1 | Sensitive dimensions in the pilot catalogue | Relationships, Finances and Faith with express consent; Health limited to fitness, nutrition and sleep; emotional wellbeing and stress after crisis safeguards are tested | Faith is central to the mission; mental health needs safeguards first | All four; exclude Health and Faith; none | Some members will not find emotional wellbeing at launch |
+| P2 | Consent model | Express consent once per sensitive dimension | Clear and lightweight | Notice only; consent per selection | One extra tap per sensitive area |
+| D08 | Delivery scenario | Scenario B: controlled external pilot about Feb 1, 2027, internal trial from Jan 11; confirm against progress on Dec 19 | Full lean scope, integration outside the holidays, loyalty values from real testers | A about Jan 18; C about Feb 15 (12) | Two weeks later than A |
 
-### D04. Loyalty structure (values later)
-* **Options:** (a) the source configuration (base 4, four tiers, raw weekly
-  consistency, no caps); (b) configuration B (gentler four steps, cadence
-  normalised, caps); (c) configuration C (two tiers, x1 then x2 after 4
-  consistent weeks, 3 rewarded posts per creator per week, 250 CP a week); (d)
-  per-week loyalty award instead of per-post.
-* **Recommended:** approve the **structure** (cadence-normalised consistency,
-  rolling 4-week window, grace and decay, new posts only, one award per member
-  and post, 14-day replacement cooldown with safety exceptions and no
-  multiplier transfer, caps always on) and **start staging with C**. Set final
-  values after a 2 to 4 week staging run. Keep (d) as the fallback if farming
-  shows up.
-* **Risk:** (a) lets a coordinated group out-earn a genuine fan and gives
-  abusive accounts 27% of points. **Cost:** 19 to 26 engineer days.
-* **Proceed:** yes, engine built with a versioned configuration. Evidence: 06.
+## Group 2. Can be finalized during implementation
 
-### D05. Points for goal-aligned content outside the Clique
-* **Options:** (a) no extra points, private insights later; (b) a small award.
-* **Recommended: (a)**, as the source suggests. Points would depend on AI
-  labels, invite keyword stuffing and could reveal private goals through
-  reward history. **Proceed:** yes. Evidence: 06 section 4.14.
+| ID | Decision | Recommendation | Rationale | Alternatives | Trade-offs |
+|---|---|---|---|---|---|
+| T1 | Content purposes | Educate, equip, inspire, express, connect, entertain, plus optional "ask"; promotion as a separate commercial flag | Covers ordinary and growth content | Add news, celebrate | Slightly coarser analytics |
+| T2 | Facets the AI classifies | Topics, purpose and commercial flag; outcomes and skills derived from topics; no perspective label | Riskiest labels avoided | Classify everything | Less detail in founder analytics |
+| T3 | Taxonomy administration | Versioned files loaded by migration; Control Center edits wording, synonyms and on or off; full editor during the pilot | A full editor is weeks of work for a rarely changed catalogue | Full editor now | You need help for structural changes at first |
+| T4 | Creator correction of AI labels | Remove-only at launch | Simple, prevents label gaming | Add and replace | Creators cannot add labels themselves |
+| T7 | When to ask creator background | Settings plus one prompt after a creator's third post | Keeps onboarding short | In onboarding | Background arrives later |
+| T8 | Creator subject cap | Raise from 3 to 5 subjects, up to 10 specific topics | Covers multi-topic creators | Keep 3 | Broader declarations |
+| T9 | Creator outcome wording | Approve the "Help people toward ..." pattern; review debt, emotional balance and faith outcomes individually | Positive and non-clinical | Problem wording | Your review time |
+| P6 | Free-text "other" for focus areas | None; "Other or not sure" is a choice | Data minimisation | Suggestion box | Less signal about missing domains |
+| P16 / RG3 | Default visibility of creator fields | Purposes and subjects public unless hidden; outcomes private in the MVP; background and its description private unless the creator shows them; intent always private | Describes content publicly, protects the person | All private; all public | Fewer public signals for discovery at first |
+| P17 | Background free text | 200 characters, private by default, moderated like the bio, never used by AI or ranking | Useful context, low risk | None in MVP | Small moderation load |
+| P22 | Background types | Keep your seven types, asked later (T7) | Your requirement; asking later removes the length concern | Three or four types | Longer list in Settings |
+| P23 | Existing public "creator, fan or both" field | Retire it; the intent answer stays private | CR-01: one account type | Keep both | Small profile change |
+| RG5 | New creator fairness in suggestions | Reserve one in four creator suggestion slots for creators without history (illustrative) | Cold start without boosting scores | Score boost | Some suggestions less proven |
+| P9 | Discover activity personalisation default | Off until a member turns it on | Simplest; meets the stricter rule | On by default | Less personalisation at first |
+| P7 | Existing gaps G1 (public sensitive interests) and G2 (family not ad-sensitive) | Fix now as a small independent release | Exists today | With this scope | None |
 
-### D06. Legacy transition
-* **Options:** (a) keep gam2-v1 points exactly as earned, labelled by rule
-  version, no conversion; (b) convert to the new model; (c) reset before pilot.
-* **Recommended: (a)**; do not publish gam2-v2 or the Rules 1.2 draft as
-  written; recalibrate the 2,500 CP qualification target and level thresholds
-  for the new earning rate; keep the unified economy off so loyalty points
-  never take a fan-pool share during the MVP (no double funding with a future
-  marketplace). The 40:20:40 split is unchanged.
-* **Proceed:** yes. Evidence: 02 section 3.3, 06 section 4.11 to 4.13.
+## Group 3. Required before staging activation
 
-### P1. Sensitive dimensions in the pilot
-* **Options:** all four with consent; all four but Health limited to fitness,
-  nutrition and sleep; exclude Health and Faith; none.
-* **Recommended:** Relationships, Finances and Faith with express consent;
-  Health limited to fitness, nutrition and sleep; emotional wellbeing and
-  stress after crisis safeguards are tested.
-* **Proceed:** yes; only seed rows wait. Evidence: 09.
+Staging activation means switching the new capabilities on for you and testers.
 
-## B. Can follow without stopping work
+| ID | Decision | Recommendation | Rationale | Alternatives | Trade-offs |
+|---|---|---|---|---|---|
+| L2 | Provisional loyalty values for staging | Configuration C (illustrative: base 4, x1 then x2 after 4 consistent weeks, 3 rewarded posts per creator per week, 250 CP a week) | Simplest, lowest farming share in simulation | Configuration B | Values will change after the run |
+| P3 | AI provider data terms | No training on posts as a hard requirement; retention in writing; DPA recorded; no real post sent before this | Anthropic's documents differ on retention (none vs 30 days) | Standard terms | Short delay to obtain terms |
+| P4 | Reporting thresholds | 5 for the 8 dimensions; 10 for anything finer and only from 100 members; complementary suppression | A group of five is close to identifiable in an invited cohort | 5 everywhere | Less detail early |
+| P5 / RG6 | Creator content opportunities (CR-11) | Platform-wide demand only, never the creator's own audience; non-sensitive areas; from 100 members; general wording; in the pilot you write the card | Advisory value without exposing audiences | None in MVP; automated card | Less automated at launch |
+| P18 | Observed creator summary from AI labels | Computed on read, shown to the creator first, used and shown publicly only if the creator opts in | Treated as profiling under the stricter rule | Opt-out | Fewer observed profiles |
+| P19 / RG4 | Impact feedback | "Useful" and "Not for me", totals shown at 10 or more, no points, not used in ranking until the cohort is in the hundreds | Popularity is not quality | Use in ranking now | Slower to surface helpful creators |
+| P20 | Declared vs observed reporting | Aggregate only | No per-creator exposure | Per-creator list | Less precise acquisition targeting |
+| P21 | Self-declared qualifications in high-risk subjects | Shown as "Self-described", never a ranking boost | No verification in the MVP (CR-12) | Boost them | Genuine experts not advantaged until verification exists |
+| P15 | Faith, values and personal experience as creator background | Include, with express consent to store and a separate choice to show | Respects the mission and privacy | Exclude in pilot | One more consent step |
+| FR-01 | Discover affinity rules | Approve together with the goal and creator sources | One coherent ranking change | Separately | None |
 
-| # | Decision | Recommended | Evidence |
-|---|---|---|---|
-| D07 | Policy release path | One combined release: Privacy Notice 1.1 extended for focus areas and AI processing, and one new Rules version for loyalty replacing the unpublished Rules 1.2 draft, so members accept once; counsel review in January; you publish | 09, policy-drafts/ |
-| D08 | Schedule and scope variant | Lean variant (about 81 days base); internal alpha in January; external pilot about Feb 15, 2027 | 07 |
-| P2 | Consent model | Express consent once per sensitive dimension | 09 |
-| P3 | AI provider data terms | No training as a hard requirement; zero or short retention confirmed in writing; record the DPA; privacy notice line on US processing before the first real post | 05, 09 |
-| P4 | Reporting thresholds | 5 for the 8 dimensions; 10 for anything finer and only from 100 members; complementary suppression | 09 |
-| P5 | Creator-facing focus-area insights | None in the pilot | 09 |
-| P6 | Free text "other" | None; "Other or not sure" is a choice | 09 |
-| P7 | Existing gaps G1 (public sensitive interests) and G2 (family not ad-sensitive) | Fix now as an independent small release | 09 |
-| P9 | Discover activity personalisation default | Off for everyone until a member turns it on | 09 |
-| P10 to P14 | Advice labels and crisis wording; retention values; legal reassessment scope; goal-aligned insights (defer) | As drafted in 09 section 13 | 09 |
-| T1 | Content purposes | Educate, equip, inspire, express, connect, entertain, plus optional "ask"; promotion as a commercial flag | 04 |
-| T2 | Classified facets | Topics, purpose, explicit perspective dropped, commercial flag; outcomes and skills derived | 04, 05 |
-| T3 | Taxonomy administration | Versioned files loaded by migration; Control Center edits wording, synonyms, on or off; full editor later | 04 |
-| T4 | Creator correction | Remove-only suggestions at launch | 05 |
-| R1 | Proposed retirements | Approve the nine listed in 02 section 3.4 (each keeps its history) | 02 |
-| FR-03 | Post Connection Score | Defer approval: its weights mirror gam2-v1 point values | 02 section 3.3 |
-| FR-01 | Discover affinity rules | Approve together with the goal source | 02 |
+## Group 4. Required before the external pilot
 
-## C. Unchanged and still reserved for you
+| ID | Decision | Recommendation | Rationale | Alternatives | Trade-offs |
+|---|---|---|---|---|---|
+| D07 | Policy release | One combined release: Privacy Notice 1.1 extended (focus areas, creator profiles, AI processing, reading sessions counting for points) and one new Rules version for loyalty replacing the unpublished 1.2 draft; members accept once; you publish | One re-acceptance, consistent texts | Separate versions | Counsel scope sets timing |
+| P13 | Legal review scope | Your dated reassessment plus a targeted counsel review of three questions (express consent wording, AI processor transfer, Quebec privacy impact assessment) | Proportionate for an invited, simulated pilot | Full review (Scenario C) | Narrower assurance |
+| GEO | First-cohort geography | No Quebec or EU residents unless the privacy impact assessment is done | Quebec Law 25 obligations | Include with assessment | Smaller pool |
+| L3 | Pilot loyalty values and change rule | Set from the staging run; Rules state values may change during the pilot with notice | Business validation happens in the pilot | Fix for 60 days | Possible mid-pilot change |
+| P11, P12 | Advice labels and crisis wording; retention values | Approve as drafted in 09 | Needed for health, money and relationship content | Amend | None |
+| R1 | Proposed retirements (02 section 3.4) | Approve all nine; each keeps its history | Removes conflicting rules before members see them | Keep some | None material |
+| FR-03 | Post Connection Score | Defer; its weights mirror gam2-v1 point values | Avoid mixed signals | Approve as is | Feature stays off |
+| ACT | Activation of each switch on Production, invitation list, opening the pilot | Your authorizations, one switch at a time after Production acceptance | Reserved to you | None | None |
 
-Production activation of any switch, rewards issuance, unified economy, real
-redemption or settlement, advertising, external registration, policy
-publication, and Production database applies. Nothing in this assessment
-changes those.
+## Group 5. Required before commercial activation
+
+Not needed for the MVP pilot; listed so nothing is implied.
+
+| ID | Decision | Recommendation |
+|---|---|---|
+| C1 | Whether loyalty points take a fan-pool share (unified economy) | Decide after the pilot; each point ends either as a pool share or as marketplace spend, never both |
+| C2 | Marketplace model, partners, funding, reserves and liability accounting | After the pilot, with counsel and an accountant |
+| C3 | Any redemption value or points-plus-cash pricing | Never promised before C2 |
+| C4 | Real settlements and payouts | Reserved; separate authorization |
+| C5 | Advertising activation and revenue at scale | Unchanged path (FR-05) |
+| C6 | Credential verification for high-risk creators | After the MVP (CR-12) |
