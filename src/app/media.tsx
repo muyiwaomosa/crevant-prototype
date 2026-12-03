@@ -710,6 +710,14 @@ function PhotoComposer({
           </div>
         </div>
       )}
+      {/* Publishing, right under what is being published (and above the fold on phones). */}
+      {snap && snap.phase !== "live" && (
+        <PublishingStatus
+          snap={snap}
+          onRetry={() => submit({ preventDefault() {} } as FormEvent)}
+          canRetry={!cannotPost}
+        />
+      )}
       {(photo || withVideo) && (
         <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
           Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
@@ -765,13 +773,6 @@ function PhotoComposer({
       </div>
       {topics && topics.length > 0 && !topic && <TopicPrompt id={topicHint} />}
       {reading && <Spinner label="Getting your photo ready…" />}
-      {snap && snap.phase !== "live" && (
-        <PublishingStatus
-          snap={snap}
-          onRetry={() => submit({ preventDefault() {} } as FormEvent)}
-          canRetry={!cannotPost}
-        />
-      )}
       {error !== null && <ErrorNote error={error} />}
     </form>
   );
@@ -782,7 +783,7 @@ function PublishingStatus({ snap, onRetry, canRetry }: { snap: PublishSnapshot; 
   const copy = publishingCopy(snap);
   if (snap.phase === "failed") {
     return (
-      <div className="space-y-2 rounded-2xl bg-danger-tint/60 p-3" data-testid="publishing-status" data-phase="failed">
+      <div className="space-y-2" data-testid="publishing-status" data-phase="failed">
         <p className="text-sm font-semibold text-ink-900">{copy.title}</p>
         <ErrorNote error={snap.error} />
         {snap.retryable && canRetry && (
