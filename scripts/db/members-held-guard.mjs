@@ -1,0 +1,244 @@
+// The member Production hold guard (supabase/members-held-migrations.txt and
+// supabase/members-independent-migrations.txt), read from the migration files.
+// scripts/members-workflows.test.mjs runs it on the repository and on temporary
+// copies with synthetic migrations (each bypass below must be refused there).
+//
+// Member Production receives every unheld migration. An independent migration
+// is newer than some held ones but is pushed anyway, so on member Production it
+// runs WITHOUT them, and, once a held migration older than it is released, BEFORE
+// it (supabase db push --include-all). Staging and every fresh database run the
+// full chain in version order. A pushed migration must therefore behave the same
+// with or without every held migration, in either order:
+//
+//   R1  it redefines (creates, replaces or alters) nothing that a held migration
+//       OLDER than it defines or replaces: on release, that held migration would
+//       run after it on member Production and overwrite it (a held migration
+//       NEWER than it may replace its objects: it runs after it everywhere);
+//   R2  it uses nothing that only a held migration creates, of ANY age (a
+//       PL/pgSQL body is not resolved when it is created, so a reference to an
+//       object a newer held migration creates applies cleanly and fails only
+//       when called on member Production): functions, tables, views, schemas,
+//       sequences, types, added columns, feature switch names and values a held
+//       migration adds to a shared check constraint. Names assembled from pieces
+//       ('social.' || 'official_account') count; the only accepted use is
+//       behind an existence check on that exact name (to_regclass,
+//       to_regprocedure, to_regproc, to_regnamespace or to_regtype, "is null"
+//       or "is not null") in the same function body;
+//   R3  it uses no existing object that a held migration OLDER than it
+//       replaces or alters, unless that pair is in REVIEWED_REDEFINITION_USES
+//       with the same signature: staging tests it against the held definition,
+//       member Production runs it against the earlier one;
+//   R4  every shared check constraint it rewrites is rewritten by an older held
+//       migration only dynamically (read with pg_get_constraintdef and widened):
+//       released later, a static list would drop its values on member Production.
+//
+// A held migration released before another held one it depends on is a pushed
+// migration newer than a held one, so members-subset.sh requires it to be listed
+// as independent and R1 to R4 apply to it: releasing 20270104100000 without
+// 20270104000000 is refused (it uses the taxonomy schema).
+import { execFileSync } from 'node:child_process'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+export const stripComments = (sql) => sql.replace(/--.*$/gm, '')
+// Dollar-quoted bodies, any tag ($$ or $q$).
+const stripBodies = (sql) => sql.replace(/\$([a-z_]*)\$[\s\S]*?\$\1\$/gi, '')
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const NAME = '([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)?)'
+
+// The objects a migration creates or replaces at top level: functions, views,
+// tables and triggers, by name (unchanged rule; the specific assertions in
+// scripts/members-workflows.test.mjs depend on its output).
+export function definedObjects(sql) {
+  const body = stripComments(sql).replace(/\$\$[\s\S]*?\$\$/g, '')
+  return [...body.matchAll(/create\s+(or\s+replace\s+)?(function|view|table|trigger)\s+([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => ({
+    replace: Boolean(m[1]),
+    kind: m[2].toLowerCase(),
+    name: m[3].toLowerCase(),
+  }))
+}
+
+// Everything a migration adds or changes, for the hold rules. Wider than
+// definedObjects: "if not exists", constraint triggers, materialized views,
+// schemas, sequences, types and domains, columns, statements run from DO blocks
+// (execute '...'), altered functions, feature switches and check constraint values.
+export function footprint(sql) {
+  const code = stripComments(sql).toLowerCase()
+  // DO blocks run at migration time: their quoted statements count as top level.
+  const doBodies = [...code.matchAll(/\bdo\s+\$([a-z_]*)\$([\s\S]*?)\$\1\$/g)].map((m) => m[2]).join('\n')
+  const top = stripBodies(code) + '\n' + doBodies.replace(/'/g, ' ')
+  const creates = new Set()
+  const replaces = new Set()
+  for (const m of top.matchAll(new RegExp(`create\\s+(or\\s+replace\\s+)?(?:constraint\\s+)?(?:materialized\\s+)?(?:unlogged\\s+)?(function|view|table|trigger|sequence|type|domain)\\s+(?:if\\s+not\\s+exists\\s+)?${NAME}`, 'g'))) {
+    ;(m[1] ? replaces : creates).add(m[3])
+  }
+  const schemas = new Set([...top.matchAll(/create\s+schema\s+(?:if\s+not\s+exists\s+)?([a-z_][a-z0-9_]*)/g)].map((m) => m[1]))
+  const altered = new Set([...top.matchAll(new RegExp(`alter\\s+(function|view|materialized\\s+view|type|sequence)\\s+${NAME}`, 'g'))].map((m) => m[2]))
+  const dropped = new Set([...top.matchAll(new RegExp(`drop\\s+(?:function|view|materialized\\s+view|table|type|sequence|trigger)\\s+(?:if\\s+exists\\s+)?${NAME}`, 'g'))].map((m) => m[1]))
+  const columns = []
+  for (const m of top.matchAll(new RegExp(`alter\\s+table\\s+(?:only\\s+)?(?:if\\s+exists\\s+)?${NAME}([^;]*)`, 'g'))) {
+    for (const c of m[2].matchAll(/add\s+column\s+(?:if\s+not\s+exists\s+)?([a-z_][a-z0-9_]*)/g)) columns.push({ table: m[1], column: c[1] })
+  }
+  // Check constraints dropped or added on a table that already exists, and whether the rewrite reads the current definition.
+  const constraints = new Map()
+  for (const m of top.matchAll(/(?:drop|add)\s+constraint\s+(?:if\s+exists\s+)?([a-z_][a-z0-9_]*)/g)) {
+    constraints.set(m[1], new RegExp(`conname\\s*=\\s*'${esc(m[1])}'`).test(code) && /pg_get_constraintdef/.test(code))
+  }
+  // Values the migration introduces: feature switch rows and values appended to a list it widens.
+  const literals = new Set()
+  for (const m of code.matchAll(/insert\s+into\s+ops\.feature_switches\s*\([^)]*\)\s*values([^;]*);/g)) {
+    for (const v of m[1].matchAll(/\(\s*'([a-z_]+)'/g)) literals.add(v[1])
+  }
+  // (a list widened in a DO block, as 20261231900000 does; a function body building a list at run time is not one)
+  for (const m of doBodies.matchAll(/\bv_[a-z_]+\s*:=\s*v_[a-z_]+\s*\|\|\s*'([a-z_]+)'::text/g)) literals.add(m[1])
+  return { creates, replaces, schemas, altered, dropped, columns, constraints, literals }
+}
+
+// Existing objects an older held migration replaces that pushed migrations may still use (R3),
+// each reviewed: the held definition keeps the signature (function arguments, view columns; checked)
+// and differs only in ways that need that held migration's own objects, so member Production,
+// without it, gives every reader the same answer. Each entry: [object, held version, reason].
+// Adding an entry is a reviewed change (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md section 2.3).
+export const REVIEWED_REDEFINITION_USES = [
+  ['social.visible_members', '20261225000000', 'the held view is the earlier one unchanged plus a union branch for social.official_account (held 20261225000000 only): without that table there is no official account and the rows are the same'],
+  ['social.listed_members', '20261225000000', 'the held view is the earlier one unchanged plus a union branch for social.official_account (held 20261225000000 only): without that table the rows are the same'],
+  ['ops.connections', '20261225000000', 'the held function is the 20261210000000 one with one extra condition excluding social.official_account (held only): without it nothing is excluded and the answer is the same'],
+]
+
+// The code that can use an object: lower case, without comments of either kind (-- and COMMENT ON ... IS '...').
+const usesCode = (sql) => stripComments(sql).toLowerCase().replace(/\bcomment\s+on\s+[^;']*?\s+is\s+'(?:[^']|'')*'\s*;/g, '')
+// Names assembled from string pieces ('social.' || 'official_account') are joined before matching.
+const joinPieces = (code) => code.replace(/'\s*\|\|\s*'/g, '')
+// An existence check on that exact name (for a schema: on the schema or on any name in it), either way round:
+// "if to_regclass('x') is not null then <use> end if" or "if to_regprocedure('x()') is null then return ...".
+const guarded = (code, name, schema = false) => new RegExp(`to_reg(?:class|procedure|proc|namespace|type)\\s*\\(\\s*'${esc(name)}${schema ? '(?:\\.[a-z0-9_]+)?' : ''}(?:\\([^']*\\))?'\\s*\\)\\s*is\\s+(?:not\\s+)?null`).test(code)
+// The top level and each dollar-quoted body (a function or a DO block), so a guard counts only in the body it is in.
+const segments = (code) => {
+  const bodies = []
+  const rest = code.replace(/\$([a-z_]*)\$([\s\S]*?)\$\1\$/g, (_, t, b) => { bodies.push(b); return ' ' })
+  return [rest, ...bodies]
+}
+/**
+ * How code (comments stripped, lower case) uses a name (or, with schema, anything in that schema) without an
+ * existence guard in the same body: 'plain', 'pieces' (assembled from string pieces), or null (not used, or
+ * every use is guarded).
+ */
+export function unguardedUse(code, name, schema = false) {
+  const re = schema ? new RegExp(`\\b${esc(name)}\\.[a-z_]`) : new RegExp(`\\b${esc(name)}\\b`)
+  for (const seg of segments(code)) {
+    const joined = joinPieces(seg)
+    const plain = re.test(seg)
+    if (!plain && !re.test(joined)) continue
+    if (guarded(joined, name, schema)) continue
+    return plain ? 'plain' : 'pieces'
+  }
+  return null
+}
+
+/**
+ * The signature of an object's definitions in a migration: a function's arguments and result, or a view's
+ * select list up to its first "from". [] when the migration defines neither.
+ */
+export function signatures(sql, name) {
+  const code = stripBodies(stripComments(sql).toLowerCase())
+  const fns = [...code.matchAll(new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${esc(name)}\\s*\\(([^)]*)\\)\\s*returns\\s+([\\s\\S]*?)\\s(?:language|as|stable|immutable|volatile|security|set)\\s`, 'g'))].map((m) => `(${m[1]}) returns ${m[2]}`)
+  const views = [...code.matchAll(new RegExp(`create\\s+(?:or\\s+replace\\s+)?view\\s+${esc(name)}\\s+as\\s+select\\s+([\\s\\S]*?)\\sfrom\\s`, 'g'))].map((m) => `select ${m[1]}`)
+  return [...fns, ...views].map((x) => x.replace(/\s+/g, ' ').trim())
+}
+
+// The held versions, validated by members-subset.sh (which also validates the independent list, so that
+// list is then read directly: one run of the script instead of two).
+function lists(root) {
+  const held = execFileSync('bash', [join(root, 'scripts/db/members-subset.sh'), 'held'], { encoding: 'utf8', cwd: root }).trim().split('\n').filter(Boolean)
+  const independent = readFileSync(join(root, 'supabase/members-independent-migrations.txt'), 'utf8').split('\n')
+    .filter((l) => /^[0-9]{14}\s/.test(l)).map((l) => l.slice(0, 14)).sort()
+  return { held, independent }
+}
+
+/**
+ * Every hold rule problem in the repository (or copy) at root, as strings; [] when none.
+ * Uses root/scripts/db/members-subset.sh for the validated held and independent lists.
+ */
+export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES } = {}) {
+  const { held, independent } = lists(root)
+  const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
+  const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
+  const fp = new Map([...sqlOf].map(([v, s]) => [v, footprint(s)]))
+  const base = files.map((f) => f.slice(0, 14)).filter((v) => !held.includes(v) && !independent.includes(v))
+  // What the migrations every database has (older than every held one) create.
+  const baseNames = new Set(base.flatMap((v) => [...fp.get(v).creates, ...fp.get(v).replaces, ...fp.get(v).schemas, ...fp.get(v).columns.map((c) => `${c.table}.${c.column}`)]))
+  const baseText = base.map((v) => stripComments(sqlOf.get(v)).toLowerCase()).join('\n')
+  const problems = []
+  for (const v of independent) {
+    const sql = sqlOf.get(v)
+    const code = usesCode(sql)
+    const mine = fp.get(v)
+    const mineDefined = new Set([...mine.creates, ...mine.replaces, ...mine.altered, ...mine.dropped, ...mine.columns.map((c) => `${c.table}.${c.column}`)])
+    for (const h of held) {
+      const hf = fp.get(h)
+      const older = h < v
+      const hDefined = new Set([...hf.creates, ...hf.replaces, ...hf.altered, ...hf.dropped, ...hf.columns.map((c) => `${c.table}.${c.column}`)])
+      // R1: redefining what an older held migration defines.
+      if (older) for (const n of mineDefined) if (hDefined.has(n)) problems.push(`R1 ${v} redefines ${n}, which the older held ${h} defines or replaces`)
+      // R2: using what only a held migration (any age) creates.
+      for (const n of hf.creates) {
+        if (!n.includes('.') || baseNames.has(n) || mine.creates.has(n)) continue
+        const u = unguardedUse(code, n)
+        if (u) problems.push(`R2 ${v} uses ${n}${u === 'pieces' ? ' (assembled from pieces)' : ''} with no existence guard, which only the held ${h} creates`)
+      }
+      for (const s of hf.schemas) {
+        if (baseNames.has(s) || mine.schemas.has(s)) continue
+        const u = unguardedUse(code, s, true)
+        if (u) problems.push(`R2 ${v} uses the schema ${s}${u === 'pieces' ? ' (assembled from pieces)' : ''} with no existence guard, which only the held ${h} creates`)
+      }
+      for (const { table, column } of hf.columns) {
+        if (baseNames.has(`${table}.${column}`) || !baseNames.has(table)) continue
+        const short = table.split('.').pop()
+        if (code.includes(table) && new RegExp(`\\b${esc(column)}\\b`).test(code) && new RegExp(`(\\b${esc(short)}|\\b[a-z_][a-z0-9_]*)\\.${esc(column)}\\b|\\(\\s*[^)]*\\b${esc(column)}\\b`).test(code)) {
+          problems.push(`R2 ${v} uses the column ${table}.${column}, which only the held ${h} adds`)
+        }
+      }
+      for (const l of hf.literals) {
+        if (baseText.includes(`'${l}'`)) continue
+        if (code.includes(`'${l}'`)) problems.push(`R2 ${v} uses the value '${l}', which only the held ${h} adds (a feature switch or a widened check constraint value)`)
+      }
+      if (!older) continue
+      // R3: using an existing object an older held migration replaces or alters.
+      for (const n of [...hf.replaces, ...hf.altered]) {
+        if (!n.includes('.') || !baseNames.has(n) || mineDefined.has(n)) continue
+        if (!new RegExp(`\\b${esc(n)}\\b`).test(code)) continue
+        const ok = reviewed.find(([obj, hv]) => obj === n && hv === h)
+        const baseSig = base.flatMap((b) => signatures(sqlOf.get(b), n)).pop()
+        const heldSig = signatures(sqlOf.get(h), n).pop()
+        if (!ok) problems.push(`R3 ${v} uses ${n}, which the older held ${h} replaces: member Production runs it against the earlier definition (review the pair, or release ${h} first)`)
+        else if (baseSig === undefined || heldSig === undefined || baseSig !== heldSig) problems.push(`R3 ${v} uses ${n}, whose signature the older held ${h} changes or could not be compared (${baseSig} to ${heldSig})`)
+      }
+      // R4: a shared check constraint an older held migration rewrites with a static list.
+      for (const [c] of mine.constraints) if (hf.constraints.has(c) && !hf.constraints.get(c)) problems.push(`R4 ${v} rewrites the constraint ${c}, which the older held ${h} rewrites statically: released later, it would drop ${v}'s values on member Production`)
+    }
+  }
+  return problems
+}
+
+/**
+ * The held migrations each held migration needs (it uses, without an existence guard, an object, schema
+ * or value that only the other held one creates, older or newer), so it can never be released before them; two that need each
+ * other are released together. Using an existing object another held migration only replaces is not
+ * counted (R3 covers it).
+ */
+export function heldDependencies(root) {
+  const { held } = lists(root)
+  const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql'))
+  const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
+  const out = {}
+  for (const b of held) {
+    const code = usesCode(sqlOf.get(b))
+    out[b] = held.filter((a) => a !== b).filter((a) => {
+      const f = footprint(sqlOf.get(a))
+      return [...f.creates].filter((n) => n.includes('.')).some((n) => unguardedUse(code, n))
+        || [...f.schemas].some((s) => unguardedUse(code, s, true))
+        || [...f.literals].some((l) => code.includes(`'${l}'`))
+    })
+  }
+  return out
+}
