@@ -109,7 +109,10 @@ declare
   g jsonb;
 begin
   perform pg_temp.switch('content_classification', true);
-  update intel.settings set daily_cap_usd = 1, monthly_cap_usd = 10 where id;
+  -- Caps above whatever earlier local tests already spent today and this month.
+  update intel.settings set daily_cap_usd = coalesce((select sum(cost_micro_usd) from intel.spend_ledger where day = (now() at time zone 'utc')::date), 0) / 1000000.0 + 1,
+         monthly_cap_usd = coalesce((select sum(cost_micro_usd) from intel.spend_ledger), 0) / 1000000.0 + 100 where id;
+  create temp table caps as select daily_cap_usd from intel.settings;
   g := intel.gate(0);
   if g ->> 'state' <> 'ok' or (g -> 'settings' ->> 'real_provider_switch')::boolean or not (g -> 'settings' ->> 'caps_set')::boolean
      or g -> 'settings' -> 'input_slots' <> '{"transcript": false, "media": false}'::jsonb or g -> 'settings' -> 'eligibility' ->> 'version' is null
@@ -132,7 +135,7 @@ begin
   if intel.gate(0) ->> 'state' <> 'caps_not_set' then
     raise exception 'FAIL: hybrid: an external provider passed the gate without caps: %', intel.gate(0);
   end if;
-  update intel.settings set daily_cap_usd = 1 where id;
+  update intel.settings set daily_cap_usd = (select daily_cap_usd from caps) where id;
   if intel.gate(0) ->> 'state' <> 'ok' or not (intel.gate(0) -> 'settings' ->> 'real_provider_switch')::boolean then
     raise exception 'FAIL: hybrid: an external provider with its switch, caps and shadow mode was refused: %', intel.gate(0);
   end if;
@@ -152,6 +155,9 @@ values (pg_temp.u('0aa3'), pg_temp.u('5002'), 'photo', pg_temp.u('5002')::text |
 insert into social.post_media (post_id, upload_id, kind, description) values (pg_temp.u('0a03'), pg_temp.u('0aa3'), 'photo', 'Me in a cap and gown');
 set constraints all immediate;
 set constraints all deferred;
+-- Only this file's posts are waiting (earlier local tests may leave jobs behind; rolled back).
+update intel.classification_jobs set status = 'done', outcome = 'superseded', lease_token = null, leased_until = null, finished_at = now()
+where status in ('queued', 'failed', 'running') and post_id not in (pg_temp.u('0a01'), pg_temp.u('0a02'), pg_temp.u('0a03'));
 create temp table claimed as select pg_temp.call_as('service', 'select public.svc_classify_claim(10)') as data;
 grant all on claimed to service_role;
 do $$
