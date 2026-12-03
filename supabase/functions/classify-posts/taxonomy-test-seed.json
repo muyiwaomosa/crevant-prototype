@@ -1,0 +1,462 @@
+{
+ "_note": "TEST ONLY. A snapshot in the shape of taxonomy.classifier_snapshot() (contract in supabase/migrations/20270105000000_classification_queue.sql), generated from the DRAFT seeds docs/sp-mvp-ext-001/taxonomy/content-taxonomy.v0.1.json and needs-matrix.v0.1.json (not approved, decision D01). Used by the classify-posts tests, and by a local run only when CLASSIFY_TEST_TAXONOMY=1. Never the source of truth: stream A's taxonomy is.",
+ "version": "tx-0.1",
+ "facets": {
+  "topic": [
+   "top.marriage",
+   "top.dating",
+   "top.friendship",
+   "top.communication",
+   "top.conflict_resolution",
+   "top.boundaries",
+   "top.parenting",
+   "top.child_development",
+   "top.family_life",
+   "top.home_living",
+   "top.celebrations",
+   "top.personal_stories",
+   "top.grief_loss",
+   "top.budgeting",
+   "top.debt_repayment",
+   "top.saving",
+   "top.investing_basics",
+   "top.side_income",
+   "top.family_finances",
+   "top.entrepreneurship",
+   "top.sales_marketing",
+   "top.business_operations",
+   "top.career_growth",
+   "top.leadership",
+   "top.job_search",
+   "top.negotiation",
+   "top.workplace_relationships",
+   "top.public_speaking",
+   "top.learning_education",
+   "top.technology",
+   "top.habits_productivity",
+   "top.confidence",
+   "top.reflection_journaling",
+   "top.purpose_values",
+   "top.sleep",
+   "top.stress_rest",
+   "top.emotional_wellbeing",
+   "top.nutrition",
+   "top.fitness_exercise",
+   "top.faith_spirituality",
+   "top.spiritual_practices",
+   "top.volunteering",
+   "top.mentoring",
+   "top.local_community",
+   "top.food_cooking",
+   "top.travel",
+   "top.style_beauty",
+   "top.music",
+   "top.film_tv",
+   "top.comedy",
+   "top.gaming",
+   "top.art_design",
+   "top.photography_crafts",
+   "top.books_writing",
+   "top.sports",
+   "top.outdoors"
+  ],
+  "purpose": [
+   "pur.educate",
+   "pur.equip",
+   "pur.inspire",
+   "pur.express",
+   "pur.connect",
+   "pur.entertain"
+  ],
+  "problem": [
+   "prb.recurring_conflict",
+   "prb.growing_apart",
+   "prb.unclear_boundaries",
+   "prb.hard_to_meet_people",
+   "prb.difficulty_connecting_family",
+   "prb.chaotic_routines",
+   "prb.unsure_child_needs",
+   "prb.loneliness",
+   "prb.family_tension",
+   "prb.debt_stress",
+   "prb.money_stress",
+   "prb.low_savings",
+   "prb.unsure_investing",
+   "prb.income_not_enough",
+   "prb.money_conflict",
+   "prb.unsure_teaching_money",
+   "prb.career_stagnation",
+   "prb.workplace_friction",
+   "prb.job_search_struggle",
+   "prb.wrong_fit_career",
+   "prb.new_to_leading",
+   "prb.unvalidated_idea",
+   "prb.business_stalled",
+   "prb.skills_gap",
+   "prb.inconsistent_habits",
+   "prb.no_time_to_cook",
+   "prb.poor_rest",
+   "prb.stress_overload",
+   "prb.feeling_overwhelmed",
+   "prb.going_through_hard_time",
+   "prb.lack_of_direction",
+   "prb.inconsistent_practice",
+   "prb.values_conflict",
+   "prb.procrastination",
+   "prb.overcommitted",
+   "prb.self_doubt",
+   "prb.fear_of_speaking",
+   "prb.limited_leisure",
+   "prb.isolation",
+   "prb.no_guidance"
+  ],
+  "outcome": [],
+  "perspective": [
+   "per.personal_experience",
+   "per.professional",
+   "per.faith_based",
+   "per.research_based",
+   "per.opinion"
+  ]
+ },
+ "sensitive": [
+  "prb.debt_stress",
+  "prb.family_tension",
+  "prb.feeling_overwhelmed",
+  "prb.going_through_hard_time",
+  "prb.growing_apart",
+  "prb.inconsistent_practice",
+  "prb.isolation",
+  "prb.loneliness",
+  "prb.money_conflict",
+  "prb.money_stress",
+  "prb.recurring_conflict",
+  "prb.stress_overload",
+  "top.debt_repayment",
+  "top.emotional_wellbeing",
+  "top.faith_spirituality",
+  "top.grief_loss",
+  "top.spiritual_practices"
+ ],
+ "allowed_with_topics": {},
+ "keywords": {
+  "top.marriage": [
+   "husband",
+   "wife",
+   "spouse",
+   "anniversary",
+   "married life"
+  ],
+  "top.dating": [
+   "relationships",
+   "single life",
+   "first date"
+  ],
+  "top.friendship": [
+   "friends",
+   "best friend"
+  ],
+  "top.communication": [
+   "listening",
+   "talking it through",
+   "conversations"
+  ],
+  "top.conflict_resolution": [
+   "arguments",
+   "disagreements",
+   "fighting"
+  ],
+  "top.boundaries": [
+   "saying no",
+   "limits"
+  ],
+  "top.parenting": [
+   "raising kids",
+   "mom life",
+   "dad life",
+   "toddlers",
+   "teens"
+  ],
+  "top.child_development": [
+   "milestones",
+   "early years"
+  ],
+  "top.family_life": [
+   "siblings",
+   "grandparents",
+   "family time"
+  ],
+  "top.home_living": [
+   "home",
+   "organising",
+   "cleaning",
+   "decor"
+  ],
+  "top.celebrations": [
+   "birthday",
+   "anniversary",
+   "wedding",
+   "graduation",
+   "party"
+  ],
+  "top.personal_stories": [
+   "my story",
+   "life update",
+   "testimony"
+  ],
+  "top.grief_loss": [
+   "bereavement",
+   "remembering",
+   "memorial"
+  ],
+  "top.budgeting": [
+   "budget",
+   "spending plan"
+  ],
+  "top.debt_repayment": [
+   "debt free",
+   "credit card debt",
+   "loans"
+  ],
+  "top.saving": [
+   "emergency fund",
+   "savings"
+  ],
+  "top.investing_basics": [
+   "investing",
+   "stocks",
+   "retirement"
+  ],
+  "top.side_income": [
+   "side hustle",
+   "extra income",
+   "freelancing"
+  ],
+  "top.family_finances": [
+   "money and marriage",
+   "kids and money",
+   "joint finances"
+  ],
+  "top.entrepreneurship": [
+   "startup",
+   "founder",
+   "small business"
+  ],
+  "top.sales_marketing": [
+   "selling",
+   "marketing",
+   "customers"
+  ],
+  "top.business_operations": [
+   "operations",
+   "hiring",
+   "cash flow"
+  ],
+  "top.career_growth": [
+   "promotion",
+   "raise",
+   "career development"
+  ],
+  "top.leadership": [
+   "managing people",
+   "team lead",
+   "manager"
+  ],
+  "top.job_search": [
+   "interview",
+   "resume",
+   "CV",
+   "hiring"
+  ],
+  "top.negotiation": [
+   "salary negotiation",
+   "asking for a raise"
+  ],
+  "top.workplace_relationships": [
+   "coworkers",
+   "colleagues",
+   "my boss",
+   "teamwork"
+  ],
+  "top.public_speaking": [
+   "presenting",
+   "speeches"
+  ],
+  "top.learning_education": [
+   "study",
+   "courses",
+   "school"
+  ],
+  "top.technology": [
+   "tech",
+   "gadgets",
+   "AI",
+   "apps"
+  ],
+  "top.habits_productivity": [
+   "discipline",
+   "routines",
+   "productivity",
+   "procrastination"
+  ],
+  "top.confidence": [
+   "self belief",
+   "self esteem"
+  ],
+  "top.reflection_journaling": [
+   "journaling",
+   "gratitude"
+  ],
+  "top.purpose_values": [
+   "meaning",
+   "calling",
+   "values"
+  ],
+  "top.sleep": [
+   "rest",
+   "insomnia"
+  ],
+  "top.stress_rest": [
+   "burnout",
+   "relaxation",
+   "self care"
+  ],
+  "top.emotional_wellbeing": [
+   "mental health",
+   "anxiety",
+   "feelings"
+  ],
+  "top.nutrition": [
+   "healthy eating",
+   "meal prep",
+   "diet"
+  ],
+  "top.fitness_exercise": [
+   "workout",
+   "gym",
+   "running",
+   "training"
+  ],
+  "top.faith_spirituality": [
+   "faith",
+   "church",
+   "God",
+   "belief"
+  ],
+  "top.spiritual_practices": [
+   "prayer",
+   "devotional",
+   "scripture",
+   "worship"
+  ],
+  "top.volunteering": [
+   "volunteer",
+   "charity",
+   "serving"
+  ],
+  "top.mentoring": [
+   "mentor",
+   "mentee",
+   "coaching"
+  ],
+  "top.local_community": [
+   "neighbourhood",
+   "local events",
+   "meetups"
+  ],
+  "top.food_cooking": [
+   "recipes",
+   "baking",
+   "restaurants"
+  ],
+  "top.travel": [
+   "trips",
+   "holiday",
+   "vacation",
+   "road trip"
+  ],
+  "top.style_beauty": [
+   "outfits",
+   "makeup",
+   "skincare"
+  ],
+  "top.music": [
+   "songs",
+   "concerts",
+   "playlists",
+   "singing"
+  ],
+  "top.film_tv": [
+   "movies",
+   "series",
+   "shows"
+  ],
+  "top.comedy": [
+   "funny",
+   "jokes",
+   "memes",
+   "humour"
+  ],
+  "top.gaming": [
+   "video games",
+   "esports"
+  ],
+  "top.art_design": [
+   "drawing",
+   "painting",
+   "design"
+  ],
+  "top.photography_crafts": [
+   "photography",
+   "crafts",
+   "DIY",
+   "knitting"
+  ],
+  "top.books_writing": [
+   "reading",
+   "book club",
+   "poetry"
+  ],
+  "top.sports": [
+   "football",
+   "soccer",
+   "basketball",
+   "match highlights"
+  ],
+  "top.outdoors": [
+   "hiking",
+   "camping",
+   "nature"
+  ],
+  "prb.recurring_conflict": [
+   "arguing",
+   "fighting"
+  ],
+  "prb.loneliness": [
+   "lonely",
+   "isolated"
+  ],
+  "prb.debt_stress": [
+   "in debt",
+   "owing money"
+  ],
+  "prb.money_stress": [
+   "broke",
+   "living paycheck to paycheck"
+  ],
+  "prb.money_conflict": [
+   "arguing about money"
+  ],
+  "prb.career_stagnation": [
+   "stuck at work",
+   "passed over"
+  ],
+  "prb.job_search_struggle": [
+   "unemployed",
+   "laid off"
+  ],
+  "prb.stress_overload": [
+   "burnout"
+  ]
+ }
+}
