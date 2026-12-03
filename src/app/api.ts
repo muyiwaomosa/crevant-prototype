@@ -731,6 +731,11 @@ export type Features = {
    * reported (switch reading_sessions, created off; absent means off, so the tracker stays inert).
    */
   readingSessions?: boolean
+  /**
+   * 20270110000000 (SP-MVP-EXT-001 C2 foundations): the Clique loyalty engine may be shown
+   * (switch clique_loyalty, created off; absent means off, so nothing about it appears).
+   */
+  cliqueLoyalty?: boolean
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -4311,7 +4316,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true }
     },
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')
