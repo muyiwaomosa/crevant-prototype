@@ -444,6 +444,12 @@ test('independent staging release: staging deploys only the protected, verified,
 test('classify-posts: deployed to staging only (stand-in provider, no key); never member Production, whatever the approvals say', () => {
   const t = setup({ postMediaApproved: true })
   try {
+    if (!existsSync(join(t.repo, 'supabase/functions/classify-posts/index.ts'))) {
+      // A branch without the classification worker (main): a stand-in, for the deploy mechanics only.
+      mkdirSync(join(t.repo, 'supabase/functions/classify-posts'), { recursive: true })
+      writeFileSync(join(t.repo, 'supabase/functions/classify-posts/index.ts'), "import { BUILD_HEADER } from '../_shared/policy.ts'\nDeno.serve(() => new Response(null, { status: 404, headers: { [BUILD_HEADER]: 'x' } }))\n")
+      t.g('add', '-A'); t.g('commit', '-q', '-m', 'classify-posts stand-in'); t.g('push', '-q', 'origin', 'main')
+    }
     const c = t.head()
     t.state()
     let r = t.run(deployArgs('classify-posts', MEMBER, c))

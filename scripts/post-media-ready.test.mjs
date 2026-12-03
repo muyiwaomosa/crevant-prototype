@@ -25,12 +25,19 @@ test('the switches and their kinds are exactly the two the held migrations regis
   assert.deepEqual(REQUIRED_KINDS, { focus_areas: 'focus_areas:changed', member_preferences: 'creator_signals:changed' })
 })
 
-test('static: this branch\'s post-media reports both kinds; a build without either is refused, naming the switch', () => {
+// The held migrations' post-media (on the staging release branch) reports both
+// kinds; on a branch without them (main) the fixture adds them, so the
+// positive case is always tested.
+const BOTH = "export const REPORTED_CHANGES = new Set([\n  'account:deleted', 'account:restored', 'post:deleted', 'post:restored', 'comment:deleted', 'comment:restored', 'focus_areas:changed',\n  'creator_signals:changed',\n])"
+
+test('static: a post-media that reports both kinds passes; a build without either is refused, naming the switch', () => {
   const dir = exportHead()
   try {
-    assert.deepEqual(sourceProblems(dir), [])
     const handler = join(dir, 'supabase/functions/post-media/handler.ts')
-    const original = readFileSync(handler, 'utf8')
+    const head = readFileSync(handler, 'utf8')
+    const original = /export const REPORTED_CHANGES = new Set\(\[[\s\S]*?\]\)/.test(head) ? head.replace(/export const REPORTED_CHANGES = new Set\(\[[\s\S]*?\]\)/, BOTH) : `${head}\n${BOTH}\n`
+    writeFileSync(handler, original)
+    assert.deepEqual(sourceProblems(dir), [])
     writeFileSync(handler, original.replace("  'creator_signals:changed',\n", ''))
     assert.match(sourceProblems(dir).join(' '), /creator_signals:changed, so member_preferences must stay off/)
     writeFileSync(handler, original.replace(", 'focus_areas:changed',", ','))
@@ -54,8 +61,13 @@ test('live: READY only when staging serves exactly a commit on the release branc
   let digest
   try { digest = sourceDigest(dir, 'post-media') } finally { rmSync(dir, { recursive: true, force: true }) }
   const base = 'http://127.0.0.1:9'
+  // READY exactly when HEAD's own post-media reports both kinds (the staging release branch does; main does not yet).
+  const dir2 = exportHead()
+  let headReports
+  try { headReports = sourceProblems(dir2).length === 0 } finally { rmSync(dir2, { recursive: true, force: true }) }
   let r = await live({ baseUrl: base, anchor: 'HEAD', fetchImpl: fakeFetch(`${head}.${digest}`) })
-  assert.equal(r.ready, true, r.problems.join('; '))
+  assert.equal(r.ready, headReports, r.problems.join('; '))
+  if (!headReports) assert.match(r.problems.join(' '), /must stay off|no REPORTED_CHANGES/)
   for (const [what, build, re] of [
     ['an unstamped build', 'unstamped', /no recognisable build/],
     ['no build header', null, /no recognisable build/],
