@@ -9248,6 +9248,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     rewardsPaused: false,
     earningStatus: 'earning' as const,
     earningStatusExplanation: 'You are earning points on every eligible post from your Clique.',
+    earningStatusReviewBy: null,
     configVersion: 'loyalty-eb2',
     configApproved: false,
     creators: creators.map((c) => ({

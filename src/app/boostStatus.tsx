@@ -19,6 +19,7 @@ export type BoostView = {
   creators: Array<{ creator: string; name: string; status: BoostStatus; earning: boolean; nextSlotAt: string | null; enjoyed: number | null; needed: number | null }>
   earningStatus: EarningStatus
   earningStatusExplanation: string
+  earningStatusReviewBy: string | null
 }
 
 export function toBoostView(s: LoyaltySummary | null | undefined): BoostView | null {
@@ -37,6 +38,7 @@ export function toBoostView(s: LoyaltySummary | null | undefined): BoostView | n
     creators,
     earningStatus: s.earningStatus,
     earningStatusExplanation: s.earningStatusExplanation,
+    earningStatusReviewBy: s.earningStatusReviewBy,
   }
 }
 
@@ -75,6 +77,11 @@ export function BoostStatusSection({ view }: { view: BoostView }) {
       {view.earningStatus !== 'earning' && (
         <p className="mb-2 rounded-2xl bg-paper px-3 py-2 text-sm text-ink-700" data-testid="boost-earning-status" data-status={view.earningStatus}>
           {view.earningStatusExplanation}
+          {view.earningStatusReviewBy && (
+            <span className="block text-caption text-ink-500" data-testid="boost-earning-review-by">
+              We will review this by {new Date(view.earningStatusReviewBy).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.
+            </span>
+          )}
         </p>
       )}
       {view.creators.length === 0 ? (

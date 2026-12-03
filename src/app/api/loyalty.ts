@@ -79,6 +79,8 @@ export type LoyaltySummary = {
   /** Emergency controls as they are: an earning pause is not a review and leaves nothing pending. */
   earningStatus: EarningStatus
   earningStatusExplanation: string
+  /** While an emergency control is on: the date it lapses unless renewed (20270113000000); null otherwise or before it. */
+  earningStatusReviewBy: string | null
   configVersion: string
   configApproved: boolean
   creators: LoyaltyCreator[]
@@ -248,6 +250,7 @@ export function toLoyaltySummary(raw: unknown): LoyaltySummary | null {
     rewardsPaused: r.rewards_paused === true,
     earningStatus: (['earning_paused', 'bonus_paused'].includes(String(r.earning_status)) ? r.earning_status : 'earning') as EarningStatus,
     earningStatusExplanation: explain(s(r.earning_status_explanation_key) ?? 'earning'),
+    earningStatusReviewBy: s(r.earning_status_review_by),
     configVersion: s(r.config_version) ?? '',
     configApproved: r.config_approved === true,
     creators: creators.flatMap((c): LoyaltyCreator[] => {

@@ -10,6 +10,7 @@ describe('Boost status view', () => {
     points: { available: 12, pending: 0, base: 8, bonus: 4 },
     earning_status: 'earning_paused',
     earning_status_explanation_key: 'earning_paused',
+    earning_status_review_by: '2027-01-20T12:00:00Z',
     config_version: 'loyalty-eb2',
     config_approved: false,
     creators,
@@ -36,6 +37,7 @@ describe('Boost status view', () => {
     // The actual status of the emergency controls is passed on in the founder's words.
     expect(v.earningStatus).toBe('earning_paused')
     expect(v.earningStatusExplanation).toMatch(/Earning is paused for now/)
+    expect(v.earningStatusReviewBy).toBe('2027-01-20T12:00:00Z')
     expect(boostCounts(v)).toBe('1 Boost Plus, 1 Boost')
   })
 
