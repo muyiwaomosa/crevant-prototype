@@ -42,6 +42,9 @@ const SEC = Object.fromEntries(
 const AHEAD = new Set(Object.keys(require('../config/rpc-ahead-of-production.json').rpcs).map((k) => k.replace(/\(.*$/, '')))
 
 const RUN = String(Date.now()).slice(-6)
+// A slow machine's first page load (cold build, cold browser) may take longer than Playwright's 30 s;
+// COMPAT_FIRST_LOAD_TIMEOUT_MS raises that one wait only. No assertion depends on it.
+const FIRST_LOAD_MS = Number(process.env.COMPAT_FIRST_LOAD_TIMEOUT_MS) > 0 ? Number(process.env.COMPAT_FIRST_LOAD_TIMEOUT_MS) : 30000
 const PASSWORD = 'Compat-Sweep-42-pass'
 const sql = (q) => execFileSync('psql', [DB, '-X', '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', q]).toString().trim()
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`
@@ -138,7 +141,7 @@ async function main() {
       }
       log.net.push(`${r.status()} ${r.url().replace(API, '').replace(APP, '').split('?')[0]} ${body.replace(/\s+/g, ' ')}`)
     })
-    await page.goto(`${APP}/sign-in?next=%2Fapp`)
+    await page.goto(`${APP}/sign-in?next=%2Fapp`, { timeout: FIRST_LOAD_MS })
     await page.getByLabel('Email address', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await page.getByRole('button', { name: 'Sign in' }).click()

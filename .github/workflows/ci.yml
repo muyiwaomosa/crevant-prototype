@@ -194,6 +194,8 @@ jobs:
       # mode leaving nothing behind, apply attempts, a committing script
       # caught by the fingerprints, and the 15 minute boundary.
       - name: Photo cleanup schedule check workflow on local Supabase (check only, refusals)
+        env:
+          LOCAL_TEST_PROJECT_ID: crevant-prototype
         run: scripts/db/staging-schedule-check-test.sh
       # The "Photo cleanup schedule on staging" and "Remove pg_net from
       # staging" wrappers, on local Supabase set up like staging, with real
@@ -203,6 +205,8 @@ jobs:
       # the cleanup job, the two-run removal gate (failed, unmatched and
       # unattributed runs), removal, and checks 001 to 013 afterwards.
       - name: Photo cleanup apply and pg_net removal workflows on local Supabase (gate, verification, pause)
+        env:
+          LOCAL_TEST_PROJECT_ID: crevant-prototype
         run: scripts/db/staging-photo-cleanup-test.sh
       # The "Photo cleanup schedule on member Production" wrapper, on local
       # Supabase set up like member Production (no pg_net, no pg_cron, no

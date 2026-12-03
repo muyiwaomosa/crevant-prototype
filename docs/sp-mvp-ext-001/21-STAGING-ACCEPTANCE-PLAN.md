@@ -20,8 +20,20 @@ API.
 * **One switch at a time**, in the order of section 3, each followed by its
   rows. A failed row stops the plan: switch that switch off (section 2.3),
   Claude investigates, and the step repeats.
-* **post-media first.** `focus_areas` and `member_preferences` stay off until
-  `post-media-ready.mjs live` says READY (step S1).
+* **post-media first.** `focus_areas`, `member_preferences` and
+  `goal_discover` stay off until `post-media-ready.mjs live` says READY
+  (step S1, and again right before each of them). The ready check requires
+  post-media to report all three deletion register kinds those switches lead
+  to: `focus_areas:changed` (20270104100000), `creator_signals:changed`
+  (20270108000000) and `discover_settings:changed` (20270112000000, written
+  when a member turns behavioural Discover off or clears it, which needs
+  `goal_discover` to have been on). post-media at 08517e3 lists all three in
+  `REPORTED_CHANGES` (checked against an export of that commit); the
+  `discover_settings` requirement itself was added to the ready check and the
+  verify step on `claude/ext-r3-followups`, so it reaches staging with the
+  next promotion. Until that promotion is on `staging`, run the B1 and B2
+  checks from `claude/ext-r3-followups` (or later) and keep `goal_discover`
+  off if they do not name `discover_settings:changed`.
 * **`classification_real_provider` stays off** for the whole plan (final
   provider activation is reserved; the stand-in provider is used).
 * **Who does what.** F = the founder (every action on staging: the site, the
@@ -77,7 +89,7 @@ rollback;                                -- or commit; for a row that records so
 
 ### 2.3 Turning a switch on or off (F)
 
-For `focus_areas` and `member_preferences`, only the statement printed by
+For `focus_areas`, `member_preferences` and `goal_discover`, only the statement printed by
 `node scripts/functions/post-media-ready.mjs live --switch <name>` (it prints
 nothing unless staging's post-media is verified READY). For any other switch
 (and to switch anything off), Claude gives you the same two-line form:
@@ -105,7 +117,7 @@ Check after every change: `select feature, enabled from ops.feature_switches ord
 | S7 | `content_classification` (stand-in) | S2, classify-posts deployed and scheduled | E1 to E5 |
 | S8 | `label_proposals` | S7 | E6 to E8 |
 | S9 | `classification_outcomes` | S8 | E9 |
-| S10 | `goal_discover` | S3, S4, S7 | G1 to G6 |
+| S10 | `goal_discover` | S1, S3, S4, S7, READY again | G1 to G6 |
 | S11 | `reading_sessions` | S2 | H1, H2 |
 | S12 | `clique_loyalty` | S11 | H3 to H12, J1 to J6 |
 | S13 | none: privacy, mobile, publishing | S12 | K1 to K7, L1 to L4, P77 to P81 |
@@ -132,8 +144,8 @@ Check after every change: `select feature, enabled from ops.feature_switches ord
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| B1 | F | Verify Edge Functions, branch `staging`, target `staging`, `post-media`, `deployed` (Gate 2 step 6) | passes, last step "post-media reports focus_areas:changed and creator_signals:changed" |
-| B2 | F | On your computer, at the staging tip: `node scripts/functions/post-media-ready.mjs live` | `READY: staging post-media serves <commit>.<digest> ...` |
+| B1 | F | Verify Edge Functions, branch `staging`, target `staging`, `post-media`, `deployed` (Gate 2 step 6) | passes, last step "post-media reports the register kinds focus_areas, member_preferences and goal_discover need", printing "post-media reports focus_areas:changed, creator_signals:changed and discover_settings:changed." |
+| B2 | F | On your computer, at the staging tip: `node scripts/functions/post-media-ready.mjs live` | `READY: staging post-media serves <commit>.<digest>, which reports all three kinds ...` |
 | B3 | C | Check the commit printed is the staging tip | same commit |
 | B4 | F | `node scripts/taxonomy/load.mjs --sql --reason "staging acceptance: tx-0.2 draft" docs/sp-mvp-ext-001/taxonomy` and paste its one statement into the staging SQL editor | a draft version id; withheld mappings listed in its source |
 | B5 | F as F | `select public.app_founder_taxonomy_activate(<version>, 'staging acceptance: tx-0.2 for evaluation, values unapproved');` then `select * from public.app_founder_taxonomy_versions();` | tx-0.2 active, nothing else changed |
@@ -189,11 +201,11 @@ run returns at once with no request.
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| G1 | F | switch `goal_discover` on (dr-0.1, seeded active, unapproved) | on |
+| G1 | F | `post-media-ready.mjs live --switch goal_discover`, paste the statement (dr-0.1, seeded active, unapproved) | READY, then `goal_discover` on, with the build in its audit row |
 | G2 | F as M1 | `select * from public.app_discover_for_you(30);` | ranked posts from C1 and C2 with a reason each; no score reaches the member |
 | G3 | F as M1 | change the first priority to personal growth; G2 again | C2's posts lead; career not excluded |
 | G4 | F as M1 | like, save and comment on a low ranked post; G2 again | order unchanged (engagement never moves it) |
-| G5 | F as M1 | `app_set_discover_ranking_settings(false, '{}')`, then `app_clear_discover_ranking_settings()` | off and cleared at once |
+| G5 | F as M1 | `app_set_discover_ranking_settings(true, '{}')`, then `app_set_discover_ranking_settings(false, '{}')`, then `app_clear_discover_ranking_settings()` | on, then off and cleared at once; the register records `discover_settings:changed` for M1 (member id only) |
 | G6 | F as M1 | Discover and Clique on the site | today's screens, working as in A6 (no screen uses the ranking yet) |
 
 ### S11, S12. Base and bonus points, reconciliation, holds and pauses
@@ -227,7 +239,7 @@ run returns at once with no request.
 | K2 | F as M1 | the site: Your data and privacy, ask for a copy | as today; C checks the copy holds focus areas and preferences (the Discover settings gap is known: 18 section 7) |
 | K3 | F as C1 | withdraw P18 (D7); then G2 as M1 | C1's observed topics no longer count |
 | K4 | F as M1 | change focus areas, then remove one (`app_remove_focus_area`) | the register records `focus_areas:changed` |
-| K5 | F | the staging post-media log for the next drain (Supabase, Edge Functions, post-media, Logs) | the `focus_areas:changed` and `creator_signals:changed` entries are reported |
+| K5 | F | the staging post-media log for the next drain (Supabase, Edge Functions, post-media, Logs) | the `focus_areas:changed`, `creator_signals:changed` and `discover_settings:changed` (from G5) entries are reported |
 | K6 | F as M2 | Settings, delete account | the account goes; its rows and labels go; the register records it |
 | K7 | C | read K5 and K6 evidence | every change reported, none unreported |
 | L1 | F | on a phone (390 px): register, Home, Discover, Clique, Create, My Split, Profile, Settings as M1 | no horizontal scroll, nothing cut off, the Cobalt Signature design unchanged |
