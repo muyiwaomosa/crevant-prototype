@@ -22,9 +22,16 @@ taxonomy, policy drafts and interactive previews). Start with
 `01-STRATEGIC-IMPACT.md`; decide in `10-DECISION-REGISTER.md`, group 1 first.
 UX-48 is superseded (your decision). Recommended delivery: Scenario B, internal
 trial Jan 11, controlled external pilot about Feb 1, 2027 (`12`).
-Structure-neutral foundations are being built on `claude/ext-stream-a-foundations`,
-`claude/ext-stream-b-classification` and `claude/ext-stream-c-reading`, every
-switch off, nothing hosted touched.
+Streams A, B and C are integrated on `claude/ext-integration` (8d76188, from
+main 271fdf5, no PR): taxonomy, focus store, creator profile store,
+classification queue (stand-in provider only), reading sessions, observed
+creator profile and founder backfill. Every switch off; all six migrations
+(20270104000000 to 20270106500000) held from member Production; post-media
+must be redeployed before 20270104100000 reaches Production. Verification
+against your seven classification points: `docs/sp-mvp-ext-001/14-INTEGRATION-VERIFICATION.md`.
+D03 package: `13-D03-AI-RECOMMENDATION.md`. Journey 26/26, DB suite 991,
+Production compat sweep 136/136. Nothing hosted touched. Next: staging
+validation (needs your workflow run), stream D after FR-01 and group 1.
 
 ## 1. Where things stand
 

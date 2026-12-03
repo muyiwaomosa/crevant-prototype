@@ -68,3 +68,7 @@ Superseded by the revised loyalty strategy (founder decision). Production reward
 ## Release closed (Dec 3)
 
 Founder accepted all ten Production checks; PR #196 merged (271fdf5) and deployed by Vercel at 14:23 UTC. UX-49 and UX-51 accepted; UX-50 implemented, activation and functional acceptance pending Privacy Notice 1.1; UX-48 superseded by SP-MVP-EXT-001. Main reopened under release governance. See RELEASE-CLOSURE.md.
+
+## SP-MVP-EXT-001 integration (Dec 3)
+
+Streams A, B and C integrated on `claude/ext-integration` (8d76188). Built, not deployed or activated. Six migrations held from member Production. Verification: (a) partial, (b) supported, (c) partial (removal only; replacement designed), (d) supported, (e) partial, (f) supported. Tests: vitest 1453, node 338, guards 154, DB 991, journey 26/26, Production compat 136/136. No real AI processing; D03 pending.
