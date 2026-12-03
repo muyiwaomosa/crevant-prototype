@@ -177,8 +177,9 @@ existing rule "db push runs only in the plan and apply modes" stays exact and
 the two cannot be confused. It shares the member Production queue
 (`deploy-database-members-production`), so it never runs alongside a plan or
 apply. Proposed path: `.github/workflows/deploy-db-members-production-out-of-order.yml`.
-Stream R added it there unchanged in behaviour (`claude/ext-staging-release`,
-in the CI-only PR of 20-STAGING-RELEASE-STRUCTURE.md);
+Stream R added it there unchanged in behaviour on `claude/ext-staging-release`
+(it reaches `staging` with B, and `main` with B's merge; not the CI-only PR,
+because it needs B's held guard: 20-STAGING-RELEASE-STRUCTURE.md Gate 1);
 `scripts/members-out-of-order-release.test.mjs` checks 16 rules on it (each
 shown to catch a deliberate break) and that this section is the file verbatim,
 and `scripts/staging-release-workflows.test.mjs` classifies it as a member

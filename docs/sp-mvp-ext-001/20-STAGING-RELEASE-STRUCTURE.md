@@ -22,7 +22,7 @@ settings or a paid API. Claude prepared it; the founder applies it.
 | Verify Edge Functions | `main` only | member Production from `main`, staging from `staging`, enforced twice (job condition and first step) |
 | `verify-staging-target.sh` | staging ref only | also refuses by name if the expected or URL project is either Production project |
 | Every existing Production workflow (6), `ci.yml` and the waitlist health checks | `main` only, own environment | unchanged, byte for byte (`git diff origin/main` is empty for all eight); their rules are asserted by the tests |
-| New: `deploy-db-members-production-out-of-order.yml` (stream O, 26-OFFICIAL-ACCOUNT-RELEASE.md) | did not exist | added with its behaviour unchanged: `main` only, owner only, `members-production` environment approval, the member Production queue, never `db push`; releases only 20261225000000, by hand. Classified as a member Production workflow: refuses every staging ref and the staging project (tested) |
+| New: `deploy-db-members-production-out-of-order.yml` (stream O, 26-OFFICIAL-ACCOUNT-RELEASE.md) | did not exist | added with its behaviour unchanged: `main` only, owner only, `members-production` environment approval, the member Production queue, never `db push`; releases only 20261225000000, by hand. Classified as a member Production workflow: refuses every staging ref and the staging project (tested). It travels with B (staging promotion, later `main`), not in the CI-only PR: see Gate 1 |
 | Rollback and audit | | unchanged: the same rollback scripts, ledgers, evidence logs, run summaries, plus the release commit recorded in every staging run summary |
 
 ### The gate (`scripts/staging-release.mjs gate`)
@@ -167,8 +167,18 @@ docs/STAGING-ACCEPTANCE.md section 2A). This change touches no app code, no
 
 1. Open a PR from `claude/ext-staging-release-ci` into `main` ("CI only:
    staging releases from the protected staging branch"). Its diff is
-   `.github/` and `scripts/` only. It also carries stream O's out of order release workflow for the official account, so one merge establishes both; that workflow runs only by hand and changes nothing until you start it. Wait for the six checks, merge.
+   `.github/` and `scripts/` only (30 files). Wait for the six checks, merge.
    Production sees no change (section 6).
+
+   It does **not** carry stream O's out of order release workflow. That
+   procedure imports B's held guard (`scripts/db/members-held-guard.mjs`) and
+   reads B's held list and round 2 migrations, none of which are on `main`;
+   on `main` its own tests fail (4 of 67, plus the missing module), so `ci.yml`
+   would go red, and its verify job would refuse every run anyway. It is only
+   needed to release B's round 2 closure to member Production, so it arrives
+   with B: on `staging` at Gate 2 (where its tests pass and every staging
+   refusal test covers it) and on `main` with B's own merge after acceptance,
+   before you use it.
 2. Apply section 2.1 (ruleset) and section 2.2 (environment). Check section 3
    (no repository secrets).
 
@@ -179,8 +189,8 @@ intended fail-closed state.
 ### Gate 2: release B to staging (about 20 minutes)
 
 3. Open a PR from `claude/ext-staging-release-promote` into `staging`. Its
-   tree is exactly `claude/ext-staging-release` (B, the CI changes and these
-   two documents). Wait for the six checks, **Squash and merge**.
+   tree is exactly `claude/ext-staging-release` (B, the CI changes, stream O's
+   out of order release, and these documents). Wait for the six checks, **Squash and merge**.
 4. **Actions, Deploy database to staging, Run workflow**, branch **`staging`**,
    mode `plan`, `confirm_project_ref` `kpudeppgokpjhvaqrprn`. Approve the
    `staging` environment. Expected: the release commit in the summary, and a
@@ -227,10 +237,10 @@ needs its own authorization after staging acceptance, through the unchanged
 * Every existing Production workflow is byte-identical to `main` (empty diff), so no
   database, function or waitlist Production path changes.
 * Nothing is deployed by merging it: every deploy workflow is started by hand.
-* The one new Production workflow, stream O's out of order release, is also
-  started by hand only, from `main`, by you, at a commit you type, after the
-  `members-production` approval, with a backup confirmation and its phrase.
-  Merging it applies nothing; using it is its own authorization
+* Stream O's out of order release is not in this PR (Gate 1). When it reaches
+  `main` with B it is started by hand only, from `main`, by you, at a commit
+  you type, after the `members-production` approval, with a backup
+  confirmation and its phrase; using it is its own authorization
   (26-OFFICIAL-ACCOUNT-RELEASE.md).
 
 ## 7. Threat review against the six properties
