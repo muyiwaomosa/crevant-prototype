@@ -414,12 +414,36 @@ const CLIQUE = [
 
 /* ---------- Screens ---------- */
 const SCREENS = [
-  { id: '1', t: '1. Registration: life areas', note: 'Onboarding step 2 of 5 (new, optional). Broad life areas first, multi-select, with an interests-only path. Skip, Back and saved progress on every step.' },
-  { id: '1b', t: '1b. Registration: interests only', note: 'The member chose "Just here for interests". The existing interests step, with Personal stories added. No goals needed.' },
-  { id: '1c', t: '1c. Registration: done with no goals', note: 'Completion without any goals. Home is unaffected; goals can be added later in Settings.' },
-  { id: '2', t: '2. Goals: progressive depth', note: 'Relationships expanded into four domains, aspirations rather than problems, optional Focus that never removes other choices, and a privacy reassurance.' },
-  { id: '3', t: '3. Settings > Discover and interests', note: 'The existing Settings page gains "What you are growing in": edit, reorder, focus, remove, pause, delete all. Try the controls.' },
-  { id: '4', t: '4. Discover with goals', note: 'The existing Discover layout and tiles, with sections for your goals, creators who can help, your interests and something new.' },
+  { id: 'a-name', t: 'Journey A learner 1. Your name', note: 'Step 1 is today\'s "Set up your profile" step, unchanged, shared by every journey.' },
+  { id: 'a-brings', t: 'Journey A learner 2. What brings you', note: 'One multi-select question decides which short branch follows. The step count updates live: try ticking Create and share.' },
+  { id: 'a-areas', t: 'Journey A learner 3. Life areas', note: 'Learn and grow only: broad life areas first, multi-select. These become private focus areas.' },
+  { id: 'a-focus', t: 'Journey A learner 4. Focus areas', note: 'Optional depth: domain, then focus area, phrased as what you would love more of. Priority is optional and never excludes anything.' },
+  { id: 'a-people', t: 'Journey A learner 5. People to follow', note: 'The first meaningful connection: suggested people based on the answers so far.' },
+  { id: 'a-done', t: 'Journey A learner 6. Done', note: 'Journey A complete: 5 steps, about 1 minute. Summary of focus areas; Home unaffected.' },
+  { id: 'b-brings', t: 'Journey B teacher 1. What brings you', note: 'Create and share only.' },
+  { id: 'b-share', t: 'Journey B teacher 2. What you share', note: 'Sharing purposes, multi-select. Teaching or Inspiration unlocks two optional steps.' },
+  { id: 'b-subjects', t: 'Journey B teacher 3. Subjects', note: 'Subjects from the same taxonomy, with optional specific topics.' },
+  { id: 'b-help', t: 'Journey B teacher 4. How content helps', note: 'Only because Teaching was chosen. Outcomes from the Human Needs Matrix, phrased positively.' },
+  { id: 'b-background', t: 'Journey B teacher 5. Background', note: 'Optional, labelled self-described, never verified. A short optional sentence.' },
+  { id: 'b-people', t: 'Journey B teacher 6. People to follow', note: 'Creators in related subjects plus something different.' },
+  { id: 'b-done', t: 'Journey B teacher 7. Done', note: 'Journey B complete: 7 steps, about 2 minutes. No focus areas asked.' },
+  { id: 'c-brings', t: 'Journey C social sharer 1. What brings you', note: 'Connect and explore plus Create and share.' },
+  { id: 'c-interests', t: 'Journey C social sharer 2. Interests', note: 'Interests for fun.' },
+  { id: 'c-share', t: 'Journey C social sharer 3. What you share', note: 'Personal life and experiences only, so no outcome or background steps follow.' },
+  { id: 'c-subjects', t: 'Journey C social sharer 4. Subjects', note: 'Pre-selected from the interests just chosen.' },
+  { id: 'c-people', t: 'Journey C social sharer 5. People to follow', note: 'People who post about the same interests.' },
+  { id: 'c-done', t: 'Journey C social sharer 6. Done', note: 'Journey C complete: 6 steps, about 1 minute. No problems or outcomes asked; completion with no focus areas.' },
+  { id: 'd-brings', t: 'Journey D learn + create 1. What brings you', note: 'Learn and grow plus Create and share.' },
+  { id: 'd-areas', t: 'Journey D learn + create 2. Life areas', note: 'Life areas, picked once for both purposes.' },
+  { id: 'd-focus', t: 'Journey D learn + create 3. Focus areas', note: 'Optional focus areas for their own growth.' },
+  { id: 'd-share', t: 'Journey D learn + create 4. What you share', note: 'Teaching and Inspiration.' },
+  { id: 'd-subjects', t: 'Journey D learn + create 5. Subjects', note: 'No repetition: subjects are pre-selected from the life areas chosen two steps earlier.' },
+  { id: 'd-help', t: 'Journey D learn + create 6. How content helps', note: 'Optional. Filtered to the subjects already chosen.' },
+  { id: 'd-background', t: 'Journey D learn + create 7. Background', note: 'Optional, self-described.' },
+  { id: 'd-people', t: 'Journey D learn + create 8. People to follow', note: 'Suggested people.' },
+  { id: 'd-done', t: 'Journey D learn + create 9. Done', note: 'Journey D complete: 9 steps (3 optional), about 2 minutes. The summary shows life areas were chosen once.' },
+  { id: '3', t: '3. Settings > Discover and interests', note: 'The existing Settings page gains "Your focus areas": edit, reorder, priority, remove, pause, delete all. Try the controls.' },
+  { id: '4', t: '4. Discover with focus areas', note: 'The existing Discover layout and tiles, with sections for your focus areas, creators who can help, your interests and something new.' },
   { id: '5', t: '5. Why am I seeing this?', note: 'A private explanation sheet with Not relevant and Edit preferences. Tap Not relevant to see the dismissed state and Undo.' },
   { id: '6', t: '6a. Create (unchanged)', note: 'The existing Create screen exactly as it is today: no tag form, no AI wait. Tap Post to see what happens after publishing.' },
   { id: '6b', t: '6b. After publishing: suggested topics', note: 'The post is live immediately. A moment later a subtle, optional "Suggested topics" row appears under the creator\'s own post.' },
@@ -428,8 +452,10 @@ const SCREENS = [
   { id: '8b', t: '8b. Loyalty on a creator profile', note: 'The PR #196 profile header. The loyalty card is private to the member viewing it; the creator never sees it.' },
   { id: '9', t: '9. Points as you view', note: 'Home, unchanged. A qualified view of a Clique post confirms points: a +8 CP float, the chip updates and the multiplier shows. All values are examples. Use Reset screen to replay.' },
   { id: '10', t: '10. My Split loyalty overview', note: 'Simulated balance, tiers by creator, streaks and a clearly labelled teaser for later rewards with no money values.' },
-  { id: '11', t: '11. Control Center: topics and goals', note: 'Founder taxonomy versions: draft vs active, add, merge, deprecate, synonyms, a mapping editor and publish with an audit note.' },
+  { id: '11', t: '11. Control Center: topics and focus areas', note: 'Founder taxonomy versions: draft vs active, add, merge, deprecate, synonyms, a mapping editor and publish with an audit note.' },
   { id: '12', t: '12. Control Center: demand and supply', note: 'Aggregated demand by domain against creators and eligible posts, unmet demand and conversion, with small groups suppressed.' },
+  { id: '13', t: '13. Settings > Your creator profile', note: 'Intentions, sharing purposes, subjects, how content helps and self-described background, all editable. Never limits what you can post.' },
+  { id: '14', t: '14. Insights: content opportunities', note: 'Should-have, advisory. Audience needs from aggregated, thresholded data, in bands rather than counts. No viral or trending framing. Not for me dismisses.' },
 ];
 const freshState = () => ({
   reg: { areas: new Set(['rel', 'fin', 'car']), interests: new Set(['Comedy', 'Music', 'Personal stories']) },
@@ -443,6 +469,9 @@ const freshState = () => ({
   topics: { items: [{ n: 'Marriage', s: 'suggested' }, { n: 'Celebrations', s: 'suggested' }], q: '' },
   clique: { confirm: null, removed: new Set(), howOpen: false },
   home: { phase: 0 },
+  ob: null,
+  cp: { intents: new Set(['create']), share: new Set(['teach']), show: false },
+  opp: new Set(),
   tax: { sel: 'Communication', changes: 4, note: '', published: false, merge: false, added: false, map: { 'Communication': 'Core', 'Conflict resolution': 'Core', 'Listening': 'Core', 'Money and relationships': 'Related' } },
 });
 let S = freshState();
@@ -458,7 +487,7 @@ function shell(active, inner, ctx, opts = {}) {
   <header class="band">
     <a class="brand" href="#" data-act="noop" aria-label="Splitpost home">${LOGO}<span>splitpost</span></a>
     <div class="hdr-icons">
-      <a class="hdr-btn" href="#" data-act="noop" aria-label="Insights">${ic('insights')}</a>
+      <a class="hdr-btn" href="#" data-act="noop" aria-label="Insights" ${opts.insights ? 'aria-current="page"' : ''}>${ic('insights')}</a>
       <a class="hdr-btn" href="#" data-act="noop" aria-label="Settings" ${opts.settings ? 'aria-current="page"' : ''}>${ic('settings')}</a>
     </div>
   </header>
@@ -473,107 +502,257 @@ function ctxClique() {
   return `<div class="card pad"><p class="h3">Your Clique</p><div class="row" style="margin-top:10px">${['lena', 'priya', 'theo', 'hana', 'marcus'].map((k) => `<img class="avatar sm ring" src="${IMG[k]}" alt="">`).join('')}</div><p class="meta" style="margin-top:8px">5 creators. Their unseen posts come first on Home.</p></div>`;
 }
 function ctxPrivate(extra = '') {
-  return `<div class="card pad stack"><p class="h3">Private to you</p><p class="meta">Your goals, focus areas and the reasons behind suggestions are never shown on your profile, to creators or to advertisers.</p>${extra}</div>`;
+  return `<div class="card pad stack"><p class="h3">Private to you</p><p class="meta">Your focus areas and the reasons behind suggestions are never shown on your profile, to creators or to advertisers.</p>${extra}</div>`;
 }
 const page = (title, sub) => `<div class="page-h"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
 
-/* ---------- 1. Registration ---------- */
-function obFrame(step, label, body, foot) {
+/* ---------- Onboarding: three intentions, conditional steps (founder scope addition) ---------- */
+const INTENTS = [
+  { id: 'learn', name: 'Learn and grow', icon: 'sprout', blurb: 'Find people and posts that help with the things you care about.' },
+  { id: 'connect', name: 'Connect and explore', icon: 'users', blurb: 'Follow people you enjoy and explore your interests.' },
+  { id: 'create', name: 'Create and share', icon: 'create', blurb: 'Post your own content and build an audience.' },
+];
+const SHARE = [
+  { id: 'teach', name: 'Teaching and education', blurb: 'How-tos, lessons and explainers' },
+  { id: 'insp', name: 'Inspiration and encouragement', blurb: 'Stories and words that lift people up' },
+  { id: 'life', name: 'Personal life and experiences', blurb: 'Moments, milestones and everyday life' },
+  { id: 'ent', name: 'Entertainment and creativity', blurb: 'Comedy, music, art and fun' },
+  { id: 'conv', name: 'Conversations and perspectives', blurb: 'Opinions, questions and discussion' },
+];
+const SUBJECTS = [
+  { n: 'Relationships', area: 'rel', topics: ['Marriage', 'Communication', 'Dating', 'Parenting', 'Friendship'] },
+  { n: 'Finances', area: 'fin', topics: ['Budgeting', 'Debt repayment', 'Saving', 'Money and relationships'] },
+  { n: 'Career', area: 'car', topics: ['Leadership', 'Interviews', 'Starting a business'] },
+  { n: 'Health', area: 'hea', topics: ['Fitness', 'Sleep', 'Meal planning'] },
+  { n: 'Purpose & faith', area: 'pur', topics: ['Faith', 'Values', 'Reflection'] },
+  { n: 'Personal growth', area: 'gro', topics: ['Habits', 'Confidence'] },
+  { n: 'Food & cooking', interest: 'Food & cooking', topics: ['Weeknight meals', 'Baking', 'Growing your own'] },
+  { n: 'Travel', interest: 'Travel', topics: ['City breaks', 'Outdoors'] },
+  { n: 'Comedy', interest: 'Comedy' }, { n: 'Music', interest: 'Music' }, { n: 'Sports', interest: 'Sports' },
+  { n: 'Art & design', interest: 'Art & design' }, { n: 'Tech', interest: 'Tech' }, { n: 'Personal stories', interest: 'Personal stories' },
+];
+const HELP = [
+  { o: 'Healthier communication', s: 'Relationships' }, { o: 'Rebuilding trust', s: 'Relationships' }, { o: 'Stronger family bonds', s: 'Relationships' },
+  { o: 'Getting out of debt', s: 'Finances' }, { o: 'Financial stability', s: 'Finances' }, { o: 'Confident money conversations', s: 'Finances' },
+  { o: 'Career progress', s: 'Career' }, { o: 'Sustainable wellbeing', s: 'Health' }, { o: 'Clarity and direction', s: 'Purpose & faith' },
+  { o: 'A deeper spiritual life', s: 'Purpose & faith' }, { o: 'Following through', s: 'Personal growth' },
+];
+const BACKGROUND = ['Professional expertise', 'Personal experience', 'Formal education or qualifications', 'Research and independent learning', 'Faith and personal values', 'Hobbies and creative interests', 'Everyday life'];
+const PEOPLE = {
+  a: [['jordan', 'Jordan Ellis', 'Posts about marriage and listening'], ['amara', 'Amara Obi', 'Posts about budgeting and debt'], ['chris', 'Chris Mensah', 'Posts about leadership and careers'], ['eli', 'Eli Brooks', 'Something different: everyday comedy']],
+  b: [['chris', 'Chris Mensah', 'Also creates about money and careers'], ['noor', 'Noor Haddad', 'Posts about family life'], ['priya', 'Priya Raman', 'Budget-friendly weeknight cooking'], ['yuki', 'Yuki Tanaka', 'Something different: late night piano']],
+  c: [['priya', 'Priya Raman', 'Posts about food and cooking'], ['theo', 'Theo Lindqvist', 'Posts about travel and the outdoors'], ['eli', 'Eli Brooks', 'Posts about comedy'], ['lena', 'Lena Fischer', 'Travel photography']],
+  d: [['noor', 'Noor Haddad', 'Posts about friendship and family'], ['amara', 'Amara Obi', 'Posts about money as a couple'], ['hana', 'Hana Sato', 'Posts about books and reflection'], ['priya', 'Priya Raman', 'Something different: cooking']],
+};
+const JOURNEYS = {
+  a: { who: 'Sarah', name: 'Sarah Bennett', user: 'sarah', intents: ['learn'], areas: ['rel', 'fin', 'car'], domains: ['marriage'], picked: { marriage: ['Healthier communication'] }, prio: ['Healthier communication'], summ: { fin: 'Debt & budgeting · Paying off debt' }, interests: [], share: [], subjects: [], topics: [], help: [], bg: [], bgText: '' },
+  b: { who: 'Amara', name: 'Amara Obi', user: 'amara', intents: ['create'], areas: [], domains: [], picked: {}, prio: [], summ: {}, interests: [], share: ['teach'], subjects: ['Finances'], topics: ['Budgeting', 'Debt repayment'], help: ['Getting out of debt', 'Financial stability'], bg: ['Personal experience', 'Research and independent learning'], bgText: 'We paid off our family debt in four years. I share the system we used, mistakes included.' },
+  c: { who: 'Kofi', name: 'Kofi Asante', user: 'kofi', intents: ['connect', 'create'], areas: [], domains: [], picked: {}, prio: [], summ: {}, interests: ['Food & cooking', 'Travel', 'Comedy'], share: ['life'], subjects: ['Food & cooking', 'Travel'], topics: ['Growing your own'], help: [], bg: [], bgText: '' },
+  d: { who: 'Jordan', name: 'Jordan Ellis', user: 'jordan', intents: ['learn', 'create'], areas: ['rel', 'pur'], domains: ['marriage'], picked: { marriage: ['Keeping the spark alive'] }, prio: [], summ: {}, interests: [], share: ['teach', 'insp'], subjects: ['Relationships', 'Purpose & faith'], topics: ['Marriage', 'Communication'], help: ['Healthier communication', 'Rebuilding trust'], bg: ['Personal experience', 'Faith and personal values'], bgText: 'Married 18 years, through a hard patch and out the other side.' },
+};
+const JLABEL = { a: 'Journey A: learner', b: 'Journey B: teacher building an audience', c: 'Journey C: social sharer', d: 'Journey D: learn and create' };
+function loadJourney(j) {
+  const p = JOURNEYS[j]; const set = (a) => new Set(a);
+  const picked = {}; Object.entries(p.picked).forEach(([k, v]) => (picked[k] = set(v)));
+  S.ob = { j, who: p.who, name: p.name, user: p.user, intents: set(p.intents), areas: set(p.areas), domains: set(p.domains), picked, prio: set(p.prio), summ: p.summ, interests: set(p.interests), share: set(p.share), subjects: set(p.subjects), topics: set(p.topics), help: set(p.help), bg: set(p.bg), bgText: p.bgText, followed: new Set() };
+}
+function obSteps(o) {
+  const L = o.intents.has('learn'), C = o.intents.has('connect'), K = o.intents.has('create');
+  const deep = K && (o.share.has('teach') || o.share.has('insp'));
+  return ['name', 'brings', ...(L ? ['areas', 'focus'] : []), ...(C ? ['interests'] : []), ...(K ? ['share', 'subjects'] : []), ...(deep ? ['help', 'background'] : []), 'people', 'done'];
+}
+const STEP_LABEL = { name: 'Your name', brings: 'What brings you here', areas: 'Life areas', focus: 'Focus areas', interests: 'Your interests', share: 'What you\'d like to share', subjects: 'What you create about', help: 'How your content helps', background: 'What\'s behind your content', people: 'People to follow' };
+const OPTIONAL = new Set(['focus', 'help', 'background']);
+function obFrame(step, title, sub, body) {
+  const o = S.ob, all = obSteps(o), counted = all.filter((s) => s !== 'done');
+  const k = counted.indexOf(step) + 1, N = counted.length;
+  const est = N <= 6 ? 'about 1 minute' : 'about 2 minutes';
+  const prev = all[all.indexOf(step) - 1], next = all[all.indexOf(step) + 1];
   return `<main class="ob" id="main" tabindex="-1">
     <div class="ob-top"><span style="width:40px;height:40px;display:block">${LOGO}</span><span class="saved" role="status">${ic('check', 'xs')} Progress saved</span></div>
-    <p class="meta" style="color:var(--primary);font-weight:700">Step ${step} of 5: ${label}</p>
-    <div class="progress" role="progressbar" aria-label="Profile setup" aria-valuemin="1" aria-valuemax="5" aria-valuenow="${step}" aria-valuetext="Step ${step} of 5: ${label}" style="margin:8px 0 18px"><div style="width:${step * 20}%"></div></div>
+    <p class="meta" style="color:var(--primary);font-weight:700">Step ${k} of ${N}: ${STEP_LABEL[step]} <span style="color:var(--muted);font-weight:500">· ${est} in total</span></p>
+    <div class="progress" role="progressbar" aria-label="Profile setup" aria-valuemin="1" aria-valuemax="${N}" aria-valuenow="${k}" aria-valuetext="Step ${k} of ${N}: ${STEP_LABEL[step]}" style="margin:8px 0 18px"><div style="width:${(k / N) * 100}%"></div></div>
+    <h1 id="h">${title}${OPTIONAL.has(step) ? ' <span class="chip tiny" style="vertical-align:middle;font-family:var(--font-body)">Optional</span>' : ''}</h1>
+    ${sub ? `<p style="margin:8px 0 14px;color:var(--muted)">${sub}</p>` : '<div style="height:14px"></div>'}
     ${body}
-    <div class="ob-foot">${foot}</div>
+    <div class="ob-foot">
+      ${prev ? `<button type="button" class="btn outline" data-act="go" data-to="${o.j}-${prev}">${ic('left', 'sm')} Back</button>` : '<button type="button" class="link muted" data-act="noop">Your account</button>'}
+      ${step !== 'name' ? `<button type="button" class="link muted" data-act="go" data-to="${o.j}-${next}">Skip${OPTIONAL.has(step) ? '' : ' for now'}</button>` : ''}
+      <button type="button" class="btn primary" data-act="go" data-to="${o.j}-${next}">Continue</button>
+    </div>
   </main>`;
 }
-function scrRegAreas() {
-  const n = S.reg.areas.size;
-  const body = `
-    <h1 id="h">What would you like to grow in?</h1>
-    <p style="margin:8px 0 6px;color:var(--muted)">Pick as many as you like. This helps Discover suggest people and posts. Your Home stays the people you follow.</p>
-    <p style="margin:0 0 12px"><button type="button" class="link" style="padding-left:0" data-act="go" data-to="1b">Just here for fun? Skip to interests</button></p>
+const checkRow = (on, act, id, label, blurb, extra = '') => `<div class="outcome" data-on="${on}"><button type="button" class="sel" role="checkbox" aria-checked="${on}" data-act="${act}" data-id="${esc(id)}"><span class="box">${on ? ic('check', 'xs') : ''}</span><span>${label}${blurb ? `<span class="cap" style="display:block;font-weight:500">${blurb}</span>` : ''}</span></button>${extra}</div>`;
+const pickChip = (on, act, id, label) => `<button type="button" class="pick" data-act="${act}" data-id="${esc(id)}" aria-pressed="${on}">${on ? ic('check', 'sm') : ''}${label}</button>`;
+
+function stepName() {
+  const o = S.ob;
+  return obFrame('name', 'Set up your profile', '', `
+    <div class="info" style="margin-bottom:14px">${ic('check', 'sm')}<span><b>Your profile is ready.</b> Choose how people will see you. Next, a few quick questions so your first suggestions fit.</span></div>
+    <label class="h3" for="un" style="display:block">Username</label><div class="field" style="border-radius:14px;margin-top:6px"><input id="un" value="${o.user}"></div>
+    <p class="cap" style="margin:6px 0 14px">3 to 30 lowercase letters, numbers or underscores.</p>
+    <label class="h3" for="dn" style="display:block">Display name</label><div class="field" style="border-radius:14px;margin-top:6px"><input id="dn" value="${o.name}"></div>
+    <p class="cap" style="margin-top:6px">The name people see on your posts. You can change both later.</p>`);
+}
+function stepBrings() {
+  const o = S.ob;
+  return obFrame('brings', 'What brings you to Splitpost?', 'Choose any that fit. You can change this later in Settings.', `
+    <div class="stack" role="group" aria-labelledby="h">
+      ${INTENTS.map((t) => `<button type="button" class="area" style="flex-direction:row;align-items:center;min-height:84px;width:100%;gap:12px" data-act="intent" data-id="${t.id}" aria-pressed="${o.intents.has(t.id)}"><span class="well">${ic(t.icon)}</span><span class="grow"><b style="display:block">${t.name}</b><span class="cap">${t.blurb}</span></span><span class="tick" style="position:static">${o.intents.has(t.id) ? ic('check', 'xs') : ''}</span></button>`).join('')}
+    </div>
+    <p class="cap" style="margin-top:12px">Every account can post, follow and learn. This only shapes your first suggestions and the next few questions.</p>`);
+}
+function stepAreas() {
+  const o = S.ob;
+  return obFrame('areas', 'Which parts of life would you like to grow in?', 'Pick as many as you like. These become your private focus areas, so Discover can suggest people and posts. Your Home stays the people you follow.', `
     <div class="private" style="margin-bottom:14px">${ic('lock', 'sm')}<span><strong>Only you see this.</strong> It's never shown on your profile or to creators.</span></div>
     <div class="areas" role="group" aria-labelledby="h">
-      ${DIMS.map((d) => `<button type="button" class="area" data-act="area" data-id="${d.id}" aria-pressed="${S.reg.areas.has(d.id)}"><span class="well">${ic(d.icon)}</span><b>${d.name}</b><span class="cap">${d.blurb}</span><span class="tick">${S.reg.areas.has(d.id) ? ic('check', 'xs') : ''}</span></button>`).join('')}
+      ${DIMS.map((d) => `<button type="button" class="area" data-act="area" data-id="${d.id}" aria-pressed="${o.areas.has(d.id)}"><span class="well">${ic(d.icon)}</span><b>${d.name}</b><span class="cap">${d.blurb}</span><span class="tick">${o.areas.has(d.id) ? ic('check', 'xs') : ''}</span></button>`).join('')}
     </div>
-    <div class="divider-label" style="margin-top:18px">or</div>
-    <button type="button" class="btn outline block" data-act="go" data-to="1b">${ic('sparkle')} I'm just here for interests</button>
-    <p class="cap" style="margin-top:8px;text-align:center">That's a perfectly good way to use Splitpost. You can add goals any time.</p>`;
-  const foot = `<button type="button" class="btn outline" data-act="noop">${ic('left', 'sm')} Back</button>
-    <button type="button" class="link muted" data-act="go" data-to="1b">Skip for now</button>
-    <button type="button" class="btn primary" data-act="go" data-to="2" ${n ? '' : 'disabled'}>Continue${n ? ` with ${n}` : ''}</button>`;
-  return obFrame(2, 'What you\'d like to grow in', body, foot);
+    ${o.intents.has('create') ? `<p class="cap" style="margin-top:12px">${ic('info', 'xs')} You'll only pick these once. We'll use them to start your creator subjects too.</p>` : ''}`);
 }
-function scrRegInterests() {
-  const body = `
-    <h1 id="h">What are you into?</h1>
-    <p style="margin:8px 0 14px;color:var(--muted)">Just for fun, no goals needed. We suggest three or more, but any number works.</p>
-    <div class="info" style="margin-bottom:14px">${ic('info', 'sm')}<span>You skipped life areas. No problem: Discover will use your interests and show you a mix of new creators.</span></div>
-    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">
-      ${INTERESTS.map((t) => `<button type="button" class="pick" data-act="interest" data-id="${t}" aria-pressed="${S.reg.interests.has(t)}">${S.reg.interests.has(t) ? ic('check', 'sm') : ''}${t}</button>`).join('')}
-    </div>
-    <p class="meta" style="margin-top:12px">${S.reg.interests.size} chosen</p>`;
-  const foot = `<button type="button" class="btn outline" data-act="go" data-to="1">${ic('left', 'sm')} Back</button>
-    <button type="button" class="link muted" data-act="go" data-to="1c">Skip for now</button>
-    <button type="button" class="btn primary" data-act="go" data-to="1c">Continue</button>`;
-  return obFrame(3, 'Your interests', body, foot);
+function stepFocus() {
+  const o = S.ob;
+  const rel = o.areas.has('rel');
+  const domChips = REL_DOMAINS.map((d) => pickChip(o.domains.has(d.id), 'dom', d.id, d.name)).join('');
+  const outcomes = REL_DOMAINS.filter((d) => o.domains.has(d.id)).map((d) => {
+    const picked = o.picked[d.id] || new Set();
+    return `<fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="h3" style="margin-bottom:8px">${d.q}</legend><div class="stack">
+      ${d.outcomes.map((x) => checkRow(picked.has(x), 'out', x, x, '', picked.has(x) ? `<button type="button" class="focus" data-act="prio" data-id="${x}" aria-pressed="${o.prio.has(x)}" aria-label="Make ${x} a priority">${ic('star', 'sm')}${o.prio.has(x) ? 'Priority' : 'Priority?'}</button>` : '').replace('data-act="out"', `data-act="out" data-d="${d.id}"`)).join('')}
+      <button type="button" class="link muted" data-act="noop" style="text-align:left">Something else? Tell us in your own words</button></div></fieldset>`;
+  }).join('');
+  const others = DIMS.filter((d) => o.areas.has(d.id) && d.id !== 'rel').map((d) => `<div class="card acc" style="margin-top:10px"><button type="button" class="acc-h" data-act="noop" aria-expanded="false"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-tint);color:var(--primary)">${ic(d.icon)}</span><span class="grow"><span class="h3" style="display:block">${d.name}</span><span class="meta">${o.summ[d.id] || 'Not answered yet · optional'}</span></span>${ic('down')}</button></div>`).join('');
+  return obFrame('focus', 'Anything more specific?', 'Choose anything that fits, in any area. Nothing here limits anything else.', `
+    <div class="private" style="margin-bottom:14px">${ic('lock', 'sm')}<span><strong>Only you see this.</strong> Creators, followers and advertisers never see your focus areas. Change or delete them any time.</span></div>
+    ${rel ? `<div class="card acc"><div class="acc-h"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary);color:#fff">${ic('heart')}</span><span class="grow"><span class="h2" style="display:block">Relationships</span><span class="meta">Choose any that apply</span></span></div>
+      <div class="acc-body"><div class="row wrap" style="gap:8px" role="group" aria-label="Relationships areas">${domChips}</div>${outcomes}
+      ${o.prio.size ? `<p class="cap" style="margin-top:12px">${ic('star', 'xs star-on')} A priority is optional. It nudges that focus area a little higher in Discover. Everything you chose still counts.</p>` : ''}</div></div>` : ''}
+    ${others}`);
 }
-function scrRegDone() {
+function stepInterests() {
+  const o = S.ob;
+  return obFrame('interests', 'What are you into?', 'Just for fun. We suggest three or more, but any number works.', `
+    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${INTERESTS.map((t) => pickChip(o.interests.has(t), 'oint', t, t)).join('')}</div>
+    <p class="meta" style="margin-top:12px">${o.interests.size} chosen · people who post about these come next</p>`);
+}
+function stepShare() {
+  const o = S.ob;
+  return obFrame('share', 'What would you like to share?', 'Choose any. This never limits what you can post.', `
+    <div class="stack" role="group" aria-labelledby="h">${SHARE.map((s) => checkRow(o.share.has(s.id), 'share', s.id, s.name, s.blurb)).join('')}</div>
+    <p class="cap" style="margin-top:12px">${o.share.has('teach') || o.share.has('insp') ? 'Because you chose teaching or inspiration, there are two short optional questions next.' : 'That\'s all we need to know about what you share.'}</p>`);
+}
+function stepSubjects() {
+  const o = S.ob;
+  if (!o.subjects.size && !o.seeded) { SUBJECTS.forEach((x) => { if ((x.area && o.areas.has(x.area)) || (x.interest && o.interests.has(x.interest))) o.subjects.add(x.n); }); }
+  o.seeded = true;
+  const fromArea = SUBJECTS.filter((s) => s.area && o.areas.has(s.area)).map((s) => s.n);
+  const fromInt = SUBJECTS.filter((s) => s.interest && o.interests.has(s.interest)).map((s) => s.n);
+  const pre = fromArea.length ? `We've started this from your life areas (${fromArea.join(', ')}), so you don't pick them twice. Adjust if you like.` : fromInt.length ? `We've started this from your interests (${fromInt.join(', ')}). Adjust if you like.` : '';
+  const withTopics = SUBJECTS.filter((s) => o.subjects.has(s.n) && s.topics);
+  return obFrame('subjects', 'What do you enjoy creating content about?', 'Pick any subjects. Add specific topics if you want to, or leave them out.', `
+    ${pre ? `<div class="info" style="margin-bottom:14px">${ic('sparkle', 'sm')}<span>${pre}</span></div>` : ''}
+    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${SUBJECTS.map((s) => pickChip(o.subjects.has(s.n), 'subj', s.n, s.n)).join('')}</div>
+    ${withTopics.map((s) => `<fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="h3" style="margin-bottom:8px">${s.n}: specific topics <span class="cap">(optional)</span></legend><div class="row wrap" style="gap:6px">${s.topics.map((t) => `<button type="button" class="chip ${o.topics.has(t) ? 'brand' : ''}" style="min-height:36px" data-act="otopic" data-id="${t}" aria-pressed="${o.topics.has(t)}">${o.topics.has(t) ? ic('check', 'xs') : ic('plus', 'xs')}${t}</button>`).join('')}</div></fieldset>`).join('')}`);
+}
+function stepHelp() {
+  const o = S.ob;
+  const list = HELP.filter((h) => o.subjects.has(h.s));
+  return obFrame('help', 'How would you like your content to help people?', 'Choose what people might gain from your posts. Skip if you\'d rather not say.', `
+    <div class="stack" role="group" aria-labelledby="h">${(list.length ? list : HELP).map((h) => checkRow(o.help.has(h.o), 'help', h.o, h.o)).join('')}</div>
+    <p class="cap" style="margin-top:12px">Used to suggest your posts to people looking for this. It isn't a promise of results, and nobody is labelled by a problem.</p>`);
+}
+function stepBackground() {
+  const o = S.ob;
+  return obFrame('background', 'What\'s behind your content?', 'Choose any that fit. It helps people understand where your posts come from.', `
+    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${BACKGROUND.map((b) => pickChip(o.bg.has(b), 'bg', b, b)).join('')}</div>
+    <label for="bgt" class="h3" style="display:block;margin-top:16px">In a sentence <span class="cap">(optional)</span></label>
+    <textarea id="bgt" class="ta" style="margin-top:6px;min-height:72px" maxlength="160" data-input="bgt">${esc(o.bgText)}</textarea>
+    <div class="note" style="margin-top:12px">${ic('info', 'sm')}<span>This is <b>self-described</b>. Splitpost doesn't check or verify it. It only appears on your profile if you choose that in Settings.</span></div>`);
+}
+function stepPeople() {
+  const o = S.ob;
+  return obFrame('people', 'People you might like', 'Follow a few to fill your Home. Or skip: Discover always has more.', `
+    <ul class="card" style="padding:4px 16px" aria-label="Suggested people">${PEOPLE[o.j].map(([k, n, why]) => `<li class="cl-row row"><img class="avatar" src="${IMG[k]}" alt=""><div class="grow"><p class="h3">${n}</p><p class="meta">${why}</p></div><button type="button" class="btn ${o.followed.has(k) ? 'primary' : 'ghost'} sm" data-act="ofollow" data-id="${k}" aria-pressed="${o.followed.has(k)}">${o.followed.has(k) ? 'Following' : 'Follow'}</button></li>`).join('')}</ul>
+    <p class="cap" style="margin-top:10px">Suggested from what they post. ${o.intents.has('learn') ? 'Your focus areas are never shown to them.' : ''}</p>`);
+}
+function stepDone() {
+  const o = S.ob;
+  const areaNames = DIMS.filter((d) => o.areas.has(d.id)).map((d) => d.name);
+  const outs = Object.values(o.picked).flatMap((s) => [...s]);
+  const chips = (arr, cls = 'chip tiny') => arr.map((x) => `<span class="${cls}">${x}</span>`).join(' ');
+  const sec = (title, inner, lock) => `<div style="padding:10px 0;border-top:1px solid var(--hairline)"><p class="cap" style="font-weight:700;display:flex;gap:4px;align-items:center">${title}${lock ? ` ${ic('lock', 'xs')} only you` : ''}</p><div class="row wrap" style="gap:6px;margin-top:6px">${inner}</div></div>`;
+  const shareNames = SHARE.filter((s) => o.share.has(s.id)).map((s) => s.name);
   return `<main class="ob" id="main" tabindex="-1">
     <div class="ob-top"><span style="width:40px;height:40px;display:block">${LOGO}</span><span class="saved">${ic('check', 'xs')} All saved</span></div>
-    <div class="card pad stack" style="text-align:left">
-      <span class="well" style="width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--seafoam-tint);color:var(--seafoam-text)">${ic('check')}</span>
-      <h1 style="font-family:var(--font-display);font-weight:800;font-size:28px;line-height:1.1">You're all set, Sarah</h1>
-      <p>You chose <b>${S.reg.interests.size} interests</b> and no goals. That's completely fine.</p>
-      <ul class="stack meta" style="color:var(--ink-700)">
-        <li class="row" style="align-items:flex-start">${ic('home', 'sm')}<span><b>Home</b> shows the people you follow, newest first. Nothing you pick here changes that.</span></li>
-        <li class="row" style="align-items:flex-start">${ic('discover', 'sm')}<span><b>Discover</b> starts from ${[...S.reg.interests].slice(0, 3).join(', ').toLowerCase()} and mixes in new creators.</span></li>
-        <li class="row" style="align-items:flex-start">${ic('sliders', 'sm')}<span>Want to add goals later? <b>Settings › Discover and interests</b>. Nothing is ever required.</span></li>
+    <div class="card pad">
+      <h1 style="font-family:var(--font-display);font-weight:800;font-size:28px;line-height:1.1">You're all set, ${o.who}</h1>
+      <p class="meta" style="margin:6px 0 10px">Here's what we set up. Change any of it in Settings, any time.</p>
+      ${sec('You\'re here to', chips(INTENTS.filter((t) => o.intents.has(t.id)).map((t) => t.name), 'chip tiny brand'))}
+      ${o.intents.has('learn') ? sec('Your focus areas', areaNames.length ? chips(areaNames.concat(outs)) : '<span class="meta">None yet. That\'s fine.</span>', true) : ''}
+      ${o.interests.size ? sec('Your interests', chips([...o.interests])) : ''}
+      ${o.intents.has('create') ? sec('What you share', chips(shareNames)) + sec('You create about', chips([...o.subjects].concat([...o.topics]))) : ''}
+      ${o.help.size ? sec('How your content helps', chips([...o.help])) : ''}
+      ${o.bg.size ? sec('Behind your content <span class="example" style="margin-left:4px;border-style:solid;color:var(--ink-700);background:var(--ink-50);border-color:var(--ink-200)">self-described</span>', chips([...o.bg])) : ''}
+      ${o.intents.has('learn') && o.intents.has('create') ? `<div class="info" style="margin-top:8px">${ic('sparkle', 'sm')}<span>You chose your life areas once. They shape your own Discover <b>and</b> started your creator subjects.</span></div>` : ''}
+      ${!o.intents.has('learn') ? `<p class="meta" style="margin-top:8px">No focus areas. That's completely fine: Discover starts from ${o.interests.size ? 'your interests' : 'your subjects'} and mixes in new creators.</p>` : ''}
+      <ul class="stack meta" style="margin-top:12px;color:var(--ink-700)">
+        <li class="row" style="align-items:flex-start">${ic('home', 'sm')}<span><b>Home</b> shows the people you follow, newest first. Nothing here changes that.</span></li>
+        ${o.intents.has('create') ? `<li class="row" style="align-items:flex-start">${ic('create', 'sm')}<span><b>Post about anything.</b> Your choices never limit what you can share.</span></li>` : ''}
       </ul>
-      <button type="button" class="btn primary block" data-act="noop">Find people to follow</button>
+      <button type="button" class="btn primary block" style="margin-top:14px" data-act="noop">Go to Home</button>
     </div>
   </main>`;
 }
+const STEP_RENDER = { name: stepName, brings: stepBrings, areas: stepAreas, focus: stepFocus, interests: stepInterests, share: stepShare, subjects: stepSubjects, help: stepHelp, background: stepBackground, people: stepPeople, done: stepDone };
+function obScreen(id) {
+  const [j, step] = id.split('-');
+  if (!S.ob || S.ob.j !== j) loadJourney(j);
+  return (STEP_RENDER[step] || stepBrings)();
+}
 
-/* ---------- 2. Goals ---------- */
-function scrGoals() {
-  const g = S.goals;
-  const domChips = REL_DOMAINS.map((d) => `<button type="button" class="pick" data-act="dom" data-id="${d.id}" aria-pressed="${g.domains.has(d.id)}">${g.domains.has(d.id) ? ic('check', 'sm') : ''}${d.name}</button>`).join('');
-  const outcomes = REL_DOMAINS.filter((d) => g.domains.has(d.id)).map((d) => {
-    const picked = g.picked[d.id] || new Set();
-    return `<fieldset style="border:0;padding:0;margin:16px 0 0">
-      <legend class="h3" style="margin-bottom:8px">${d.q}</legend>
-      <div class="stack" style="--gap:8px">
-      ${d.outcomes.map((o) => {
-        const on = picked.has(o);
-        return `<div class="outcome" data-on="${on}">
-          <button type="button" class="sel" role="checkbox" aria-checked="${on}" data-act="out" data-d="${d.id}" data-id="${o}"><span class="box">${on ? ic('check', 'xs') : ''}</span>${o}</button>
-          ${on ? `<button type="button" class="focus" data-act="focus" data-id="${o}" aria-pressed="${g.focus.has(o)}" aria-label="Make ${o} a focus">${ic('star', 'sm')}${g.focus.has(o) ? 'Focus' : 'Focus?'}</button>` : ''}
-        </div>`;
-      }).join('')}
-        <button type="button" class="link muted" data-act="noop" style="text-align:left">Something else? Tell us in your own words</button>
-      </div>
-    </fieldset>`;
-  }).join('');
-  const body = `
-    <h1 id="h">A little more detail</h1>
-    <p style="margin:8px 0 12px;color:var(--muted)">Optional. Choose anything that fits, in each area. Nothing here limits anything else.</p>
-    <div class="private" style="margin-bottom:14px">${ic('lock', 'sm')}<span><strong>Only you see this.</strong> Creators, followers and advertisers never see your goals. You can change or delete them any time.</span></div>
-    <div class="card acc">
-      <div class="acc-h"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary);color:#fff">${ic('heart')}</span><span class="grow"><span class="h2" style="display:block">Relationships</span><span class="meta">Choose any that apply</span></span></div>
-      <div class="acc-body">
-        <div class="row wrap" style="gap:8px" role="group" aria-label="Relationships areas">${domChips}</div>
-        ${outcomes}
-        ${g.focus.size ? `<p class="cap" style="margin-top:12px">${ic('star', 'xs star-on')} Focus is optional. It nudges these a little higher in Discover. Everything you chose still counts.</p>` : ''}
-      </div>
-    </div>
-    <div class="card acc" style="margin-top:10px"><button type="button" class="acc-h" data-act="noop" aria-expanded="false"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-tint);color:var(--primary)">${ic('wallet')}</span><span class="grow"><span class="h3" style="display:block">Finances</span><span class="meta">Debt & budgeting · Paying off debt</span></span>${ic('down')}</button></div>
-    <div class="card acc" style="margin-top:10px"><button type="button" class="acc-h" data-act="noop" aria-expanded="false"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-tint);color:var(--primary)">${ic('briefcase')}</span><span class="grow"><span class="h3" style="display:block">Career</span><span class="meta">Not answered yet · optional</span></span>${ic('down')}</button></div>`;
-  const foot = `<button type="button" class="btn outline" data-act="go" data-to="1">${ic('left', 'sm')} Back</button>
-    <button type="button" class="link muted" data-act="go" data-to="1b">Skip this question</button>
-    <button type="button" class="btn primary" data-act="go" data-to="1b">Continue</button>`;
-  return obFrame(2, 'What you\'d like to grow in', body, foot);
+/* ---------- 13. Settings: Your creator profile ---------- */
+function scrCreatorProfile() {
+  const o = S.cp;
+  const chipRow = (arr, act) => arr.map(([id, label, on]) => pickChip(on, act, id, label)).join('');
+  return shell('', `
+    ${page('Your creator profile', 'What you like to share. Used to suggest your posts and profile to people who would enjoy them.')}
+    <div class="stack">
+      <div class="info">${ic('info', 'sm')}<span><b>This never limits what you can post.</b> Post about anything, any time. Every account can create and follow; nothing here changes that.</span></div>
+      <section class="card pad" aria-labelledby="cp1"><h2 class="h2" id="cp1">What brings you to Splitpost</h2><div class="row wrap" style="gap:8px;margin-top:10px">${chipRow(INTENTS.map((t) => [t.id, t.name, o.intents.has(t.id)]), 'cpint')}</div></section>
+      <section class="card pad" aria-labelledby="cp2"><h2 class="h2" id="cp2">What you share</h2><div class="row wrap" style="gap:8px;margin-top:10px">${chipRow(SHARE.map((s) => [s.id, s.name, o.share.has(s.id)]), 'cpshare')}</div></section>
+      <section class="card pad" aria-labelledby="cp3"><div class="row between"><h2 class="h2" id="cp3">Subjects you create about</h2><button type="button" class="btn secondary sm" data-act="noop">Edit</button></div>
+        <ul class="row wrap" style="gap:6px;margin-top:10px">${['Finances', 'Budgeting', 'Debt repayment'].map((t, i) => `<li class="chip ${i ? '' : 'brand'}">${t}</li>`).join('')}</ul></section>
+      <section class="card pad" aria-labelledby="cp4"><div class="row between"><h2 class="h2" id="cp4">How you'd like your content to help</h2><button type="button" class="btn secondary sm" data-act="noop">Edit</button></div>
+        <ul class="row wrap" style="gap:6px;margin-top:10px">${['Getting out of debt', 'Financial stability'].map((t) => `<li class="chip">${t}</li>`).join('')}</ul></section>
+      <section class="card pad" aria-labelledby="cp5">
+        <div class="row between wrap"><h2 class="h2" id="cp5">What's behind your content</h2><span class="chip tiny">Self-described</span></div>
+        <ul class="row wrap" style="gap:6px;margin-top:10px">${['Personal experience', 'Research and independent learning'].map((t) => `<li class="chip">${t}</li>`).join('')}</ul>
+        <p style="margin-top:10px;font-style:italic;color:var(--ink-700)">"We paid off our family debt in four years. I share the system we used, mistakes included."</p>
+        <div class="row between" style="margin-top:14px;align-items:flex-start"><div class="grow"><p class="h3" id="cp5s">Show on my profile</p><p class="meta">${o.show ? 'On. Your profile shows "Self-described: personal experience, research and independent learning".' : 'Off. Only used to suggest your posts.'} Splitpost doesn't verify it.</p></div>
+        <button type="button" class="sw" role="switch" aria-checked="${o.show}" aria-labelledby="cp5s" data-act="cpshow"></button></div>
+      </section>
+      <section class="card pad"><button type="button" class="btn outline sm" data-act="noop">Clear creator profile</button><p class="cap" style="margin-top:6px">Your posts and followers are not affected.</p></section>
+    </div>`, ctxPrivate('<p class="meta">Your focus areas (what you want to learn) are separate from your creator profile and stay private.</p>'), { settings: true });
+}
+
+/* ---------- 14. Creator Insights: content opportunities ---------- */
+function scrOpportunities() {
+  const items = [
+    ['Budgeting as a couple', 'Many members focusing on being a team with money. Few recent posts cover it.'],
+    ['Starting an emergency fund', 'Some members are looking for this. Recent posts in your subjects mostly cover debt.'],
+  ].filter((_, i) => !S.opp.has(i));
+  return shell('', `
+    ${page('Insights', 'How your posts are doing, and ideas you can use if you want to.')}
+    <div class="stack">
+      <section class="card pad" aria-labelledby="op-h">
+        <div class="row between wrap"><h2 class="h2" id="op-h">Content opportunities</h2><span class="chip tiny">${ic('info', 'xs')} Advisory</span></div>
+        <p class="meta" style="margin-top:4px">What members say they'd like to see more of, in your subjects.</p>
+        ${items.length ? `<ul style="margin-top:6px">${items.map(([t, d], i) => `<li class="cl-row row" style="align-items:flex-start"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-tint);color:var(--primary);flex:none">${ic('sparkle', 'sm')}</span><div class="grow"><p class="h3">${t}</p><p class="meta">${d}</p></div><button type="button" class="link muted" style="font-size:var(--t-caption)" data-act="oppx" data-i="${i}">Not for me</button></li>`).join('')}</ul>` : '<p class="meta" style="margin-top:10px">No ideas right now. Check back later.</p>'}
+        <p class="cap" style="margin-top:8px">From anonymous totals, shown only when enough members are involved. It isn't a trend or a promise of reach. Post what you care about.</p>
+        <button type="button" class="link" style="font-size:var(--t-caption)" data-act="noop">Turn off content opportunities</button>
+      </section>
+      <section class="card pad"><p class="meta">Your post insights continue below, unchanged.</p></section>
+    </div>`, ctxClique(), { insights: true });
 }
 
 /* ---------- 3. Settings ---------- */
@@ -581,18 +760,18 @@ function scrSettings() {
   const st = S.set;
   const rows = st.goals.map((g, i) => `
     <li class="goal-row">
-      <div class="grow"><p class="cap">${g.path}</p><p class="h3">${g.o}</p>${g.focus ? '<p class="cap" style="color:var(--apricot-text);font-weight:700">Focus</p>' : ''}</div>
-      <button type="button" class="icon-btn" data-act="sfocus" data-i="${i}" aria-pressed="${g.focus}" aria-label="${g.focus ? 'Remove focus from' : 'Make a focus:'} ${g.o}">${ic('star', g.focus ? 'star-on' : '')}</button>
+      <div class="grow"><p class="cap">${g.path}</p><p class="h3">${g.o}</p>${g.focus ? '<p class="cap" style="color:var(--apricot-text);font-weight:700">Priority</p>' : ''}</div>
+      <button type="button" class="icon-btn" data-act="sfocus" data-i="${i}" aria-pressed="${g.focus}" aria-label="${g.focus ? 'Remove priority from' : 'Make a priority:'} ${g.o}">${ic('star', g.focus ? 'star-on' : '')}</button>
       <button type="button" class="icon-btn" data-act="up" data-i="${i}" aria-label="Move ${g.o} up" ${i === 0 ? 'disabled' : ''}>${ic('up')}</button>
       <button type="button" class="icon-btn" data-act="down" data-i="${i}" aria-label="Move ${g.o} down" ${i === st.goals.length - 1 ? 'disabled' : ''}>${ic('down')}</button>
       <button type="button" class="icon-btn" data-act="rm" data-i="${i}" aria-label="Remove ${g.o}">${ic('x')}</button>
     </li>`).join('');
   const goalsCard = `
     <section class="card pad" aria-labelledby="g-h">
-      <div class="row between"><h2 class="h2" id="g-h">What you're growing in</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
-      <p class="meta" style="margin-top:4px">Discover uses these in order. Focus nudges a goal higher; it never hides the others.</p>
-      ${st.goals.length ? `<ul style="margin-top:8px" aria-label="Your goals">${rows}</ul>` : `<div class="info" style="margin-top:12px">${ic('info', 'sm')}<span>No goals right now. Discover uses your interests and shows a mix of new creators.</span></div>`}
-      <button type="button" class="btn ghost sm" data-act="noop" style="margin-top:10px">${ic('plus', 'sm')} Add a goal</button>
+      <div class="row between"><h2 class="h2" id="g-h">Your focus areas</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
+      <p class="meta" style="margin-top:4px">Discover uses these in order. A priority nudges one higher; it never hides the others.</p>
+      ${st.goals.length ? `<ul style="margin-top:8px" aria-label="Your focus areas">${rows}</ul>` : `<div class="info" style="margin-top:12px">${ic('info', 'sm')}<span>No focus areas right now. Discover uses your interests and shows a mix of new creators.</span></div>`}
+      <button type="button" class="btn ghost sm" data-act="noop" style="margin-top:10px">${ic('plus', 'sm')} Add a focus area</button>
     </section>`;
   return shell('', `
     ${page('Discover and interests', 'What Discover starts from, and what it may use.')}
@@ -606,8 +785,8 @@ function scrSettings() {
       </section>
       <section class="card pad" aria-labelledby="p-h">
         <div class="row between" style="align-items:flex-start">
-          <div class="grow"><h2 class="h2" id="p-h">Use my goals in Discover</h2>
-          <p class="meta" style="margin-top:4px">${st.paused ? '<b style="color:var(--ink)">Paused.</b> Discover is using your interests and new creators only. Your goals are kept until you delete them.' : 'On. Turn off to pause goal-based suggestions without deleting anything.'}</p></div>
+          <div class="grow"><h2 class="h2" id="p-h">Use my focus areas in Discover</h2>
+          <p class="meta" style="margin-top:4px">${st.paused ? '<b style="color:var(--ink)">Paused.</b> Discover is using your interests and new creators only. Your focus areas are kept until you delete them.' : 'On. Turn off to pause these suggestions without deleting anything.'}</p></div>
           <button type="button" class="sw" role="switch" aria-checked="${!st.paused}" aria-labelledby="p-h" data-act="pause"></button>
         </div>
       </section>
@@ -616,10 +795,10 @@ function scrSettings() {
         <p class="meta" style="margin-top:4px">Unchanged from today: use the topics of posts you saved, commented on or reposted, and reset what Discover has learned.</p>
       </section>
       <section class="card pad" aria-labelledby="d-h">
-        <h2 class="h2" id="d-h">Delete all goals</h2>
-        ${st.confirm ? `<div class="note" role="group" aria-label="Confirm delete" style="margin-top:10px;background:var(--danger-tint);border-color:#f4c7c3;color:#7d1a14">${ic('alert', 'sm')}<span>Delete every goal and focus area? Your interests and who you follow stay. This can't be undone.</span></div>
-          <div class="row wrap" style="margin-top:10px"><button type="button" class="btn danger sm" data-act="delall">Delete all goals</button><button type="button" class="btn outline sm" data-act="delcancel">Cancel</button></div>`
-          : `<p class="meta" style="margin-top:4px">Removes every goal, focus area and reason Discover keeps for them. Interests stay.</p><button type="button" class="btn outline sm" data-act="delask" style="margin-top:10px;color:var(--danger)">${ic('trash', 'sm')} Delete all goals</button>`}
+        <h2 class="h2" id="d-h">Delete all focus areas</h2>
+        ${st.confirm ? `<div class="note" role="group" aria-label="Confirm delete" style="margin-top:10px;background:var(--danger-tint);border-color:#f4c7c3;color:#7d1a14">${ic('alert', 'sm')}<span>Delete every focus area? Your interests and who you follow stay. This can't be undone.</span></div>
+          <div class="row wrap" style="margin-top:10px"><button type="button" class="btn danger sm" data-act="delall">Delete all focus areas</button><button type="button" class="btn outline sm" data-act="delcancel">Cancel</button></div>`
+          : `<p class="meta" style="margin-top:4px">Removes every focus area and the reasons Discover keeps for them. Interests stay.</p><button type="button" class="btn outline sm" data-act="delask" style="margin-top:10px;color:var(--danger)">${ic('trash', 'sm')} Delete all focus areas</button>`}
       </section>
     </div>`, ctxPrivate('<p class="meta">Changes reach Discover within a few minutes.</p>'), { settings: true });
 }
@@ -652,7 +831,7 @@ function discoverBody() {
     ${page('Discover', 'Posts and people for your interests and what you\'re growing in.')}
     <div class="tabs" role="tablist" aria-label="Discover"><button class="tab" role="tab" aria-selected="true" data-act="noop">For you</button><button class="tab" role="tab" aria-selected="false" data-act="noop">People</button><button class="tab" role="tab" aria-selected="false" data-act="noop">Topics</button></div>
     <div class="row"><label class="field grow">${ic('search', 'sm')}<span class="sr-only">Search</span><input placeholder="People, posts or topics"></label><button type="button" class="btn secondary" data-act="noop">Search</button></div>
-    <div class="sec-h"><h2 class="h2">For your goals</h2><span class="cap row" style="gap:4px">${ic('lock', 'xs')} Only you see why</span></div>
+    <div class="sec-h"><h2 class="h2">For your focus areas</h2><span class="cap row" style="gap:4px">${ic('lock', 'xs')} Only you see why</span></div>
     <div class="tiles">${GOAL_POSTS.map((p) => tile(p, true)).join('')}</div>
     <div class="sec-h"><h2 class="h2">Creators who can help</h2><button type="button" class="link" data-act="noop">See all</button></div>
     <div class="hscroll" role="list">${creators.map(([k, n, d]) => `<div class="card creator" role="listitem"><img src="${IMG[k]}" alt=""><p class="h3">${n}</p><p class="meta" style="min-height:40px">${d}</p><button type="button" class="btn ghost sm" style="margin-top:8px" data-act="follow">Follow</button></div>`).join('')}</div>
@@ -669,7 +848,7 @@ function discoverBody() {
     </div>`;
 }
 function scrDiscover() {
-  return shell('discover', discoverBody(), ctxPrivate('<p class="meta">Home is not affected by goals. It stays the people you follow, newest first.</p>'));
+  return shell('discover', discoverBody(), ctxPrivate('<p class="meta">Home is not affected by focus areas. It stays the people you follow, newest first.</p>'));
 }
 function whySheet() {
   return `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="why-h" data-stop="1">
@@ -683,7 +862,7 @@ function whySheet() {
       <button type="button" class="btn outline grow" data-act="notrel">${ic('eyeoff', 'sm')} Not relevant</button>
       <button type="button" class="btn ghost grow" data-act="go" data-to="3">${ic('sliders', 'sm')} Edit preferences</button>
     </div>
-    <p class="cap" style="margin-top:10px">Not relevant hides this post and shows a little less like it. It doesn't unfollow anyone or change your goals.</p>
+    <p class="cap" style="margin-top:10px">Not relevant hides this post and shows a little less like it. It doesn't unfollow anyone or change your focus areas.</p>
   </div></div>`;
 }
 function scrWhy() {
@@ -895,12 +1074,12 @@ function scrTaxonomy() {
   const x = S.tax;
   const list = TOPICS.concat(x.added ? [{ n: 'Date nights', syn: 'date ideas, quality time', map: 'More time together', posts: 0, s: 'new' }] : []);
   const changes = x.changes + (x.added ? 1 : 0);
-  const ccnav = `<nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" aria-current="page" data-act="noop">Topics and goals</a><a href="#" data-act="go" data-to="12">Demand and supply</a></nav>`;
+  const ccnav = `<nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" aria-current="page" data-act="noop">Topics and focus areas</a><a href="#" data-act="go" data-to="12">Demand and supply</a></nav>`;
   const tableRows = list.map((t) => `<tr aria-selected="${x.sel === t.n}"><td><button type="button" class="link" style="padding:0;min-height:28px;text-align:left;color:var(--ink);font-weight:700;text-decoration:none" data-act="tsel" data-id="${t.n}">${t.n}</button><div class="cap">${t.syn || 'No synonyms yet'}</div></td><td class="cap" style="color:var(--ink-700)">${t.map}</td><td class="num">${t.posts}</td><td><span class="status ${ST[t.s][0]}">${ST[t.s][1]}</span></td></tr>`).join('');
   const mapping = Object.entries(x.map).map(([k, v]) => `<li class="row between" style="padding:8px 0;border-top:1px solid var(--hairline)"><span class="h3" style="font-size:var(--t-meta)">${k}</span><span class="row" style="gap:6px"><span class="seg" role="group" aria-label="Relevance of ${k}"><button type="button" aria-pressed="${v === 'Core'}" data-act="rel" data-id="${k}" data-v="Core">Core</button><button type="button" aria-pressed="${v === 'Related'}" data-act="rel" data-id="${k}" data-v="Related">Related</button></span><button type="button" class="icon-btn" style="width:32px;height:32px" aria-label="Remove ${k} from mapping" data-act="noop">${ic('x', 'sm')}</button></span></li>`).join('');
   const canPublish = x.note.trim().length >= 10 && !x.published;
   return shell('', `
-    ${page('Control Center', 'Topics and goals: the list Discover and the classifier are allowed to use.')}
+    ${page('Control Center', 'Topics and focus areas: the list Discover and the classifier are allowed to use.')}
     ${ccnav}
     <div class="stack" style="margin-top:14px">
       <section class="ver" aria-label="Versions">
@@ -918,7 +1097,7 @@ function scrTaxonomy() {
         <div class="stack" style="margin-top:0">
           <section class="card pad" aria-labelledby="me-h">
             <h2 class="h2" id="me-h">Mapping editor</h2>
-            <label class="cap" for="oc" style="display:block;margin-top:8px;font-weight:600">Goal outcome</label>
+            <label class="cap" for="oc" style="display:block;margin-top:8px;font-weight:600">Focus area outcome</label>
             <select id="oc" style="width:100%;min-height:42px;border-radius:10px;border:1px solid var(--field-edge);padding:0 10px;background:#fff;margin-top:4px"><option>Relationships › Marriage › Healthier communication</option><option>Finances › Debt & budgeting › Paying off debt</option><option>Career › Advancement › Getting promoted</option></select>
             <ul style="margin-top:8px" aria-label="Topics mapped to this outcome">${mapping}</ul>
             <button type="button" class="btn ghost sm" style="margin-top:8px" data-act="noop">${ic('plus', 'sm')} Map a topic</button>
@@ -939,52 +1118,70 @@ function scrTaxonomy() {
     </div>`, '', { wide: true });
 }
 
-/* ---------- 12. Demand and supply ---------- */
+/* ---------- 12. Demand and supply (demand vs intended supply vs actual supply) ---------- */
 const DEMAND = [
-  { d: 'Finances', dom: 'Debt & budgeting', seek: 96, cr: 3, posts: 18, conv: '5.1%', unmet: true },
-  { d: 'Relationships', dom: 'Marriage', seek: 128, cr: 6, posts: 41, conv: '7.2%', unmet: true },
-  { d: 'Purpose & faith', dom: 'Identity & meaning', seek: 33, cr: 2, posts: 9, conv: '4.0%', unmet: true },
-  { d: 'Career', dom: 'Advancement & job search', seek: 74, cr: 9, posts: 57, conv: '8.4%' },
-  { d: 'Health', dom: 'Fitness & nutrition', seek: 61, cr: 14, posts: 112, conv: '6.0%' },
-  { d: 'Lifestyle', dom: 'Hobbies & creativity', seek: 52, cr: 21, posts: 240, conv: '9.1%' },
+  { d: 'Finances', dom: 'Debt & budgeting', seek: 96, dec: 5, cr: 3, posts: 18, gap: 'recruit' },
+  { d: 'Relationships', dom: 'Marriage', seek: 128, dec: 14, cr: 6, posts: 41, gap: 'activate' },
+  { d: 'Purpose & faith', dom: 'Identity & meaning', seek: 33, dec: 7, cr: 2, posts: 9, gap: 'activate' },
+  { d: 'Career', dom: 'Advancement & job search', seek: 74, dec: 11, cr: 9, posts: 57 },
+  { d: 'Health', dom: 'Fitness & nutrition', seek: 61, dec: 16, cr: 14, posts: 112 },
+  { d: 'Lifestyle', dom: 'Hobbies & creativity', seek: 52, dec: 12, cr: 21, posts: 240 },
   { d: 'Relationships', dom: 'Parenting', small: true },
   { d: 'Community', dom: 'Service & belonging', small: true },
 ];
+const DECLARED = [
+  ['Marriage', 14, 6, 'Fewer post than declared. Invite the declared creators to post (activation).'],
+  ['Debt & budgeting', 5, 3, 'Few declared and few posting. Recruit new creators.'],
+  ['Comedy', 9, 22, 'More people post comedy than declare it. Normal for social content.'],
+  ['Hobbies & creativity', 12, 21, 'Observed supply is higher than declared.'],
+  ['Parenting', null, null, 'Fewer than 5. Hidden.'],
+];
 function scrDemand() {
   const max = 32;
-  const ratio = (r) => r.small ? null : Math.round(r.seek / r.cr);
-  const bar = (r) => r.small ? '<span class="cap">hidden</span>' : `<div class="row" style="gap:8px" title="${ratio(r)} members seeking per active creator"><div class="hbar grow"><div style="width:${Math.max(6, (ratio(r) / max) * 100)}%"></div></div><span class="num" style="min-width:24px">${ratio(r)}</span></div>`;
-  const status = (r) => r.small ? '<span class="status dep">Suppressed</span>' : r.unmet ? `<span class="status warn">${ic('alert', 'xs')} Unmet</span>` : `<span class="status ok">${ic('check', 'xs')} Served</span>`;
-  const n = (r, k) => r.small ? '<span class="cap">fewer than 5</span>' : r[k];
-  const rows = DEMAND.map((r) => `<tr><td><b>${r.dom}</b><div class="cap">${r.d}</div></td><td class="num">${n(r, 'seek')}</td><td class="num">${r.small ? '<span class="cap">hidden</span>' : r.cr}</td><td class="num">${r.small ? '<span class="cap">hidden</span>' : r.posts}</td><td style="min-width:150px">${bar(r)}</td><td class="num">${r.small ? '<span class="cap">hidden</span>' : r.conv}</td><td>${status(r)}</td></tr>`).join('');
-  const cards = DEMAND.map((r) => `<div class="card pad" style="padding:14px"><div class="row between"><div><b>${r.dom}</b><div class="cap">${r.d}</div></div>${status(r)}</div>${r.small ? '<p class="meta" style="margin-top:8px">Fewer than 5 members. Details hidden to protect privacy.</p>' : `<div class="row" style="margin-top:8px;gap:14px;flex-wrap:wrap"><span class="meta"><b style="color:var(--ink)">${r.seek}</b> seeking</span><span class="meta"><b style="color:var(--ink)">${r.cr}</b> creators</span><span class="meta"><b style="color:var(--ink)">${r.posts}</b> posts</span><span class="meta"><b style="color:var(--ink)">${r.conv}</b> follow rate</span></div><p class="cap" style="margin-top:8px">Members per active creator</p>${bar(r)}`}</div>`).join('');
+  const H = '<span class="cap">hidden</span>';
+  const ratio = (r) => Math.round(r.seek / r.cr);
+  const bar = (r) => r.small ? H : `<div class="row" style="gap:8px" title="${ratio(r)} members seeking per active creator"><div class="hbar grow"><div style="width:${Math.max(6, (ratio(r) / max) * 100)}%"></div></div><span class="num" style="min-width:24px">${ratio(r)}</span></div>`;
+  const status = (r) => r.small ? '<span class="status dep">Suppressed</span>' : r.gap === 'recruit' ? `<span class="status warn">${ic('alert', 'xs')} Recruit</span>` : r.gap === 'activate' ? `<span class="status merge">${ic('alert', 'xs')} Activate</span>` : `<span class="status ok">${ic('check', 'xs')} Served</span>`;
+  const n = (r, k) => r.small ? (k === 'seek' ? '<span class="cap">fewer than 5</span>' : H) : r[k];
+  const rows = DEMAND.map((r) => `<tr><td><b>${r.dom}</b><div class="cap">${r.d}</div></td><td class="num">${n(r, 'seek')}</td><td class="num">${n(r, 'dec')}</td><td class="num">${n(r, 'cr')}</td><td class="num">${n(r, 'posts')}</td><td style="min-width:140px">${bar(r)}</td><td>${status(r)}</td></tr>`).join('');
+  const cards = DEMAND.map((r) => `<div class="card pad" style="padding:14px"><div class="row between"><div><b>${r.dom}</b><div class="cap">${r.d}</div></div>${status(r)}</div>${r.small ? '<p class="meta" style="margin-top:8px">Fewer than 5 members. Details hidden to protect privacy.</p>' : `<div class="row" style="margin-top:8px;gap:12px;flex-wrap:wrap"><span class="meta"><b style="color:var(--ink)">${r.seek}</b> seeking</span><span class="meta"><b style="color:var(--ink)">${r.dec}</b> declared</span><span class="meta"><b style="color:var(--ink)">${r.cr}</b> active</span><span class="meta"><b style="color:var(--ink)">${r.posts}</b> posts</span></div><p class="cap" style="margin-top:8px">Members per active creator</p>${bar(r)}`}</div>`).join('');
+  const decRows = DECLARED.map(([s, a, b, note]) => `<tr><td><b>${s}</b></td><td class="num">${a ?? H}</td><td class="num">${b ?? H}</td><td class="cap" style="color:var(--ink-700)">${note}</td></tr>`).join('');
   return shell('', `
-    ${page('Control Center', 'Demand and supply: what members are looking for, and who is serving it.')}
-    <nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" data-act="go" data-to="11">Topics and goals</a><a href="#" aria-current="page" data-act="noop">Demand and supply</a></nav>
+    ${page('Control Center', 'Demand and supply: what members look for, who says they create it, and what actually gets posted.')}
+    <nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" data-act="go" data-to="11">Topics and focus areas</a><a href="#" aria-current="page" data-act="noop">Demand and supply</a></nav>
     <div class="row wrap" style="margin-top:12px;gap:8px"><select aria-label="Period" style="min-height:38px;border-radius:999px;border:1px solid var(--field-edge);padding:0 12px;background:#fff"><option>Last 30 days</option><option>Last 7 days</option></select><select aria-label="Life area" style="min-height:38px;border-radius:999px;border:1px solid var(--field-edge);padding:0 12px;background:#fff"><option>All life areas</option></select><span class="sim">Sample data</span></div>
     <div class="stack" style="margin-top:12px">
-      <div class="kpis"><div class="card kpi"><b>412</b><span class="cap">members with at least one goal</span></div><div class="card kpi"><b>3</b><span class="cap">domains with unmet demand</span></div><div class="card kpi"><b>6.8%</b><span class="cap">goal suggestions that led to a follow</span></div></div>
+      <div class="kpis"><div class="card kpi"><b>412</b><span class="cap">members with a focus area (demand)</span></div><div class="card kpi"><b>86</b><span class="cap">members with creator subjects (intended supply)</span></div><div class="card kpi"><b>3</b><span class="cap">domains with a gap</span></div></div>
       <section class="card pad" aria-labelledby="dm-h">
-        <div class="row between wrap"><h2 class="h2" id="dm-h">Demand and supply by domain</h2><span class="cap">Sorted by unmet demand</span></div>
-        <p class="meta" style="margin-top:4px">Compares like with like: members seeking a domain against creators actively serving it. Groups smaller than 5 are hidden.</p>
-        <div class="dtable tbl-wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th scope="col">Domain</th><th scope="col" class="num">Members seeking</th><th scope="col" class="num">Active creators</th><th scope="col" class="num">Eligible posts</th><th scope="col">Members per creator</th><th scope="col" class="num">Suggestion to follow</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="row between wrap"><h2 class="h2" id="dm-h">Demand, intended supply and actual supply</h2><span class="cap">Sorted by gap</span></div>
+        <p class="meta" style="margin-top:4px">Compares like with like: members seeking a domain against creators serving it. Groups smaller than 5 are hidden.</p>
+        <div class="dtable tbl-wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th scope="col">Domain</th><th scope="col" class="num">Members seeking</th><th scope="col" class="num">Declared creators</th><th scope="col" class="num">Active creators</th><th scope="col" class="num">Eligible posts</th><th scope="col">Members per active creator</th><th scope="col">Gap</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="dcards" style="margin-top:10px">${cards}</div>
-        <details style="margin-top:10px"><summary class="cap" style="cursor:pointer;font-weight:600">What these mean</summary><ul class="cap stack" style="margin-top:6px"><li><b>Members seeking:</b> members with at least one goal in the domain.</li><li><b>Active creators:</b> posted at least one post classified to the domain in 30 days.</li><li><b>Eligible posts:</b> posts in the domain that Discover may show (not removed, not private).</li><li><b>Suggestion to follow:</b> share of creator suggestions for this domain that led to a follow within 7 days.</li></ul></details>
+        <details style="margin-top:10px"><summary class="cap" style="cursor:pointer;font-weight:600">What these mean</summary><ul class="cap stack" style="margin-top:6px"><li><b>Members seeking (demand):</b> members with at least one focus area in the domain.</li><li><b>Declared creators (intended supply):</b> members whose creator profile lists the subject.</li><li><b>Active creators (actual supply):</b> posted at least one post classified to the domain in 30 days.</li><li><b>Eligible posts:</b> posts Discover may show (not removed, not private).</li><li><b>Recruit:</b> few creators have even declared the subject. <b>Activate:</b> creators declared it but few are posting.</li></ul></details>
       </section>
-      <section class="card pad" aria-labelledby="un-h">
-        <h2 class="h2" id="un-h">Where to find more creators</h2>
-        <ul class="stack" style="margin-top:8px">
-          <li class="row" style="align-items:flex-start"><span class="status warn">${ic('alert', 'xs')} 1</span><span><b>Debt & budgeting</b>: 32 members per active creator. Invite people who already post about budgeting or paying off debt.</span></li>
-          <li class="row" style="align-items:flex-start"><span class="status warn">${ic('alert', 'xs')} 2</span><span><b>Marriage</b>: 21 per creator. Most posts are celebrations; few cover communication.</span></li>
-          <li class="row" style="align-items:flex-start"><span class="status warn">${ic('alert', 'xs')} 3</span><span><b>Identity & meaning</b>: 17 per creator, and only 9 posts this month.</span></li>
-        </ul>
-        <div class="private" style="margin-top:12px">${ic('lock', 'sm')}<span>Aggregates only. No member names, no individual goals, nothing shared with creators or advertisers. A group of 5 is a starting floor, not a guarantee of anonymity.</span></div>
-      </section>
+      <div class="two">
+        <section class="card pad" aria-labelledby="dv-h">
+          <h2 class="h2" id="dv-h">Declared vs observed</h2>
+          <p class="meta" style="margin-top:4px">What creators say they make, against what they actually post. Observed relies on automated classification, which can be wrong.</p>
+          <div class="tbl-wrap" tabindex="0" role="region" aria-label="Declared vs observed" style="margin-top:8px"><table class="tbl"><thead><tr><th scope="col">Subject</th><th scope="col" class="num">Declared</th><th scope="col" class="num">Observed</th><th scope="col">What it suggests</th></tr></thead><tbody>${decRows}</tbody></table></div>
+        </section>
+        <section class="card pad" aria-labelledby="un-h">
+          <h2 class="h2" id="un-h">Acquisition opportunities</h2>
+          <ul class="stack" style="margin-top:8px">
+            <li class="row" style="align-items:flex-start"><span class="status warn">Recruit</span><span><b>Debt & budgeting</b>: 32 members per active creator and only 5 declared. Invite people who already post about budgeting.</span></li>
+            <li class="row" style="align-items:flex-start"><span class="status merge">Activate</span><span><b>Marriage</b>: 14 declared, 6 posting. A content opportunity card could prompt the other 8.</span></li>
+            <li class="row" style="align-items:flex-start"><span class="status merge">Activate</span><span><b>Identity & meaning</b>: 7 declared, 2 posting, 9 posts this month.</span></li>
+          </ul>
+          <div class="private" style="margin-top:12px">${ic('lock', 'sm')}<span>Aggregates only. No member names and no individual focus areas. Declared subjects are counted, never listed by person. A group of 5 is a starting floor, not a guarantee of anonymity.</span></div>
+        </section>
+      </div>
     </div>`, '', { wide: true });
 }
 
 /* ---------- Render and events ---------- */
-const RENDER = { '1': scrRegAreas, '1b': scrRegInterests, '1c': scrRegDone, '2': scrGoals, '3': scrSettings, '4': scrDiscover, '5': scrWhy, '6': scrCreate, '6b': scrPublished, '7': scrTopics, '8': scrClique, '8b': scrProfileLoyal, '9': scrHome, '10': scrSplit, '11': scrTaxonomy, '12': scrDemand };
+const RENDER = { '3': scrSettings, '4': scrDiscover, '5': scrWhy, '6': scrCreate, '6b': scrPublished, '7': scrTopics, '8': scrClique, '8b': scrProfileLoyal, '9': scrHome, '10': scrSplit, '11': scrTaxonomy, '12': scrDemand, '13': scrCreatorProfile, '14': scrOpportunities };
+const isJourney = (id) => /^[abcd]-[a-z]+$/.test(id);
+const renderOf = (id) => (isJourney(id) ? () => obScreen(id) : RENDER[id]);
 const app = document.getElementById('app');
 const sel = document.getElementById('pv-sel');
 sel.innerHTML = SCREENS.map((s) => `<option value="${s.id}">${s.t}</option>`).join('');
@@ -998,9 +1195,10 @@ function toast(msg) {
 function render(keepFocus) {
   const active = document.activeElement;
   const key = active && active.dataset ? [active.dataset.act, active.dataset.id, active.dataset.i, active.dataset.input].join('|') : null;
-  app.innerHTML = RENDER[screen]();
-  sel.value = screen;
-  document.getElementById('pv-note').textContent = SCREENS.find((s) => s.id === screen).note;
+  app.innerHTML = renderOf(screen)();
+  const meta = SCREENS.find((s) => s.id === screen);
+  if (meta) sel.value = screen;
+  document.getElementById('pv-note').textContent = meta ? meta.note : 'Your own path through the journey: the steps follow your answers.';
   if (keepFocus && key) {
     const el = [...app.querySelectorAll('[data-act],[data-input]')].find((e) => [e.dataset.act, e.dataset.id, e.dataset.i, e.dataset.input].join('|') === key);
     if (el) { el.focus(); if (el.dataset.input && el.setSelectionRange) { const l = el.value.length; el.setSelectionRange(l, l); } }
@@ -1010,6 +1208,7 @@ function render(keepFocus) {
 }
 function go(id, resetState) {
   screen = id; if (resetState) S = freshState();
+  if (isJourney(id) && (resetState || !S.ob || S.ob.j !== id[0])) loadJourney(id[0]);
   if (id === '5') S.disc.sheet = true;
   if (id === '7' && resetState) { S.topics.items[0].s = 'kept'; S.topics.q = 'fam'; }
   if (id === '9') startHome();
@@ -1032,19 +1231,30 @@ app.addEventListener('click', (e) => {
   switch (a) {
     case 'noop': return;
     case 'go': return go(t.dataset.to);
-    case 'area': tog(S.reg.areas, id); break;
-    case 'interest': tog(S.reg.interests, id); break;
-    case 'dom': tog(S.goals.domains, id); break;
-    case 'out': { const p = S.goals.picked[t.dataset.d] || (S.goals.picked[t.dataset.d] = new Set()); tog(p, id); if (!p.has(id)) S.goals.focus.delete(id); break; }
-    case 'focus': tog(S.goals.focus, id); break;
+    case 'area': tog(S.ob.areas, id); break;
+    case 'dom': tog(S.ob.domains, id); break;
+    case 'out': { const p = S.ob.picked[t.dataset.d] || (S.ob.picked[t.dataset.d] = new Set()); tog(p, id); if (!p.has(id)) S.ob.prio.delete(id); break; }
+    case 'prio': tog(S.ob.prio, id); break;
+    case 'intent': tog(S.ob.intents, id); say(`Now ${obSteps(S.ob).length - 1} steps`); break;
+    case 'oint': tog(S.ob.interests, id); break;
+    case 'share': tog(S.ob.share, id); break;
+    case 'subj': tog(S.ob.subjects, id); break;
+    case 'otopic': tog(S.ob.topics, id); break;
+    case 'help': tog(S.ob.help, id); break;
+    case 'bg': tog(S.ob.bg, id); break;
+    case 'ofollow': tog(S.ob.followed, id); break;
+    case 'cpint': tog(S.cp.intents, id); toast('Saved'); break;
+    case 'cpshare': tog(S.cp.share, id); toast('Saved'); break;
+    case 'cpshow': S.cp.show = !S.cp.show; toast(S.cp.show ? 'Shown on your profile as self-described' : 'Hidden from your profile'); break;
+    case 'oppx': S.opp.add(i); toast('Thanks. We\'ll show fewer ideas like this.'); break;
     case 'sfocus': S.set.goals[i].focus = !S.set.goals[i].focus; toast('Saved. Discover updates in a few minutes.'); break;
     case 'up': { const g = S.set.goals; [g[i - 1], g[i]] = [g[i], g[i - 1]]; say(`Moved ${g[i - 1].o} up`); break; }
     case 'down': { const g = S.set.goals; [g[i + 1], g[i]] = [g[i], g[i + 1]]; say(`Moved ${g[i + 1].o} down`); break; }
     case 'rm': { const g = S.set.goals.splice(i, 1)[0]; toast(`Removed ${g.o}`); break; }
-    case 'pause': S.set.paused = !S.set.paused; toast(S.set.paused ? 'Goal-based suggestions paused' : 'Goal-based suggestions back on'); break;
+    case 'pause': S.set.paused = !S.set.paused; toast(S.set.paused ? 'Focus area suggestions paused' : 'Focus area suggestions back on'); break;
     case 'delask': S.set.confirm = true; break;
     case 'delcancel': S.set.confirm = false; break;
-    case 'delall': S.set.goals = []; S.set.confirm = false; toast('All goals deleted'); break;
+    case 'delall': S.set.goals = []; S.set.confirm = false; toast('All focus areas deleted'); break;
     case 'why': S.disc.sheet = true; screen = '5'; render(); return;
     case 'closesheet': S.disc.sheet = false; break;
     case 'notrel': S.disc.sheet = false; S.disc.hidden = true; render(); toast('Hidden. You\'ll see less like this.'); return;
@@ -1071,6 +1281,7 @@ app.addEventListener('click', (e) => {
 app.addEventListener('input', (e) => {
   const k = e.target.dataset.input;
   if (k === 'tq') { S.topics.q = e.target.value; render(true); }
+  if (k === 'bgt') { S.ob.bgText = e.target.value; }
   if (k === 'note') { S.tax.note = e.target.value; const b = app.querySelector('[data-act="tpub"]'); if (b) b.disabled = S.tax.note.trim().length < 10; }
 });
 document.addEventListener('keydown', (e) => {
@@ -1079,11 +1290,11 @@ document.addEventListener('keydown', (e) => {
   else if (screen === '7') go('6b');
 });
 sel.addEventListener('change', () => go(sel.value, true));
-const idx = () => SCREENS.findIndex((s) => s.id === screen);
+const idx = () => Math.max(0, SCREENS.findIndex((s) => s.id === screen));
 document.getElementById('pv-prev').onclick = () => go(SCREENS[(idx() + SCREENS.length - 1) % SCREENS.length].id, true);
 document.getElementById('pv-next').onclick = () => go(SCREENS[(idx() + 1) % SCREENS.length].id, true);
 document.getElementById('pv-reset').onclick = () => go(screen, true);
-const fromHash = () => { const m = location.hash.match(/s=([0-9a-z]+)/); return m && RENDER[m[1]] ? m[1] : '1'; };
+const fromHash = () => { const m = location.hash.match(/s=([0-9a-z-]+)/); return m && (RENDER[m[1]] || isJourney(m[1])) ? m[1] : 'a-name'; };
 window.addEventListener('hashchange', () => { const id = fromHash(); if (id !== screen) go(id, true); });
 go(fromHash(), true);
 </script>
