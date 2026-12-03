@@ -4,7 +4,9 @@
 // orphan topics or capabilities, every domain has at least one outcome, every
 // dimension has an "other" domain, sensitivity flags present and valid, high
 // sensitivity interests never inferable, deprecated nodes replaced correctly,
-// and the worked examples use real IDs.
+// the worked examples use real IDs, and the creator intelligence nodes
+// (CR-02 to CR-06: intents, sharing intents, creator backgrounds, creator
+// outcome wording) are consistent.
 //
 //   node scripts/taxonomy/validate.mjs [taxonomy-dir]
 //
@@ -22,8 +24,9 @@ const STATUSES = ['active', 'deprecated', 'proposed']
 const KINDS = {
   dim: 'dimension', dom: 'domain', goal: 'goal', prb: 'problem', out: 'outcome', cap: 'capability',
   int: 'interest', top: 'topic', pur: 'purpose', fmt: 'format', per: 'perspective',
+  itn: 'intent', shr: 'sharing_intent', bkg: 'background', qst: 'question',
 }
-const SENSITIVE_KINDS = ['dimension', 'domain', 'goal', 'problem', 'outcome', 'capability', 'interest', 'topic']
+const SENSITIVE_KINDS = ['dimension', 'domain', 'goal', 'problem', 'outcome', 'capability', 'interest', 'topic', 'background']
 
 export function validate(matrix, content) {
   const errors = []
@@ -34,6 +37,8 @@ export function validate(matrix, content) {
     ['dimension', matrix.dimensions], ['domain', matrix.domains], ['goal', matrix.goals], ['problem', matrix.problems],
     ['outcome', matrix.outcomes], ['capability', matrix.capabilities], ['interest', content.interests], ['topic', content.topics],
     ['purpose', content.purposes], ['format', content.formats], ['perspective', content.perspectives],
+    ['intent', content.intents], ['sharing_intent', content.sharing_intents], ['background', content.creator_backgrounds],
+    ['question', content.questions],
   ]
 
   if (matrix.release !== content.needs_matrix_release || content.release !== matrix.content_taxonomy_release) {
@@ -135,7 +140,58 @@ export function validate(matrix, content) {
     }
   }
 
+  // 8. Creator intelligence (CR-02 to CR-06).
+  for (const i of active(content.intents)) {
+    refs(i.id, i.questions, 'question')
+    if (i.grants_nothing !== true) err(`${i.id}: an intent must grant nothing (CR-01, CR-08)`)
+  }
+  for (const s of active(content.sharing_intents)) {
+    refs(s.id, s.purposes, 'purpose')
+    const expected = (s.purposes ?? []).some((p) => GOAL_PURPOSES.includes(p))
+    if (s.asks_creator_outcomes !== expected) err(`${s.id}: asks_creator_outcomes must be ${expected} (CR-05: educate, equip or inspire only)`)
+  }
+  for (const b of active(content.creator_backgrounds)) {
+    ref(b.id, b.related_perspective, 'perspective', { allowNull: true })
+    if (b.declaration !== 'self_declared' || b.verification_supported !== false) err(`${b.id}: must be self-declared with no verification in MVP (CR-06, CR-12)`)
+    if (b.public_default !== false) err(`${b.id}: must be private by default`)
+    if (b.related_perspective === 'per.faith_based' && b.sensitivity !== 'high') err(`${b.id}: faith background must be high sensitivity`)
+  }
+  for (const o of active(matrix.outcomes)) {
+    if (typeof o.creator_selectable !== 'boolean') err(`${o.id}: creator_selectable missing`)
+    else if (o.creator_selectable && !o.creator_label) err(`${o.id}: creator_selectable outcome needs creator_label`)
+    if (o.open && o.creator_selectable) err(`${o.id}: an open outcome cannot be offered to creators`)
+  }
+
   return { errors, counts: Object.fromEntries(collections.map(([k, l]) => [k, (l ?? []).length])) }
+}
+
+// Topics under a list of subjects (interest IDs expand to their topics; topic IDs stay).
+function expandSubjects(subjectIds, content) {
+  const out = new Set()
+  for (const id of subjectIds) {
+    if (id.startsWith('top.')) out.add(id)
+    else for (const t of content.topics) if (t.interest === id && t.status !== 'deprecated') out.add(t.id)
+  }
+  return out
+}
+
+// CR-05: the outcomes a creator is offered, narrowed to what their subjects can serve.
+export function creatorOutcomesForSubjects(subjectIds, matrix, content) {
+  const topics = expandSubjects(subjectIds, content)
+  const caps = new Set(matrix.capabilities.filter((c) => c.status !== 'deprecated' && c.topics.some((t) => topics.has(t))).map((c) => c.id))
+  return matrix.outcomes.filter((o) => o.creator_selectable && o.status !== 'deprecated' && o.capabilities.some((c) => caps.has(c))).map((o) => o.id)
+}
+
+// Doc 11: subject suggestions for a Learn plus Create member, from the focus
+// areas (dimension or domain IDs) they chose. Only standard sensitivity
+// subjects are pre-ticked, because creator subjects can be made public.
+export function subjectSuggestionsForFocus(focusIds, matrix, content) {
+  const goals = matrix.goals.filter((g) => g.status !== 'deprecated' && focusIds.some((f) => g.domain === f || g.domain.startsWith(`${f.replace(/^dim\./, 'dom.')}.`)))
+  const topics = new Set(goals.flatMap((g) => topicsForGoal(g.id, matrix)))
+  const byId = Object.fromEntries(content.topics.map((t) => [t.id, t]))
+  const interests = Object.fromEntries(content.interests.map((i) => [i.id, i]))
+  const ids = [...new Set([...topics].map((t) => byId[t]?.interest).filter(Boolean))].sort()
+  return ids.map((id) => ({ subject: id, preselect: interests[id].sensitivity === 'standard' }))
 }
 
 // The deterministic goal matching rule proposed in doc 04 section 7. A post is

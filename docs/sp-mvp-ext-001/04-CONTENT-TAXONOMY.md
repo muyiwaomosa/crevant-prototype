@@ -4,7 +4,7 @@ SP-MVP-EXT-001, work package WP1, requirements CI-01 to CI-06 and DI-01, decisio
 
 **Status: PROPOSAL for founder review. Nothing here is approved.** No migration is included; tables in section 8 are a design sketch only.
 
-Machine readable seed: `docs/sp-mvp-ext-001/taxonomy/content-taxonomy.v0.1.json`. It shares release `tx-0.1` with the Human Needs Matrix (`03-HUMAN-NEEDS-MATRIX.md`, `needs-matrix.v0.1.json`). Check both with `node scripts/taxonomy/validate.mjs` and `node --test scripts/taxonomy/validate.test.mjs` (17 tests; this folder is not in the `npm test` glob, which only covers `scripts/*.test.mjs`).
+Machine readable seed: `docs/sp-mvp-ext-001/taxonomy/content-taxonomy.v0.1.json`. It shares release `tx-0.1` with the Human Needs Matrix (`03-HUMAN-NEEDS-MATRIX.md`, `needs-matrix.v0.1.json`). Check both with `node scripts/taxonomy/validate.mjs` and `node --test scripts/taxonomy/validate.test.mjs` (25 tests; this folder is not in the `npm test` glob, which only covers `scripts/*.test.mjs`).
 
 ## 1. Principles
 
@@ -27,6 +27,8 @@ Machine readable seed: `docs/sp-mvp-ext-001/taxonomy/content-taxonomy.v0.1.json`
 | Perspective | personal experience, professional, faith based, research based, opinion | AI only when explicitly evidenced in the post | No |
 | Commercial | true or false | AI suggestion or creator declaration | No (default false) |
 | Provenance | source, confidence, release, model, revision, inputs, review state | System | Always |
+
+Creator-side facets on the same taxonomy (requirements CR-03 to CR-06) describe a **creator**, never a post: sharing intents, subjects, creator outcomes and background (section 10).
 
 ## 3. Topics
 
@@ -198,7 +200,66 @@ The classifier is given only the current release's active topic, purpose and per
 * **Perspective is the riskiest facet.** "Faith based" and "professional" labels can be wrong and can look like endorsements. Keep them out of anything public in MVP; use them only for private matching and founder reporting.
 * **Founder admin cost.** A Control Center editor for nodes, edges and releases is real work (an editor, validation, publish and audit). **Simpler alternative for the pilot:** keep the taxonomy in these JSON files, load it by a migration, and let Control Center change only labels, synonyms, sort order and active or deprecated status. Build the full editor only if pilot demand shows frequent structural changes. This draft recommends the simpler path for MVP.
 
-## 10. Open founder decisions (D01, with recommendations)
+## 10. Creator intelligence facets (CR-01 to CR-12)
+
+The founder's Creator Intelligence and Supply Profiling addition (cited as CR-01 to CR-12 to avoid clashing with CI-01 to CI-06) reuses this taxonomy rather than adding a second one. The registration flow that asks these questions is in `11-REGISTRATION-ARCHITECTURE.md`. Everything below is in `content-taxonomy.v0.1.json` and checked by the validator.
+
+### 10.1 Sharing intents mapped to content purposes (CR-03)
+
+"What would you like to share?" Multi-select, optional, editable.
+
+| Sharing option (`shr.*`) | Content purposes it corresponds to | Asks "How would you like your content to help people?" (CR-05) |
+|---|---|---|
+| Teaching and education | educate, equip | Yes |
+| Inspiration and encouragement | inspire | Yes |
+| Personal life and experiences | express, connect | No |
+| Entertainment and creativity | entertain, express | No |
+| Conversations and perspectives | connect, express, ask (proposed) | No |
+
+The mapping is the bridge between what a creator **intends** to share and what the classifier **observes** in their posts (purpose labels), so the two can be compared without any new vocabulary. If the founder does not approve "ask" (T1), the last row simply maps to connect and express. The validator refuses a sharing option whose outcome question does not follow its purposes.
+
+### 10.2 Creator subjects (CR-04)
+
+"What do you enjoy creating content about?" uses the **same IDs as post classification**: interests (`int.*`) as subjects, and optional specific topics (`top.*`) beneath a chosen subject. Because declared subjects and observed post topics share IDs, declared and observed supply compare directly (CR-07, CR-10).
+
+* **Reuse:** the existing `social.creator_topics` (max 3 interest slugs, `20261211000000`) already is "declared subjects" at interest level. It is extended, not replaced: the five proposed interests are added to `social.topics`, and finer topics go in a companion store (doc 11, section 7).
+* **Never restricts publishing** (CR-08). A creator who declared Food may post about anything; the composer's topic picker still offers every topic.
+* **Pre-fill** (doc 11): suggestions come from interests and, for Learn plus Create members, from chosen focus areas. Only standard sensitivity subjects are pre-ticked; elevated and high ones are suggested unticked, because subjects can be shown on a profile and a private focus area must never leak into a public profile by default. The validator test suite checks this (`subjectSuggestionsForFocus`).
+* **Cap:** recommend raising the creator subject cap from 3 to 5 to match interests (one constant and one SQL check), with any number of specific topics up to 10.
+
+### 10.3 Creator outcomes (CR-05)
+
+Only when a chosen sharing option maps to educate, equip or inspire. Options are the Human Needs Matrix outcomes, with creator wording (`creator_label`, for example "Help people toward healthier communication"), **narrowed to outcomes the creator's subjects can serve** (outcome to capability to topic, `creatorOutcomesForSubjects`). A leadership creator sees career and working-relationship outcomes, not debt. Two outcomes are never offered to creators: "Feeling supported" (support in hard times is signposting, not something a creator should claim) and the "Other or not sure" placeholder. A creator outcome describes intended content. It is not a claim of expertise or results (CR-12), and it is never pre-filled from the creator's own private focus areas (wanting to pay off debt is not the same as teaching it).
+
+### 10.4 Creator background (CR-06)
+
+| Background (`bkg.*`) | Related post perspective | Sensitivity | Note |
+|---|---|---|---|
+| Professional expertise | professional | elevated | May reveal employer or occupation |
+| Personal experience | personal experience | elevated | May reveal life events |
+| Formal education or qualifications | none | standard | Never shown as a credential |
+| Research and independent learning | research based | standard | |
+| Faith and personal values | faith based | **high** | Religious belief is special category data |
+| Hobbies and creative interests | none | standard | |
+| Everyday life | none | standard | |
+
+Rules (all enforced by the validator):
+
+* `declaration: self_declared` only. `verification_supported: false`; the value `verified` is **reserved** for a later release and unused in the MVP (CR-12). The interface wording is "In their own words", never "Verified", "Expert" or a badge.
+* Private by default (`public_default: false`). The optional description (140 characters) is public only if the creator turns it on. Faith and personal values is never used for ads, never inferred, and counted in founder reports only above the sensitive thresholds of doc 09 section 10.
+* Background describes the creator; perspective (section 5) describes a post. They are linked (`related_perspective`) so the founder can see declared versus observed, but neither overwrites the other (CR-07) and neither is a quality signal.
+
+### 10.5 Three intelligence sources (CR-07)
+
+| Source | What | Where it comes from | Can it change the others? |
+|---|---|---|---|
+| Declared | Intents, sharing intents, subjects, creator outcomes, background | The creator, in onboarding or Settings | Never overwritten by anything |
+| Observed | Topics, purposes and perspectives of the creator's own published posts | Accepted classifications (doc 05), aggregated per creator | No. May prompt the creator privately to add a subject; never applied automatically |
+| Impact | How appropriate audiences responded | Saves, follows after a Discover suggestion, "Not relevant" dismissals and reports, per creator and topic, normalised by exposure, minimum counts | No. Bounded tie-breaker only, never proof of expertise or quality |
+
+No source infers anything sensitive about the creator or the audience. Popularity (likes, follower counts, views) is not an input to any of them, consistent with check 058 for Discover.
+
+## 11. Open founder decisions (D01, with recommendations)
 
 | # | Decision | Recommendation |
 |---|---|---|
@@ -208,3 +269,6 @@ The classifier is given only the current release's active topic, purpose and per
 | T4 | Goal share of For you | Illustrative cap of half, with existing exploration slots kept |
 | T5 | Admin scope for MVP | Simple path in section 9: JSON seed by migration, Control Center edits wording, synonyms and status only |
 | T6 | Who owns mappings | Founder owns wording and priorities; a named reviewer checks high sensitivity mappings before publish |
+| T7 | Creator background in onboarding or later (CR-06) | Later: Settings plus one prompt after a creator's third post. Keeps onboarding under 2 minutes |
+| T8 | Creator subject cap | Raise from 3 to 5, plus up to 10 specific topics |
+| T9 | Creator outcome wording | Approve "Help people toward ..." pattern; review high sensitivity outcomes (debt, emotional balance, faith) individually |

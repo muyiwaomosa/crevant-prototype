@@ -19,7 +19,9 @@
     "skills": "Capability IDs from the needs matrix. Not classified in MVP; derived. Field reserved.",
     "perspective": "Zero or more from perspectives[]; only when explicitly evidenced in the post. Never inferred about members.",
     "commercial": "Boolean flag: the post promotes something the author sells or is paid to promote.",
-    "provenance": "See provenance_fields[]."
+    "provenance": "See provenance_fields[].",
+    "creator_subjects": "CR-04: interests[] as subjects and topics[] as optional specific topics. Declared by the creator; never restricts what they may publish.",
+    "creator_background": "CR-06: creator_backgrounds[]. Self-declared only in MVP; the verified value is reserved and unused. Describes the creator, never a post; not inferred."
   },
   "interests": [
     {
@@ -1478,5 +1480,239 @@
       "derived_outcomes": [],
       "notes": "Promotion is a commercial flag, not a purpose. Discover can demote or exclude commercial posts from goal matching (proposal)."
     }
+  ],
+  "intents": [
+    {
+      "id": "itn.learn_grow",
+      "label": "Learn and grow",
+      "member_help": "Find people and posts that help with the things you are working on",
+      "questions": [
+        "qst.focus_areas"
+      ],
+      "grants_nothing": true,
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "itn.connect_explore",
+      "label": "Connect and explore",
+      "member_help": "Follow people and enjoy posts about what you love",
+      "questions": [
+        "qst.interests"
+      ],
+      "grants_nothing": true,
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "itn.create_share",
+      "label": "Create and share",
+      "member_help": "Share your own posts and build an audience",
+      "questions": [
+        "qst.sharing",
+        "qst.subjects",
+        "qst.creator_outcomes"
+      ],
+      "grants_nothing": true,
+      "sort_order": 30,
+      "status": "active"
+    }
+  ],
+  "questions": [
+    {
+      "id": "qst.focus_areas",
+      "prompt": "Which parts of life are you focusing on?",
+      "source": "needs matrix dimensions, domains and focus areas",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.interests",
+      "prompt": "What are you into?",
+      "source": "interests (social.member_topics, existing step)",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.sharing",
+      "prompt": "What would you like to share?",
+      "source": "sharing_intents",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.subjects",
+      "prompt": "What do you enjoy creating content about?",
+      "source": "interests and optional specific topics",
+      "rule": "optional"
+    },
+    {
+      "id": "qst.creator_outcomes",
+      "prompt": "How would you like your content to help people?",
+      "source": "needs matrix outcomes with creator_selectable true; shown only when a chosen sharing intent enables it",
+      "rule": "optional, conditional"
+    },
+    {
+      "id": "qst.background",
+      "prompt": "What shapes what you share?",
+      "source": "creator_backgrounds; recommended for Settings and a later prompt, not onboarding",
+      "rule": "optional, deferred"
+    }
+  ],
+  "sharing_intents": [
+    {
+      "id": "shr.teaching",
+      "label": "Teaching and education",
+      "purposes": [
+        "pur.educate",
+        "pur.equip"
+      ],
+      "asks_creator_outcomes": true,
+      "sort_order": 10,
+      "status": "active"
+    },
+    {
+      "id": "shr.inspiration",
+      "label": "Inspiration and encouragement",
+      "purposes": [
+        "pur.inspire"
+      ],
+      "asks_creator_outcomes": true,
+      "sort_order": 20,
+      "status": "active"
+    },
+    {
+      "id": "shr.personal_life",
+      "label": "Personal life and experiences",
+      "purposes": [
+        "pur.express",
+        "pur.connect"
+      ],
+      "asks_creator_outcomes": false,
+      "sort_order": 30,
+      "status": "active"
+    },
+    {
+      "id": "shr.entertainment",
+      "label": "Entertainment and creativity",
+      "purposes": [
+        "pur.entertain",
+        "pur.express"
+      ],
+      "asks_creator_outcomes": false,
+      "sort_order": 40,
+      "status": "active"
+    },
+    {
+      "id": "shr.conversations",
+      "label": "Conversations and perspectives",
+      "purposes": [
+        "pur.connect",
+        "pur.express",
+        "pur.ask"
+      ],
+      "asks_creator_outcomes": false,
+      "sort_order": 50,
+      "status": "active"
+    }
+  ],
+  "creator_backgrounds": [
+    {
+      "id": "bkg.professional",
+      "label": "Professional expertise",
+      "related_perspective": "per.professional",
+      "sensitivity": "elevated",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 10,
+      "status": "active",
+      "note": "Reveals employer or occupation when described."
+    },
+    {
+      "id": "bkg.personal_experience",
+      "label": "Personal experience",
+      "related_perspective": "per.personal_experience",
+      "sensitivity": "elevated",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 20,
+      "status": "active",
+      "note": "May reveal life events; description optional."
+    },
+    {
+      "id": "bkg.education",
+      "label": "Formal education or qualifications",
+      "related_perspective": null,
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 30,
+      "status": "active",
+      "note": "Self-declared; never shown as a credential (CR-12)."
+    },
+    {
+      "id": "bkg.research_learning",
+      "label": "Research and independent learning",
+      "related_perspective": "per.research_based",
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 40,
+      "status": "active"
+    },
+    {
+      "id": "bkg.faith_values",
+      "label": "Faith and personal values",
+      "related_perspective": "per.faith_based",
+      "sensitivity": "high",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 50,
+      "status": "active",
+      "note": "Religious belief is special category data: private by default, never used for ads or inference, public only by the creator's explicit choice."
+    },
+    {
+      "id": "bkg.hobbies_creative",
+      "label": "Hobbies and creative interests",
+      "related_perspective": null,
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 60,
+      "status": "active"
+    },
+    {
+      "id": "bkg.everyday_life",
+      "label": "Everyday life",
+      "related_perspective": null,
+      "sensitivity": "standard",
+      "declaration": "self_declared",
+      "verification_supported": false,
+      "verified_value_reserved": "verified",
+      "public_default": false,
+      "description_max_chars": 140,
+      "sort_order": 70,
+      "status": "active"
+    }
+  ],
+  "creator_subject_rules": [
+    "Subjects are chosen from interests[]; specific topics from topics[] beneath a chosen subject. Same IDs as post classification, so declared and observed supply compare directly (CR-07).",
+    "Declaring a subject never restricts publishing on any other subject (CR-08).",
+    "Pre-fill (doc 11): suggestions come from the member's interests and, for Learn plus Create, from chosen focus-area domains. Only standard sensitivity subjects are pre-ticked; elevated and high are suggested unticked, because creator subjects can be made public."
   ]
 }

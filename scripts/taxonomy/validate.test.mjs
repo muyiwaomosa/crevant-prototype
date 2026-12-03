@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { validate, loadSeeds, DEFAULT_DIR, goalMatches, topicsForGoal } from './validate.mjs'
+import { validate, loadSeeds, DEFAULT_DIR, goalMatches, topicsForGoal, creatorOutcomesForSubjects, subjectSuggestionsForFocus } from './validate.mjs'
 
 const fresh = () => structuredClone(loadSeeds(DEFAULT_DIR))
 const has = (errors, text) => assert.ok(errors.some((e) => e.includes(text)), `expected an error containing "${text}", got:\n${errors.join('\n')}`)
@@ -122,4 +122,71 @@ test('detects worked examples that drift from the matching rule', () => {
   const { matrix, content } = fresh()
   content.examples.find((x) => x.id === 'ex.05').derived_outcomes = ['out.career_progress']
   has(validate(matrix, content).errors, 'differ from the matching rule')
+})
+
+// ---- Creator intelligence (CR-01 to CR-12)
+
+test('CR-03: each sharing option maps to content purposes, and only educate, equip or inspire ask for outcomes', () => {
+  const { content } = fresh()
+  const map = Object.fromEntries(content.sharing_intents.map((s) => [s.label, s]))
+  assert.deepEqual(Object.keys(map), ['Teaching and education', 'Inspiration and encouragement', 'Personal life and experiences', 'Entertainment and creativity', 'Conversations and perspectives'])
+  assert.deepEqual(map['Teaching and education'].purposes, ['pur.educate', 'pur.equip'])
+  assert.equal(map['Teaching and education'].asks_creator_outcomes, true)
+  assert.equal(map['Inspiration and encouragement'].asks_creator_outcomes, true)
+  assert.equal(map['Personal life and experiences'].asks_creator_outcomes, false)
+  assert.equal(map['Entertainment and creativity'].asks_creator_outcomes, false)
+  assert.equal(map['Conversations and perspectives'].asks_creator_outcomes, false)
+})
+
+test('CR-02: three intents, none of them grants anything', () => {
+  const { content } = fresh()
+  assert.deepEqual(content.intents.map((i) => i.label), ['Learn and grow', 'Connect and explore', 'Create and share'])
+  assert.ok(content.intents.every((i) => i.grants_nothing === true))
+})
+
+test('CR-06: backgrounds are self-declared, private by default, faith is high sensitivity', () => {
+  const { content } = fresh()
+  assert.equal(content.creator_backgrounds.length, 7)
+  assert.equal(content.creator_backgrounds.find((b) => b.id === 'bkg.faith_values').sensitivity, 'high')
+  assert.ok(content.creator_backgrounds.every((b) => b.declaration === 'self_declared' && b.verification_supported === false && b.public_default === false))
+})
+
+test('detects a background that claims verification or is public by default', () => {
+  const { matrix, content } = fresh()
+  content.creator_backgrounds[0].verification_supported = true
+  content.creator_backgrounds[1].public_default = true
+  const { errors } = validate(matrix, content)
+  has(errors, 'must be self-declared')
+  has(errors, 'must be private by default')
+})
+
+test('detects a faith background below high sensitivity', () => {
+  const { matrix, content } = fresh()
+  content.creator_backgrounds.find((b) => b.id === 'bkg.faith_values').sensitivity = 'elevated'
+  has(validate(matrix, content).errors, 'faith background must be high sensitivity')
+})
+
+test('detects a sharing intent whose outcome question does not follow its purposes', () => {
+  const { matrix, content } = fresh()
+  content.sharing_intents.find((s) => s.id === 'shr.entertainment').asks_creator_outcomes = true
+  has(validate(matrix, content).errors, 'asks_creator_outcomes must be false')
+})
+
+test('CR-05: a leadership creator is offered career outcomes, never the support or explore outcomes', () => {
+  const { matrix, content } = fresh()
+  const outs = creatorOutcomesForSubjects(['top.leadership'], matrix, content)
+  assert.ok(outs.includes('out.career_progress') && outs.includes('out.effective_leadership'))
+  assert.ok(!outs.includes('out.debt_free'))
+  const all = creatorOutcomesForSubjects(content.interests.map((i) => i.id), matrix, content)
+  assert.ok(!all.includes('out.supported') && !all.includes('out.explore_area'))
+})
+
+test('doc 11 dedup: a Learn plus Create member focused on marriage gets subject suggestions, sensitive ones unticked', () => {
+  const { matrix, content } = fresh()
+  const s = subjectSuggestionsForFocus(['dom.relationships.marriage'], matrix, content)
+  const rel = s.find((x) => x.subject === 'int.relationships')
+  assert.ok(rel, 'relationships suggested')
+  assert.equal(rel.preselect, false)
+  const career = subjectSuggestionsForFocus(['dim.career'], matrix, content)
+  assert.ok(career.some((x) => x.subject === 'int.career' && x.preselect === true))
 })

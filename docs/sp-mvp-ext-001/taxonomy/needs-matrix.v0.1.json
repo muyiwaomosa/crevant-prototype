@@ -14,7 +14,8 @@
     "Members choose goals (aspirations), never problems. Only the goal ID is stored against a member. Problems exist so content can be matched; they are never stored about a member or shown to them.",
     "Every selection is optional and multi-select. Priorities rank, they never exclude.",
     "Every dimension has an \"Other or not sure\" domain.",
-    "Goals are private. Sensitivity governs inference, analytics, ads and advice safety, not whether a goal is private (all goals are private)."
+    "Goals are private. Sensitivity governs inference, analytics, ads and advice safety, not whether a goal is private (all goals are private).",
+    "CR-05: creators may choose outcomes (creator_label) to describe how their educate, equip or inspire content helps. A creator outcome is a description of intended content, never a claim of expertise or results (CR-12), and is never pre-filled from the creator's own private focus areas."
   ],
   "dimensions": [
     {
@@ -1779,6 +1780,8 @@
         "cap.expressing_needs",
         "cap.conflict_resolution"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward healthier communication",
       "status": "active"
     },
     {
@@ -1791,6 +1794,8 @@
         "cap.active_listening",
         "cap.expressing_needs"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward deeper connection",
       "status": "active"
     },
     {
@@ -1803,6 +1808,8 @@
         "cap.compatibility",
         "cap.expressing_needs"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward healthy dating",
       "status": "active"
     },
     {
@@ -1815,6 +1822,8 @@
         "cap.social_skills",
         "cap.values_clarity"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a compatible partner",
       "status": "active"
     },
     {
@@ -1827,6 +1836,8 @@
         "cap.quality_time",
         "cap.child_development"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward stronger family bonds",
       "status": "active"
     },
     {
@@ -1838,6 +1849,8 @@
         "cap.family_routines",
         "cap.time_management"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward calmer family routines",
       "status": "active"
     },
     {
@@ -1849,6 +1862,8 @@
         "cap.child_development",
         "cap.family_routines"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward confident parenting",
       "status": "active"
     },
     {
@@ -1861,6 +1876,8 @@
         "cap.active_listening",
         "cap.volunteering"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward belonging",
       "status": "active"
     },
     {
@@ -1872,6 +1889,8 @@
         "cap.boundaries",
         "cap.expressing_needs"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward respectful boundaries",
       "status": "active"
     },
     {
@@ -1883,6 +1902,8 @@
         "cap.debt_repayment",
         "cap.budgeting"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward freedom from debt",
       "status": "active"
     },
     {
@@ -1894,6 +1915,8 @@
         "cap.budgeting",
         "cap.saving"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward financial stability",
       "status": "active"
     },
     {
@@ -1906,6 +1929,8 @@
         "cap.budgeting",
         "cap.investing_literacy"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward financial security",
       "status": "active"
     },
     {
@@ -1917,6 +1942,8 @@
         "cap.investing_literacy",
         "cap.saving"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward long term wealth",
       "status": "active"
     },
     {
@@ -1929,6 +1956,8 @@
         "cap.income_skills",
         "cap.career_planning"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward higher income",
       "status": "active"
     },
     {
@@ -1941,6 +1970,8 @@
         "cap.idea_validation",
         "cap.sales"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward extra income",
       "status": "active"
     },
     {
@@ -1953,6 +1984,8 @@
         "cap.budgeting",
         "cap.conflict_resolution"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward financial teamwork",
       "status": "active"
     },
     {
@@ -1965,6 +1998,8 @@
         "cap.child_development",
         "cap.budgeting"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward money-wise kids",
       "status": "active"
     },
     {
@@ -1978,6 +2013,8 @@
         "cap.networking",
         "cap.career_planning"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward career progress",
       "status": "active"
     },
     {
@@ -1990,6 +2027,8 @@
         "cap.giving_feedback",
         "cap.conflict_resolution"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward good working relationships",
       "status": "active"
     },
     {
@@ -2002,6 +2041,8 @@
         "cap.networking",
         "cap.career_planning"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a new role",
       "status": "active"
     },
     {
@@ -2014,6 +2055,8 @@
         "cap.values_clarity",
         "cap.reflection"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward career clarity",
       "status": "active"
     },
     {
@@ -2026,6 +2069,8 @@
         "cap.giving_feedback",
         "cap.active_listening"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward effective leadership",
       "status": "active"
     },
     {
@@ -2038,6 +2083,8 @@
         "cap.sales",
         "cap.business_operations"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a viable business",
       "status": "active"
     },
     {
@@ -2050,6 +2097,8 @@
         "cap.business_operations",
         "cap.leadership"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a growing business",
       "status": "active"
     },
     {
@@ -2061,6 +2110,8 @@
         "cap.learning_skills",
         "cap.career_planning"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward job-ready skills",
       "status": "active"
     },
     {
@@ -2072,6 +2123,8 @@
         "cap.exercise_habits",
         "cap.habit_building"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward sustainable fitness",
       "status": "active"
     },
     {
@@ -2083,6 +2136,8 @@
         "cap.exercise_habits",
         "cap.goal_setting"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward an athletic goal reached",
       "status": "active"
     },
     {
@@ -2095,6 +2150,8 @@
         "cap.cooking",
         "cap.habit_building"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward sustainable eating",
       "status": "active"
     },
     {
@@ -2106,6 +2163,8 @@
         "cap.sleep_habits",
         "cap.stress_management"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward restful sleep",
       "status": "active"
     },
     {
@@ -2118,6 +2177,8 @@
         "cap.habit_building",
         "cap.time_management"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward healthier routines",
       "status": "active"
     },
     {
@@ -2130,6 +2191,8 @@
         "cap.stress_management",
         "cap.reflection"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward emotional balance",
       "status": "active"
     },
     {
@@ -2140,6 +2203,8 @@
       "capabilities": [
         "cap.asking_for_support"
       ],
+      "creator_selectable": false,
+      "creator_note": "Support in hard times is signposting to real help, not something a creator should claim to provide (CR-12).",
       "status": "active"
     },
     {
@@ -2152,6 +2217,8 @@
         "cap.values_clarity",
         "cap.goal_setting"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward clarity of purpose",
       "status": "active"
     },
     {
@@ -2164,6 +2231,8 @@
         "cap.mentoring",
         "cap.values_clarity"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward meaningful contribution",
       "status": "active"
     },
     {
@@ -2175,6 +2244,8 @@
         "cap.spiritual_practices",
         "cap.reflection"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward spiritual growth",
       "status": "active"
     },
     {
@@ -2186,6 +2257,8 @@
         "cap.reflection",
         "cap.spiritual_practices"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward spiritual exploration",
       "status": "active"
     },
     {
@@ -2197,6 +2270,8 @@
         "cap.values_clarity",
         "cap.reflection"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward living your values",
       "status": "active"
     },
     {
@@ -2209,6 +2284,8 @@
         "cap.goal_setting",
         "cap.time_management"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward follow-through",
       "status": "active"
     },
     {
@@ -2220,6 +2297,8 @@
         "cap.time_management",
         "cap.habit_building"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward focused time",
       "status": "active"
     },
     {
@@ -2231,6 +2310,8 @@
         "cap.self_confidence",
         "cap.expressing_needs"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward self-confidence",
       "status": "active"
     },
     {
@@ -2243,6 +2324,8 @@
         "cap.active_listening",
         "cap.expressing_needs"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward confident communication",
       "status": "active"
     },
     {
@@ -2254,6 +2337,8 @@
         "cap.learning_skills",
         "cap.creative_skills"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a new skill",
       "status": "active"
     },
     {
@@ -2265,6 +2350,8 @@
         "cap.habit_building",
         "cap.learning_skills"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward a reading habit",
       "status": "active"
     },
     {
@@ -2276,6 +2363,8 @@
         "cap.creative_skills",
         "cap.time_management"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward enjoyable activities",
       "status": "active"
     },
     {
@@ -2287,6 +2376,8 @@
         "cap.travel_planning",
         "cap.budgeting"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward memorable travel",
       "status": "active"
     },
     {
@@ -2298,6 +2389,8 @@
         "cap.cooking",
         "cap.home_management"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward an enjoyable home life",
       "status": "active"
     },
     {
@@ -2309,6 +2402,8 @@
         "cap.networking",
         "cap.mentoring"
       ],
+      "creator_selectable": true,
+      "creator_label": "Help people toward guidance found",
       "status": "active"
     },
     {
@@ -2317,9 +2412,11 @@
       "member_label": "Ideas to explore",
       "sensitivity": "standard",
       "capabilities": [],
-      "status": "active",
       "open": true,
-      "note": "Used only by \"Something else, or not sure yet\". Matches the dimension's explore_topics instead of capabilities."
+      "note": "Used only by \"Something else, or not sure yet\". Matches the dimension's explore_topics instead of capabilities.",
+      "creator_selectable": false,
+      "creator_note": "Member-side placeholder for \"Other or not sure\".",
+      "status": "active"
     }
   ],
   "capabilities": [

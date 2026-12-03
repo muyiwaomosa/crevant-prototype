@@ -168,25 +168,40 @@ export class LoyaltyEngine {
         const seen = this.consumedByStint.get(stint.id);
         const consumed = posts.filter((p) => seen.has(p)).length;
         let result;
+        let rollingShare = null;
         if (this.cfg.consistency.mode === 'raw') {
           result = consumed >= this.cfg.consistency.minPerWeek ? 'qualified' : 'missed';
         } else if (posts.length === 0) {
           result = 'neutral_no_posts';
         } else {
-          // Share of the creator's new posts consumed, pooled over the last `rollingWeeks`
-          // judged weeks of this stint, so a creator who posts once a week is judged on
-          // several posts rather than one.
-          const rolling = this.cfg.consistency.rollingWeeks || 1;
+          // Share of the creator's new posts consumed. Two ways to pool:
+          //   windowPosts: the judged week's posts, extended back week by week until at
+          //     least `windowPosts` posts are included (at most `maxWeeks` weeks). A busy
+          //     creator is judged on this week alone; a weekly creator on their last few
+          //     posts. Recommended: it reacts at once to an absence and to a return.
+          //   rollingWeeks: a fixed number of weeks (kept for comparison; it hides an
+          //     absence for weeks and then keeps penalizing a member who has come back).
+          const c = this.cfg.consistency;
           let total = 0;
           let hit = 0;
-          for (let wk = Math.max(0, judged - rolling + 1); wk <= judged; wk++) {
+          const add = (wk) => {
             const ps = postsOf(wk).filter((p) => this.posts.get(p).day >= stint.addedDay);
             total += ps.length;
             hit += ps.filter((p) => seen.has(p)).length;
+          };
+          if (c.windowPosts) {
+            for (let wk = judged; wk >= 0 && wk > judged - (c.maxWeeks || 6); wk--) {
+              add(wk);
+              if (total >= c.windowPosts) break;
+            }
+          } else {
+            const rolling = c.rollingWeeks || 1;
+            for (let wk = Math.max(0, judged - rolling + 1); wk <= judged; wk++) add(wk);
           }
-          result = hit / total >= this.cfg.consistency.coverage ? 'qualified' : 'missed';
+          rollingShare = hit / total;
+          result = rollingShare >= this.cfg.consistency.coverage ? 'qualified' : 'missed';
         }
-        this.apply(stint, judged, result, { posts: posts.length, consumed, end });
+        this.apply(stint, judged, result, { posts: posts.length, consumed, rollingShare, end });
       }
     }
   }

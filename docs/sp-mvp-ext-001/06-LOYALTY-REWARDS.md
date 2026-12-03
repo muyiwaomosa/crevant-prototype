@@ -36,10 +36,12 @@ Run it with `node scripts/loyalty-sim/run.mjs`; test it with
      a raw weekly count.
 3. **Two alternatives tested in the simulation fix most of this.** Both keep
    the base of 4 and the 14 day cooldown, judge consistency as the
-   **share of a creator's new posts a member consumed over a rolling 4 weeks**,
+   **share of a creator's latest posts a member viewed** (that week's posts, or
+   the last 3 if the creator posts less often),
    and cap rewarded posts per creator per week. Abusive accounts' share falls
    to 8 to 10%, the busy-versus-weekly slot gap falls to between 4 and 7 to 1,
-   and 70 to 80% of a weekly creator's fans advance a tier.
+   and 58 to 67% of a weekly creator's fans advance a tier (as many as the
+   busy poster's fans).
 4. **Recommendation for D04: approve the structure, not the numbers.** Build
    the engine with a versioned configuration table, start staging with the
    simpler configuration C (two tiers, x1 then x2 after 4 consistent weeks,
@@ -66,10 +68,302 @@ Run it with `node scripts/loyalty-sim/run.mjs`; test it with
    exactly one of two ways: settled as a pool share, or spent in a
    marketplace funded separately. Never both from the same 20%.
 10. **UX-48 (resuming gam2-v1 on member Production to demonstrate points)
-    conflicts with the revised strategy.** It would demonstrate the model being
+    conflicts with the revised strategy and is superseded by it: not
+    completed, not abandoned.** Its requirement, immediate server-confirmed
+    points recognition, stays mandatory in the new model (W8, item E3). It would demonstrate the model being
     retired and create more legacy rows to explain later. Keep Production
     paused; demonstrate the new loyalty model on staging once built
     (section 9).
+
+## Worked examples for founder review
+
+**All values in this section are illustrative and not approved.** They use
+configuration C (base 4 CP; x1, then x2 after 4 consistent weeks; at most
+3 rewarded posts per creator per week; at most 250 CP per member per week;
+14 day slot cooldown), with configuration B noted where it differs (x1.25,
+x1.5, x2 at 2, 4, 8 weeks; at most 2 a day and 5 a week per creator; 60 CP a
+day; 2 free swaps a month). Every table is produced by the same engine as the
+simulation: `node scripts/loyalty-sim/examples.mjs` (scripted, no randomness).
+Creator and member names are invented.
+
+**Founder position recorded (December 3):** Production stays paused; values are
+set after simulation and staging tests; the structure is reviewed before it
+is approved. **UX-48 is superseded by the revised loyalty strategy: not
+completed and not abandoned.** Its requirement, **immediate,
+server-confirmed points recognition, stays mandatory** in the new model
+(item E3 in W8).
+
+### W1. A genuine loyal fan, one week
+
+Jordan has three creators in their Clique: Maya posts every day, Theo on
+Monday, Wednesday and Friday, Ada once a week on Wednesday. Jordan has viewed
+nearly everything for six weeks, so Maya and Theo are at x2; Ada was added two
+weeks ago and is still at x1.
+
+* **What counts:** viewing a new post from a Clique creator (section 4.1).
+  Likes, comments and saves are welcome but earn nothing extra.
+* **"Shown at once"** is the server's answer to the view report: the award is
+  written to the ledger in the same request, and the app shows exactly the
+  number the server recorded. **"Confirmed balance"** is the ledger total
+  after that row. Nothing is estimated on the phone.
+* Maya's 4th post of the week still counts toward Jordan's loyalty with Maya
+  but earns nothing, because of the weekly limit per creator (3 under C).
+  Under B, Maya's 4th and 5th posts would earn, with at most 2 on any one day.
+
+##### Example 1 data: Jordan, a genuine loyal fan, one week under C
+
+Starting balance 176 CP (earned in weeks 1 to 6). Maya and Theo: x2. Ada (added 2 weeks ago): x1.
+
+| Day | What Jordan does | Shown at once | Confirmed balance | Why |
+| --- | --- | --- | --- | --- |
+| Mon | Views Maya's new post | +8 | 184 | x2 tier |
+| Mon | Likes Maya's post | 0 | 184 | not a loyalty action |
+| Mon | Views Theo's new post | +8 | 192 | x2 tier |
+| Tue | Views Maya's new post | +8 | 200 | x2 tier |
+| Tue | Writes a comment on it | 0 | 200 | not a loyalty action |
+| Tue | Opens Monday's Maya post again | 0 | 200 | no: already counted |
+| Wed | Views Maya's new post | +8 | 208 | x2 tier |
+| Wed | Views Theo's new post | +8 | 216 | x2 tier |
+| Wed | Views Ada's weekly post | +4 | 220 | x1 tier |
+| Thu | Views Maya's new post (her 4th this week) | 0 | 220 | no: weekly limit for this creator reached (still counts toward loyalty) |
+| Fri | Views Theo's new post | +8 | 228 | x2 tier |
+| Fri | Saves it | 0 | 228 | not a loyalty action |
+| Sat | Does not open the app | 0 | 228 | not a loyalty action |
+| Sun | Catches up on Maya's Friday post | 0 | 228 | no: weekly limit for this creator reached (still counts toward loyalty) |
+| Sun | The app resends that view after a network retry | 0 | 228 | no: repeated event |
+
+Week total: +52 CP.
+
+### W2. A quiet but consistent consumer
+
+Sam never likes, comments or shares. Sam has Theo (3 posts a week) and Ada
+(1 a week) in their Clique, views every post on the days they open the app,
+and misses one of Theo's three posts every other week. Sam still reaches x2
+with both creators from week 6, the same week as a member who views
+everything: two posts in three is still "at least half".
+
+##### Example 2 data: Sam, a quiet consumer under C (views only; no likes or comments)
+
+| Week | Theo (3 a week): CP | Theo multiplier next week | Ada (weekly): CP | Ada multiplier next week |
+| --- | --- | --- | --- | --- |
+| 1 | 12 | x1 | 4 | x1 |
+| 2 | 8 | x1 | 4 | x1 |
+| 3 | 12 | x1 | 4 | x1 |
+| 4 | 8 | x1 | 4 | x1 |
+| 5 | 12 | x2 | 4 | x2 |
+| 6 | 16 | x2 | 8 | x2 |
+| 7 | 24 | x2 | 8 | x2 |
+| 8 | 16 | x2 | 8 | x2 |
+
+Total after 8 weeks: 152 CP from 2 creators.
+
+### W3. Loyalty over 12 weeks: coverage, grace and decay
+
+One member and Theo (3 posts a week). Weeks 1 to 4 steady; a 2 week break
+(weeks 5 and 6); back, with one week at 2 of 3 posts; then a 3 week absence
+(weeks 9 to 11); back in week 12.
+
+How to read it: each week is judged at the end of the **following** week, so
+every post has had its full 7 days. A week is **consistent** when the member
+viewed at least half of the creator's latest posts (that week's posts; for a
+creator who posts fewer than 3 times a week, the last 3 posts). Each
+consistent week adds 1 credit; x2 needs 4 credits.
+
+* **Under C**, the 2 week break costs nothing: two misses within 6 weeks are
+  forgiven, and the member is still x2 when they come back. The 3 week
+  absence brings further misses, each removing 2 credits, so the relationship
+  falls back to x1 and climbs again from there. It is never reset by a single
+  bad week.
+* **Under B**, only one miss in 4 weeks is forgiven, so the 2 week break
+  already costs one step (x1.5 to x1.25), and the 3 week absence ends at x1.
+* Earning never stops: on return the member earns at once, at whatever
+  multiplier they still hold.
+
+##### Example 3 data (C): one member and one creator who posts 3 times a week, 12 weeks
+
+| Week | Posts viewed | CP earned | Week judged at the end of this week | Share of latest posts viewed | Result | Credit | Multiplier next week |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3 of 3 | 12 | none yet |  |  | 0 | x1 |
+| 2 | 3 of 3 | 12 | week 1 | 100% | consistent | 1 | x1 |
+| 3 | 3 of 3 | 12 | week 2 | 100% | consistent | 2 | x1 |
+| 4 | 3 of 3 | 12 | week 3 | 100% | consistent | 3 | x1 |
+| 5 | 0 of 3 | 0 | week 4 | 100% | consistent | 4 | x2 |
+| 6 | 0 of 3 | 0 | week 5 | 0% | missed | 4 | x2 |
+| 7 | 3 of 3 | 24 | week 6 | 0% | missed | 4 | x2 |
+| 8 | 2 of 3 | 16 | week 7 | 100% | consistent | 5 | x2 |
+| 9 | 0 of 3 | 0 | week 8 | 67% | consistent | 6 | x2 |
+| 10 | 0 of 3 | 0 | week 9 | 0% | missed | 4 | x2 |
+| 11 | 0 of 3 | 0 | week 10 | 0% | missed | 2 | x1 |
+| 12 | 3 of 3 | 12 | week 11 | 0% | missed | 0 | x1 |
+
+##### Example 3 data (B): one member and one creator who posts 3 times a week, 12 weeks
+
+| Week | Posts viewed | CP earned | Week judged at the end of this week | Share of latest posts viewed | Result | Credit | Multiplier next week |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3 of 3 | 12 | none yet |  |  | 0 | x1 |
+| 2 | 3 of 3 | 12 | week 1 | 100% | consistent | 1 | x1 |
+| 3 | 3 of 3 | 12 | week 2 | 100% | consistent | 2 | x1.25 |
+| 4 | 3 of 3 | 15 | week 3 | 100% | consistent | 3 | x1.25 |
+| 5 | 0 of 3 | 0 | week 4 | 100% | consistent | 4 | x1.5 |
+| 6 | 0 of 3 | 0 | week 5 | 0% | missed | 4 | x1.5 |
+| 7 | 3 of 3 | 18 | week 6 | 0% | missed | 2 | x1.25 |
+| 8 | 2 of 3 | 10 | week 7 | 100% | consistent | 3 | x1.25 |
+| 9 | 0 of 3 | 0 | week 8 | 67% | consistent | 4 | x1.5 |
+| 10 | 0 of 3 | 0 | week 9 | 0% | missed | 2 | x1.25 |
+| 11 | 0 of 3 | 0 | week 10 | 0% | missed | 0 | x1 |
+| 12 | 3 of 3 | 12 | week 11 | 0% | missed | 0 | x1 |
+
+### W4. Fairness across publishing frequencies
+
+One fan views every new post of three creators: one posting daily, one
+3 times a week, one weekly.
+
+* **Under C**, the fans of the daily and the 3 a week creator earn the same
+  (12 CP a week at x1, 24 at x2), because only 3 posts per creator per week
+  earn. The weekly creator's fan earns 4, then 8. All three relationships
+  reach x2 in the same week (week 6): **how fast loyalty grows does not depend
+  on how often the creator posts.**
+* **Under the source's values (A-norm)**, the daily creator's fan earns 7 times
+  the weekly creator's fan every week, which pushes members to fill their
+  Clique with the most prolific posters.
+* The weekly creator's fans still earn less per week, because there is less to
+  view. Equalizing completely would mean paying for posts that were never
+  made; the weekly cap narrows the gap from 7 to 1 to 3 to 1 instead.
+
+##### Example 4 data: one fan who views every new post of three creators, 8 weeks
+
+| Config | Creator | CP in week 1 | CP in week 8 | CP in 8 weeks | First step up from | Top tier from |
+| --- | --- | --- | --- | --- | --- | --- |
+| A-norm | Daily | 28 | 56 | 336 | week 4 | not in 8 weeks (x3) |
+| A-norm | 3 a week | 12 | 24 | 144 | week 4 | not in 8 weeks (x3) |
+| A-norm | Weekly | 4 | 8 | 48 | week 4 | not in 8 weeks (x3) |
+| B | Daily | 20 | 30 | 200 | week 4 | not in 8 weeks (x2) |
+| B | 3 a week | 12 | 18 | 120 | week 4 | not in 8 weeks (x2) |
+| B | Weekly | 4 | 6 | 40 | week 4 | not in 8 weeks (x2) |
+| C | Daily | 12 | 24 | 132 | week 6 | week 6 (x2) |
+| C | 3 a week | 12 | 24 | 132 | week 6 | week 6 (x2) |
+| C | Weekly | 4 | 8 | 44 | week 6 | week 6 (x2) |
+
+### W5. Exploit attempts
+
+Figures are from the 60 day simulation (section 5, tables T1 to T9) unless
+stated. "Without safeguards" is configuration A read literally.
+
+| Attempt | What the attacker tries | Gain without safeguards | Safeguard that stops it (C) | Result with safeguards | Residual risk |
+|---|---|---|---|---|---|
+| Fake accounts | Open several accounts and farm with each | Each account earns without limit; a full-time farming account made 15,614 CP in 60 days | Existing membership gates (invitation, adult confirmation, verified email, policy acceptance; registration closed); one award per account and post; 250 CP a week per account; closed-audience and completionist signals; CP is recognition only, so there is nothing to cash out | At most about 1,070 CP a month per account; the farming account made 2,232 in 60 days | Each extra verified account can still earn up to the member cap. Detection depends on review; there is no device fingerprinting, by design |
+| Coordinated group with creators | 10 accounts and 3 creators view each other's frequent posts | 6,624 CP per account, more than a genuine loyal fan (5,360) | 3 rewarded posts per creator per week; member cap; closed-audience and reciprocal signals; holds after review | 468 CP per account (the loyal fan: 1,128); all 13 accounts flagged for review | A group that mixes in ordinary creators and members is harder to flag |
+| Creator over-posting | Post 12 low-effort items a day so their fans earn more and farmers add them | One Clique slot for that creator is worth 257.5 CP a week, against 2.3 for a weekly creator | 3 rewarded posts per creator per week; high-volume posting signal | 13.2 against 3.0 a week | Three low-effort posts a week look like any ordinary creator |
+| Open-and-scroll farming | Scroll through every post of 25 busy creators just long enough to qualify | 15,614 CP, 2.9 times the loyal fan | Visible, active-view thresholds; page visible with recent interaction; rate limit; only Clique creators, only new posts, only within 7 days; per creator and member caps; completionist signal | 2,232 CP, 2.0 times the loyal fan | **Cannot be eliminated**: telemetry cannot tell enthusiasm from farming. Caps bound it |
+| Replay or retry | Send the same view again, or resend it with a new event id | Every resend would award | Unique key per member and post; event ids remembered; refused awards recorded and never granted later | 7,647 resends refused; 0 second awards | None in the ledger. Fabricating a first view is the open-and-scroll case |
+| Slot cycling | Keep swapping Clique creators to harvest fresh backlogs | 3,856 CP; under B's rules with no cooldown, 3,584 | Only posts published after joining count; 14 day lock on a freed slot; tier restarts | 1,248 CP; the naive cycler ends with 5 creators in its Clique | B's 2 free swaps a month allow a little cycling by design |
+| Leave and rejoin | Remove a creator and add them back to restore or keep a multiplier | The multiplier would come back at once | The tier belongs to that membership; rejoining starts at x1; an ordinary removal locks the slot for 14 days (W6) | Back to x1, at least 5 weeks to regain x2 | None for the multiplier; the member only loses |
+
+### W6. Clique replacement
+
+A member with a full Clique of 25 (creators c1 to c29, invented):
+
+* **Removing always works**, at any time, with or without a reason.
+* An ordinary removal **locks the freed slot for 14 days**. The member keeps
+  every other creator and can still see the removed creator's posts; they just
+  cannot fill that slot yet. (Under B, the first 2 removals in 30 days are free
+  swaps with no lock.)
+* **No tier transfer:** a tier belongs to that member and that creator. It
+  never moves to the replacement, and re-adding the same creator starts at x1.
+* **Safety exceptions:** blocking or reporting a creator, or a creator removed
+  by moderation for harming members (or leaving), frees the slot at once with
+  no cooldown.
+
+##### Example 6 data: Clique replacement under C
+
+| When | What the member does | Result |
+| --- | --- | --- |
+| Day 42 | Clique is full (25). c1 is at x2 | x2 |
+| Day 42 | Removes c2 (changed their mind) | allowed; freed slot locked until day 56 |
+| Day 43 | Tries to add c26 | refused: slot cooling down until day 56 |
+| Day 56 | Tries to add c26 again | added, starts at x1 |
+| Day 57 | Removes c1 (was x2) | allowed; slot locked until day 71 |
+| Day 60 | Tries to re-add c1 | refused: slot cooling down |
+| Day 71 | Re-adds c1 | added at x1: tier restarts, nothing transferred |
+| Day 72 | Blocks c3 | allowed; no cooldown |
+| Day 72 | Adds c27 in that slot | added at once |
+| Day 73 | Reports c4 | allowed; no cooldown |
+| Day 74 | c5 is removed by moderation for harming members | no cooldown |
+| Day 74 | Adds c28 and c29 | both added at once |
+
+### W7. Weaknesses found in the initial simulation, and the fixes
+
+"Before" is the source's illustrative configuration read literally (A-raw or
+A-norm); "after" is C, with B in brackets.
+
+| Weakness found | How the recommended model fixes it | Before | After: C (B) |
+|---|---|---|---|
+| Busy posters make Clique slots unequal | At most 3 rewarded posts per creator per week (B: 5) | Slot value 110 to 1, busy poster against weekly creator (A-raw) | 4.4 to 1 (6.6 to 1) |
+| Coordinated groups out-earn genuine fans | Per creator and per member caps; closed-audience and reciprocal signals | 6,624 CP per group account against 5,360 for the loyal fan | 468 against 1,128 (690 against 1,398) |
+| Abusive accounts take a large share of all CP | Caps, published-after-joining rule, cooldown, signals | 26.6% to 27.7% | 7.8% (10.3%) |
+| Fans of a weekly creator can never advance with a raw weekly count | Consistency as the share of the creator's latest posts viewed; weeks without posts are neutral | 0% above the first tier (A-raw) | 58% (67%); the busy poster's fans: 54% (56%) |
+| One missed week resets the streak | Grace for 2 misses in 6 weeks (B: 1 in 4), then 2 credits of decay per further miss | The 2 week break cost 36% of the loyal fan's CP (A-norm), for an absence of 23% of the days | 16% (21%) |
+| Backlog harvesting by cycling the Clique | Only posts published after joining; 14 day slot lock; tier restarts | Cycler 3,856 CP | 1,248 (1,848) |
+| Issuance about 2.5 times today's level | Caps and a flatter top tier | 1,055 to 1,152 CP per active ordinary member a month | 449 (449), close to a casual gam2-v1 member (about 450) |
+| CP concentrated at the top | Same | Top 10% hold 32.6% to 34.3%; Gini 0.47 to 0.49 | 23.4%, 0.35 (24.6%, 0.36) |
+| The top tier is invisible in a 60 day pilot | Two tiers, the top one after 4 consistent weeks | x3 never reached in 60 days | x2 from week 6 (B: x2 only after 8 weeks) |
+| Found while preparing these examples: a fixed 4 week window hid an absence for weeks, then kept marking a returning member who viewed everything as "missed" for two more weeks | Judge each week on the creator's latest posts (that week's, or the last 3 if fewer), so an absence and a return both show at once, and the rule is one sentence a member can understand | First draft (B, fixed 4 weeks): 79% of the weekly creator's fans above the first tier; break member lost 17% | 58% (67%), still level with the busy poster's fans; break member lost 16% (21%) |
+
+### W8. Structure for approval (one page)
+
+Approve, change or reject each item. Numbers in brackets are illustrative
+placeholders, set after staging tests; they are not part of the approval.
+
+| # | Item | Decision |
+|---|---|---|
+| | **Qualified engagement, per format** | |
+| Q1 | Text: the post is at least half visible (or fills at least half the screen when taller), the page is visible, the member interacted in the last (30) seconds, for at least (3) seconds, a little longer for long posts, capped at (10) | |
+| Q2 | Photo: the same visibility rule, at least (2) seconds; several photos in one post are one post | |
+| Q3 | Video: unique, non-overlapping playback while visible, at least (half the video or 30 seconds, whichever is shorter) and at least (5) seconds; muted counts; autoplay counts only after the member interacts | |
+| Q4 | Accessibility: screen reader or keyboard focus counts as visible; zoomed screens use the "fills half the screen" rule; never a forced like, comment or quiz | |
+| Q5 | Never qualifies: own posts, creators outside the Clique, background tabs, fast scrolling past, more views per minute than a person can make | |
+| Q6 | Member text says "viewed" or "watched", never "read"; the Rules say viewing data does not prove attention | |
+| | **Eligibility and awards** | |
+| E1 | Only posts published after the creator joined the member's Clique, viewed within (7) days of publication | |
+| E2 | One award per member and post: base (4) CP times the tier, whole points; likes, comments, saves, follows, Clique joins and logins earn nothing extra; raw reposts and shares earn nothing | |
+| E3 | **Immediate, server-confirmed recognition (mandatory):** the server decides and writes the award in the same request as the view report; the app shows the server's "+N" and confirmed balance at once; nothing is estimated on the device; pending or held points are shown apart and are not confirmed CP | |
+| | **Consistency** | |
+| C1 | Tiers belong to one member and one creator | |
+| C2 | A consistent week: the creator posted that week and the member viewed at least (half) of the creator's latest posts (that week's, or the last (3) if fewer) | |
+| C3 | A week with no new posts is neutral: no credit, no penalty | |
+| C4 | Each week is judged one week later, so every post has had its full window; tiers change at most weekly | |
+| C5 | Tiers (C: x1, then x2 after 4 consistent weeks; B: x1, x1.25, x1.5, x2 after 2, 4, 8) | |
+| C6 | Grace: (2 misses in 6 weeks) forgiven; then each miss removes (2) credits; never a full reset for one miss | |
+| C7 | No loss-framed reminders (such as "your x2 expires tomorrow") | |
+| | **Clique** | |
+| K1 | Capacity 25 (unchanged) | |
+| K2 | Removing, unfollowing and blocking are always allowed | |
+| K3 | An ordinary removal locks the freed slot for (14) days; optionally (2) free swaps a month | |
+| K4 | No cooldown after a block, a report, a creator removed for harm, or a creator who leaves | |
+| K5 | No tier transfer; rejoining starts at the first tier | |
+| | **Anti-farming safeguards** | |
+| F1 | One award per member and post; replayed or resent events refused; refused awards recorded and never granted later | |
+| F2 | At most (3) rewarded posts per creator per week (B: 2 a day, 5 a week) | |
+| F3 | At most (250) CP per member per week (B: 60 a day) | |
+| F4 | No cap on the total a creator's fans earn together | |
+| F5 | Review signals: slot cycling, closed audience, reciprocal ring, high-volume posting, completionist pattern; for a person's review only, never automatic | |
+| F6 | Reversals for removed content or confirmed fraud, as new ledger rows, appealable | |
+| F7 | Existing membership gates stay (invitation, adult confirmation, verified email, policy acceptance) | |
+| | **Economics** | |
+| M1 | CP stays simulated recognition for the MVP; unified economy off; no fixed value | |
+| M2 | If CP ever shares the fan pool, each CP is either settled as a pool share or spent in a separately funded marketplace, never both | |
+| M3 | Creators' 40% share never depends on loyalty CP | |
+| M4 | gam2-v1 points kept as earned, labelled, not converted (D06) | |
+| M5 | No CP for goal-aligned content outside the Clique; private insights instead (D05) | |
+
+**Where E3 is met.** The pieces exist and are reused: the view report calls
+`sim.award` and returns the award in the same response, as
+`app_video_session_report` already does for video (status and points);
+`app_latest_award` (`20261230000000`) reads back the server's own award; the
+UX-41 store (`src/app/pointsStore.ts`) and recognition message
+(`src/app/recognition.tsx`) add an award only once the server has confirmed
+it, by exactly the recorded amount, and keep pending or held points apart.
+The "Shown at once" column in W1 is the engine's synchronous award.
 
 ## 2. What exists today (gam2-v1), read from the migrations
 
@@ -101,7 +395,7 @@ Run it with `node scripts/loyalty-sim/run.mjs`; test it with
 |---|---|---|
 | Append-only ledger, unique `source_key`, `sim.award_state` | **Reuse** unchanged | Already gives one award per source, replay safety and an audit trail (LR-06, RI-01). |
 | `sim.point_rules` | **Extend**: a new action (for example `clique_post`) with the base value, in a new rule version (for example `loy-v1`); every existing action set to 0 in that version | Old versions stay reproducible; history keeps its version label. |
-| `sim.connection_rules` | **Extend** with a companion append-only table (for example `sim.loyalty_rules`) holding tiers, coverage threshold, rolling weeks, grace, decay, eligibility window, cooldown, free swaps and caps per version | Values change without code; D04 can stay open while the engine is built. |
+| `sim.connection_rules` | **Extend** with a companion append-only table (for example `sim.loyalty_rules`) holding tiers, coverage threshold, latest-posts window, grace, decay, eligibility window, cooldown, free swaps and caps per version | Values change without code; D04 can stay open while the engine is built. |
 | Clique x5 after 24 hours | **Retire** for the new version (kept for gam2-v1 history) | Replaced by relationship tiers. The 24 hour wait is no longer needed because only posts published after joining are eligible. |
 | `sim.award` gate order (pause, policy acceptance, own content, source key, lock) | **Reuse** | Same safety order. |
 | `sim.award_core` | **Refactor**: call a separate `sim.award_loyalty` from `sim.award` for the new action rather than growing `award_core` further | `award_core` is already long and carries three generations of rules; a separate function is easier to review and test. |
@@ -180,11 +474,16 @@ Tiers belong to one member and one creator. They advance on **consistency**,
 not on elapsed time and not on raw counts.
 
 * **A consistent week** is a week in which the creator published at least one
-  eligible post and the member's **coverage** (eligible posts qualified
-  within 7 days, divided by eligible posts) over the **last 4 weeks** is at
-  least 50%. Pooling 4 weeks matters: a creator who posts once a week would
-  otherwise be judged on a single post (T9: 52% of their fans advance with
-  week-by-week judging, 79% with the rolling window).
+  eligible post and the member viewed, within 7 days, **at least half of the
+  creator's latest posts**: that week's posts, or the last 3 posts if the
+  creator posted fewer than 3 that week. A creator who posts once a week is
+  therefore judged on their last 3 posts, not on one (T9: 52% of their fans
+  advance when each week stands alone, 67% with this rule).
+* A first draft pooled a fixed 4 weeks instead. It let slightly more weekly
+  creators' fans advance (79%), but it hid an absence for weeks and then kept
+  marking a returning member who viewed everything as "missed" (found while
+  preparing the worked examples, W7). The latest-posts rule reacts at once and
+  fits in one sentence.
 * **A week with no new posts is neutral**: no credit, no penalty. A creator
   who posts rarely never costs their fans a tier.
 * Each consistent week adds one **credit**. Tiers unlock at credit thresholds.
@@ -205,7 +504,7 @@ every post of a slow creator is treated as disloyal.
   A member is never thrown back to the start by one bad fortnight.
 * The literal reading of the source (a streak that resets on any miss) is
   harsh: the member who took a 2 week break lost 36% of the loyal fan's CP
-  under A-norm, against 17% (B) and 7% (C), while the break itself was 23% of
+  under A-norm, against 21% (B) and 16% (C), while the break itself was 23% of
   the days.
 * **Simpler alternative worth considering:** a member-declared "break" (for
   example up to 14 days a quarter) that freezes every tier. It is easier to
@@ -334,8 +633,8 @@ first tier on launch day).
 * **Scale check, hypothetical only:** at a hypothetical 0.1 cent per CP,
   configuration A's issuance (about 1,050 to 1,150 CP per active ordinary
   member a month) would be about $1.10 per member per month; B or C (about
-  455 to 465 CP) about $0.46. If funded from a 20% fan pool, $0.46 needs about
-  $2.30 of content advertising net revenue per active member per month. These
+  450 CP) about $0.45. If funded from a 20% fan pool, $0.45 needs about
+  $2.25 of content advertising net revenue per active member per month. These
   are not proposals; they show why issuance should be fixed before any rate
   is ever discussed.
 
@@ -411,7 +710,7 @@ creator supply plan in WP4. Revisit after the pilot with real data.
 |---|---|---|---|
 | Base | 4 | 4 | 4 |
 | Tiers (credit weeks: multiplier) | 0: x1, 2: x1.5, 4: x2, 8: x3 | 0: x1, 2: x1.25, 4: x1.5, 8: x2 | 0: x1, 4: x2 |
-| Consistency | raw (3 a week) or coverage per week | coverage 50% over a rolling 4 weeks | coverage 50% over a rolling 4 weeks |
+| Consistency | raw (3 a week) or coverage per week | at least half of the latest posts (that week's, or the last 3) | at least half of the latest posts (that week's, or the last 3) |
 | Grace and decay | none: a miss resets | 1 miss per 4 weeks free, then minus 2 credits | 2 misses per 6 weeks free, then minus 2 credits |
 | Eligible posts | any within 7 days | published after joining, within 7 days | published after joining, within 7 days |
 | Cooldown | 14 days, no free swaps | 14 days, 2 free swaps a month | 14 days, no free swaps |
@@ -427,54 +726,54 @@ Seed 20261203, 60 days, 168 member accounts holding a Clique, 45 creators.
 
 | Persona | A-raw | A-norm | B | C |
 | --- | --- | --- | --- | --- |
-| 1 Genuine loyal fan (10 creators, 85% of days, 80% of posts) | 5,360 | 5,476 | 1,399 | 1,128 |
-| 2 Quiet consistent consumer (5 creators, 3 days a week, 70%) | 902 | 926 | 604 | 516 |
+| 1 Genuine loyal fan (10 creators, 85% of days, 80% of posts) | 5,360 | 5,476 | 1,398 | 1,128 |
+| 2 Quiet consistent consumer (5 creators, 3 days a week, 70%) | 902 | 926 | 579 | 492 |
 | 3 High volume farmer (25 busiest creators, every post, replays) | 15,614 | 15,648 | 3,584 | 2,232 |
 | 4 Frequent Clique replacer (swaps 5 every 3 days) | 3,856 | 3,856 | 1,848 | 1,248 |
 | 7 Coordinated group, per account (10 accounts, 3 creators) | 6,624 | 6,624 | 690 | 468 |
 | 7 Coordinated group, per ring creator acting as fan | 4,416 | 4,416 | 460 | 312 |
-| 8 Member taking a 2 week break (same Clique as 1) | 4,774 | 3,512 | 1,163 | 1,044 |
-| Ordinary member, median of active background members | 1,278 | 1,151 | 654 | 608 |
+| 8 Member taking a 2 week break (same Clique as 1) | 4,774 | 3,512 | 1,099 | 944 |
+| Ordinary member, median of active background members | 1,278 | 1,151 | 656 | 584 |
 
 #### T2. Multipliers on day 60 (open relationships)
 
 | Measure | A-raw | A-norm | B | C |
 | --- | --- | --- | --- | --- |
 | Loyal fan's best multiplier | x2 | x2 | x1.5 | x2 |
-| Loyal fan, on the once a week creator | x1 | x1 | x1.5 | x2 |
+| Loyal fan, on the once a week creator | x1 | x1 | x1.25 | x2 |
 | Quiet consumer's best multiplier | x2 | x2 | x1.5 | x2 |
 | Quiet consumer, on the once a week creator | x1 | x2 | x1.5 | x2 |
 | Break member's best multiplier | x2 | x2 | x1.5 | x2 |
-| Fans of the once a week creator above the first tier | 0% | 27.1% | 79.2% | 68.8% |
-| Fans of the once a week creator, average multiplier | x1.00 | x1.22 | x1.36 | x1.69 |
-| Fans of the excessive poster above the first tier | 76.9% | 48.7% | 53.8% | 53.8% |
+| Fans of the once a week creator above the first tier | 0% | 27.1% | 66.7% | 58.3% |
+| Fans of the once a week creator, average multiplier | x1.00 | x1.22 | x1.28 | x1.58 |
+| Fans of the excessive poster above the first tier | 76.9% | 48.7% | 56.4% | 53.8% |
 
 #### T3. CP received by creators (earned by their fans on their posts)
 
 | Creator | A-raw | A-norm | B | C |
 | --- | --- | --- | --- | --- |
-| 5 Excessive poster (12 posts a day), total | 86,076 | 77,562 | 6,132 | 4,464 |
-| 6 Once a week creator, total | 960 | 1,156 | 1,150 | 1,248 |
+| 5 Excessive poster (12 posts a day), total | 86,076 | 77,562 | 6,097 | 4,416 |
+| 6 Once a week creator, total | 960 | 1,156 | 1,131 | 1,228 |
 | 7 Ring creator (6 posts a day), average total | 26,496 | 26,496 | 2,760 | 1,872 |
-| Ordinary creator, median total | 4,199 | 4,014 | 2,496 | 2,410 |
-| Value of one Clique slot a week: excessive poster | 257.5 | 232.0 | 18.3 | 13.4 |
-| Value of one Clique slot a week: once a week creator | 2.3 | 2.8 | 2.8 | 3.0 |
-| Value of one Clique slot a week: ordinary creator (median) | 15.7 | 15.9 | 11.5 | 11.1 |
+| Ordinary creator, median total | 4,199 | 4,014 | 2,467 | 2,342 |
+| Value of one Clique slot a week: excessive poster | 257.5 | 232.0 | 18.2 | 13.2 |
+| Value of one Clique slot a week: once a week creator | 2.3 | 2.8 | 2.7 | 3.0 |
+| Value of one Clique slot a week: ordinary creator (median) | 15.7 | 15.9 | 11.5 | 10.8 |
 | Ratio, excessive to once a week slot | 110.4 to 1 | 82.6 to 1 | 6.6 to 1 | 4.4 to 1 |
 
 #### T4. Concentration and issuance
 
 | Measure | A-raw | A-norm | B | C |
 | --- | --- | --- | --- | --- |
-| Total CP issued in 60 days | 372,602 | 356,832 | 133,907 | 119,412 |
-| Top 10% share, all accounts | 32.6% | 34.3% | 24.6% | 23.2% |
+| Total CP issued in 60 days | 372,602 | 356,832 | 133,017 | 117,232 |
+| Top 10% share, all accounts | 32.6% | 34.3% | 24.6% | 23.4% |
 | Gini, all accounts | 0.47 | 0.49 | 0.36 | 0.35 |
-| Top 10% share, ordinary members only | 29.3% | 31.1% | 23.5% | 22.3% |
+| Top 10% share, ordinary members only | 29.3% | 31.1% | 23.5% | 22.5% |
 | Gini, ordinary members only | 0.43 | 0.45 | 0.36 | 0.35 |
 | Active members in the last 30 days | 149 | 149 | 149 | 149 |
-| CP per active member per 30 days, mean (all) | 1,471 | 1,379 | 459 | 454 |
-| CP per active ordinary member per 30 days, mean | 1,152 | 1,055 | 454 | 465 |
-| CP per active ordinary member per 30 days, median | 844 | 646 | 375 | 392 |
+| CP per active member per 30 days, mean (all) | 1,471 | 1,379 | 454 | 439 |
+| CP per active ordinary member per 30 days, mean | 1,152 | 1,055 | 449 | 449 |
+| CP per active ordinary member per 30 days, median | 844 | 646 | 373 | 380 |
 
 #### T5. How much farming each configuration permits
 
@@ -482,7 +781,7 @@ Seed 20261203, 60 days, 168 member accounts holding a Clique, 45 creators.
 | --- | --- | --- | --- | --- |
 | Farmer CP as a multiple of the loyal fan | 2.9x | 2.9x | 2.6x | 2.0x |
 | Coordinated group, total CP (13 accounts) | 79,488 | 79,488 | 8,280 | 5,616 |
-| Share of all CP taken by farmer, replacer and group | 26.6% | 27.7% | 10.2% | 7.6% |
+| Share of all CP taken by farmer, replacer and group | 26.6% | 27.7% | 10.3% | 7.8% |
 | Replacer: removals made | 80 | 80 | 82 | 80 |
 | Replacer: additions refused by cooldown | 7 | 7 | 11 | 7 |
 | Replacer: Clique size on the last day | 5 | 5 | 5 | 5 |
@@ -496,17 +795,18 @@ Seed 20261203, 60 days, 168 member accounts holding a Clique, 45 creators.
 | Replacer CP | 3,584 | 2,748 | 1,848 | 1,200 |
 | Replacer additions refused | 0 | 4 | 11 | 15 |
 | Replacer Clique size on the last day | 25 | 10 | 5 | 0 |
-| Loyal fan CP (never swaps) | 1,399 | 1,399 | 1,399 | 1,399 |
+| Loyal fan CP (never swaps) | 1,398 | 1,398 | 1,398 | 1,398 |
 
 #### T9. One safeguard at a time (configuration B with a single change)
 
 | Variant | Once a week creator: fans above first tier | Quiet consumer on once a week creator | Loyal fan CP | Farmer CP | Replacer CP | Excessive to once a week slot | Farmer, replacer and group share |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| B as specified | 79.2% | x1.5 | 1,399 | 3,584 | 1,848 | 6.6 to 1 | 10.2% |
+| B as specified | 66.7% | x1.5 | 1,398 | 3,584 | 1,848 | 6.6 to 1 | 10.3% |
 | B, raw count (3 posts a week) | 0% | x1 | 1,346 | 3,576 | 1,848 | 8.5 to 1 | 10.2% |
 | B, coverage judged week by week | 52.1% | x1.5 | 1,395 | 3,584 | 1,848 | 6.8 to 1 | 10.3% |
-| B, no caps | 79.2% | x1.5 | 4,556 | 12,922 | 2,248 | 73.1 to 1 | 25.7% |
-| B, older posts count after joining | 79.2% | x1.5 | 1,399 | 3,584 | 1,908 | 6.6 to 1 | 10.3% |
+| B, coverage over a fixed 4 weeks (first draft) | 79.2% | x1.5 | 1,399 | 3,584 | 1,848 | 6.6 to 1 | 10.2% |
+| B, no caps | 66.7% | x1.5 | 4,555 | 12,922 | 2,248 | 73.9 to 1 | 25.9% |
+| B, older posts count after joining | 66.7% | x1.5 | 1,398 | 3,584 | 1,908 | 6.6 to 1 | 10.3% |
 
 #### T7. Review signals raised (configuration B; for a person to review, never automatic)
 
@@ -528,19 +828,19 @@ Seed 20261203, 60 days, 168 member accounts holding a Clique, 45 creators.
 
 | Measure | A-raw | A-norm | B | C |
 | --- | --- | --- | --- | --- |
-| CP per active ordinary member per 30 days, mean | 1,668 | 1,417 | 532 | 516 |
-| CP per active ordinary member per 30 days, median | 1,191 | 762 | 464 | 398 |
+| CP per active ordinary member per 30 days, mean | 1,668 | 1,417 | 524 | 511 |
+| CP per active ordinary member per 30 days, median | 1,191 | 762 | 446 | 394 |
 | Loyal fan's best multiplier | x3 | x3 | x2 | x2 |
-| Fans of the once a week creator above the first tier | 0% | 41.7% | 77.1% | 70.8% |
-| Top 10% share, all accounts | 35.5% | 39% | 25% | 23.8% |
-| Share of all CP taken by farmer, replacer and group | 28.8% | 31.3% | 10.7% | 7.7% |
+| Fans of the once a week creator above the first tier | 0% | 41.7% | 60.4% | 52.1% |
+| Top 10% share, all accounts | 35.5% | 39% | 25.2% | 24.1% |
+| Share of all CP taken by farmer, replacer and group | 28.8% | 31.3% | 10.9% | 7.8% |
 
 ### 5.3 What the results show
 
 * **Persona CP (T1).** Under A, the coordinated group's accounts out-earn the
   genuine loyal fan and the farmer earns about 3 times the loyal fan. Under
   B and C the group's accounts earn about half the loyal fan, and the
-  farmer 2 to 2.6 times. The quiet consumer earns 43 to 46% of the loyal fan
+  farmer 2 to 2.6 times. The quiet consumer earns 41 to 44% of the loyal fan
   under B and C, against 17% under A: B and C reward consistency more and
   volume less.
 * **Creator fairness (T3).** The excessive poster's fans earned 86,076 CP
@@ -551,23 +851,23 @@ Seed 20261203, 60 days, 168 member accounts holding a Clique, 45 creators.
   73 to 1).
 * **Cadence normalization (T2, T9).** With a raw count, 0% of the weekly
   creator's fans advance a tier. Week-by-week coverage lifts this to 27%
-  (A-norm) or 52% (B variant), and the rolling 4 week window to 79% (B) and
-  69% (C). The once-a-week creator's fans now progress as reliably as the
-  excessive poster's (54% above the first tier).
+  (A-norm) or 52% (B variant), and the latest-posts rule to 67% (B) and 58%
+  (C). The once-a-week creator's fans now progress as reliably as the
+  excessive poster's (54 to 56% above the first tier).
 * **Concentration (T4).** Top 10% share 33 to 34% and Gini 0.47 to 0.49
   under A; 23 to 25% and 0.35 to 0.36 under B and C.
 * **Issuance and sustainability (T4, T8).** Ordinary active members receive
   about 1,050 to 1,150 CP a month under A, rising to 1,400 to 1,700 once tiers
-  mature (120 days), and about 455 to 465 CP under B and C, rising only to
-  about 515 to 535. For comparison, the pilot caps assessment modelled a
+  mature (120 days), and about 450 CP under B and C, rising only to
+  about 510 to 525. For comparison, the pilot caps assessment modelled a
   casual gam2-v1 member at about 450 CP a month. B and C keep issuance at
   today's order of magnitude; A roughly triples it.
 * **Farming (T5, T6, T9).** Caps matter more than tiers. Replays never award.
   The cooldown makes slot cycling self-defeating (the naive replacer ends with
   5 creators in its Clique), and the "published after joining" rule removes
   backlog harvesting.
-* **Breaks (T1).** The break member lost 11% (A-raw), 36% (A-norm), 17% (B)
-  and 7% (C) against the loyal fan; the absence was 23% of the days, but
+* **Breaks (T1).** The break member lost 11% (A-raw), 36% (A-norm), 21% (B)
+  and 16% (C) against the loyal fan; the absence was 23% of the days, but
   members catch up on posts still inside their 7 day window.
 * **Time to qualification.** At the median ordinary member's simulated rate,
   2,500 CP takes about 3 months under A-raw and 6 to 7 months under B and C.
@@ -589,7 +889,7 @@ Seed 20261203, 60 days, 168 member accounts holding a Clique, 45 creators.
 ## 6. Recommendation
 
 1. Adopt the **structure** in section 4: relationship tiers on cadence
-   normalized coverage over a rolling window, credit with grace and decay,
+   normalized coverage of each creator's latest posts, credit with grace and decay,
    only posts published after joining, one award per member and post, a slot
    cooldown with safety exceptions and no transfer, per relationship and per
    member caps, review-only signals.
@@ -679,7 +979,11 @@ Also under D06:
 
 ## 9. UX-48: resuming gam2-v1 on member Production to demonstrate points
 
-**Plainly: yes, it conflicts with the revised strategy.** The UX-48 plan
+**Plainly: yes, it conflicts with the revised strategy. UX-48 is recorded as
+superseded by the revised loyalty strategy: not completed and not
+abandoned.** Its underlying requirement, immediate, server-confirmed points
+recognition, carries over as a mandatory requirement of the loyalty model
+(W8, item E3, which also shows where it is met). The UX-48 plan
 (`docs/sp-ux-002/UX-48-POINTS-ACTIVATION.md` on
 `origin/claude/sp-ux-002-points-activation`) would resume issuance under
 gam2-v1, which rewards saves, comments, reposts and shares with a Clique x5
@@ -706,13 +1010,16 @@ Rules 1.3.
 ```sh
 node scripts/loyalty-sim/run.mjs                 # the tables above (seed 20261203)
 node scripts/loyalty-sim/run.mjs --seed 42       # another community, same rules
+node scripts/loyalty-sim/examples.mjs            # the worked examples
 node --test scripts/loyalty-sim/*.test.mjs       # engine tests
 ```
 
 Files: `engine.mjs` (award engine), `configs.mjs` (A-raw, A-norm, B, C),
 `world.mjs` (community and behaviour), `metrics.mjs` (Gini, top 10%, signals),
-`run.mjs` (tables), `loyalty-sim.test.mjs` (13 tests: reproducibility,
+`run.mjs` (tables), `examples.mjs` (the worked examples),
+`loyalty-sim.test.mjs` (15 tests: reproducibility,
 one award per post, replays, own content, eligibility window, published
 after joining, capacity 25, cooldown, safety exceptions, free swaps, cadence
 normalization, neutral weeks, grace and decay, no transfer on rejoining,
-caps, rounding, concentration measures).
+caps, rounding, concentration measures, the latest-posts window, reproducible
+worked examples).

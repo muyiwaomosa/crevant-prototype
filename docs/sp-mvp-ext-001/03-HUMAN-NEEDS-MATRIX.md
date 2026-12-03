@@ -6,6 +6,8 @@ SP-MVP-EXT-001, work package WP1, requirement HM-01 and HM-02, decision D01.
 
 Machine readable seed: `docs/sp-mvp-ext-001/taxonomy/needs-matrix.v0.1.json` (checked by `node scripts/taxonomy/validate.mjs`). The content side is in `04-CONTENT-TAXONOMY.md` and `content-taxonomy.v0.1.json`; the two share one release ID, `tx-0.1`.
 
+**Naming.** This document says "goal" for the node a member picks because that is the internal ID prefix (`goal.*`). Member-facing text should say **focus areas**, as `09-PRIVACY-GOVERNANCE-RISK.md` (gap G3) recommends, because "goals" already means creator qualification goals in the Rewards Rules and Privacy Notice.
+
 ## 1. What already exists (inventory)
 
 The matrix must build on these, not replace them. All facts below are from the code on `origin/claude/sp-mvp-ext-001`.
@@ -223,6 +225,16 @@ The most reused capabilities, and the content topics they map to. The full list 
 Worked chain for the source's journey (Sarah): Relationships, Marriage, "Communicate better with my partner" leads to outcome Healthier communication, which needs Active listening, Saying what you need and Working through disagreements, which map to the topics Communication, Healthy boundaries and Working through conflict. Her Career goal "Get promoted or take on a bigger role" leads to Career progress, then Leadership, Negotiation, Building professional relationships and Career planning, then topics Leadership, Negotiation, Career growth and Job search. That is how a leadership post with no mention of "promotion" reaches her (doc 04, example 6).
 
 Mappings must make sense in context (HM-02). The draft keeps capability to topic links narrow on purpose: Active listening maps only to Communication, not to Marriage, so a wedding photo is not recommended to someone working on listening skills.
+
+### Outcomes reused for creators (CR-05)
+
+The same 48 outcomes describe the **supply** side. When a creator says they share teaching or inspiration (CR-03), they may optionally answer "How would you like your content to help people?" from the outcomes, using creator wording (`creator_label`, for example "Help people toward career progress"). This needs no second list:
+
+* **Demand and supply meet on one ID.** A member focused on "Get promoted" reaches `out.career_progress`; a creator who chose "Help people toward career progress" declared supply for the same node. The founder's supply and demand view (CR-10, doc 11 section 10) compares them directly.
+* **Narrowed by subjects.** A creator is only offered outcomes their declared subjects can serve (outcome to capability to topic), so the list is short and relevant.
+* **Two outcomes are not offered to creators:** "Feeling supported" (support in hard times should be signposting to real help, not a creator claim) and "Exploring this area" (a member-side placeholder). Every outcome carries `creator_selectable`, checked by the validator.
+* **Not a credential.** A declared outcome says what the creator intends to make, never that they are qualified or that their content works (CR-12). Members never see a creator's declared outcomes as a badge in the MVP; they are used for private matching and founder reports only.
+* **Never pre-filled from private focus areas.** A creator who is privately working on debt is not assumed to teach it.
 
 ## 7. Where founder input is needed
 

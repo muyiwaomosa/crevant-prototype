@@ -45,7 +45,7 @@ export const A_NORM = {
 };
 
 // B: balanced (recommended starting point for staging). Flatter tiers (top x2),
-// cadence normalized over a rolling 4 week window, credit that accumulates
+// cadence normalized (coverage of the creator's latest posts, at least 3), credit that accumulates
 // rather than a fragile streak, one graced miss per 4 judged weeks then one
 // tier of decay per further miss, only posts published after joining, per
 // relationship caps of 2 a day and 5 a week, a member cap of 60 CP a day,
@@ -64,13 +64,13 @@ export const B = {
   cooldownDays: 14,
   freeSwapsPer30Days: 2,
   requirePublishedAfterJoin: true,
-  consistency: { mode: 'coverage', coverage: 0.5, rollingWeeks: 4 },
+  consistency: { mode: 'coverage', coverage: 0.5, windowPosts: 3, maxWeeks: 6 },
   grace: { mode: 'decay', allowedMisses: 1, windowWeeks: 4, decayCredit: 2 },
   caps: { pairPerDay: 2, pairPerWeek: 5, memberPerDay: 60 },
 };
 
 // C: simple. Two tiers (x1, then x2 after 4 consistent weeks), cadence
-// normalized over a rolling 4 week window, two graced misses per 6 judged
+// normalized (coverage of the creator's latest posts, at least 3), two graced misses per 6 judged
 // weeks, at most 3 rewarded posts a week from one creator and 250 CP a week
 // in all, no daily caps, no free swaps.
 export const C = {
@@ -85,7 +85,7 @@ export const C = {
   cooldownDays: 14,
   freeSwapsPer30Days: 0,
   requirePublishedAfterJoin: true,
-  consistency: { mode: 'coverage', coverage: 0.5, rollingWeeks: 4 },
+  consistency: { mode: 'coverage', coverage: 0.5, windowPosts: 3, maxWeeks: 6 },
   grace: { mode: 'decay', allowedMisses: 2, windowWeeks: 6, decayCredit: 2 },
   caps: { pairPerWeek: 3, memberPerWeek: 250 },
 };
