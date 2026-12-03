@@ -58,6 +58,21 @@
   },
   "cohort": {
    "file": "docs/sp-mvp-ext-001/taxonomy-review/pilot-cohort.json",
+   "note": {
+    "basis": "modelled supply, not confirmed recruitment: the archetypes are assumptions for review planning, not creators who have agreed to join",
+    "pilot_target": "20 to 30 creators, introduced in phases",
+    "recruit_for_gaps": [
+     "relationships",
+     "marriage",
+     "parenting",
+     "health",
+     "fitness",
+     "emotional wellbeing",
+     "lifestyle",
+     "community"
+    ],
+    "recalculate": "once the actual cohort is confirmed: update pilot-cohort.json, run node scripts/taxonomy/review-batches.mjs --write, then node --test scripts/taxonomy-coverage.test.mjs scripts/taxonomy-review-batches.test.mjs and update the pinned figures"
+   },
    "creators": 8,
    "topics": [
     "top.blended_families",

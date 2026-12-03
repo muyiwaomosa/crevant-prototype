@@ -1,6 +1,7 @@
 {
  "kind": "splitpost.pilot-creator-cohort-model",
  "status": "assumption for review planning only: not a list of real people, not a recruitment target",
+ "recruitment_note": "Modelled supply, not confirmed recruitment. The pilot target is 20 to 30 creators introduced in phases; later recruitment should target the supply gaps (relationships, marriage, parenting, health, fitness, emotional wellbeing, lifestyle and community). Replace these archetypes with the confirmed cohort and recalculate: node scripts/taxonomy/review-batches.mjs --write, then node --test scripts/taxonomy-coverage.test.mjs scripts/taxonomy-review-batches.test.mjs.",
  "assumptions": [
   "Wave 1 is about eight creators (docs/PILOT-ACCESS.md: 'pilot creator wave 1'); the model has one archetype per seeded or planned creator subject, each standing for one creator.",
   "Each archetype publishes on the taxonomy topics listed (content taxonomy tx-0.2 ids, the same ids as post classification and creator subjects, CR-07). A creator subject at interest level is narrowed to the topics its source names; a whole interest is never assumed.",
