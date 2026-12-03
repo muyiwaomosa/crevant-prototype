@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Splitpost MVP Extension Previews</title>
-<meta name="description" content="SP-MVP-EXT-001 interactive design previews in Cobalt Signature. Sample data only; not production code.">
+<meta name="description" content="SP-MVP-EXT-001 interactive design previews in Cobalt Signature, revised for the founder direction of Dec 3: simplified onboarding, points boosts, My Split points account and points feedback. Sample data and illustrative values only; not production code.">
 <!--
-  SP-MVP-EXT-001 design previews (PROPOSAL, not production code, not a founder approval).
+  SP-MVP-EXT-001 design previews, revision 3 (PROPOSAL, not production code, not a founder approval).
+  Every point value, boost, limit and duration is illustrative and labelled so on screen.
   One self-contained file: fonts (Inter and Archivo, SIL Open Font License, the same files the
   app bundles) and the app's own sample tour photos are embedded. No network requests.
   Screen switcher: the bar at the top, or #s=<id> in the address. ?shot=1 hides the bar
@@ -305,6 +306,50 @@ textarea.ta { width: 100%; border: 1px solid var(--field-edge); border-radius: 1
 .two > * { min-width: 0; }
 @media (min-width: 1100px) { .two { grid-template-columns: 1.25fr 1fr; align-items: start; } }
 
+
+/* ---------- Revised previews (founder direction, Dec 3): onboarding, boosts, points account ---------- */
+.well { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-tint); color: var(--primary); flex: none; }
+.pick.sm { min-height: 40px; padding: 7px 12px; font-size: 14px; gap: 6px; }
+.pick[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.grp { border: 0; padding: 0; margin: 16px 0 0; }
+.grp legend { margin-bottom: 8px; padding: 0; }
+.consent { margin-top: 10px; border: 1px solid var(--field-edge); border-radius: 14px; background: #fff; }
+.consent[data-on="true"] { border-color: var(--seafoam-text); background: var(--seafoam-tint); color: #17473e; }
+.consent .sel { width: 100%; display: flex; align-items: flex-start; gap: 10px; background: none; border: 0; text-align: left; padding: 10px 12px; font-size: var(--t-meta); font-weight: 600; color: inherit; }
+.consent[data-on="true"] .box { background: var(--seafoam-text); border-color: var(--seafoam-text); color: #fff; }
+.vp { background: var(--primary); color: #fff; border-radius: 18px; padding: 14px 16px; position: relative; overflow: hidden; }
+.vp::after { content: ""; position: absolute; right: -10px; top: 0; bottom: 0; width: 120px; background: linear-gradient(115deg, transparent 52%, var(--apricot) 52%, var(--apricot) 54%, transparent 54%); opacity: .5; }
+.vp-lines { font-family: var(--font-display); font-weight: 800; font-size: 19px; line-height: 1.25; position: relative; z-index: 1; }
+.vp-lines span { white-space: nowrap; }
+.vp-sig { font-weight: 700; font-size: var(--t-meta); color: var(--on-dark-muted); margin-top: 6px; position: relative; z-index: 1; }
+.boost { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 10px; font-size: var(--t-caption); font-weight: 700; background: var(--apricot-tint); color: var(--apricot-text); border: 1px solid #f3cfae; white-space: nowrap; }
+.boost .icon { width: 14px; height: 14px; }
+.segs { display: inline-flex; gap: 4px; align-items: center; }
+.segs i { width: 22px; height: 8px; border-radius: 4px; background: var(--ink-100); display: block; }
+.segs.pts i.on { background: var(--apricot); }
+.segs.wk i.on { background: var(--seafoam-text); }
+.steps3 { display: grid; gap: 12px; }
+@media (min-width: 640px) { .steps3 { grid-template-columns: repeat(3, 1fr); } }
+.step3 { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4; }
+.elig { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: var(--t-caption); font-weight: 700; color: var(--apricot-text); }
+.earned.pend { background: var(--warning-tint); color: #5f3e00; }
+.ptoast { position: fixed; z-index: 70; left: 50%; bottom: 96px; transform: translateX(-50%); background: #fff; color: var(--ink); border-radius: 16px; padding: 10px 16px 10px 12px; display: flex; gap: 12px; align-items: center; box-shadow: var(--shadow-sheet), 0 0 0 1px var(--card-edge); width: max-content; max-width: min(440px, calc(100% - 32px)); font-size: var(--t-meta); line-height: 1.35; animation: rise .2s ease-out; border-left: 4px solid var(--primary); }
+@media (min-width: 900px) { .ptoast { bottom: 28px; } }
+.ptoast .pt-num { font-family: var(--font-display); font-weight: 800; font-size: 20px; color: var(--apricot-text); min-width: 34px; text-align: center; }
+.act-row { display: flex; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--hairline); width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; color: inherit; }
+li:first-child > .act-row, li.act-row:first-child { border-top: 0; }
+.amt { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt.plus { color: var(--success); } .amt.zero { color: var(--muted); } .amt.pend { color: var(--warning); font-size: var(--t-meta); } .amt.minus { color: var(--danger); } .amt.mile { color: var(--apricot-text); }
+.tab[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.shares { margin: 10px 0 0; display: grid; gap: 6px; }
+.shares div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.shares dt { font-size: var(--t-caption); font-weight: 700; color: var(--muted); min-width: 84px; }
+.shares dd { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.avail { margin: 10px 0 0; display: grid; gap: 10px; }
+.avail dt { font-weight: 700; }
+.avail dd { margin: 2px 0 0; color: var(--ink-700); font-size: var(--t-meta); }
+.hero::before { height: 56px; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 body.shot *, body.shot *::before, body.shot *::after { animation: none !important; transition: none !important; }
 </style>
@@ -384,98 +429,111 @@ const P = {
 const ic = (n, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[n]}</svg>`;
 const LOGO = '<svg viewBox="0 0 56 56" aria-hidden="true"><defs><clipPath id="lt"><polygon points="16,17.5 40,17.5 40,22.45 16,26.5"/></clipPath><clipPath id="lb"><polygon points="16,33.55 40,29.5 40,38.5 16,38.5"/></clipPath></defs><circle cx="28" cy="28" r="28" fill="#faf7f1"/><circle cx="28" cy="28" r="24" fill="#2447a6"/><rect x="13" y="26.5" width="30" height="3" rx="1.5" fill="#f6b888" transform="rotate(-14 28 28)"/><path clip-path="url(#lt)" fill="#faf7f1" d="M16 26.5V20.5a3 3 0 0 1 3-3h18a3 3 0 0 1 3 3V26.5Z"/><path clip-path="url(#lb)" fill="#a8d9cf" d="M16 29.5H40V35.5a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3Z"/></svg>';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const EX = '<span class="example" title="Illustrative value, not approved">example</span>';
+Object.assign(P, {
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+});
+const EX = '<span class="example" title="Illustrative value, not approved">illustrative</span>';
 
-/* ---------- Sample data (illustrative) ---------- */
-const DIMS = [
-  { id: 'rel', name: 'Relationships', icon: 'heart', blurb: 'Marriage, dating, parenting, friends and family' },
-  { id: 'fin', name: 'Finances', icon: 'wallet', blurb: 'Budgeting, debt, saving' },
-  { id: 'car', name: 'Career', icon: 'briefcase', blurb: 'Getting ahead or starting something' },
-  { id: 'hea', name: 'Health', icon: 'activity', blurb: 'Movement, food, sleep, calm' },
-  { id: 'pur', name: 'Purpose & faith', icon: 'sun', blurb: 'Meaning, values, spiritual life' },
-  { id: 'gro', name: 'Personal growth', icon: 'sprout', blurb: 'Habits, confidence, follow-through' },
-  { id: 'lif', name: 'Lifestyle', icon: 'palette', blurb: 'Hobbies, creativity, travel' },
-  { id: 'com', name: 'Community', icon: 'hand', blurb: 'Belonging, volunteering, mentoring' },
+/* ---------- Illustrative loyalty values (NOT approved; would live in versioned configuration) ---------- */
+const V = { base: 4, mult: 2, boosted: 3, weeks: 3, slotDays: 14 };
+const boostedPts = V.base * V.mult;
+
+/* ---------- Sample data ---------- */
+const MATTERS = [
+  { g: 'Everyday life and fun', items: ['Comedy', 'Music', 'Food & cooking', 'Travel', 'Sports', 'Film & TV', 'Gaming', 'Art & design', 'Books', 'Fashion', 'Pets', 'Home & garden'] },
+  { g: 'Relationships and family', area: 'Relationships', items: ['Marriage', 'Dating', 'Parenting', 'Friendship', 'Family life', 'Caregiving'] },
+  { g: 'Money', area: 'Money', items: ['Budgeting', 'Investing', 'Building wealth', 'Retirement planning'] },
+  { g: 'Work and business', items: ['Entrepreneurship', 'Career moves', 'Leadership', 'Getting things done'] },
+  { g: 'Health and wellbeing', area: 'Health', items: ['Fitness', 'Nutrition', 'Sleep', 'Everyday healthy living'] },
+  { g: 'Faith and purpose', area: 'Faith and purpose', items: ['Faith', 'Purpose', 'Wisdom'] },
+  { g: 'Learning and ideas', items: ['Critical thinking', 'Education', 'Science', 'Culture & history'] },
+  { g: 'Community', items: ['Mentoring', 'Volunteering', 'Cultural communities'] },
 ];
-const REL_DOMAINS = [
-  { id: 'marriage', name: 'Marriage', q: 'What would you love more of in your marriage?', outcomes: ['Healthier communication', 'More time together', 'Being a team with money', 'Rebuilding trust', 'Keeping the spark alive'] },
-  { id: 'dating', name: 'Dating', q: 'What would make dating feel better?', outcomes: ['Healthy boundaries', 'Meeting someone compatible', 'More confidence'] },
-  { id: 'parenting', name: 'Parenting', q: 'What would you love for your family?', outcomes: ['Stronger family bonds', 'Calmer routines', 'Understanding each stage'] },
-  { id: 'friends', name: 'Friendships & family', q: 'What would you like more of?', outcomes: ['A real sense of belonging', 'Closer friendships', 'Easier family relationships'] },
+const CONSENT_LABEL = { Relationships: 'relationship and family', Money: 'money', Health: 'health', 'Faith and purpose': 'faith and purpose' };
+const groupOf = (t) => MATTERS.find((g) => g.items.includes(t));
+const INTENTS = [
+  { id: 'learn', name: 'Learn and explore', icon: 'discover', blurb: 'Find posts and people about what matters to you.' },
+  { id: 'connect', name: 'Connect with people', icon: 'users', blurb: 'Keep up with people you like, old and new.' },
+  { id: 'create', name: 'Create and share', icon: 'create', blurb: 'Post your own photos, stories, tips or fun.' },
 ];
-const INTERESTS = ['Comedy', 'Music', 'Personal stories', 'Sports', 'Travel', 'Food & cooking', 'Tech', 'Film & TV', 'Books & writing', 'Art & design', 'Gaming', 'Fitness', 'Faith & spirituality', 'Fashion & beauty', 'Pets'];
+const PURPOSES = [
+  { id: 'teach', name: 'Teach and explain', blurb: 'Tips, how-tos, explainers and updates' },
+  { id: 'insp', name: 'Inspire and encourage', blurb: 'Stories and words that lift people up' },
+  { id: 'life', name: 'Share my life', blurb: 'Moments, milestones and celebrations' },
+  { id: 'ent', name: 'Entertain', blurb: 'Comedy, music, art and fun' },
+  { id: 'conv', name: 'Start conversations', blurb: 'Questions, opinions and discussion' },
+];
+const SPECIALTIES = { Budgeting: ['Debt payoff', 'Family budgets', 'Saving for a home'], 'Food & cooking': ['Weeknight meals', 'Baking', 'Growing your own'], 'Family life': ['Big families', 'Blended families', 'Family traditions'], Investing: ['Index funds', 'Investing basics'] };
+const EXTRA_SUBJECTS = ['Personal stories', 'Photography', 'Everyday moments'];
+const BACKGROUND = ['Professional experience', 'Personal experience', 'Formal education', 'Research and reading', 'Faith and values', 'Hobbies and creativity', 'Everyday life'];
+const PEOPLE = [['chris', 'Chris Mensah', 'Shares about money and careers'], ['noor', 'Noor Haddad', 'Shares about family life'], ['priya', 'Priya Raman', 'Budget-friendly weeknight cooking'], ['eli', 'Eli Brooks', 'Something different: everyday comedy']];
+const OB = {
+  amara: { who: 'Amara', name: 'Amara Obi', user: 'amara', intents: ['learn', 'create'], interests: ['Budgeting', 'Investing', 'Family life', 'Parenting', 'Food & cooking', 'Comedy', 'Travel', 'Entrepreneurship', 'Faith'], consent: ['Money', 'Relationships'], now: ['Budgeting', 'Investing'], subjects: ['Budgeting', 'Family life', 'Food & cooking'], spec: ['Debt payoff', 'Family budgets'], purposes: ['teach', 'life'] },
+  skip: { who: 'Sam', name: 'Sam Taylor', user: 'samtaylor', intents: [], interests: [], consent: [], now: [], subjects: [], spec: [], purposes: [] },
+};
 const CLIQUE = [
-  { id: 'lena', name: 'Lena Fischer', handle: 'lena', tier: 'Loyal', mult: '×2', weeks: [1, 1, 1, 1, 0, 1, 1, 1], next: 'Devoted after 3 more consistent weeks', streak: 3 },
-  { id: 'priya', name: 'Priya Raman', handle: 'priya', tier: 'Devoted', mult: '×3', weeks: [1, 1, 1, 1, 1, 1, 1, 1], next: 'Highest tier', streak: 9 },
-  { id: 'theo', name: 'Theo Lindqvist', handle: 'theo', tier: 'Regular', mult: '×1.5', weeks: [1, 1, 1, 0, 1, 2, 2, 2], next: 'On hold while Theo is quiet', streak: 4, grace: true },
-  { id: 'hana', name: 'Hana Sato', handle: 'hana', tier: 'Regular', mult: '×1.5', weeks: [0, 0, 1, 1, 0, 1, 1, 1], next: 'Loyal after 2 more consistent weeks', streak: 3 },
-  { id: 'marcus', name: 'Marcus Bell', handle: 'marcus', tier: 'New', mult: '×1', weeks: [2, 2, 2, 2, 2, 2, 2, 1], next: 'Starts counting after 24 hours', streak: 1, isNew: true },
+  { id: 'lena', name: 'Lena Fischer', st: 'boost', left: 1 },
+  { id: 'priya', name: 'Priya Raman', st: 'boost', left: 0 },
+  { id: 'hana', name: 'Hana Sato', st: 'build', wk: 2 },
+  { id: 'theo', name: 'Theo Lindqvist', st: 'build', wk: 1, quiet: true },
+  { id: 'marcus', name: 'Marcus Bell', st: 'build', wk: 0, isNew: true },
 ];
+const first = (n) => n.split(' ')[0];
 
 /* ---------- Screens ---------- */
 const SCREENS = [
-  { id: 'a-name', t: 'Journey A learner 1. Your name', note: 'Step 1 is today\'s "Set up your profile" step, unchanged, shared by every journey.' },
-  { id: 'a-brings', t: 'Journey A learner 2. What brings you', note: 'One multi-select question decides which short branch follows. The step count updates live: try ticking Create and share.' },
-  { id: 'a-areas', t: 'Journey A learner 3. Life areas', note: 'Learn and grow only: broad life areas first, multi-select. These become private focus areas.' },
-  { id: 'a-focus', t: 'Journey A learner 4. Focus areas', note: 'Optional depth: domain, then focus area, phrased as what you would love more of. Priority is optional and never excludes anything.' },
-  { id: 'a-people', t: 'Journey A learner 5. People to follow', note: 'The first meaningful connection: suggested people based on the answers so far.' },
-  { id: 'a-done', t: 'Journey A learner 6. Done', note: 'Journey A complete: 5 steps, about 1 minute. Summary of focus areas; Home unaffected.' },
-  { id: 'b-brings', t: 'Journey B teacher 1. What brings you', note: 'Create and share only.' },
-  { id: 'b-share', t: 'Journey B teacher 2. What you share', note: 'Sharing purposes, multi-select. Teaching or Inspiration unlocks two optional steps.' },
-  { id: 'b-subjects', t: 'Journey B teacher 3. Subjects', note: 'Subjects from the same taxonomy, with optional specific topics.' },
-  { id: 'b-help', t: 'Journey B teacher 4. How content helps', note: 'Only because Teaching was chosen. Outcomes from the Human Needs Matrix, phrased positively.' },
-  { id: 'b-background', t: 'Journey B teacher 5. Background', note: 'Optional, labelled self-described, never verified. A short optional sentence.' },
-  { id: 'b-people', t: 'Journey B teacher 6. People to follow', note: 'Creators in related subjects plus something different.' },
-  { id: 'b-done', t: 'Journey B teacher 7. Done', note: 'Journey B complete: 7 steps, about 2 minutes. No focus areas asked.' },
-  { id: 'c-brings', t: 'Journey C social sharer 1. What brings you', note: 'Connect and explore plus Create and share.' },
-  { id: 'c-interests', t: 'Journey C social sharer 2. Interests', note: 'Interests for fun.' },
-  { id: 'c-share', t: 'Journey C social sharer 3. What you share', note: 'Personal life and experiences only, so no outcome or background steps follow.' },
-  { id: 'c-subjects', t: 'Journey C social sharer 4. Subjects', note: 'Pre-selected from the interests just chosen.' },
-  { id: 'c-people', t: 'Journey C social sharer 5. People to follow', note: 'People who post about the same interests.' },
-  { id: 'c-done', t: 'Journey C social sharer 6. Done', note: 'Journey C complete: 6 steps, about 1 minute. No problems or outcomes asked; completion with no focus areas.' },
-  { id: 'd-brings', t: 'Journey D learn + create 1. What brings you', note: 'Learn and grow plus Create and share.' },
-  { id: 'd-areas', t: 'Journey D learn + create 2. Life areas', note: 'Life areas, picked once for both purposes.' },
-  { id: 'd-focus', t: 'Journey D learn + create 3. Focus areas', note: 'Optional focus areas for their own growth.' },
-  { id: 'd-share', t: 'Journey D learn + create 4. What you share', note: 'Teaching and Inspiration.' },
-  { id: 'd-subjects', t: 'Journey D learn + create 5. Subjects', note: 'No repetition: subjects are pre-selected from the life areas chosen two steps earlier.' },
-  { id: 'd-help', t: 'Journey D learn + create 6. How content helps', note: 'Optional. Filtered to the subjects already chosen.' },
-  { id: 'd-background', t: 'Journey D learn + create 7. Background', note: 'Optional, self-described.' },
-  { id: 'd-people', t: 'Journey D learn + create 8. People to follow', note: 'Suggested people.' },
-  { id: 'd-done', t: 'Journey D learn + create 9. Done', note: 'Journey D complete: 9 steps (3 optional), about 2 minutes. The summary shows life areas were chosen once.' },
-  { id: '3', t: '3. Settings > Discover and interests', note: 'The existing Settings page gains "Your focus areas": edit, reorder, priority, remove, pause, delete all. Try the controls.' },
-  { id: '4', t: '4. Discover with focus areas', note: 'The existing Discover layout and tiles, with sections for your focus areas, creators who can help, your interests and something new.' },
-  { id: '5', t: '5. Why am I seeing this?', note: 'A private explanation sheet with Not relevant and Edit preferences. Tap Not relevant to see the dismissed state and Undo.' },
-  { id: '6', t: '6a. Create (unchanged)', note: 'The existing Create screen exactly as it is today: no tag form, no AI wait. Tap Post to see what happens after publishing.' },
-  { id: '6b', t: '6b. After publishing: suggested topics', note: 'The post is live immediately. A moment later a subtle, optional "Suggested topics" row appears under the creator\'s own post.' },
+  { id: 'o-name', t: 'Onboarding 1. Your name', note: 'Recommended single onboarding flow, replacing journeys A to D. Step 1 is today\'s "Set up your profile", unchanged. The value proposition sits under the heading.' },
+  { id: 'o-intro', t: 'Onboarding 2. What would you like to do?', note: 'Optional, multi-select. Only "Create and share" adds steps (two). Untick it to see the count drop from 7 to 5. "Skip the questions" goes straight to the end.' },
+  { id: 'o-matters', t: 'Onboarding 3. What matters to you?', note: 'One interest step across everyday fun and bigger life areas, with no upper limit. Sensitive areas (relationships, money, health, faith) ask for express consent once, unticked.' },
+  { id: 'o-now', t: 'Onboarding 4. Right now (optional)', note: 'Up to three optional current priorities, chosen from what matters. They lift relevance a little; they never hide anything.' },
+  { id: 'o-share', t: 'Onboarding 5. What do you love to share?', note: 'Create and share only. Subjects start from what matters (no double picking), plus optional specialties.' },
+  { id: 'o-purpose', t: 'Onboarding 6. What kind of posts?', note: 'Create and share only. Content purposes, multi-select. Background, experience and what you hope people take away are not asked here; they come later, once, as an optional prompt.' },
+  { id: 'o-people', t: 'Onboarding 7. People you might like', note: 'The first meaningful connection. Skippable.' },
+  { id: 'o-done', t: 'Onboarding 8. All set', note: 'Summary with what stays private, what comes later, and the three-line points explanation.' },
+  { id: 'o-skip', t: 'Onboarding skip path: everything skipped', note: 'A member who skipped every question still gets a working Splitpost. Nothing is required apart from a username and display name.' },
+  { id: 'o-later', t: 'Onboarding later prompt: background', note: 'Progressive profiling: after a member has posted a few times, one dismissible prompt on their own profile offers the deferred questions.' },
+  { id: '3', t: '3. Settings > Make Splitpost yours', note: 'Replaces "Your focus areas". What matters, up to three current priorities, the intro choices, Discover controls and clear all. Try the controls.' },
+  { id: '4', t: '4. Discover', note: 'The existing Discover layout. Sections follow what matters and your current priorities, then people you might like and something new.' },
+  { id: '5', t: '5. Why am I seeing this?', note: 'Private explanation in plain words: "Because family life matters to you". No coaching language.' },
+  { id: '6', t: '6a. Create (unchanged)', note: 'The existing Create screen exactly as it is today. Tap Post to see what happens after publishing.' },
+  { id: '6b', t: '6b. After publishing: suggested topics', note: 'The post is live immediately. A moment later an optional "Suggested topics" row appears under the author\'s own post.' },
   { id: '7', t: '7. Optional topic corrections', note: 'Tap a suggestion to keep it, remove it with ×, or add one from search. Closing without changes is fine.' },
-  { id: '8', t: '8a. Clique loyalty', note: 'The existing Your Clique screen with per-creator loyalty, a consistency meter, a quiet-creator grace notice, cooldown explanation and Remove always available.' },
-  { id: '8b', t: '8b. Loyalty on a creator profile', note: 'The PR #196 profile header. The loyalty card is private to the member viewing it; the creator never sees it.' },
-  { id: '9', t: '9. Points as you view', note: 'Home, unchanged. A qualified view of a Clique post confirms points: a +8 CP float, the chip updates and the multiplier shows. All values are examples. Use Reset screen to replay.' },
-  { id: '10', t: '10. My Split loyalty overview', note: 'Simulated balance, tiers by creator, streaks and a clearly labelled teaser for later rewards with no money values.' },
-  { id: '11', t: '11. Control Center: topics and focus areas', note: 'Founder taxonomy versions: draft vs active, add, merge, deprecate, synonyms, a mapping editor and publish with an audit note.' },
-  { id: '12', t: '12. Control Center: demand and supply', note: 'Aggregated demand by domain against creators and eligible posts, unmet demand and conversion, with small groups suppressed.' },
-  { id: '13', t: '13. Settings > Your creator profile', note: 'Intentions, sharing purposes, subjects, how content helps and self-described background, all editable. Never limits what you can post.' },
-  { id: '14', t: '14. Insights: content opportunities', note: 'Should-have, advisory. Audience needs from aggregated, thresholded data, in bands rather than counts. No viral or trending framing. Not for me dismisses.' },
+  { id: '8', t: '8a. Your Clique: points boosts', note: 'One progression experience: Building, then Boost status (2× on a limited number of posts, illustrative). Shows a used-up boost with base points continuing, a paused quiet creator and the Next available Clique slot.' },
+  { id: '8b', t: '8b. Creator profile: your points with Lena', note: 'Lena chose to show her subjects and kind of posts. Below, private to the viewer: their Boost status and boosted posts left, shown simply.' },
+  { id: '9', t: '9a. Points feedback: boosted post', note: 'Subtle, immediate and server confirmed. Splits base and boost points. No float, no pop, no streak. Use Reset screen to replay.' },
+  { id: '9b', t: '9b. Points feedback: boost used up, base continues', note: 'Boosted posts with Priya are used up this week. The member still earns base points and is told so plainly.' },
+  { id: '9c', t: '9c. Points feedback: pending review', note: 'An integrity check holds the award. The wording is accurate and neutral, and nothing is asked of the member.' },
+  { id: '10', t: '10a. My Split: points account', note: 'A familiar loyalty account: prominent balance, how it works, active boosts, progress to the next benefit, recent earnings and rewards availability.' },
+  { id: '10b', t: '10b. Points activity', note: 'Every entry, including pending, not earned (with the reason) and a reversal. Filter with the chips. Tap a pending or not-earned entry.' },
+  { id: '10c', t: '10c. Why didn\'t this earn points?', note: 'Plain reason for one entry, plus the full list of what does and doesn\'t earn. Nothing material is hidden.' },
+  { id: '10d', t: '10d. Pending review', note: 'What pending means, what happens next and that no action is needed.' },
+  { id: '11', t: '11. Control Center: topics and interests', note: 'Founder taxonomy versions: draft vs active, add, merge, deprecate, synonyms, a mapping editor and publish with an audit note.' },
+  { id: '12', t: '12. Control Center: demand and supply', note: 'Aggregated interest by domain against declared and active sharers and eligible posts, with small groups suppressed.' },
+  { id: '13', t: '13. Settings > What you share', note: 'Declared subjects and kinds of post are private until the member turns on "Show on my profile" (each separately). Background and what you hope people take away stay private. 200 character description.' },
+  { id: '13b', t: '13b. Summary from your posts: review (P18)', note: 'The observed summary is off until the member reviews it and opts in. Recommendations and profile display are separate choices.' },
+  { id: '13c', t: '13c. Summary from your posts: on, withdraw', note: 'After opting in: the date, what it is used for, and Withdraw permission, which stops use at once.' },
+  { id: '14', t: '14. Insights: content opportunities', note: 'Should-have, advisory. Banded, thresholded and dismissible. No viral or trending framing.' },
 ];
 const freshState = () => ({
-  reg: { areas: new Set(['rel', 'fin', 'car']), interests: new Set(['Comedy', 'Music', 'Personal stories']) },
-  goals: { open: 'rel', domains: new Set(['marriage']), picked: { marriage: new Set(['Healthier communication']) }, focus: new Set(['Healthier communication']), openDomain: 'marriage' },
-  set: { goals: [
-    { path: 'Relationships · Marriage', o: 'Healthier communication', focus: true },
-    { path: 'Finances · Debt & budgeting', o: 'Paying off debt', focus: false },
-    { path: 'Career · Advancement', o: 'Getting promoted', focus: false },
-  ], paused: false, confirm: false },
+  ob: null,
+  set: { interests: ['Budgeting', 'Investing', 'Family life', 'Parenting', 'Food & cooking', 'Comedy', 'Travel', 'Entrepreneurship', 'Faith'], now: ['Budgeting', 'Investing'], intents: new Set(['learn', 'create']), paused: false, confirm: false },
   disc: { hidden: false, sheet: false },
   topics: { items: [{ n: 'Marriage', s: 'suggested' }, { n: 'Celebrations', s: 'suggested' }], q: '' },
   clique: { confirm: null, removed: new Set(), howOpen: false },
   home: { phase: 0 },
-  ob: null,
-  cp: { intents: new Set(['create']), share: new Set(['teach']), show: false },
+  act: { filter: 'all', sheet: null },
+  cp: { showSubj: false, showPurp: false, purposes: new Set(['teach', 'life']), sum: 'off', recs: false, pub: false, sheet: false, desc: 'We paid off our family debt in four years. I share the system we used, mistakes included.' },
+  later: 'open',
   opp: new Set(),
   tax: { sel: 'Communication', changes: 4, note: '', published: false, merge: false, added: false, map: { 'Communication': 'Core', 'Conflict resolution': 'Core', 'Listening': 'Core', 'Money and relationships': 'Related' } },
 });
 let S = freshState();
-let screen = '1';
+let screen = 'o-name';
 const shot = new URLSearchParams(location.search).has('shot');
 if (shot) document.body.classList.add('shot');
 
@@ -499,376 +557,293 @@ function shell(active, inner, ctx, opts = {}) {
   <nav class="pillbar" aria-label="Primary">${nav('nav')}</nav>`;
 }
 function ctxClique() {
-  return `<div class="card pad"><p class="h3">Your Clique</p><div class="row" style="margin-top:10px">${['lena', 'priya', 'theo', 'hana', 'marcus'].map((k) => `<img class="avatar sm ring" src="${IMG[k]}" alt="">`).join('')}</div><p class="meta" style="margin-top:8px">5 creators. Their unseen posts come first on Home.</p></div>`;
+  return `<div class="card pad"><p class="h3">Your Clique</p><div class="row" style="margin-top:10px">${CLIQUE.map((m) => `<img class="avatar sm ring" src="${IMG[m.id]}" alt="">`).join('')}</div><p class="meta" style="margin-top:8px">5 creators. Their new posts come first on Home and are eligible for points.</p></div>`;
 }
 function ctxPrivate(extra = '') {
-  return `<div class="card pad stack"><p class="h3">Private to you</p><p class="meta">Your focus areas and the reasons behind suggestions are never shown on your profile, to creators or to advertisers.</p>${extra}</div>`;
+  return `<div class="card pad stack"><p class="h3">Private to you</p><p class="meta">What matters to you, your current priorities and the reasons behind suggestions are never shown on your profile, to creators or to advertisers.</p>${extra}</div>`;
+}
+function ctxPoints() {
+  return `<div class="card pad stack"><p class="h3">How points work</p>${howSteps(true)}<p class="cap">Values are ${EX}. Pilot points are simulated, have no current monetary value and can't be redeemed. Member levels are being reassessed.</p></div>`;
 }
 const page = (title, sub) => `<div class="page-h"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
+const segs = (n, of, cls, label) => `<span class="segs ${cls}" role="img" aria-label="${label}">${Array.from({ length: of }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
+function howSteps(compact) {
+  const s = [['users', 'Choose your favourites.', 'Add the creators you love to your Clique.'], ['zap', 'Collect points.', 'Earn points when you enjoy eligible new posts from your Clique.'], ['gift', 'Unlock more.', 'Stay connected to unlock a points boost.']];
+  return `<ol class="${compact ? 'stack' : 'steps3'}" style="list-style:none;padding:0;margin:0">${s.map(([i, h, d]) => `<li class="step3"><span class="well">${ic(i, 'sm')}</span><span><b>${h}</b> <span class="meta" style="color:var(--ink-700)">${d}</span></span></li>`).join('')}</ol>`;
+}
+/* One progression experience: two states only. */
+function boostChip(m) {
+  if (m.st === 'boost') return `<span class="boost">${ic('zap')} Boost status · ${V.mult}× points</span>`;
+  return `<span class="tier">${m.isNew ? 'New' : 'Building'}</span>`;
+}
+function boostDetail(m, short) {
+  const n = first(m.name);
+  if (m.st === 'boost' && m.left > 0) return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.left, V.boosted, 'pts', `${m.left} of ${V.boosted} boosted posts left`)}<span class="cap"><b style="color:var(--ink)">${m.left} of ${V.boosted} boosted posts left</b> this week ${EX}</span></div>${short ? '' : `<p class="cap" style="margin-top:4px">Boosted posts earn ${boostedPts} points. Every other eligible post earns ${V.base}.</p>`}`;
+  if (m.st === 'boost') return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(0, V.boosted, 'pts', `0 of ${V.boosted} boosted posts left`)}<span class="cap">This week's boosted posts are used up. Back on Monday.</span></div><p class="meta" style="margin-top:4px;color:var(--success);font-weight:600">You're still earning ${V.base} points per eligible post.</p>`;
+  if (m.quiet) return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.wk, V.weeks, 'wk', `${m.wk} of ${V.weeks} weeks`)}<span class="cap">${m.wk} of ${V.weeks} weeks to Boost status</span></div><div class="info" style="margin-top:8px">${ic('pause', 'sm')}<span>${n} hasn't posted lately. Your progress is <b>paused, not lost</b>.</span></div>`;
+  if (m.isNew) return `<p class="cap" style="margin-top:8px">Just added. Progress starts with ${n}'s next new post.</p>`;
+  return `<div class="row wrap" style="gap:8px;margin-top:8px">${segs(m.wk, V.weeks, 'wk', `${m.wk} of ${V.weeks} weeks`)}<span class="cap"><b style="color:var(--ink)">${V.weeks - m.wk} more week${V.weeks - m.wk > 1 ? 's' : ''}</b> of enjoying ${n}'s new posts to reach Boost status ${EX}</span></div>`;
+}
 
-/* ---------- Onboarding: three intentions, conditional steps (founder scope addition) ---------- */
-const INTENTS = [
-  { id: 'learn', name: 'Learn and grow', icon: 'sprout', blurb: 'Find people and posts that help with the things you care about.' },
-  { id: 'connect', name: 'Connect and explore', icon: 'users', blurb: 'Follow people you enjoy and explore your interests.' },
-  { id: 'create', name: 'Create and share', icon: 'create', blurb: 'Post your own content and build an audience.' },
-];
-const SHARE = [
-  { id: 'teach', name: 'Teaching and education', blurb: 'How-tos, lessons and explainers' },
-  { id: 'insp', name: 'Inspiration and encouragement', blurb: 'Stories and words that lift people up' },
-  { id: 'life', name: 'Personal life and experiences', blurb: 'Moments, milestones and everyday life' },
-  { id: 'ent', name: 'Entertainment and creativity', blurb: 'Comedy, music, art and fun' },
-  { id: 'conv', name: 'Conversations and perspectives', blurb: 'Opinions, questions and discussion' },
-];
-const SUBJECTS = [
-  { n: 'Relationships', area: 'rel', topics: ['Marriage', 'Communication', 'Dating', 'Parenting', 'Friendship'] },
-  { n: 'Finances', area: 'fin', topics: ['Budgeting', 'Debt repayment', 'Saving', 'Money and relationships'] },
-  { n: 'Career', area: 'car', topics: ['Leadership', 'Interviews', 'Starting a business'] },
-  { n: 'Health', area: 'hea', topics: ['Fitness', 'Sleep', 'Meal planning'] },
-  { n: 'Purpose & faith', area: 'pur', topics: ['Faith', 'Values', 'Reflection'] },
-  { n: 'Personal growth', area: 'gro', topics: ['Habits', 'Confidence'] },
-  { n: 'Food & cooking', interest: 'Food & cooking', topics: ['Weeknight meals', 'Baking', 'Growing your own'] },
-  { n: 'Travel', interest: 'Travel', topics: ['City breaks', 'Outdoors'] },
-  { n: 'Comedy', interest: 'Comedy' }, { n: 'Music', interest: 'Music' }, { n: 'Sports', interest: 'Sports' },
-  { n: 'Art & design', interest: 'Art & design' }, { n: 'Tech', interest: 'Tech' }, { n: 'Personal stories', interest: 'Personal stories' },
-];
-const HELP = [
-  { o: 'Healthier communication', s: 'Relationships' }, { o: 'Rebuilding trust', s: 'Relationships' }, { o: 'Stronger family bonds', s: 'Relationships' },
-  { o: 'Getting out of debt', s: 'Finances' }, { o: 'Financial stability', s: 'Finances' }, { o: 'Confident money conversations', s: 'Finances' },
-  { o: 'Career progress', s: 'Career' }, { o: 'Sustainable wellbeing', s: 'Health' }, { o: 'Clarity and direction', s: 'Purpose & faith' },
-  { o: 'A deeper spiritual life', s: 'Purpose & faith' }, { o: 'Following through', s: 'Personal growth' },
-];
-const BACKGROUND = ['Professional expertise', 'Personal experience', 'Formal education or qualifications', 'Research and independent learning', 'Faith and personal values', 'Hobbies and creative interests', 'Everyday life'];
-const PEOPLE = {
-  a: [['jordan', 'Jordan Ellis', 'Posts about marriage and listening'], ['amara', 'Amara Obi', 'Posts about budgeting and debt'], ['chris', 'Chris Mensah', 'Posts about leadership and careers'], ['eli', 'Eli Brooks', 'Something different: everyday comedy']],
-  b: [['chris', 'Chris Mensah', 'Also creates about money and careers'], ['noor', 'Noor Haddad', 'Posts about family life'], ['priya', 'Priya Raman', 'Budget-friendly weeknight cooking'], ['yuki', 'Yuki Tanaka', 'Something different: late night piano']],
-  c: [['priya', 'Priya Raman', 'Posts about food and cooking'], ['theo', 'Theo Lindqvist', 'Posts about travel and the outdoors'], ['eli', 'Eli Brooks', 'Posts about comedy'], ['lena', 'Lena Fischer', 'Travel photography']],
-  d: [['noor', 'Noor Haddad', 'Posts about friendship and family'], ['amara', 'Amara Obi', 'Posts about money as a couple'], ['hana', 'Hana Sato', 'Posts about books and reflection'], ['priya', 'Priya Raman', 'Something different: cooking']],
-};
-const JOURNEYS = {
-  a: { who: 'Sarah', name: 'Sarah Bennett', user: 'sarah', intents: ['learn'], areas: ['rel', 'fin', 'car'], domains: ['marriage'], picked: { marriage: ['Healthier communication'] }, prio: ['Healthier communication'], summ: { fin: 'Debt & budgeting · Paying off debt' }, interests: [], share: [], subjects: [], topics: [], help: [], bg: [], bgText: '' },
-  b: { who: 'Amara', name: 'Amara Obi', user: 'amara', intents: ['create'], areas: [], domains: [], picked: {}, prio: [], summ: {}, interests: [], share: ['teach'], subjects: ['Finances'], topics: ['Budgeting', 'Debt repayment'], help: ['Getting out of debt', 'Financial stability'], bg: ['Personal experience', 'Research and independent learning'], bgText: 'We paid off our family debt in four years. I share the system we used, mistakes included.' },
-  c: { who: 'Kofi', name: 'Kofi Asante', user: 'kofi', intents: ['connect', 'create'], areas: [], domains: [], picked: {}, prio: [], summ: {}, interests: ['Food & cooking', 'Travel', 'Comedy'], share: ['life'], subjects: ['Food & cooking', 'Travel'], topics: ['Growing your own'], help: [], bg: [], bgText: '' },
-  d: { who: 'Jordan', name: 'Jordan Ellis', user: 'jordan', intents: ['learn', 'create'], areas: ['rel', 'pur'], domains: ['marriage'], picked: { marriage: ['Keeping the spark alive'] }, prio: [], summ: {}, interests: [], share: ['teach', 'insp'], subjects: ['Relationships', 'Purpose & faith'], topics: ['Marriage', 'Communication'], help: ['Healthier communication', 'Rebuilding trust'], bg: ['Personal experience', 'Faith and personal values'], bgText: 'Married 18 years, through a hard patch and out the other side.' },
-};
-const JLABEL = { a: 'Journey A: learner', b: 'Journey B: teacher building an audience', c: 'Journey C: social sharer', d: 'Journey D: learn and create' };
-function loadJourney(j) {
-  const p = JOURNEYS[j]; const set = (a) => new Set(a);
-  const picked = {}; Object.entries(p.picked).forEach(([k, v]) => (picked[k] = set(v)));
-  S.ob = { j, who: p.who, name: p.name, user: p.user, intents: set(p.intents), areas: set(p.areas), domains: set(p.domains), picked, prio: set(p.prio), summ: p.summ, interests: set(p.interests), share: set(p.share), subjects: set(p.subjects), topics: set(p.topics), help: set(p.help), bg: set(p.bg), bgText: p.bgText, followed: new Set() };
+/* ---------- Onboarding: one recommended flow (replaces journeys A to D) ---------- */
+function loadOb(k) {
+  const p = OB[k]; const set = (a) => new Set(a);
+  S.ob = { k, who: p.who, name: p.name, user: p.user, intents: set(p.intents), interests: set(p.interests), consent: set(p.consent), now: set(p.now), subjects: set(p.subjects), spec: set(p.spec), purposes: set(p.purposes), followed: new Set() };
 }
 function obSteps(o) {
-  const L = o.intents.has('learn'), C = o.intents.has('connect'), K = o.intents.has('create');
-  const deep = K && (o.share.has('teach') || o.share.has('insp'));
-  return ['name', 'brings', ...(L ? ['areas', 'focus'] : []), ...(C ? ['interests'] : []), ...(K ? ['share', 'subjects'] : []), ...(deep ? ['help', 'background'] : []), 'people', 'done'];
+  return ['name', 'intro', 'matters', ...(o.interests.size ? ['now'] : []), ...(o.intents.has('create') ? ['share', 'purpose'] : []), 'people', 'done'];
 }
-const STEP_LABEL = { name: 'Your name', brings: 'What brings you here', areas: 'Life areas', focus: 'Focus areas', interests: 'Your interests', share: 'What you\'d like to share', subjects: 'What you create about', help: 'How your content helps', background: 'What\'s behind your content', people: 'People to follow' };
-const OPTIONAL = new Set(['focus', 'help', 'background']);
+const STEP_LABEL = { name: 'Your profile', intro: 'What you\'d like to do', matters: 'What matters to you', now: 'Right now', share: 'What you love to share', purpose: 'Kind of posts', people: 'People you might like' };
+const OPTIONAL = new Set(['intro', 'now']);
+const estimate = (N) => (N <= 5 ? 'about 1 minute' : 'under 2 minutes');
 function obFrame(step, title, sub, body) {
   const o = S.ob, all = obSteps(o), counted = all.filter((s) => s !== 'done');
   const k = counted.indexOf(step) + 1, N = counted.length;
-  const est = N <= 6 ? 'about 1 minute' : 'about 2 minutes';
   const prev = all[all.indexOf(step) - 1], next = all[all.indexOf(step) + 1];
   return `<main class="ob" id="main" tabindex="-1">
     <div class="ob-top"><span style="width:40px;height:40px;display:block">${LOGO}</span><span class="saved" role="status">${ic('check', 'xs')} Progress saved</span></div>
-    <p class="meta" style="color:var(--primary);font-weight:700">Step ${k} of ${N}: ${STEP_LABEL[step]} <span style="color:var(--muted);font-weight:500">· ${est} in total</span></p>
-    <div class="progress" role="progressbar" aria-label="Profile setup" aria-valuemin="1" aria-valuemax="${N}" aria-valuenow="${k}" aria-valuetext="Step ${k} of ${N}: ${STEP_LABEL[step]}" style="margin:8px 0 18px"><div style="width:${(k / N) * 100}%"></div></div>
+    <p class="meta" style="color:var(--primary);font-weight:700">Step ${k} of ${N}: ${STEP_LABEL[step]} <span style="color:var(--muted);font-weight:500">· ${estimate(N)} in total</span></p>
+    <div class="progress" role="progressbar" aria-label="Setup" aria-valuemin="1" aria-valuemax="${N}" aria-valuenow="${k}" aria-valuetext="Step ${k} of ${N}: ${STEP_LABEL[step]}" style="margin:8px 0 18px"><div style="width:${(k / N) * 100}%"></div></div>
     <h1 id="h">${title}${OPTIONAL.has(step) ? ' <span class="chip tiny" style="vertical-align:middle;font-family:var(--font-body)">Optional</span>' : ''}</h1>
     ${sub ? `<p style="margin:8px 0 14px;color:var(--muted)">${sub}</p>` : '<div style="height:14px"></div>'}
     ${body}
     <div class="ob-foot">
-      ${prev ? `<button type="button" class="btn outline" data-act="go" data-to="${o.j}-${prev}">${ic('left', 'sm')} Back</button>` : '<button type="button" class="link muted" data-act="noop">Your account</button>'}
-      ${step !== 'name' ? `<button type="button" class="link muted" data-act="go" data-to="${o.j}-${next}">Skip${OPTIONAL.has(step) ? '' : ' for now'}</button>` : ''}
-      <button type="button" class="btn primary" data-act="go" data-to="${o.j}-${next}">Continue</button>
+      ${prev ? `<button type="button" class="btn outline" data-act="go" data-to="o-${prev}">${ic('left', 'sm')} Back</button>` : '<span></span>'}
+      ${step !== 'name' ? `<button type="button" class="link muted" data-act="skip" data-id="${step}">Skip</button>` : ''}
+      <button type="button" class="btn primary" data-act="go" data-to="o-${next}">Continue</button>
     </div>
   </main>`;
 }
 const checkRow = (on, act, id, label, blurb, extra = '') => `<div class="outcome" data-on="${on}"><button type="button" class="sel" role="checkbox" aria-checked="${on}" data-act="${act}" data-id="${esc(id)}"><span class="box">${on ? ic('check', 'xs') : ''}</span><span>${label}${blurb ? `<span class="cap" style="display:block;font-weight:500">${blurb}</span>` : ''}</span></button>${extra}</div>`;
-const pickChip = (on, act, id, label) => `<button type="button" class="pick" data-act="${act}" data-id="${esc(id)}" aria-pressed="${on}">${on ? ic('check', 'sm') : ''}${label}</button>`;
+const pickChip = (on, act, id, label, extra = '') => `<button type="button" class="pick ${extra}" data-act="${act}" data-id="${esc(id)}" aria-pressed="${on}">${on ? ic('check', 'sm') : ''}${label}</button>`;
 
 function stepName() {
   const o = S.ob;
   return obFrame('name', 'Set up your profile', '', `
-    <div class="info" style="margin-bottom:14px">${ic('check', 'sm')}<span><b>Your profile is ready.</b> Choose how people will see you. Next, a few quick questions so your first suggestions fit.</span></div>
+    <div class="vp" style="margin-bottom:14px"><p class="vp-lines">Discover what matters. <span>Stay connected.</span> <span>Get rewarded.</span></p><p class="vp-sig">Don't just post. Get your split.</p></div>
     <label class="h3" for="un" style="display:block">Username</label><div class="field" style="border-radius:14px;margin-top:6px"><input id="un" value="${o.user}"></div>
     <p class="cap" style="margin:6px 0 14px">3 to 30 lowercase letters, numbers or underscores.</p>
     <label class="h3" for="dn" style="display:block">Display name</label><div class="field" style="border-radius:14px;margin-top:6px"><input id="dn" value="${o.name}"></div>
-    <p class="cap" style="margin-top:6px">The name people see on your posts. You can change both later.</p>`);
+    <p class="cap" style="margin-top:6px">The name people see on your posts. You can change both later. Next, a few quick, optional questions so your first suggestions fit.</p>`);
 }
-function stepBrings() {
-  const o = S.ob;
-  return obFrame('brings', 'What brings you to Splitpost?', 'Choose any that fit. You can change this later in Settings.', `
+function stepIntro() {
+  const o = S.ob, N = obSteps(o).length - 1;
+  return obFrame('intro', 'What would you like to do on Splitpost?', 'Choose any that fit, or skip. Every account can do all three, whatever you pick.', `
     <div class="stack" role="group" aria-labelledby="h">
-      ${INTENTS.map((t) => `<button type="button" class="area" style="flex-direction:row;align-items:center;min-height:84px;width:100%;gap:12px" data-act="intent" data-id="${t.id}" aria-pressed="${o.intents.has(t.id)}"><span class="well">${ic(t.icon)}</span><span class="grow"><b style="display:block">${t.name}</b><span class="cap">${t.blurb}</span></span><span class="tick" style="position:static">${o.intents.has(t.id) ? ic('check', 'xs') : ''}</span></button>`).join('')}
+      ${INTENTS.map((t) => `<button type="button" class="area" style="flex-direction:row;align-items:center;min-height:76px;width:100%;gap:12px" data-act="intent" data-id="${t.id}" aria-pressed="${o.intents.has(t.id)}"><span class="well">${ic(t.icon)}</span><span class="grow"><b style="display:block">${t.name}</b><span class="cap">${t.blurb}</span></span><span class="tick" style="position:static">${o.intents.has(t.id) ? ic('check', 'xs') : ''}</span></button>`).join('')}
     </div>
-    <p class="cap" style="margin-top:12px">Every account can post, follow and learn. This only shapes your first suggestions and the next few questions.</p>`);
+    <p class="cap" style="margin-top:12px" aria-live="polite">${o.intents.has('create') ? `Create and share adds two short questions: ${N} steps, ${estimate(N)}.` : `${N} steps, ${estimate(N)}.`} This only shapes your first suggestions. Change it any time in Settings.</p>
+    <button type="button" class="link muted" style="margin-top:6px" data-act="go" data-to="o-skip">Skip the questions</button>`);
 }
-function stepAreas() {
+function stepMatters() {
   const o = S.ob;
-  return obFrame('areas', 'Which parts of life would you like to grow in?', 'Pick as many as you like. These become your private focus areas, so Discover can suggest people and posts. Your Home stays the people you follow.', `
-    <div class="private" style="margin-bottom:14px">${ic('lock', 'sm')}<span><strong>Only you see this.</strong> It's never shown on your profile or to creators.</span></div>
-    <div class="areas" role="group" aria-labelledby="h">
-      ${DIMS.map((d) => `<button type="button" class="area" data-act="area" data-id="${d.id}" aria-pressed="${o.areas.has(d.id)}"><span class="well">${ic(d.icon)}</span><b>${d.name}</b><span class="cap">${d.blurb}</span><span class="tick">${o.areas.has(d.id) ? ic('check', 'xs') : ''}</span></button>`).join('')}
-    </div>
-    ${o.intents.has('create') ? `<p class="cap" style="margin-top:12px">${ic('info', 'xs')} You'll only pick these once. We'll use them to start your creator subjects too.</p>` : ''}`);
-}
-function stepFocus() {
-  const o = S.ob;
-  const rel = o.areas.has('rel');
-  const domChips = REL_DOMAINS.map((d) => pickChip(o.domains.has(d.id), 'dom', d.id, d.name)).join('');
-  const outcomes = REL_DOMAINS.filter((d) => o.domains.has(d.id)).map((d) => {
-    const picked = o.picked[d.id] || new Set();
-    return `<fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="h3" style="margin-bottom:8px">${d.q}</legend><div class="stack">
-      ${d.outcomes.map((x) => checkRow(picked.has(x), 'out', x, x, '', picked.has(x) ? `<button type="button" class="focus" data-act="prio" data-id="${x}" aria-pressed="${o.prio.has(x)}" aria-label="Make ${x} a priority">${ic('star', 'sm')}${o.prio.has(x) ? 'Priority' : 'Priority?'}</button>` : '').replace('data-act="out"', `data-act="out" data-d="${d.id}"`)).join('')}
-      <button type="button" class="link muted" data-act="noop" style="text-align:left">Something else? Tell us in your own words</button></div></fieldset>`;
+  const groups = MATTERS.map((g, gi) => {
+    const picked = g.items.filter((t) => o.interests.has(t));
+    const needs = g.area && picked.length;
+    const ok = needs && o.consent.has(g.area);
+    return `<fieldset class="grp"><legend class="h3">${g.g}</legend><div class="row wrap" style="gap:8px">${g.items.map((t) => pickChip(o.interests.has(t), 'oint', t, t, 'sm')).join('')}</div>
+      ${needs ? `<div class="consent" data-on="${ok}"><button type="button" class="sel" role="checkbox" aria-checked="${ok}" data-act="consent" data-id="${g.area}"><span class="box">${ok ? ic('check', 'xs') : ''}</span><span>Use my ${CONSENT_LABEL[g.area]} choices to personalize my Discover. <span class="cap" style="display:block;font-weight:500;color:inherit">Private to me, never used for ads. I can withdraw this in Settings.${ok ? '' : ' <b>Not saved until ticked.</b>'}</span></span></button></div>` : ''}</fieldset>`;
   }).join('');
-  const others = DIMS.filter((d) => o.areas.has(d.id) && d.id !== 'rel').map((d) => `<div class="card acc" style="margin-top:10px"><button type="button" class="acc-h" data-act="noop" aria-expanded="false"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-tint);color:var(--primary)">${ic(d.icon)}</span><span class="grow"><span class="h3" style="display:block">${d.name}</span><span class="meta">${o.summ[d.id] || 'Not answered yet · optional'}</span></span>${ic('down')}</button></div>`).join('');
-  return obFrame('focus', 'Anything more specific?', 'Choose anything that fits, in any area. Nothing here limits anything else.', `
-    <div class="private" style="margin-bottom:14px">${ic('lock', 'sm')}<span><strong>Only you see this.</strong> Creators, followers and advertisers never see your focus areas. Change or delete them any time.</span></div>
-    ${rel ? `<div class="card acc"><div class="acc-h"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary);color:#fff">${ic('heart')}</span><span class="grow"><span class="h2" style="display:block">Relationships</span><span class="meta">Choose any that apply</span></span></div>
-      <div class="acc-body"><div class="row wrap" style="gap:8px" role="group" aria-label="Relationships areas">${domChips}</div>${outcomes}
-      ${o.prio.size ? `<p class="cap" style="margin-top:12px">${ic('star', 'xs star-on')} A priority is optional. It nudges that focus area a little higher in Discover. Everything you chose still counts.</p>` : ''}</div></div>` : ''}
-    ${others}`);
+  return obFrame('matters', 'What matters to you?', 'Everyday interests, big things in life, or both. Pick as many as you like.', `
+    <div class="private" style="margin-bottom:6px">${ic('lock', 'sm')}<span><strong>Only you see this.</strong> It shapes Discover. Home stays the people you follow, newest first.</span></div>
+    ${groups}
+    <p class="meta" style="margin-top:12px" role="status">${o.interests.size} chosen · no limit</p>`);
 }
-function stepInterests() {
-  const o = S.ob;
-  return obFrame('interests', 'What are you into?', 'Just for fun. We suggest three or more, but any number works.', `
-    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${INTERESTS.map((t) => pickChip(o.interests.has(t), 'oint', t, t)).join('')}</div>
-    <p class="meta" style="margin-top:12px">${o.interests.size} chosen · people who post about these come next</p>`);
+function stepNow() {
+  const o = S.ob, full = o.now.size >= 3;
+  return obFrame('now', 'What are you interested in right now?', 'Pick up to three to see a little more of for now. Everything else you chose still shows.', `
+    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${[...o.interests].map((t) => {
+      const on = o.now.has(t);
+      return `<button type="button" class="pick" data-act="onow" data-id="${esc(t)}" aria-pressed="${on}" ${!on && full ? 'aria-disabled="true"' : ''}>${on ? ic('star', 'sm star-on') : ''}${t}</button>`;
+    }).join('')}</div>
+    <p class="meta" style="margin-top:12px" role="status">${o.now.size} of 3 chosen${full ? '. Untick one to swap.' : ''}</p>
+    <p class="cap" style="margin-top:6px">Change these whenever things change. Private to you.</p>`);
 }
 function stepShare() {
   const o = S.ob;
-  return obFrame('share', 'What would you like to share?', 'Choose any. This never limits what you can post.', `
-    <div class="stack" role="group" aria-labelledby="h">${SHARE.map((s) => checkRow(o.share.has(s.id), 'share', s.id, s.name, s.blurb)).join('')}</div>
-    <p class="cap" style="margin-top:12px">${o.share.has('teach') || o.share.has('insp') ? 'Because you chose teaching or inspiration, there are two short optional questions next.' : 'That\'s all we need to know about what you share.'}</p>`);
+  const subjects = [...new Set([...o.interests, ...EXTRA_SUBJECTS])];
+  const withSpec = [...o.subjects].filter((s) => SPECIALTIES[s]);
+  return obFrame('share', 'What do you love to share?', 'Pick the subjects you expect to post about. You can still post about anything, any time.', `
+    ${o.interests.size ? `<div class="info" style="margin-bottom:14px">${ic('sparkle', 'sm')}<span>Started from what matters to you, so you don't pick twice. Adjust if you like.</span></div>` : ''}
+    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${subjects.map((s) => pickChip(o.subjects.has(s), 'subj', s, s, 'sm')).join('')}</div>
+    ${withSpec.map((s) => `<fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="h3" style="margin-bottom:8px">${s}: any specialties? <span class="cap">(optional)</span></legend><div class="row wrap" style="gap:6px">${SPECIALTIES[s].map((t) => `<button type="button" class="chip ${o.spec.has(t) ? 'brand' : ''}" style="min-height:36px" data-act="ospec" data-id="${t}" aria-pressed="${o.spec.has(t)}">${o.spec.has(t) ? ic('check', 'xs') : ic('plus', 'xs')}${t}</button>`).join('')}</div></fieldset>`).join('')}`);
 }
-function stepSubjects() {
+function stepPurpose() {
   const o = S.ob;
-  if (!o.subjects.size && !o.seeded) { SUBJECTS.forEach((x) => { if ((x.area && o.areas.has(x.area)) || (x.interest && o.interests.has(x.interest))) o.subjects.add(x.n); }); }
-  o.seeded = true;
-  const fromArea = SUBJECTS.filter((s) => s.area && o.areas.has(s.area)).map((s) => s.n);
-  const fromInt = SUBJECTS.filter((s) => s.interest && o.interests.has(s.interest)).map((s) => s.n);
-  const pre = fromArea.length ? `We've started this from your life areas (${fromArea.join(', ')}), so you don't pick them twice. Adjust if you like.` : fromInt.length ? `We've started this from your interests (${fromInt.join(', ')}). Adjust if you like.` : '';
-  const withTopics = SUBJECTS.filter((s) => o.subjects.has(s.n) && s.topics);
-  return obFrame('subjects', 'What do you enjoy creating content about?', 'Pick any subjects. Add specific topics if you want to, or leave them out.', `
-    ${pre ? `<div class="info" style="margin-bottom:14px">${ic('sparkle', 'sm')}<span>${pre}</span></div>` : ''}
-    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${SUBJECTS.map((s) => pickChip(o.subjects.has(s.n), 'subj', s.n, s.n)).join('')}</div>
-    ${withTopics.map((s) => `<fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="h3" style="margin-bottom:8px">${s.n}: specific topics <span class="cap">(optional)</span></legend><div class="row wrap" style="gap:6px">${s.topics.map((t) => `<button type="button" class="chip ${o.topics.has(t) ? 'brand' : ''}" style="min-height:36px" data-act="otopic" data-id="${t}" aria-pressed="${o.topics.has(t)}">${o.topics.has(t) ? ic('check', 'xs') : ic('plus', 'xs')}${t}</button>`).join('')}</div></fieldset>`).join('')}`);
-}
-function stepHelp() {
-  const o = S.ob;
-  const list = HELP.filter((h) => o.subjects.has(h.s));
-  return obFrame('help', 'How would you like your content to help people?', 'Choose what people might gain from your posts. Skip if you\'d rather not say.', `
-    <div class="stack" role="group" aria-labelledby="h">${(list.length ? list : HELP).map((h) => checkRow(o.help.has(h.o), 'help', h.o, h.o)).join('')}</div>
-    <p class="cap" style="margin-top:12px">Used to suggest your posts to people looking for this. It isn't a promise of results, and nobody is labelled by a problem.</p>`);
-}
-function stepBackground() {
-  const o = S.ob;
-  return obFrame('background', 'What\'s behind your content?', 'Choose any that fit. It helps people understand where your posts come from.', `
-    <div class="row wrap" role="group" aria-labelledby="h" style="gap:8px">${BACKGROUND.map((b) => pickChip(o.bg.has(b), 'bg', b, b)).join('')}</div>
-    <label for="bgt" class="h3" style="display:block;margin-top:16px">In a sentence <span class="cap">(optional)</span></label>
-    <textarea id="bgt" class="ta" style="margin-top:6px;min-height:72px" maxlength="160" data-input="bgt">${esc(o.bgText)}</textarea>
-    <div class="note" style="margin-top:12px">${ic('info', 'sm')}<span>This is <b>self-described</b>. Splitpost doesn't check or verify it. It only appears on your profile if you choose that in Settings.</span></div>`);
+  return obFrame('purpose', 'What kind of posts do you like to make?', 'Choose any. Teaching, everyday moments and pure fun are all equally welcome.', `
+    <div class="stack" role="group" aria-labelledby="h">${PURPOSES.map((s) => checkRow(o.purposes.has(s.id), 'purp', s.id, s.name, s.blurb)).join('')}</div>
+    <div class="info" style="margin-top:12px">${ic('clock', 'sm')}<span>That's all for now. Your background, experience and what you hope people take away can be added later from your profile, only if you want to.</span></div>`);
 }
 function stepPeople() {
   const o = S.ob;
-  return obFrame('people', 'People you might like', 'Follow a few to fill your Home. Or skip: Discover always has more.', `
-    <ul class="card" style="padding:4px 16px" aria-label="Suggested people">${PEOPLE[o.j].map(([k, n, why]) => `<li class="cl-row row"><img class="avatar" src="${IMG[k]}" alt=""><div class="grow"><p class="h3">${n}</p><p class="meta">${why}</p></div><button type="button" class="btn ${o.followed.has(k) ? 'primary' : 'ghost'} sm" data-act="ofollow" data-id="${k}" aria-pressed="${o.followed.has(k)}">${o.followed.has(k) ? 'Following' : 'Follow'}</button></li>`).join('')}</ul>
-    <p class="cap" style="margin-top:10px">Suggested from what they post. ${o.intents.has('learn') ? 'Your focus areas are never shown to them.' : ''}</p>`);
+  return obFrame('people', 'People you might like', 'Follow a few to fill your Home. Add your favourites to your Clique later to start earning points.', `
+    <ul class="card" style="padding:4px 16px" aria-label="Suggested people">${PEOPLE.map(([k, n, why]) => `<li class="cl-row row"><img class="avatar" src="${IMG[k]}" alt=""><div class="grow"><p class="h3">${n}</p><p class="meta">${why}</p></div><button type="button" class="btn ${o.followed.has(k) ? 'primary' : 'ghost'} sm" data-act="ofollow" data-id="${k}" aria-pressed="${o.followed.has(k)}">${o.followed.has(k) ? 'Following' : 'Follow'}</button></li>`).join('')}</ul>
+    <p class="cap" style="margin-top:10px">Suggested from what they post and share. What matters to you is never shown to them.</p>`);
 }
-function stepDone() {
-  const o = S.ob;
-  const areaNames = DIMS.filter((d) => o.areas.has(d.id)).map((d) => d.name);
-  const outs = Object.values(o.picked).flatMap((s) => [...s]);
+function doneCard(o) {
   const chips = (arr, cls = 'chip tiny') => arr.map((x) => `<span class="${cls}">${x}</span>`).join(' ');
   const sec = (title, inner, lock) => `<div style="padding:10px 0;border-top:1px solid var(--hairline)"><p class="cap" style="font-weight:700;display:flex;gap:4px;align-items:center">${title}${lock ? ` ${ic('lock', 'xs')} only you` : ''}</p><div class="row wrap" style="gap:6px;margin-top:6px">${inner}</div></div>`;
-  const shareNames = SHARE.filter((s) => o.share.has(s.id)).map((s) => s.name);
+  const none = (t) => `<span class="meta">${t}</span>`;
+  const create = o.intents.has('create');
+  const skipped = !o.intents.size && !o.interests.size;
   return `<main class="ob" id="main" tabindex="-1">
     <div class="ob-top"><span style="width:40px;height:40px;display:block">${LOGO}</span><span class="saved">${ic('check', 'xs')} All saved</span></div>
     <div class="card pad">
-      <h1 style="font-family:var(--font-display);font-weight:800;font-size:28px;line-height:1.1">You're all set, ${o.who}</h1>
-      <p class="meta" style="margin:6px 0 10px">Here's what we set up. Change any of it in Settings, any time.</p>
-      ${sec('You\'re here to', chips(INTENTS.filter((t) => o.intents.has(t.id)).map((t) => t.name), 'chip tiny brand'))}
-      ${o.intents.has('learn') ? sec('Your focus areas', areaNames.length ? chips(areaNames.concat(outs)) : '<span class="meta">None yet. That\'s fine.</span>', true) : ''}
-      ${o.interests.size ? sec('Your interests', chips([...o.interests])) : ''}
-      ${o.intents.has('create') ? sec('What you share', chips(shareNames)) + sec('You create about', chips([...o.subjects].concat([...o.topics]))) : ''}
-      ${o.help.size ? sec('How your content helps', chips([...o.help])) : ''}
-      ${o.bg.size ? sec('Behind your content <span class="example" style="margin-left:4px;border-style:solid;color:var(--ink-700);background:var(--ink-50);border-color:var(--ink-200)">self-described</span>', chips([...o.bg])) : ''}
-      ${o.intents.has('learn') && o.intents.has('create') ? `<div class="info" style="margin-top:8px">${ic('sparkle', 'sm')}<span>You chose your life areas once. They shape your own Discover <b>and</b> started your creator subjects.</span></div>` : ''}
-      ${!o.intents.has('learn') ? `<p class="meta" style="margin-top:8px">No focus areas. That's completely fine: Discover starts from ${o.interests.size ? 'your interests' : 'your subjects'} and mixes in new creators.</p>` : ''}
-      <ul class="stack meta" style="margin-top:12px;color:var(--ink-700)">
-        <li class="row" style="align-items:flex-start">${ic('home', 'sm')}<span><b>Home</b> shows the people you follow, newest first. Nothing here changes that.</span></li>
-        ${o.intents.has('create') ? `<li class="row" style="align-items:flex-start">${ic('create', 'sm')}<span><b>Post about anything.</b> Your choices never limit what you can share.</span></li>` : ''}
-      </ul>
+      <h1 style="font-family:var(--font-display);font-weight:800;font-size:28px;line-height:1.1">${skipped ? `You're in, ${o.who}` : `You're all set, ${o.who}`}</h1>
+      <p class="meta" style="margin:6px 0 10px">${skipped ? 'You skipped the questions. That\'s completely fine: Discover starts with a varied mix of people and posts.' : 'Here\'s what we set up. Change any of it in Settings, any time.'}</p>
+      ${skipped ? '' : `${sec('You\'d like to', o.intents.size ? chips(INTENTS.filter((t) => o.intents.has(t.id)).map((t) => t.name), 'chip tiny brand') : none('Skipped'))}
+      ${sec('What matters to you', o.interests.size ? chips([...o.interests]) : none('Skipped'), true)}
+      ${o.now.size ? sec('Right now', chips([...o.now]), true) : ''}
+      ${create ? sec('What you love to share', o.subjects.size ? chips([...o.subjects, ...o.spec]) : none('Skipped')) + sec('Kind of posts', o.purposes.size ? chips(PURPOSES.filter((p) => o.purposes.has(p.id)).map((p) => p.name)) : none('Skipped')) : ''}`}
+      ${create ? `<div class="info" style="margin-top:8px">${ic('clock', 'sm')}<span><b>Later, only if you want:</b> your background, experience and what you hope people take away. We'll offer this once, after you've posted a few times.</span></div>` : ''}
+      ${skipped ? `<p class="meta" style="margin-top:4px">Add what matters to you whenever you like in <b>Settings › Make Splitpost yours</b>.</p>` : ''}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)">
+        <p class="h3">Points, in three steps</p>
+        <div style="margin-top:8px">${howSteps(true)}</div>
+        <p class="cap" style="margin-top:8px">Pilot points are simulated. They have no current monetary value and can't be redeemed.</p>
+      </div>
       <button type="button" class="btn primary block" style="margin-top:14px" data-act="noop">Go to Home</button>
+      <p class="vp-sig" style="text-align:center;margin-top:10px;color:var(--primary)">Don't just post. Get your split.</p>
     </div>
   </main>`;
 }
-const STEP_RENDER = { name: stepName, brings: stepBrings, areas: stepAreas, focus: stepFocus, interests: stepInterests, share: stepShare, subjects: stepSubjects, help: stepHelp, background: stepBackground, people: stepPeople, done: stepDone };
+const stepDone = () => doneCard(S.ob);
+const STEP_RENDER = { name: stepName, intro: stepIntro, matters: stepMatters, now: stepNow, share: stepShare, purpose: stepPurpose, people: stepPeople, done: stepDone };
 function obScreen(id) {
-  const [j, step] = id.split('-');
-  if (!S.ob || S.ob.j !== j) loadJourney(j);
-  return (STEP_RENDER[step] || stepBrings)();
+  const step = id.slice(2);
+  if (!S.ob || S.ob.k !== 'amara') loadOb('amara');
+  return (STEP_RENDER[step] || stepIntro)();
+}
+function scrSkipDone() {
+  if (!S.ob || S.ob.k !== 'skip') loadOb('skip');
+  return doneCard(S.ob);
+}
+function scrLater() {
+  const prompt = S.later === 'open' ? `<section class="card pad" style="border-color:var(--brand-100);margin-top:12px" aria-labelledby="lp-h">
+      <div class="row between" style="align-items:flex-start"><h2 class="h2" id="lp-h">Add a little about your background?</h2><button type="button" class="icon-btn" data-act="later" data-id="later" aria-label="Not now">${ic('x')}</button></div>
+      <p class="meta" style="margin-top:4px;color:var(--ink-700)">Optional. It helps us suggest your posts to people who'd enjoy them. Private: it isn't shown on your profile.</p>
+      <div class="row wrap" style="gap:8px;margin-top:10px">${BACKGROUND.slice(0, 4).map((b) => pickChip(false, 'noop', b, b, 'sm')).join('')}</div>
+      <div class="row wrap" style="margin-top:12px"><button type="button" class="btn primary sm" data-act="go" data-to="13">Add in Settings</button><button type="button" class="link muted" data-act="later" data-id="later">Not now</button><button type="button" class="link muted" data-act="later" data-id="never">Don't ask again</button></div>
+    </section>` : `<div class="info" style="margin-top:12px" role="status">${ic('check', 'sm')}<span>${S.later === 'never' ? 'We won\'t ask again. It\'s always in Settings › What you share.' : 'No problem. It\'s in Settings › What you share whenever you want it.'}</span></div>`;
+  return shell('profile', `
+    <div class="cover" role="img" aria-label="Your cover"></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px"><img class="pfp" src="${IMG.amara}" alt="Amara Obi"><button type="button" class="btn outline sm" data-act="noop">${ic('edit', 'sm')} Edit profile</button></div>
+    <div style="padding:8px 4px 0"><h1 style="font-family:var(--font-display);font-weight:800;font-size:var(--t-title-lg);line-height:1.1">Amara Obi</h1><p class="meta">@amara</p></div>
+    <div class="card counts" style="margin-top:12px"><div><b>3</b><span>Posts</span></div><div><b>41</b><span>Followers</span></div><div><b>28</b><span>Following</span></div></div>
+    ${prompt}
+    <p class="cap" style="margin-top:8px">Shown once, after a member's third post ${EX}. Never repeated after "Don't ask again".</p>
+    <article class="card post" style="margin-top:12px"><div class="post-h"><img class="avatar" src="${IMG.amara}" alt=""><div><p class="post-name">Amara Obi</p><p class="meta">@amara · 2h ago</p></div></div><p class="post-text">Our three-jar budget, one year on: what worked and what we dropped.</p></article>`, ctxClique());
 }
 
-/* ---------- 13. Settings: Your creator profile ---------- */
-function scrCreatorProfile() {
-  const o = S.cp;
-  const chipRow = (arr, act) => arr.map(([id, label, on]) => pickChip(on, act, id, label)).join('');
-  return shell('', `
-    ${page('Your creator profile', 'What you like to share. Used to suggest your posts and profile to people who would enjoy them.')}
-    <div class="stack">
-      <div class="info">${ic('info', 'sm')}<span><b>This never limits what you can post.</b> Post about anything, any time. Every account can create and follow; nothing here changes that.</span></div>
-      <section class="card pad" aria-labelledby="cp1"><h2 class="h2" id="cp1">What brings you to Splitpost</h2><div class="row wrap" style="gap:8px;margin-top:10px">${chipRow(INTENTS.map((t) => [t.id, t.name, o.intents.has(t.id)]), 'cpint')}</div></section>
-      <section class="card pad" aria-labelledby="cp2"><h2 class="h2" id="cp2">What you share</h2><div class="row wrap" style="gap:8px;margin-top:10px">${chipRow(SHARE.map((s) => [s.id, s.name, o.share.has(s.id)]), 'cpshare')}</div></section>
-      <section class="card pad" aria-labelledby="cp3"><div class="row between"><h2 class="h2" id="cp3">Subjects you create about</h2><button type="button" class="btn secondary sm" data-act="noop">Edit</button></div>
-        <ul class="row wrap" style="gap:6px;margin-top:10px">${['Finances', 'Budgeting', 'Debt repayment'].map((t, i) => `<li class="chip ${i ? '' : 'brand'}">${t}</li>`).join('')}</ul></section>
-      <section class="card pad" aria-labelledby="cp4"><div class="row between"><h2 class="h2" id="cp4">How you'd like your content to help</h2><button type="button" class="btn secondary sm" data-act="noop">Edit</button></div>
-        <ul class="row wrap" style="gap:6px;margin-top:10px">${['Getting out of debt', 'Financial stability'].map((t) => `<li class="chip">${t}</li>`).join('')}</ul></section>
-      <section class="card pad" aria-labelledby="cp5">
-        <div class="row between wrap"><h2 class="h2" id="cp5">What's behind your content</h2><span class="chip tiny">Self-described</span></div>
-        <ul class="row wrap" style="gap:6px;margin-top:10px">${['Personal experience', 'Research and independent learning'].map((t) => `<li class="chip">${t}</li>`).join('')}</ul>
-        <p style="margin-top:10px;font-style:italic;color:var(--ink-700)">"We paid off our family debt in four years. I share the system we used, mistakes included."</p>
-        <div class="row between" style="margin-top:14px;align-items:flex-start"><div class="grow"><p class="h3" id="cp5s">Show on my profile</p><p class="meta">${o.show ? 'On. Your profile shows "Self-described: personal experience, research and independent learning".' : 'Off. Only used to suggest your posts.'} Splitpost doesn't verify it.</p></div>
-        <button type="button" class="sw" role="switch" aria-checked="${o.show}" aria-labelledby="cp5s" data-act="cpshow"></button></div>
-      </section>
-      <section class="card pad"><button type="button" class="btn outline sm" data-act="noop">Clear creator profile</button><p class="cap" style="margin-top:6px">Your posts and followers are not affected.</p></section>
-    </div>`, ctxPrivate('<p class="meta">Your focus areas (what you want to learn) are separate from your creator profile and stay private.</p>'), { settings: true });
-}
-
-/* ---------- 14. Creator Insights: content opportunities ---------- */
-function scrOpportunities() {
-  const items = [
-    ['Budgeting as a couple', 'Many members focusing on being a team with money. Few recent posts cover it.'],
-    ['Starting an emergency fund', 'Some members are looking for this. Recent posts in your subjects mostly cover debt.'],
-  ].filter((_, i) => !S.opp.has(i));
-  return shell('', `
-    ${page('Insights', 'How your posts are doing, and ideas you can use if you want to.')}
-    <div class="stack">
-      <section class="card pad" aria-labelledby="op-h">
-        <div class="row between wrap"><h2 class="h2" id="op-h">Content opportunities</h2><span class="chip tiny">${ic('info', 'xs')} Advisory</span></div>
-        <p class="meta" style="margin-top:4px">What members say they'd like to see more of, in your subjects.</p>
-        ${items.length ? `<ul style="margin-top:6px">${items.map(([t, d], i) => `<li class="cl-row row" style="align-items:flex-start"><span class="well" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--primary-tint);color:var(--primary);flex:none">${ic('sparkle', 'sm')}</span><div class="grow"><p class="h3">${t}</p><p class="meta">${d}</p></div><button type="button" class="link muted" style="font-size:var(--t-caption)" data-act="oppx" data-i="${i}">Not for me</button></li>`).join('')}</ul>` : '<p class="meta" style="margin-top:10px">No ideas right now. Check back later.</p>'}
-        <p class="cap" style="margin-top:8px">From anonymous totals, shown only when enough members are involved. It isn't a trend or a promise of reach. Post what you care about.</p>
-        <button type="button" class="link" style="font-size:var(--t-caption)" data-act="noop">Turn off content opportunities</button>
-      </section>
-      <section class="card pad"><p class="meta">Your post insights continue below, unchanged.</p></section>
-    </div>`, ctxClique(), { insights: true });
-}
-
-/* ---------- 3. Settings ---------- */
+/* ---------- 3. Settings: Make Splitpost yours ---------- */
 function scrSettings() {
   const st = S.set;
-  const rows = st.goals.map((g, i) => `
-    <li class="goal-row">
-      <div class="grow"><p class="cap">${g.path}</p><p class="h3">${g.o}</p>${g.focus ? '<p class="cap" style="color:var(--apricot-text);font-weight:700">Priority</p>' : ''}</div>
-      <button type="button" class="icon-btn" data-act="sfocus" data-i="${i}" aria-pressed="${g.focus}" aria-label="${g.focus ? 'Remove priority from' : 'Make a priority:'} ${g.o}">${ic('star', g.focus ? 'star-on' : '')}</button>
-      <button type="button" class="icon-btn" data-act="up" data-i="${i}" aria-label="Move ${g.o} up" ${i === 0 ? 'disabled' : ''}>${ic('up')}</button>
-      <button type="button" class="icon-btn" data-act="down" data-i="${i}" aria-label="Move ${g.o} down" ${i === st.goals.length - 1 ? 'disabled' : ''}>${ic('down')}</button>
-      <button type="button" class="icon-btn" data-act="rm" data-i="${i}" aria-label="Remove ${g.o}">${ic('x')}</button>
-    </li>`).join('');
-  const goalsCard = `
-    <section class="card pad" aria-labelledby="g-h">
-      <div class="row between"><h2 class="h2" id="g-h">Your focus areas</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
-      <p class="meta" style="margin-top:4px">Discover uses these in order. A priority nudges one higher; it never hides the others.</p>
-      ${st.goals.length ? `<ul style="margin-top:8px" aria-label="Your focus areas">${rows}</ul>` : `<div class="info" style="margin-top:12px">${ic('info', 'sm')}<span>No focus areas right now. Discover uses your interests and shows a mix of new creators.</span></div>`}
-      <button type="button" class="btn ghost sm" data-act="noop" style="margin-top:10px">${ic('plus', 'sm')} Add a focus area</button>
-    </section>`;
+  const nowRows = st.now.map((t, i) => `<li class="goal-row"><span style="color:var(--apricot-text)">${ic('star', 'sm star-on')}</span><p class="h3 grow">${t}</p><button type="button" class="icon-btn" data-act="snowrm" data-i="${i}" aria-label="Remove ${t} from right now">${ic('x')}</button></li>`).join('');
   return shell('', `
-    ${page('Discover and interests', 'What Discover starts from, and what it may use.')}
+    ${page('Make Splitpost yours', 'What Discover starts from. Home always stays the people you follow, newest first.')}
     <div class="stack">
-      ${goalsCard}
-      <section class="card pad" aria-labelledby="i-h">
-        <h2 class="h2" id="i-h">Your interests</h2>
-        <p class="meta" style="margin-top:4px">Discover also starts from the interests you choose.</p>
-        <ul class="row wrap" style="gap:8px;margin-top:10px" aria-label="Your interests">${['Comedy', 'Music', 'Personal stories'].map((t) => `<li class="chip brand">${t}</li>`).join('')}</ul>
-        <button type="button" class="btn secondary sm" data-act="noop" style="margin-top:12px">Edit your interests</button>
+      <section class="card pad" aria-labelledby="m-h">
+        <div class="row between"><h2 class="h2" id="m-h">What matters to you</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
+        <p class="meta" style="margin-top:4px">${st.interests.length} chosen. Add as many as you like.</p>
+        ${st.interests.length ? `<ul class="row wrap" style="gap:6px;margin-top:10px" aria-label="What matters to you">${st.interests.map((t) => `<li class="chip">${t}</li>`).join('')}</ul>` : `<div class="info" style="margin-top:10px">${ic('info', 'sm')}<span>Nothing chosen. Discover shows a varied mix of people and posts.</span></div>`}
+        <button type="button" class="btn secondary sm" data-act="noop" style="margin-top:12px">${ic('edit', 'sm')} Edit</button>
+      </section>
+      <section class="card pad" aria-labelledby="n-h">
+        <div class="row between"><h2 class="h2" id="n-h">Right now</h2><span class="chip tiny">Up to 3 · optional</span></div>
+        <p class="meta" style="margin-top:4px">What you're most interested in at the moment. Discover shows a little more of these. Nothing else is hidden.</p>
+        ${st.now.length ? `<ul style="margin-top:6px" aria-label="Right now">${nowRows}</ul>` : '<p class="meta" style="margin-top:10px">None right now.</p>'}
+        ${st.now.length < 3 ? `<button type="button" class="btn ghost sm" data-act="noop" style="margin-top:10px">${ic('plus', 'sm')} Add</button>` : ''}
+      </section>
+      <section class="card pad" aria-labelledby="w-h">
+        <h2 class="h2" id="w-h">What you'd like to do here</h2>
+        <p class="meta" style="margin-top:4px">Shapes your first suggestions only. Every account can do all three.</p>
+        <div class="row wrap" style="gap:8px;margin-top:10px">${INTENTS.map((t) => pickChip(st.intents.has(t.id), 'sint', t.id, t.name, 'sm')).join('')}</div>
       </section>
       <section class="card pad" aria-labelledby="p-h">
         <div class="row between" style="align-items:flex-start">
-          <div class="grow"><h2 class="h2" id="p-h">Use my focus areas in Discover</h2>
-          <p class="meta" style="margin-top:4px">${st.paused ? '<b style="color:var(--ink)">Paused.</b> Discover is using your interests and new creators only. Your focus areas are kept until you delete them.' : 'On. Turn off to pause these suggestions without deleting anything.'}</p></div>
+          <div class="grow"><h2 class="h2" id="p-h">Use these in Discover</h2>
+          <p class="meta" style="margin-top:4px">${st.paused ? '<b style="color:var(--ink)">Paused.</b> Discover shows a varied mix. Your choices are kept until you clear them.' : 'On. Turn off to pause without deleting anything.'}</p></div>
           <button type="button" class="sw" role="switch" aria-checked="${!st.paused}" aria-labelledby="p-h" data-act="pause"></button>
         </div>
       </section>
       <section class="card pad" aria-labelledby="a-h">
         <h2 class="h2" id="a-h">Your activity in Discover</h2>
-        <p class="meta" style="margin-top:4px">Unchanged from today: use the topics of posts you saved, commented on or reposted, and reset what Discover has learned.</p>
+        <p class="meta" style="margin-top:4px">Unchanged from today and optional: use the topics of posts you saved, commented on or reposted, and reset what Discover has learned.</p>
       </section>
       <section class="card pad" aria-labelledby="d-h">
-        <h2 class="h2" id="d-h">Delete all focus areas</h2>
-        ${st.confirm ? `<div class="note" role="group" aria-label="Confirm delete" style="margin-top:10px;background:var(--danger-tint);border-color:#f4c7c3;color:#7d1a14">${ic('alert', 'sm')}<span>Delete every focus area? Your interests and who you follow stay. This can't be undone.</span></div>
-          <div class="row wrap" style="margin-top:10px"><button type="button" class="btn danger sm" data-act="delall">Delete all focus areas</button><button type="button" class="btn outline sm" data-act="delcancel">Cancel</button></div>`
-          : `<p class="meta" style="margin-top:4px">Removes every focus area and the reasons Discover keeps for them. Interests stay.</p><button type="button" class="btn outline sm" data-act="delask" style="margin-top:10px;color:var(--danger)">${ic('trash', 'sm')} Delete all focus areas</button>`}
+        <h2 class="h2" id="d-h">Clear all</h2>
+        ${st.confirm ? `<div class="note" role="group" aria-label="Confirm clear" style="margin-top:10px;background:var(--danger-tint);border-color:#f4c7c3;color:#7d1a14">${ic('alert', 'sm')}<span>Clear what matters to you, your current priorities and every consent you gave for them? Who you follow stays. This can't be undone.</span></div>
+          <div class="row wrap" style="margin-top:10px"><button type="button" class="btn danger sm" data-act="delall">Clear all</button><button type="button" class="btn outline sm" data-act="delcancel">Cancel</button></div>`
+          : `<p class="meta" style="margin-top:4px">Removes what matters to you, your priorities and the reasons Discover keeps for them.</p><button type="button" class="btn outline sm" data-act="delask" style="margin-top:10px;color:var(--danger)">${ic('trash', 'sm')} Clear all</button>`}
       </section>
-    </div>`, ctxPrivate('<p class="meta">Changes reach Discover within a few minutes.</p>'), { settings: true });
+    </div>`, ctxPrivate('<p class="meta">Relationships, money, health and faith choices need your consent first, and you can withdraw it here at any time.</p>'), { settings: true });
 }
 
 /* ---------- 4/5. Discover ---------- */
 const GOAL_POSTS = [
-  { k: 'jordan', by: 'Jordan Ellis', title: 'The ten minute Sunday check-in that ended our week-long silent treatments', reason: 'healthier communication', text: true },
-  { k: 'amara', by: 'Amara Obi', title: 'Our three-jar budget, one year on: what worked and what we dropped', reason: 'paying off debt', img: 'pBudget' },
-  { k: 'chris', by: 'Chris Mensah', title: 'What I wish I had asked before my first promotion conversation', reason: 'getting promoted', text: true },
+  { k: 'noor', by: 'Noor Haddad', title: 'Sunday dinner rules in a house of seven: phones in the basket, everyone cooks one thing', reason: 'Family life', text: true },
+  { k: 'amara', by: 'Amara Obi', title: 'Our three-jar budget, one year on: what worked and what we dropped', reason: 'Budgeting', img: 'pBudget', now: true },
+  { k: 'chris', by: 'Chris Mensah', title: 'Index funds explained with a pizza. Yes, really.', reason: 'Investing', text: true, now: true },
 ];
 function tile(p, withWhy) {
-  if (S.disc.hidden && p.k === 'jordan') return `<div class="tile text-only" style="padding:14px;display:flex;align-items:center;gap:10px" role="status">${ic('eyeoff', 'sm')}<span class="grow meta" style="color:var(--ink)">Hidden. You'll see a little less like this.</span><button type="button" class="link" data-act="undo">Undo</button></div>`;
+  if (S.disc.hidden && p.k === 'noor') return `<div class="tile text-only" style="padding:14px;display:flex;align-items:center;gap:10px" role="status">${ic('eyeoff', 'sm')}<span class="grow meta" style="color:var(--ink)">Hidden. You'll see a little less like this.</span><button type="button" class="link" data-act="undo">Undo</button></div>`;
   return `<article class="tile ${p.img ? '' : 'text-only'}">
     ${p.img ? `<img src="${IMG[p.img]}" alt="">` : ''}
     <div class="tile-body">
       ${p.img ? '' : `<div class="row" style="gap:8px"><img class="avatar sm" src="${IMG[p.k]}" alt=""><span class="tile-by" style="margin:0">${p.by}</span></div>`}
       <p class="tile-title">${p.title}</p>
       ${p.img ? `<span class="tile-by">${p.by}</span>` : ''}
-      ${withWhy ? `<button type="button" class="why" data-act="why" data-k="${p.k}" aria-label="Why you're seeing this: ${p.reason}">${ic('info')} For ${p.reason}</button>` : ''}
+      ${withWhy ? `<button type="button" class="why" data-act="why" data-k="${p.k}" aria-label="Why you're seeing this: ${p.reason}">${ic('info')} ${p.now ? 'Right now' : 'Matters to you'}: ${p.reason}</button>` : ''}
     </div></article>`;
 }
 function discoverBody() {
   const creators = [
-    ['jordan', 'Jordan Ellis', 'Posts about marriage and listening'],
-    ['amara', 'Amara Obi', 'Posts about budgeting and debt'],
-    ['chris', 'Chris Mensah', 'Posts about leadership and careers'],
-    ['noor', 'Noor Haddad', 'Posts about friendship and family'],
+    ['noor', 'Noor Haddad', 'Shares about family life'],
+    ['amara', 'Amara Obi', 'Shares about budgeting and family money'],
+    ['chris', 'Chris Mensah', 'Shares about money and careers'],
+    ['priya', 'Priya Raman', 'Shares weeknight cooking'],
   ];
   return `
-    ${page('Discover', 'Posts and people for your interests and what you\'re growing in.')}
+    ${page('Discover', 'Discover what matters. Posts and people picked for you.')}
     <div class="tabs" role="tablist" aria-label="Discover"><button class="tab" role="tab" aria-selected="true" data-act="noop">For you</button><button class="tab" role="tab" aria-selected="false" data-act="noop">People</button><button class="tab" role="tab" aria-selected="false" data-act="noop">Topics</button></div>
     <div class="row"><label class="field grow">${ic('search', 'sm')}<span class="sr-only">Search</span><input placeholder="People, posts or topics"></label><button type="button" class="btn secondary" data-act="noop">Search</button></div>
-    <div class="sec-h"><h2 class="h2">For your focus areas</h2><span class="cap row" style="gap:4px">${ic('lock', 'xs')} Only you see why</span></div>
+    <div class="sec-h"><h2 class="h2">For you</h2><span class="cap row" style="gap:4px">${ic('lock', 'xs')} Only you see why</span></div>
     <div class="tiles">${GOAL_POSTS.map((p) => tile(p, true)).join('')}</div>
-    <div class="sec-h"><h2 class="h2">Creators who can help</h2><button type="button" class="link" data-act="noop">See all</button></div>
+    <div class="sec-h"><h2 class="h2">People you might like</h2><button type="button" class="link" data-act="noop">See all</button></div>
     <div class="hscroll" role="list">${creators.map(([k, n, d]) => `<div class="card creator" role="listitem"><img src="${IMG[k]}" alt=""><p class="h3">${n}</p><p class="meta" style="min-height:40px">${d}</p><button type="button" class="btn ghost sm" style="margin-top:8px" data-act="follow">Follow</button></div>`).join('')}</div>
-    <p class="cap">Suggested from what they post. Not a check of qualifications.</p>
-    <div class="sec-h"><h2 class="h2">From your interests</h2><span class="cap">Comedy · Music</span></div>
+    <p class="cap">Suggested from what they post and choose to share. Not a check of qualifications.</p>
+    <div class="sec-h"><h2 class="h2">More you might enjoy</h2><span class="cap">Comedy · Travel</span></div>
     <div class="tiles">
       <article class="tile text-only"><div class="tile-body"><div class="row" style="gap:8px"><img class="avatar sm" src="${IMG.eli}" alt=""><span class="tile-by" style="margin:0">Eli Brooks</span></div><p class="tile-title">I ranked every sound my kettle makes. Number four will change your mornings.</p></div></article>
-      <article class="tile text-only"><div class="tile-body"><div class="row" style="gap:8px"><img class="avatar sm" src="${IMG.yuki}" alt=""><span class="tile-by" style="margin:0">Yuki Tanaka</span></div><p class="tile-title">Late night piano, take three. The neighbours have stopped knocking.</p></div></article>
+      <article class="tile"><img src="${IMG.pTrail}" alt=""><div class="tile-body"><p class="tile-title">Sunrise on the ridge trail, two hours from the city</p><span class="tile-by">Theo Lindqvist</span></div></article>
     </div>
     <div class="divider-label" style="margin-top:18px">Something new, outside your usual</div>
     <div class="tiles">
       <article class="tile"><img src="${IMG.pHarvest}" alt=""><div class="tile-body"><p class="tile-title">First harvest from the balcony: runner beans and a lot of optimism</p><span class="tile-by">Kofi Asante</span></div></article>
-      <article class="tile"><img src="${IMG.pTrail}" alt=""><div class="tile-body"><p class="tile-title">Sunrise on the ridge trail, two hours from the city</p><span class="tile-by">Theo Lindqvist</span></div></article>
+      <article class="tile text-only"><div class="tile-body"><div class="row" style="gap:8px"><img class="avatar sm" src="${IMG.yuki}" alt=""><span class="tile-by" style="margin:0">Yuki Tanaka</span></div><p class="tile-title">Late night piano, take three. The neighbours have stopped knocking.</p></div></article>
     </div>`;
 }
 function scrDiscover() {
-  return shell('discover', discoverBody(), ctxPrivate('<p class="meta">Home is not affected by focus areas. It stays the people you follow, newest first.</p>'));
+  return shell('discover', discoverBody(), ctxPrivate('<p class="meta">Home is not affected. It stays the people you follow, newest first.</p>'));
 }
 function whySheet() {
   return `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="why-h" data-stop="1">
     <div class="grab"></div>
     <div class="row between"><h2 class="h2" id="why-h">Why you're seeing this</h2><button type="button" class="icon-btn" data-act="closesheet" aria-label="Close">${ic('x')}</button></div>
-    <div class="row" style="margin-top:12px;align-items:flex-start"><img class="avatar" src="${IMG.jordan}" alt=""><div class="grow"><p class="h3">Jordan Ellis</p><p class="meta">The ten minute Sunday check-in that ended our week-long silent treatments</p></div></div>
-    <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">Because you're working on healthier communication.</p>
-    <p class="meta" style="margin-top:6px;color:var(--ink-700)">This post is about listening and working through disagreements, which often help with that.</p>
-    <div class="private" style="margin-top:12px">${ic('lock', 'sm')}<span><strong>Only you can see this reason.</strong> Jordan doesn't know what you're working on.</span></div>
+    <div class="row" style="margin-top:12px;align-items:flex-start"><img class="avatar" src="${IMG.noor}" alt=""><div class="grow"><p class="h3">Noor Haddad</p><p class="meta">Sunday dinner rules in a house of seven</p></div></div>
+    <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">Because family life matters to you.</p>
+    <p class="meta" style="margin-top:6px;color:var(--ink-700)">This post is about family routines and mealtimes.</p>
+    <div class="private" style="margin-top:12px">${ic('lock', 'sm')}<span><strong>Only you can see this reason.</strong> Noor doesn't know what you chose.</span></div>
     <div class="row wrap" style="margin-top:16px">
-      <button type="button" class="btn outline grow" data-act="notrel">${ic('eyeoff', 'sm')} Not relevant</button>
-      <button type="button" class="btn ghost grow" data-act="go" data-to="3">${ic('sliders', 'sm')} Edit preferences</button>
+      <button type="button" class="btn outline grow" data-act="notrel">${ic('eyeoff', 'sm')} Not for me</button>
+      <button type="button" class="btn ghost grow" data-act="go" data-to="3">${ic('sliders', 'sm')} Make Splitpost yours</button>
     </div>
-    <p class="cap" style="margin-top:10px">Not relevant hides this post and shows a little less like it. It doesn't unfollow anyone or change your focus areas.</p>
+    <p class="cap" style="margin-top:10px">Not for me hides this post and shows a little less like it. It doesn't unfollow anyone or change what matters to you.</p>
   </div></div>`;
 }
 function scrWhy() {
   return scrDiscover() + (S.disc.sheet ? whySheet() : '');
 }
-
 /* ---------- 6/7. Create ---------- */
 const POST_TEXT = 'Ten years married today. We still can\'t agree on how to load the dishwasher, but we\'ve learned to talk it out instead of sulking. Here\'s to the next ten.';
 function scrCreate() {
@@ -931,11 +906,7 @@ function scrTopics() {
   return scrPublished() + sheet;
 }
 
-/* ---------- 8. Clique loyalty ---------- */
-function meter(weeks, label) {
-  const on = weeks.filter((w) => w === 1).length;
-  return `<div class="meter" role="img" aria-label="${label}: caught up ${on} of the last 8 weeks">${weeks.map((w) => `<i class="${w === 1 ? 'on' : w === 2 ? 'rest' : ''}"></i>`).join('')}</div>`;
-}
+/* ---------- 8. Your Clique: points boosts (one progression, two states) ---------- */
 function scrClique() {
   const c = S.clique;
   const rows = CLIQUE.filter((m) => !c.removed.has(m.id)).map((m) => `
@@ -943,38 +914,37 @@ function scrClique() {
       <div class="row" style="align-items:flex-start">
         <img class="avatar ring" src="${IMG[m.id]}" alt="">
         <div class="grow">
-          <div class="row between" style="align-items:flex-start"><div><p class="h3">${m.name}</p><p class="meta">@${m.handle}</p></div>
+          <div class="row between" style="align-items:flex-start;gap:8px"><div class="grow"><p class="h3">${m.name}</p><div style="margin-top:4px">${boostChip(m)}</div></div>
           <button type="button" class="btn outline sm" data-act="cask" data-id="${m.id}">Remove</button></div>
-          <div class="row wrap" style="margin-top:8px;gap:8px"><span class="tier">${m.tier} · ${m.mult}</span>${EX}</div>
-          <div class="row wrap" style="margin-top:8px;gap:10px">${meter(m.weeks, m.name)}<span class="cap">${m.isNew ? 'Just joined' : `${m.weeks.filter((w) => w === 1).length} of 8 weeks`}</span></div>
-          <p class="cap" style="margin-top:4px">${m.next}</p>
-          ${m.grace ? `<div class="info" style="margin-top:8px">${ic('pause', 'sm')}<span>Theo hasn't posted for 3 weeks. Your loyalty is <b>on hold, not lost</b>. Quiet weeks never count against you.</span></div>` : ''}
-          ${c.confirm === m.id ? `<div class="note" style="margin-top:8px" role="group" aria-label="Confirm remove">${ic('info', 'sm')}<span>Remove ${m.name.split(' ')[0]} from your Clique? You'll still follow ${m.name.split(' ')[0]}. If you add them back later, loyalty starts again from New.</span></div>
+          ${boostDetail(m, true)}
+          ${c.confirm === m.id ? `<div class="note" style="margin-top:8px" role="group" aria-label="Confirm remove">${ic('info', 'sm')}<span>Remove ${first(m.name)} from your Clique? You'll still follow ${first(m.name)}. Boost progress stays with ${first(m.name)} and doesn't move to other creators; if you add ${first(m.name)} back later, it starts again.</span></div>
             <div class="row" style="margin-top:8px"><button type="button" class="btn primary sm" data-act="crm" data-id="${m.id}">Remove</button><button type="button" class="btn outline sm" data-act="ckeep">Keep</button></div>` : ''}
         </div>
       </div>
     </li>`).join('');
   const removedN = c.removed.size;
   return shell('', `
-    ${page('Your Clique', 'The creators you choose to keep closest, from the people you follow. Their unseen posts come first on Home.')}
+    ${page('Your Clique', 'The creators you love most, from the people you follow. Their new posts come first on Home and are eligible for points.')}
     <div class="stack">
-      <section class="card pad">
-        <div class="row between"><h2 class="h2">Loyalty with each creator</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
-        <p class="meta" style="margin-top:4px">Catch up on a creator's new posts week after week and your loyalty with them grows, which raises the points their posts earn you. Compared with how often they post, so quiet creators are never a disadvantage.</p>
-        <div class="row wrap" style="margin-top:10px;gap:12px" aria-hidden="true"><span class="row cap" style="gap:4px"><span class="meter"><i class="on"></i></span> Caught up</span><span class="row cap" style="gap:4px"><span class="meter"><i></i></span> Missed</span><span class="row cap" style="gap:4px"><span class="meter"><i class="rest"></i></span> No new posts</span></div>
+      <section class="card pad" aria-labelledby="cb-h">
+        <div class="row between"><h2 class="h2" id="cb-h">Points boosts</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
+        <p class="meta" style="margin-top:4px">Every eligible new post earns ${V.base} points. Enjoy a creator's new posts for ${V.weeks} weeks ${EX} to reach <b>Boost status</b>: ${V.mult}× points on up to ${V.boosted} of their posts each week. Quiet weeks never count against you.</p>
         <ul style="margin-top:6px" aria-label="Clique creators">${rows}</ul>
       </section>
-      <section class="card pad">
-        <div class="row"><span style="color:var(--primary)">${ic('clock')}</span><h2 class="h2">Slots and cooldown</h2></div>
-        <p class="meta" style="margin-top:6px;color:var(--ink-700)">${5 - removedN} of 25 places used. ${removedN ? `<b>${removedN} place${removedN > 1 ? 's' : ''} resting until 17 Dec</b> ${EX}.` : ''}</p>
-        <p class="meta" style="margin-top:6px">When your Clique is full, a place you free up rests for 14 days ${EX} before someone new can take it. This stops swapping creators in and out for points. You can always remove anyone, at any time, and unfollow or block as usual.</p>
+      <section class="card pad" aria-labelledby="sl-h">
+        <div class="row"><span style="color:var(--primary)">${ic('clock')}</span><h2 class="h2" id="sl-h">Clique places</h2></div>
+        <p class="meta" style="margin-top:6px;color:var(--ink-700)">${5 - removedN} of 25 places used.</p>
+        ${removedN ? `<p class="meta" style="margin-top:6px"><b style="color:var(--ink)">Next available Clique slot: 17 Dec</b> ${EX}. Applies only once your Clique is full.</p>` : ''}
+        <p class="meta" style="margin-top:6px">When your Clique is full, a place you free up opens again after ${V.slotDays} days ${EX}. This keeps boosts fair. You can always remove anyone, at any time, and unfollow or block as usual.</p>
       </section>
       <section class="card pad">
-        <button type="button" class="row between" style="width:100%;background:none;border:0;padding:0;text-align:left;min-height:40px" data-act="how" aria-expanded="${c.howOpen}"><span class="h2">How loyalty works</span>${ic(c.howOpen ? 'up' : 'down')}</button>
-        ${c.howOpen ? `<ul class="stack meta" style="margin-top:8px;color:var(--ink-700)"><li>Tiers: New ×1, Regular ×1.5, Loyal ×2, Devoted ×3 ${EX}.</li><li>Time alone doesn't count. Catching up on new posts does.</li><li>One missed week is forgiven ${EX}. Weeks without new posts are paused.</li><li>Loyalty doesn't move between creators and resets if you leave and rejoin.</li><li>Points are simulated and can't be redeemed yet.</li></ul>` : ''}
+        <button type="button" class="row between" style="width:100%;background:none;border:0;padding:0;text-align:left;min-height:40px" data-act="how" aria-expanded="${c.howOpen}"><span class="h2">How points work</span>${ic(c.howOpen ? 'up' : 'down')}</button>
+        ${c.howOpen ? `<div style="margin-top:10px">${howSteps(true)}</div><ul class="stack meta" style="margin-top:12px;color:var(--ink-700)"><li>Each new Clique post earns once. Opening it again, liking, saving or reposting doesn't add more.</li><li>When boosted posts run out for the week, you keep earning ${V.base} points per eligible post.</li><li>Boost status belongs to one creator and doesn't move to others.</li><li>All values are ${EX}. Pilot points are simulated and can't be redeemed.</li></ul>` : ''}
       </section>
-    </div>`, ctxClique(), { settings: true });
+    </div>`, ctxPoints(), { settings: true });
 }
+
+/* ---------- 8b. Creator profile: what Lena shows, and your points with Lena ---------- */
 function scrProfileLoyal() {
   const m = CLIQUE[0];
   return shell('', `
@@ -982,81 +952,164 @@ function scrProfileLoyal() {
     <div style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px"><img class="pfp" src="${IMG.lena}" alt="Lena Fischer"><button type="button" class="icon-btn" aria-label="More" data-act="noop">${ic('more')}</button></div>
     <div style="padding:8px 4px 0"><h1 style="font-family:var(--font-display);font-weight:800;font-size:var(--t-title-lg);line-height:1.1">Lena Fischer</h1><p class="meta">@lena</p>
       <p style="margin-top:8px">Film photographer in Hamburg. Canals, coffee and twenty-year-old cameras.</p>
-      <div class="row wrap" style="gap:6px;margin-top:8px"><span class="chip tiny">Photography</span><span class="chip tiny">Travel</span></div></div>
+      <dl class="shares"><div><dt>Shares about</dt><dd><span class="chip tiny">Photography</span> <span class="chip tiny">Travel</span></dd></div><div><dt>Posts to</dt><dd><span class="chip tiny">Inspire and encourage</span> <span class="chip tiny">Share my life</span></dd></div></dl>
+      <p class="cap" style="margin-top:4px">Shown because Lena chose to show them.</p></div>
     <div class="card counts" style="margin-top:12px"><div><b>212</b><span>Followers</span></div><div><b>96</b><span>Following</span></div><div><b>18</b><span>In Cliques</span></div></div>
     <div class="row" style="margin-top:12px"><button type="button" class="btn primary grow" data-act="noop">${ic('check', 'sm')} Following</button><button type="button" class="btn secondary grow" data-act="go" data-to="8" style="background:var(--seafoam-tint);color:var(--seafoam-text)">${ic('check', 'sm')} In your Clique</button></div>
-    <section class="card pad" style="margin-top:12px;border-color:#cfe9e3" aria-labelledby="ly-h">
-      <div class="row between"><h2 class="h2" id="ly-h">Your loyalty with Lena</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
-      <div class="row wrap" style="margin-top:10px;gap:8px"><span class="tier">${m.tier} · ${m.mult}</span>${EX}<span class="cap">${m.streak} week streak</span></div>
-      <div class="row wrap" style="margin-top:10px;gap:10px">${meter(m.weeks, 'Lena')}<span class="cap">7 of 8 weeks</span></div>
-      <p class="meta" style="margin-top:8px">Devoted after 3 more weeks of catching up on Lena's new posts ${EX}. Lena doesn't see this.</p>
-      <button type="button" class="link" data-act="go" data-to="8" style="margin-top:4px">Manage your Clique</button>
+    <section class="card pad" style="margin-top:12px;border-color:#f3cfae" aria-labelledby="ly-h">
+      <div class="row between"><h2 class="h2" id="ly-h">Your points with Lena</h2><span class="chip tiny">${ic('lock', 'xs')} Only you</span></div>
+      <div style="margin-top:10px">${boostChip(m)}</div>
+      ${boostDetail(m)}
+      <p class="cap" style="margin-top:8px">Lena doesn't see this.</p>
+      <div class="row wrap" style="gap:4px"><button type="button" class="link" data-act="go" data-to="10b">Points activity</button><button type="button" class="link" data-act="go" data-to="8">Manage your Clique</button></div>
     </section>
     <div class="row" role="tablist" aria-label="Lena's content" style="margin-top:16px;gap:8px"><button class="tab" role="tab" aria-selected="true" data-act="noop">Posts</button><button class="tab" role="tab" aria-selected="false" data-act="noop">Reposts</button></div>
-    <article class="card post" style="margin-top:10px"><div class="post-h"><img class="avatar ring" src="${IMG.lena}" alt=""><div><p class="post-name">Lena Fischer <span class="chip clique">Clique</span></p><p class="meta">@lena · 1d ago · Photography</p></div></div><p class="post-text">Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.</p></article>`,
-  ctxClique());
+    <article class="card post" style="margin-top:10px"><div class="post-h"><img class="avatar ring" src="${IMG.lena}" alt=""><div><p class="post-name">Lena Fischer <span class="chip clique">Clique</span></p><p class="meta">@lena · 1d ago · Photography</p></div></div><p class="post-text">Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.</p><p class="cap" style="margin-top:8px;display:flex;gap:6px;align-items:center">${ic('check', 'xs')} You earned ${boostedPts} points on this post</p></article>`,
+  ctxPoints());
 }
 
-/* ---------- 9. Home points ---------- */
+/* ---------- 9. Points feedback on Home ---------- */
+const FEED = {
+  '9': { k: 'lena', name: 'Lena Fischer', text: 'Slow Sunday: a paperback, green tea and the last frames on a roll of film.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Photography', kind: 'boost', bal: [1240, 1248], today: [4, 12] },
+  '9b': { k: 'priya', name: 'Priya Raman', text: 'Balcony runner beans went straight into tonight\'s 25 minute curry.', img: 'pHarvest', alt: 'Runner beans growing on a balcony', topic: 'Food & cooking', kind: 'base', bal: [1248, 1252], today: [12, 16] },
+  '9c': { k: 'hana', name: 'Hana Sato', text: 'Notes from a rainy reading week: three books, one I couldn\'t put down.', img: 'pBook', alt: 'A paperback and a cup of green tea on a wooden table', topic: 'Books', kind: 'pending', bal: [1252, 1252], today: [16, 16] },
+};
+function earnedLine(f) {
+  if (f.kind === 'boost') return `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span><b>+${boostedPts} points</b> · ${V.base} base + ${boostedPts - V.base} boost</span><span class="cap" style="color:inherit">1 boosted post left with Lena this week</span></div>`;
+  if (f.kind === 'base') return `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span><b>+${V.base} points</b> · base</span><span class="cap" style="color:inherit">Boosted posts with Priya are used up this week. You're still earning ${V.base} points per eligible post.</span></div>`;
+  return `<div class="earned pend" role="status"><span class="ok" style="background:var(--warning)">${ic('hourglass', 'xs')}</span><span><b>Points pending</b> · a quick check first</span><button type="button" class="link" style="font-size:var(--t-caption);min-height:28px;padding:0" data-act="go" data-to="10d">What this means</button></div>`;
+}
+function pointsToast(f) {
+  const body = f.kind === 'boost' ? `<span class="pt-num">+${boostedPts}</span><span><b>Connection Points</b><span class="cap" style="display:block">${V.base} base + ${boostedPts - V.base} boost with Lena · confirmed</span></span>`
+    : f.kind === 'base' ? `<span class="pt-num">+${V.base}</span><span><b>Connection Points</b><span class="cap" style="display:block">Base points · confirmed. Still earning on every eligible post.</span></span>`
+    : `<span class="pt-num" style="color:var(--warning)">${ic('hourglass')}</span><span><b>Points pending</b><span class="cap" style="display:block">We'll add them once a quick check is done.</span></span>`;
+  return `<div class="ptoast" role="status">${body}</div>`;
+}
 function scrHome() {
-  const ph = S.home.phase; // 0 viewing, 1 confirmed
-  const score = ph ? '1,248' : '1,240';
+  const f = FEED[screen] || FEED['9'];
+  const ph = S.home.phase;
+  const bal = ph ? f.bal[1] : f.bal[0];
   return shell('home', `
     <div class="stack">
-      <section class="card clique-row" aria-label="Your Clique"><span class="lbl">YOUR<br>CLIQUE</span>${['lena', 'priya', 'hana', 'theo', 'marcus'].map((k) => `<img class="avatar ring" src="${IMG[k]}" alt="${k}">`).join('')}</section>
-      <section class="score" aria-label="Connection Score">
-        <div class="row between"><div class="row" style="gap:8px"><span style="width:28px;height:28px">${LOGO}</span><span class="eyebrow" style="color:#fff">Connection score</span></div><span class="sim">Simulated</span></div>
-        <div class="row between" style="margin-top:6px"><div class="row" style="gap:8px"><span class="num ${ph && !shot ? 'pop' : ''}" id="score-num">${score}</span><span class="pill">Contributor</span></div><div class="today ${ph && !shot ? 'pop' : ''}">${ph ? '+26' : '+18'}<span style="display:block;font-family:var(--font-body);font-size:11px;font-weight:600">today</span></div></div>
-        <div class="bar"><div style="width:${ph ? 49.9 : 49.6}%"></div></div>
+      <section class="card clique-row" aria-label="Your Clique"><span class="lbl">YOUR<br>CLIQUE</span>${CLIQUE.map((m) => `<img class="avatar ring" src="${IMG[m.id]}" alt="${first(m.name)}">`).join('')}</section>
+      <section class="score" aria-label="Connection Points">
+        <div class="row between"><div class="row" style="gap:8px"><span style="width:28px;height:28px">${LOGO}</span><span class="eyebrow" style="color:#fff">Connection Points</span></div><span class="sim">Simulated</span></div>
+        <div class="row between" style="margin-top:6px"><span class="num">${bal.toLocaleString('en-CA')}</span><div class="today">+${ph ? f.today[1] : f.today[0]}<span style="display:block;font-family:var(--font-body);font-size:11px;font-weight:600">today</span></div></div>
       </section>
-      <article class="card post" style="position:relative" aria-label="Post by Lena Fischer">
-        <div class="post-h"><img class="avatar ring" src="${IMG.lena}" alt=""><div class="grow"><p class="post-name">Lena Fischer <span class="chip clique">Clique</span></p><p class="meta">@lena · 2h ago · Photography</p></div><button type="button" class="icon-btn" aria-label="More" data-act="noop">${ic('more')}</button></div>
-        <p class="post-text">Golden hour on the canal, shot on a twenty-year-old film camera. Three rolls, eleven keepers.</p>
-        <div class="post-media"><img src="${IMG.pBook}" alt="A paperback and a cup of green tea on a wooden table"></div>
-        ${ph ? '' : `<div class="watch ${shot ? '' : 'run'}" aria-hidden="true"><div></div></div><p class="cap" style="margin-top:4px">Viewing…</p>`}
-        ${ph ? `<div class="earned" role="status"><span class="ok">${ic('check', 'xs')}</span><span>+8 Connection Points</span><span class="tier" style="background:#fff">Loyal ×2 with Lena</span>${EX}</div>` : ''}
+      <article class="card post" aria-label="Post by ${f.name}">
+        <div class="post-h"><img class="avatar ring" src="${IMG[f.k]}" alt=""><div class="grow"><p class="post-name">${f.name} <span class="chip clique">Clique</span></p><p class="meta">@${f.k} · 2h ago · ${f.topic}</p></div><button type="button" class="icon-btn" aria-label="More" data-act="noop">${ic('more')}</button></div>
+        <p class="post-text">${f.text}</p>
+        <div class="post-media"><img src="${IMG[f.img]}" alt="${f.alt}"></div>
+        ${ph ? earnedLine(f) : `<p class="elig">${ic('zap', 'xs')} Eligible for points</p>`}
         <div class="post-actions"><span>${ic('heart', 'sm')} 4</span><span>${ic('comment', 'sm')} 3</span><span>${ic('repost', 'sm')}</span><span>${ic('share', 'sm')}</span><span>${ic('save', 'sm')}</span><span class="end">${ic('eye', 'sm')} 10</span></div>
-        ${ph ? `<span class="float ${shot ? 'frozen' : ''}" aria-hidden="true">+8 CP</span>` : ''}
       </article>
-      <p class="cap">Points are confirmed by the server once you've had a real look at a new Clique post. Liking, saving or opening it again doesn't add more. Base 4 × Loyal 2 = 8 ${EX}</p>
-    </div>`,
-  `<div class="card pad stack"><p class="h3">How points work</p><p class="meta">One kind of point: Connection Points. You earn them by keeping up with new posts from your Clique. Loyalty with each creator multiplies them ${EX}.</p><p class="meta">Points are simulated during the pilot and can't be redeemed.</p></div>`);
+      <p class="cap">Points are confirmed by the server once you've had a real look at a new Clique post. Liking, saving or opening it again doesn't add more. Values are ${EX}.</p>
+    </div>
+    ${ph ? pointsToast(f) : ''}`,
+  ctxPoints());
 }
 
-/* ---------- 10. My Split ---------- */
+/* ---------- 10. My Split: a familiar points account ---------- */
+const ACT = [
+  { day: 'Today', k: 'hana', t: 'Notes from a rainy reading week', kind: 'pend', amt: 'Pending', d: 'Quick check in progress', sheet: 'pending' },
+  { day: 'Today', k: 'priya', t: 'Balcony beans, 25 minute curry', kind: 'plus', amt: `+${V.base}`, d: `${V.base} base · boosted posts used up this week` },
+  { day: 'Today', k: 'lena', t: 'Slow Sunday, last frames on a roll', kind: 'plus', amt: `+${boostedPts}`, d: `${V.base} base + ${boostedPts - V.base} boost` },
+  { day: 'Today', k: 'lena', t: 'Slow Sunday (opened again)', kind: 'zero', amt: '0', d: 'Already earned on this post', sheet: 'noearn' },
+  { day: 'Yesterday', k: 'priya', t: 'Market haul: what $20 bought this week', kind: 'plus', amt: `+${boostedPts}`, d: `${V.base} base + ${boostedPts - V.base} boost · last boosted post this week` },
+  { day: 'Yesterday', k: 'amara', t: 'Your post: three-jar budget', kind: 'zero', amt: '0', d: 'Your own posts don\'t earn points', sheet: 'noearn' },
+  { day: 'Yesterday', k: 'eli', t: 'Every sound my kettle makes', kind: 'zero', amt: '0', d: 'Eli isn\'t in your Clique', sheet: 'noearn' },
+  { day: 'Yesterday', k: 'hana', t: 'Second-hand bookshop crawl', kind: 'plus', amt: `+${V.base}`, d: `${V.base} base` },
+  { day: '1 Dec', k: 'lena', t: 'Boost status with Lena', kind: 'mile', amt: `${V.mult}×`, d: `${V.mult}× points on up to ${V.boosted} of Lena's posts a week` },
+  { day: '30 Nov', k: 'theo', t: 'Removed post: ridge trail repost', kind: 'minus', amt: `−${V.base}`, d: 'Reversed: the post was removed as a duplicate' },
+];
+function actRow(a) {
+  const icon = { pend: 'hourglass', zero: 'ban', mile: 'zap', minus: 'undo', plus: 'check' }[a.kind];
+  const inner = `<img class="avatar sm" src="${IMG[a.k]}" alt=""><span class="grow"><span class="h3" style="display:block;font-size:var(--t-meta)">${a.t}</span><span class="cap row" style="gap:4px;margin-top:2px">${ic(icon, 'xs')} ${a.d}</span></span><span class="amt ${a.kind}">${a.amt}</span>`;
+  return a.sheet ? `<li><button type="button" class="act-row" data-act="asheet" data-id="${a.sheet}" aria-label="${a.t}: ${a.amt}. ${a.d}. Details">${inner}${ic('right', 'sm')}</button></li>` : `<li class="act-row">${inner}</li>`;
+}
 function scrSplit() {
+  const boosts = CLIQUE.filter((m) => m.st === 'boost');
+  const next = CLIQUE.filter((m) => m.st === 'build');
   return shell('split', `
-    ${page('My Split', 'Your points, your loyalty with each creator, and what might come later.')}
+    ${page('My Split', 'Don\'t just post. Get your split.')}
     <div class="stack">
       <section class="hero" aria-label="Connection Points balance">
         <div class="row between"><span class="lbl">Connection Points</span><span class="sim">Simulated</span></div>
-        <p class="big" style="margin-top:8px">1,248</p>
-        <div class="row" style="gap:18px;margin-top:6px;position:relative"><span><b>+26</b> <span class="on-dark">today</span></span><span><b>+212</b> <span class="on-dark">this month</span></span></div>
-        <p class="on-dark" style="font-size:var(--t-meta);margin-top:10px">Not redeemable yet. Points have no cash value.</p>
+        <p class="big" style="margin-top:8px">1,252</p>
+        <div class="row" style="gap:18px;margin-top:6px;position:relative"><span><b>+16</b> <span class="on-dark">today</span></span><span><b>+164</b> <span class="on-dark">this month</span></span></div>
+        <p class="on-dark" style="font-size:var(--t-meta);margin-top:10px">Pilot points are simulated. They have no current monetary value and can't be redeemed.</p>
       </section>
-      <section class="card pad" aria-labelledby="lt-h">
-        <div class="row between"><h2 class="h2" id="lt-h">Loyalty by creator</h2>${EX}</div>
-        <ul style="margin-top:6px">${CLIQUE.map((m) => `<li class="cl-row row"><img class="avatar sm ring" src="${IMG[m.id]}" alt=""><div class="grow"><p class="h3" style="font-size:var(--t-meta)">${m.name}</p><div class="row" style="gap:8px;margin-top:4px">${meter(m.weeks, m.name)}</div></div><div style="text-align:right"><span class="tier">${m.tier} ${m.mult}</span><p class="cap" style="margin-top:4px">${m.grace ? 'On hold' : m.isNew ? 'New' : `${m.streak} wk streak`}</p></div></li>`).join('')}</ul>
-        <button type="button" class="link" data-act="go" data-to="8">Manage your Clique</button>
-      </section>
-      <section class="card pad" aria-labelledby="cs-h">
-        <h2 class="h2" id="cs-h">This week</h2>
-        <p style="margin-top:6px">You kept up with <b>4 of 5</b> Clique creators. Theo has been quiet, so his week doesn't count either way.</p>
+      <section class="card pad" aria-labelledby="hw-h"><h2 class="h2" id="hw-h" style="margin-bottom:10px">How it works</h2>${howSteps(false)}<p class="cap" style="margin-top:10px">${V.base} points per eligible new Clique post. Boost status: ${V.mult}× on up to ${V.boosted} of that creator's posts a week. ${EX}</p></section>
+      <div class="two">
+        <section class="card pad" aria-labelledby="ab-h">
+          <div class="row between"><h2 class="h2" id="ab-h">Your points boosts</h2><span class="chip tiny">${boosts.length} active</span></div>
+          <ul style="margin-top:4px">${boosts.map((m) => `<li class="cl-row row" style="align-items:flex-start"><img class="avatar sm ring" src="${IMG[m.id]}" alt=""><div class="grow"><div class="row between wrap" style="gap:6px"><p class="h3">${m.name}</p>${boostChip(m)}</div>${boostDetail(m, true)}</div></li>`).join('')}</ul>
+        </section>
+        <section class="card pad" aria-labelledby="nb-h">
+          <h2 class="h2" id="nb-h">Next benefit</h2>
+          <ul style="margin-top:4px">${next.map((m) => `<li class="cl-row row" style="align-items:flex-start"><img class="avatar sm ring" src="${IMG[m.id]}" alt=""><div class="grow"><div class="row between wrap" style="gap:6px"><p class="h3">${m.name}</p>${boostChip(m)}</div>${boostDetail(m, true)}</div></li>`).join('')}</ul>
+          <button type="button" class="link" data-act="go" data-to="8">Manage your Clique</button>
+        </section>
+      </div>
+      <section class="card pad" aria-labelledby="re-h">
+        <div class="row between"><h2 class="h2" id="re-h">Recent earnings</h2><button type="button" class="link" data-act="go" data-to="10b">Points activity</button></div>
+        <ul style="margin-top:4px">${ACT.slice(0, 3).map(actRow).join('')}</ul>
       </section>
       <section class="teaser" aria-labelledby="fr-h">
-        <div class="row wrap" style="gap:8px"><span style="color:var(--apricot-text)">${ic('gift')}</span><h2 class="h2" id="fr-h">Rewards, coming later</h2><span class="example">coming later · examples only</span></div>
-        <p class="meta" style="margin-top:6px;color:var(--ink-700)">One day your points may unlock things like these. Nothing can be redeemed yet, and what's offered and how many points it takes hasn't been decided.</p>
-        <ul class="stack" style="margin-top:12px">
-          <li class="row">${ic('sparkle', 'sm')}<span>Creator extras, like a workshop seat or an early look at something new</span></li>
-          <li class="row">${ic('hand', 'sm')}<span>Offers from local businesses</span></li>
-          <li class="row">${ic('gift', 'sm')}<span>Gift cards</span></li>
-        </ul>
+        <div class="row wrap" style="gap:8px"><span style="color:var(--apricot-text)">${ic('gift')}</span><h2 class="h2" id="fr-h">Rewards</h2></div>
+        <dl class="avail">
+          <div><dt>Now, during the pilot</dt><dd>No rewards are available. Points show how the program will work.</dd></div>
+          <div><dt>Later</dt><dd>Rewards are planned but not decided: what's offered, when, and how many points it takes. We'll tell you before anything changes.</dd></div>
+        </dl>
       </section>
-      <section class="card pad"><p class="meta">Qualifying, earnings and pending review sections continue below, unchanged.</p></section>
     </div>`,
-  `<div class="card pad stack"><p class="h3">Simulated points</p><p class="meta">During the pilot, Connection Points show how the loyalty model would work. They are not money and can't be exchanged.</p></div>`);
+  ctxPoints());
 }
-
+function scrActivity() {
+  const fl = S.act.filter;
+  const match = (a) => fl === 'all' || (fl === 'earned' && ['plus', 'mile', 'minus'].includes(a.kind)) || (fl === 'pend' && a.kind === 'pend') || (fl === 'none' && a.kind === 'zero');
+  const list = ACT.filter(match);
+  const days = [...new Set(list.map((a) => a.day))];
+  const F = [['all', 'All'], ['earned', 'Earned'], ['pend', 'Pending'], ['none', 'Not earned']];
+  const sheet = S.act.sheet ? actSheet(S.act.sheet) : '';
+  return shell('split', `
+    <button type="button" class="link muted row" style="gap:4px;padding-left:0" data-act="go" data-to="10">${ic('left', 'sm')} My Split</button>
+    ${page('Points activity', 'Every point you earn, and why when you don\'t.')}
+    <div class="row wrap" role="group" aria-label="Filter" style="gap:8px;margin:10px 0">${F.map(([k, l]) => `<button type="button" class="tab" style="min-height:36px;padding:5px 14px" data-act="afilter" data-id="${k}" aria-pressed="${fl === k}">${l}</button>`).join('')}</div>
+    <section class="card pad" aria-label="Activity">
+      ${days.map((d) => `<h2 class="cap" style="font-weight:700;margin-top:6px">${d}</h2><ul>${list.filter((a) => a.day === d).map(actRow).join('')}</ul>`).join('') || '<p class="meta">Nothing here.</p>'}
+    </section>
+    <section class="card pad" style="margin-top:12px" aria-labelledby="we-h">
+      <h2 class="h2" id="we-h">What earns points</h2>
+      <ul class="stack meta" style="margin-top:8px;color:var(--ink-700)">
+        <li class="row" style="align-items:flex-start">${ic('check', 'sm')}<span>Enjoying a new post from a creator in your Clique, once per post. No like, comment or share needed.</span></li>
+        <li class="row" style="align-items:flex-start">${ic('ban', 'sm')}<span>Not: opening a post again, liking, commenting, saving or reposting, your own posts, posts from outside your Clique, or posts from before a creator joined your Clique.</span></li>
+        <li class="row" style="align-items:flex-start">${ic('hourglass', 'sm')}<span>Some activity gets a quick check before points are added. Points can be reversed if a post is removed as a duplicate or activity turns out to be automated.</span></li>
+      </ul>
+    </section>
+    ${sheet}`,
+  ctxPoints());
+}
+function actSheet(kind) {
+  const pend = kind === 'pending';
+  const body = pend ? `
+    <div class="row" style="margin-top:12px;align-items:flex-start"><img class="avatar" src="${IMG.hana}" alt=""><div class="grow"><p class="h3">Hana Sato</p><p class="meta">Notes from a rainy reading week</p></div><span class="amt pend">Pending</span></div>
+    <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">Your points are waiting on a quick check.</p>
+    <p class="meta" style="margin-top:6px;color:var(--ink-700)">We check some activity before adding points, to keep points fair for everyone. It doesn't mean you did anything wrong, and there's nothing you need to do.</p>
+    <ul class="stack meta" style="margin-top:12px;color:var(--ink-700)"><li class="row">${ic('clock', 'sm')}<span>Most checks finish within a day ${EX}.</span></li><li class="row">${ic('check', 'sm')}<span>If it's confirmed, the points appear here and in your balance.</span></li><li class="row">${ic('info', 'sm')}<span>If not, this entry will say why.</span></li></ul>`
+    : `
+    <div class="row" style="margin-top:12px;align-items:flex-start"><img class="avatar" src="${IMG.lena}" alt=""><div class="grow"><p class="h3">Lena Fischer</p><p class="meta">Slow Sunday (opened again)</p></div><span class="amt zero">0</span></div>
+    <p style="margin-top:14px;font-size:var(--t-subhead);font-weight:700;color:var(--primary-deep)">You already earned points on this post.</p>
+    <p class="meta" style="margin-top:6px;color:var(--ink-700)">You earned ${boostedPts} points on it earlier today. Each post earns once, however many times you open, like or save it. You're still earning on Lena's other new posts.</p>
+    <p class="h3" style="margin-top:14px;font-size:var(--t-meta)">Other reasons an activity might not earn</p>
+    <ul class="stack cap" style="margin-top:6px;color:var(--ink-700)"><li>It's your own post.</li><li>The creator isn't in your Clique, or the post is from before they joined it.</li><li>It's a like, comment, save or repost rather than a new post.</li><li>The activity looks automated.</li></ul>`;
+  return `<div class="scrim" data-act="asheet" data-id=""><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="as-h" data-stop="1">
+    <div class="grab"></div>
+    <div class="row between"><h2 class="h2" id="as-h">${pend ? 'Pending review' : 'Why no points?'}</h2><button type="button" class="icon-btn" data-act="asheet" data-id="" aria-label="Close">${ic('x')}</button></div>
+    ${body}
+    <button type="button" class="btn ghost block" style="margin-top:16px" data-act="asheet" data-id="">Got it</button>
+  </div></div>`;
+}
 /* ---------- 11. Taxonomy ---------- */
 const TOPICS = [
   { n: 'Communication', syn: 'listening, talking it through', map: 'Healthier communication; Closer friendships', posts: 64, s: 'active' },
@@ -1074,12 +1127,12 @@ function scrTaxonomy() {
   const x = S.tax;
   const list = TOPICS.concat(x.added ? [{ n: 'Date nights', syn: 'date ideas, quality time', map: 'More time together', posts: 0, s: 'new' }] : []);
   const changes = x.changes + (x.added ? 1 : 0);
-  const ccnav = `<nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" aria-current="page" data-act="noop">Topics and focus areas</a><a href="#" data-act="go" data-to="12">Demand and supply</a></nav>`;
+  const ccnav = `<nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" aria-current="page" data-act="noop">Topics and interests</a><a href="#" data-act="go" data-to="12">Demand and supply</a></nav>`;
   const tableRows = list.map((t) => `<tr aria-selected="${x.sel === t.n}"><td><button type="button" class="link" style="padding:0;min-height:28px;text-align:left;color:var(--ink);font-weight:700;text-decoration:none" data-act="tsel" data-id="${t.n}">${t.n}</button><div class="cap">${t.syn || 'No synonyms yet'}</div></td><td class="cap" style="color:var(--ink-700)">${t.map}</td><td class="num">${t.posts}</td><td><span class="status ${ST[t.s][0]}">${ST[t.s][1]}</span></td></tr>`).join('');
   const mapping = Object.entries(x.map).map(([k, v]) => `<li class="row between" style="padding:8px 0;border-top:1px solid var(--hairline)"><span class="h3" style="font-size:var(--t-meta)">${k}</span><span class="row" style="gap:6px"><span class="seg" role="group" aria-label="Relevance of ${k}"><button type="button" aria-pressed="${v === 'Core'}" data-act="rel" data-id="${k}" data-v="Core">Core</button><button type="button" aria-pressed="${v === 'Related'}" data-act="rel" data-id="${k}" data-v="Related">Related</button></span><button type="button" class="icon-btn" style="width:32px;height:32px" aria-label="Remove ${k} from mapping" data-act="noop">${ic('x', 'sm')}</button></span></li>`).join('');
   const canPublish = x.note.trim().length >= 10 && !x.published;
   return shell('', `
-    ${page('Control Center', 'Topics and focus areas: the list Discover and the classifier are allowed to use.')}
+    ${page('Control Center', 'Topics and interests: the list Discover and the classifier are allowed to use.')}
     ${ccnav}
     <div class="stack" style="margin-top:14px">
       <section class="ver" aria-label="Versions">
@@ -1097,7 +1150,7 @@ function scrTaxonomy() {
         <div class="stack" style="margin-top:0">
           <section class="card pad" aria-labelledby="me-h">
             <h2 class="h2" id="me-h">Mapping editor</h2>
-            <label class="cap" for="oc" style="display:block;margin-top:8px;font-weight:600">Focus area outcome</label>
+            <label class="cap" for="oc" style="display:block;margin-top:8px;font-weight:600">Interest or aspiration (internal outcome)</label>
             <select id="oc" style="width:100%;min-height:42px;border-radius:10px;border:1px solid var(--field-edge);padding:0 10px;background:#fff;margin-top:4px"><option>Relationships › Marriage › Healthier communication</option><option>Finances › Debt & budgeting › Paying off debt</option><option>Career › Advancement › Getting promoted</option></select>
             <ul style="margin-top:8px" aria-label="Topics mapped to this outcome">${mapping}</ul>
             <button type="button" class="btn ghost sm" style="margin-top:8px" data-act="noop">${ic('plus', 'sm')} Map a topic</button>
@@ -1148,16 +1201,16 @@ function scrDemand() {
   const decRows = DECLARED.map(([s, a, b, note]) => `<tr><td><b>${s}</b></td><td class="num">${a ?? H}</td><td class="num">${b ?? H}</td><td class="cap" style="color:var(--ink-700)">${note}</td></tr>`).join('');
   return shell('', `
     ${page('Control Center', 'Demand and supply: what members look for, who says they create it, and what actually gets posted.')}
-    <nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" data-act="go" data-to="11">Topics and focus areas</a><a href="#" aria-current="page" data-act="noop">Demand and supply</a></nav>
+    <nav class="cc-nav" aria-label="Control Center sections"><a href="#" data-act="noop">Health</a><a href="#" data-act="noop">Registration and links</a><a href="#" data-act="noop">Moderation</a><a href="#" data-act="go" data-to="11">Topics and interests</a><a href="#" aria-current="page" data-act="noop">Demand and supply</a></nav>
     <div class="row wrap" style="margin-top:12px;gap:8px"><select aria-label="Period" style="min-height:38px;border-radius:999px;border:1px solid var(--field-edge);padding:0 12px;background:#fff"><option>Last 30 days</option><option>Last 7 days</option></select><select aria-label="Life area" style="min-height:38px;border-radius:999px;border:1px solid var(--field-edge);padding:0 12px;background:#fff"><option>All life areas</option></select><span class="sim">Sample data</span></div>
     <div class="stack" style="margin-top:12px">
-      <div class="kpis"><div class="card kpi"><b>412</b><span class="cap">members with a focus area (demand)</span></div><div class="card kpi"><b>86</b><span class="cap">members with creator subjects (intended supply)</span></div><div class="card kpi"><b>3</b><span class="cap">domains with a gap</span></div></div>
+      <div class="kpis"><div class="card kpi"><b>412</b><span class="cap">members interested (demand)</span></div><div class="card kpi"><b>86</b><span class="cap">members sharing about it (declared supply)</span></div><div class="card kpi"><b>3</b><span class="cap">domains with a gap</span></div></div>
       <section class="card pad" aria-labelledby="dm-h">
         <div class="row between wrap"><h2 class="h2" id="dm-h">Demand, intended supply and actual supply</h2><span class="cap">Sorted by gap</span></div>
         <p class="meta" style="margin-top:4px">Compares like with like: members seeking a domain against creators serving it. Groups smaller than 5 are hidden.</p>
         <div class="dtable tbl-wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th scope="col">Domain</th><th scope="col" class="num">Members seeking</th><th scope="col" class="num">Declared creators</th><th scope="col" class="num">Active creators</th><th scope="col" class="num">Eligible posts</th><th scope="col">Members per active creator</th><th scope="col">Gap</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="dcards" style="margin-top:10px">${cards}</div>
-        <details style="margin-top:10px"><summary class="cap" style="cursor:pointer;font-weight:600">What these mean</summary><ul class="cap stack" style="margin-top:6px"><li><b>Members seeking (demand):</b> members with at least one focus area in the domain.</li><li><b>Declared creators (intended supply):</b> members whose creator profile lists the subject.</li><li><b>Active creators (actual supply):</b> posted at least one post classified to the domain in 30 days.</li><li><b>Eligible posts:</b> posts Discover may show (not removed, not private).</li><li><b>Recruit:</b> few creators have even declared the subject. <b>Activate:</b> creators declared it but few are posting.</li></ul></details>
+        <details style="margin-top:10px"><summary class="cap" style="cursor:pointer;font-weight:600">What these mean</summary><ul class="cap stack" style="margin-top:6px"><li><b>Members seeking (demand):</b> members who chose something in the domain under What matters to you.</li><li><b>Declared creators (intended supply):</b> members whose What you share lists the subject.</li><li><b>Active creators (actual supply):</b> posted at least one post classified to the domain in 30 days.</li><li><b>Eligible posts:</b> posts Discover may show (not removed, not private).</li><li><b>Recruit:</b> few creators have even declared the subject. <b>Activate:</b> creators declared it but few are posting.</li></ul></details>
       </section>
       <div class="two">
         <section class="card pad" aria-labelledby="dv-h">
@@ -1172,15 +1225,101 @@ function scrDemand() {
             <li class="row" style="align-items:flex-start"><span class="status merge">Activate</span><span><b>Marriage</b>: 14 declared, 6 posting. A content opportunity card could prompt the other 8.</span></li>
             <li class="row" style="align-items:flex-start"><span class="status merge">Activate</span><span><b>Identity & meaning</b>: 7 declared, 2 posting, 9 posts this month.</span></li>
           </ul>
-          <div class="private" style="margin-top:12px">${ic('lock', 'sm')}<span>Aggregates only. No member names and no individual focus areas. Declared subjects are counted, never listed by person. A group of 5 is a starting floor, not a guarantee of anonymity.</span></div>
+          <div class="private" style="margin-top:12px">${ic('lock', 'sm')}<span>Aggregates only. No member names and no individual choices. Declared subjects are counted, never listed by person. A group of 5 is a starting floor, not a guarantee of anonymity.</span></div>
         </section>
       </div>
     </div>`, '', { wide: true });
 }
 
+/* ---------- 13. Settings: What you share (P16, P17, P18) ---------- */
+function swRow(id, label, on, act, desc) {
+  return `<div class="row between" style="margin-top:14px;align-items:flex-start;gap:12px"><div class="grow"><p class="h3" id="${id}">${label}</p><p class="meta">${desc}</p></div><button type="button" class="sw" role="switch" aria-checked="${on}" aria-labelledby="${id}" data-act="${act}"></button></div>`;
+}
+function scrCreatorProfile() {
+  const o = S.cp;
+  const subj = ['Budgeting', 'Family life', 'Food & cooking'];
+  const chips = (arr, cls = 'chip') => arr.map((t) => `<li class="${cls}">${t}</li>`).join('');
+  const sumState = o.sum === 'on' ? `<span class="status ok">${ic('check', 'xs')} On</span>` : '<span class="status dep">Off</span>';
+  return shell('', `
+    ${page('What you share', 'Helps people who\'d enjoy your posts find you. It never limits what you can post.')}
+    <div class="stack">
+      <section class="card pad" aria-labelledby="cp1">
+        <div class="row between"><h2 class="h2" id="cp1">Subjects</h2><button type="button" class="btn secondary sm" data-act="noop">Edit</button></div>
+        <ul class="row wrap" style="gap:6px;margin-top:10px">${chips(subj)}</ul>
+        <p class="cap" style="margin-top:8px">Specialties: Debt payoff, Family budgets</p>
+        ${swRow('cp1s', 'Show on my profile', o.showSubj, 'cpsubj', o.showSubj ? 'On. Your profile shows "Shares about: Budgeting, Family life, Food & cooking".' : 'Off. Private: only used to suggest your posts.')}
+      </section>
+      <section class="card pad" aria-labelledby="cp2">
+        <h2 class="h2" id="cp2">Kind of posts</h2>
+        <div class="row wrap" style="gap:8px;margin-top:10px">${PURPOSES.map((p) => pickChip(o.purposes.has(p.id), 'cppurp', p.id, p.name, 'sm')).join('')}</div>
+        ${swRow('cp2s', 'Show on my profile', o.showPurp, 'cppub', o.showPurp ? `On. Your profile shows "Posts to: ${PURPOSES.filter((p) => o.purposes.has(p.id)).map((p) => p.name).join(', ')}".` : 'Off. Private: only used to suggest your posts.')}
+      </section>
+      <section class="card pad" aria-labelledby="cp3">
+        <div class="row between wrap" style="gap:8px"><h2 class="h2" id="cp3">Background and experience</h2><span class="chip tiny">${ic('lock', 'xs')} Private · optional</span></div>
+        <p class="meta" style="margin-top:4px">Where your posts come from, in your own words.</p>
+        <div class="row wrap" style="gap:8px;margin-top:10px">${BACKGROUND.map((b) => pickChip(['Personal experience', 'Research and reading'].includes(b), 'noop', b, b, 'sm')).join('')}</div>
+        <label for="bgt" class="h3" style="display:block;margin-top:14px">In a sentence or two <span class="cap">(optional)</span></label>
+        <textarea id="bgt" class="ta" style="margin-top:6px;min-height:72px" maxlength="200" data-input="bgt" aria-describedby="bgt-c">${esc(o.desc)}</textarea>
+        <p class="cap" id="bgt-c" style="text-align:right">${o.desc.length}/200</p>
+        <div class="note" style="margin-top:6px">${ic('info', 'sm')}<span>Self-described. Splitpost doesn't check or verify it, and it isn't shown on your profile.</span></div>
+      </section>
+      <section class="card pad" aria-labelledby="cp4">
+        <div class="row between wrap" style="gap:8px"><h2 class="h2" id="cp4">What you hope people take away</h2><span class="chip tiny">${ic('lock', 'xs')} Private · optional</span></div>
+        <ul class="row wrap" style="gap:6px;margin-top:10px">${chips(['Feeling in control of money', 'Easy family meals'])}</ul>
+        <button type="button" class="btn secondary sm" style="margin-top:10px" data-act="noop">Edit</button>
+      </section>
+      <section class="card pad" aria-labelledby="cp5">
+        <div class="row between wrap" style="gap:8px"><h2 class="h2" id="cp5">Summary from your posts</h2>${sumState}</div>
+        <p class="meta" style="margin-top:4px">An automated summary of what your public posts are about. ${o.sum === 'on' ? `Used ${[o.recs && 'to suggest you to people', o.pub && 'on your profile'].filter(Boolean).join(' and ')} since today.` : 'Not used until you review it and say yes.'}</p>
+        <button type="button" class="btn ${o.sum === 'on' ? 'outline' : 'primary'} sm" style="margin-top:10px" data-act="go" data-to="${o.sum === 'on' ? '13c' : '13b'}">${ic('file', 'sm')} ${o.sum === 'on' ? 'Review or withdraw' : 'Review summary'}</button>
+      </section>
+      <section class="card pad"><button type="button" class="btn outline sm" data-act="noop">Clear everything on this page</button><p class="cap" style="margin-top:6px">Your posts and followers are not affected.</p></section>
+    </div>`, ctxPrivate('<p class="meta">Your own choices always come first. Nothing automated replaces what you tell us.</p>'), { settings: true }) + (S.cp.sheet ? summarySheet() : '');
+}
+function summarySheet() {
+  const o = S.cp, on = o.sum === 'on';
+  return `<div class="scrim" data-act="cpsheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sm-h" data-stop="1">
+    <div class="grab"></div>
+    <div class="row between"><h2 class="h2" id="sm-h">Summary from your posts</h2><button type="button" class="icon-btn" data-act="cpsheet" aria-label="Close">${ic('x')}</button></div>
+    <p class="meta" style="margin-top:6px;color:var(--ink-700)">Made automatically from your last 30 public posts ${EX}. It can be wrong, and it never replaces what you told us.</p>
+    <div class="card" style="padding:12px 14px;margin-top:12px;box-shadow:none;background:var(--ink-50)">
+      <p class="cap" style="font-weight:700">Your posts are mostly about</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="chip tiny">Budgeting</span><span class="chip tiny">Debt payoff</span><span class="chip tiny">Weeknight meals</span><span class="chip tiny">Family life</span></div>
+      <p class="cap" style="font-weight:700;margin-top:10px">And mostly</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="chip tiny">Teach and explain</span><span class="chip tiny">Share my life</span></div>
+    </div>
+    ${on ? `<div class="info" style="margin-top:12px;background:var(--success-tint);color:var(--success)">${ic('check', 'sm')}<span><b>On since today, 3 Dec.</b> ${[o.recs && 'Used to suggest you to people who\'d enjoy your posts.', o.pub && 'Shown on your profile.'].filter(Boolean).join(' ')}</span></div>` : ''}
+    <p class="h3" style="margin-top:14px">You choose how it's used</p>
+    <div class="consent" data-on="${o.recs}" style="margin-top:8px"><button type="button" class="sel" role="checkbox" aria-checked="${o.recs}" data-act="cprecs"><span class="box">${o.recs ? ic('check', 'xs') : ''}</span><span>Use it to suggest me to people who'd enjoy my posts</span></button></div>
+    <div class="consent" data-on="${o.pub}" style="margin-top:8px"><button type="button" class="sel" role="checkbox" aria-checked="${o.pub}" data-act="cppubsum"><span class="box">${o.pub ? ic('check', 'xs') : ''}</span><span>Show it on my profile</span></button></div>
+    ${on ? `<div class="row wrap" style="margin-top:16px"><button type="button" class="btn primary grow" data-act="cpsave">Save</button><button type="button" class="btn outline grow" style="color:var(--danger)" data-act="cpwithdraw">Withdraw permission</button></div>
+      <p class="cap" style="margin-top:8px">Withdrawing stops all use straight away and deletes the summary. You can allow it again later.</p>`
+    : `<div class="row wrap" style="margin-top:16px"><button type="button" class="btn primary grow" data-act="cpallow" ${o.recs || o.pub ? '' : 'disabled'}>Allow</button><button type="button" class="btn outline grow" data-act="cpsheet">Not now</button></div>
+      <p class="cap" style="margin-top:8px">Off unless you allow it. Individual public posts can still appear in Discover by topic, as they do today.</p>`}
+  </div></div>`;
+}
+
+/* ---------- 14. Creator Insights: content opportunities ---------- */
+function scrOpportunities() {
+  const items = [
+    ['Budgeting as a couple', 'Many members say money as a couple matters to them. Few recent posts cover it.'],
+    ['Starting an emergency fund', 'Some members are interested in this right now. Recent posts in your subjects mostly cover debt.'],
+  ].filter((_, i) => !S.opp.has(i));
+  return shell('', `
+    ${page('Insights', 'How your posts are doing, and ideas you can use if you want to.')}
+    <div class="stack">
+      <section class="card pad" aria-labelledby="op-h">
+        <div class="row between wrap"><h2 class="h2" id="op-h">Content ideas</h2><span class="chip tiny">${ic('info', 'xs')} Advisory</span></div>
+        <p class="meta" style="margin-top:4px">What members would like to see more of, in your subjects.</p>
+        ${items.length ? `<ul style="margin-top:6px">${items.map(([t, d], i) => `<li class="cl-row row" style="align-items:flex-start"><span class="well">${ic('sparkle', 'sm')}</span><div class="grow"><p class="h3">${t}</p><p class="meta">${d}</p></div><button type="button" class="link muted" style="font-size:var(--t-caption)" data-act="oppx" data-i="${i}">Not for me</button></li>`).join('')}</ul>` : '<p class="meta" style="margin-top:10px">No ideas right now. Check back later.</p>'}
+        <p class="cap" style="margin-top:8px">From anonymous totals, shown only when enough members are involved. It isn't a trend or a promise of reach. Post what you care about.</p>
+        <button type="button" class="link" style="font-size:var(--t-caption)" data-act="noop">Turn off content ideas</button>
+      </section>
+      <section class="card pad"><p class="meta">Your post insights continue below, unchanged.</p></section>
+    </div>`, ctxClique(), { insights: true });
+}
+
 /* ---------- Render and events ---------- */
-const RENDER = { '3': scrSettings, '4': scrDiscover, '5': scrWhy, '6': scrCreate, '6b': scrPublished, '7': scrTopics, '8': scrClique, '8b': scrProfileLoyal, '9': scrHome, '10': scrSplit, '11': scrTaxonomy, '12': scrDemand, '13': scrCreatorProfile, '14': scrOpportunities };
-const isJourney = (id) => /^[abcd]-[a-z]+$/.test(id);
+const RENDER = { 'o-skip': scrSkipDone, 'o-later': scrLater, '3': scrSettings, '4': scrDiscover, '5': scrWhy, '6': scrCreate, '6b': scrPublished, '7': scrTopics, '8': scrClique, '8b': scrProfileLoyal, '9': scrHome, '9b': scrHome, '9c': scrHome, '10': scrSplit, '10b': scrActivity, '10c': scrActivity, '10d': scrActivity, '11': scrTaxonomy, '12': scrDemand, '13': scrCreatorProfile, '13b': scrCreatorProfile, '13c': scrCreatorProfile, '14': scrOpportunities };
+const isJourney = (id) => /^o-[a-z]+$/.test(id) && !!STEP_RENDER[id.slice(2)];
 const renderOf = (id) => (isJourney(id) ? () => obScreen(id) : RENDER[id]);
 const app = document.getElementById('app');
 const sel = document.getElementById('pv-sel');
@@ -1198,7 +1337,7 @@ function render(keepFocus) {
   app.innerHTML = renderOf(screen)();
   const meta = SCREENS.find((s) => s.id === screen);
   if (meta) sel.value = screen;
-  document.getElementById('pv-note').textContent = meta ? meta.note : 'Your own path through the journey: the steps follow your answers.';
+  document.getElementById('pv-note').textContent = meta ? meta.note : '';
   if (keepFocus && key) {
     const el = [...app.querySelectorAll('[data-act],[data-input]')].find((e) => [e.dataset.act, e.dataset.id, e.dataset.i, e.dataset.input].join('|') === key);
     if (el) { el.focus(); if (el.dataset.input && el.setSelectionRange) { const l = el.value.length; el.setSelectionRange(l, l); } }
@@ -1208,10 +1347,15 @@ function render(keepFocus) {
 }
 function go(id, resetState) {
   screen = id; if (resetState) S = freshState();
-  if (isJourney(id) && (resetState || !S.ob || S.ob.j !== id[0])) loadJourney(id[0]);
+  if (isJourney(id) && (resetState || !S.ob || S.ob.k !== 'amara')) loadOb('amara');
+  if (id === 'o-skip') loadOb('skip');
   if (id === '5') S.disc.sheet = true;
   if (id === '7' && resetState) { S.topics.items[0].s = 'kept'; S.topics.q = 'fam'; }
-  if (id === '9') startHome();
+  if (['9', '9b', '9c'].includes(id)) startHome();
+  if (id === '10c') S.act.sheet = 'noearn';
+  if (id === '10d') S.act.sheet = 'pending';
+  if (id === '13b') S.cp.sheet = true;
+  if (id === '13c') { S.cp.sheet = true; if (resetState) { S.cp.sum = 'on'; S.cp.recs = true; } }
   history.replaceState(null, '', `${location.search}#s=${id}`);
   render(); window.scrollTo(0, 0);
 }
@@ -1219,7 +1363,8 @@ function startHome() {
   clearTimeout(homeTimer);
   if (shot) { S.home.phase = 1; return; }
   S.home.phase = 0;
-  homeTimer = setTimeout(() => { if (screen === '9') { S.home.phase = 1; render(true); say('Plus 8 Connection Points confirmed, example value'); } }, 1700);
+  const id = screen;
+  homeTimer = setTimeout(() => { if (screen === id) { S.home.phase = 1; render(true); } }, 1500);
 }
 app.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]');
@@ -1228,33 +1373,34 @@ app.addEventListener('click', (e) => {
   if (t.classList.contains('scrim') && e.target !== t) return; // clicks inside the sheet don't close it
   e.preventDefault();
   const tog = (set, v) => (set.has(v) ? set.delete(v) : set.add(v));
+  const o = S.ob;
   switch (a) {
     case 'noop': return;
     case 'go': return go(t.dataset.to);
-    case 'area': tog(S.ob.areas, id); break;
-    case 'dom': tog(S.ob.domains, id); break;
-    case 'out': { const p = S.ob.picked[t.dataset.d] || (S.ob.picked[t.dataset.d] = new Set()); tog(p, id); if (!p.has(id)) S.ob.prio.delete(id); break; }
-    case 'prio': tog(S.ob.prio, id); break;
-    case 'intent': tog(S.ob.intents, id); say(`Now ${obSteps(S.ob).length - 1} steps`); break;
-    case 'oint': tog(S.ob.interests, id); break;
-    case 'share': tog(S.ob.share, id); break;
-    case 'subj': tog(S.ob.subjects, id); break;
-    case 'otopic': tog(S.ob.topics, id); break;
-    case 'help': tog(S.ob.help, id); break;
-    case 'bg': tog(S.ob.bg, id); break;
-    case 'ofollow': tog(S.ob.followed, id); break;
-    case 'cpint': tog(S.cp.intents, id); toast('Saved'); break;
-    case 'cpshare': tog(S.cp.share, id); toast('Saved'); break;
-    case 'cpshow': S.cp.show = !S.cp.show; toast(S.cp.show ? 'Shown on your profile as self-described' : 'Hidden from your profile'); break;
-    case 'oppx': S.opp.add(i); toast('Thanks. We\'ll show fewer ideas like this.'); break;
-    case 'sfocus': S.set.goals[i].focus = !S.set.goals[i].focus; toast('Saved. Discover updates in a few minutes.'); break;
-    case 'up': { const g = S.set.goals; [g[i - 1], g[i]] = [g[i], g[i - 1]]; say(`Moved ${g[i - 1].o} up`); break; }
-    case 'down': { const g = S.set.goals; [g[i + 1], g[i]] = [g[i], g[i + 1]]; say(`Moved ${g[i + 1].o} down`); break; }
-    case 'rm': { const g = S.set.goals.splice(i, 1)[0]; toast(`Removed ${g.o}`); break; }
-    case 'pause': S.set.paused = !S.set.paused; toast(S.set.paused ? 'Focus area suggestions paused' : 'Focus area suggestions back on'); break;
+    case 'skip': {
+      if (id === 'intro') o.intents.clear();
+      if (id === 'matters') { o.interests.clear(); o.now.clear(); }
+      if (id === 'now') o.now.clear();
+      if (id === 'share') { o.subjects.clear(); o.spec.clear(); }
+      if (id === 'purpose') o.purposes.clear();
+      const all = obSteps(o); const at = all.indexOf(id);
+      return go(`o-${all[at + 1] || all[all.indexOf('people')] || 'done'}`);
+    }
+    case 'intent': tog(o.intents, id); say(`Now ${obSteps(o).length - 1} steps`); break;
+    case 'oint': tog(o.interests, id); if (!o.interests.has(id)) o.now.delete(id); break;
+    case 'consent': tog(o.consent, id); break;
+    case 'onow': if (o.now.has(id)) o.now.delete(id); else if (o.now.size < 3) o.now.add(id); else { say('Up to three. Untick one to swap.'); return; } break;
+    case 'subj': tog(o.subjects, id); break;
+    case 'ospec': tog(o.spec, id); break;
+    case 'purp': tog(o.purposes, id); break;
+    case 'ofollow': tog(o.followed, id); break;
+    case 'later': S.later = id; break;
+    case 'snowrm': { const x = S.set.now.splice(i, 1)[0]; toast(`Removed ${x} from right now`); break; }
+    case 'sint': tog(S.set.intents, id); toast('Saved'); break;
+    case 'pause': S.set.paused = !S.set.paused; toast(S.set.paused ? 'Paused in Discover' : 'Back on in Discover'); break;
     case 'delask': S.set.confirm = true; break;
     case 'delcancel': S.set.confirm = false; break;
-    case 'delall': S.set.goals = []; S.set.confirm = false; toast('All focus areas deleted'); break;
+    case 'delall': S.set.interests = []; S.set.now = []; S.set.confirm = false; toast('Cleared'); break;
     case 'why': S.disc.sheet = true; screen = '5'; render(); return;
     case 'closesheet': S.disc.sheet = false; break;
     case 'notrel': S.disc.sheet = false; S.disc.hidden = true; render(); toast('Hidden. You\'ll see less like this.'); return;
@@ -1270,31 +1416,45 @@ app.addEventListener('click', (e) => {
     case 'ckeep': S.clique.confirm = null; break;
     case 'crm': S.clique.removed.add(id); S.clique.confirm = null; toast('Removed from your Clique. You still follow them.'); break;
     case 'how': S.clique.howOpen = !S.clique.howOpen; break;
+    case 'afilter': S.act.filter = id; break;
+    case 'asheet': S.act.sheet = id || null; if (!id && ['10c', '10d'].includes(screen)) { screen = '10b'; history.replaceState(null, '', `${location.search}#s=10b`); } break;
+    case 'cpsubj': S.cp.showSubj = !S.cp.showSubj; toast(S.cp.showSubj ? 'Subjects shown on your profile' : 'Subjects hidden from your profile'); break;
+    case 'cppub': S.cp.showPurp = !S.cp.showPurp; toast(S.cp.showPurp ? 'Kind of posts shown on your profile' : 'Kind of posts hidden from your profile'); break;
+    case 'cppurp': tog(S.cp.purposes, id); toast('Saved'); break;
+    case 'cpsheet': S.cp.sheet = false; break;
+    case 'cprecs': S.cp.recs = !S.cp.recs; break;
+    case 'cppubsum': S.cp.pub = !S.cp.pub; break;
+    case 'cpallow': S.cp.sum = 'on'; S.cp.sheet = false; toast('Summary on. You can withdraw any time.'); break;
+    case 'cpsave': if (!S.cp.recs && !S.cp.pub) { S.cp.sum = 'off'; } S.cp.sheet = false; toast('Saved'); break;
+    case 'cpwithdraw': S.cp.sum = 'off'; S.cp.recs = false; S.cp.pub = false; S.cp.sheet = false; toast('Permission withdrawn. Summary deleted.'); break;
     case 'tsel': S.tax.sel = id; break;
     case 'tnew': S.tax.added = true; toast('Added "Date nights" to the draft'); break;
     case 'tmerge': S.tax.merge = !S.tax.merge; break;
     case 'rel': S.tax.map[id] = t.dataset.v; break;
     case 'tpub': S.tax.published = true; toast('v4 published'); break;
   }
+  if (a === 'cpsheet' || a === 'cpallow' || a === 'cpsave' || a === 'cpwithdraw') { if (['13b', '13c'].includes(screen)) { screen = '13'; history.replaceState(null, '', `${location.search}#s=13`); } }
   render(true);
 });
 app.addEventListener('input', (e) => {
   const k = e.target.dataset.input;
   if (k === 'tq') { S.topics.q = e.target.value; render(true); }
-  if (k === 'bgt') { S.ob.bgText = e.target.value; }
+  if (k === 'bgt') { S.cp.desc = e.target.value; const c = app.querySelector('#bgt-c'); if (c) c.textContent = `${e.target.value.length}/200`; }
   if (k === 'note') { S.tax.note = e.target.value; const b = app.querySelector('[data-act="tpub"]'); if (b) b.disabled = S.tax.note.trim().length < 10; }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (screen === '5' && S.disc.sheet) { S.disc.sheet = false; render(); }
   else if (screen === '7') go('6b');
+  else if (S.act.sheet) { S.act.sheet = null; if (['10c', '10d'].includes(screen)) screen = '10b'; render(); }
+  else if (S.cp.sheet) { S.cp.sheet = false; if (['13b', '13c'].includes(screen)) screen = '13'; render(); }
 });
 sel.addEventListener('change', () => go(sel.value, true));
 const idx = () => Math.max(0, SCREENS.findIndex((s) => s.id === screen));
 document.getElementById('pv-prev').onclick = () => go(SCREENS[(idx() + SCREENS.length - 1) % SCREENS.length].id, true);
 document.getElementById('pv-next').onclick = () => go(SCREENS[(idx() + 1) % SCREENS.length].id, true);
 document.getElementById('pv-reset').onclick = () => go(screen, true);
-const fromHash = () => { const m = location.hash.match(/s=([0-9a-z-]+)/); return m && (RENDER[m[1]] || isJourney(m[1])) ? m[1] : 'a-name'; };
+const fromHash = () => { const m = location.hash.match(/s=([0-9a-z-]+)/); return m && (RENDER[m[1]] || isJourney(m[1])) ? m[1] : 'o-name'; };
 window.addEventListener('hashchange', () => { const id = fromHash(); if (id !== screen) go(id, true); });
 go(fromHash(), true);
 </script>
