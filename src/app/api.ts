@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 export * from './api/foundations'
+// SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
+export * from './api/reading'
 
 /**
  * The members area's data layer (Release 1: the social core).
@@ -724,6 +726,11 @@ export type Features = {
    * database without app_member_follow_list never shows links to a list it can't load.
    */
   followLists?: boolean
+  /**
+   * 20270106000000 (SP-MVP-EXT-001 LR-03 foundations): server-issued reading sessions may be
+   * reported (switch reading_sessions, created off; absent means off, so the tracker stays inert).
+   */
+  readingSessions?: boolean
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -4304,7 +4311,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true }
     },
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')

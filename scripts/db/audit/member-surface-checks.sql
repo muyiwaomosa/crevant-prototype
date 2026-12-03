@@ -406,6 +406,12 @@ begin
                                   'public.app_founder_classification_decide(bigint,text,text)', 'public.app_founder_classification_retry(bigint,text)',
                                   'public.app_founder_set_classification_settings(numeric,numeric,numeric,numeric,boolean,text,text,text,text,text)'];
   end if;
+  -- SP-MVP-EXT-001 LR-03 (20270106000000): reading sessions (refused while reading_sessions is off) and the founder's telemetry.
+  if to_regclass('sim.reading_sessions') is not null then
+    expected := expected || array['public.app_reading_session_start(uuid,uuid)', 'public.app_reading_session_report(uuid,uuid,jsonb)',
+                                  'public.app_reading_session_end(uuid,uuid,jsonb)',
+                                  'public.app_founder_reading_telemetry(timestamp with time zone,timestamp with time zone)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

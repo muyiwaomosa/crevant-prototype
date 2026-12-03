@@ -92,7 +92,9 @@ begin
                               'app_founder_taxonomy_version', 'app_founder_taxonomy_versions',
                               -- 20270105000000 adds content classification (status, review, settings); checked in 062.
                               'app_founder_classification_decide', 'app_founder_classification_retry', 'app_founder_classification_review',
-                              'app_founder_classification_status', 'app_founder_set_classification_settings'))
+                              'app_founder_classification_status', 'app_founder_set_classification_settings',
+                              -- 20270106000000 adds the reading session telemetry (aggregates); checked in 064.
+                              'app_founder_reading_telemetry'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

@@ -21,4 +21,8 @@
 20261225000000 UX-004-05 official account and official distribution: held until the founder approves it for member Production (Production deployment is separately governed)
 20261226000000 UX-004-05 sponsored distribution to several categories: held until UX-004 is approved for member Production (founder decision pending)
 20261227000000 SP-UX-004 official account safeguards, bio and link: held until the founder approves SP-UX-004 for member Production
+20270104000000 SP-MVP-EXT-001 stream A taxonomy foundation (switches off): held until an authorized integrated SP-MVP-EXT-001 release for member Production
+20270104100000 SP-MVP-EXT-001 stream A member focus store (switch focus_areas off): held until an authorized integrated SP-MVP-EXT-001 release; post-media must be redeployed first (it must accept the focus_areas deletion register kind)
+20270104200000 SP-MVP-EXT-001 stream A creator profile store (switch creator_profiles off): held until an authorized integrated SP-MVP-EXT-001 release for member Production
 20270105000000 SP-MVP-EXT-001 stream B content classification queue (foundations, switch content_classification off): held until the founder approves classification for member Production (decision D03)
+20270106000000 SP-MVP-EXT-001 stream C reading sessions, LR-03 foundations (switch reading_sessions off): held until an authorized integrated SP-MVP-EXT-001 release for member Production

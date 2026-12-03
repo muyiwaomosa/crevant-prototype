@@ -67,3 +67,5 @@
 061_creator_profile_store.sql 20270104200000
 062_classification_queue.sql 20270105000000
 063_classification_isolation.sql 20270105000000
+064_reading_sessions.sql 20270106000000
+065_reading_separation.sql 20270106000000
