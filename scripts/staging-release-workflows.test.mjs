@@ -15,7 +15,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GATE_STEP_NAME, protectionProblems, pullRequestNumber, releaseCommitProblems, REQUIRED_RULES, stagingProjectProblems, summaryLines } from './staging-release.mjs'
@@ -30,6 +30,11 @@ const OWNER = 'muyiwaomosa'
 
 const STAGING_WORKFLOWS = ['deploy-db-staging.yml', 'staging-activate-member-access.yml', 'staging-photo-cleanup-check.yml', 'staging-photo-cleanup-schedule.yml', 'staging-remove-pg-net.yml', 'staging-review-fixture.yml', 'waitlist-admin.yml', 'waitlist-rollback-staging.yml']
 const PRODUCTION_WORKFLOWS = { 'deploy-db-production.yml': 'production', 'waitlist-admin-production.yml': 'production', 'deploy-db-members-production.yml': 'members-production', 'members-activate-member-access.yml': 'members-production', 'members-photo-cleanup.yml': 'members-production', 'deploy-db-members-production-out-of-order.yml': 'members-production', 'waitlist-health-production.yml': null }
+// Stream O's out of order member Production release (26-OFFICIAL-ACCOUNT-RELEASE.md) travels with
+// integrated head B, whose held guard and held list it needs; the CI-only PR to main does not carry it.
+// Where it exists, every rule below applies to it in full; only its absence is tolerated.
+const OUT_OF_ORDER = 'deploy-db-members-production-out-of-order.yml'
+const present = (f) => f !== OUT_OF_ORDER || existsSync(join(root, '.github/workflows', f))
 const STAGING_SECRETS = ['STAGING_DATABASE_URL', 'STAGING_FOUNDER_ACCOUNT_ID', 'STAGING_FIXTURE_MEMBER_EMAIL', 'WAITLIST_ADMIN_DATABASE_URL']
 const PRODUCTION_SECRETS = ['PRODUCTION_DATABASE_URL', 'MEMBERS_PRODUCTION_DATABASE_URL', 'MEMBERS_DB_IDENTITY_MARKER', 'MEMBERS_FOUNDER_ACCOUNT_ID']
 // WAITLIST_ADMIN_DATABASE_URL is held by BOTH environments under the same name, each with its own project's value.
@@ -196,7 +201,7 @@ for (const f of STAGING_WORKFLOWS) {
   })
 }
 
-for (const [f, env] of Object.entries(PRODUCTION_WORKFLOWS)) {
+for (const [f, env] of Object.entries(PRODUCTION_WORKFLOWS).filter(([f]) => present(f))) {
   test(`${f}: unchanged rule, main only, its own environment (${env ?? 'none'}), no staging secret`, () => {
     assert.equal(productionWorkflowProblem(read(f), env), null)
   })
@@ -210,7 +215,7 @@ for (const [f, env] of Object.entries(PRODUCTION_WORKFLOWS)) {
   })
 }
 
-test('the out of order member Production release (stream O) refuses every staging ref and the staging project, and never pushes', () => {
+test('the out of order member Production release (stream O) refuses every staging ref and the staging project, and never pushes', { skip: !present(OUT_OF_ORDER) && 'not on this branch (it travels with integrated head B)' }, () => {
   const f = 'deploy-db-members-production-out-of-order.yml'
   const text = readFileSync(join(root, '.github/workflows', f), 'utf8')
   const js = jobs(text)
