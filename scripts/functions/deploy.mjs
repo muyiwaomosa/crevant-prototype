@@ -33,7 +33,8 @@
 //   * member Production: the commit is on origin/main, and the ledger is read
 //     from main. Staging: the commit is on origin/staging, and the ledger is
 //     read from staging; deploy: the commit is the current tip of staging,
-//     GitHub reports staging as protected, and the commit is signed by GitHub
+//     the staging ruleset is in force (a PR, the CI checks, no force push,
+//     no deletion), and the commit is signed by GitHub
 //     for a merged pull request (scripts/staging-release.mjs);
 //   * deploy: the commit is HEAD and the tree is clean;
 //     rollback: it has a founder-approved entry in
