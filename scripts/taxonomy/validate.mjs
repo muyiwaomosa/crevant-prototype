@@ -128,9 +128,48 @@ export function validate(matrix, content) {
     refs(from, x.perspective, 'perspective')
     refs(from, x.derived_outcomes ?? [], 'outcome')
     if (!x.unclassified && (!x.topics || x.topics.length === 0)) err(`${from}: classified example with no topic`)
+    // The written-down outcomes must be exactly what the matching rule derives.
+    const derived = goalMatches(x, matrix).map((m) => m.outcome)
+    if (JSON.stringify(derived) !== JSON.stringify(x.derived_outcomes ?? [])) {
+      err(`${from}: derived_outcomes ${JSON.stringify(x.derived_outcomes)} differ from the matching rule ${JSON.stringify(derived)}`)
+    }
   }
 
   return { errors, counts: Object.fromEntries(collections.map(([k, l]) => [k, (l ?? []).length])) }
+}
+
+// The deterministic goal matching rule proposed in doc 04 section 7. A post is
+// eligible for goal matching only when its purpose is educate, equip or
+// inspire and it is not commercial. It then serves every outcome that has a
+// capability mapped to one of the post's topics; the score is how many of the
+// outcome's capabilities it touches. Ordinary posts (express, connect,
+// entertain) are matched through interests only, never through goals.
+export const GOAL_PURPOSES = ['pur.educate', 'pur.equip', 'pur.inspire']
+
+export function goalMatches(post, matrix) {
+  const purposes = [post.purpose?.primary, post.purpose?.secondary]
+  if (post.unclassified || post.commercial || !purposes.some((p) => GOAL_PURPOSES.includes(p))) return []
+  const topics = new Set(post.topics ?? [])
+  const caps = new Map(matrix.capabilities.filter((c) => c.status !== 'deprecated').map((c) => [c.id, c]))
+  return matrix.outcomes
+    .filter((o) => o.status !== 'deprecated' && !o.open)
+    .map((o) => ({ outcome: o.id, score: o.capabilities.filter((id) => (caps.get(id)?.topics ?? []).some((t) => topics.has(t))).length }))
+    .filter((m) => m.score > 0)
+    .sort((a, b) => b.score - a.score || a.outcome.localeCompare(b.outcome))
+}
+
+// The topics a member's goal reaches: goal -> outcome -> capabilities -> topics,
+// or the dimension's explore_topics for an "Other or not sure" goal.
+export function topicsForGoal(goalId, matrix) {
+  const goal = matrix.goals.find((g) => g.id === goalId)
+  if (!goal) return []
+  const outcome = matrix.outcomes.find((o) => o.id === goal.outcome)
+  if (outcome?.open) {
+    const domain = matrix.domains.find((d) => d.id === goal.domain)
+    return [...(matrix.dimensions.find((d) => d.id === domain?.dimension)?.explore_topics ?? [])]
+  }
+  const caps = matrix.capabilities.filter((c) => outcome?.capabilities.includes(c.id))
+  return [...new Set(caps.flatMap((c) => c.topics))].sort()
 }
 
 export function loadSeeds(dir) {

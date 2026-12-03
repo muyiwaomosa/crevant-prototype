@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { validate, loadSeeds, DEFAULT_DIR } from './validate.mjs'
+import { validate, loadSeeds, DEFAULT_DIR, goalMatches, topicsForGoal } from './validate.mjs'
 
 const fresh = () => structuredClone(loadSeeds(DEFAULT_DIR))
 const has = (errors, text) => assert.ok(errors.some((e) => e.includes(text)), `expected an error containing "${text}", got:\n${errors.join('\n')}`)
@@ -89,4 +89,37 @@ test('deprecated nodes need an active replacement and are not mapped to', () => 
   const { errors } = validate(matrix, content)
   has(errors, 'replaced_by cap.saving must be an active topic')
   has(errors, 'points to deprecated top.saving')
+})
+
+test('acceptance: a member seeking promotion reaches a leadership post without the word "promotion"', () => {
+  const { matrix, content } = fresh()
+  const topics = topicsForGoal('goal.career.advancement.promotion', matrix)
+  assert.ok(topics.includes('top.leadership'))
+  const post = content.examples.find((x) => x.id === 'ex.06')
+  assert.ok(!/promot/i.test(post.post))
+  assert.ok(goalMatches(post, matrix).some((m) => m.outcome === 'out.career_progress'))
+})
+
+test('acceptance: birthday, anniversary and funny clip posts match no goal', () => {
+  const { matrix, content } = fresh()
+  for (const id of ['ex.01', 'ex.03', 'ex.05']) {
+    assert.deepEqual(goalMatches(content.examples.find((x) => x.id === id), matrix), [], id)
+  }
+})
+
+test('commercial and unclassified posts never match goals', () => {
+  const { matrix, content } = fresh()
+  assert.deepEqual(goalMatches(content.examples.find((x) => x.id === 'ex.13'), matrix), [])
+  assert.deepEqual(goalMatches(content.examples.find((x) => x.id === 'ex.04'), matrix), [])
+})
+
+test('an "Other or not sure" goal reaches its dimension\'s explore topics', () => {
+  const { matrix } = fresh()
+  assert.deepEqual(topicsForGoal('goal.lifestyle.other.other', matrix), matrix.dimensions.find((d) => d.id === 'dim.lifestyle').explore_topics)
+})
+
+test('detects worked examples that drift from the matching rule', () => {
+  const { matrix, content } = fresh()
+  content.examples.find((x) => x.id === 'ex.05').derived_outcomes = ['out.career_progress']
+  has(validate(matrix, content).errors, 'differ from the matching rule')
 })

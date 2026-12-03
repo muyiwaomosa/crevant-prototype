@@ -38,10 +38,10 @@
       "label": "Money & business",
       "origin": "existing",
       "status": "active",
-      "sensitivity": "elevated",
+      "sensitivity": "standard",
       "inferable_today": true,
       "sort_order": 20,
-      "note": "Inferable today (20261231900000). Debt and family money topics beneath it are high; they inherit nothing from this flag."
+      "note": "Standard and inferable today (20261231900000), kept as is. The budgeting, debt and family money topics beneath it carry their own elevated or high flags and are never inferred."
     },
     {
       "id": "int.tech",
@@ -1234,7 +1234,11 @@
       ],
       "derived_outcomes": [
         "out.financial_teamwork",
-        "out.healthy_communication"
+        "out.deeper_connection",
+        "out.good_working_relationships",
+        "out.healthy_communication",
+        "out.money_wise_kids",
+        "out.strong_family_bonds"
       ],
       "notes": "Problem tag allowed because the post names it. Outcomes are derived through the matrix, not classified."
     },
@@ -1310,9 +1314,10 @@
         "per.personal_experience"
       ],
       "derived_outcomes": [
-        "out.career_progress",
         "out.effective_leadership",
-        "out.good_working_relationships"
+        "out.career_progress",
+        "out.good_working_relationships",
+        "out.growing_business"
       ],
       "notes": "Promotion acceptance scenario: a member with goal \"Get promoted or take on a bigger role\" reaches this post through cap.leadership to top.leadership, though \"promotion\" is never mentioned."
     },
@@ -1356,6 +1361,7 @@
         "per.personal_experience"
       ],
       "derived_outcomes": [
+        "out.spiritual_curiosity",
         "out.spiritual_growth"
       ],
       "notes": "Faith-based perspective is explicit in the post. Nothing is inferred about readers. Shown in Discover only to members who chose faith interests or goals."
@@ -1401,7 +1407,11 @@
       ],
       "derived_outcomes": [
         "out.debt_free",
-        "out.financial_stability"
+        "out.financial_security",
+        "out.financial_stability",
+        "out.financial_teamwork",
+        "out.memorable_travel",
+        "out.money_wise_kids"
       ],
       "notes": "High sensitivity topic: financial advice safety controls apply (CI-06). Classification is not endorsement."
     },
@@ -1444,6 +1454,8 @@
         "per.research_based"
       ],
       "derived_outcomes": [
+        "out.athletic_goal",
+        "out.sustainable_eating",
         "out.sustainable_fitness"
       ],
       "notes": "Research-based perspective only because the post cites a study. Health claims go through safety controls, not the classifier."
