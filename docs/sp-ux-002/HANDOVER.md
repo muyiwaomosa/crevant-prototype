@@ -49,6 +49,19 @@ deploys the inert frontend and the publishing refinement to app.splitpost.ca,
 so it waits for the founder. Member Production also needs the official
 account migration 20261225000000 released out of order (not built yet).
 
+**Round 3 (Dec 3, later).** Integrated head `claude/ext-integration-3`
+08517e3: stream T (Ask, review batches, cultural community consent, Discover
+export, 20270112000000), L (bonus eligibility, cooldown tests, three-state
+display, emergency authority, 20270113000000), A (synthetic 200 post
+evaluation, fail-closed caps, 20270114000000), O (out of order official
+account procedure, rehearsed), R (staging releases from a protected `staging`
+branch). Thirteen held, twelve switches off. Founder response and gates:
+`docs/sp-mvp-ext-001/29-ROUND3-RESPONSE.md`; structure 20; acceptance plan
+21; status 28. Next founder action: Gates 1 and 2 (CI-only PR from
+`claude/ext-staging-release-ci`, settings, then the promote PR from
+`claude/ext-integration-3-promote`). Do not use
+`claude/ext-staging-release-promote`.
+
 ## 1. Where things stand
 
 | Priority | Scope | State |

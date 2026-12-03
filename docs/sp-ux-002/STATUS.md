@@ -44,6 +44,14 @@ still not applied to member Production; switches stay off.
 
 Fresh reset ends at 20261231920000 (61 migrations). Held migrations untouched.
 
+## Round 3 integration (local, Dec 3)
+
+`claude/ext-integration-3` 08517e3. tsc pass; Vitest 1594; node 493; guards
+158; members workflow 101; DB suite 74 migrations, 79 checks; integration 135;
+rollback chain 240; compat 136/136; out of order rehearsal 53; journeys 26+44
+twice; publishing 57/57; loyalty sim 42; taxonomy 48. Staging dry run applies
+exactly the 13 held migrations. Package: docs/sp-mvp-ext-001/29.
+
 ## Round 2 integration (local, Dec 3)
 
 Branch `claude/ext-integration-2`, head B 020faff. tsc pass; Vitest 1559;
