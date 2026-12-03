@@ -411,3 +411,25 @@ test('CLI: the gate refuses from main, at a Production project, at an unprotecte
   // A Production project is refused before GitHub is even asked.
   assert.equal(gateCli({ EXPECTED_PROJECT_REF: PROJECTS.memberProduction.ref }, api).calls, '')
 })
+
+// Regression: the commit read must ask only for the fields the gate checks
+// (a squash-merged promotion's full commit answer is over 1 MB, past Node's
+// default buffer, which made the gate refuse with "the commit could not be read").
+test('the gate reads only the commit fields it checks, and they are enough for every check', async () => {
+  const { commitReadArgs, COMMIT_FIELDS_JQ, releaseCommitProblems, GH_MAX_BUFFER } = await import('./staging-release.mjs')
+  const args = commitReadArgs('o/r', 'a'.repeat(40))
+  assert.deepEqual(args.slice(0, 2), ['api', `repos/o/r/commits/${'a'.repeat(40)}`])
+  assert.equal(args[2], '--jq')
+  assert.equal(args[3], COMMIT_FIELDS_JQ)
+  for (const f of ['.sha', '.committer.login', '.commit.message', '.commit.verification.verified', '.commit.verification.reason']) assert.ok(COMMIT_FIELDS_JQ.includes(f), f)
+  assert.ok(!COMMIT_FIELDS_JQ.includes('.files'))
+  assert.ok(GH_MAX_BUFFER >= 4 * 1024 * 1024)
+  // The slim shape the jq produces passes the commit checks, and a bad one still fails them.
+  const sha = 'b'.repeat(40)
+  const slim = (verified, login, message) => ({ sha, committer: { login }, commit: { message, verification: { verified, reason: verified ? 'valid' : 'unsigned' } } })
+  const base = { githubRef: 'refs/heads/staging', sha, branch: { name: 'staging', commit: { sha } }, rules: [{ type: 'pull_request' }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'x' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }] }
+  assert.deepEqual(releaseCommitProblems({ ...base, commit: slim(true, 'web-flow', 'Staging promotion (#198)') }), [])
+  assert.ok(releaseCommitProblems({ ...base, commit: slim(false, 'web-flow', 'x (#1)') }).some((p) => p.includes('not verified')))
+  assert.ok(releaseCommitProblems({ ...base, commit: slim(true, 'someone', 'x (#1)') }).some((p) => p.includes('web-flow')))
+  assert.ok(releaseCommitProblems({ ...base, commit: null }).some((p) => p.includes('could not be read')))
+})
