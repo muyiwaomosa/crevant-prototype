@@ -13,6 +13,15 @@ UX-51). They are being corrected as one consolidated correction release on
 plan on `claude/sp-ux-002-points-activation`. Main stays frozen for anything
 else until that release is accepted.
 
+## 0. New: SP-MVP-EXT-001 scope extension (Dec 3)
+
+Assessment delivered on branch `claude/sp-mvp-ext-001`, folder
+`docs/sp-mvp-ext-001/`. Start with `01-STRATEGIC-IMPACT.md`, then decide in
+`10-DECISION-REGISTER.md` (section A is what is needed this week). Headlines:
+keep Production rewards paused and close UX-48 as paused by decision (X1);
+approve loyalty structure, set values after a staging run (D04); external pilot
+realistically about Feb 15, 2027 with an internal alpha in January (D08).
+
 ## 1. Where things stand
 
 | Priority | Scope | State |
