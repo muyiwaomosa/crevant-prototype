@@ -110,7 +110,11 @@ export function MySplitPage() {
               <More id="sources" title="Where your points came from" testId="split-more-sources">
                 <SourcesPanel rows={history.rows} />
               </More>
-              {p && p.levels.length > 0 && (
+              {connection?.boost ? (
+                <More id="journey-more" title="Boost status" testId="split-more-boost">
+                  <ConnectionJourneySection />
+                </More>
+              ) : p && p.levels.length > 0 && (
                 <More id="journey-more" title="Levels" testId="split-more-journey">
                   <ConnectionJourneySection />
                 </More>

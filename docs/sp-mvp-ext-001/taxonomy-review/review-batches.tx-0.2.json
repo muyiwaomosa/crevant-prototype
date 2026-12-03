@@ -1,0 +1,2791 @@
+{
+ "kind": "splitpost.taxonomy-review-batches",
+ "release": "tx-0.2",
+ "status": "preparation: nothing approved, every mapping stays pending_human_review until a reviewer records a decision",
+ "rule": "pending = listed pending_human_review, plus unlisted (structural) relations touching a high sensitivity node; effective sensitivity = the highest of the declared tier and both ends",
+ "routes": {
+  "delegate": "standard sensitivity only: a registered delegate decides with a recorded reason (public.app_taxonomy_delegate_review_mapping, switch taxonomy_delegated_review)",
+  "founder_batch": "the founder decides the batch in one sitting (public.app_founder_taxonomy_review_mapping per mapping, the batch id in the reason); a delegate may prepare it",
+  "founder_individual": "the founder decides each mapping on its own",
+  "founder_with_counsel": "the founder decides each mapping after counsel's view",
+  "founder_deferred": "stays pending until the named product decision; no review now"
+ },
+ "totals": {
+  "pending": 149,
+  "listed": 99,
+  "structural": 50,
+  "delegable": 0,
+  "by_effective_sensitivity": {
+   "standard": 0,
+   "elevated": 5,
+   "high": 144
+  }
+ },
+ "unassigned": [],
+ "batches": [
+  {
+   "id": "T-B01",
+   "title": "Problem routes (problem served_by outcome, problem discussed_in topic)",
+   "route": "founder_deferred",
+   "ambiguity": "high",
+   "business_impact": "none today",
+   "criteria": "relation served_by or discussed_in. Problem framing is the most ambiguous layer and every problem node is high sensitivity. Discover does not use problem routes (doc 16, D-8), so approving them changes nothing members see today.",
+   "note": "Keep pending until D-8 decides whether problem routes are used at all; then review per problem area with the founder.",
+   "count": 38,
+   "effective_sensitivity": {
+    "high": 38
+   },
+   "delegable": 0,
+   "examples": [
+    "prb.caregiver_strain discussed_in top.caregiving",
+    "prb.caregiver_strain served_by out.sustainable_caregiving",
+    "prb.debt_stress discussed_in top.budgeting"
+   ],
+   "mappings": [
+    {
+     "from": "prb.caregiver_strain",
+     "relation": "discussed_in",
+     "to": "top.caregiving",
+     "from_label": "Caregiver strain",
+     "to_label": "Caregiving",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.caregiver_strain",
+     "relation": "served_by",
+     "to": "out.sustainable_caregiving",
+     "from_label": "Caregiver strain",
+     "to_label": "Sustainable caregiving",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.debt_stress",
+     "relation": "discussed_in",
+     "to": "top.budgeting",
+     "from_label": "Debt stress",
+     "to_label": "Budgeting",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.debt_stress",
+     "relation": "discussed_in",
+     "to": "top.debt_repayment",
+     "from_label": "Debt stress",
+     "to_label": "Paying off debt",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.debt_stress",
+     "relation": "served_by",
+     "to": "out.debt_free",
+     "from_label": "Debt stress",
+     "to_label": "Freedom from debt",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.family_tension",
+     "relation": "discussed_in",
+     "to": "top.boundaries",
+     "from_label": "Family tension",
+     "to_label": "Healthy boundaries",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.family_tension",
+     "relation": "discussed_in",
+     "to": "top.communication",
+     "from_label": "Family tension",
+     "to_label": "Communication",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.family_tension",
+     "relation": "served_by",
+     "to": "out.healthy_communication",
+     "from_label": "Family tension",
+     "to_label": "Healthier communication",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.feeling_overwhelmed",
+     "relation": "discussed_in",
+     "to": "top.emotional_wellbeing",
+     "from_label": "Feeling overwhelmed",
+     "to_label": "Emotional wellbeing",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.feeling_overwhelmed",
+     "relation": "discussed_in",
+     "to": "top.stress_rest",
+     "from_label": "Feeling overwhelmed",
+     "to_label": "Stress & rest",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.feeling_overwhelmed",
+     "relation": "served_by",
+     "to": "out.emotional_balance",
+     "from_label": "Feeling overwhelmed",
+     "to_label": "Emotional balance",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.going_through_hard_time",
+     "relation": "discussed_in",
+     "to": "top.emotional_wellbeing",
+     "from_label": "Going through a hard time",
+     "to_label": "Emotional wellbeing",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.going_through_hard_time",
+     "relation": "discussed_in",
+     "to": "top.grief_loss",
+     "from_label": "Going through a hard time",
+     "to_label": "Grief & loss",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.going_through_hard_time",
+     "relation": "served_by",
+     "to": "out.supported",
+     "from_label": "Going through a hard time",
+     "to_label": "Feeling supported",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.growing_apart",
+     "relation": "discussed_in",
+     "to": "top.communication",
+     "from_label": "Growing apart",
+     "to_label": "Communication",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.growing_apart",
+     "relation": "discussed_in",
+     "to": "top.marriage",
+     "from_label": "Growing apart",
+     "to_label": "Marriage & partnership",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.growing_apart",
+     "relation": "served_by",
+     "to": "out.deeper_connection",
+     "from_label": "Growing apart",
+     "to_label": "Deeper connection",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.inconsistent_practice",
+     "relation": "discussed_in",
+     "to": "top.faith_spirituality",
+     "from_label": "Inconsistent spiritual practice",
+     "to_label": "Faith & spirituality",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.inconsistent_practice",
+     "relation": "discussed_in",
+     "to": "top.reflection_journaling",
+     "from_label": "Inconsistent spiritual practice",
+     "to_label": "Reflection & journaling",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.inconsistent_practice",
+     "relation": "discussed_in",
+     "to": "top.spiritual_practices",
+     "from_label": "Inconsistent spiritual practice",
+     "to_label": "Prayer, study & reflection",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.inconsistent_practice",
+     "relation": "served_by",
+     "to": "out.spiritual_growth",
+     "from_label": "Inconsistent spiritual practice",
+     "to_label": "Spiritual growth",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.isolation",
+     "relation": "discussed_in",
+     "to": "top.friendship",
+     "from_label": "Isolation",
+     "to_label": "Friendship",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.isolation",
+     "relation": "discussed_in",
+     "to": "top.local_community",
+     "from_label": "Isolation",
+     "to_label": "Local community",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.isolation",
+     "relation": "served_by",
+     "to": "out.belonging",
+     "from_label": "Isolation",
+     "to_label": "Belonging",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.loneliness",
+     "relation": "discussed_in",
+     "to": "top.friendship",
+     "from_label": "Loneliness",
+     "to_label": "Friendship",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.loneliness",
+     "relation": "discussed_in",
+     "to": "top.local_community",
+     "from_label": "Loneliness",
+     "to_label": "Local community",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.loneliness",
+     "relation": "served_by",
+     "to": "out.belonging",
+     "from_label": "Loneliness",
+     "to_label": "Belonging",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.money_conflict",
+     "relation": "discussed_in",
+     "to": "top.conflict_resolution",
+     "from_label": "Financial conflict",
+     "to_label": "Working through conflict",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.money_conflict",
+     "relation": "discussed_in",
+     "to": "top.family_finances",
+     "from_label": "Financial conflict",
+     "to_label": "Money & family",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.money_conflict",
+     "relation": "served_by",
+     "to": "out.financial_teamwork",
+     "from_label": "Financial conflict",
+     "to_label": "Financial teamwork",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.money_stress",
+     "relation": "discussed_in",
+     "to": "top.budgeting",
+     "from_label": "Financial stress",
+     "to_label": "Budgeting",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.money_stress",
+     "relation": "discussed_in",
+     "to": "top.saving",
+     "from_label": "Financial stress",
+     "to_label": "Saving",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.money_stress",
+     "relation": "served_by",
+     "to": "out.financial_stability",
+     "from_label": "Financial stress",
+     "to_label": "Financial stability",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.recurring_conflict",
+     "relation": "discussed_in",
+     "to": "top.communication",
+     "from_label": "Recurring conflict",
+     "to_label": "Communication",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.recurring_conflict",
+     "relation": "discussed_in",
+     "to": "top.conflict_resolution",
+     "from_label": "Recurring conflict",
+     "to_label": "Working through conflict",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.recurring_conflict",
+     "relation": "served_by",
+     "to": "out.healthy_communication",
+     "from_label": "Recurring conflict",
+     "to_label": "Healthier communication",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.stress_overload",
+     "relation": "discussed_in",
+     "to": "top.stress_rest",
+     "from_label": "Stress overload",
+     "to_label": "Stress & rest",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "prb.stress_overload",
+     "relation": "served_by",
+     "to": "out.healthy_routines",
+     "from_label": "Stress overload",
+     "to_label": "Healthier routines",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B02",
+   "title": "Health information near the clinical safety boundary",
+   "route": "founder_individual",
+   "ambiguity": "material",
+   "business_impact": "medium",
+   "criteria": "declared review reason \"close to the clinical safety boundary\" (elevated). Ambiguous by nature: general health literacy must never read as personal medical advice (needs matrix safety boundary health.clinical).",
+   "note": "Decide each with the advice safety controls (CI-06) in view; retire rather than approve when in doubt.",
+   "count": 5,
+   "effective_sensitivity": {
+    "elevated": 5
+   },
+   "delegable": 0,
+   "examples": [
+    "cap.health_literacy maps_to top.health_literacy",
+    "goal.health.everyday.health_info leads_to out.informed_health_choices",
+    "out.informed_health_choices needs cap.critical_thinking"
+   ],
+   "mappings": [
+    {
+     "from": "cap.health_literacy",
+     "relation": "maps_to",
+     "to": "top.health_literacy",
+     "from_label": "Understanding health information",
+     "to_label": "Health information",
+     "strength": "core",
+     "declared_sensitivity": "elevated",
+     "effective_sensitivity": "elevated",
+     "end_sensitivities": [
+      "elevated",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "close to the clinical safety boundary",
+     "delegable": false
+    },
+    {
+     "from": "goal.health.everyday.health_info",
+     "relation": "leads_to",
+     "to": "out.informed_health_choices",
+     "from_label": "Understand health information I come across",
+     "to_label": "Informed everyday health choices",
+     "strength": "core",
+     "declared_sensitivity": "elevated",
+     "effective_sensitivity": "elevated",
+     "end_sensitivities": [
+      "elevated",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "close to the clinical safety boundary",
+     "delegable": false
+    },
+    {
+     "from": "out.informed_health_choices",
+     "relation": "needs",
+     "to": "cap.critical_thinking",
+     "from_label": "Informed everyday health choices",
+     "to_label": "Critical thinking",
+     "strength": "supporting",
+     "declared_sensitivity": "elevated",
+     "effective_sensitivity": "elevated",
+     "end_sensitivities": [
+      "elevated",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "close to the clinical safety boundary",
+     "delegable": false
+    },
+    {
+     "from": "out.informed_health_choices",
+     "relation": "needs",
+     "to": "cap.health_literacy",
+     "from_label": "Informed everyday health choices",
+     "to_label": "Understanding health information",
+     "strength": "core",
+     "declared_sensitivity": "elevated",
+     "effective_sensitivity": "elevated",
+     "end_sensitivities": [
+      "elevated",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "close to the clinical safety boundary",
+     "delegable": false
+    },
+    {
+     "from": "top.health_literacy",
+     "relation": "typical_purpose",
+     "to": "pur.educate",
+     "from_label": "Health information",
+     "to_label": "Educate",
+     "strength": "core",
+     "declared_sensitivity": "elevated",
+     "effective_sensitivity": "elevated",
+     "end_sensitivities": [
+      "elevated",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "close to the clinical safety boundary",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B03",
+   "title": "Trust and intimacy, and cultural community (aspiration route)",
+   "route": "founder_with_counsel",
+   "ambiguity": "material",
+   "business_impact": "medium",
+   "criteria": "an aspiration route mapping (leads_to, needs, maps_to) touching Trust & intimacy, Build trust and closeness, or Connect with my cultural community. Cultural community can reveal ethnic or national origin; intimacy is high sensitivity by the relationships safety boundary.",
+   "note": "Before approving goal.community.belonging.culture leads_to out.belonging: Discover (20270111000000, discover.member_targets) expands a dimension or domain selection to every aspiration beneath it, so an approved mapping would reach members who chose Community or Belonging without the consent the cultural aspiration itself now needs (20270112000000). Exclude high aspirations from that expansion first.",
+   "count": 3,
+   "effective_sensitivity": {
+    "high": 3
+   },
+   "delegable": 0,
+   "examples": [
+    "cap.building_trust maps_to top.intimacy",
+    "goal.community.belonging.culture leads_to out.belonging",
+    "goal.relationships.marriage.trust leads_to out.deeper_connection"
+   ],
+   "mappings": [
+    {
+     "from": "cap.building_trust",
+     "relation": "maps_to",
+     "to": "top.intimacy",
+     "from_label": "Building trust",
+     "to_label": "Trust & intimacy",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.community.belonging.culture",
+     "relation": "leads_to",
+     "to": "out.belonging",
+     "from_label": "Connect with my cultural community",
+     "to_label": "Belonging",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.relationships.marriage.trust",
+     "relation": "leads_to",
+     "to": "out.deeper_connection",
+     "from_label": "Build trust and closeness",
+     "to_label": "Deeper connection",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B04",
+   "title": "Faith and spiritual growth (aspiration route)",
+   "route": "founder_individual",
+   "ambiguity": "low",
+   "business_impact": "high",
+   "criteria": "an aspiration route mapping touching faith, spiritual practice or discernment. Religious belief is special category data; the content of each mapping is plain, the sensitivity is not.",
+   "note": "Faith posts serve no aspiration until these are decided (doc 04, example 8); they are still found through the Faith interest.",
+   "count": 14,
+   "effective_sensitivity": {
+    "high": 14
+   },
+   "delegable": 0,
+   "examples": [
+    "cap.discernment maps_to top.faith_spirituality",
+    "cap.discernment maps_to top.spiritual_practices",
+    "cap.spiritual_practices maps_to top.faith_spirituality"
+   ],
+   "mappings": [
+    {
+     "from": "cap.discernment",
+     "relation": "maps_to",
+     "to": "top.faith_spirituality",
+     "from_label": "Discernment",
+     "to_label": "Faith & spirituality",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "cap.discernment",
+     "relation": "maps_to",
+     "to": "top.spiritual_practices",
+     "from_label": "Discernment",
+     "to_label": "Prayer, study & reflection",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "cap.spiritual_practices",
+     "relation": "maps_to",
+     "to": "top.faith_spirituality",
+     "from_label": "Spiritual practices",
+     "to_label": "Faith & spirituality",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "cap.spiritual_practices",
+     "relation": "maps_to",
+     "to": "top.spiritual_practices",
+     "from_label": "Spiritual practices",
+     "to_label": "Prayer, study & reflection",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.purpose_faith.faith.discernment",
+     "relation": "leads_to",
+     "to": "out.spiritual_growth",
+     "from_label": "Grow in discernment",
+     "to_label": "Spiritual growth",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.purpose_faith.faith.explore",
+     "relation": "leads_to",
+     "to": "out.spiritual_curiosity",
+     "from_label": "Explore questions of faith",
+     "to_label": "Spiritual exploration",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.purpose_faith.faith.grow",
+     "relation": "leads_to",
+     "to": "out.spiritual_growth",
+     "from_label": "Grow in my faith",
+     "to_label": "Spiritual growth",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.purpose_faith.faith.rhythm",
+     "relation": "leads_to",
+     "to": "out.spiritual_growth",
+     "from_label": "Build a steady rhythm of prayer, reflection or study",
+     "to_label": "Spiritual growth",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.clarity_of_purpose",
+     "relation": "needs",
+     "to": "cap.discernment",
+     "from_label": "Clarity of purpose",
+     "to_label": "Discernment",
+     "strength": "supporting",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.spiritual_curiosity",
+     "relation": "needs",
+     "to": "cap.reflection",
+     "from_label": "Spiritual exploration",
+     "to_label": "Reflection",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.spiritual_curiosity",
+     "relation": "needs",
+     "to": "cap.spiritual_practices",
+     "from_label": "Spiritual exploration",
+     "to_label": "Spiritual practices",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.spiritual_growth",
+     "relation": "needs",
+     "to": "cap.discernment",
+     "from_label": "Spiritual growth",
+     "to_label": "Discernment",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.spiritual_growth",
+     "relation": "needs",
+     "to": "cap.reflection",
+     "from_label": "Spiritual growth",
+     "to_label": "Reflection",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.spiritual_growth",
+     "relation": "needs",
+     "to": "cap.spiritual_practices",
+     "from_label": "Spiritual growth",
+     "to_label": "Spiritual practices",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B05",
+   "title": "Money stress, debt and money as a couple (aspiration route)",
+   "route": "founder_individual",
+   "ambiguity": "low",
+   "business_impact": "high",
+   "criteria": "an aspiration route mapping touching debt, financial teamwork or budgeting under them. Financial hardship is high sensitivity; ads never reach it.",
+   "note": "Approving these makes \"Pay off debt\" and \"Get on the same page about money\" serve posts (doc 04, example 10 note).",
+   "count": 8,
+   "effective_sensitivity": {
+    "high": 8
+   },
+   "delegable": 0,
+   "examples": [
+    "cap.debt_repayment maps_to top.debt_repayment",
+    "goal.finances.debt_budgeting.pay_off_debt leads_to out.debt_free",
+    "goal.finances.money_together.same_page leads_to out.financial_teamwork"
+   ],
+   "mappings": [
+    {
+     "from": "cap.debt_repayment",
+     "relation": "maps_to",
+     "to": "top.debt_repayment",
+     "from_label": "Paying down debt",
+     "to_label": "Paying off debt",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.finances.debt_budgeting.pay_off_debt",
+     "relation": "leads_to",
+     "to": "out.debt_free",
+     "from_label": "Pay off debt",
+     "to_label": "Freedom from debt",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.finances.money_together.same_page",
+     "relation": "leads_to",
+     "to": "out.financial_teamwork",
+     "from_label": "Get on the same page about money with my partner or family",
+     "to_label": "Financial teamwork",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.debt_free",
+     "relation": "needs",
+     "to": "cap.budgeting",
+     "from_label": "Freedom from debt",
+     "to_label": "Budgeting",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.debt_free",
+     "relation": "needs",
+     "to": "cap.debt_repayment",
+     "from_label": "Freedom from debt",
+     "to_label": "Paying down debt",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.financial_teamwork",
+     "relation": "needs",
+     "to": "cap.budgeting",
+     "from_label": "Financial teamwork",
+     "to_label": "Budgeting",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.financial_teamwork",
+     "relation": "needs",
+     "to": "cap.conflict_resolution",
+     "from_label": "Financial teamwork",
+     "to_label": "Working through disagreements",
+     "strength": "supporting",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.financial_teamwork",
+     "relation": "needs",
+     "to": "cap.money_conversations",
+     "from_label": "Financial teamwork",
+     "to_label": "Talking about money",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B06",
+   "title": "Emotional wellbeing, support and caregiving (aspiration route)",
+   "route": "founder_individual",
+   "ambiguity": "material",
+   "business_impact": "high",
+   "criteria": "the remaining aspiration route mappings: emotional balance, feeling supported, resilience, caregiving, asking for support. High sensitivity with the crisis line and signposting rules of doc 09 section 8.",
+   "note": "Approve only with the support signposting in place; posts with a self-harm signal are never recommended whatever is decided.",
+   "count": 12,
+   "effective_sensitivity": {
+    "high": 12
+   },
+   "delegable": 0,
+   "examples": [
+    "cap.asking_for_support maps_to top.emotional_wellbeing",
+    "cap.asking_for_support maps_to top.friendship",
+    "cap.asking_for_support maps_to top.grief_loss"
+   ],
+   "mappings": [
+    {
+     "from": "cap.asking_for_support",
+     "relation": "maps_to",
+     "to": "top.emotional_wellbeing",
+     "from_label": "Reaching out for support",
+     "to_label": "Emotional wellbeing",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "cap.asking_for_support",
+     "relation": "maps_to",
+     "to": "top.friendship",
+     "from_label": "Reaching out for support",
+     "to_label": "Friendship",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "cap.asking_for_support",
+     "relation": "maps_to",
+     "to": "top.grief_loss",
+     "from_label": "Reaching out for support",
+     "to_label": "Grief & loss",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "cap.emotional_awareness",
+     "relation": "maps_to",
+     "to": "top.emotional_wellbeing",
+     "from_label": "Understanding your emotions",
+     "to_label": "Emotional wellbeing",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.health.emotional.steady",
+     "relation": "leads_to",
+     "to": "out.emotional_balance",
+     "from_label": "Feel more steady and at peace",
+     "to_label": "Emotional balance",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "goal.health.emotional.support",
+     "relation": "leads_to",
+     "to": "out.supported",
+     "from_label": "Know where to find support when life is hard",
+     "to_label": "Feeling supported",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.emotional_balance",
+     "relation": "needs",
+     "to": "cap.emotional_awareness",
+     "from_label": "Emotional balance",
+     "to_label": "Understanding your emotions",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.emotional_balance",
+     "relation": "needs",
+     "to": "cap.reflection",
+     "from_label": "Emotional balance",
+     "to_label": "Reflection",
+     "strength": "supporting",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.emotional_balance",
+     "relation": "needs",
+     "to": "cap.stress_management",
+     "from_label": "Emotional balance",
+     "to_label": "Managing stress",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.resilience",
+     "relation": "needs",
+     "to": "cap.asking_for_support",
+     "from_label": "Resilience through setbacks",
+     "to_label": "Reaching out for support",
+     "strength": "supporting",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.supported",
+     "relation": "needs",
+     "to": "cap.asking_for_support",
+     "from_label": "Feeling supported",
+     "to_label": "Reaching out for support",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "out.sustainable_caregiving",
+     "relation": "needs",
+     "to": "cap.asking_for_support",
+     "from_label": "Sustainable caregiving",
+     "to_label": "Reaching out for support",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B07",
+   "title": "Sensitive life areas: the topics each explores",
+   "route": "founder_individual",
+   "ambiguity": "low",
+   "business_impact": "high",
+   "criteria": "relation explores from a high sensitivity dimension (Relationships, Finances, Health, Purpose & Faith). These decide what Discover shows a member who chose a whole life area (the dimension route).",
+   "note": "Most targets are everyday topics (budgeting, sleep, fitness); faith and spirituality is the exception to decide separately.",
+   "count": 15,
+   "effective_sensitivity": {
+    "high": 15
+   },
+   "delegable": 0,
+   "examples": [
+    "dim.finances explores top.budgeting",
+    "dim.finances explores top.personal_finance",
+    "dim.finances explores top.saving"
+   ],
+   "mappings": [
+    {
+     "from": "dim.finances",
+     "relation": "explores",
+     "to": "top.budgeting",
+     "from_label": "Finances",
+     "to_label": "Budgeting",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.finances",
+     "relation": "explores",
+     "to": "top.personal_finance",
+     "from_label": "Finances",
+     "to_label": "Personal finance basics",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.finances",
+     "relation": "explores",
+     "to": "top.saving",
+     "from_label": "Finances",
+     "to_label": "Saving",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.finances",
+     "relation": "explores",
+     "to": "top.side_income",
+     "from_label": "Finances",
+     "to_label": "Side income",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.health",
+     "relation": "explores",
+     "to": "top.fitness_exercise",
+     "from_label": "Health",
+     "to_label": "Fitness & exercise",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.health",
+     "relation": "explores",
+     "to": "top.healthy_living",
+     "from_label": "Health",
+     "to_label": "Healthy living",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.health",
+     "relation": "explores",
+     "to": "top.nutrition",
+     "from_label": "Health",
+     "to_label": "Nutrition & meal planning",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.health",
+     "relation": "explores",
+     "to": "top.sleep",
+     "from_label": "Health",
+     "to_label": "Sleep",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.purpose_faith",
+     "relation": "explores",
+     "to": "top.faith_spirituality",
+     "from_label": "Purpose & Faith",
+     "to_label": "Faith & spirituality",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.purpose_faith",
+     "relation": "explores",
+     "to": "top.purpose_values",
+     "from_label": "Purpose & Faith",
+     "to_label": "Purpose & values",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.purpose_faith",
+     "relation": "explores",
+     "to": "top.reflection_journaling",
+     "from_label": "Purpose & Faith",
+     "to_label": "Reflection & journaling",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.relationships",
+     "relation": "explores",
+     "to": "top.communication",
+     "from_label": "Relationships",
+     "to_label": "Communication",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.relationships",
+     "relation": "explores",
+     "to": "top.family_life",
+     "from_label": "Relationships",
+     "to_label": "Family life",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.relationships",
+     "relation": "explores",
+     "to": "top.friendship",
+     "from_label": "Relationships",
+     "to_label": "Friendship",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "dim.relationships",
+     "relation": "explores",
+     "to": "top.marriage",
+     "from_label": "Relationships",
+     "to_label": "Marriage & partnership",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "elevated"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B08",
+   "title": "Life-area tags of everyday (standard) topics in a sensitive life area",
+   "route": "founder_batch",
+   "ambiguity": "low",
+   "business_impact": "medium",
+   "criteria": "relation in_dimension (a structural relation the loader derives from a topic's own life areas) from a standard topic to a high sensitivity dimension. Pending only because one end is high; the topic itself is everyday.",
+   "note": "A delegate may check the list against doc 04 section 3 and prepare the reasons; the founder decides the batch.",
+   "count": 17,
+   "effective_sensitivity": {
+    "high": 17
+   },
+   "delegable": 0,
+   "examples": [
+    "top.character in_dimension dim.purpose_faith",
+    "top.communication in_dimension dim.relationships",
+    "top.entrepreneurship in_dimension dim.finances"
+   ],
+   "mappings": [
+    {
+     "from": "top.character",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Character & integrity",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.communication",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Communication",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.entrepreneurship",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Starting a business",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.fitness_exercise",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Fitness & exercise",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.food_cooking",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Food & cooking",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.friendship",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Friendship",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.gifts_strengths",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Gifts & strengths",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.healthy_living",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Healthy living",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.home_living",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Home & everyday living",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.mobility",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Mobility & strength",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.outdoors",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Outdoors & adventure",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.personal_finance",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Personal finance basics",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.purpose_values",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Purpose & values",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.reflection_journaling",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Reflection & journaling",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.side_income",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Side income",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.sports",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Sports",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.wisdom",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Wisdom & life lessons",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "standard",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B09",
+   "title": "Life-area tags of elevated topics in a sensitive life area",
+   "route": "founder_batch",
+   "ambiguity": "low",
+   "business_impact": "medium",
+   "criteria": "relation in_dimension from an elevated topic (parenting, saving, sleep and similar) to a high sensitivity dimension.",
+   "note": "As T-B08, with an eye on topics that could suggest a personal situation (blended families, caregiving).",
+   "count": 25,
+   "effective_sensitivity": {
+    "high": 25
+   },
+   "delegable": 0,
+   "examples": [
+    "top.blended_families in_dimension dim.relationships",
+    "top.boundaries in_dimension dim.relationships",
+    "top.budgeting in_dimension dim.finances"
+   ],
+   "mappings": [
+    {
+     "from": "top.blended_families",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Blended & step families",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.boundaries",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Healthy boundaries",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.budgeting",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Budgeting",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.caregiving",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Caregiving",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.caregiving",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Caregiving",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.child_development",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Child development",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.conflict_resolution",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Working through conflict",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.dating",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Dating",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.early_years",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Babies & early years",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.family_finances",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Money & family",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.family_finances",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Money & family",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.family_life",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Family life",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.financial_planning",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Financial planning",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.health_literacy",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Health information",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.identity",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Identity & self-understanding",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.investing_basics",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Investing basics",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.marriage",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Marriage & partnership",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.nutrition",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Nutrition & meal planning",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.parenting",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Parenting",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.parenting_teens",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Parenting teens",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.retirement",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Retirement planning",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.saving",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Saving",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.singleness",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Single life",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.sleep",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Sleep",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.stress_rest",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Stress & rest",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "elevated",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B10",
+   "title": "Life-area tags of high sensitivity topics, and the faith background",
+   "route": "founder_individual",
+   "ambiguity": "low",
+   "business_impact": "low",
+   "criteria": "relation in_dimension where the topic itself is high (grief, debt repayment, emotional wellbeing, faith, spiritual practices, Trust & intimacy), and the creator background relation bkg.faith_values relates_to per.faith_based.",
+   "note": "Low impact (structural), but each names a special category or hardship topic.",
+   "count": 8,
+   "effective_sensitivity": {
+    "high": 8
+   },
+   "delegable": 0,
+   "examples": [
+    "bkg.faith_values relates_to per.faith_based",
+    "top.debt_repayment in_dimension dim.finances",
+    "top.emotional_wellbeing in_dimension dim.health"
+   ],
+   "mappings": [
+    {
+     "from": "bkg.faith_values",
+     "relation": "relates_to",
+     "to": "per.faith_based",
+     "from_label": "Faith and personal values",
+     "to_label": "Faith based",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.debt_repayment",
+     "relation": "in_dimension",
+     "to": "dim.finances",
+     "from_label": "Paying off debt",
+     "to_label": "Finances",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.emotional_wellbeing",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Emotional wellbeing",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.faith_spirituality",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Faith & spirituality",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.grief_loss",
+     "relation": "in_dimension",
+     "to": "dim.health",
+     "from_label": "Grief & loss",
+     "to_label": "Health",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.grief_loss",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Grief & loss",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.intimacy",
+     "relation": "in_dimension",
+     "to": "dim.relationships",
+     "from_label": "Trust & intimacy",
+     "to_label": "Relationships",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    },
+    {
+     "from": "top.spiritual_practices",
+     "relation": "in_dimension",
+     "to": "dim.purpose_faith",
+     "from_label": "Prayer, study & reflection",
+     "to_label": "Purpose & Faith",
+     "strength": null,
+     "declared_sensitivity": null,
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "high"
+     ],
+     "source": "structural",
+     "review_reason": null,
+     "delegable": false
+    }
+   ]
+  },
+  {
+   "id": "T-B11",
+   "title": "Classifier priors for grief and faith posts (topic typical_purpose)",
+   "route": "founder_batch",
+   "ambiguity": "low",
+   "business_impact": "low",
+   "criteria": "relation typical_purpose on a high sensitivity topic. Priors and evaluation aids only: they never set a label (doc 04 section 3).",
+   "note": "Approving changes classifier hints only, never what members see.",
+   "count": 4,
+   "effective_sensitivity": {
+    "high": 4
+   },
+   "delegable": 0,
+   "examples": [
+    "top.faith_spirituality typical_purpose pur.express",
+    "top.faith_spirituality typical_purpose pur.inspire",
+    "top.grief_loss typical_purpose pur.connect"
+   ],
+   "mappings": [
+    {
+     "from": "top.faith_spirituality",
+     "relation": "typical_purpose",
+     "to": "pur.express",
+     "from_label": "Faith & spirituality",
+     "to_label": "Express",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "top.faith_spirituality",
+     "relation": "typical_purpose",
+     "to": "pur.inspire",
+     "from_label": "Faith & spirituality",
+     "to_label": "Inspire",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "top.grief_loss",
+     "relation": "typical_purpose",
+     "to": "pur.connect",
+     "from_label": "Grief & loss",
+     "to_label": "Connect",
+     "strength": "strong",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    },
+    {
+     "from": "top.grief_loss",
+     "relation": "typical_purpose",
+     "to": "pur.express",
+     "from_label": "Grief & loss",
+     "to_label": "Express",
+     "strength": "core",
+     "declared_sensitivity": "high",
+     "effective_sensitivity": "high",
+     "end_sensitivities": [
+      "high",
+      "standard"
+     ],
+     "source": "listed",
+     "review_reason": "high sensitivity",
+     "delegable": false
+    }
+   ]
+  }
+ ]
+}

@@ -17,6 +17,7 @@ import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
 import { MediaProvider } from './media'
 import { VideoProvider } from './video'
+import { PublishingIndicator, PublishingProvider } from './publishingStore'
 import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
@@ -488,6 +489,7 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   return (
     <ToastProvider>
+      <PublishingProvider>
       <ContextRailProvider value={railSlot}>
         <div className="min-h-dvh bg-paper text-body leading-[1.5]" data-testid="member-shell">
           <a
@@ -547,6 +549,8 @@ function MemberLayout() {
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
             <main id="main" tabIndex={-1} className="min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12">
               <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
+                {/* Publishing refinement: a post still on its way after the member left Create. */}
+                <PublishingIndicator />
                 <Outlet />
               </div>
             </main>
@@ -569,6 +573,7 @@ function MemberLayout() {
           </nav>
         </div>
       </ContextRailProvider>
+      </PublishingProvider>
     </ToastProvider>
   )
 }

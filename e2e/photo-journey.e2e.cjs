@@ -194,9 +194,9 @@ const makePhoto = (page, w, h) =>
   check('the browser sends a JPEG resized to 1600 px on the long edge (1200 x 1600)', uploadRes.status() === 200 && sentFrame?.w === 1200 && sentFrame?.h === 1600, `${uploadRes.status()} ${JSON.stringify(sentFrame)}`)
   // SP-UX-002 UX-46, on a phone: publishing closes Create for Home, with a confirmation that opens the post.
   await pageP.waitForURL(`${APP}/app`)
-  const posted = pageP.getByTestId('toast-region').getByText('Your post is live.')
+  const posted = pageP.getByTestId('toast-region').getByText('Your post is live!')
   await posted.waitFor()
-  check('at 390px, publishing returns to Home with "Your post is live." and a View post action', (await pageP.getByRole('button', { name: 'View post' }).count()) === 1)
+  check('at 390px, publishing returns to Home with "Your post is live!" and a View post action', (await pageP.getByRole('button', { name: 'View post' }).count()) === 1)
   await pageP.getByRole('button', { name: 'View post' }).click()
   await pageP.waitForURL(/\/app\/post\//)
   const mine = pageP.getByTestId('post').filter({ has: pageP.getByRole('img', { name: /^Photo by / }) }).first()

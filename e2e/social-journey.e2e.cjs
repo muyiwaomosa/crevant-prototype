@@ -282,7 +282,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('the server accepted A\'s post', postStatus === 200, String(postStatus))
   // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
   await pageA.waitForURL(`${APP}/app`)
-  await pageA.getByTestId('toast-region').getByText('Your post is live.').waitFor()
+  await pageA.getByTestId('toast-region').getByText('Your post is live!').waitFor()
   await pageA.getByRole('button', { name: 'View post' }).click()
   await pageA.waitForURL(/\/app\/post\//)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()

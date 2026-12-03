@@ -55,6 +55,22 @@ expect_admin fail "admin workflow: waitlist_admin on another project"      "post
 expect fail "typed confirmation does not match"               "postgresql://postgres.$REF:$PW@$POOL:5432/postgres" "$REF" "kpudeppgokpjhvaqrprm"
 expect fail "typed confirmation empty"                        "postgresql://postgres.$REF:$PW@$POOL:5432/postgres" "$REF" ""
 
+# Hard Production refusal (20-STAGING-RELEASE-STRUCTURE.md): even a staging
+# workflow whose own expected reference, environment variable, typed
+# confirmation and connection string all agree on a Production project is
+# refused, because the reference comes from config/supabase-projects.json.
+for prod in hmrliwoychnqrbbydorg brfdqkondnnzsguailcc; do
+  out=$(GITHUB_ACTIONS=true EXPECTED_PROJECT_REF=$prod SUPABASE_PROJECT_REF=$prod CONFIRM_PROJECT_REF=$prod \
+        STAGING_DATABASE_URL="postgresql://postgres.$prod:$PW@$POOL:5432/postgres" scripts/db/verify-staging-target.sh 2>&1); code=$?
+  if [ $code -ne 0 ] && grep -q 'is a Production project' <<<"$out" && [[ "$out" != *"$PW"* ]]; then
+    echo "PASS  staging target check refuses Production project $prod even when every input agrees"; pass=$((pass+1))
+  else
+    echo "FAIL  staging target check accepted Production project $prod (exit $code): $out"; failed=$((failed+1))
+  fi
+done
+expect fail "the member Production project in the staging connection string" "postgresql://postgres.brfdqkondnnzsguailcc:$PW@$POOL:5432/postgres"
+expect fail "the waitlist Production project in the staging connection string" "postgresql://postgres:$PW@db.hmrliwoychnqrbbydorg.supabase.co:5432/postgres"
+
 # Approved migrations check, run on a scratch copy of the repository files.
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 check_copy() { # check_copy <ok|fail> <description> <setup command>
@@ -129,8 +145,8 @@ guard() { # guard <description> <test command>
 }
 guard "rollback workflow: started by hand only (workflow_dispatch, no other trigger)" \
   "grep -A1 '^on:' $rb | grep -q '^  workflow_dispatch:' && ! grep -qE '^  (push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch|workflow_call):' $rb"
-guard "rollback workflow: main only, started and re-run by the repository owner only (both jobs), staging environment" \
-  "[ \"\$(grep -c \"^    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner\$\" $rb)\" = 2 ] && [ \"\$(grep -c '^    if:' $rb)\" = 2 ] && grep -q '^    environment: staging$' $rb"
+guard "rollback workflow: staging branch only, started and re-run by the repository owner only (both jobs), staging environment" \
+  "[ \"\$(grep -c \"^    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner\$\" $rb)\" = 2 ] && [ \"\$(grep -c '^    if:' $rb)\" = 2 ] && grep -q '^    environment: staging$' $rb"
 guard "rollback workflow: the switch is refused at repository level by a job with no environment, before the rollback job" \
   "[ \"\$(grep -c '^    environment:' $rb)\" = 1 ] && grep -q '^    needs: switch-scope$' $rb && grep -q 'OUTSIDE_ENVIRONMENT: \${{ vars.WAITLIST_ROLLBACK_ENABLED }}' $rb && grep -q '\[ -n \"\$OUTSIDE_ENVIRONMENT\" \]' $rb"
 guard "rollback workflow: defaults to the dry run" \
@@ -266,8 +282,8 @@ aw=.github/workflows/staging-activate-member-access.yml
 asql=scripts/db/staging-activate-member-access.sql
 guard "activation workflow: started by hand only (workflow_dispatch, no other trigger)" \
   "grep -A1 '^on:' $aw | grep -q '^  workflow_dispatch:' && ! grep -qE '^  (push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch|workflow_call):' $aw"
-guard "activation workflow: main only, started and re-run by the repository owner only (all three jobs), one job in the staging environment" \
-  "[ \"\$(grep -c \"^    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner\$\" $aw)\" = 3 ] && [ \"\$(grep -c '^    if:' $aw)\" = 3 ] && [ \"\$(grep -c '^    environment:' $aw)\" = 1 ] && grep -q '^    environment: staging$' $aw"
+guard "activation workflow: staging branch only, started and re-run by the repository owner only (all three jobs), one job in the staging environment" \
+  "[ \"\$(grep -c \"^    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner\$\" $aw)\" = 3 ] && [ \"\$(grep -c '^    if:' $aw)\" = 3 ] && [ \"\$(grep -c '^    environment:' $aw)\" = 1 ] && grep -q '^    environment: staging$' $aw"
 guard "activation workflow: a founder id stored outside the staging environment is refused by a job with no environment, first" \
   "grep -q '^    needs: secret-scope$' $aw && grep -q 'OUTSIDE_ENVIRONMENT: \${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}' $aw && grep -q '\[ -n \"\$OUTSIDE_ENVIRONMENT\" \]' $aw && awk '/^  secret-scope:\$/{s=1} /^  [a-z-]+:\$/ && !/secret-scope/{s=0} s && /environment:/{e=1} END{exit e}' $aw"
 guard "activation workflow: defaults to the rehearsal, and activate needs the exact phrase" \
@@ -387,9 +403,9 @@ guard "member deploy: apply-foundation pushes only the foundation set, apply ref
 guard "member activation: only the activation workflow runs the member activation SQL" \
   "[ \"\$(grep -l 'members-activate-member-access.sql' .github/workflows/*.yml | paste -sd,)\" = '.github/workflows/members-activate-member-access.yml' ]"
 guard "member workflows: never name the staging or waitlist secrets, environments or target checks" \
-  "! grep -qE 'STAGING_DATABASE_URL|(^|[^A-Z_])PRODUCTION_DATABASE_URL|WAITLIST_ADMIN_DATABASE_URL|environment: (staging|production)\$|verify-(staging|production)-target' $mw .github/workflows/members-activate-member-access.yml .github/workflows/members-photo-cleanup.yml"
+  "! grep -qE 'STAGING_DATABASE_URL|(^|[^A-Z_])PRODUCTION_DATABASE_URL|WAITLIST_ADMIN_DATABASE_URL|environment: (staging|production)\$|verify-(staging|production)-target' $mw .github/workflows/members-activate-member-access.yml .github/workflows/members-photo-cleanup.yml .github/workflows/deploy-db-members-production-out-of-order.yml"
 guard "staging and waitlist workflows: never name a member Production secret, environment or script" \
-  "! grep -lE 'MEMBERS_|members-production|verify-members-|members-subset|members-lock' \$(ls .github/workflows/*.yml | grep -v -e deploy-db-members-production.yml -e members-activate-member-access.yml -e members-photo-cleanup.yml)"
+  "! grep -lE 'MEMBERS_|members-production|verify-members-|members-subset|members-lock' \$(ls .github/workflows/*.yml | grep -v -e deploy-db-members-production.yml -e deploy-db-members-production-out-of-order.yml -e members-activate-member-access.yml -e members-photo-cleanup.yml)"
 
 # The activation installs membership and the launch gate in one transaction:
 # the sets check refuses an activation without the gate, or with the gate
