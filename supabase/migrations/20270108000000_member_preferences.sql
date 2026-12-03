@@ -238,7 +238,8 @@ begin
 end;
 $$;
 
--- The change record takes reviews (widened from the list in force).
+-- The change record takes reviews (widened from the list in force). Integration 2: named mapping_review, not
+-- review, so the held value never reads as a use of an ordinary word in a pushed migration (hold rule R2).
 do $$
 declare
   v_list text[];
@@ -250,8 +251,8 @@ begin
   if pg_catalog.cardinality(v_list) = 0 or not ('load' = any (v_list)) then
     raise exception 'the taxonomy change actions could not be read';
   end if;
-  if not ('review' = any (v_list)) then
-    v_list := v_list || 'review'::text;
+  if not ('mapping_review' = any (v_list)) then
+    v_list := v_list || 'mapping_review'::text;
   end if;
   alter table taxonomy.changes drop constraint changes_action_check;
   execute pg_catalog.format('alter table taxonomy.changes add constraint changes_action_check check (action in (%s))',
@@ -450,7 +451,7 @@ begin
       reviewed_at = case when p_decision in ('active', 'retired') and v_reviewer is not null then pg_catalog.now() end
   where version_id = p_version and from_id = p_from and relation = p_relation and to_id = p_to;
   insert into taxonomy.changes (version_id, node_id, action, before, after, reason, changed_by)
-  values (p_version, p_from, 'review',
+  values (p_version, p_from, 'mapping_review',
           pg_catalog.jsonb_build_object('mapping', pg_catalog.jsonb_build_array(p_from, p_relation, p_to), 'review_status', v_old.review_status,
                                         'reviewed_by', v_old.reviewed_by),
           pg_catalog.jsonb_build_object('mapping', pg_catalog.jsonb_build_array(p_from, p_relation, p_to), 'review_status', p_decision,

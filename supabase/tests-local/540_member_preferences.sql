@@ -198,8 +198,8 @@ begin
   perform pg_temp.call('0001', replace(replace(q, 'select public', 'select to_jsonb(public'), 'founder'')', 'founder''))'));
   if (select reviewed_by from taxonomy.mappings where version_id = v and to_id = 'prb.recurring_conflict') <> 'founder:' || pg_temp.u('0001')
      or (select reviewed_by from taxonomy.mappings where version_id = v and from_id = 'cap.communication' and to_id = 'top.leading_teams') <> 'Designated reviewer A'
-     or (select count(*) from taxonomy.changes where version_id = v and action = 'review' and changed_by = 'founder:' || pg_temp.u('0001')) <> 2
-     or (select after ->> 'review_status' from taxonomy.changes where version_id = v and action = 'review' order by id desc limit 1) <> 'active' then
+     or (select count(*) from taxonomy.changes where version_id = v and action = 'mapping_review' and changed_by = 'founder:' || pg_temp.u('0001')) <> 2
+     or (select after ->> 'review_status' from taxonomy.changes where version_id = v and action = 'mapping_review' order by id desc limit 1) <> 'active' then
     raise exception 'FAIL: a2 review: the reviewer or the review record is missing';
   end if;
   -- The founder's list, high sensitivity first.

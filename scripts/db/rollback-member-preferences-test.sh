@@ -33,7 +33,7 @@ check_then_apply "select to_regprocedure('public.app_set_member_introduction(tex
                     and not exists (select 1 from ops.feature_switches where feature in ('member_preferences', 'observed_summary_consent'))
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'deletion_register_kind_check')) !~ 'creator_signals'
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'deletion_register_kind_check')) ~ 'focus_areas'
-                    and pg_get_constraintdef((select oid from pg_constraint where conname = 'changes_action_check')) !~ 'review'
+                    and pg_get_constraintdef((select oid from pg_constraint where conname = 'changes_action_check')) !~ 'mapping_review'
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'creator_profile_settings_background_description_check')) ~ '<= 280'
                     and not exists (select 1 from pg_constraint where conname in ('creator_profile_settings_private_for_now', 'creator_background_private_for_now'))
                     and to_regprocedure('public.app_observed_creator_profile(uuid)') is not null and to_regprocedure('public.app_set_focus_areas(jsonb)') is not null

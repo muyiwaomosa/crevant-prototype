@@ -71,7 +71,7 @@ begin
      or exists (select 1 from ops.deletion_register where kind = 'creator_signals') then
     raise exception 'refused, nothing changed: introductions, observed summary decisions or their register rows are recorded (they are kept)';
   end if;
-  if exists (select 1 from taxonomy.changes where action = 'review')
+  if exists (select 1 from taxonomy.changes where action = 'mapping_review')
      or exists (select 1 from taxonomy.mappings where reviewed_by is not null or strength is not null or context_condition is not null or attributes <> '{}'::jsonb or review_status = 'retired')
      or exists (select 1 from taxonomy.nodes where intention_type is not null) then
     raise exception 'refused, nothing changed: a mapping review, an intention type, or a mapping strength, context or retirement is recorded (it would be lost)';
@@ -837,7 +837,7 @@ begin
                             (select pg_catalog.string_agg(pg_catalog.quote_literal(l.x), ', ' order by l.o) from unnest(v_list) with ordinality as l(x, o)));
 end;
 $$;
-select pg_temp.narrow('taxonomy.changes', 'changes_action_check', 'action', array['review']);
+select pg_temp.narrow('taxonomy.changes', 'changes_action_check', 'action', array['mapping_review']);
 select pg_temp.narrow('ops.deletion_register', 'deletion_register_kind_check', 'kind', array['creator_signals']);
 delete from ops.feature_switches where feature in ('member_preferences', 'observed_summary_consent');
 select pg_temp.narrow('ops.feature_switches', 'feature_switches_feature_check', 'feature', array['member_preferences', 'observed_summary_consent']);

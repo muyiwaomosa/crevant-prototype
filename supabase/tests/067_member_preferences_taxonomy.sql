@@ -71,7 +71,7 @@ begin
   src := (select prosrc from pg_proc where oid = 'taxonomy.review_mapping(bigint, text, text, text, text, text, text, text)'::regprocedure);
   if has_function_privilege('authenticated', 'taxonomy.review_mapping(bigint, text, text, text, text, text, text, text)', 'EXECUTE')
      or has_function_privilege('service_role', 'taxonomy.review_mapping(bigint, text, text, text, text, text, text, text)', 'EXECUTE')
-     or position('reviewer_required' in src) = 0 or position('reason_required' in src) = 0 or position('''review''' in src) = 0 then
+     or position('reviewer_required' in src) = 0 or position('reason_required' in src) = 0 or position('''mapping_review''' in src) = 0 then
     bad := bad || 'a mapping review can be recorded by others, without a reviewer or reason, or unrecorded'::text;
   end if;
   if position('reviewed_by' in (select prosrc from pg_proc where oid = 'taxonomy.load_version(jsonb, text, text)'::regprocedure)) > 0 then

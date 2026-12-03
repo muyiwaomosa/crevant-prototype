@@ -217,13 +217,14 @@ as $$
     where d.status = 'active'
       and (d.kind in ('topic', 'purpose', 'problem', 'perspective') or (sw.outcomes_on and d.kind in ('outcome', 'capability')))
   ),
-  -- Direct outcomes and capabilities are kept only beside a topic the needs matrix maps them to.
+  -- Direct outcomes and capabilities are kept only beside a topic the needs matrix maps them to (integration 2:
+  -- through mappings in use only, 20270108000000; a mapping pending human review is never served).
   cap_topics as (
     select m.from_id as id, pg_catalog.jsonb_agg(distinct m.to_id) as topics
     from taxonomy.mappings m join v on m.version_id = v.id
     join n c on c.id = m.from_id and c.kind = 'capability'
     join n t on t.id = m.to_id and t.kind = 'topic'
-    where m.relation = 'maps_to'
+    where m.relation = 'maps_to' and m.review_status in ('proposed_active', 'active')
     group by m.from_id
   ),
   out_topics as (
@@ -231,8 +232,9 @@ as $$
     from taxonomy.mappings o join v on o.version_id = v.id
     join n oo on oo.id = o.from_id and oo.kind = 'outcome'
     join taxonomy.mappings c on c.version_id = v.id and c.relation = 'maps_to' and c.from_id = o.to_id
+      and c.review_status in ('proposed_active', 'active')
     join n t on t.id = c.to_id and t.kind = 'topic'
-    where o.relation = 'needs'
+    where o.relation = 'needs' and o.review_status in ('proposed_active', 'active')
     group by o.from_id
   )
   select case when v.id is null then null else pg_catalog.jsonb_build_object(
@@ -568,14 +570,14 @@ as $$
     select m.from_id as id, pg_catalog.array_agg(distinct m.to_id order by m.to_id) as via
     from taxonomy.mappings m join v on m.version_id = v.id
     join taxonomy.nodes n on n.version_id = v.id and n.id = m.from_id and n.kind = 'capability' and n.status = 'active'
-    where m.relation = 'maps_to' and m.to_id in (select node_id from t)
+    where m.relation = 'maps_to' and m.review_status in ('proposed_active', 'active') and m.to_id in (select node_id from t)
     group by m.from_id
   ),
   o as (
     select m.from_id as id, pg_catalog.array_agg(distinct m.to_id order by m.to_id) as via
     from taxonomy.mappings m join v on m.version_id = v.id
     join taxonomy.nodes n on n.version_id = v.id and n.id = m.from_id and n.kind = 'outcome' and n.status = 'active'
-    where m.relation = 'needs' and m.to_id in (select id from c)
+    where m.relation = 'needs' and m.review_status in ('proposed_active', 'active') and m.to_id in (select id from c)
     group by m.from_id
   )
   select pg_catalog.jsonb_build_object(

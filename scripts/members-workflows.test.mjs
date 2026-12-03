@@ -551,6 +551,7 @@ test('hold rule R4: a shared check constraint an older held migration rewrites s
 
 test('a held migration released before a held one it needs is refused, older or newer; only units closed under their needs are accepted', () => {
   const six = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000']
+  const round2 = ['20270108000000', '20270109000000', '20270110000000', '20270111000000']
   withFixture((fx) => {
     fx.release(['20270104100000'])
     const p = fx.problems()
@@ -593,8 +594,30 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2])
     assert.deepEqual(fx.problems(), [])
+  })
+  withFixture((fx) => {
+    // Round 2 (member preferences, label proposals, loyalty, Discover ranking) needs the official account of
+    // 20261225000000: 08 redefines app_set_profile_details after it and calls social.official_onboarding_follow,
+    // 10 calls social.is_official. Without it the ten are refused.
+    fx.release([...six, ...round2])
+    assert.deepEqual(fx.problems(), [
+      'R1 20270108000000 redefines public.app_set_profile_details, which the older held 20261225000000 defines or replaces',
+      'R2 20270108000000 uses social.official_onboarding_follow with no existence guard, which only the held 20261225000000 creates',
+      'R2 20270110000000 uses social.is_official with no existence guard, which only the held 20261225000000 creates',
+    ])
+  })
+  withFixture((fx) => {
+    fx.release(['20261225000000', ...six, ...round2])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+    assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
+  })
+  withFixture((fx) => {
+    // Loyalty alone is refused: it reads the newer Discover ranking and the older preferences and corrections.
+    fx.release(['20270110000000'])
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith('R2 20270110000000')), p.join('\n'))
   })
   // What each held migration needs released before or with it, older or newer (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md
   // section 4); the BL-009 and UX-004 ones are a separate unit.
@@ -606,6 +629,10 @@ test('a held migration released before a held one it needs is refused, older or 
     20270105000000: [],
     20270106000000: ['20270104100000', '20270104200000', '20270105000000'],
     20270106500000: ['20270104000000', '20270104200000', '20270105000000'],
+    20270108000000: ['20261225000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000'],
+    20270109000000: ['20270104000000', '20270105000000', '20270106500000'],
+    20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000'],
+    20270111000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270108000000'],
   })
   const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
   // Release units: stream A (the three need each other); stream B alone; the integration migration and reading
@@ -615,6 +642,11 @@ test('a held migration released before a held one it needs is refused, older or 
   assert.deepEqual([...closure('20270105000000')], ['20270105000000'])
   assert.deepEqual([...closure('20270106500000')].sort(), [...A, '20270105000000', '20270106500000'])
   assert.deepEqual([...closure('20270106000000')].sort(), [...A, '20270105000000', '20270106000000'])
+  // Round 2: each of the four closes over all ten plus the official account (20261225000000, which staging holds).
+  assert.deepEqual([...closure('20270109000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000'])
+  assert.deepEqual([...closure('20270108000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000'])
+  assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2].sort())
+  assert.deepEqual([...closure('20270111000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000'])
   assert.equal(six.length, 6)
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
   for (const v of ['20261223000000', '20261224000000', '20261225000000', '20261226000000']) assert.deepEqual(deps[v], [])

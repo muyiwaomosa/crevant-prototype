@@ -490,9 +490,12 @@ begin
       left join taxonomy.nodes dom on dom.version_id = v_ver and dom.id = g.parent_id
       where g.id = sel.node_id or g.parent_id = sel.node_id or dom.parent_id = sel.node_id
     ),
+    -- Integration 2: only mappings in use (20270108000000: proposed_active or human reviewed active); a mapping
+    -- pending human review is stored but never served, here as in taxonomy.usable_mappings().
     explores as (
       select distinct sel.dimension_id as dim, max(sel.m) over (partition by sel.dimension_id) as m, mp.to_id as topic
       from sel join taxonomy.mappings mp on mp.version_id = v_ver and mp.from_id = sel.dimension_id and mp.relation = 'explores'
+        and mp.review_status in ('proposed_active', 'active')
     ),
     ctx_interest as (
       select distinct e.dim, e.m, par.id as interest_id, par.id as key, coalesce(par.member_label, par.label) as label, par.sensitivity
@@ -507,9 +510,9 @@ begin
     cap_topic as (
       select g.dim, max(g.m) as m, m3.to_id as topic
       from goals g
-      join taxonomy.mappings m1 on m1.version_id = v_ver and m1.from_id = g.goal_id and m1.relation = 'leads_to'
-      join taxonomy.mappings m2 on m2.version_id = v_ver and m2.from_id = m1.to_id and m2.relation = 'needs'
-      join taxonomy.mappings m3 on m3.version_id = v_ver and m3.from_id = m2.to_id and m3.relation = 'maps_to'
+      join taxonomy.mappings m1 on m1.version_id = v_ver and m1.from_id = g.goal_id and m1.relation = 'leads_to' and m1.review_status in ('proposed_active', 'active')
+      join taxonomy.mappings m2 on m2.version_id = v_ver and m2.from_id = m1.to_id and m2.relation = 'needs' and m2.review_status in ('proposed_active', 'active')
+      join taxonomy.mappings m3 on m3.version_id = v_ver and m3.from_id = m2.to_id and m3.relation = 'maps_to' and m3.review_status in ('proposed_active', 'active')
       join taxonomy.nodes t on t.version_id = v_ver and t.id = m3.to_id and t.kind = 'topic' and t.status = 'active'
       group by g.dim, m3.to_id
     ),

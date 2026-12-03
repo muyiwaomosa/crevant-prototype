@@ -150,6 +150,10 @@ select taxonomy.activate_version(taxonomy.load_version($j${
     {"from": "cap.active_listening", "relation": "maps_to", "to": "top.workplace_relationships"},
     {"from": "cap.leading", "relation": "maps_to", "to": "top.leadership"}
   ]}$j$, 'test', 'discover ranking test taxonomy'), 'test', 'discover ranking test taxonomy');
+-- Integration 2: a mapping touching a high-sensitivity node waits for human review (20270108000000) and Discover
+-- uses only mappings in use, so the fixture records a human reviewer for them (section 7b proves pending is unused).
+select taxonomy.review_mapping(m.version_id, m.from_id, m.relation, m.to_id, 'active', 'Test reviewer', 'test', 'Reviewed for the discover ranking test')
+from taxonomy.mappings m where m.version_id = taxonomy.active_version() and m.review_status = 'pending_human_review';
 
 -- Posts (Discover looks back 30 days).
 select pg_temp.post('0c01', '0010', 'learning', interval '25 days');
@@ -444,6 +448,18 @@ begin
   end if;
   raise notice 'PASS: discover ranking: with consent sensitive dimensions count, and a high-sensitivity match is explained generically';
 end $$;
+-- 7b. Integration 2: a mapping pending human review is never served, even with consent.
+select taxonomy.review_mapping(taxonomy.active_version(), 'dim.relationships', 'explores', t, 'pending_human_review', null, 'test', 'Back to pending for the test')
+from unnest(array['top.communication', 'top.marriage']) t;
+do $$
+begin
+  if (pg_temp.item(pg_temp.feed('0002'), '0d01') ->> 'tier')::integer = 1 then
+    raise exception 'FAIL: discover ranking: a mapping pending human review was used';
+  end if;
+  raise notice 'PASS: discover ranking: a mapping pending human review is never used (integration 2)';
+end $$;
+select taxonomy.review_mapping(taxonomy.active_version(), 'dim.relationships', 'explores', t, 'active', 'Test reviewer', 'test', 'Reviewed again')
+from unnest(array['top.communication', 'top.marriage']) t;
 -- Paused, or the focus switch off: no focus area is used.
 insert into focus.member_settings (member_id, personalisation_paused) values (pg_temp.u('0002'), true);
 do $$
