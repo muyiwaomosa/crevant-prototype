@@ -8039,7 +8039,7 @@ describe('video posts (20261213000000)', () => {
     renderApp('/app/new', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     chooseVideo()
-    expect(await screen.findByText(/Ready to post: 0:20, 1280 x 720/)).toBeTruthy()
+    expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
     expect(f.video.calls.slice(0, 4)).toEqual(['begin:post', 'upload:v1', 'verify:v1', 'poster:v1'])
     // One video per post: no photo or second video while it is attached.
     expect(screen.queryByRole('button', { name: 'Add video' })).toBeNull()
@@ -8096,7 +8096,7 @@ describe('video posts (20261213000000)', () => {
     renderApp('/app/new', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     chooseVideo()
-    expect(await screen.findByText(/Ready to post: 0:20/)).toBeTruthy()
+    expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     let player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
@@ -8143,7 +8143,7 @@ describe('video posts (20261213000000)', () => {
     // A video goes through the video pipeline.
     fireEvent.click(add)
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
-    expect(await screen.findByText(/Ready to post: 0:20/)).toBeTruthy()
+    expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
     expect(f.video.calls[0]).toBe('begin:post')
     expect(f.photo.calls).toEqual([])
     // Something else is refused before anything is sent.

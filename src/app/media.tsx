@@ -7,10 +7,11 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
-import { ImagePlus, ImageOff, RefreshCw, Users, X } from "lucide-react";
+import { Clapperboard, ImagePlus, ImageOff, RefreshCw, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -27,13 +28,20 @@ import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
 import { preparePhoto } from "./photoPrep";
 import { TopicPrompt, TopicSelect, useTopicList } from "./content";
+import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import {
-  VIDEO_ACCEPT,
-  VideoProgress,
-  busyStage,
-  useVideoJob,
-  useVideoStatus,
-} from "./video";
+  PublishJob,
+  VideoTask,
+  canRetry,
+  isActive,
+  publishingCopy,
+  videoDraftCopy,
+  type NewPost,
+  type PublishInput,
+  type PublishSnapshot,
+  type VideoTaskState,
+} from "./publishing";
+import { ProgressLine, createMemberPost, useJob, usePublishing } from "./publishingStore";
 
 /**
  * Photo posts (Build 5.3).
@@ -329,15 +337,7 @@ const newRequestId = () =>
 // ---------------------------------------------------------------------------
 // The post composer: text as before, plus one optional photo when photos are on.
 
-export type NewPost = {
-  text: string;
-  requestId: string;
-  photo?: { uploadId: string; description: string };
-  /** Video posts (20261213000000): a video the server has checked. */
-  video?: { uploadId: string };
-  /** Content (20261202000000): an optional topic from the approved list. */
-  topic?: string;
-};
+export type { NewPost } from "./publishing";
 
 /** Photo types the picker offers (HEIC and HEIF are converted in the browser, as before). */
 export const PHOTO_ACCEPT = "image/*,.heic,.heif";
@@ -367,13 +367,20 @@ export function PostComposer({
   placeholder,
   rows = 3,
   onPost,
+  background,
   variant = "inline",
 }: {
   label: string;
   placeholder: string;
   rows?: number;
-  /** Returns once the post is stored. requestId stays the same for a retry of the same post. */
-  onPost: (post: NewPost) => Promise<void>;
+  /** In place: returns once the post is stored. requestId stays the same for a retry of the same post. */
+  onPost?: (post: NewPost) => Promise<void>;
+  /**
+   * Create (publishing refinement): the members area holds the publish, so the
+   * member may leave while it finishes. onLive runs only if they are still here
+   * when the server confirms the post.
+   */
+  background?: { onLive: (postId: string) => void };
   /** "full": Create's full-screen composer (SP-DESIGN-002): close, New post and Post along the top, then the author. */
   variant?: "inline" | "full";
 }) {
@@ -388,10 +395,22 @@ export function PostComposer({
       placeholder={placeholder}
       rows={rows}
       onPost={onPost}
+      background={background}
       photosEnabled={enabled}
       videoEnabled={videoEnabled}
       variant={variant}
     />
+  );
+}
+
+type PhotoDraft = { blob: Blob; preview: string; width: number; height: number; seq: number };
+let photoSeq = 0;
+
+function useVideoTask(task: VideoTask | null): VideoTaskState | null {
+  return useSyncExternalStore(
+    useCallback((fn: () => void) => (task ? task.subscribe(fn) : () => {}), [task]),
+    () => task?.state ?? null,
+    () => task?.state ?? null,
   );
 }
 
@@ -400,6 +419,7 @@ function PhotoComposer({
   placeholder,
   rows,
   onPost,
+  background,
   photosEnabled,
   videoEnabled,
   variant,
@@ -407,50 +427,61 @@ function PhotoComposer({
   label: string;
   placeholder: string;
   rows: number;
-  onPost: (post: NewPost) => Promise<void>;
+  onPost?: (post: NewPost) => Promise<void>;
+  background?: { onLive: (postId: string) => void };
   photosEnabled: boolean;
   videoEnabled: boolean;
   variant: "inline" | "full";
 }) {
   const api = useAppApi();
+  const store = usePublishing();
+  // Create hands the publish to the members area; anywhere else it stays here, as before.
+  const held = Boolean(background && store);
   const full = variant === "full";
   const { profile } = useMyProfile();
   const textId = useId();
+  // A post the member chose to edit after it couldn't be published elsewhere (from the publishing line).
+  const [restored] = useState(() => (held ? store!.peekDraft() : null));
+  useEffect(() => {
+    if (restored) store?.clearDraft();
+  }, [restored, store]);
   // One media picker (BL-001): a photo or a video, told apart from the file itself.
   const fileRef = useRef<HTMLInputElement>(null);
   // Video posts (20261213000000): one video, prepared and uploaded as soon as it is chosen.
-  const video = useVideoJob("post");
-  const withVideo = video.job.stage !== "idle";
-  const videoReady = video.job.stage === "done" && video.job.result !== null;
-  const [text, setText] = useState("");
+  const [video, setVideo] = useState<VideoTask | null>(() => restored?.video ?? null);
+  const videoState = useVideoTask(video);
+  const withVideo = video !== null;
+  const videoReady = videoState?.stage === "done" && videoState.result !== null;
+  const videoFailed = videoState?.stage === "failed";
+  const [text, setText] = useState(() => restored?.text ?? "");
   const topics = useTopicList();
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(() => restored?.topic ?? "");
   const topicHint = useId();
-  const [photo, setPhoto] = useState<{
-    blob: Blob;
-    preview: string;
-    width: number;
-    height: number;
-  } | null>(null);
-  const [stage, setStage] = useState<
-    "idle" | "reading" | "uploading" | "posting"
-  >("idle");
+  const [photo, setPhoto] = useState<PhotoDraft | null>(() => {
+    const p = restored?.photo;
+    if (!p || typeof URL.createObjectURL !== "function") return null;
+    return { ...p, preview: URL.createObjectURL(p.blob), seq: ++photoSeq };
+  });
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // The publish on its way (or the one that just failed, kept for Try again).
+  const [job, setJob] = useState<PublishJob | null>(null);
+  const snap = useJob(job);
+  const publishing = snap !== null && isActive(snap.phase);
   const sending = useRef(false);
   // The stored upload for the current photo: reused on retry, so it is uploaded once.
   const uploaded = useRef<string | null>(null);
-  // One request id per post (text + photo): reused on retry, new once it changes or succeeds.
+  // One request id per post (text + media): reused on retry, new once it changes or succeeds.
   const request = useRef<{ key: string; id: string } | null>(null);
   const length = [...text.trim()].length;
   const over = length > LIMITS.post;
-  const busy = stage !== "idle";
-  const videoBusy = busyStage(video.job.stage);
+  const busy = reading || publishing;
   const cannotPost =
     busy ||
     over ||
-    videoBusy ||
-    (withVideo && !videoReady) ||
-    (length === 0 && !photo && !videoReady);
+    // In place, a video must be ready first (as before); on Create it can still be on its way.
+    (withVideo && (held ? videoFailed : !videoReady)) ||
+    (length === 0 && !photo && !withVideo);
 
   useEffect(
     () => () => {
@@ -459,17 +490,72 @@ function PhotoComposer({
     [photo],
   );
 
+  // Leaving the composer: a video that was never posted stops (as before); a publish
+  // on its way carries on in the members area, and its line appears under the header.
+  const live = useRef({ video, job, store });
+  live.current = { video, job, store };
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // After this turn, so a remount (React's development checks) keeps everything.
+      setTimeout(() => {
+        if (mounted.current) return;
+        const { video: v, job: j, store: s } = live.current;
+        const carried = j && isActive(j.snapshot.phase) && j.input.video === v;
+        if (v && !carried) v.abort();
+        if (j && s) {
+          if (isActive(j.snapshot.phase)) s.attach(j, false);
+          else s.dismiss(j);
+        }
+      }, 0);
+    };
+  }, []);
+
+  // The outcome, once the server has answered.
+  useEffect(() => {
+    if (!job || !snap) return;
+    if (snap.phase === "failed") {
+      sending.current = false;
+      uploaded.current = job.input.photo?.uploadId ?? null;
+      return;
+    }
+    if (snap.phase !== "live") return;
+    sending.current = false;
+    request.current = null;
+    uploaded.current = null;
+    setText("");
+    setTopic("");
+    setPhoto(null);
+    setVideo(null);
+    setJob(null);
+    if (held) {
+      store!.dismiss(job);
+      if (snap.postId) background!.onLive(snap.postId);
+    }
+  }, [job, snap, held, store, background]);
+
+  function dropJob() {
+    if (job && store && !isActive(job.snapshot.phase)) store.dismiss(job);
+    setJob(null);
+  }
+
   // Routes the chosen file: a video goes through the video pipeline, a photo through
   // the photo one. Both keep every existing check, limit and server verification.
   function pick(file: File | undefined) {
     if (fileRef.current) fileRef.current.value = "";
     if (!file) return;
     setError(null);
+    dropJob();
     const kind = mediaKindOf(file);
     if (kind === "video") {
       if (!videoEnabled) return setError(new AppApiError("videos_unavailable"));
       removePhoto();
-      void video.start(file);
+      video?.abort();
+      const task = new VideoTask(api, file, "post");
+      setVideo(task);
+      void task.start().catch(() => undefined);
       return;
     }
     if (kind === "photo") {
@@ -483,15 +569,15 @@ function PhotoComposer({
   async function choose(file: File | undefined) {
     if (!file) return;
     setError(null);
-    setStage("reading");
+    setReading(true);
     try {
       const next = await preparePhoto(file);
-      setPhoto(next);
+      setPhoto({ ...next, seq: ++photoSeq });
       uploaded.current = null;
     } catch (e) {
       setError(e);
     } finally {
-      setStage("idle");
+      setReading(false);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -500,59 +586,39 @@ function PhotoComposer({
   function removePhoto() {
     setPhoto(null);
     uploaded.current = null;
+    dropJob();
+  }
+  function removeVideo() {
+    video?.abort();
+    setVideo(null);
+    dropJob();
   }
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
     if (sending.current || cannotPost) return;
     sending.current = true;
     setError(null);
-    try {
-      let photoPart: NewPost["photo"];
-      if (photo) {
-        if (!uploaded.current) {
-          setStage("uploading");
-          uploaded.current = (await api.uploadPhoto(photo.blob)).uploadId;
-        }
-        // No description is asked for: the photo's alt text falls back to "Photo by <name>".
-        photoPart = { uploadId: uploaded.current, description: "" };
-      }
-      const videoPart: NewPost["video"] =
-        videoReady && video.job.result
-          ? { uploadId: video.job.result.uploadId }
-          : undefined;
-      const key = `${text}\u0000${photoPart?.uploadId ?? ""}\u0000${photoPart?.description ?? ""}\u0000${videoPart?.uploadId ?? ""}`;
-      if (!request.current || request.current.key !== key)
-        request.current = { key, id: newRequestId() };
-      setStage("posting");
-      await onPost({
-        text,
-        requestId: request.current.id,
-        photo: photoPart,
-        video: videoPart,
-        topic: topic || undefined,
-      });
-      request.current = null;
-      uploaded.current = null;
-      setText("");
-      setTopic("");
-      setPhoto(null);
-      video.reset();
-    } catch (err) {
-      // An expired or unusable upload can't be retried: the photo is sent again next time.
-      if (
-        err instanceof AppApiError &&
-        ["upload_expired", "upload_not_ready"].includes(err.code)
-      ) {
-        uploaded.current = null;
-        // A video can't be reused either: it is added again.
-        if (videoReady) video.reset();
-      }
-      setError(err);
-    } finally {
-      sending.current = false;
-      setStage("idle");
+    const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}`;
+    if (!request.current || request.current.key !== key) request.current = { key, id: newRequestId() };
+    const input: PublishInput = {
+      text,
+      topic: topic || undefined,
+      requestId: request.current.id,
+      photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
+      video: video ?? undefined,
+    };
+    if (job && store) store.dismiss(job);
+    if (held) {
+      setJob(store!.start(input, { photoSize: photo ? { width: photo.width, height: photo.height } : null }));
+      return;
     }
+    const next = new PublishJob(input, {
+      uploadPhoto: (b) => api.uploadPhoto(b),
+      create: (p) => (onPost ? onPost(p) : createMemberPost(api, p).then(() => undefined)),
+    });
+    setJob(next);
+    void next.start();
   }
 
   const submitButton = (
@@ -561,16 +627,13 @@ function PhotoComposer({
       disabled={cannotPost}
       className={full ? clsx(buttonClass("primary", "sm"), "h-11 px-5 text-body") : buttonClass("primary", "sm")}
     >
-      {stage === "uploading"
-        ? "Uploading photo…"
-        : stage === "posting"
-          ? "Sending…"
-          : "Post"}
+      {publishing ? "Publishing…" : "Post"}
     </button>
   );
 
+  const failed = snap?.phase === "failed" ? snap : null;
   return (
-    <form onSubmit={submit} className={clsx("space-y-3", full && "relative")} noValidate>
+    <form onSubmit={submit} className={clsx("space-y-3", full && "relative")} noValidate aria-busy={publishing || undefined}>
       {full && (
         <>
           <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
@@ -604,11 +667,15 @@ function PhotoComposer({
           data-testid="media-input"
         />
       )}
-      {withVideo && (
-        <VideoProgress
-          job={video.job}
-          onCancel={video.cancel}
-          onRemove={video.reset}
+      {video && videoState && (
+        <VideoDraft
+          task={video}
+          state={videoState}
+          // Once Post is pressed, the publishing status below speaks for the video.
+          quiet={publishing}
+          onCancel={() => video.abort()}
+          onRetry={() => void video.start().catch(() => undefined)}
+          onRemove={removeVideo}
         />
       )}
       {/* With a photo: the preview first, then its controls, then the one
@@ -616,7 +683,7 @@ function PhotoComposer({
           either way, so nothing typed is lost when a photo is added. */}
       {photo && (
         <div className="space-y-2" data-testid="photo-attachment">
-          <div className="overflow-hidden rounded-2xl bg-ink-100">
+          <div className={clsx("overflow-hidden rounded-2xl bg-ink-100 motion-safe:transition-opacity motion-safe:duration-200", publishing && "opacity-80")}>
             <img
               src={photo.preview}
               alt="The photo you're adding"
@@ -654,7 +721,11 @@ function PhotoComposer({
       <textarea
         id={textId}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (failed) dropJob();
+        }}
+        readOnly={publishing}
         rows={rows}
         placeholder={
           photo || withVideo ? "Add a caption (optional)" : placeholder
@@ -693,14 +764,124 @@ function PhotoComposer({
         {full ? <span className="absolute right-0 top-0">{submitButton}</span> : submitButton}
       </div>
       {topics && topics.length > 0 && !topic && <TopicPrompt id={topicHint} />}
-      {stage === "reading" && <Spinner label="Preparing your photo…" />}
-      {stage === "uploading" && (
-        <p role="status" className="text-sm text-ink-600">
-          Uploading your photo…
-        </p>
+      {reading && <Spinner label="Getting your photo ready…" />}
+      {snap && snap.phase !== "live" && (
+        <PublishingStatus
+          snap={snap}
+          onRetry={() => submit({ preventDefault() {} } as FormEvent)}
+          canRetry={!cannotPost}
+        />
       )}
       {error !== null && <ErrorNote error={error} />}
     </form>
+  );
+}
+
+/** The composer's own status while publishing, and its failure with Try again. */
+function PublishingStatus({ snap, onRetry, canRetry }: { snap: PublishSnapshot; onRetry: () => void; canRetry: boolean }) {
+  const copy = publishingCopy(snap);
+  if (snap.phase === "failed") {
+    return (
+      <div className="space-y-2 rounded-2xl bg-danger-tint/60 p-3" data-testid="publishing-status" data-phase="failed">
+        <p className="text-sm font-semibold text-ink-900">{copy.title}</p>
+        <ErrorNote error={snap.error} />
+        {snap.retryable && canRetry && (
+          <button type="button" onClick={onRetry} className={clsx(buttonClass("secondary", "sm"), "h-11")}>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-2xl bg-brand-50 p-3 motion-safe:animate-fade" data-testid="publishing-status" data-phase={snap.phase}>
+      <p role="status" className="text-sm font-semibold text-ink-900">
+        {copy.title}
+      </p>
+      <ProgressLine value={snap.progress} label={copy.title} />
+      {copy.detail && <p className="text-meta leading-snug text-ink-600">{copy.detail}</p>}
+    </div>
+  );
+}
+
+/** The chosen video before it is posted: a still of it, how it is getting on, and Cancel, Try again or Remove. */
+function VideoDraft({
+  task,
+  state,
+  quiet,
+  onCancel,
+  onRetry,
+  onRemove,
+}: {
+  task: VideoTask;
+  state: VideoTaskState;
+  quiet: boolean;
+  onCancel: () => void;
+  onRetry: () => void;
+  onRemove: () => void;
+}) {
+  const [still, setStill] = useState<string | null>(null);
+  useEffect(() => {
+    if (typeof URL.createObjectURL !== "function") return;
+    const u = URL.createObjectURL(task.file);
+    setStill(u);
+    return () => URL.revokeObjectURL(u);
+  }, [task]);
+  const busy = state.stage !== "done" && state.stage !== "failed";
+  const ready = state.stage === "done" && state.result !== null;
+  return (
+    <div className="flex gap-3 rounded-2xl bg-paper p-3" data-testid="video-attachment">
+      <span className="relative grid h-20 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-linear-to-br from-brand-600 to-brand-800 text-paper">
+        {still && (
+          <video src={`${still}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+        )}
+        <Clapperboard className="relative h-4 w-4" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="min-w-0 truncate text-sm font-semibold text-ink-900">{task.file.name || "Your video"}</p>
+        {!quiet && busy && (
+          <>
+            <p role="status" className="text-sm text-ink-700">
+              {videoDraftCopy(state)}
+            </p>
+            <ProgressLine value={state.progress} label="Getting your video ready" />
+            <p className="text-meta text-ink-600">You can keep writing while it gets ready.</p>
+          </>
+        )}
+        {ready && !quiet && (
+          <>
+            <p role="status" className="text-sm text-ink-700">
+              {videoDraftCopy(state)}
+            </p>
+            {state.result!.prepared.dropped.some((d) => d.startsWith("audio")) && (
+              <p className="text-meta text-ink-600">
+                This browser couldn't keep the sound, so the video will play without it. Remove it if you'd rather try another device.
+              </p>
+            )}
+          </>
+        )}
+        {state.stage === "failed" && !quiet && <Message tone="error">{messageFor(state.error)}</Message>}
+        {!quiet && (
+          <div className="flex flex-wrap gap-2">
+            {busy && (
+              <button type="button" onClick={onCancel} className={clsx(buttonClass("secondary", "sm"), "h-11")}>
+                <X className="h-4 w-4" aria-hidden="true" /> Cancel
+              </button>
+            )}
+            {state.stage === "failed" && canRetry(state.error) && (
+              <button type="button" onClick={onRetry} className={clsx(buttonClass("secondary", "sm"), "h-11")}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
+              </button>
+            )}
+            {!busy && (
+              <button type="button" onClick={onRemove} className={clsx(buttonClass("secondary", "sm"), "h-11")}>
+                <X className="h-4 w-4" aria-hidden="true" /> Remove video
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

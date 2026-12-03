@@ -263,7 +263,7 @@ const objects = (where) => sql(`select count(*) from storage.objects where bucke
       await add.waitFor()
       check('with video posts on, Create offers Add video', true)
       await page.getByTestId('media-input').first().setInputFiles(path.join(FIXTURES, 'h264-720p-3s.mp4'))
-      await page.getByText(/Ready to post: 0:03, 1280 x 720/).waitFor({ timeout: 60_000 })
+      await page.getByText(/Ready to post · 0:03/).waitFor({ timeout: 60_000 })
       await screenChecks(page, 'the composer with a video')
       await page.getByRole('textbox', { name: 'Write a post' }).first().fill(`A walk in the park ${RUN}`)
       await page.getByRole('button', { name: 'Post', exact: true }).first().click()
