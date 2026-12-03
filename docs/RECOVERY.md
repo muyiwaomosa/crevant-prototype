@@ -107,6 +107,13 @@ founder's, in the Supabase and Vercel dashboards, unless marked Claude.
      again, re-applies later restores, and skips anything from before the
      backup. Running it again, or with both sources, changes nothing more.
      Each re-applied deletion is itself recorded in the restored register.
+   * Then, once 20270104100000 is applied (SP-MVP-EXT-001 foundations), the
+     same events again: `select ops.reapply_focus_deletions('<the events>'::jsonb, '<backup time>');`.
+     For every member with a `focus_areas` / `changed` event after the backup
+     it deletes their stored intents, focus areas and consent records again
+     and pauses their personalisation, so nothing a member removed or paused
+     comes back from the backup (the member chooses again). The event names
+     only the member. `ops.reapply_deletions` skips these events.
    * Check that none of the listed accounts exists and none of the listed
      posts or comments is visible (Claude runs this from the list).
    * **Fails safe.** Incomplete evidence keeps the restored app restricted

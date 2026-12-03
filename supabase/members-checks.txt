@@ -62,3 +62,6 @@
 056_post_connection_score.sql 20261231910000
 057_ads_lifecycle.sql 20261231920000
 058_discover_affinity.sql 20261231900000
+059_taxonomy_foundation.sql 20270104000000
+060_member_focus_store.sql 20270104100000
+061_creator_profile_store.sql 20270104200000

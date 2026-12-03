@@ -69,7 +69,9 @@ begin
                             -- the SP-UX-001 baseline (20261231400000), once applied
                             'member_milestones',
                             -- SP-UX-001 refinement (20261231500000), once applied
-                            'profile_covers', 'cover_uploads', 'cover_events', 'repost_firsts')
+                            'profile_covers', 'cover_uploads', 'cover_events', 'repost_firsts',
+                            -- SP-MVP-EXT-001 stream A, the creator profile store (20270104200000), once applied
+                            'creator_purposes', 'creator_subjects', 'creator_outcomes', 'creator_background', 'creator_profile_settings')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -181,6 +183,13 @@ declare
   ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
   -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
   discover_controls text[] := array['app_discover_settings', 'app_reset_discover_learning', 'app_set_discover_personalised'];
+  -- SP-MVP-EXT-001 stream A foundations: the taxonomy (20270104000000), the member focus store (20270104100000)
+  -- and the creator profile store (20270104200000).
+  taxonomy_fns text[] := array['app_founder_taxonomy_activate', 'app_founder_taxonomy_changes', 'app_founder_taxonomy_edit', 'app_founder_taxonomy_load',
+                               'app_founder_taxonomy_version', 'app_founder_taxonomy_versions', 'app_taxonomy'];
+  focus_fns text[] := array['app_clear_my_focus', 'app_grant_focus_consent', 'app_my_focus', 'app_remove_focus_area', 'app_set_focus_areas',
+                            'app_set_focus_intents', 'app_set_focus_paused', 'app_withdraw_focus_consent'];
+  creator_profile_fns text[] := array['app_clear_creator_profile', 'app_creator_profile', 'app_my_creator_profile', 'app_set_creator_profile'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -284,6 +293,15 @@ begin
   end if;
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_controls) x);
+  end if;
+  if to_regprocedure('public.app_taxonomy()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || taxonomy_fns) x);
+  end if;
+  if to_regprocedure('public.app_my_focus()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || focus_fns) x);
+  end if;
+  if to_regprocedure('public.app_my_creator_profile()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || creator_profile_fns) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

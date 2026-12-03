@@ -12,6 +12,10 @@
 // logged again if marking it failed) and sorted by id. Ids and times only.
 import { readFileSync } from 'node:fs'
 
+// The register's kinds and changes; focus_areas:changed (20270104100000) is
+// replayed by ops.reapply_focus_deletions, the rest by ops.reapply_deletions.
+const CHANGES = new Set(['account:deleted', 'account:restored', 'post:deleted', 'post:restored', 'comment:deleted', 'comment:restored', 'focus_areas:changed'])
+
 export function eventsFromLog(text) {
   const plain = text.replace(/\\"/g, '"').replace(/""/g, '"')
   const byId = new Map()
@@ -22,7 +26,7 @@ export function eventsFromLog(text) {
     } catch {
       continue
     }
-    if (typeof e.id !== 'number' || !['account', 'post', 'comment'].includes(e.kind) || !['deleted', 'restored'].includes(e.change)
+    if (typeof e.id !== 'number' || !CHANGES.has(`${e.kind}:${e.change}`)
         || typeof e.target_id !== 'string' || !/^[0-9a-f-]{36}$/.test(e.target_id) || Number.isNaN(Date.parse(e.occurred_at))) continue
     byId.set(e.id, { id: e.id, kind: e.kind, target_id: e.target_id, change: e.change, occurred_at: e.occurred_at })
   }
