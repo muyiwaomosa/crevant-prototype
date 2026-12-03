@@ -44,6 +44,14 @@ still not applied to member Production; switches stay off.
 
 Fresh reset ends at 20261231920000 (61 migrations). Held migrations untouched.
 
+## Round 2 integration (local, Dec 3)
+
+Branch `claude/ext-integration-2`, head B 020faff. tsc pass; Vitest 1559;
+node 353; taxonomy 48; loyalty sim 35; guards 154; members workflow 101;
+DB suite 71 migrations, 73 checks; rollback chain 231/0; Production compat
+136/136; staging dry run applies exactly 20270104000000 to 20270111000000;
+mvp-ext-journey 26+34; publishing-journey 57/57. Package: docs/sp-mvp-ext-001/19.
+
 ## Next
 
 1. Integrated database release: DATABASE-RELEASE.md (staging apply, Production check, Production apply; founder gates G1 to G3). Staging frontend moved to `main` dddcfc9 (8167c9e).

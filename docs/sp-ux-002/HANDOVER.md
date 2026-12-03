@@ -33,6 +33,22 @@ D03 package: `13-D03-AI-RECOMMENDATION.md`. Journey 26/26, DB suite 991,
 Production compat sweep 136/136. Nothing hosted touched. Next: staging
 validation (needs your workflow run), stream D after FR-01 and group 1.
 
+**Round 2 (Dec 3, later).** Everything is integrated on
+`claude/ext-integration-2`, head B = 020faff (no PR): held guard, A2
+preferences and P18 (20270108000000), B2 classification corrections
+(20270109000000), C2 Clique loyalty engine with the founder's Dec 3 loyalty
+decisions (20270110000000), D Discover ranking (20270111000000), and the
+SP-UX-002 publishing refinement (7eb5056). Ten migrations held, eleven
+switches off. Evidence: Vitest 1559, node 353, guards 154, members workflow
+101, DB suite 71 migrations and 73 checks, rollbacks 231/0, compat 136/136,
+staging dry run (exactly the ten), journeys 26+34 and publishing 57/57.
+Founder package: `docs/sp-mvp-ext-001/19-CONSOLIDATED-PACKAGE.md` (12
+deliverables, staging action, schedule, 21 consolidated decisions); status in
+18, release plan in 17. The staging action needs a merge to `main`, which
+deploys the inert frontend and the publishing refinement to app.splitpost.ca,
+so it waits for the founder. Member Production also needs the official
+account migration 20261225000000 released out of order (not built yet).
+
 ## 1. Where things stand
 
 | Priority | Scope | State |
