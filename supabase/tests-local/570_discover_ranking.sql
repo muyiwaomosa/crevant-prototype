@@ -17,6 +17,11 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- Posts left by earlier tests in the same database would compete for the
+-- ranked places; inside this rolled-back transaction only the fixtures' posts are live.
+update social.posts set deleted_at = now()
+ where deleted_at is null and hidden_at is null and author_id::text not like '00000000-0000-4000-8000-00000b57%';
+
 create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-00000b57' || n)::uuid $$;
 grant execute on function pg_temp.u(text) to authenticated, anon, service_role;
 create function pg_temp.call_as(m text, sql text) returns jsonb language plpgsql as $$
