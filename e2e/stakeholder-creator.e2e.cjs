@@ -189,7 +189,7 @@ J.run(async (browser) => {
       await cleo.page.screenshot({ path: require('node:path').join(process.env.SHOTS, `${name}-phone.png`) })
       await cleo.page.setViewportSize({ width: 1280, height: 900 })
     }
-    await shot(`${APP}/app/profile`, 'profile-own', cleo.page.getByTestId('insights-entry'))
+    await shot(`${APP}/app/profile`, 'profile-own', cleo.page.getByTestId('profile-counts'))
     await shot(`${APP}/app/u/${userN}`, 'profile-public', cleo.page.getByTestId('profile-counts'))
     const main = cleo.page.locator('main').first()
     for (const [route, name] of [['/app', 'home'], ['/app/clique', 'clique'], ['/app/discover', 'discover'], ['/app/new', 'create'], ['/app/split', 'my-split']]) {

@@ -279,6 +279,18 @@ function noticeText(n: MemberNotice): { title: string; body: string } {
         title: 'Your appeal was reviewed',
         body: 'We kept the original decision.',
       }
+    // UX-50: a moderator removed your cover (the cover image only; your profile stays visible).
+    case 'cover_removed':
+      return {
+        title: 'We removed your cover image',
+        body: `A moderator found it broke our community guidelines${why ? ` (${why})` : ''}. Your profile shows the Splitpost cover. You can choose another cover.`,
+      }
+    default:
+      // A kind this version doesn't know yet: never a broken page.
+      return {
+        title: 'A notice about your account',
+        body: 'A moderator reviewed something on your account.',
+      }
   }
 }
 

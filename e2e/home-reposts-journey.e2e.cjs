@@ -246,9 +246,11 @@ async function signIn(page, email) {
       }
     }
 
-    // 2. Home, All (the Clique first, then everyone, newest first).
+    // 2. Home (UX-49: one default feed, no filter strip; the Clique first, then everyone, newest first).
     await page.goto(`${APP}/app`)
     await loadAll()
+    check('UX-49: Home has no All / Following / My Clique strip', (await page.getByRole('radiogroup').count()) === 0 && (await page.getByTestId('home-filter').count()) === 0)
+    check('UX-49: the Clique row stays on Home (catch-up for unseen Clique posts)', (await page.getByTestId('clique-row').locator('a[href^="/app/catch-up/"]').count()) > 0)
     {
       const list = await shown()
       const card = await readCard()
@@ -259,41 +261,38 @@ async function signIn(page, email) {
       await xCard().first().scrollIntoViewIfNeeded()
       await screenChecks(page, 'Home with a post reposted by three people')
     }
-    // Following: exactly the server's order (no Clique first), across both pages; then a refresh.
-    await page.getByRole('radiogroup', { name: 'Show on Home' }).getByRole('radio', { name: 'Following' }).click()
-    await page.waitForURL(/[?&]feed=following/)
-    await page.waitForTimeout(300)
-    await loadAll()
-    const followingShown = await shown()
-    check('Following shows the server\'s list in its order, each post once, X\'s post once', JSON.stringify(followingShown) === JSON.stringify(ids(all20)), `${followingShown.length} cards`)
-    check('…with the same attribution', (await readCard()).line === 'Ama Reposter and 2 others reposted')
+    // The default feed is the server's default list in its order, after the unseen Clique posts that lead it; then a refresh.
+    const firstGroup = async () => page.locator('[data-testid="clique-first-group"] [data-testid="post-permalink"]').evaluateAll((els) => els.map((e) => e.getAttribute('href').replace('/app/post/', '')))
+    const defaultShown = await shown()
+    {
+      const lead = await firstGroup()
+      check('the default Home shows the server\'s default list in its order (after the Clique-first posts), each post once, X\'s post once', JSON.stringify(defaultShown.slice(lead.length)) === JSON.stringify(ids(all20).filter((p) => !lead.includes(p))) && JSON.stringify([...defaultShown].sort()) === JSON.stringify([...ids(all20)].sort()), `${defaultShown.length} cards, ${lead.length} first`)
+      check('…with the same attribution', (await readCard()).line === 'Ama Reposter and 2 others reposted')
+    }
     await page.reload()
     await loadAll()
-    check('after a refresh: the same cards in the same order', JSON.stringify(await shown()) === JSON.stringify(followingShown))
-    await page.getByRole('radiogroup', { name: 'Show on Home' }).getByRole('radio', { name: 'My Clique' }).click()
-    await page.waitForURL(/[?&]feed=clique/)
-    await xCard().first().waitFor()
-    {
-      const card = await readCard()
-      check('My Clique: one card for X\'s post, the same attribution', card.n === 1 && card.line === 'Ama Reposter and 2 others reposted', card.line)
-      await screenChecks(page, 'Home, My Clique, with a reposted post')
-    }
+    check('after a refresh: the same cards, each once', JSON.stringify([...(await shown())].sort()) === JSON.stringify([...defaultShown].sort()))
+    // An old ?feed= address (before UX-49) opens the same default feed.
+    await page.goto(`${APP}/app?feed=clique`)
+    await loadAll()
+    check('UX-49: an old ?feed=clique address shows the default feed, with no strip', JSON.stringify([...(await shown())].sort()) === JSON.stringify([...defaultShown].sort()) && (await page.getByRole('radiogroup').count()) === 0)
 
     // 3. E reposts: attribution updates, the card does not move.
     const at = (rows) => xRow(rows)[0] && xRow(rows)[0].activity_at
     await must(token.e, 'app_repost', { p_post: xPost })
     let after = await serverList('all', 20)
     check('a fourth reposter E: still one row, at the same time, in the same place', JSON.stringify(ids(after)) === JSON.stringify(ids(all20)) && at(after) === at(all20))
-    await page.goto(`${APP}/app?feed=following`)
+    await page.goto(`${APP}/app`)
     await loadAll()
-    check('…and on Home: "Ama Reposter and 3 others reposted", in the same place', (await readCard()).line === 'Ama Reposter and 3 others reposted' && JSON.stringify(await shown()) === JSON.stringify(followingShown), (await readCard()).line)
+    const sameSet = async () => JSON.stringify([...(await shown())].sort()) === JSON.stringify([...defaultShown].sort())
+    check('…and on Home: "Ama Reposter and 3 others reposted", still one card', (await readCard()).line === 'Ama Reposter and 3 others reposted' && (await readCard()).n === 1 && (await sameSet()), (await readCard()).line)
     // A undoes: the next earliest reposter is named first; the card stays put.
     await must(token.a, 'app_unrepost', { p_post: xPost })
     after = await serverList('all', 20)
     check('A undoes: the card does not move', JSON.stringify(ids(after)) === JSON.stringify(ids(all20)) && at(after) === at(all20))
     await page.reload()
     await loadAll()
-    check('…and reads "Ben Reposter and 2 others reposted"', (await readCard()).line === 'Ben Reposter and 2 others reposted' && JSON.stringify(await shown()) === JSON.stringify(followingShown), (await readCard()).line)
+    check('…and reads "Ben Reposter and 2 others reposted"', (await readCard()).line === 'Ben Reposter and 2 others reposted' && (await readCard()).n === 1 && (await sameSet()), (await readCard()).line)
     // A redoes: never moves it.
     await must(token.a, 'app_repost', { p_post: xPost })
     after = await serverList('all', 20)
@@ -303,7 +302,7 @@ async function signIn(page, email) {
     {
       const list = await shown()
       const card = await readCard()
-      check('…and Home (All) still shows it once, "Ama Reposter and 3 others reposted"', card.n === 1 && card.line === 'Ama Reposter and 3 others reposted', card.line)
+      check('…and Home still shows it once, "Ama Reposter and 3 others reposted"', card.n === 1 && card.line === 'Ama Reposter and 3 others reposted', card.line)
       check('coverage after undo and redo: every followed post exactly once', coverage(list) && list.length === expected.length + 1)
     }
     check('read-only: no repost award or ledger row for D', sql(`select count(*) from sim.points_ledger where member_id = '${id.d}'`) === '0')
@@ -344,14 +343,8 @@ async function signIn(page, email) {
     await loadAll()
     {
       const list = await shown()
-      check('on D\'s Home (All): none of D\'s own posts, not Z\'s post, X\'s post once with the same attribution', !list.some((p) => ownPosts.includes(p) || p === zPost) && (await readCard()).line === 'Ama Reposter and 3 others reposted' && list.filter((p) => p === xPost).length === 1)
+      check('on D\'s Home: none of D\'s own posts, not Z\'s post, X\'s post once with the same attribution', !list.some((p) => ownPosts.includes(p) || p === zPost) && (await readCard()).line === 'Ama Reposter and 3 others reposted' && list.filter((p) => p === xPost).length === 1)
       check('coverage after D\'s own reposts: every followed post exactly once', coverage(list) && list.length === expected.length + 1, `${list.length} cards`)
-    }
-    for (const f of ['following', 'clique']) {
-      await page.goto(`${APP}/app?feed=${f}`)
-      await loadAll()
-      const list = await shown()
-      check(`on D's Home (${f === 'clique' ? 'My Clique' : 'Following'}), every page: none of D's own posts, not Z's post`, list.length > 0 && !list.some((p) => ownPosts.includes(p) || p === zPost))
     }
     await ctx.close()
   } catch (e) {

@@ -214,7 +214,7 @@ export function OwnCoverButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="absolute right-3 top-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/90 px-3.5 text-sm font-semibold text-ink-900 shadow-sm backdrop-blur hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="absolute bottom-3 right-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/90 px-3.5 text-sm font-semibold text-ink-900 shadow-sm backdrop-blur hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         data-testid="cover-edit"
       >
         <Camera className="size-4" aria-hidden="true" />

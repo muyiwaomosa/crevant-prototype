@@ -42,6 +42,19 @@ const tourTo = (stop) => async (page) => {
 const PEPPER = '20000000-0000-4000-8000-000000000006'
 const tab = (name) => async (page) => page.getByRole('tab', { name }).click()
 const COVER_PHOTO = path.join(__dirname, '..', 'public', 'media', 'tour', 'posts', 'theo-trail.jpg')
+// UX-50/51: the profile's order and what it no longer holds.
+async function profileChecks(page, own) {
+  for (const id of ['owner-entries', 'insights-entry', 'help-entry', 'settings-entry']) if ((await page.locator(`[data-testid="${id}"]`).count()) !== 0) throw new Error(`the profile shows ${id}`)
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="profile"] [data-testid]')]
+      .map((e) => e.getAttribute('data-testid'))
+      .filter((t) => ['profile-cover-band', 'profile-picture', 'profile-identity', 'profile-counts', 'profile-actions', 'profile-posts'].includes(t)),
+  )
+  const want = ['profile-cover-band', 'profile-picture', 'profile-identity', 'profile-counts', 'profile-actions', 'profile-posts']
+  if (JSON.stringify(order) !== JSON.stringify(want)) throw new Error(`profile order ${order.join(',')}`)
+  if (own && (await page.getByRole('link', { name: 'Edit profile' }).count()) !== 1) throw new Error('no Edit profile')
+  for (const t of ['header-insights', 'header-settings']) if ((await page.locator(`[data-testid="${t}"]`).count()) !== 1) throw new Error(`no ${t}`)
+}
 const SCREENS = {
   home: { url: '/app', ready: '[data-testid="clique-row"]' },
   score: { url: '/app', ready: '[data-testid="score-chip"]', act: async (page) => page.click('[data-testid="score-chip"]'), after: '[role="dialog"]' },
@@ -123,8 +136,9 @@ const SCREENS = {
   'discover-no-topics': { url: '/app/discover?sp=no_topics', ready: '[data-testid="for-you-creators"]', full: true },
   composer: { url: '/app/new', ready: '[data-testid="topic-prompt"]' },
   // SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks the harness state).
-  'profile-own': { url: '/app/profile', ready: '[data-testid="profile-header"]', full: true },
-  'profile-other': { url: '/app/u/priya', ready: '[data-testid="profile-header"]', full: true },
+  // UX-50/51: the Cobalt Signature header; no Insights, Help or Settings rows on the profile (they are in the header and Settings).
+  'profile-own': { url: '/app/profile', ready: '[data-testid="profile-header"]', full: true, act: async (page) => profileChecks(page, true) },
+  'profile-other': { url: '/app/u/priya', ready: '[data-testid="profile-header"]', full: true, act: async (page) => profileChecks(page, false) },
   'profile-shared': { url: '/app/profile?tab=shared', ready: '[data-testid="shared-item"]', full: true },
   'profile-shared-empty': { url: '/app/profile?tab=shared&h=early', ready: '[data-testid="profile-shared-empty"]', prep: "document.querySelector('[data-testid=\"profile-tabs\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80)" },
   'split-unified': { url: '/app/split', ready: '[data-testid="split-points-hero"]', full: true },
@@ -133,7 +147,20 @@ const SCREENS = {
   // SP-UX-001 r2: the header's Insights hub and Settings, Boost (a stub), a card's action row, Repost, Post insights
   // as a page, the Reposts tab, and swipe-to-dismiss (a drag on the handle, with reduced motion as this run's context).
   insights: { url: '/app/insights', ready: '[data-testid="audience-summary"]', full: true },
-  settings: { url: '/app/settings', ready: '[data-testid="settings-list"]' },
+  // UX-51: Help & getting started first in Settings, Sign out the last thing on the page.
+  settings: {
+    url: '/app/settings',
+    ready: '[data-testid="settings-list"]',
+    act: async (page) => {
+      if ((await page.locator('[data-testid="settings-help"][href="/app/help"]').count()) !== 1) throw new Error('Settings has no Help & getting started')
+      const last = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('[data-testid="member-column"] a, [data-testid="member-column"] button')]
+        return all[all.length - 1]?.closest('[data-testid="settings-sign-out"]') ? 'sign-out' : all[all.length - 1]?.textContent
+      })
+      if (last !== 'sign-out') throw new Error(`the last control in Settings is ${last}`)
+    },
+    full: true,
+  },
   // SP-UX-001 UX-22: Boost your score from app_boost_overview, before it (the schedule), at the daily limit, and an activity's sheet.
   boost: { url: '/app/boost', ready: '[data-testid="boost-body"]', full: true },
   // Ways to earn, scrolled into view (the founder acceptance set).
@@ -171,28 +198,25 @@ const SCREENS = {
     prep: "[...document.querySelectorAll('[data-testid=\"post\"]')].find((p) => p.textContent.includes('Golden hour'))?.scrollIntoView({ block: 'center' })",
   },
   'home-empty': { url: '/app?sp=emptyhome', ready: '[data-testid="quiet-feed"]' },
-  // SP-UX-002 M4: Home from app_home_feed_page (one card per original post, "A and 2 others reposted"),
-  // the All / Following / My Clique choice (arrow keys move it), and another member's Reposts with profile_reposts on.
+  // SP-UX-002 M4: Home from app_home_feed_page (one card per original post, "A and 2 others reposted").
+  // UX-49: no All / Following / My Clique strip; the default feed has every followed post and repost once,
+  // never the member's own, with the Clique row (catch-up) above it.
   'home-reposts': { url: '/app?sp=reposts', ready: '[data-testid="reposted-by"]', full: true },
-  'home-following': { url: '/app?sp=reposts&feed=following', ready: '[data-testid="home-filter"] [data-filter="following"][aria-checked="true"]', full: true },
-  'home-clique': { url: '/app?sp=reposts&feed=clique', ready: '[data-testid="home-filter"] [data-filter="clique"][aria-checked="true"]', full: true },
-  'home-filter-keys': {
+  'home-default': {
     url: '/app?sp=reposts',
     ready: '[data-testid="reposted-by"]',
     act: async (page) => {
-      await page.focus('[data-testid="home-filter"] [data-filter="all"]')
-      await page.keyboard.press('ArrowRight')
-      await page.waitForFunction(() => document.activeElement?.getAttribute('data-filter') === 'following' && new URL(location.href).searchParams.get('feed') === 'following')
-      // Following loads afresh: wait for its cards before reading them.
-      await page.waitForSelector('[data-testid="home-feed"][data-filter="following"][data-loaded="true"]')
+      await page.waitForSelector('[data-testid="home-feed"][data-loaded="true"]')
       await page.waitForFunction(() => document.querySelectorAll('[data-testid="reposted-by"]').length === 3 && document.querySelectorAll('[data-testid="post"]').length === 7)
+      if ((await page.locator('[data-testid="home-filter"], [role="radiogroup"], [role="tablist"]').count()) !== 0) throw new Error('Home shows a filter strip (UX-49)')
+      if ((await page.locator('[data-testid="clique-row"] a[href^="/app/catch-up/"]').count()) === 0) throw new Error('the Clique row has no catch-up link')
       const lines = await page.locator('[data-testid="reposted-by"]').allInnerTexts()
       const want = ['Marcus Bell and 2 others reposted', 'Lena Fischer and Jordan Ellis reposted', 'Priya Raman reposted']
       if (JSON.stringify(lines.map((l) => l.trim())) !== JSON.stringify(want)) throw new Error(`attribution lines: ${JSON.stringify(lines)}`)
       if ((await page.locator('[data-testid="post"]', { hasText: 'Market morning in Marrakech' }).count()) !== 1) throw new Error('the reposted post is not shown exactly once')
       if ((await page.locator('[data-testid="post"]', { hasText: 'Pepper soup' }).count()) !== 0) throw new Error('Home lists the member\'s own post (UX-43)')
     },
-    after: '[data-testid="home-filter"] [data-filter="following"][aria-checked="true"]',
+    after: '[data-testid="clique-row"]',
   },
   // SP-UX-002 M4 (UX-44): the Followers / Following lists (your own; someone else's with follow_lists_public on), and the count links.
   'follow-list-own': { url: '/app/u/ada/followers', ready: '[data-testid="follow-row"]', full: true },
@@ -356,6 +380,49 @@ const SCREENS = {
       if (f !== '0.4,0.62') throw new Error(`the arrow keys left the focal point at ${f}`)
     },
     after: '[data-testid="cover-focus"]',
+  },
+  // UX-50: the saved, repositioned and removed states (the harness keeps the change for the page's life).
+  'cover-saved': {
+    url: '/app/profile?ih=nocover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.setInputFiles('[data-testid="cover-file"]', COVER_PHOTO)
+      await page.locator('[data-testid="cover-cropper"]').waitFor()
+      await page.getByRole('button', { name: 'Save cover' }).click()
+      await page.locator('[data-testid="cover-editor"]').waitFor({ state: 'detached', timeout: 8000 })
+      await page.locator('[data-testid="profile-cover-band"] [data-testid="custom-cover"]').waitFor()
+      if ((await page.getByRole('button', { name: 'Edit cover' }).count()) !== 1) throw new Error('no Edit cover after saving')
+    },
+    after: '[data-testid="toast-region"] [role="status"]',
+  },
+  'cover-repositioned': {
+    url: '/app/profile?ih=cover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.getByRole('button', { name: 'Reposition' }).click()
+      const point = page.locator('[data-testid="cover-focus"]')
+      await point.focus()
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+      await page.getByRole('button', { name: 'Save position' }).click()
+      await page.locator('[data-testid="cover-editor"]').waitFor({ state: 'detached', timeout: 8000 })
+      await page.waitForFunction(() => document.querySelector('[data-testid="profile-cover-band"] [data-testid="custom-cover"]')?.style.objectPosition === '50% 42%', null, { timeout: 8000 })
+    },
+    after: '[data-testid="toast-region"] [role="status"]',
+  },
+  'cover-removed': {
+    url: '/app/profile?ih=cover',
+    ready: '[data-testid="cover-edit"]',
+    act: async (page) => {
+      await page.click('[data-testid="cover-edit"]')
+      await page.getByRole('button', { name: 'Remove cover' }).click()
+      await page.locator('[data-testid="cover-remove-confirm"]').getByRole('button', { name: 'Remove', exact: true }).click()
+      await page.locator('[data-testid="cover-editor"]').waitFor({ state: 'detached', timeout: 8000 })
+      await page.locator('[data-testid="profile-cover-band"] [data-testid="custom-cover"]').waitFor({ state: 'detached', timeout: 8000 })
+      if ((await page.getByRole('button', { name: 'Add cover' }).count()) !== 1) throw new Error('no Add cover after removing')
+    },
+    after: '[data-testid="toast-region"] [role="status"]',
   },
   'cover-remove': {
     url: '/app/profile?ih=cover',
