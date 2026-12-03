@@ -89,7 +89,10 @@ begin
                               'app_founder_ads_lifecycle',
                               -- 20270104000000 adds the taxonomy versions, loading, activation and edits; checked in 059.
                               'app_founder_taxonomy_activate', 'app_founder_taxonomy_changes', 'app_founder_taxonomy_edit', 'app_founder_taxonomy_load',
-                              'app_founder_taxonomy_version', 'app_founder_taxonomy_versions'))
+                              'app_founder_taxonomy_version', 'app_founder_taxonomy_versions',
+                              -- 20270105000000 adds content classification (status, review, settings); checked in 062.
+                              'app_founder_classification_decide', 'app_founder_classification_retry', 'app_founder_classification_review',
+                              'app_founder_classification_status', 'app_founder_set_classification_settings'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

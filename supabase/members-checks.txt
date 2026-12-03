@@ -65,3 +65,5 @@
 059_taxonomy_foundation.sql 20270104000000
 060_member_focus_store.sql 20270104100000
 061_creator_profile_store.sql 20270104200000
+062_classification_queue.sql 20270105000000
+063_classification_isolation.sql 20270105000000

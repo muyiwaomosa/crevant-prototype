@@ -209,7 +209,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // BL-009 (founder, Nov 28): the waitlist migrations stay off member Production until a reviewed change releases them.
   // UX-004-05: the official account, sponsored distribution to several categories and the official account's acceptance refinements stay off member Production until UX-004 is approved for it.
   // SP-GAM-003 Production release (founder, Nov 29): the Connection Economy, the Discover corrections and the qualification basis guard are released, independent of the held ones.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000'])
+  // SP-MVP-EXT-001 stream B (classification foundations): held until the founder approves classification for member Production (D03).
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270105000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))

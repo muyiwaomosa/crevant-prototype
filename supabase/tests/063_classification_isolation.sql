@@ -1,0 +1,59 @@
+-- Staging-safe, read-only: SP-MVP-EXT-001 stream B (20270105000000). Labels
+-- stay where they are (DI-04, DI-05, PS-02): no function outside the
+-- classification functions reads or writes the intel schema, so Home,
+-- Discover, ads, creator insights and every other reader ignore labels; no
+-- view reads it; and the classification functions read no member data
+-- beyond what they need (never focus areas, interests, messages or comments).
+-- Catalog reads only. Skipped until applied.
+
+\set ON_ERROR_STOP on
+select to_regnamespace('intel') is not null as classification_applied \gset
+\if :classification_applied
+
+do $$
+declare
+  allowed text[] := array[
+    'public.svc_classify_gate', 'public.svc_classify_taxonomy', 'public.svc_classify_claim', 'public.svc_classify_release',
+    'public.svc_classify_complete', 'public.svc_classify_run_done',
+    'public.app_founder_classification_status', 'public.app_founder_classification_review', 'public.app_founder_classification_decide',
+    'public.app_founder_classification_retry', 'public.app_founder_set_classification_settings',
+    'public.app_my_post_labels', 'public.app_remove_post_label'];
+  readers text[];
+  views text[];
+  nosy text[];
+begin
+  select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into readers
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname not in ('intel', 'pg_catalog', 'information_schema')
+    and p.prosrc ~ 'intel\.'
+    and (n.nspname || '.' || p.proname) <> all (allowed);
+  if cardinality(readers) > 0 then
+    raise exception 'FAIL: classification isolation: functions outside the classification set read the intel schema: %', readers;
+  end if;
+  select coalesce(array_agg(c.oid::regclass::text), '{}') into views
+  from pg_class c where c.relkind in ('v', 'm') and pg_get_viewdef(c.oid) ~ 'intel\.';
+  if cardinality(views) > 0 then
+    raise exception 'FAIL: classification isolation: views read the intel schema: %', views;
+  end if;
+  -- Named guarantees, in case a reader is ever added to the allow-list by mistake.
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where (n.nspname = 'ads' or p.proname in ('app_discover_feed', 'app_discover', 'app_home_feed_page', 'app_feed',
+                    'app_creator_insights', 'app_my_audience_summary', 'app_my_top_posts', 'app_post_insights_detail',
+                    'app_suggested_creators', 'app_discover_people'))
+               and p.prosrc ~ '(intel\.|post_labels|classification_jobs)') then
+    raise exception 'FAIL: classification isolation: Home, Discover, ads or creator insights read labels';
+  end if;
+  -- The classification functions never read focus areas, interests, messages or comments.
+  select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into nosy
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where (n.nspname = 'intel' or (n.nspname || '.' || p.proname) = any (allowed))
+    and p.prosrc ~* '(member_topics|creator_topics|focus\.|messages|social\.comments|profile_details|ops\.connections)';
+  if cardinality(nosy) > 0 then
+    raise exception 'FAIL: classification isolation: classification functions read member data: %', nosy;
+  end if;
+  raise notice 'PASS: classification isolation: only the % classification functions touch labels; Home, Discover, ads and creator insights never do; no member data is read', cardinality(allowed);
+end $$;
+
+\else
+\echo 'Skipped 063_classification_isolation.sql: 20270105000000 is not applied here.'
+\endif

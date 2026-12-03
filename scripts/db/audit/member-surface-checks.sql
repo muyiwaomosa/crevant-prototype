@@ -398,6 +398,14 @@ begin
     expected := expected || array['public.app_my_creator_profile()', 'public.app_set_creator_profile(jsonb)', 'public.app_clear_creator_profile()',
                                   'public.app_creator_profile(uuid)'];
   end if;
+  -- SP-MVP-EXT-001 stream B (20270105000000): content classification, switched off. The author's own
+  -- labels and their removal; the founder's status, review, decision, retry and settings.
+  if to_regprocedure('public.app_my_post_labels(uuid)') is not null then
+    expected := expected || array['public.app_my_post_labels(uuid)', 'public.app_remove_post_label(bigint)',
+                                  'public.app_founder_classification_status()', 'public.app_founder_classification_review(integer)',
+                                  'public.app_founder_classification_decide(bigint,text,text)', 'public.app_founder_classification_retry(bigint,text)',
+                                  'public.app_founder_set_classification_settings(numeric,numeric,numeric,numeric,boolean,text,text,text,text,text)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;
@@ -435,7 +443,7 @@ begin
     into actual
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads')
+  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads', 'intel')
     and pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE');
   -- Normalise argument lists to the same spelling as the allow-list (no spaces after commas).
   actual := (select coalesce(array_agg(replace(a, ', ', ',') order by 1), '{}') from unnest(actual) a);
@@ -452,7 +460,7 @@ begin
     into anon_fns
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads')
+  where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'ads', 'intel')
     and pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE');
   anon_fns := (select coalesce(array_agg(a), '{}') from unnest(anon_fns) a where a <> all (anon_allowed));
   if cardinality(anon_fns) > 0 then
@@ -664,7 +672,7 @@ declare
   r text;
   off text[];
 begin
-  foreach s in array array['ops', 'social', 'waitlist_api', 'ads'] loop
+  foreach s in array array['ops', 'social', 'waitlist_api', 'ads', 'intel'] loop
     if exists (select 1 from pg_catalog.pg_namespace where nspname = s) then
       foreach r in array array['anon', 'authenticated'] loop
         if pg_catalog.has_schema_privilege(r, s, 'USAGE') then
@@ -675,7 +683,7 @@ begin
   end loop;
   select coalesce(array_agg(c.oid::regclass::text), '{}') into off
   from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-  where n.nspname in ('public', 'ops', 'social', 'ads') and c.relkind in ('r', 'p') and not c.relrowsecurity;
+  where n.nspname in ('public', 'ops', 'social', 'ads', 'intel') and c.relkind in ('r', 'p') and not c.relrowsecurity;
   if cardinality(off) > 0 then
     raise exception 'FAIL: row level security is off on: %', off;
   end if;
