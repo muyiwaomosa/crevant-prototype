@@ -6,7 +6,8 @@
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-taxonomy-review.sql
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING TAXONOMY REVIEW' -f ...
 --
--- Drops the five member and founder functions, the two review tables, the
+-- Drops the five member and founder functions, Discover's consent reader
+-- (discover.focus_consents, integration 3), the two review tables, the
 -- standard check, the focus consent trigger, the Discover settings register
 -- trigger and its recovery function; removes the taxonomy_delegated_review
 -- switch and only that name from the switch list, and only discover_settings
@@ -39,7 +40,8 @@ declare
     'public.app_founder_taxonomy_set_delegate(uuid, boolean, text)', 'public.app_founder_taxonomy_delegates()',
     'public.app_founder_taxonomy_review_records(bigint)', 'public.app_my_personalisation_copy()',
     'taxonomy.mapping_is_standard(bigint, text, text, text)', 'focus.require_high_consent()',
-    'discover.register_behavioural_off()', 'ops.reapply_discover_settings_withdrawals(jsonb, timestamptz)'];
+    'discover.register_behavioural_off()', 'ops.reapply_discover_settings_withdrawals(jsonb, timestamptz)',
+    'discover.focus_consents(uuid)'];
 begin
   if current_setting('crevant.rollback_mode') not in ('check', 'apply') then
     raise exception 'mode must be check or apply';
@@ -76,7 +78,7 @@ begin
   if exists (select 1 from pg_proc p
              where p.oid not in (select to_regprocedure(x) from unnest(own) x)
                and p.oid not in ('public.app_features()'::regprocedure, 'discover.member_targets(uuid)'::regprocedure)
-               and p.prosrc ~ '(review_delegates|mapping_review_records|mapping_is_standard|app_taxonomy_delegate_review_mapping|app_founder_taxonomy_set_delegate|app_founder_taxonomy_delegates|app_founder_taxonomy_review_records|app_my_personalisation_copy|require_high_consent|register_behavioural_off|reapply_discover_settings_withdrawals|''taxonomy_delegated_review''|''discover_settings'')') then
+               and p.prosrc ~ '(review_delegates|mapping_review_records|mapping_is_standard|app_taxonomy_delegate_review_mapping|app_founder_taxonomy_set_delegate|app_founder_taxonomy_delegates|app_founder_taxonomy_review_records|app_my_personalisation_copy|require_high_consent|register_behavioural_off|reapply_discover_settings_withdrawals|focus_consents|''taxonomy_delegated_review''|''discover_settings'')') then
     raise exception 'refused, nothing changed: another function uses an object of 20270112000000';
   end if;
 end $$;
@@ -249,6 +251,7 @@ $$;
 comment on function discover.member_targets(uuid) is 'The member''s Discover targets (declared interests, aspirations through outcomes, capabilities and topics with the context rule, the dimension''s topics and interests, behavioural interests when turned on, and the context anchors), weighted by the active parameters; priorities multiply, never exclude. Computed on read; nothing stored. Server use only.';
 revoke all on function discover.member_targets(uuid) from public, anon, authenticated, service_role;
 -- End of the restored functions.
+drop function discover.focus_consents(uuid);
 
 delete from ops.feature_switches where feature = 'taxonomy_delegated_review';
 select pg_temp.narrow('ops.feature_switches', 'feature_switches_feature_check', 'feature', 'taxonomy_delegated_review');

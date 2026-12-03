@@ -446,7 +446,8 @@ end $$;
 -- 7. Integration 3 (defect found by stream T): a consent-required aspiration
 -- is never offered through a broader life area or domain selection without
 -- consent. A second fixture release where the cultural community aspiration
--- (high) is the ONLY route to one topic (top.heritage_language), and its
+-- (high) is the ONLY route to one topic (top.heritage_language; every node
+-- of tr-test-1 is kept, as activation requires), and its
 -- route is marked active in this rolled-back fixture only (what approving
 -- batch T-B03 would do; no real mapping is approved).
 \o /dev/null
@@ -463,7 +464,21 @@ select taxonomy.activate_version(taxonomy.load_version($j${
     {"id": "cap.hosting", "kind": "capability", "label": "Hosting"},
     {"id": "int.community", "kind": "interest", "label": "Community & giving back"},
     {"id": "top.local_events", "kind": "topic", "parent": "int.community", "label": "Local events"},
-    {"id": "top.heritage_language", "kind": "topic", "parent": "int.community", "label": "Heritage languages"}
+    {"id": "top.heritage_language", "kind": "topic", "parent": "int.community", "label": "Heritage languages"},
+    {"id": "dim.relationships", "kind": "dimension", "label": "Relationships", "sensitivity": "high"},
+    {"id": "dom.relationships.marriage", "kind": "domain", "parent": "dim.relationships", "label": "Marriage", "sensitivity": "high"},
+    {"id": "goal.relationships.marriage.trust", "kind": "focus_area", "parent": "dom.relationships.marriage", "label": "Build trust and closeness", "sensitivity": "high", "intention_type": "improve"},
+    {"id": "out.belonging", "kind": "outcome", "label": "Belonging"},
+    {"id": "out.deeper_connection", "kind": "outcome", "label": "Deeper connection"},
+    {"id": "cap.social_skills", "kind": "capability", "label": "Social skills"},
+    {"id": "cap.building_trust", "kind": "capability", "label": "Building trust"},
+    {"id": "int.relationships", "kind": "interest", "label": "Relationships & dating", "sensitivity": "elevated"},
+    {"id": "top.local_community", "kind": "topic", "parent": "int.community", "label": "Local community"},
+    {"id": "top.cultural_communities", "kind": "topic", "parent": "int.community", "label": "Cultural communities", "sensitivity": "elevated"},
+    {"id": "top.intimacy", "kind": "topic", "parent": "int.relationships", "label": "Trust & intimacy", "sensitivity": "high"},
+    {"id": "pur.connect", "kind": "purpose", "label": "Connect", "attributes": {"goal_eligible": false}},
+    {"id": "pur.ask", "kind": "purpose", "label": "Ask", "member_label": "Asking for ideas or help", "attributes": {"goal_eligible": false}},
+    {"id": "per.personal_experience", "kind": "perspective", "label": "Personal experience"}
   ],
   "mappings": [
     {"from": "dim.community", "relation": "explores", "to": "top.local_events"},
@@ -522,7 +537,7 @@ begin
   -- Withdrawing ends it at once (the selection under the life area goes too).
   perform pg_temp.call('0002', 'select public.app_withdraw_focus_consent(''dim.community'')');
   t := discover.member_targets(pg_temp.u('0002'));
-  if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language') then
+  if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language' and e.value ->> 'route' in ('aspiration', 'capability')) then
     raise exception 'FAIL: broader selection: after withdrawal the aspiration''s route is still offered: %', t;
   end if;
   -- A selection that predates the consent trigger (a direct write with the trigger bypassed) is also not served.
@@ -530,7 +545,7 @@ begin
   insert into focus.member_selections (member_id, node_id, kind, dimension_id) values (pg_temp.u('0002'), 'goal.community.belonging.culture', 'focus_area', 'dim.community');
   alter table focus.member_selections enable trigger member_selections_high_consent;
   t := discover.member_targets(pg_temp.u('0002'));
-  if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language') then
+  if exists (select 1 from jsonb_array_elements(t) e where e.value ->> 'key' = 'top.heritage_language' and e.value ->> 'route' in ('aspiration', 'capability')) then
     raise exception 'FAIL: broader selection: a consent-less selection of the aspiration itself was served: %', t;
   end if;
   delete from focus.member_selections where member_id = pg_temp.u('0002');

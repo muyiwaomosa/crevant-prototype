@@ -146,8 +146,16 @@ begin
   -- Integration 3: Discover reaches a consent-required aspiration only with an active consent to its life area,
   -- also through a broader selection.
   src := (select prosrc from pg_proc where oid = 'discover.member_targets(uuid)'::regprocedure);
-  if position('g.sensitivity <> ''high''' in src) = 0 or position('focus.member_consents' in src) = 0 then
+  if position('g.sensitivity <> ''high''' in src) = 0 or position('discover.focus_consents(p_member)' in src) = 0 then
     bad := bad || 'Discover can offer a consent-required aspiration through a broader life area without consent'::text;
+  end if;
+  src := (select prosrc from pg_proc where oid = 'discover.focus_consents(uuid)'::regprocedure);
+  if src is null or position('ops.feature_on(''focus_areas'')' in src) = 0 or position('personalisation_paused' in src) = 0
+     or position('ended_at is null' in src) = 0
+     or has_function_privilege('authenticated', 'discover.focus_consents(uuid)', 'EXECUTE')
+     or has_function_privilege('anon', 'discover.focus_consents(uuid)', 'EXECUTE')
+     or has_function_privilege('service_role', 'discover.focus_consents(uuid)', 'EXECUTE') then
+    bad := bad || 'discover.focus_consents is not behind the focus_areas switch, the pause and active consent, or is callable by a role'::text;
   end if;
 
   if cardinality(bad) > 0 then

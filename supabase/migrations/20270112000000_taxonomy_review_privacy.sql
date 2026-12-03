@@ -76,7 +76,8 @@
 --      discover.member_targets now reaches a high sensitivity aspiration (or
 --      one under a high sensitivity domain) only while the member holds an
 --      active express consent to its life area, whether it was chosen
---      directly or through a broader selection. No mapping is approved here.
+--      directly or through a broader selection, read through a new guarded
+--      reader discover.focus_consents. No mapping is approved here.
 
 -- ---------------------------------------------------------------------------
 -- 1. The switch, off (widened from the list in force).
@@ -507,7 +508,28 @@ revoke all on function public.app_features() from public, anon;
 grant execute on function public.app_features() to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 7. discover.member_targets: 20270111000000's definition, with one change in
+-- 7a. Discover's second (and last) reader of the focus store, beside
+-- discover.focus_selections and behind the same guards: the life areas the
+-- member holds an active express consent to, nothing while focus_areas is off
+-- or personalisation is paused. Server use only.
+
+create function discover.focus_consents(p_member uuid)
+returns text[]
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(pg_catalog.array_agg(distinct c.dimension_id), '{}')
+  from focus.member_consents c
+  where c.member_id = p_member and c.ended_at is null
+    and ops.feature_on('focus_areas')
+    and not coalesce((select st.personalisation_paused from focus.member_settings st where st.member_id = p_member), false);
+$$;
+comment on function discover.focus_consents(uuid) is 'The life areas (dimensions) the member holds an active express consent to, empty while focus_areas is off or personalisation is paused. Discover''s second reader of the focus store, used only to gate consent-required aspirations (20270112000000, integration 3). Server use only.';
+revoke all on function discover.focus_consents(uuid) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 7b. discover.member_targets: 20270111000000's definition, with one change in
 -- the goals step (integration 3, defect found by stream T): a consent
 -- required aspiration is never reached through a broader life area or domain
 -- selection without an active consent to that life area. Everything else is
@@ -548,8 +570,7 @@ begin
         -- Integration 3: an aspiration that needs express consent (high itself, or under a high domain) only
         -- with an active consent to its life area, chosen directly or through a broader life area or domain.
         and ((g.sensitivity <> 'high' and coalesce(dom.sensitivity, 'standard') <> 'high')
-             or exists (select 1 from focus.member_consents fc
-                        where fc.member_id = p_member and fc.dimension_id = sel.dimension_id and fc.ended_at is null))
+             or sel.dimension_id = any (discover.focus_consents(p_member)))
     ),
     -- Integration 2: only mappings in use (20270108000000: proposed_active or human reviewed active); a mapping
     -- pending human review is stored but never served, here as in taxonomy.usable_mappings().

@@ -24,6 +24,7 @@ check_then_apply "select to_regclass('taxonomy.review_delegates') is null and to
                     and to_regprocedure('public.app_my_personalisation_copy()') is null
                     and to_regprocedure('public.app_taxonomy_delegate_review_mapping(bigint, text, text, text, text, text, text)') is null
                     and to_regprocedure('focus.require_high_consent()') is null
+                    and to_regprocedure('discover.focus_consents(uuid)') is null
                     and to_regprocedure('ops.reapply_discover_settings_withdrawals(jsonb, timestamptz)') is null
                     and not exists (select 1 from pg_trigger where tgname in ('member_selections_high_consent', 'member_settings_behavioural_register'))
                     and to_regprocedure('public.app_founder_taxonomy_review_mapping(bigint, text, text, text, text, text, text)') is not null

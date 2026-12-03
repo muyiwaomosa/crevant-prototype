@@ -27,11 +27,13 @@ test('validation catches an unknown id, a wrong facet and an inactive purpose', 
   const d = clone(set)
   d.posts[0].expected.topics.push('top.not_a_topic')
   d.posts[1].expected.perspectives.push(d.posts[1].expected.topics[0] ?? 'top.marriage')
-  d.posts[2].expected.purpose_primary = 'pur.ask'
+  // Integration 3: stream T made pur.ask active in tx-0.2, so an id that is no purpose at all stands in.
+  d.posts[2].expected.purpose_primary = 'pur.not_a_purpose'
   const problems = validateEvalSet(d, tax).join('\n')
   assert.match(problems, /top\.not_a_topic is not an active topic/)
   assert.match(problems, /is not an active perspective/)
-  assert.match(problems, /pur\.ask is not an active purpose/)
+  assert.match(problems, /pur\.not_a_purpose is not an active purpose/)
+  assert.ok(!/pur\.ask is not an active purpose/.test(validateEvalSet(Object.assign(clone(set), {}), tax).join('\n')))
 })
 
 test('validation enforces the in-use mapping rule for problems and capabilities', () => {
@@ -83,10 +85,11 @@ test('validation: composition, split and markers', () => {
   assert.match(problems, /posts in calibration, not 100/)
 })
 
-test('the snapshot follows taxonomy.classifier_snapshot: active nodes only, no proposed Ask, outcomes off by default', () => {
+test('the snapshot follows taxonomy.classifier_snapshot: active nodes only, Ask offered (active since stream T), outcomes off by default', () => {
   const raw = tax.snapshot()
   assert.equal(raw.version, 'tx-0.2')
-  assert.ok(!raw.facets.purpose.includes('pur.ask'))
+  // Integration 3: the founder's direction included Ask; stream T made it active, so the classifier is offered it.
+  assert.ok(raw.facets.purpose.includes('pur.ask'))
   assert.deepEqual(raw.facets.outcome, [])
   assert.deepEqual(raw.facets.capability, [])
   for (const f of ['topic', 'purpose', 'problem', 'perspective']) for (const id of raw.facets[f]) assert.equal(tax.nodes.get(id).status, 'active')

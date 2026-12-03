@@ -119,6 +119,11 @@ begin
   if to_regprocedure('public.app_my_personalisation_copy()') is not null then
     allowed := allowed || 'public.app_my_personalisation_copy()'::regprocedure::oid || 'focus.require_high_consent()'::regprocedure::oid;
   end if;
+  -- Integration 3 (20270112000000): Discover's second reader, the active consents behind the same guards
+  -- (checked in 077), which gates consent-required aspirations.
+  if to_regprocedure('discover.focus_consents(uuid)') is not null then
+    allowed := allowed || 'discover.focus_consents(uuid)'::regprocedure::oid;
+  end if;
   readers := array(
     select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema', 'focus')
