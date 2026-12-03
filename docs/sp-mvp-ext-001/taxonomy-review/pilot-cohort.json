@@ -1,0 +1,60 @@
+{
+ "kind": "splitpost.pilot-creator-cohort-model",
+ "status": "assumption for review planning only: not a list of real people, not a recruitment target",
+ "assumptions": [
+  "Wave 1 is about eight creators (docs/PILOT-ACCESS.md: 'pilot creator wave 1'); the model has one archetype per seeded or planned creator subject, each standing for one creator.",
+  "Each archetype publishes on the taxonomy topics listed (content taxonomy tx-0.2 ids, the same ids as post classification and creator subjects, CR-07). A creator subject at interest level is narrowed to the topics its source names; a whole interest is never assumed.",
+  "Sources are the founder-approved landing use cases (src/public/landing/copy.ts useCases), the approved round 2 previews (P onboarding: creators Chris, Noor, Priya and Eli, the specialties list and the Amara Learn plus Create example) and the integrated journey's creator (scripts/e2e/mvp-ext-journey.mjs).",
+  "Sensitive subjects (faith, money stress, family) are included where a source names them: the landing page leads with Faith & Spirituality, and the previews' first example creator posts on budgeting and debt."
+ ],
+ "creators": [
+  {
+   "id": "pc.faith",
+   "label": "Faith and spiritual growth creator",
+   "source": "landing use case 'faith' (Faith & Spirituality), founder approved Nov 29",
+   "topics": ["top.faith_spirituality", "top.spiritual_practices", "top.purpose_values", "top.character", "top.wisdom"]
+  },
+  {
+   "id": "pc.growth",
+   "label": "Personal development creator",
+   "source": "landing use case 'growth' (Personal Development), founder approved Nov 29",
+   "topics": ["top.habits_productivity", "top.confidence", "top.mindset_resilience", "top.reflection_journaling", "top.decision_making", "top.gifts_strengths"]
+  },
+  {
+   "id": "pc.business",
+   "label": "Business and entrepreneurship creator",
+   "source": "landing use case 'business' (Business & Entrepreneurship), founder approved Nov 29",
+   "topics": ["top.entrepreneurship", "top.sales_marketing", "top.business_operations", "top.side_income", "top.leadership"]
+  },
+  {
+   "id": "pc.money_careers",
+   "label": "Money and careers creator",
+   "source": "previews P onboarding: Chris Mensah 'Shares about money and careers'; specialties Budgeting (Debt payoff, Family budgets, Saving for a home) and Investing (Index funds, Investing basics)",
+   "topics": ["top.personal_finance", "top.budgeting", "top.debt_repayment", "top.saving", "top.investing_basics", "top.family_finances", "top.career_growth", "top.job_search"]
+  },
+  {
+   "id": "pc.family",
+   "label": "Family life creator",
+   "source": "previews P onboarding: Noor Haddad 'Shares about family life'; specialties Family life (Big families, Blended families, Family traditions)",
+   "topics": ["top.family_life", "top.parenting", "top.blended_families", "top.celebrations", "top.home_living"]
+  },
+  {
+   "id": "pc.cooking",
+   "label": "Everyday cooking creator",
+   "source": "previews P onboarding: Priya Raman 'Budget-friendly weeknight cooking'; specialties Food & cooking (Weeknight meals, Baking, Growing your own)",
+   "topics": ["top.food_cooking", "top.nutrition"]
+  },
+  {
+   "id": "pc.comedy",
+   "label": "Everyday comedy creator",
+   "source": "previews P onboarding: Eli Brooks 'Something different: everyday comedy'",
+   "topics": ["top.comedy", "top.personal_stories"]
+  },
+  {
+   "id": "pc.careers_learning",
+   "label": "Practical career skills creator",
+   "source": "integrated journey creator (scripts/e2e/mvp-ext-journey.mjs: subjects int.learning and top.career_growth, 'I teach practical career skills', a leadership label proposal)",
+   "topics": ["top.career_growth", "top.learning_education", "top.leadership", "top.workplace_relationships"]
+  }
+ ]
+}

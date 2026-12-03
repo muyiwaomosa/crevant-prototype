@@ -22,13 +22,1607 @@
   }
  },
  "unassigned": [],
+ "pilot_plan": {
+  "definition": {
+   "priority": "an active focus area (aspiration) a member can choose, outside the \"Other or not sure\" domains, in its life area; consent is taken as given where the aspiration needs it",
+   "relevant_route": "an aspiration route (leads_to, needs, maps_to, inside the life area's explores context, as discover.member_targets) to a topic at least one modelled pilot creator publishes on",
+   "coverage": "the share of priorities with at least n relevant routes; n = 1, 2 (the headline) and 3",
+   "readers": {
+    "explores": "Discover: a life area's context (which topics count for its aspirations) and the dimension route",
+    "leads_to": "Discover: the aspiration route; classification (B2, switch classification_outcomes): derived outcomes",
+    "needs": "Discover: the aspiration route; classification (B2): derived capabilities",
+    "maps_to": "Discover: the aspiration route; classification (B2): derived capabilities"
+   },
+   "effort": {
+    "route": {
+     "delegate": 0.25,
+     "founder_batch": 0.5,
+     "founder_individual": 1,
+     "founder_with_counsel": 2,
+     "founder_deferred": 1
+    },
+    "sensitivity": {
+     "standard": 1,
+     "elevated": 1.5,
+     "high": 2
+    }
+   },
+   "minimum_set": "the smallest irreducible set of pending mappings that gives every aspiration the pilot cohort can serve at all its first relevant route (what all 149 would give at n = 1); found by removing mappings most sensitive first, so a less sensitive alternative is kept where one exists",
+   "depth_set": "added to the minimum set: the smallest further set that gives those aspirations 2 relevant routes where all 149 would",
+   "tiers": {
+    "launch_dependency": "in the minimum set: without it some aspiration gets no relevant route at all from the pilot cohort (requirement stated per mapping)",
+    "pilot_follow_up": "read by Discover or classification but not needed for any aspiration's first route from the pilot cohort; the depth set first, then the rest, in package order",
+    "can_wait": "no reader today (problem routes, life-area tags, the background relation, classifier priors): approving changes nothing members see"
+   },
+   "ranking": "packages in tier order (launch dependencies, depth, other follow ups, can wait); within each, greedily by the gain in priorities covered (n = 1, 2 and 3 added up) per unit of review effort, counted after the packages ranked before it"
+  },
+  "cohort": {
+   "file": "docs/sp-mvp-ext-001/taxonomy-review/pilot-cohort.json",
+   "creators": 8,
+   "topics": [
+    "top.blended_families",
+    "top.budgeting",
+    "top.business_operations",
+    "top.career_growth",
+    "top.celebrations",
+    "top.character",
+    "top.comedy",
+    "top.confidence",
+    "top.debt_repayment",
+    "top.decision_making",
+    "top.entrepreneurship",
+    "top.faith_spirituality",
+    "top.family_finances",
+    "top.family_life",
+    "top.food_cooking",
+    "top.gifts_strengths",
+    "top.habits_productivity",
+    "top.home_living",
+    "top.investing_basics",
+    "top.job_search",
+    "top.leadership",
+    "top.learning_education",
+    "top.mindset_resilience",
+    "top.nutrition",
+    "top.parenting",
+    "top.personal_finance",
+    "top.personal_stories",
+    "top.purpose_values",
+    "top.reflection_journaling",
+    "top.sales_marketing",
+    "top.saving",
+    "top.side_income",
+    "top.spiritual_practices",
+    "top.wisdom",
+    "top.workplace_relationships"
+   ]
+  },
+  "served_mappings": 587,
+  "coverage": {
+   "priorities": 95,
+   "served_only": {
+    "covered": {
+     "1": 23,
+     "2": 17,
+     "3": 6
+    },
+    "share": {
+     "1": 0.242,
+     "2": 0.179,
+     "3": 0.063
+    }
+   },
+   "launch_dependencies_added": {
+    "covered": {
+     "1": 63,
+     "2": 44,
+     "3": 24
+    },
+    "share": {
+     "1": 0.663,
+     "2": 0.463,
+     "3": 0.253
+    }
+   },
+   "minimum_set_added": {
+    "covered": {
+     "1": 63,
+     "2": 44,
+     "3": 24
+    },
+    "share": {
+     "1": 0.663,
+     "2": 0.463,
+     "3": 0.253
+    }
+   },
+   "all_pending_added": {
+    "covered": {
+     "1": 63,
+     "2": 50,
+     "3": 28
+    },
+    "share": {
+     "1": 0.663,
+     "2": 0.526,
+     "3": 0.295
+    }
+   },
+   "by_life_area": {
+    "served_only": {
+     "dim.career": {
+      "1": 12,
+      "2": 12,
+      "priorities": 13
+     },
+     "dim.community": {
+      "1": 0,
+      "2": 0,
+      "priorities": 9
+     },
+     "dim.finances": {
+      "1": 0,
+      "2": 0,
+      "priorities": 13
+     },
+     "dim.health": {
+      "1": 0,
+      "2": 0,
+      "priorities": 11
+     },
+     "dim.lifestyle": {
+      "1": 2,
+      "2": 0,
+      "priorities": 7
+     },
+     "dim.personal_growth": {
+      "1": 9,
+      "2": 5,
+      "priorities": 11
+     },
+     "dim.purpose_faith": {
+      "1": 0,
+      "2": 0,
+      "priorities": 12
+     },
+     "dim.relationships": {
+      "1": 0,
+      "2": 0,
+      "priorities": 19
+     }
+    },
+    "launch_dependencies_added": {
+     "dim.career": {
+      "1": 12,
+      "2": 12,
+      "priorities": 13
+     },
+     "dim.community": {
+      "1": 0,
+      "2": 0,
+      "priorities": 9
+     },
+     "dim.finances": {
+      "1": 13,
+      "2": 10,
+      "priorities": 13
+     },
+     "dim.health": {
+      "1": 2,
+      "2": 0,
+      "priorities": 11
+     },
+     "dim.lifestyle": {
+      "1": 2,
+      "2": 0,
+      "priorities": 7
+     },
+     "dim.personal_growth": {
+      "1": 9,
+      "2": 5,
+      "priorities": 11
+     },
+     "dim.purpose_faith": {
+      "1": 12,
+      "2": 8,
+      "priorities": 12
+     },
+     "dim.relationships": {
+      "1": 13,
+      "2": 9,
+      "priorities": 19
+     }
+    },
+    "all_pending_added": {
+     "dim.career": {
+      "1": 12,
+      "2": 12,
+      "priorities": 13
+     },
+     "dim.community": {
+      "1": 0,
+      "2": 0,
+      "priorities": 9
+     },
+     "dim.finances": {
+      "1": 13,
+      "2": 12,
+      "priorities": 13
+     },
+     "dim.health": {
+      "1": 2,
+      "2": 0,
+      "priorities": 11
+     },
+     "dim.lifestyle": {
+      "1": 2,
+      "2": 0,
+      "priorities": 7
+     },
+     "dim.personal_growth": {
+      "1": 9,
+      "2": 5,
+      "priorities": 11
+     },
+     "dim.purpose_faith": {
+      "1": 12,
+      "2": 12,
+      "priorities": 12
+     },
+     "dim.relationships": {
+      "1": 13,
+      "2": 9,
+      "priorities": 19
+     }
+    }
+   },
+   "no_relevant_route_even_with_all": [
+    "goal.career.skills.effective",
+    "goal.community.belonging.belong",
+    "goal.community.belonging.connect",
+    "goal.community.belonging.culture",
+    "goal.community.belonging.new_place",
+    "goal.community.leadership.impact",
+    "goal.community.leadership.lead",
+    "goal.community.mentoring.find_mentor",
+    "goal.community.mentoring.mentor",
+    "goal.community.service.volunteer",
+    "goal.health.emotional.steady",
+    "goal.health.emotional.support",
+    "goal.health.everyday.health_info",
+    "goal.health.everyday.healthy_living",
+    "goal.health.fitness.mobility",
+    "goal.health.fitness.move_more",
+    "goal.health.fitness.personal_best",
+    "goal.health.sleep_stress.sleep",
+    "goal.health.sleep_stress.stress",
+    "goal.lifestyle.hobbies.creative_time",
+    "goal.lifestyle.hobbies.culture",
+    "goal.lifestyle.hobbies.new_hobby",
+    "goal.lifestyle.travel.recreation",
+    "goal.lifestyle.travel.travel_more",
+    "goal.personal_growth.communication.listen",
+    "goal.personal_growth.communication.speak_up",
+    "goal.relationships.caregiving.care_well",
+    "goal.relationships.dating.clarity",
+    "goal.relationships.dating.meet",
+    "goal.relationships.family.boundaries",
+    "goal.relationships.friendships.make_friends",
+    "goal.relationships.singleness.thrive"
+   ]
+  },
+  "batch_gain": {
+   "T-B01": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B02": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B03": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B04": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B05": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 2
+    }
+   },
+   "T-B06": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B07": {
+    "alone": {
+     "1": 33,
+     "2": 26
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B08": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B09": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B10": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
+   "T-B11": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   }
+  },
+  "minimum_set": {
+   "count": 15,
+   "mappings": [
+    "dim.finances explores top.side_income",
+    "dim.health explores top.nutrition",
+    "dim.purpose_faith explores top.reflection_journaling",
+    "dim.relationships explores top.family_life",
+    "goal.finances.debt_budgeting.pay_off_debt leads_to out.debt_free",
+    "goal.finances.money_together.same_page leads_to out.financial_teamwork",
+    "goal.purpose_faith.faith.discernment leads_to out.spiritual_growth",
+    "goal.purpose_faith.faith.explore leads_to out.spiritual_curiosity",
+    "goal.purpose_faith.faith.grow leads_to out.spiritual_growth",
+    "goal.purpose_faith.faith.rhythm leads_to out.spiritual_growth",
+    "goal.relationships.marriage.trust leads_to out.deeper_connection",
+    "out.debt_free needs cap.budgeting",
+    "out.financial_teamwork needs cap.money_conversations",
+    "out.spiritual_curiosity needs cap.reflection",
+    "out.spiritual_growth needs cap.reflection"
+   ]
+  },
+  "depth_set": {
+   "count": 7,
+   "mappings": [
+    "cap.debt_repayment maps_to top.debt_repayment",
+    "cap.spiritual_practices maps_to top.spiritual_practices",
+    "dim.purpose_faith explores top.faith_spirituality",
+    "out.debt_free needs cap.debt_repayment",
+    "out.financial_teamwork needs cap.budgeting",
+    "out.spiritual_curiosity needs cap.spiritual_practices",
+    "out.spiritual_growth needs cap.spiritual_practices"
+   ],
+   "coverage_with_minimum": {
+    "covered": {
+     "1": 63,
+     "2": 50,
+     "3": 24
+    },
+    "share": {
+     "1": 0.663,
+     "2": 0.526,
+     "3": 0.253
+    }
+   }
+  },
+  "tiers": {
+   "launch_dependency": 15,
+   "pilot_follow_up": 41,
+   "can_wait": 93
+  },
+  "launch_dependencies": [
+   {
+    "mapping": "dim.finances explores top.side_income",
+    "batch": "T-B07",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "Discover counts an aspiration's topics only inside its life area's context, which only an explores mapping sets (discover.member_targets, context rule); no served explores mapping gives dim.finances the interest int.money",
+     "business": "without it 13 aspiration(s) get no relevant route although the pilot cohort publishes on top.budgeting, top.entrepreneurship, top.family_finances, top.investing_basics, top.personal_finance, top.sales_marketing, top.saving, top.side_income (pc.business, pc.money_careers)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.finances.debt_budgeting.pay_off_debt",
+      "goal.finances.debt_budgeting.budget",
+      "goal.finances.saving_wealth.savings",
+      "goal.finances.saving_wealth.invest",
+      "goal.finances.income.earn_more",
+      "goal.finances.income.side_income",
+      "goal.finances.money_together.same_page",
+      "goal.finances.money_together.teach_kids",
+      "goal.finances.literacy.understand",
+      "goal.finances.saving_wealth.build_wealth",
+      "goal.finances.planning.retirement",
+      "goal.finances.planning.independence",
+      "goal.finances.income.steady"
+     ]
+    },
+    "aspiration_labels": [
+     "Pay off debt",
+     "Build a budget that works for me",
+     "Build savings I can rely on",
+     "Learn the basics of investing",
+     "Earn more",
+     "Start a side income",
+     "Get on the same page about money with my partner or family",
+     "Teach my kids about money",
+     "Understand money better",
+     "Build wealth over the long term",
+     "Prepare for retirement",
+     "Work toward financial independence",
+     "Build a steady, sustainable income"
+    ]
+   },
+   {
+    "mapping": "dim.health explores top.nutrition",
+    "batch": "T-B07",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "Discover counts an aspiration's topics only inside its life area's context, which only an explores mapping sets (discover.member_targets, context rule); no served explores mapping gives dim.health the interest int.wellness",
+     "business": "without it 2 aspiration(s) get no relevant route although the pilot cohort publishes on top.nutrition (pc.cooking)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.health.nutrition.eat_well",
+      "goal.health.nutrition.plan_meals"
+     ]
+    },
+    "aspiration_labels": [
+     "Eat well without the stress",
+     "Plan and cook healthier meals"
+    ]
+   },
+   {
+    "mapping": "dim.purpose_faith explores top.reflection_journaling",
+    "batch": "T-B07",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "Discover counts an aspiration's topics only inside its life area's context, which only an explores mapping sets (discover.member_targets, context rule); no served explores mapping gives dim.purpose_faith the interest int.growth",
+     "business": "without it 12 aspiration(s) get no relevant route although the pilot cohort publishes on top.character, top.decision_making, top.gifts_strengths, top.habits_productivity, top.purpose_values, top.reflection_journaling, top.wisdom (pc.faith, pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.meaning.direction",
+      "goal.purpose_faith.meaning.use_gifts",
+      "goal.purpose_faith.faith.grow",
+      "goal.purpose_faith.faith.rhythm",
+      "goal.purpose_faith.faith.explore",
+      "goal.purpose_faith.values.live_values",
+      "goal.purpose_faith.meaning.identity",
+      "goal.purpose_faith.meaning.calling",
+      "goal.purpose_faith.meaning.gifts",
+      "goal.purpose_faith.values.wisdom",
+      "goal.purpose_faith.values.purposeful",
+      "goal.purpose_faith.faith.discernment"
+     ]
+    },
+    "aspiration_labels": [
+     "Find clarity about my direction",
+     "Use my gifts to make a difference",
+     "Grow in my faith",
+     "Build a steady rhythm of prayer, reflection or study",
+     "Explore questions of faith",
+     "Live in line with what I value",
+     "Explore my identity and what shapes it",
+     "Discern my calling",
+     "Discover my gifts and strengths",
+     "Grow in wisdom",
+     "Live with more purpose day to day",
+     "Grow in discernment"
+    ]
+   },
+   {
+    "mapping": "dim.relationships explores top.family_life",
+    "batch": "T-B07",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "Discover counts an aspiration's topics only inside its life area's context, which only an explores mapping sets (discover.member_targets, context rule); no served explores mapping gives dim.relationships the interest int.family",
+     "business": "without it 13 aspiration(s) get no relevant route although the pilot cohort publishes on top.blended_families, top.family_life, top.home_living, top.parenting (pc.family)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.relationships.marriage.communicate",
+      "goal.relationships.marriage.closer",
+      "goal.relationships.parenting.bond",
+      "goal.relationships.parenting.routines",
+      "goal.relationships.parenting.understand",
+      "goal.relationships.friendships.disagree_well",
+      "goal.relationships.family.get_along",
+      "goal.relationships.marriage.prepare",
+      "goal.relationships.marriage.trust",
+      "goal.relationships.parenting.teens",
+      "goal.relationships.parenting.early_years",
+      "goal.relationships.parenting.lead_family",
+      "goal.relationships.family.blended"
+     ]
+    },
+    "aspiration_labels": [
+     "Communicate better with my partner",
+     "Feel closer and more connected",
+     "Build a stronger bond with my kids",
+     "Create calmer family routines",
+     "Understand what my child needs at each stage",
+     "Handle disagreements with friends well",
+     "Get along better with family",
+     "Prepare for marriage",
+     "Build trust and closeness",
+     "Stay close to my kids through the teenage years",
+     "Enjoy and navigate the early years",
+     "Lead my family with confidence",
+     "Help our blended family feel like one"
+    ]
+   },
+   {
+    "mapping": "goal.finances.debt_budgeting.pay_off_debt leads_to out.debt_free",
+    "batch": "T-B05",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.budgeting (pc.money_careers)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.finances.debt_budgeting.pay_off_debt"
+     ]
+    },
+    "aspiration_labels": [
+     "Pay off debt"
+    ]
+   },
+   {
+    "mapping": "goal.finances.money_together.same_page leads_to out.financial_teamwork",
+    "batch": "T-B05",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.family_finances (pc.money_careers)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.finances.money_together.same_page"
+     ]
+    },
+    "aspiration_labels": [
+     "Get on the same page about money with my partner or family"
+    ]
+   },
+   {
+    "mapping": "goal.purpose_faith.faith.discernment leads_to out.spiritual_growth",
+    "batch": "T-B04",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.reflection_journaling (pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.faith.discernment"
+     ]
+    },
+    "aspiration_labels": [
+     "Grow in discernment"
+    ]
+   },
+   {
+    "mapping": "goal.purpose_faith.faith.explore leads_to out.spiritual_curiosity",
+    "batch": "T-B04",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.reflection_journaling (pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.faith.explore"
+     ]
+    },
+    "aspiration_labels": [
+     "Explore questions of faith"
+    ]
+   },
+   {
+    "mapping": "goal.purpose_faith.faith.grow leads_to out.spiritual_growth",
+    "batch": "T-B04",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.reflection_journaling (pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.faith.grow"
+     ]
+    },
+    "aspiration_labels": [
+     "Grow in my faith"
+    ]
+   },
+   {
+    "mapping": "goal.purpose_faith.faith.rhythm leads_to out.spiritual_growth",
+    "batch": "T-B04",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.reflection_journaling (pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.faith.rhythm"
+     ]
+    },
+    "aspiration_labels": [
+     "Build a steady rhythm of prayer, reflection or study"
+    ]
+   },
+   {
+    "mapping": "goal.relationships.marriage.trust leads_to out.deeper_connection",
+    "batch": "T-B03",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this leads_to mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.blended_families, top.family_life (pc.family)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.relationships.marriage.trust"
+     ]
+    },
+    "aspiration_labels": [
+     "Build trust and closeness"
+    ]
+   },
+   {
+    "mapping": "out.debt_free needs cap.budgeting",
+    "batch": "T-B05",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this needs mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.budgeting (pc.money_careers)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.finances.debt_budgeting.pay_off_debt"
+     ]
+    },
+    "aspiration_labels": [
+     "Pay off debt"
+    ]
+   },
+   {
+    "mapping": "out.financial_teamwork needs cap.money_conversations",
+    "batch": "T-B05",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this needs mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.family_finances (pc.money_careers)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.finances.money_together.same_page"
+     ]
+    },
+    "aspiration_labels": [
+     "Get on the same page about money with my partner or family"
+    ]
+   },
+   {
+    "mapping": "out.spiritual_curiosity needs cap.reflection",
+    "batch": "T-B04",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this needs mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 1 aspiration(s) get no relevant route although the pilot cohort publishes on top.reflection_journaling (pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.faith.explore"
+     ]
+    },
+    "aspiration_labels": [
+     "Explore questions of faith"
+    ]
+   },
+   {
+    "mapping": "out.spiritual_growth needs cap.reflection",
+    "batch": "T-B04",
+    "effective_sensitivity": "high",
+    "requirement": {
+     "technical": "the only path from these aspirations to a topic the cohort publishes on runs through this needs mapping (aspiration route: leads_to, needs, maps_to)",
+     "business": "without it 3 aspiration(s) get no relevant route although the pilot cohort publishes on top.reflection_journaling (pc.growth)",
+     "privacy": "high sensitivity: decided by the founder in person; served only to members who chose the aspiration (with consent where needed) and never inferred about anyone",
+     "aspirations": [
+      "goal.purpose_faith.faith.grow",
+      "goal.purpose_faith.faith.rhythm",
+      "goal.purpose_faith.faith.discernment"
+     ]
+    },
+    "aspiration_labels": [
+     "Grow in my faith",
+     "Build a steady rhythm of prayer, reflection or study",
+     "Grow in discernment"
+    ]
+   }
+  ],
+  "packages": [
+   {
+    "id": "P-L1",
+    "rank": 1,
+    "tier": "launch_dependency",
+    "theme": "relationships and family",
+    "count": 1,
+    "from_batches": [
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 1
+    },
+    "coverage_gain": {
+     "1": 12,
+     "2": 8,
+     "3": 7
+    },
+    "review_effort": 2,
+    "gain_per_effort": 13.5,
+    "coverage_after": {
+     "covered": {
+      "1": 35,
+      "2": 25,
+      "3": 13
+     },
+     "share": {
+      "1": 0.368,
+      "2": 0.263,
+      "3": 0.137
+     }
+    },
+    "mappings": [
+     "dim.relationships explores top.family_life"
+    ]
+   },
+   {
+    "id": "P-L2",
+    "rank": 2,
+    "tier": "launch_dependency",
+    "theme": "money",
+    "count": 5,
+    "from_batches": [
+     "T-B05",
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 5
+    },
+    "coverage_gain": {
+     "1": 13,
+     "2": 10,
+     "3": 5
+    },
+    "review_effort": 10,
+    "gain_per_effort": 2.8,
+    "coverage_after": {
+     "covered": {
+      "1": 48,
+      "2": 35,
+      "3": 18
+     },
+     "share": {
+      "1": 0.505,
+      "2": 0.368,
+      "3": 0.189
+     }
+    },
+    "mappings": [
+     "dim.finances explores top.side_income",
+     "goal.finances.debt_budgeting.pay_off_debt leads_to out.debt_free",
+     "goal.finances.money_together.same_page leads_to out.financial_teamwork",
+     "out.debt_free needs cap.budgeting",
+     "out.financial_teamwork needs cap.money_conversations"
+    ]
+   },
+   {
+    "id": "P-L3",
+    "rank": 3,
+    "tier": "launch_dependency",
+    "theme": "faith",
+    "count": 7,
+    "from_batches": [
+     "T-B04",
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 7
+    },
+    "coverage_gain": {
+     "1": 12,
+     "2": 8,
+     "3": 6
+    },
+    "review_effort": 14,
+    "gain_per_effort": 1.857,
+    "coverage_after": {
+     "covered": {
+      "1": 60,
+      "2": 43,
+      "3": 24
+     },
+     "share": {
+      "1": 0.632,
+      "2": 0.453,
+      "3": 0.253
+     }
+    },
+    "mappings": [
+     "dim.purpose_faith explores top.reflection_journaling",
+     "goal.purpose_faith.faith.discernment leads_to out.spiritual_growth",
+     "goal.purpose_faith.faith.explore leads_to out.spiritual_curiosity",
+     "goal.purpose_faith.faith.grow leads_to out.spiritual_growth",
+     "goal.purpose_faith.faith.rhythm leads_to out.spiritual_growth",
+     "out.spiritual_curiosity needs cap.reflection",
+     "out.spiritual_growth needs cap.reflection"
+    ]
+   },
+   {
+    "id": "P-L4",
+    "rank": 4,
+    "tier": "launch_dependency",
+    "theme": "health",
+    "count": 1,
+    "from_batches": [
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 1
+    },
+    "coverage_gain": {
+     "1": 2,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 2,
+    "gain_per_effort": 1,
+    "coverage_after": {
+     "covered": {
+      "1": 62,
+      "2": 43,
+      "3": 24
+     },
+     "share": {
+      "1": 0.653,
+      "2": 0.453,
+      "3": 0.253
+     }
+    },
+    "mappings": [
+     "dim.health explores top.nutrition"
+    ]
+   },
+   {
+    "id": "P-L5",
+    "rank": 5,
+    "tier": "launch_dependency",
+    "theme": "trust and cultural community",
+    "count": 1,
+    "from_batches": [
+     "T-B03"
+    ],
+    "routes": [
+     "founder_with_counsel"
+    ],
+    "effective_sensitivity": {
+     "high": 1
+    },
+    "coverage_gain": {
+     "1": 1,
+     "2": 1,
+     "3": 0
+    },
+    "review_effort": 4,
+    "gain_per_effort": 0.5,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 44,
+      "3": 24
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.463,
+      "3": 0.253
+     }
+    },
+    "mappings": [
+     "goal.relationships.marriage.trust leads_to out.deeper_connection"
+    ]
+   },
+   {
+    "id": "P-F1",
+    "rank": 6,
+    "tier": "pilot_follow_up",
+    "theme": "depth: faith",
+    "count": 4,
+    "from_batches": [
+     "T-B04",
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 4
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 4,
+     "3": 0
+    },
+    "review_effort": 8,
+    "gain_per_effort": 0.5,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 48,
+      "3": 24
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.505,
+      "3": 0.253
+     }
+    },
+    "mappings": [
+     "cap.spiritual_practices maps_to top.spiritual_practices",
+     "dim.purpose_faith explores top.faith_spirituality",
+     "out.spiritual_curiosity needs cap.spiritual_practices",
+     "out.spiritual_growth needs cap.spiritual_practices"
+    ]
+   },
+   {
+    "id": "P-F2",
+    "rank": 7,
+    "tier": "pilot_follow_up",
+    "theme": "depth: money",
+    "count": 3,
+    "from_batches": [
+     "T-B05"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 3
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 2,
+     "3": 0
+    },
+    "review_effort": 6,
+    "gain_per_effort": 0.333,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 24
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.253
+     }
+    },
+    "mappings": [
+     "cap.debt_repayment maps_to top.debt_repayment",
+     "out.debt_free needs cap.debt_repayment",
+     "out.financial_teamwork needs cap.budgeting"
+    ]
+   },
+   {
+    "id": "P-F3",
+    "rank": 8,
+    "tier": "pilot_follow_up",
+    "theme": "faith",
+    "count": 6,
+    "from_batches": [
+     "T-B04",
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 6
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 4
+    },
+    "review_effort": 12,
+    "gain_per_effort": 0.333,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "cap.discernment maps_to top.faith_spirituality",
+     "cap.discernment maps_to top.spiritual_practices",
+     "cap.spiritual_practices maps_to top.faith_spirituality",
+     "dim.purpose_faith explores top.purpose_values",
+     "out.clarity_of_purpose needs cap.discernment",
+     "out.spiritual_growth needs cap.discernment"
+    ]
+   },
+   {
+    "id": "P-F4",
+    "rank": 9,
+    "tier": "pilot_follow_up",
+    "theme": "health",
+    "count": 3,
+    "from_batches": [
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 3
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 6,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "dim.health explores top.fitness_exercise",
+     "dim.health explores top.healthy_living",
+     "dim.health explores top.sleep"
+    ]
+   },
+   {
+    "id": "P-F5",
+    "rank": 10,
+    "tier": "pilot_follow_up",
+    "theme": "health information",
+    "count": 4,
+    "from_batches": [
+     "T-B02"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "elevated": 4
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 6,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "cap.health_literacy maps_to top.health_literacy",
+     "goal.health.everyday.health_info leads_to out.informed_health_choices",
+     "out.informed_health_choices needs cap.critical_thinking",
+     "out.informed_health_choices needs cap.health_literacy"
+    ]
+   },
+   {
+    "id": "P-F6",
+    "rank": 11,
+    "tier": "pilot_follow_up",
+    "theme": "relationships and family",
+    "count": 3,
+    "from_batches": [
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 3
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 6,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "dim.relationships explores top.communication",
+     "dim.relationships explores top.friendship",
+     "dim.relationships explores top.marriage"
+    ]
+   },
+   {
+    "id": "P-F7",
+    "rank": 12,
+    "tier": "pilot_follow_up",
+    "theme": "money",
+    "count": 4,
+    "from_batches": [
+     "T-B05",
+     "T-B07"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 4
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 8,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "dim.finances explores top.budgeting",
+     "dim.finances explores top.personal_finance",
+     "dim.finances explores top.saving",
+     "out.financial_teamwork needs cap.conflict_resolution"
+    ]
+   },
+   {
+    "id": "P-F8",
+    "rank": 13,
+    "tier": "pilot_follow_up",
+    "theme": "trust and cultural community",
+    "count": 2,
+    "from_batches": [
+     "T-B03"
+    ],
+    "routes": [
+     "founder_with_counsel"
+    ],
+    "effective_sensitivity": {
+     "high": 2
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 8,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "cap.building_trust maps_to top.intimacy",
+     "goal.community.belonging.culture leads_to out.belonging"
+    ]
+   },
+   {
+    "id": "P-F9",
+    "rank": 14,
+    "tier": "pilot_follow_up",
+    "theme": "wellbeing and support",
+    "count": 12,
+    "from_batches": [
+     "T-B06"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 12
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 24,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "cap.asking_for_support maps_to top.emotional_wellbeing",
+     "cap.asking_for_support maps_to top.friendship",
+     "cap.asking_for_support maps_to top.grief_loss",
+     "cap.emotional_awareness maps_to top.emotional_wellbeing",
+     "goal.health.emotional.steady leads_to out.emotional_balance",
+     "goal.health.emotional.support leads_to out.supported",
+     "out.emotional_balance needs cap.emotional_awareness",
+     "out.emotional_balance needs cap.reflection",
+     "out.emotional_balance needs cap.stress_management",
+     "out.resilience needs cap.asking_for_support",
+     "out.supported needs cap.asking_for_support",
+     "out.sustainable_caregiving needs cap.asking_for_support"
+    ]
+   },
+   {
+    "id": "P-W1",
+    "rank": 15,
+    "tier": "can_wait",
+    "theme": "health information",
+    "count": 1,
+    "from_batches": [
+     "T-B02"
+    ],
+    "routes": [
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "elevated": 1
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 1.5,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "top.health_literacy typical_purpose pur.educate"
+    ]
+   },
+   {
+    "id": "P-W2",
+    "rank": 16,
+    "tier": "can_wait",
+    "theme": "classifier priors",
+    "count": 4,
+    "from_batches": [
+     "T-B11"
+    ],
+    "routes": [
+     "founder_batch"
+    ],
+    "effective_sensitivity": {
+     "high": 4
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 4,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "top.faith_spirituality typical_purpose pur.express",
+     "top.faith_spirituality typical_purpose pur.inspire",
+     "top.grief_loss typical_purpose pur.connect",
+     "top.grief_loss typical_purpose pur.express"
+    ]
+   },
+   {
+    "id": "P-W3",
+    "rank": 17,
+    "tier": "can_wait",
+    "theme": "life-area tags",
+    "count": 50,
+    "from_batches": [
+     "T-B08",
+     "T-B09",
+     "T-B10"
+    ],
+    "routes": [
+     "founder_batch",
+     "founder_individual"
+    ],
+    "effective_sensitivity": {
+     "high": 50
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 58,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "bkg.faith_values relates_to per.faith_based",
+     "top.blended_families in_dimension dim.relationships",
+     "top.boundaries in_dimension dim.relationships",
+     "top.budgeting in_dimension dim.finances",
+     "top.caregiving in_dimension dim.health",
+     "top.caregiving in_dimension dim.relationships",
+     "top.character in_dimension dim.purpose_faith",
+     "top.child_development in_dimension dim.relationships",
+     "top.communication in_dimension dim.relationships",
+     "top.conflict_resolution in_dimension dim.relationships",
+     "top.dating in_dimension dim.relationships",
+     "top.debt_repayment in_dimension dim.finances",
+     "top.early_years in_dimension dim.relationships",
+     "top.emotional_wellbeing in_dimension dim.health",
+     "top.entrepreneurship in_dimension dim.finances",
+     "top.faith_spirituality in_dimension dim.purpose_faith",
+     "top.family_finances in_dimension dim.finances",
+     "top.family_finances in_dimension dim.relationships",
+     "top.family_life in_dimension dim.relationships",
+     "top.financial_planning in_dimension dim.finances",
+     "top.fitness_exercise in_dimension dim.health",
+     "top.food_cooking in_dimension dim.health",
+     "top.friendship in_dimension dim.relationships",
+     "top.gifts_strengths in_dimension dim.purpose_faith",
+     "top.grief_loss in_dimension dim.health",
+     "top.grief_loss in_dimension dim.relationships",
+     "top.health_literacy in_dimension dim.health",
+     "top.healthy_living in_dimension dim.health",
+     "top.home_living in_dimension dim.relationships",
+     "top.identity in_dimension dim.purpose_faith",
+     "top.intimacy in_dimension dim.relationships",
+     "top.investing_basics in_dimension dim.finances",
+     "top.marriage in_dimension dim.relationships",
+     "top.mobility in_dimension dim.health",
+     "top.nutrition in_dimension dim.health",
+     "top.outdoors in_dimension dim.health",
+     "top.parenting in_dimension dim.relationships",
+     "top.parenting_teens in_dimension dim.relationships",
+     "top.personal_finance in_dimension dim.finances",
+     "top.purpose_values in_dimension dim.purpose_faith",
+     "top.reflection_journaling in_dimension dim.purpose_faith",
+     "top.retirement in_dimension dim.finances",
+     "top.saving in_dimension dim.finances",
+     "top.side_income in_dimension dim.finances",
+     "top.singleness in_dimension dim.relationships",
+     "top.sleep in_dimension dim.health",
+     "top.spiritual_practices in_dimension dim.purpose_faith",
+     "top.sports in_dimension dim.health",
+     "top.stress_rest in_dimension dim.health",
+     "top.wisdom in_dimension dim.purpose_faith"
+    ]
+   },
+   {
+    "id": "P-W4",
+    "rank": 18,
+    "tier": "can_wait",
+    "theme": "problem routes",
+    "count": 38,
+    "from_batches": [
+     "T-B01"
+    ],
+    "routes": [
+     "founder_deferred"
+    ],
+    "effective_sensitivity": {
+     "high": 38
+    },
+    "coverage_gain": {
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "review_effort": 76,
+    "gain_per_effort": 0,
+    "coverage_after": {
+     "covered": {
+      "1": 63,
+      "2": 50,
+      "3": 28
+     },
+     "share": {
+      "1": 0.663,
+      "2": 0.526,
+      "3": 0.295
+     }
+    },
+    "mappings": [
+     "prb.caregiver_strain discussed_in top.caregiving",
+     "prb.caregiver_strain served_by out.sustainable_caregiving",
+     "prb.debt_stress discussed_in top.budgeting",
+     "prb.debt_stress discussed_in top.debt_repayment",
+     "prb.debt_stress served_by out.debt_free",
+     "prb.family_tension discussed_in top.boundaries",
+     "prb.family_tension discussed_in top.communication",
+     "prb.family_tension served_by out.healthy_communication",
+     "prb.feeling_overwhelmed discussed_in top.emotional_wellbeing",
+     "prb.feeling_overwhelmed discussed_in top.stress_rest",
+     "prb.feeling_overwhelmed served_by out.emotional_balance",
+     "prb.going_through_hard_time discussed_in top.emotional_wellbeing",
+     "prb.going_through_hard_time discussed_in top.grief_loss",
+     "prb.going_through_hard_time served_by out.supported",
+     "prb.growing_apart discussed_in top.communication",
+     "prb.growing_apart discussed_in top.marriage",
+     "prb.growing_apart served_by out.deeper_connection",
+     "prb.inconsistent_practice discussed_in top.faith_spirituality",
+     "prb.inconsistent_practice discussed_in top.reflection_journaling",
+     "prb.inconsistent_practice discussed_in top.spiritual_practices",
+     "prb.inconsistent_practice served_by out.spiritual_growth",
+     "prb.isolation discussed_in top.friendship",
+     "prb.isolation discussed_in top.local_community",
+     "prb.isolation served_by out.belonging",
+     "prb.loneliness discussed_in top.friendship",
+     "prb.loneliness discussed_in top.local_community",
+     "prb.loneliness served_by out.belonging",
+     "prb.money_conflict discussed_in top.conflict_resolution",
+     "prb.money_conflict discussed_in top.family_finances",
+     "prb.money_conflict served_by out.financial_teamwork",
+     "prb.money_stress discussed_in top.budgeting",
+     "prb.money_stress discussed_in top.saving",
+     "prb.money_stress served_by out.financial_stability",
+     "prb.recurring_conflict discussed_in top.communication",
+     "prb.recurring_conflict discussed_in top.conflict_resolution",
+     "prb.recurring_conflict served_by out.healthy_communication",
+     "prb.stress_overload discussed_in top.stress_rest",
+     "prb.stress_overload served_by out.healthy_routines"
+    ]
+   }
+  ]
+ },
  "batches": [
   {
    "id": "T-B01",
    "title": "Problem routes (problem served_by outcome, problem discussed_in topic)",
    "route": "founder_deferred",
    "ambiguity": "high",
-   "business_impact": "none today",
+   "business_impact": "none today (no reader)",
    "criteria": "relation served_by or discussed_in. Problem framing is the most ambiguous layer and every problem node is high sensitivity. Discover does not use problem routes (doc 16, D-8), so approving them changes nothing members see today.",
    "note": "Keep pending until D-8 decides whether problem routes are used at all; then review per problem area with the founder.",
    "count": 38,
@@ -36,6 +1630,19 @@
     "high": 38
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "can_wait": 38
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "prb.caregiver_strain discussed_in top.caregiving",
     "prb.caregiver_strain served_by out.sustainable_caregiving",
@@ -57,7 +1664,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.caregiver_strain",
@@ -74,7 +1684,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.debt_stress",
@@ -91,7 +1704,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.debt_stress",
@@ -108,7 +1724,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.debt_stress",
@@ -125,7 +1744,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.family_tension",
@@ -142,7 +1764,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.family_tension",
@@ -159,7 +1784,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.family_tension",
@@ -176,7 +1804,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.feeling_overwhelmed",
@@ -193,7 +1824,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.feeling_overwhelmed",
@@ -210,7 +1844,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.feeling_overwhelmed",
@@ -227,7 +1864,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.going_through_hard_time",
@@ -244,7 +1884,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.going_through_hard_time",
@@ -261,7 +1904,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.going_through_hard_time",
@@ -278,7 +1924,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.growing_apart",
@@ -295,7 +1944,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.growing_apart",
@@ -312,7 +1964,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.growing_apart",
@@ -329,7 +1984,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.inconsistent_practice",
@@ -346,7 +2004,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.inconsistent_practice",
@@ -363,7 +2024,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.inconsistent_practice",
@@ -380,7 +2044,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.inconsistent_practice",
@@ -397,7 +2064,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.isolation",
@@ -414,7 +2084,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.isolation",
@@ -431,7 +2104,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.isolation",
@@ -448,7 +2124,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.loneliness",
@@ -465,7 +2144,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.loneliness",
@@ -482,7 +2164,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.loneliness",
@@ -499,7 +2184,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.money_conflict",
@@ -516,7 +2204,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.money_conflict",
@@ -533,7 +2224,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.money_conflict",
@@ -550,7 +2244,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.money_stress",
@@ -567,7 +2264,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.money_stress",
@@ -584,7 +2284,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.money_stress",
@@ -601,7 +2304,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.recurring_conflict",
@@ -618,7 +2324,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.recurring_conflict",
@@ -635,7 +2344,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.recurring_conflict",
@@ -652,7 +2364,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.stress_overload",
@@ -669,7 +2384,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: discussed_in is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "prb.stress_overload",
@@ -686,7 +2404,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: served_by is used by neither Discover nor classification, so approving it changes nothing members see"
     }
    ]
   },
@@ -703,6 +2424,20 @@
     "elevated": 5
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "pilot_follow_up": 4,
+    "can_wait": 1
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "cap.health_literacy maps_to top.health_literacy",
     "goal.health.everyday.health_info leads_to out.informed_health_choices",
@@ -724,7 +2459,10 @@
      ],
      "source": "listed",
      "review_reason": "close to the clinical safety boundary",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "goal.health.everyday.health_info",
@@ -741,7 +2479,10 @@
      ],
      "source": "listed",
      "review_reason": "close to the clinical safety boundary",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.informed_health_choices",
@@ -758,7 +2499,10 @@
      ],
      "source": "listed",
      "review_reason": "close to the clinical safety boundary",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.informed_health_choices",
@@ -775,7 +2519,10 @@
      ],
      "source": "listed",
      "review_reason": "close to the clinical safety boundary",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "top.health_literacy",
@@ -792,7 +2539,10 @@
      ],
      "source": "listed",
      "review_reason": "close to the clinical safety boundary",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: typical_purpose is used by neither Discover nor classification, so approving it changes nothing members see"
     }
    ]
   },
@@ -803,12 +2553,26 @@
    "ambiguity": "material",
    "business_impact": "medium",
    "criteria": "an aspiration route mapping (leads_to, needs, maps_to) touching Trust & intimacy, Build trust and closeness, or Connect with my cultural community. Cultural community can reveal ethnic or national origin; intimacy is high sensitivity by the relationships safety boundary.",
-   "note": "Before approving goal.community.belonging.culture leads_to out.belonging: Discover (20270111000000, discover.member_targets) expands a dimension or domain selection to every aspiration beneath it, so an approved mapping would reach members who chose Community or Belonging without the consent the cultural aspiration itself now needs (20270112000000). Exclude high aspirations from that expansion first.",
+   "note": "The Discover precondition is met: since integration 3 (20270112000000) discover.member_targets reaches a consent-required aspiration through a broader life area or domain only with an active consent to that life area. Counsel's view on special category data still comes first.",
    "count": 3,
    "effective_sensitivity": {
     "high": 3
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "launch_dependency": 1,
+    "pilot_follow_up": 2
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "cap.building_trust maps_to top.intimacy",
     "goal.community.belonging.culture leads_to out.belonging",
@@ -830,7 +2594,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "goal.community.belonging.culture",
@@ -847,7 +2614,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "goal.relationships.marriage.trust",
@@ -864,7 +2634,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     }
    ]
   },
@@ -881,6 +2654,20 @@
     "high": 14
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "launch_dependency": 6,
+    "pilot_follow_up": 8
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "cap.discernment maps_to top.faith_spirituality",
     "cap.discernment maps_to top.spiritual_practices",
@@ -902,7 +2689,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "cap.discernment",
@@ -919,7 +2709,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "cap.spiritual_practices",
@@ -936,7 +2729,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "cap.spiritual_practices",
@@ -953,7 +2749,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     },
     {
      "from": "goal.purpose_faith.faith.discernment",
@@ -970,7 +2769,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "goal.purpose_faith.faith.explore",
@@ -987,7 +2789,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "goal.purpose_faith.faith.grow",
@@ -1004,7 +2809,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "goal.purpose_faith.faith.rhythm",
@@ -1021,7 +2829,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "out.clarity_of_purpose",
@@ -1038,7 +2849,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.spiritual_curiosity",
@@ -1055,7 +2869,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "out.spiritual_curiosity",
@@ -1072,7 +2889,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     },
     {
      "from": "out.spiritual_growth",
@@ -1089,7 +2909,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.spiritual_growth",
@@ -1106,7 +2929,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "out.spiritual_growth",
@@ -1123,7 +2949,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     }
    ]
   },
@@ -1140,6 +2969,20 @@
     "high": 8
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "launch_dependency": 4,
+    "pilot_follow_up": 4
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 2
+    }
+   },
    "examples": [
     "cap.debt_repayment maps_to top.debt_repayment",
     "goal.finances.debt_budgeting.pay_off_debt leads_to out.debt_free",
@@ -1161,7 +3004,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     },
     {
      "from": "goal.finances.debt_budgeting.pay_off_debt",
@@ -1178,7 +3024,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "goal.finances.money_together.same_page",
@@ -1195,7 +3044,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "out.debt_free",
@@ -1212,7 +3064,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "out.debt_free",
@@ -1229,7 +3084,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     },
     {
      "from": "out.financial_teamwork",
@@ -1246,7 +3104,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     },
     {
      "from": "out.financial_teamwork",
@@ -1263,7 +3124,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.financial_teamwork",
@@ -1280,7 +3144,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     }
    ]
   },
@@ -1297,6 +3164,19 @@
     "high": 12
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "pilot_follow_up": 12
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "cap.asking_for_support maps_to top.emotional_wellbeing",
     "cap.asking_for_support maps_to top.friendship",
@@ -1318,7 +3198,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "cap.asking_for_support",
@@ -1335,7 +3218,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "cap.asking_for_support",
@@ -1352,7 +3238,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "cap.emotional_awareness",
@@ -1369,7 +3258,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "goal.health.emotional.steady",
@@ -1386,7 +3278,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "goal.health.emotional.support",
@@ -1403,7 +3298,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.emotional_balance",
@@ -1420,7 +3318,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.emotional_balance",
@@ -1437,7 +3338,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.emotional_balance",
@@ -1454,7 +3358,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.resilience",
@@ -1471,7 +3378,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.supported",
@@ -1488,7 +3398,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "out.sustainable_caregiving",
@@ -1505,7 +3418,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     }
    ]
   },
@@ -1522,6 +3438,20 @@
     "high": 15
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "launch_dependency": 4,
+    "pilot_follow_up": 11
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 33,
+     "2": 26
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "dim.finances explores top.budgeting",
     "dim.finances explores top.personal_finance",
@@ -1543,7 +3473,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.finances",
@@ -1560,7 +3493,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.finances",
@@ -1577,7 +3513,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.finances",
@@ -1594,7 +3533,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "dim.health",
@@ -1611,7 +3553,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.health",
@@ -1628,7 +3573,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.health",
@@ -1645,7 +3593,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "dim.health",
@@ -1662,7 +3613,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.purpose_faith",
@@ -1679,7 +3633,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "depth: with the minimum set, needed to give an aspiration its second relevant route (n = 2)"
     },
     {
      "from": "dim.purpose_faith",
@@ -1696,7 +3653,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.purpose_faith",
@@ -1713,7 +3673,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "dim.relationships",
@@ -1730,7 +3693,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.relationships",
@@ -1747,7 +3713,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "launch_dependency",
+     "in_minimum_set": true,
+     "pilot_reason": "in the minimum set; without it an aspiration gets nothing from the pilot cohort"
     },
     {
      "from": "dim.relationships",
@@ -1764,7 +3733,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     },
     {
      "from": "dim.relationships",
@@ -1781,7 +3753,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "pilot_follow_up",
+     "in_minimum_set": false,
+     "pilot_reason": "read by Discover or classification, but adds no first or second route from the pilot cohort (more depth, or topics no modelled pilot creator publishes on)"
     }
    ]
   },
@@ -1790,7 +3765,7 @@
    "title": "Life-area tags of everyday (standard) topics in a sensitive life area",
    "route": "founder_batch",
    "ambiguity": "low",
-   "business_impact": "medium",
+   "business_impact": "none today (no reader)",
    "criteria": "relation in_dimension (a structural relation the loader derives from a topic's own life areas) from a standard topic to a high sensitivity dimension. Pending only because one end is high; the topic itself is everyday.",
    "note": "A delegate may check the list against doc 04 section 3 and prepare the reasons; the founder decides the batch.",
    "count": 17,
@@ -1798,6 +3773,19 @@
     "high": 17
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "can_wait": 17
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "top.character in_dimension dim.purpose_faith",
     "top.communication in_dimension dim.relationships",
@@ -1819,7 +3807,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.communication",
@@ -1836,7 +3827,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.entrepreneurship",
@@ -1853,7 +3847,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.fitness_exercise",
@@ -1870,7 +3867,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.food_cooking",
@@ -1887,7 +3887,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.friendship",
@@ -1904,7 +3907,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.gifts_strengths",
@@ -1921,7 +3927,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.healthy_living",
@@ -1938,7 +3947,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.home_living",
@@ -1955,7 +3967,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.mobility",
@@ -1972,7 +3987,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.outdoors",
@@ -1989,7 +4007,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.personal_finance",
@@ -2006,7 +4027,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.purpose_values",
@@ -2023,7 +4047,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.reflection_journaling",
@@ -2040,7 +4067,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.side_income",
@@ -2057,7 +4087,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.sports",
@@ -2074,7 +4107,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.wisdom",
@@ -2091,7 +4127,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     }
    ]
   },
@@ -2100,7 +4139,7 @@
    "title": "Life-area tags of elevated topics in a sensitive life area",
    "route": "founder_batch",
    "ambiguity": "low",
-   "business_impact": "medium",
+   "business_impact": "none today (no reader)",
    "criteria": "relation in_dimension from an elevated topic (parenting, saving, sleep and similar) to a high sensitivity dimension.",
    "note": "As T-B08, with an eye on topics that could suggest a personal situation (blended families, caregiving).",
    "count": 25,
@@ -2108,6 +4147,19 @@
     "high": 25
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "can_wait": 25
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "top.blended_families in_dimension dim.relationships",
     "top.boundaries in_dimension dim.relationships",
@@ -2129,7 +4181,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.boundaries",
@@ -2146,7 +4201,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.budgeting",
@@ -2163,7 +4221,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.caregiving",
@@ -2180,7 +4241,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.caregiving",
@@ -2197,7 +4261,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.child_development",
@@ -2214,7 +4281,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.conflict_resolution",
@@ -2231,7 +4301,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.dating",
@@ -2248,7 +4321,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.early_years",
@@ -2265,7 +4341,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.family_finances",
@@ -2282,7 +4361,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.family_finances",
@@ -2299,7 +4381,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.family_life",
@@ -2316,7 +4401,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.financial_planning",
@@ -2333,7 +4421,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.health_literacy",
@@ -2350,7 +4441,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.identity",
@@ -2367,7 +4461,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.investing_basics",
@@ -2384,7 +4481,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.marriage",
@@ -2401,7 +4501,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.nutrition",
@@ -2418,7 +4521,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.parenting",
@@ -2435,7 +4541,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.parenting_teens",
@@ -2452,7 +4561,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.retirement",
@@ -2469,7 +4581,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.saving",
@@ -2486,7 +4601,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.singleness",
@@ -2503,7 +4621,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.sleep",
@@ -2520,7 +4641,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.stress_rest",
@@ -2537,7 +4661,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     }
    ]
   },
@@ -2546,7 +4673,7 @@
    "title": "Life-area tags of high sensitivity topics, and the faith background",
    "route": "founder_individual",
    "ambiguity": "low",
-   "business_impact": "low",
+   "business_impact": "none today (no reader)",
    "criteria": "relation in_dimension where the topic itself is high (grief, debt repayment, emotional wellbeing, faith, spiritual practices, Trust & intimacy), and the creator background relation bkg.faith_values relates_to per.faith_based.",
    "note": "Low impact (structural), but each names a special category or hardship topic.",
    "count": 8,
@@ -2554,6 +4681,19 @@
     "high": 8
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "can_wait": 8
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "bkg.faith_values relates_to per.faith_based",
     "top.debt_repayment in_dimension dim.finances",
@@ -2575,7 +4715,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: relates_to is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.debt_repayment",
@@ -2592,7 +4735,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.emotional_wellbeing",
@@ -2609,7 +4755,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.faith_spirituality",
@@ -2626,7 +4775,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.grief_loss",
@@ -2643,7 +4795,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.grief_loss",
@@ -2660,7 +4815,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.intimacy",
@@ -2677,7 +4835,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.spiritual_practices",
@@ -2694,7 +4855,10 @@
      ],
      "source": "structural",
      "review_reason": null,
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: in_dimension is used by neither Discover nor classification, so approving it changes nothing members see"
     }
    ]
   },
@@ -2703,7 +4867,7 @@
    "title": "Classifier priors for grief and faith posts (topic typical_purpose)",
    "route": "founder_batch",
    "ambiguity": "low",
-   "business_impact": "low",
+   "business_impact": "none today (no reader)",
    "criteria": "relation typical_purpose on a high sensitivity topic. Priors and evaluation aids only: they never set a label (doc 04 section 3).",
    "note": "Approving changes classifier hints only, never what members see.",
    "count": 4,
@@ -2711,6 +4875,19 @@
     "high": 4
    },
    "delegable": 0,
+   "pilot_tiers": {
+    "can_wait": 4
+   },
+   "coverage_gain": {
+    "alone": {
+     "1": 0,
+     "2": 0
+    },
+    "over_launch": {
+     "1": 0,
+     "2": 0
+    }
+   },
    "examples": [
     "top.faith_spirituality typical_purpose pur.express",
     "top.faith_spirituality typical_purpose pur.inspire",
@@ -2732,7 +4909,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: typical_purpose is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.faith_spirituality",
@@ -2749,7 +4929,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: typical_purpose is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.grief_loss",
@@ -2766,7 +4949,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: typical_purpose is used by neither Discover nor classification, so approving it changes nothing members see"
     },
     {
      "from": "top.grief_loss",
@@ -2783,7 +4969,10 @@
      ],
      "source": "listed",
      "review_reason": "high sensitivity",
-     "delegable": false
+     "delegable": false,
+     "pilot_tier": "can_wait",
+     "in_minimum_set": false,
+     "pilot_reason": "no reader: typical_purpose is used by neither Discover nor classification, so approving it changes nothing members see"
     }
    ]
   }
