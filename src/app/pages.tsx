@@ -931,7 +931,7 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.015em] text-ink-900">{member.displayName}</h1>
             <OfficialBadge memberId={member.id} size="md" />
-            <LevelBadge c={connection} />
+            <LevelBadge c={connection} memberId={member.id} />
           </div>
           <p className="mt-0.5 break-all text-body text-ink-500">@{member.username}</p>
           <MemberConnectionPanel c={connection} name={member.displayName} />

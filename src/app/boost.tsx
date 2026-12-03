@@ -346,6 +346,8 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
   const steps = nextSteps(v, me, unseen)
   const atLimit = v.dailyLeft === 0
   const shownScore = useCountUp(v.score)
+  // With clique_loyalty on the levels are not shown (Boost status is per Clique creator, in My Split).
+  const boostOn = useConnection()?.boost != null
   return (
     <div className="grid gap-3" data-testid="boost-body" data-source={v.source}>
       {/* 1 and 4: the score, the level, and how close to qualifying. */}
@@ -357,7 +359,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           <span className="font-display text-display font-extrabold leading-none tabular-nums" data-testid="boost-score" data-value={v.score}>
             {fmt(shownScore)}
           </span>
-          {v.levelName && (
+          {v.levelName && !boostOn && (
             <span className="rounded-full bg-sp-accent/25 px-2 py-0.5 text-caption font-semibold" data-testid="boost-level">
               {v.level !== null && <span className="sr-only">Level {v.level}, </span>}
               {v.levelName}
