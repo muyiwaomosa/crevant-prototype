@@ -416,6 +416,14 @@ begin
   if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
     expected := expected || array['public.app_observed_creator_profile(uuid)', 'public.app_founder_classification_backfill(integer,text)'];
   end if;
+  -- SP-MVP-EXT-001 stream D (20270111000000): the intentional Discover ranking (empty while goal_discover is off),
+  -- the member's own settings and the founder's parameter versions.
+  if to_regprocedure('public.app_discover_for_you(integer)') is not null then
+    expected := expected || array['public.app_discover_for_you(integer)', 'public.app_discover_ranking_settings()',
+                                  'public.app_set_discover_ranking_settings(boolean,text[])', 'public.app_clear_discover_ranking_settings()',
+                                  'public.app_founder_discover_ranking_config()', 'public.app_founder_discover_ranking_propose(text,jsonb,text)',
+                                  'public.app_founder_discover_ranking_activate(text,boolean,text)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

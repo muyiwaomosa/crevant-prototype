@@ -96,7 +96,9 @@ begin
                               -- 20270106000000 adds the reading session telemetry (aggregates); checked in 064.
                               'app_founder_reading_telemetry',
                               -- 20270106500000 adds the controlled classification backfill; checked in 066.
-                              'app_founder_classification_backfill'))
+                              'app_founder_classification_backfill',
+                              -- 20270111000000 adds the Discover ranking versions (read, propose, activate); checked in 073.
+                              'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose', 'app_founder_discover_ranking_activate'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;
