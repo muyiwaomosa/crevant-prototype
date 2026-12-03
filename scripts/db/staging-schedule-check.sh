@@ -3,7 +3,7 @@
 # MODE ONLY, for the "Photo cleanup schedule check on staging" workflow.
 # Check mode does everything inside one transaction and rolls it back; this
 # wrapper adds, before anything connects:
-#   * main only (GITHUB_REF), no arguments of any kind;
+#   * the protected staging branch only (GITHUB_REF), no arguments of any kind;
 #   * the scheduler script must match the reviewed checksum pinned below;
 #   * a connection string, verified as the approved staging project
 #     (scripts/db/verify-staging-target.sh), with full TLS verification;
@@ -31,7 +31,7 @@ SCRIPT_SHA256=33ad800a2b9c27db7b3d22bfb3416cdefc8554a74c94d13adfe9fac80666484d
 fail() { echo "::error::$1"; echo "Refused: $1" >&2; exit 1; }
 
 [ $# -eq 0 ] || fail "this check takes no arguments (it only ever runs check mode)."
-[ "${GITHUB_REF:-}" = refs/heads/main ] || fail "runs only from the main branch."
+[ "${GITHUB_REF:-}" = refs/heads/staging ] || fail "runs only from the protected staging branch."
 
 [ -f "$SCRIPT" ] || fail "the scheduler script is missing."
 actual=$(sha256sum "$SCRIPT" | cut -d' ' -f1)

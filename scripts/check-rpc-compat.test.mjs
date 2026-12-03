@@ -8,6 +8,51 @@ import { ALLOWLIST, ROOT, accepts, appliedSet, callsInSource, check, definedFunc
 const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rpcs
 const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
 
+// Member Production before G3 (Dec 2, 2026): applied through 20261231600000, with the entries
+// that apply resolved. Pinned here so these tests keep exercising a function that is ahead of
+// Production, whatever appliedThrough says today.
+const PRE_G3 = '20261231600000'
+const PRE_G3_ENTRIES = {
+  "app_home_feed_page": {
+    "migration": "20261231700000_home_feed_reposts.sql",
+    "note": "pre-G3 fixture: app_home_feed_page"
+  },
+  "app_member_follow_list": {
+    "migration": "20261231700000_home_feed_reposts.sql",
+    "note": "pre-G3 fixture: app_member_follow_list"
+  },
+  "app_discover_settings": {
+    "migration": "20261231900000_discover_affinity.sql",
+    "note": "pre-G3 fixture: app_discover_settings"
+  },
+  "app_set_discover_personalised": {
+    "migration": "20261231900000_discover_affinity.sql",
+    "note": "pre-G3 fixture: app_set_discover_personalised"
+  },
+  "app_reset_discover_learning": {
+    "migration": "20261231900000_discover_affinity.sql",
+    "note": "pre-G3 fixture: app_reset_discover_learning"
+  },
+  "app_post_connection_scores": {
+    "migration": "20261231910000_post_connection_score.sql",
+    "note": "pre-G3 fixture: app_post_connection_scores"
+  },
+  "app_post_connection_score_detail": {
+    "migration": "20261231910000_post_connection_score.sql",
+    "note": "pre-G3 fixture: app_post_connection_score_detail"
+  },
+  "app_founder_set_campaign_status(p_campaign, p_reason, p_status)": {
+    "migration": "20261231920000_ads_lifecycle.sql",
+    "note": "pre-G3 fixture: app_founder_set_campaign_status(p_campaign, p_reason, p_status)"
+  },
+  "app_founder_ads_lifecycle": {
+    "migration": "20261231920000_ads_lifecycle.sql",
+    "note": "pre-G3 fixture: app_founder_ads_lifecycle"
+  }
+}
+const preG3Allowlist = { ...realAllowlist, ...PRE_G3_ENTRIES }
+const preG3Without = (key) => Object.fromEntries(Object.entries(preG3Allowlist).filter(([k]) => k !== key))
+
 test('the current repository passes: every call member Production lacks is allowlisted, and no entry is stale', () => {
   const r = run()
   assert.deepEqual(r.problems, [])
@@ -16,16 +61,22 @@ test('the current repository passes: every call member Production lacks is allow
 })
 
 test('an unlisted call to a function member Production lacks fails', () => {
-  const r = run(ROOT, { allowlist: without('app_member_follow_list') })
-  assert.equal(r.problems.length, 1)
+  const r = run(ROOT, { appliedThrough: PRE_G3, allowlist: preG3Without('app_member_follow_list') })
+  assert.equal(r.problems.length, 1, r.problems.join('\n'))
   assert.match(r.problems[0], /^app_member_follow_list is called \(src\/app\/api\.ts:\d+\) but member Production \(applied through 20261231600000\) doesn't have it/)
 })
 
 test('an unlisted call whose argument names member Production does not take fails', () => {
   const key = 'app_founder_set_campaign_status(p_campaign, p_reason, p_status)'
-  const r = run(ROOT, { allowlist: without(key) })
-  assert.equal(r.problems.length, 1)
+  const r = run(ROOT, { appliedThrough: PRE_G3, allowlist: preG3Without(key) })
+  assert.equal(r.problems.length, 1, r.problems.join('\n'))
   assert.match(r.problems[0], /has no overload taking those argument names/)
+})
+
+test('today: an unlisted call to a held migration function fails', () => {
+  const r = run(ROOT, { allowlist: without('app_official_feed') })
+  assert.equal(r.problems.length, 1, r.problems.join('\n'))
+  assert.match(r.problems[0], /^app_official_feed is called .* but member Production \(applied through 20261231920000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -37,9 +88,10 @@ test('a stale entry fails: a function member Production now has, or one the app 
 
 test('recording a member Production apply makes the entries it covers stale', () => {
   // Through the ads lifecycle: M4 to the ads lifecycle are applied, the held migrations still never are.
-  const r = run(ROOT, { appliedThrough: '20261231920000' })
+  const r = run(ROOT, { appliedThrough: '20261231920000', allowlist: preG3Allowlist })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
-  assert.deepEqual(stale, Object.keys(realAllowlist).filter((k) => /^202612317|^202612318|^202612319/.test(realAllowlist[k].migration)).sort())
+  assert.deepEqual(stale, Object.keys(PRE_G3_ENTRIES).sort())
+  assert.equal(stale.length, 9)
   assert.ok(!stale.includes('app_official_account') && !stale.includes('app_founder_waitlist_overview'))
   assert.equal(r.problems.length, stale.length)
 })
@@ -52,7 +104,7 @@ test('an entry needs its migration and a note; a wrong or already applied migrat
     [{ migration: '20261231900000_discover_affinity.sql', note: 'this migration does not define the function' }, /does not define public\.app_home_feed_page/],
     [{ migration: '20991231000000_nope.sql', note: 'this migration does not exist anywhere' }, /not in supabase\/migrations/],
   ]) {
-    const r = run(ROOT, { allowlist: { ...realAllowlist, [k]: entry } })
+    const r = run(ROOT, { appliedThrough: PRE_G3, allowlist: { ...preG3Allowlist, [k]: entry } })
     assert.ok(r.problems.some((p) => re.test(p)), `${JSON.stringify(entry)}\n${r.problems.join('\n')}`)
   }
 })

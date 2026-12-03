@@ -1,3 +1,5 @@
+> **Superseded, Dec 3, 2026 (founder decision).** This plan will not be executed. Production rewards stay paused and gam2-v1 is not activated; the revised loyalty strategy in SP-MVP-EXT-001 replaces it. Kept for reference: its root-cause analysis and demonstration remain accurate.
+
 # UX-48: Connection Points for founder testing on member Production
 
 Prepared Dec 2, 2026 under delegated implementation authority; revised the

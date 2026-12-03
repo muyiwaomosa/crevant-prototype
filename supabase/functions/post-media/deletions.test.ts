@@ -37,6 +37,20 @@ describe('the deletion register is written to the function log, outside the data
     expect(calls.at(-1)?.body).toEqual({ p_ids: [6] })
   })
 
+  it('logs and marks a member focus change (20270104100000, the member id only); a focus row with another change is never marked', async () => {
+    const { deps, logs, calls } = fakeDeps({ ok: true, data: [row(8, 'focus_areas', 'changed'), row(9, 'focus_areas', 'deleted'), row(10, 'post', 'changed')] })
+    expect(await reportDeletions(deps, 'scheduled')).toBe(1)
+    expect(logs.filter((l) => l.event === 'deletion_register').map((l) => [l.detail.id, l.detail.kind, l.detail.change])).toEqual([[8, 'focus_areas', 'changed']])
+    expect(calls.at(-1)?.body).toEqual({ p_ids: [8] })
+  })
+
+  it('logs and marks a withdrawn observed summary opt-in (20270108000000, the member id only); another change of that kind is never marked', async () => {
+    const { deps, logs, calls } = fakeDeps({ ok: true, data: [row(11, 'creator_signals', 'changed'), row(12, 'creator_signals', 'deleted')] })
+    expect(await reportDeletions(deps, 'scheduled')).toBe(1)
+    expect(logs.filter((l) => l.event === 'deletion_register').map((l) => [l.detail.id, l.detail.kind, l.detail.change])).toEqual([[11, 'creator_signals', 'changed']])
+    expect(calls.at(-1)?.body).toEqual({ p_ids: [11] })
+  })
+
   it('before the migration (function missing) it reports nothing and logs no failure; other read failures are logged', async () => {
     const missing = fakeDeps({ ok: false, status: 404, code: 'not found' })
     expect(await reportDeletions(missing.deps, 'scheduled')).toBe(0)

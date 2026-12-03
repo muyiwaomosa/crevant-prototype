@@ -8,7 +8,7 @@ merge. Merging to `main` deploys the member frontend to app.splitpost.ca.
 
 | Finding | Change | Production effect on merge |
 |---|---|---|
-| UX-48 Connection Points | No code change. Root cause: rewards are paused on member Production (D15). Plan for founder and test accounts only: `UX-48-POINTS-ACTIVATION.md` | None. Resuming points is a separate founder action (one recorded SQL statement), not part of the merge |
+| UX-48 Connection Points | No code change. Root cause: rewards are paused on member Production (D15). **Superseded by the revised loyalty strategy (founder decision, Dec 3):** gam2-v1 is not resumed; immediate, server-confirmed points recognition carries into the SP-MVP-EXT-001 loyalty model. `UX-48-POINTS-ACTIVATION.md` is kept for reference only | None |
 | UX-49 Home filters | All / Following / My Clique strip removed; Home always shows the relationship feed (`app_home_feed_page`, default) with own posts excluded, reposts deduplicated and the Clique avatar strip and catch up kept. No replacement navigation | Visible |
 | UX-50 Profile cover | Cobalt Signature profile header (cover, overlapping picture, identity, counts, actions, tabs). Four gaps fixed that only show with covers on: the cover removal notice, moderator Remove cover, the Control Center label, the picture covering the cover button. `UX-50-COVERS.md` | Header visible now with the default split line cover. Cover upload stays hidden: `profile_covers` stays off until Member Privacy Notice 1.1 is approved, published and required |
 | UX-51 Profile duplicates | Insights, Help & Getting Started and Settings rows removed from Profile. Insights and Settings stay in the header for every member type; Help is the first entry in Settings; Sign out stays last | Visible |

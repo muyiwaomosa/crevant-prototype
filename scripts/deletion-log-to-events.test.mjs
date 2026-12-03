@@ -18,3 +18,13 @@ test('ignores anything malformed or of another kind', () => {
   const text = [line(5, 'profile', 'deleted'), line(6, 'post', 'erased'), line(7, 'post', 'deleted', 'nope'), '{"fn":"post-media","event":"drain_failures"}'].join('\n')
   assert.deepEqual(eventsFromLog(text), [])
 })
+
+test('keeps member focus changes (20270104100000) for ops.reapply_focus_deletions, and no other change of that kind', () => {
+  const text = [line(8, 'focus_areas', 'changed'), line(9, 'focus_areas', 'deleted'), line(10, 'account', 'changed')].join('\n')
+  assert.deepEqual(eventsFromLog(text).map((e) => [e.id, e.kind, e.change]), [[8, 'focus_areas', 'changed']])
+})
+
+test('keeps withdrawn observed summary opt-ins (20270108000000) for ops.reapply_creator_signal_withdrawals, and no other change of that kind', () => {
+  const text = [line(11, 'creator_signals', 'changed'), line(12, 'creator_signals', 'deleted')].join('\n')
+  assert.deepEqual(eventsFromLog(text).map((e) => [e.id, e.kind, e.change]), [[11, 'creator_signals', 'changed']])
+})

@@ -107,6 +107,8 @@
   /* SP-UX-002 UX-41: one soft shimmer across the Score chip at a milestone; the just-added part of the bar fading out. */
   --animate-shimmer: cp-shimmer 1400ms ease-out 1 both;
   --animate-gain: cp-gain 1600ms ease-out 400ms both;
+  /* Publishing refinement: the indeterminate Cobalt line (none with reduced motion: a still, faint line). */
+  --animate-publish: publish-travel 1500ms ease-in-out infinite;
 }
 
 /*
@@ -148,6 +150,10 @@
   --color-sp-muted-on-dark: #d3def3;
 }
 
+@keyframes publish-travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
 @keyframes pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.32); }

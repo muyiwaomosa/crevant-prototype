@@ -4,8 +4,12 @@
 // to catch a deliberate break of the real file.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES } from './db/members-held-guard.mjs'
 
 const DEPLOY = '.github/workflows/deploy-db-members-production.yml'
 const ACTIVATE = '.github/workflows/members-activate-member-access.yml'
@@ -209,7 +213,11 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // BL-009 (founder, Nov 28): the waitlist migrations stay off member Production until a reviewed change releases them.
   // UX-004-05: the official account, sponsored distribution to several categories and the official account's acceptance refinements stay off member Production until UX-004 is approved for it.
   // SP-GAM-003 Production release (founder, Nov 29): the Connection Economy, the Discover corrections and the qualification basis guard are released, independent of the held ones.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000'])
+  // SP-MVP-EXT-001 streams A, B and C (foundations, switches off): held until an authorized integrated release (classification: D03).
+  // SP-MVP-EXT-001 B2 (20270109000000: correction proposals, hybrid outcomes, real provider gate; switches off): held with them.
+  // SP-MVP-EXT-001 C2 (the Clique loyalty engine, switch clique_loyalty off): held until the founder approves a loyalty configuration and an integrated release.
+  // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -229,6 +237,15 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231920000'))
   // SP-UX-002 M6 (Discover affinity, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231900000'))
+  // SP-MVP-EXT-001 integration (streams A, B and C: taxonomy, member focus store, creator profile store, classification queue,
+  // reading sessions; all switches off): held together until an authorized integrated release (post-media first, for 20270104100000).
+  assert.ok(!unheld.includes('20270104000000') && !unheld.includes('20270104100000') && !unheld.includes('20270104200000') && !unheld.includes('20270105000000') && !unheld.includes('20270106000000') && !unheld.includes('20270106500000'))
+  // SP-MVP-EXT-001 round 2, stream A2 (taxonomy v0.2 structure, member preferences, creator privacy, P18; switches off): held with them
+  // (post-media first: it must report creator_signals). B2 classification corrections: held with them.
+  assert.ok(!unheld.includes('20270108000000') && !unheld.includes('20270109000000'))
+  assert.ok(!unheld.includes('20270110000000'))
+  // SP-MVP-EXT-001 stream D (the intentional Discover ranking, switch goal_discover off): held with the stores it reads.
+  assert.ok(!unheld.includes('20270111000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -240,19 +257,22 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.match(read('.github/workflows/members-activate-member-access.yml'), /expected="\$\(scripts\/db\/members-subset\.sh unheld/)
   assert.match(read('scripts/db/members-pending-migrations.sh'), /the hold was bypassed/)
   assert.match(read('scripts/db/members-run-checks.sh'), /is held for member Production/)
+  // Out of order is refused, not forced: neither plan nor apply passes --include-all, so the pinned CLI stops when a
+  // pending migration is older than the newest one recorded (releasing 20261223000000 to 20261227000000 after the
+  // independent ones, or one SP-MVP-EXT-001 migration after a later stream's). Allowing it is its own reviewed change
+  // (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md section 3).
+  assert.ok(!/include-all/.test(noComments(mw)), 'member Production never pushes out of order without a reviewed change')
+  assert.equal((noComments(mw).match(/db push --db-url "\$MEMBERS_PRODUCTION_DATABASE_URL"/g) ?? []).length, 3, 'plan, apply-foundation and apply: the same prepared folder')
+  // SP-MVP-EXT-001 (round 2): every migration from 20270104000000 on, the reserved streams 20270108000000 to
+  // 20270111000000 included, is held until an authorized integrated release.
+  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000')
+  for (const v of ext) assert.ok(!unheld.includes(v), `${v} is an SP-MVP-EXT-001 migration and must be held (supabase/members-held-migrations.txt)`)
   // Staging receives every approved migration.
   for (const f of ['deploy-db-staging.yml']) assert.ok(!/members-held-migrations|members-subset\.sh/.test(read(`.github/workflows/${f}`)), `${f} must not read the member Production hold`)
 })
 
-// The objects a migration creates or replaces: functions, views, tables and triggers, by name.
-function definedObjects(sql) {
-  const body = sql.replace(/--.*$/gm, '').replace(/\$\$[\s\S]*?\$\$/g, '')
-  return [...body.matchAll(/create\s+(or\s+replace\s+)?(function|view|table|trigger)\s+([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => ({
-    replace: Boolean(m[1]),
-    kind: m[2].toLowerCase(),
-    name: m[3].toLowerCase(),
-  }))
-}
+// definedObjects (the objects a migration creates or replaces: functions, views, tables and triggers,
+// by name) lives in scripts/db/members-held-guard.mjs with the full hold rules (R1 to R4).
 
 test('an independent migration redefines nothing and uses nothing that only a held migration creates', () => {
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
@@ -263,6 +283,7 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
   // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47).
+  // SP-MVP-EXT-001 (20270104000000 to 20270106000000) is held, not independent.
   assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
@@ -273,7 +294,15 @@ test('an independent migration redefines nothing and uses nothing that only a he
     files.filter((f) => !held.includes(f.slice(0, 14)) && !independent.includes(f.slice(0, 14))).flatMap((f) => definedObjects(read(`supabase/migrations/${f}`)).map((o) => o.name)),
   )
   const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
+  // A held migration newer than an independent one (SP-MVP-EXT-001: 20270106000000 replaces app_features, last defined by the
+  // independent 20261231700000) runs after it everywhere, so only the held migrations older than each independent one constrain it.
+  const heldNamesBefore = (v) => new Set(held.filter((h) => h < v).flatMap((h) => definedObjects(read(`supabase/migrations/${file(h)}`))).map((o) => o.name))
+  // The full rules (R1 to R4, scripts/db/members-held-guard.mjs): held migrations of ANY age, names assembled from
+  // pieces, columns, switches and constraint values, redefinitions in use, and static constraint rewrites.
+  assert.deepEqual(heldGuardProblems('.'), [])
   for (const v of independent) {
+    const heldNames = heldNamesBefore(v)
+    const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
     const sql = read(`supabase/migrations/${file(v)}`)
     const mine = definedObjects(sql)
     assert.ok(mine.length > 0, `${v}: no objects found`)
@@ -330,7 +359,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
     'replace function public.app_features', 'function public.app_home_feed_page', 'replace function public.app_member_shares_page',
     'function public.app_member_follow_list',
   ])
-  assert.ok(!heldNames.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  // Held migrations older than M4 only: the held 20270106000000 replaces app_features after it (see heldNamesBefore).
+  const heldBeforeM4 = heldNamesBefore('20261231700000')
+  assert.ok(!heldBeforeM4.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
   const m4code = m4sql.replace(/--.*$/gm, '')
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
   assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
@@ -396,4 +427,227 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.ok(!/\bsim\.|\bads\.|app_feed_items_page|app_founder_set_switch|app_features|app_set_profile_details|post_views|post_opens|social\.shares\b/.test(m6code))
   // The member deploy test applies exactly the prepared folder, so the proof runs before every member Production apply.
   assert.match(read('scripts/db/members-workflow-test.sh'), /members-subset\.sh prepare "\$sub\/members" all/)
+})
+
+// ---------------------------------------------------------------------------
+// The hold rules against synthetic bypasses (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md section 2). Each case
+// works on a temporary copy of the migration folder, the two lists, the approved checksums and members-subset.sh,
+// never on the repository: a synthetic migration is approved there, listed as held or independent, and the rules
+// must refuse it (or, for the controls, accept it).
+function holdFixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'held-guard-'))
+  cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
+  for (const f of ['supabase/members-held-migrations.txt', 'supabase/members-independent-migrations.txt', 'supabase/approved-migrations.sha256',
+    'supabase/config.toml', 'scripts/db/members-subset.sh', 'scripts/db/members-activate-member-access.sql']) {
+    mkdirSync(dirname(join(dir, f)), { recursive: true })
+    cpSync(f, join(dir, f))
+  }
+  const listed = (file, v) => appendFileSync(join(dir, 'supabase', file), `${v} synthetic fixture (test only)\n`)
+  return {
+    dir,
+    add(version, name, sql, list) {
+      const f = `${version}_${name}.sql`
+      writeFileSync(join(dir, 'supabase/migrations', f), sql)
+      appendFileSync(join(dir, 'supabase/approved-migrations.sha256'), `${createHash('sha256').update(sql).digest('hex')}  supabase/migrations/${f}\n`)
+      listed(list === 'held' ? 'members-held-migrations.txt' : 'members-independent-migrations.txt', version)
+    },
+    // A release: the versions leave the held list and, being newer than held ones that stay, become independent.
+    release(versions) {
+      const p = join(dir, 'supabase/members-held-migrations.txt')
+      writeFileSync(p, read(p).split('\n').filter((l) => !versions.includes(l.slice(0, 14))).join('\n'))
+      for (const v of versions) listed('members-independent-migrations.txt', v)
+    },
+    problems: (opts) => heldGuardProblems(dir, opts),
+    subset: (...a) => execFileSync('bash', [join(dir, 'scripts/db/members-subset.sh'), ...a], { encoding: 'utf8', cwd: dir }),
+    done: () => rmSync(dir, { recursive: true, force: true }),
+  }
+}
+const fn = (name, body) => `create function ${name}() returns integer language plpgsql security definer set search_path = '' as $$\ndeclare n integer;\nbegin\n${body}\n  return n;\nend;\n$$;\n`
+const withFixture = (t) => { const fx = holdFixture(); try { t(fx) } finally { fx.done() } }
+
+test('hold rule R2: a pushed migration using an object that only a NEWER held migration creates is refused (the bd5b3db rule alone accepted it)', () => withFixture((fx) => {
+  // 20261231930000 is pushed (independent); taxonomy.versions comes from the held 20270104000000, which is newer.
+  fx.add('20261231930000', 'synthetic_probe', fn('public.app_synthetic_probe', '  select count(*) into n from taxonomy.versions;'), 'independent')
+  assert.ok(fx.subset('independent').includes('20261231930000'), 'members-subset.sh accepts it as independent')
+  // The rule bd5b3db introduced looks only at held migrations OLDER than each independent one: it sees nothing.
+  const mig = (v) => read(join(fx.dir, 'supabase/migrations', readdirSync(join(fx.dir, 'supabase/migrations')).find((f) => f.startsWith(v))))
+  const olderHeld = fx.subset('held').trim().split('\n').filter((h) => h < '20261231930000')
+  assert.ok(!olderHeld.some((h) => definedObjects(mig(h)).some((o) => o.name.startsWith('taxonomy.'))))
+  const p = fx.problems()
+  assert.ok(p.some((x) => x.startsWith('R2 20261231930000 uses taxonomy.versions with no existence guard, which only the held 20270104000000 creates')), p.join('\n'))
+  assert.ok(p.some((x) => x.startsWith('R2 20261231930000 uses the schema taxonomy')), p.join('\n'))
+}))
+
+test('hold rule R2: a name assembled from pieces is a use unless behind an existence guard on that name', () => {
+  withFixture((fx) => {
+    fx.add('20261231930000', 'synthetic_pieces', fn('public.app_synthetic_pieces', "  execute 'select count(*) from ' || 'intel.' || 'post_labels' into n;"), 'independent')
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith('R2 20261231930000 uses intel.post_labels (assembled from pieces) with no existence guard, which only the held 20270105000000 creates')), p.join('\n'))
+  })
+  withFixture((fx) => {
+    // The accepted pattern (20261231500000 reads the official account this way): it exists only where the held one is applied.
+    fx.add('20261231930000', 'synthetic_guarded', fn('public.app_synthetic_guarded', "  if pg_catalog.to_regclass('intel.' || 'post_labels') is not null then\n    execute 'select count(*) from ' || 'intel.' || 'post_labels' into n;\n  end if;"), 'independent')
+    assert.deepEqual(fx.problems(), [])
+  })
+  withFixture((fx) => {
+    // A guard counts only in the body it is in: guarded in one function, used plainly in another.
+    fx.add('20261231930000', 'synthetic_split', fn('public.app_synthetic_has_labels', "  n := case when pg_catalog.to_regclass('intel.post_labels') is not null then 1 else 0 end;")
+      + fn('public.app_synthetic_labels', '  select count(*) into n from intel.post_labels;'), 'independent')
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith('R2 20261231930000 uses intel.post_labels with no existence guard')), p.join('\n'))
+  })
+})
+
+test('hold rule R2: a feature switch or constraint value that only a held migration adds is a use', () => withFixture((fx) => {
+  fx.add('20261231930000', 'synthetic_switch', fn('public.app_synthetic_switch', "  n := case when ops.feature_on('reading_sessions') then 1 else 0 end;"), 'independent')
+  const p = fx.problems()
+  assert.ok(p.some((x) => x.startsWith("R2 20261231930000 uses the value 'reading_sessions', which only the held 20270106000000 adds")), p.join('\n'))
+}))
+
+test('hold rule R2: a column that only a held migration adds to an existing table is a use', () => withFixture((fx) => {
+  // ads.impressions.matched_category comes from the held 20261226000000.
+  fx.add('20261231930000', 'synthetic_column', fn('public.app_synthetic_column', '  select count(*) into n from ads.impressions i where i.matched_category is not null;'), 'independent')
+  const p = fx.problems()
+  assert.ok(p.some((x) => x.startsWith('R2 20261231930000 uses the column ads.impressions.matched_category, which only the held 20261226000000 adds')), p.join('\n'))
+}))
+
+test('hold rule R1: a pushed migration redefining what an older held migration replaces is refused', () => withFixture((fx) => {
+  // Newer than all six, pushed: on release, the held 20270106000000 would run after it on member Production and overwrite it.
+  fx.add('20270107000000', 'synthetic_features', "create or replace function public.app_features() returns jsonb language sql stable security definer set search_path = '' as $$ select '{}'::jsonb $$;\n", 'independent')
+  const p = fx.problems()
+  assert.ok(p.includes('R1 20270107000000 redefines public.app_features, which the older held 20270106000000 defines or replaces'), p.join('\n'))
+}))
+
+test('hold rule R3: using an existing object an older held migration replaces needs a reviewed entry with the same signature', () => {
+  withFixture((fx) => {
+    // Staging runs it against 20270106000000's app_features; member Production against 20261231700000's.
+    fx.add('20270107000000', 'synthetic_reader', fn('public.app_synthetic_reader', "  n := case when (public.app_features() ->> 'photos')::boolean then 1 else 0 end;"), 'independent')
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith('R3 20270107000000 uses public.app_features, which the older held 20270106000000 replaces')), p.join('\n'))
+  })
+  withFixture((fx) => {
+    // A reviewed object (the official account branch only) is accepted.
+    assert.ok(REVIEWED_REDEFINITION_USES.some(([o, h]) => o === 'social.visible_members' && h === '20261225000000'))
+    fx.add('20270107000000', 'synthetic_visible', fn('public.app_synthetic_visible', '  select count(*) into n from social.visible_members;'), 'independent')
+    assert.deepEqual(fx.problems(), [])
+  })
+  withFixture((fx) => {
+    // A reviewed entry does not cover a changed signature.
+    fx.add('20270107000000', 'synthetic_held_view', 'create or replace view social.listed_members as\n  select p.id, p.username, p.display_name, p.bio from public.profiles p;\n', 'held')
+    fx.add('20270107100000', 'synthetic_listed', fn('public.app_synthetic_listed', '  select count(*) into n from social.listed_members;'), 'independent')
+    const p = fx.problems({ reviewed: [...REVIEWED_REDEFINITION_USES, ['social.listed_members', '20270107000000', 'test']] })
+    assert.ok(p.some((x) => x.startsWith('R3 20270107100000 uses social.listed_members, whose signature the older held 20270107000000 changes')), p.join('\n'))
+  })
+})
+
+test('hold rule R4: a shared check constraint an older held migration rewrites statically is refused', () => withFixture((fx) => {
+  const widen = read('supabase/migrations/20270104100000_member_focus_store.sql').match(/do \$\$\ndeclare\n {2}v_list text\[\];[\s\S]*?end \$\$;\n/)[0].replace(/focus_areas/g, 'synthetic_switch')
+  assert.match(widen, /feature_switches_feature_check/)
+  fx.add('20270107000000', 'synthetic_static', "alter table ops.feature_switches drop constraint feature_switches_feature_check;\nalter table ops.feature_switches add constraint feature_switches_feature_check check (feature in ('ads'));\n", 'held')
+  fx.add('20270107100000', 'synthetic_widen', widen, 'independent')
+  const p = fx.problems()
+  assert.ok(p.some((x) => x.startsWith('R4 20270107100000 rewrites the constraint feature_switches_feature_check, which the older held 20270107000000 rewrites statically')), p.join('\n'))
+}))
+
+test('a held migration released before a held one it needs is refused, older or newer; only units closed under their needs are accepted', () => {
+  const six = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000']
+  const round2 = ['20270108000000', '20270109000000', '20270110000000', '20270111000000']
+  withFixture((fx) => {
+    fx.release(['20270104100000'])
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith('R2 20270104100000 uses taxonomy.nodes with no existence guard, which only the held 20270104000000 creates')), p.join('\n'))
+  })
+  withFixture((fx) => {
+    fx.release(['20270106000000'])
+    const p = fx.problems()
+    for (const v of ['focus_areas', 'creator_profiles', 'content_classification']) assert.ok(p.some((x) => x.startsWith(`R2 20270106000000 uses the value '${v}'`)), p.join('\n'))
+  })
+  withFixture((fx) => {
+    // The integration migration without the creator profile store it reads.
+    fx.release(['20270104000000', '20270104100000', '20270105000000', '20270106500000'])
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith("R2 20270106500000 uses the value 'creator_profiles', which only the held 20270104200000 adds")), p.join('\n'))
+  })
+  withFixture((fx) => {
+    // Forward dependencies, which the bd5b3db rule cannot see: the taxonomy's app_taxonomy reads the focus_areas and
+    // creator_profiles switches of the NEWER 20270104100000 and 20270104200000 ...
+    fx.release(['20270104000000'])
+    assert.deepEqual(fx.problems(), [
+      "R2 20270104000000 uses the value 'focus_areas', which only the held 20270104100000 adds (a feature switch or a widened check constraint value)",
+      "R2 20270104000000 uses the value 'creator_profiles', which only the held 20270104200000 adds (a feature switch or a widened check constraint value)",
+    ])
+  })
+  withFixture((fx) => {
+    // The classification queue alone is accepted: it reaches taxonomy.classifier_snapshot (created by the NEWER
+    // 20270106500000) only behind "to_regprocedure('taxonomy.classifier_snapshot()') is null then return null",
+    // in the same function, so without it the worker gets no taxonomy and classifies nothing.
+    fx.release(['20270105000000'])
+    assert.deepEqual(fx.problems(), [], 'stream B is a release unit')
+  })
+  withFixture((fx) => {
+    fx.release(['20270104000000', '20270104100000', '20270104200000'])
+    assert.deepEqual(fx.problems(), [], 'stream A is a release unit')
+  })
+  withFixture((fx) => {
+    fx.release(['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000'])
+    assert.deepEqual(fx.problems(), [], 'A and B with the integration migration is a release unit')
+  })
+  withFixture((fx) => {
+    fx.release(six)
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2])
+    assert.deepEqual(fx.problems(), [])
+  })
+  withFixture((fx) => {
+    // Round 2 (member preferences, label proposals, loyalty, Discover ranking) needs the official account of
+    // 20261225000000: 08 redefines app_set_profile_details after it and calls social.official_onboarding_follow,
+    // 10 calls social.is_official. Without it the ten are refused.
+    fx.release([...six, ...round2])
+    assert.deepEqual(fx.problems(), [
+      'R1 20270108000000 redefines public.app_set_profile_details, which the older held 20261225000000 defines or replaces',
+      'R2 20270108000000 uses social.official_onboarding_follow with no existence guard, which only the held 20261225000000 creates',
+      'R2 20270110000000 uses social.is_official with no existence guard, which only the held 20261225000000 creates',
+    ])
+  })
+  withFixture((fx) => {
+    fx.release(['20261225000000', ...six, ...round2])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+    assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
+  })
+  withFixture((fx) => {
+    // Loyalty alone is refused: it reads the newer Discover ranking and the older preferences and corrections.
+    fx.release(['20270110000000'])
+    const p = fx.problems()
+    assert.ok(p.some((x) => x.startsWith('R2 20270110000000')), p.join('\n'))
+  })
+  // What each held migration needs released before or with it, older or newer (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md
+  // section 4); the BL-009 and UX-004 ones are a separate unit.
+  const deps = heldDependencies('.')
+  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000')), {
+    20270104000000: ['20270104100000', '20270104200000'],
+    20270104100000: ['20270104000000'],
+    20270104200000: ['20270104000000'],
+    20270105000000: [],
+    20270106000000: ['20270104100000', '20270104200000', '20270105000000'],
+    20270106500000: ['20270104000000', '20270104200000', '20270105000000'],
+    20270108000000: ['20261225000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000'],
+    20270109000000: ['20270104000000', '20270105000000', '20270106500000'],
+    20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000'],
+    20270111000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270108000000'],
+  })
+  const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
+  // Release units: stream A (the three need each other); stream B alone; the integration migration and reading
+  // sessions each only with A and B.
+  const A = ['20270104000000', '20270104100000', '20270104200000']
+  for (const v of A) assert.deepEqual([...closure(v)].sort(), A)
+  assert.deepEqual([...closure('20270105000000')], ['20270105000000'])
+  assert.deepEqual([...closure('20270106500000')].sort(), [...A, '20270105000000', '20270106500000'])
+  assert.deepEqual([...closure('20270106000000')].sort(), [...A, '20270105000000', '20270106000000'])
+  // Round 2: each of the four closes over all ten plus the official account (20261225000000, which staging holds).
+  assert.deepEqual([...closure('20270109000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000'])
+  assert.deepEqual([...closure('20270108000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000'])
+  assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2].sort())
+  assert.deepEqual([...closure('20270111000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000'])
+  assert.equal(six.length, 6)
+  assert.deepEqual(deps['20261227000000'], ['20261225000000'])
+  for (const v of ['20261223000000', '20261224000000', '20261225000000', '20261226000000']) assert.deepEqual(deps[v], [])
 })

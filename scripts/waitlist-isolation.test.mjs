@@ -26,8 +26,8 @@ const walk = (dir) =>
 // Code only: comments may name what the code must not do.
 const code = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '')
 
-test('supabase/functions holds only the approved functions (join-waitlist, avatar, post-media, and the BL-009 waitlist-handoff and waitlist-bridge) and their shared code', () => {
-  assert.deepEqual(readdirSync(join(root, 'supabase/functions')).sort(), ['_shared', 'avatar', 'join-waitlist', 'post-media', 'waitlist-bridge', 'waitlist-handoff'])
+test('supabase/functions holds only the approved functions (join-waitlist, avatar, post-media, the BL-009 waitlist-handoff and waitlist-bridge, and the SP-MVP-EXT-001 classify-posts foundations, not deployed) and their shared code', () => {
+  assert.deepEqual(readdirSync(join(root, 'supabase/functions')).sort(), ['_shared', 'avatar', 'classify-posts', 'join-waitlist', 'post-media', 'waitlist-bridge', 'waitlist-handoff'])
 })
 
 test('waitlist-handoff (BL-009) runs only on the waitlist project or staging, with its own restricted login on its own project, and a key', () => {
