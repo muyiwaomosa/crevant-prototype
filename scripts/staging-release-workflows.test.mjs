@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { GATE_STEP_NAME, pullRequestNumber, releaseCommitProblems, stagingProjectProblems, summaryLines } from './staging-release.mjs'
+import { GATE_STEP_NAME, protectionProblems, pullRequestNumber, releaseCommitProblems, REQUIRED_RULES, stagingProjectProblems, summaryLines } from './staging-release.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const WF = '.github/workflows'
@@ -285,6 +285,9 @@ test('deliberate breaks are caught', () => {
 // --- scripts/staging-release.mjs ------------------------------------------------
 const SHA = 'c'.repeat(40)
 const branch = (over = {}) => ({ name: 'staging', protected: true, commit: { sha: SHA }, ...over })
+// The rules GitHub reports in force on staging once the ruleset of 20-STAGING-RELEASE-STRUCTURE.md is applied.
+const RULES = () => [{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'App (types, unit tests, build, secret scan)' }] } }, { type: 'non_fast_forward' }, { type: 'deletion' }]
+const without = (type) => RULES().filter((r) => r.type !== type)
 const commit = (over = {}) => ({ sha: SHA, committer: { login: 'web-flow' }, commit: { message: 'Merge pull request #212 from muyiwaomosa/claude/x\n\nbody', verification: { verified: true, reason: 'valid' } }, ...over })
 
 test('unit: the project check refuses both Production projects and anything but staging', () => {
@@ -295,14 +298,26 @@ test('unit: the project check refuses both Production projects and anything but 
   assert.match(stagingProjectProblems(undefined).join(' '), /missing or malformed/)
 })
 
+test('unit: protection means the ruleset requires a reviewed PR and the checks, and blocks force pushes and deletion', () => {
+  assert.deepEqual(REQUIRED_RULES, ['pull_request', 'required_status_checks', 'non_fast_forward', 'deletion'])
+  assert.deepEqual(protectionProblems(RULES()), [])
+  assert.deepEqual(protectionProblems([...RULES(), { type: 'required_signatures' }, { type: 'pull_request', parameters: { required_approving_review_count: 0 } }]), [], 'extra rules and rulesets are fine')
+  assert.match(protectionProblems(undefined).join(' '), /could not be read/)
+  assert.match(protectionProblems({}).join(' '), /could not be read/)
+})
+
 test('unit: a release commit must be the protected staging tip, signed by GitHub for a merged pull request', () => {
-  const ok = { githubRef: 'refs/heads/staging', sha: SHA, branch: branch(), commit: commit() }
+  const ok = { githubRef: 'refs/heads/staging', sha: SHA, branch: branch(), rules: RULES(), commit: commit() }
   assert.deepEqual(releaseCommitProblems(ok), [])
   assert.deepEqual(releaseCommitProblems({ ...ok, commit: commit({ commit: { message: 'Release notes (#213)', verification: { verified: true, reason: 'valid' } } }) }), [], 'a squash merge')
   for (const [what, over, re] of [
     ['run from main', { githubRef: 'refs/heads/main' }, /only from refs\/heads\/staging/],
     ['run from a tag', { githubRef: 'refs/tags/staging' }, /only from refs\/heads\/staging/],
-    ['an unprotected branch', { branch: branch({ protected: false }) }, /not protected/],
+    ['no ruleset at all', { rules: [] }, /not protected as required \(missing rules: pull_request, required_status_checks, non_fast_forward, deletion\)/],
+    ['rules unreadable', { rules: null }, /rules in force on the staging branch could not be read/],
+    ...REQUIRED_RULES.map((t) => [`no ${t} rule`, { rules: without(t) }, new RegExp(`missing rules: ${t}\\)`)]),
+    ['a pull request rule with no approval', { rules: RULES().map((r) => (r.type === 'pull_request' ? { type: r.type, parameters: { required_approving_review_count: 0 } } : r)) }, /at least one approving review/],
+    ['a status check rule naming no check', { rules: RULES().map((r) => (r.type === 'required_status_checks' ? { type: r.type, parameters: { required_status_checks: [] } } : r)) }, /names none/],
     ['an old commit (staging moved on)', { branch: branch({ commit: { sha: 'd'.repeat(40) } }) }, /not the current tip/],
     ['unreadable branch', { branch: null }, /could not be read/],
     ['unreadable commit', { commit: null }, /could not be read/],
@@ -339,7 +354,7 @@ function gateCli(env, api) {
 }
 
 test('CLI: the gate passes at the verified staging tip and records the commit in the run summary', () => {
-  const r = gateCli({}, { 'repos/o/r/branches/staging': branch(), [`repos/o/r/commits/${SHA}`]: commit() })
+  const r = gateCli({}, { 'repos/o/r/branches/staging': branch(), 'repos/o/r/rules/branches/staging': RULES(), [`repos/o/r/commits/${SHA}`]: commit() })
   assert.equal(r.code, 0, r.out)
   assert.match(r.out, new RegExp(`::notice title=Staging release commit::ref=refs/heads/staging commit=${SHA} project=${STAGING_REF}`))
   assert.match(r.summary, new RegExp(`\\| Commit \\| \`${SHA}\` \\|`))
@@ -347,12 +362,14 @@ test('CLI: the gate passes at the verified staging tip and records the commit in
 })
 
 test('CLI: the gate refuses from main, at a Production project, at an unprotected or moved branch, and when GitHub cannot be read', () => {
-  const api = { 'repos/o/r/branches/staging': branch(), [`repos/o/r/commits/${SHA}`]: commit() }
+  const api = { 'repos/o/r/branches/staging': branch(), 'repos/o/r/rules/branches/staging': RULES(), [`repos/o/r/commits/${SHA}`]: commit() }
   for (const [what, env, a, re] of [
     ['from main', { GITHUB_REF: 'refs/heads/main' }, api, /only from refs\/heads\/staging/],
     ['the member Production project', { EXPECTED_PROJECT_REF: PROJECTS.memberProduction.ref }, api, /member Production project/],
     ['the waitlist Production project', { EXPECTED_PROJECT_REF: PROJECTS.production.ref }, api, /waitlist Production project/],
-    ['an unprotected branch', {}, { ...api, 'repos/o/r/branches/staging': branch({ protected: false }) }, /not protected/],
+    ['no ruleset on the branch', {}, { ...api, 'repos/o/r/rules/branches/staging': [] }, /not protected as required/],
+    ['force pushes allowed', {}, { ...api, 'repos/o/r/rules/branches/staging': without('non_fast_forward') }, /missing rules: non_fast_forward/],
+    ['rules unreadable', {}, { ...api, 'repos/o/r/rules/branches/staging': undefined }, /rules in force on the staging branch could not be read/],
     ['staging moved on', {}, { ...api, 'repos/o/r/branches/staging': branch({ commit: { sha: 'd'.repeat(40) } }) }, /not the current tip/],
     ['GitHub unreadable', {}, {}, /could not be read/],
   ]) {

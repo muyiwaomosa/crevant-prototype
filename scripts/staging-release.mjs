@@ -9,7 +9,10 @@
 //
 // It refuses (exit 1, nothing else done) unless ALL of these hold:
 //   * the run is on refs/heads/staging (never main, never another branch);
-//   * GitHub reports the `staging` branch as protected;
+//   * the `staging` branch is protected by an active ruleset that requires a
+//     pull request with at least one approval and the CI checks, and blocks
+//     force pushes and deletion (GitHub's own list of the rules in force on
+//     the branch, GET repos/{repo}/rules/branches/staging);
 //   * the run's commit is the CURRENT tip of `staging` (an old commit, or a
 //     re-run after `staging` moved, is refused), so it is reachable from it;
 //   * that commit carries a signature GitHub verified, and was made by GitHub
@@ -33,6 +36,21 @@ export const STAGING_GIT_REF = 'refs/heads/staging'
 /** The step name every staging workflow uses for the gate (the tests look for it). */
 export const GATE_STEP_NAME = 'The run is on the protected staging branch at a verified, reviewed commit'
 const SHA = /^[0-9a-f]{40}$/
+/** The ruleset rules that must be in force on `staging` (20-STAGING-RELEASE-STRUCTURE.md section 2). */
+export const REQUIRED_RULES = ['pull_request', 'required_status_checks', 'non_fast_forward', 'deletion']
+
+/** What the rules in force on `staging` lack; [] when the branch is protected as required. */
+export function protectionProblems(rules) {
+  if (!Array.isArray(rules)) return ['the rules in force on the staging branch could not be read']
+  const types = new Set(rules.map((r) => r?.type))
+  const missing = REQUIRED_RULES.filter((t) => !types.has(t))
+  const problems = missing.length ? [`the staging branch is not protected as required (missing rules: ${missing.join(', ')}): apply the staging ruleset first (20-STAGING-RELEASE-STRUCTURE.md)`] : []
+  const pr = rules.filter((r) => r?.type === 'pull_request')
+  if (pr.length && !pr.some((r) => Number(r.parameters?.required_approving_review_count) >= 1)) problems.push('the staging ruleset must require at least one approving review')
+  const checks = rules.filter((r) => r?.type === 'required_status_checks')
+  if (checks.length && !checks.some((r) => (r.parameters?.required_status_checks ?? []).length > 0)) problems.push('the staging ruleset requires status checks but names none')
+  return problems
+}
 
 /**
  * Problems with a project reference a staging run would touch; [] when it is
@@ -60,15 +78,16 @@ export function pullRequestNumber(message) {
  *   githubRef  the run's ref (GITHUB_REF), or for a local deploy 'refs/heads/staging'
  *   sha        the commit about to be used
  *   branch     GET repos/{repo}/branches/staging
+ *   rules      GET repos/{repo}/rules/branches/staging (the rules in force)
  *   commit     GET repos/{repo}/commits/{sha}
  */
-export function releaseCommitProblems({ githubRef, sha, branch, commit }) {
+export function releaseCommitProblems({ githubRef, sha, branch, rules, commit }) {
   const problems = []
   if (githubRef !== STAGING_GIT_REF) problems.push(`staging releases run only from ${STAGING_GIT_REF} (this run is on ${githubRef || 'no ref'})`)
   if (typeof sha !== 'string' || !SHA.test(sha)) problems.push('the commit must be a full 40 character SHA')
   if (!branch || branch.name !== STAGING_BRANCH) problems.push('the staging branch could not be read')
   else {
-    if (branch.protected !== true) problems.push('the staging branch is not protected: apply the staging ruleset first (20-STAGING-RELEASE-STRUCTURE.md)')
+    problems.push(...protectionProblems(rules))
     if (branch.commit?.sha !== sha) problems.push(`the commit ${String(sha).slice(0, 12)} is not the current tip of staging (${String(branch.commit?.sha ?? 'unknown').slice(0, 12)}): run from the tip`)
   }
   if (!commit || commit.sha !== sha) problems.push('the commit could not be read')
@@ -110,12 +129,14 @@ function gate(env) {
   const projectProblems = stagingProjectProblems(env.EXPECTED_PROJECT_REF)
   if (projectProblems.length) return projectProblems
   let branch = null
+  let rules = null
   let commit = null
   try { branch = ghApi(`repos/${repo}/branches/${STAGING_BRANCH}`) } catch { /* reported below */ }
+  try { rules = ghApi(`repos/${repo}/rules/branches/${STAGING_BRANCH}`) } catch { /* reported below */ }
   if (SHA.test(sha ?? '')) {
     try { commit = ghApi(`repos/${repo}/commits/${sha}`) } catch { /* reported below */ }
   }
-  const problems = releaseCommitProblems({ githubRef: env.GITHUB_REF, sha, branch, commit })
+  const problems = releaseCommitProblems({ githubRef: env.GITHUB_REF, sha, branch, rules, commit })
   if (!problems.length && env.GITHUB_STEP_SUMMARY) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, summaryLines({ workflow: env.GITHUB_WORKFLOW, sha, commit, ref: env.EXPECTED_PROJECT_REF, actor: env.GITHUB_ACTOR }).join('\n') + '\n')
   }

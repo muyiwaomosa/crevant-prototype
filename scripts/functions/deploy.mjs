@@ -476,7 +476,7 @@ export async function main(argv) {
       // Only the protected staging tip, merged through a reviewed pull request and signed by GitHub.
       if (git('rev-parse', anchor) !== commit) refuse(`${commit.slice(0, 12)} is not the current tip of ${anchor}: staging is deployed only from its protected tip`)
       const ghRead = (path) => { const r = attempt('gh', ['api', path]); try { return r.ok ? JSON.parse(r.out) : null } catch { return null } }
-      const problems = releaseCommitProblems({ githubRef: STAGING_GIT_REF, sha: commit, branch: ghRead(`repos/${owner.slug}/branches/${STAGING_BRANCH}`), commit: ghRead(`repos/${owner.slug}/commits/${commit}`) })
+      const problems = releaseCommitProblems({ githubRef: STAGING_GIT_REF, sha: commit, branch: ghRead(`repos/${owner.slug}/branches/${STAGING_BRANCH}`), rules: ghRead(`repos/${owner.slug}/rules/branches/${STAGING_BRANCH}`), commit: ghRead(`repos/${owner.slug}/commits/${commit}`) })
       if (problems.length) refuse(`the staging release commit is not verified: ${problems.join('; ')}`)
     }
   } else {
