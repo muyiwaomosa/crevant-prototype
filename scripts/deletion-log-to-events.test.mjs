@@ -28,3 +28,8 @@ test('keeps withdrawn observed summary opt-ins (20270108000000) for ops.reapply_
   const text = [line(11, 'creator_signals', 'changed'), line(12, 'creator_signals', 'deleted')].join('\n')
   assert.deepEqual(eventsFromLog(text).map((e) => [e.id, e.kind, e.change]), [[11, 'creator_signals', 'changed']])
 })
+
+test('keeps behavioural Discover personalisation turned off (20270112000000) for ops.reapply_discover_settings_withdrawals, and no other change of that kind', () => {
+  const text = [line(13, 'discover_settings', 'changed'), line(14, 'discover_settings', 'deleted')].join('\n')
+  assert.deepEqual(eventsFromLog(text).map((e) => [e.id, e.kind, e.change]), [[13, 'discover_settings', 'changed']])
+})

@@ -14,10 +14,11 @@ import { readFileSync } from 'node:fs'
 
 // The register's kinds and changes; focus_areas:changed (20270104100000) is
 // replayed by ops.reapply_focus_deletions, creator_signals:changed
-// (20270108000000) by ops.reapply_creator_signal_withdrawals, the rest by
-// ops.reapply_deletions.
+// (20270108000000) by ops.reapply_creator_signal_withdrawals,
+// discover_settings:changed (20270112000000) by
+// ops.reapply_discover_settings_withdrawals, the rest by ops.reapply_deletions.
 const CHANGES = new Set(['account:deleted', 'account:restored', 'post:deleted', 'post:restored', 'comment:deleted', 'comment:restored', 'focus_areas:changed',
-  'creator_signals:changed'])
+  'creator_signals:changed', 'discover_settings:changed'])
 
 export function eventsFromLog(text) {
   const plain = text.replace(/\\"/g, '"').replace(/""/g, '"')

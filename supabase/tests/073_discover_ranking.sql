@@ -159,6 +159,10 @@ begin
     where n.nspname not in ('pg_catalog', 'information_schema', 'discover')
       and p.prolang not in (select l.oid from pg_language l where l.lanname in ('internal', 'c'))
       and not (p.oid = any (array(select to_regprocedure(m)::oid from unnest(members || founders) m)))
+      -- 20270112000000 (stream T): the member's own access copy and the restore step for behavioural opt-outs (checked in 077).
+      and not (p.oid = any (array(select to_regprocedure(m)::oid from unnest(array['public.app_my_personalisation_copy()',
+                                                                                     'ops.reapply_discover_settings_withdrawals(jsonb, timestamptz)']) m
+                                  where to_regprocedure(m) is not null)))
       and regexp_replace(regexp_replace(coalesce(p.prosrc, ''), '--[^\n]*', '', 'g'), '/\*.*?\*/', '', 'g') ~ '\m"?discover"?\.'
     union all
     select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace

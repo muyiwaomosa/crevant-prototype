@@ -125,6 +125,17 @@ founder's, in the Supabase and Vercel dashboards, unless marked Claude.
      `changed` rows from the version on this branch: redeploy it before
      20270108000000 reaches a hosted database, or those rows stay
      unreported, which the drain's checks show.)
+   * Then, once 20270112000000 is applied (SP-MVP-EXT-001 round 3, stream T),
+     the same events again: `select ops.reapply_discover_settings_withdrawals('<the events>'::jsonb, '<backup time>');`.
+     For every member with a `discover_settings` / `changed` event after the
+     backup (they turned behavioural Discover personalisation off, or cleared
+     their Discover settings while it was on) it turns behavioural
+     personalisation off again, so an opt-out never comes back from the
+     backup. Chosen perspectives are left as restored (choices, not
+     consents). The event names only the member. The other functions skip
+     these events. (The `post-media` function reports `discover_settings` /
+     `changed` rows from the version on this branch: redeploy it before
+     20270112000000 reaches a hosted database.)
    * Check that none of the listed accounts exists and none of the listed
      posts or comments is visible (Claude runs this from the list).
    * **Fails safe.** Incomplete evidence keeps the restored app restricted

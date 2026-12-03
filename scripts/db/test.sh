@@ -69,6 +69,10 @@ done
 # The real taxonomy seeds (tx-0.2) through the loader and taxonomy.load_version: pending mappings stored, never served (20270108000000).
 scripts/db/taxonomy-v02-load-test.sh
 
+# The same seeds against the review batches (20270112000000): the batch file names exactly the pending mappings,
+# none can be decided under delegated authority, Ask is active with its member wording, nothing pending is served.
+scripts/db/taxonomy-review-test.sh
+
 # Two real sessions at once: a request id is stored once (issue #48).
 scripts/db/request-ids-concurrency-test.sh
 

@@ -168,12 +168,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * fails to log is simply reported on the next pass.
  */
 // The register's kinds and changes (20261216000000; focus_areas:changed from
-// 20270104100000 and creator_signals:changed from 20270108000000, the member
-// id only). A row of any other pair is left
+// 20270104100000, creator_signals:changed from 20270108000000 and
+// discover_settings:changed from 20270112000000, the member id only). A row of any other pair is left
 // unreported, so this list grows with every kind the register takes.
 export const REPORTED_CHANGES = new Set([
   'account:deleted', 'account:restored', 'post:deleted', 'post:restored', 'comment:deleted', 'comment:restored', 'focus_areas:changed',
-  'creator_signals:changed',
+  'creator_signals:changed', 'discover_settings:changed',
 ])
 
 export async function reportDeletions(deps: Deps, source: string): Promise<number> {
