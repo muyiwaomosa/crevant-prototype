@@ -20,9 +20,18 @@
 // touches a high sensitivity node (the structural relations the loader derives
 // from node lists). scripts/db/taxonomy-review-test.sh proves the two agree on
 // the real seeds.
+//
+// With the pilot creator cohort model (taxonomy-review/pilot-cohort.json) the
+// file also carries the pilot plan (scripts/taxonomy/coverage.mjs): Discover
+// coverage of member priorities with the served mappings only and with each
+// batch added, the minimum set of mappings for a meaningful pilot, a tier for
+// every mapping (launch dependency with its requirement, pilot follow up, can
+// wait) and review packages ranked by coverage gained per review effort,
+// adjusted for sensitivity.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { buildPayload, ROOT, seedFiles } from './load.mjs'
+import { key, loadCohort, reviewPlan } from './coverage.mjs'
 
 export const OUT_DIR = join(ROOT, 'docs', 'sp-mvp-ext-001', 'taxonomy-review')
 const TIER = { standard: 0, elevated: 1, high: 2 }
@@ -38,7 +47,7 @@ const maxTier = (...t) => t.reduce((a, b) => (TIER[b] > TIER[a] ? b : a), 'stand
 export const BATCHES = [
   {
     id: 'T-B01', title: 'Problem routes (problem served_by outcome, problem discussed_in topic)',
-    route: 'founder_deferred', ambiguity: 'high', business_impact: 'none today',
+    route: 'founder_deferred', ambiguity: 'high', business_impact: 'none today (no reader)',
     criteria: 'relation served_by or discussed_in. Problem framing is the most ambiguous layer and every problem node is high sensitivity. Discover does not use problem routes (doc 16, D-8), so approving them changes nothing members see today.',
     note: 'Keep pending until D-8 decides whether problem routes are used at all; then review per problem area with the founder.',
     test: (m) => m.relation === 'served_by' || m.relation === 'discussed_in',
@@ -54,7 +63,7 @@ export const BATCHES = [
     id: 'T-B03', title: 'Trust and intimacy, and cultural community (aspiration route)',
     route: 'founder_with_counsel', ambiguity: 'material', business_impact: 'medium',
     criteria: 'an aspiration route mapping (leads_to, needs, maps_to) touching Trust & intimacy, Build trust and closeness, or Connect with my cultural community. Cultural community can reveal ethnic or national origin; intimacy is high sensitivity by the relationships safety boundary.',
-    note: 'Before approving goal.community.belonging.culture leads_to out.belonging: Discover (20270111000000, discover.member_targets) expands a dimension or domain selection to every aspiration beneath it, so an approved mapping would reach members who chose Community or Belonging without the consent the cultural aspiration itself now needs (20270112000000). Exclude high aspirations from that expansion first.',
+    note: 'The Discover precondition is met: since integration 3 (20270112000000) discover.member_targets reaches a consent-required aspiration through a broader life area or domain only with an active consent to that life area. Counsel\'s view on special category data still comes first.',
     test: (m, n) => ['leads_to', 'needs', 'maps_to'].includes(m.relation)
       && [m.from, m.to].some((id) => /intimacy|marriage\.trust|belonging\.culture|cultural/.test(id)),
   },
@@ -88,28 +97,28 @@ export const BATCHES = [
   },
   {
     id: 'T-B08', title: 'Life-area tags of everyday (standard) topics in a sensitive life area',
-    route: 'founder_batch', ambiguity: 'low', business_impact: 'medium',
+    route: 'founder_batch', ambiguity: 'low', business_impact: 'none today (no reader)',
     criteria: 'relation in_dimension (a structural relation the loader derives from a topic\'s own life areas) from a standard topic to a high sensitivity dimension. Pending only because one end is high; the topic itself is everyday.',
     note: 'A delegate may check the list against doc 04 section 3 and prepare the reasons; the founder decides the batch.',
     test: (m, n) => m.relation === 'in_dimension' && n(m.from).sensitivity === 'standard',
   },
   {
     id: 'T-B09', title: 'Life-area tags of elevated topics in a sensitive life area',
-    route: 'founder_batch', ambiguity: 'low', business_impact: 'medium',
+    route: 'founder_batch', ambiguity: 'low', business_impact: 'none today (no reader)',
     criteria: 'relation in_dimension from an elevated topic (parenting, saving, sleep and similar) to a high sensitivity dimension.',
     note: 'As T-B08, with an eye on topics that could suggest a personal situation (blended families, caregiving).',
     test: (m, n) => m.relation === 'in_dimension' && n(m.from).sensitivity === 'elevated',
   },
   {
     id: 'T-B10', title: 'Life-area tags of high sensitivity topics, and the faith background',
-    route: 'founder_individual', ambiguity: 'low', business_impact: 'low',
+    route: 'founder_individual', ambiguity: 'low', business_impact: 'none today (no reader)',
     criteria: 'relation in_dimension where the topic itself is high (grief, debt repayment, emotional wellbeing, faith, spiritual practices, Trust & intimacy), and the creator background relation bkg.faith_values relates_to per.faith_based.',
     note: 'Low impact (structural), but each names a special category or hardship topic.',
     test: (m) => m.relation === 'in_dimension' || m.relation === 'relates_to',
   },
   {
     id: 'T-B11', title: 'Classifier priors for grief and faith posts (topic typical_purpose)',
-    route: 'founder_batch', ambiguity: 'low', business_impact: 'low',
+    route: 'founder_batch', ambiguity: 'low', business_impact: 'none today (no reader)',
     criteria: 'relation typical_purpose on a high sensitivity topic. Priors and evaluation aids only: they never set a label (doc 04 section 3).',
     note: 'Approving changes classifier hints only, never what members see.',
     test: (m) => m.relation === 'typical_purpose',
@@ -137,11 +146,27 @@ export function pendingMappings(payload) {
   })
 }
 
-/** The batch file for one payload. Every pending mapping in exactly one batch. */
-export function buildBatches(payload) {
+/** The mappings in use on load: everything the payload loads that is not pending. */
+export function servedMappings(payload) {
+  const pending = new Set(pendingMappings(payload).map(key))
+  return payload.mappings.filter((m) => !pending.has(key(m)) && ['active', 'proposed_active', undefined].includes(m.review_status ?? m.status))
+}
+
+/**
+ * The batch file for one payload. Every pending mapping in exactly one batch.
+ * With a pilot cohort, the pilot plan too (scripts/taxonomy/coverage.mjs).
+ */
+export function buildBatches(payload, { cohort = null } = {}) {
   const byId = new Map(payload.nodes.map((n) => [n.id, n]))
   const node = (id) => byId.get(id)
   const pending = pendingMappings(payload)
+  const batchOf = new Map()
+  for (const m of pending) {
+    const b = BATCHES.find((x) => x.test(m, node))
+    if (b) batchOf.set(key(m), { id: b.id, route: b.route })
+  }
+  const plan = cohort ? reviewPlan(payload, servedMappings(payload), pending, cohort, batchOf) : null
+  const minimum = new Set(plan?.minimum_set.mappings ?? [])
   const assigned = new Map(BATCHES.map((b) => [b.id, []]))
   const unassigned = []
   for (const m of pending) {
@@ -155,6 +180,7 @@ export function buildBatches(payload) {
       review_reason: m.review_reason ?? null,
       // Delegated review covers standard sensitivity only; an elevated or high mapping always goes to the founder.
       delegable: m.effective === 'standard',
+      ...(plan ? { pilot_tier: plan.decisions.get(key(m)).tier, in_minimum_set: minimum.has(key(m)), pilot_reason: plan.decisions.get(key(m)).reason } : {}),
     }
     if (b) assigned.get(b.id).push(entry)
     else unassigned.push(entry)
@@ -162,9 +188,14 @@ export function buildBatches(payload) {
   const batches = BATCHES.map(({ test, ...b }) => {
     const mappings = assigned.get(b.id).sort((x, y) => `${x.from} ${x.relation} ${x.to}`.localeCompare(`${y.from} ${y.relation} ${y.to}`))
     const tiers = Object.fromEntries(['standard', 'elevated', 'high'].map((t) => [t, mappings.filter((m) => m.effective_sensitivity === t).length]).filter(([, c]) => c))
+    const pilot = plan ? {
+      pilot_tiers: Object.fromEntries(['launch_dependency', 'pilot_follow_up', 'can_wait'].map((t) => [t, mappings.filter((m) => m.pilot_tier === t).length]).filter(([, c]) => c)),
+      coverage_gain: plan.batch_gain[b.id],
+    } : {}
     return { ...b, count: mappings.length, effective_sensitivity: tiers, delegable: mappings.filter((m) => m.delegable).length,
-             examples: mappings.slice(0, 3).map((m) => `${m.from} ${m.relation} ${m.to}`), mappings }
+             ...pilot, examples: mappings.slice(0, 3).map((m) => `${m.from} ${m.relation} ${m.to}`), mappings }
   })
+  const pilotPlan = plan ? (({ decisions, ...rest }) => rest)(plan) : undefined
   return {
     kind: 'splitpost.taxonomy-review-batches',
     release: payload.release,
@@ -181,6 +212,7 @@ export function buildBatches(payload) {
               delegable: pending.filter((m) => m.effective === 'standard').length,
               by_effective_sensitivity: Object.fromEntries(['standard', 'elevated', 'high'].map((t) => [t, pending.filter((m) => m.effective === t).length])) },
     unassigned,
+    ...(pilotPlan ? { pilot_plan: pilotPlan } : {}),
     batches,
   }
 }
@@ -189,7 +221,7 @@ export function fromSeeds(paths = []) {
   const docs = seedFiles(paths).map((f) => ({ name: basename(f), text: readFileSync(f, 'utf8') }))
   const { payload, errors } = buildPayload(docs)
   if (errors.length) throw new Error(errors.join('\n'))
-  return buildBatches(payload)
+  return buildBatches(payload, { cohort: loadCohort() })
 }
 
 export const outFile = (release) => join(OUT_DIR, `review-batches.${release}.json`)
