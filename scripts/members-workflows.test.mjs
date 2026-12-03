@@ -217,7 +217,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 B2 (20270109000000: correction proposals, hybrid outcomes, real provider gate; switches off): held with them.
   // SP-MVP-EXT-001 C2 (the Clique loyalty engine, switch clique_loyalty off): held until the founder approves a loyalty configuration and an integrated release.
   // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000'])
+  // SP-MVP-EXT-001 round 3 stream L (20270113000000, loyalty structure and integrity governance on C2): held with C2.
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270113000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -246,6 +247,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(!unheld.includes('20270110000000'))
   // SP-MVP-EXT-001 stream D (the intentional Discover ranking, switch goal_discover off): held with the stores it reads.
   assert.ok(!unheld.includes('20270111000000'))
+  // SP-MVP-EXT-001 round 3 stream L (loyalty structure and governance, redefines C2 functions): held with C2.
+  assert.ok(!unheld.includes('20270113000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -552,6 +555,8 @@ test('hold rule R4: a shared check constraint an older held migration rewrites s
 test('a held migration released before a held one it needs is refused, older or newer; only units closed under their needs are accepted', () => {
   const six = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000']
   const round2 = ['20270108000000', '20270109000000', '20270110000000', '20270111000000']
+  // Round 3 stream L (loyalty structure and governance) redefines C2's functions: always with round 2.
+  const round3 = ['20270113000000']
   withFixture((fx) => {
     fx.release(['20270104100000'])
     const p = fx.problems()
@@ -594,24 +599,25 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3])
     assert.deepEqual(fx.problems(), [])
   })
   withFixture((fx) => {
     // Round 2 (member preferences, label proposals, loyalty, Discover ranking) needs the official account of
     // 20261225000000: 08 redefines app_set_profile_details after it and calls social.official_onboarding_follow,
-    // 10 calls social.is_official. Without it the ten are refused.
-    fx.release([...six, ...round2])
+    // 10 calls social.is_official (13 redefines C2's functions with it). Without it the eleven are refused.
+    fx.release([...six, ...round2, ...round3])
     assert.deepEqual(fx.problems(), [
       'R1 20270108000000 redefines public.app_set_profile_details, which the older held 20261225000000 defines or replaces',
       'R2 20270108000000 uses social.official_onboarding_follow with no existence guard, which only the held 20261225000000 creates',
       'R2 20270110000000 uses social.is_official with no existence guard, which only the held 20261225000000 creates',
+      'R2 20270113000000 uses social.is_official with no existence guard, which only the held 20261225000000 creates',
     ])
   })
   withFixture((fx) => {
-    fx.release(['20261225000000', ...six, ...round2])
+    fx.release(['20261225000000', ...six, ...round2, ...round3])
     assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
-    assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
+    assert.deepEqual(fx.problems(), [], 'the eleven with the official account are a release unit')
   })
   withFixture((fx) => {
     // Loyalty alone is refused: it reads the newer Discover ranking and the older preferences and corrections.
@@ -631,8 +637,9 @@ test('a held migration released before a held one it needs is refused, older or 
     20270106500000: ['20270104000000', '20270104200000', '20270105000000'],
     20270108000000: ['20261225000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000'],
     20270109000000: ['20270104000000', '20270105000000', '20270106500000'],
-    20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000'],
+    20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000', '20270113000000'],
     20270111000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270108000000'],
+    20270113000000: ['20261225000000', '20270106000000', '20270110000000'],
   })
   const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
   // Release units: stream A (the three need each other); stream B alone; the integration migration and reading
@@ -645,7 +652,9 @@ test('a held migration released before a held one it needs is refused, older or 
   // Round 2: each of the four closes over all ten plus the official account (20261225000000, which staging holds).
   assert.deepEqual([...closure('20270109000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000'])
   assert.deepEqual([...closure('20270108000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000'])
-  assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2].sort())
+  assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2, ...round3].sort())
+  // Round 3 stream L redefines C2's award path and progress: it and C2 are released together or not at all.
+  assert.deepEqual([...closure('20270113000000')].sort(), [...closure('20270110000000')].sort())
   assert.deepEqual([...closure('20270111000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000'])
   assert.equal(six.length, 6)
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
