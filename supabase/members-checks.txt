@@ -78,3 +78,5 @@
 072_loyalty_separation.sql 20270110000000
 073_discover_ranking.sql 20270111000000
 074_discover_ranking_separation.sql 20270111000000
+079_classification_fail_closed.sql 20270114000000
+080_classification_spend_integrity.sql 20270114000000

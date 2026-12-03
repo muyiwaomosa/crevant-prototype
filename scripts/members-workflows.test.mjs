@@ -217,7 +217,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 B2 (20270109000000: correction proposals, hybrid outcomes, real provider gate; switches off): held with them.
   // SP-MVP-EXT-001 C2 (the Clique loyalty engine, switch clique_loyalty off): held until the founder approves a loyalty configuration and an integrated release.
   // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000'])
+  // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270114000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -246,6 +247,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(!unheld.includes('20270110000000'))
   // SP-MVP-EXT-001 stream D (the intentional Discover ranking, switch goal_discover off): held with the stores it reads.
   assert.ok(!unheld.includes('20270111000000'))
+  assert.ok(!unheld.includes('20270114000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -552,6 +554,8 @@ test('hold rule R4: a shared check constraint an older held migration rewrites s
 test('a held migration released before a held one it needs is refused, older or newer; only units closed under their needs are accepted', () => {
   const six = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000']
   const round2 = ['20270108000000', '20270109000000', '20270110000000', '20270111000000']
+  // Round 3, stream A: the classification gate fails closed on prices (no switch); it replaces intel.gate again.
+  const round3 = ['20270114000000']
   withFixture((fx) => {
     fx.release(['20270104100000'])
     const p = fx.problems()
@@ -594,7 +598,7 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3])
     assert.deepEqual(fx.problems(), [])
   })
   withFixture((fx) => {
@@ -610,7 +614,7 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...round3])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
   withFixture((fx) => {
@@ -633,6 +637,7 @@ test('a held migration released before a held one it needs is refused, older or 
     20270109000000: ['20270104000000', '20270105000000', '20270106500000'],
     20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000'],
     20270111000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270108000000'],
+    20270114000000: ['20270105000000', '20270109000000'],
   })
   const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
   // Release units: stream A (the three need each other); stream B alone; the integration migration and reading
@@ -647,6 +652,8 @@ test('a held migration released before a held one it needs is refused, older or 
   assert.deepEqual([...closure('20270108000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000'])
   assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2].sort())
   assert.deepEqual([...closure('20270111000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000'])
+  // Round 3 stream A releases only with the classification unit it replaces the gate of (B2's closure).
+  assert.deepEqual([...closure('20270114000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000', '20270114000000'])
   assert.equal(six.length, 6)
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
   for (const v of ['20261223000000', '20261224000000', '20261225000000', '20261226000000']) assert.deepEqual(deps[v], [])

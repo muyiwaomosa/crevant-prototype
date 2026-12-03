@@ -136,11 +136,13 @@ begin
     raise exception 'FAIL: hybrid: an external provider passed the gate without caps: %', intel.gate(0);
   end if;
   update intel.settings set daily_cap_usd = (select daily_cap_usd from caps) where id;
+  -- 20270114000000: an external provider also needs its prices (tests-local 601 covers the refusal).
+  update intel.settings set price_input_per_mtok_usd = 0.1, price_output_per_mtok_usd = 0.5 where id;
   if intel.gate(0) ->> 'state' <> 'ok' or not (intel.gate(0) -> 'settings' ->> 'real_provider_switch')::boolean then
     raise exception 'FAIL: hybrid: an external provider with its switch, caps and shadow mode was refused: %', intel.gate(0);
   end if;
   perform pg_temp.switch('classification_real_provider', false);
-  update intel.settings set provider = 'stub', model = 'stub-keyword-v1' where id;
+  update intel.settings set provider = 'stub', model = 'stub-keyword-v1', price_input_per_mtok_usd = 0, price_output_per_mtok_usd = 0 where id;
   raise notice 'PASS: hybrid: an external provider is refused unless classification_real_provider is on, the caps are set and labels stay in shadow mode; the worker is told all three';
 end $$;
 

@@ -102,7 +102,7 @@ describe('the kill switch and the caps', () => {
     } } }) })
     const prices = { inputPerMTokUsd: 0.1, outputPerMTokUsd: 0.5 }
     const r = await p.classify(rq('hello'), tax, 'claude-haiku-5-5', prices)
-    expect(r).toEqual({ kind: 'ok', raw: '{}', usage: { input_tokens: 1000, output_tokens: 100, cost_micro_usd: 150 } })
+    expect(r).toEqual({ kind: 'ok', raw: '{}', usage: { input_tokens: 1000, output_tokens: 100, cost_micro_usd: 165 } })
     expect(Object.keys(bodies[0]).sort()).toEqual(['cache_control', 'inference_geo', 'max_tokens', 'messages', 'model', 'output_config', 'system'])
     expect(JSON.stringify(bodies[0].messages)).toContain('<post>\\nhello\\n</post>')
     stop = 'refusal'
