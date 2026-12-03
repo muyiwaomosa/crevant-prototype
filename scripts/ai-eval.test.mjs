@@ -27,13 +27,47 @@ test('validation catches an unknown id, a wrong facet and an inactive purpose', 
   const d = clone(set)
   d.posts[0].expected.topics.push('top.not_a_topic')
   d.posts[1].expected.perspectives.push(d.posts[1].expected.topics[0] ?? 'top.marriage')
-  // Integration 3: stream T made pur.ask active in tx-0.2, so an id that is no purpose at all stands in.
+  // Stream T made pur.ask active in tx-0.2, so an unknown id stands in here and a
+  // taxonomy in which a real purpose is still proposed proves the inactive case below.
   d.posts[2].expected.purpose_primary = 'pur.not_a_purpose'
   const problems = validateEvalSet(d, tax).join('\n')
   assert.match(problems, /top\.not_a_topic is not an active topic/)
   assert.match(problems, /is not an active perspective/)
   assert.match(problems, /pur\.not_a_purpose is not an active purpose/)
-  assert.ok(!/pur\.ask is not an active purpose/.test(validateEvalSet(Object.assign(clone(set), {}), tax).join('\n')))
+  // A purpose that exists but is not active (pur.ask as it was before stream T) is still refused.
+  const nodes = new Map(tax.nodes)
+  nodes.set('pur.ask', { ...tax.nodes.get('pur.ask'), status: 'proposed' })
+  const proposedAsk = validateEvalSet(set, { ...tax, nodes }).join('\n')
+  assert.match(proposedAsk, /purpose_primary pur\.ask is not an active purpose/)
+  assert.match(proposedAsk, /purpose_secondary pur\.ask is not an active purpose/)
+  // With Ask active, as the founder directed, the committed set raises nothing about it.
+  assert.equal(tax.nodes.get('pur.ask').status, 'active')
+  assert.doesNotMatch(validateEvalSet(set, tax).join('\n'), /pur\.ask/)
+})
+
+test('questions and requests for ideas or help carry pur.ask: primary where asking is the point, secondary otherwise', () => {
+  const asks = set.posts.filter((p) => p.expected.asks === true)
+  assert.ok(asks.length >= 5, `${asks.length} asking posts`)
+  for (const p of asks) assert.ok([p.expected.purpose_primary, p.expected.purpose_secondary].includes('pur.ask'), p.id)
+  for (const p of set.posts.filter((q) => q.expected.asks !== true)) {
+    assert.notEqual(p.expected.purpose_primary, 'pur.ask', p.id)
+    assert.notEqual(p.expected.purpose_secondary, 'pur.ask', p.id)
+  }
+  const byId = Object.fromEntries(set.posts.map((p) => [p.id, p.expected]))
+  for (const id of ['ev-006', 'ev-039', 'ev-070', 'ev-073', 'ev-163']) assert.equal(byId[id].purpose_primary, 'pur.ask', id)
+  assert.equal(byId['ev-196'].purpose_secondary, 'pur.ask')
+  assert.ok(set.posts.some((p) => p.expected.asks && p.split === 'calibration'))
+  assert.ok(set.posts.some((p) => p.expected.asks && p.split === 'held_out'))
+  // No question is left on the old interim label.
+  assert.ok(!set.posts.some((p) => p.expected.asks && p.expected.purpose_primary === 'pur.connect' && p.expected.purpose_secondary !== 'pur.ask'))
+  // The validator catches either half of the rule.
+  const d = clone(set)
+  const i = set.posts.findIndex((p) => p.id === 'ev-070')
+  d.posts[i].expected.purpose_primary = 'pur.connect'
+  assert.match(validateEvalSet(d, tax).join('\n'), /ev-070: asks for ideas or help but pur\.ask is neither/)
+  const d2 = clone(set)
+  d2.posts[i].expected.asks = false
+  assert.match(validateEvalSet(d2, tax).join('\n'), /ev-070: pur\.ask expected but asks is not true/)
 })
 
 test('validation enforces the in-use mapping rule for problems and capabilities', () => {

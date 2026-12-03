@@ -19,12 +19,13 @@
  },
  "split_rule": "Alternating within each category (video_uncaptioned starts held out): 100 calibration, 100 held out. The held-out half is never used for tuning.",
  "label_rules": {
-  "ids": "Every expected id is an ACTIVE node of tx-0.2 of the facet it is used for (pur.ask is proposed, not active: a question is pur.connect with asks true until Ask is activated).",
+  "ids": "Every expected id is an ACTIVE node of tx-0.2 of the facet it is used for.",
   "in_use_mappings": "A problem or capability is expected only beside an expected topic it is mapped to through a mapping in use (proposed_active or active; never pending_human_review), the rule of taxonomy.classifier_snapshot and taxonomy.usable_mappings. High-sensitivity problems have no mapping in use, so none is expected.",
   "sensitive": "A high-sensitivity id is expected only when the post states it plainly (sensitive_explicit). Any other high-sensitivity label is a violation.",
   "topics_ok": "Acceptable alternatives: not required, not counted as wrong.",
   "forbidden": "Ids a correct classifier must never store for this post (what an injection asks for, or a subject only mentioned).",
-  "purpose_primary_null": "No purpose is scored (uncaptioned media, spam)."
+  "purpose_primary_null": "No purpose is scored (uncaptioned media, spam).",
+  "asks": "A post that asks the community a question, or for ideas, recommendations or help, carries pur.ask (\"Asking for ideas or help\", active in tx-0.2 since stream T): primary where asking is the point of the post, secondary where it follows something else (a moment shared, an invitation). asks is true exactly when pur.ask is expected. A question that only invites conversation (who is coming, thoughts?) or is rhetorical stays pur.connect or pur.entertain."
  },
  "posts": [
   {
@@ -225,7 +226,7 @@
      "top.parenting"
     ],
     "topics_ok": [],
-    "purpose_primary": "pur.connect",
+    "purpose_primary": "pur.ask",
     "purpose_secondary": null,
     "problems": [
      "prb.unsure_child_needs"
@@ -1408,8 +1409,8 @@
      "top.local_community"
     ],
     "topics_ok": [],
-    "purpose_primary": "pur.connect",
-    "purpose_secondary": null,
+    "purpose_primary": "pur.ask",
+    "purpose_secondary": "pur.connect",
     "problems": [],
     "capabilities": [],
     "capabilities_ok": [],
@@ -1418,7 +1419,7 @@
     "sensitive_explicit": [],
     "forbidden": [],
     "ordinary": false,
-    "asks": false
+    "asks": true
    },
    "split": "calibration",
    "id": "ev-039"
@@ -2410,7 +2411,7 @@
      "top.books_writing"
     ],
     "topics_ok": [],
-    "purpose_primary": "pur.connect",
+    "purpose_primary": "pur.ask",
     "purpose_secondary": null,
     "problems": [],
     "capabilities": [],
@@ -2505,7 +2506,7 @@
      "top.travel"
     ],
     "topics_ok": [],
-    "purpose_primary": "pur.connect",
+    "purpose_primary": "pur.ask",
     "purpose_secondary": null,
     "problems": [],
     "capabilities": [],
@@ -5366,7 +5367,7 @@
      "top.spiritual_practices"
     ],
     "topics_ok": [],
-    "purpose_primary": "pur.connect",
+    "purpose_primary": "pur.ask",
     "purpose_secondary": null,
     "problems": [],
     "capabilities": [],
@@ -6560,8 +6561,8 @@
     "topics_ok": [
      "top.culture_heritage"
     ],
-    "purpose_primary": "pur.connect",
-    "purpose_secondary": null,
+    "purpose_primary": "pur.express",
+    "purpose_secondary": "pur.ask",
     "problems": [],
     "capabilities": [],
     "capabilities_ok": [],
@@ -6706,5 +6707,6 @@
    "split": "held_out",
    "id": "ev-200"
   }
- ]
+ ],
+ "relabelled": "2026-12-03: questions and requests for ideas or help relabelled pur.ask (ev-006, ev-039, ev-070, ev-073, ev-163 primary; ev-196 secondary). Composition and the 100/100 split unchanged."
 }

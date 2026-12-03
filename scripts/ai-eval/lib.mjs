@@ -141,6 +141,10 @@ export function validateEvalSet(doc, tax, eligibility = DEFAULT_ELIGIBILITY) {
     }
     if (e.eligible && e.purpose_primary === undefined) problems.push(`${at}: no primary purpose (use null to leave it unscored)`)
     if (e.purpose_secondary && e.purpose_secondary === e.purpose_primary) problems.push(`${at}: the secondary purpose repeats the primary`)
+    // A question or request for ideas or help is Ask (founder direction Dec 3, section 5): "asks" and pur.ask agree.
+    const ask = e.purpose_primary === 'pur.ask' || e.purpose_secondary === 'pur.ask'
+    if (e.asks === true && !ask) problems.push(`${at}: asks for ideas or help but pur.ask is neither the primary nor the secondary purpose`)
+    if (ask && e.asks !== true) problems.push(`${at}: pur.ask expected but asks is not true`)
     const topics = new Set(e.topics ?? [])
     for (const pr of e.problems ?? []) {
       const allowed = tax.problemTopics.get(pr) ?? []
