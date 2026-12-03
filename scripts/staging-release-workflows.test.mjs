@@ -29,7 +29,7 @@ const PRODUCTION_REFS = [PROJECTS.production.ref, PROJECTS.memberProduction.ref]
 const OWNER = 'muyiwaomosa'
 
 const STAGING_WORKFLOWS = ['deploy-db-staging.yml', 'staging-activate-member-access.yml', 'staging-photo-cleanup-check.yml', 'staging-photo-cleanup-schedule.yml', 'staging-remove-pg-net.yml', 'staging-review-fixture.yml', 'waitlist-admin.yml', 'waitlist-rollback-staging.yml']
-const PRODUCTION_WORKFLOWS = { 'deploy-db-production.yml': 'production', 'waitlist-admin-production.yml': 'production', 'deploy-db-members-production.yml': 'members-production', 'members-activate-member-access.yml': 'members-production', 'members-photo-cleanup.yml': 'members-production', 'waitlist-health-production.yml': null }
+const PRODUCTION_WORKFLOWS = { 'deploy-db-production.yml': 'production', 'waitlist-admin-production.yml': 'production', 'deploy-db-members-production.yml': 'members-production', 'members-activate-member-access.yml': 'members-production', 'members-photo-cleanup.yml': 'members-production', 'deploy-db-members-production-out-of-order.yml': 'members-production', 'waitlist-health-production.yml': null }
 const STAGING_SECRETS = ['STAGING_DATABASE_URL', 'STAGING_FOUNDER_ACCOUNT_ID', 'STAGING_FIXTURE_MEMBER_EMAIL', 'WAITLIST_ADMIN_DATABASE_URL']
 const PRODUCTION_SECRETS = ['PRODUCTION_DATABASE_URL', 'MEMBERS_PRODUCTION_DATABASE_URL', 'MEMBERS_DB_IDENTITY_MARKER', 'MEMBERS_FOUNDER_ACCOUNT_ID']
 // WAITLIST_ADMIN_DATABASE_URL is held by BOTH environments under the same name, each with its own project's value.
@@ -209,6 +209,33 @@ for (const [f, env] of Object.entries(PRODUCTION_WORKFLOWS)) {
     }
   })
 }
+
+test('the out of order member Production release (stream O) refuses every staging ref and the staging project, and never pushes', () => {
+  const f = 'deploy-db-members-production-out-of-order.yml'
+  const text = readFileSync(join(root, '.github/workflows', f), 'utf8')
+  const js = jobs(text)
+  for (const [name, j] of Object.entries(js)) {
+    assert.match(j.if ?? '', /^github\.ref == 'refs\/heads\/main' && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner$/, `${f} ${name}`)
+    assert.ok(j.environment == null || j.environment === 'members-production', `${f} ${name}: only members-production`)
+  }
+  assert.ok(!/refs\/heads\/staging|environment: staging|STAGING_|kpudeppgokpjhvaqrprn/.test(text), 'nothing staging in it')
+  assert.ok(!/db push|--include-all/.test(text.replace(/^\s*#.*$/gm, '')), 'no db push outside comments')
+  assert.match(text, /group: deploy-database-members-production\n/, 'the member Production queue')
+  assert.match(text, /run: scripts\/db\/verify-members-target\.sh/)
+  // Its target check refuses the staging project however it arrives.
+  const url = (ref) => `postgresql://postgres:Fake-Pw-For-Tests-73@db.${ref}.supabase.co:5432/postgres?sslmode=verify-full`
+  const member = PROJECTS.memberProduction.ref
+  for (const [what, env] of [
+    ['the staging environment variable', { MEMBERS_PROJECT_REF: STAGING_REF, CONFIRM_PROJECT_REF: member, MEMBERS_PRODUCTION_DATABASE_URL: url(member) }],
+    ['the staging project typed', { MEMBERS_PROJECT_REF: member, CONFIRM_PROJECT_REF: STAGING_REF, MEMBERS_PRODUCTION_DATABASE_URL: url(member) }],
+    ['a staging connection string', { MEMBERS_PROJECT_REF: member, CONFIRM_PROJECT_REF: member, MEMBERS_PRODUCTION_DATABASE_URL: url(STAGING_REF) }],
+  ]) {
+    const r = spawnSync('bash', ['scripts/db/verify-members-target.sh'], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, ...env } })
+    assert.notEqual(r.status, 0, what); assert.match(r.stdout + r.stderr, /Nothing was done/, what)
+  }
+  const ok = spawnSync('bash', ['scripts/db/verify-members-target.sh'], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, MEMBERS_PROJECT_REF: member, CONFIRM_PROJECT_REF: member, MEMBERS_PRODUCTION_DATABASE_URL: url(member) } })
+  assert.equal(ok.status, 0, `the member Production target itself passes: ${ok.stdout}${ok.stderr}`)
+})
 
 test('the only secret name both environments hold is WAITLIST_ADMIN_DATABASE_URL, each in its own environment', () => {
   const users = (name) => readdirSync(join(root, WF)).filter((f) => read(f).includes(`secrets.${name}`)).sort()

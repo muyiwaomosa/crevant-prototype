@@ -21,7 +21,8 @@ settings or a paid API. Claude prepared it; the founder applies it.
 | post-media before `focus_areas` / `member_preferences` | prose only | `verify-functions.yml` checks the deployed commit reports both register kinds; `post-media-ready.mjs live` checks what staging serves now and is the only path that prints the switch statement |
 | Verify Edge Functions | `main` only | member Production from `main`, staging from `staging`, enforced twice (job condition and first step) |
 | `verify-staging-target.sh` | staging ref only | also refuses by name if the expected or URL project is either Production project |
-| Every Production workflow (6), `ci.yml` and the waitlist health checks | `main` only, own environment | unchanged, byte for byte (`git diff origin/main` is empty for all eight); their rules are asserted by the tests |
+| Every existing Production workflow (6), `ci.yml` and the waitlist health checks | `main` only, own environment | unchanged, byte for byte (`git diff origin/main` is empty for all eight); their rules are asserted by the tests |
+| New: `deploy-db-members-production-out-of-order.yml` (stream O, 26-OFFICIAL-ACCOUNT-RELEASE.md) | did not exist | added with its behaviour unchanged: `main` only, owner only, `members-production` environment approval, the member Production queue, never `db push`; releases only 20261225000000, by hand. Classified as a member Production workflow: refuses every staging ref and the staging project (tested) |
 | Rollback and audit | | unchanged: the same rollback scripts, ledgers, evidence logs, run summaries, plus the release commit recorded in every staging run summary |
 
 ### The gate (`scripts/staging-release.mjs gate`)
@@ -132,7 +133,7 @@ shared between a staging and a Production environment.
 | `PRODUCTION_DATABASE_URL` | secret | `production` only | deploy-db-production |
 | `WAITLIST_ADMIN_DATABASE_URL` (Production login) | secret | `production` only | waitlist-admin-production |
 | `SUPABASE_PROJECT_REF` = `hmrliwoychnqrbbydorg` | variable | `production` | target check |
-| `MEMBERS_PRODUCTION_DATABASE_URL`, `MEMBERS_DB_IDENTITY_MARKER`, `MEMBERS_FOUNDER_ACCOUNT_ID` | secrets | `members-production` only | the 3 member Production workflows (refused if at repository level) |
+| `MEMBERS_PRODUCTION_DATABASE_URL`, `MEMBERS_DB_IDENTITY_MARKER`, `MEMBERS_FOUNDER_ACCOUNT_ID` | secrets | `members-production` only | the 4 member Production workflows, the out of order release included (refused if at repository level) |
 | `MEMBERS_PROJECT_REF` = `brfdqkondnnzsguailcc` | variable | `members-production` | target check |
 | `WAITLIST_*`, `PRODUCTION_WAITLIST_*` health settings | variables (not secret: URLs, origins, expected states, enabled flags) | repository | the two waitlist health checks (no environment, no database) |
 | Supabase access token | none in GitHub | your computer (`supabase login`) | function deploys |
@@ -166,7 +167,7 @@ docs/STAGING-ACCEPTANCE.md section 2A). This change touches no app code, no
 
 1. Open a PR from `claude/ext-staging-release-ci` into `main` ("CI only:
    staging releases from the protected staging branch"). Its diff is
-   `.github/` and `scripts/` only (30 files). Wait for the six checks, merge.
+   `.github/` and `scripts/` only. It also carries stream O's out of order release workflow for the official account, so one merge establishes both; that workflow runs only by hand and changes nothing until you start it. Wait for the six checks, merge.
    Production sees no change (section 6).
 2. Apply section 2.1 (ruleset) and section 2.2 (environment). Check section 3
    (no repository secrets).
@@ -223,15 +224,20 @@ needs its own authorization after staging acceptance, through the unchanged
   `e7b0a5650366d76b944c88d1d0c2e1b2f9b67efe34e83c2aa01c22d99352e671` for both
   ("Member app bundle check passed"). On Vercel the only difference is the
   `splitpost-commit` meta tag, which records the commit.
-* Every Production workflow is byte-identical to `main` (empty diff), so no
+* Every existing Production workflow is byte-identical to `main` (empty diff), so no
   database, function or waitlist Production path changes.
 * Nothing is deployed by merging it: every deploy workflow is started by hand.
+* The one new Production workflow, stream O's out of order release, is also
+  started by hand only, from `main`, by you, at a commit you type, after the
+  `members-production` approval, with a backup confirmation and its phrase.
+  Merging it applies nothing; using it is its own authorization
+  (26-OFFICIAL-ACCOUNT-RELEASE.md).
 
 ## 7. Threat review against the six properties
 
 | Property (direction section 1) | How it holds | What would break it, and what stops that |
 | --- | --- | --- |
-| Staging frontend and database deploy independently of Production | Vercel builds `staging` on its own; the staging database and functions deploy from `staging` | A staging run from `main`: refused by every job condition, the gate, and the environment's branch rule |
+| Staging frontend and database deploy independently of Production | Vercel builds `staging` on its own; the staging database and Edge Functions are released from `staging` | A staging run from `main`: refused by every job condition, the gate, and the environment's branch rule |
 | Staging credentials cannot access Production | the staging secrets are logins for `kpudeppgokpjhvaqrprn` only; the gate and `verify-staging-target.sh` refuse both Production refs by name, in the expected ref and in the URL; no Supabase token in GitHub | A Production URL pasted into a staging secret: the target check refuses it before any connection |
 | Production credentials stay out of staging workflows | Production secrets live only in `production` and `members-production`, both `main` only; no staging workflow names them (asserted); repository level Production secrets are refused | Editing a staging workflow to name a Production environment: needs a PR to `main` and to `staging`, CI asserts the environment of every workflow, and the Production environment refuses `staging` |
 | Staging deploys only from authorized, protected branches and verified commits | `refs/heads/staging` only; ruleset in force (read live); tip only; GitHub-signed PR merge; owner only | Direct push, force push, deletion: blocked by the ruleset, no bypass. A crafted commit: not signed by GitHub, refused. An old run re-run: not the tip, refused. Another collaborator: owner checks |
@@ -252,7 +258,7 @@ Residual risks, stated plainly:
 ## 8. Tests
 
 * `scripts/staging-release-workflows.test.mjs`: every workflow is classified
-  (8 staging, 6 Production, 3 neither); staging jobs run only on
+  (8 staging, 7 Production including the out of order release, 3 neither); staging jobs run only on
   `refs/heads/staging` and only for the owner (evaluated, with negatives for
   `main`, other branches, tags, another actor, a re-run by someone else);
   Production jobs are `main` only and refuse `staging`; each job uses exactly
