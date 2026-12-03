@@ -8,7 +8,7 @@
 //      fallback to the original calls.
 //   2. The new schema (the migration reapplied): the same request id sent
 //      twice is one post, through the server's request id.
-// The later migrations (every one in LATER, through the classification fail-closed gate 20270114000000; among them member launch gate 20261129000000, photo audience 20261128000000, photo posts 20261127000000, feedback 20261126000000, profile pictures 20261125000000, moderation 20261124000000, profile details 20261123000000, pilot membership 20261122000000, viewed state
+// The later migrations (every one in LATER, through the audience source privacy fix 20270115000000; among them member launch gate 20261129000000, photo audience 20261128000000, photo posts 20261127000000, feedback 20261126000000, profile pictures 20261125000000, moderation 20261124000000, profile details 20261123000000, pilot membership 20261122000000, viewed state
 // 20261121000000, then the Inner Clique 20261120000000) are rolled back
 // first, newest first, and reapplied last,
 // oldest first, because each staging rollback refuses while a later migration
@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270115000000', name: 'audience_source_privacy', file: 'supabase/migrations/20270115000000_audience_source_privacy.sql', rollback: 'scripts/db/staging-rollback-audience-source-privacy.sql', phrase: 'REMOVE STAGING AUDIENCE SOURCE PRIVACY' },
   { version: '20270114000000', name: 'classification_fail_closed', file: 'supabase/migrations/20270114000000_classification_fail_closed.sql', rollback: 'scripts/db/staging-rollback-classification-fail-closed.sql', phrase: 'REMOVE STAGING CLASSIFICATION FAIL CLOSED' },
   { version: '20270113000000', name: 'loyalty_structure_integrity', file: 'supabase/migrations/20270113000000_loyalty_structure_integrity.sql', rollback: 'scripts/db/staging-rollback-loyalty-structure.sql', phrase: 'REMOVE STAGING LOYALTY STRUCTURE' },
   { version: '20270112000000', name: 'taxonomy_review_privacy', file: 'supabase/migrations/20270112000000_taxonomy_review_privacy.sql', rollback: 'scripts/db/staging-rollback-taxonomy-review.sql', phrase: 'REMOVE STAGING TAXONOMY REVIEW' },
