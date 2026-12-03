@@ -99,7 +99,7 @@ export function report({ seed = 20261203, days = 60 } = {}) {
       ['Replacer: removals made', ...col((s) => f0(s.farming.replacerRemovals))],
       ['Replacer: additions refused by cooldown', ...col((s) => f0(s.farming.replacerAddsRefused))],
       ['Replacer: Clique size on the last day', ...col((s) => f0(s.farming.replacerCliqueAtEnd))],
-      ['Replayed or resent events awarded', ...col(() => '0')],
+      ['Second awards for the same member and post', ...col((s) => f0(s.farming.duplicateAwards))],
       ['Replayed or resent events refused', ...col((s) => f0((s.rejections.replayed_event || 0) + (s.rejections.already_counted || 0)))],
     ]),
   );

@@ -134,6 +134,8 @@ export function summarize(result) {
       replacerRemovals: log.removals.get(PERSONAS.replacer) || 0,
       replacerAddsRefused: log.addsRefused.get(PERSONAS.replacer) || 0,
       replacerCliqueAtEnd: e.clique(PERSONAS.replacer).size,
+      // Ledger entries beyond the first for the same member and post (must be 0).
+      duplicateAwards: e.ledger.length - new Set(e.ledger.map((l) => `${l.fan}|${l.post}`)).size,
     },
     rejections: e.rejectionCounts(),
   };
