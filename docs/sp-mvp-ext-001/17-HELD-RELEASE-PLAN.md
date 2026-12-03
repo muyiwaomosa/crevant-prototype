@@ -426,7 +426,7 @@ steps below, which only you can take (each is founder-only by design), and
 authorizes me to move the `staging` branch to the same commit.
 
 **B (the exact commit)**: the head of `claude/ext-integration-2`,
-**HEAD_PLACEHOLDER** (the integration of the guard, A2, B2, C2, D and the
+**020faff** (the integration of the guard, A2, B2, C2, D and the
 publishing refinement on `claude/ext-integration` 8d76188, which is based on
 `main` 271fdf5). The only commit after it on the branch records this hash in
 the documentation; either commit gives the same migrations and code.
