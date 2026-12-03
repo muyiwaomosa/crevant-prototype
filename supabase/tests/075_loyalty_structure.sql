@@ -84,7 +84,7 @@ begin
                            'ops.set_loyalty_emergency_until(text,text,boolean,boolean,integer,integer,timestamptz)',
                            'ops.set_loyalty_candidate_in_force(text,text,text)', 'ops.set_loyalty_fallback_in_force(text,text)',
                            'sim.loyalty_actor_authority(text,text)', 'sim.loyalty_emergency_effective()', 'sim.loyalty_expire_holds(uuid)',
-                           'sim.loyalty_qualification_counts(uuid,uuid)', 'sim.loyalty_progress(sim.loyalty_configs,uuid,uuid,timestamptz,boolean)'] loop
+                           'sim.loyalty_qualification_counts(uuid,uuid)', 'sim.loyalty_progress_at(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)'] loop
     if to_regprocedure(f) is null then
       bad := bad || (f || ' is missing');
     elsif has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute') then

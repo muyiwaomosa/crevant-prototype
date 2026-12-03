@@ -43,7 +43,7 @@ declare
     'sim.loyalty_creator_side_safety(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz)',
     'sim.loyalty_member_safety_act(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz)',
     'sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz)',
-    'sim.loyalty_qualification_counts(uuid, uuid)', 'sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)',
+    'sim.loyalty_qualification_counts(uuid, uuid)', 'sim.loyalty_progress_at(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)',
     'sim.loyalty_expire_holds(uuid)'];
   replaced text[] := array[
     'sim.loyalty_slot(sim.loyalty_configs, uuid, uuid, timestamptz)', 'sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz)',
@@ -84,7 +84,7 @@ begin
   end if;
   if exists (select 1 from pg_proc p
              where p.oid not in (select to_regprocedure(x) from unnest(own || replaced) x)
-               and p.prosrc ~ '(loyalty_actor_authority|set_loyalty_delegate|loyalty_emergency_effective|loyalty_control_authority|loyalty_control_guard|set_loyalty_emergency_until|set_loyalty_candidate_in_force|set_loyalty_fallback_in_force|loyalty_candidate_guard|loyalty_creator_side_safety|loyalty_member_safety_act|loyalty_safety_exempt|loyalty_qualification_counts|loyalty_expire_holds|loyalty_config_roles|loyalty_authority_events|loyalty_candidate_confirmed|safety_report_window_hours|safety_exempt_max|safety_exempt_window_days)') then
+               and p.prosrc ~ '(loyalty_progress_at|loyalty_actor_authority|set_loyalty_delegate|loyalty_emergency_effective|loyalty_control_authority|loyalty_control_guard|set_loyalty_emergency_until|set_loyalty_candidate_in_force|set_loyalty_fallback_in_force|loyalty_candidate_guard|loyalty_creator_side_safety|loyalty_member_safety_act|loyalty_safety_exempt|loyalty_qualification_counts|loyalty_expire_holds|loyalty_config_roles|loyalty_authority_events|loyalty_candidate_confirmed|safety_report_window_hours|safety_exempt_max|safety_exempt_window_days)') then
     raise exception 'refused, nothing changed: another function uses an object of 20270113000000';
   end if;
 end $$;
@@ -666,7 +666,7 @@ comment on function sim.loyalty_slot(sim.loyalty_configs, uuid, uuid, timestampt
 comment on function sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz) is null;
 
 drop function sim.loyalty_expire_holds(uuid);
-drop function sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz, boolean);
+drop function sim.loyalty_progress_at(sim.loyalty_configs, uuid, uuid, timestamptz, boolean);
 drop function sim.loyalty_qualification_counts(uuid, uuid);
 drop function sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz);
 drop function sim.loyalty_member_safety_act(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz);

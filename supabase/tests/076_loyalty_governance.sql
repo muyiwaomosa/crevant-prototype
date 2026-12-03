@@ -32,7 +32,7 @@ begin
   if position('v_em := sim.loyalty_emergency_effective();' in code) = 0 or code ~ 'from\s+sim\.loyalty_emergency\M' then
     bad := bad || 'the award path reads the stored emergency controls instead of the effective ones'::text;
   end if;
-  if position('v_basis := sim.loyalty_progress(v_cfg, p_member, v_creator, v_q.qualified_at, false);' in code) = 0
+  if position('v_basis := sim.loyalty_progress_at(v_cfg, p_member, v_creator, v_q.qualified_at, false);' in code) = 0
      or position('v_status := v_basis ->> ''status'';' in code) = 0 then
     bad := bad || 'the bonus is not decided on progress made strictly before the triggering reading'::text;
   end if;
@@ -41,13 +41,13 @@ begin
   end if;
 
   -- Progress: only sound, earlier (or, for display, simultaneous) qualified readings.
-  code := (select prosrc from pg_proc where oid = 'sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)'::regprocedure);
+  code := (select prosrc from pg_proc where oid = 'sim.loyalty_progress_at(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)'::regprocedure);
   if position('q.qualified_at < p_as_of or (p_include_at and q.qualified_at = p_as_of)' in code) = 0
      or position('sim.loyalty_qualification_counts(' in code) = 0 or position('from sim.reading_qualifications' in code) = 0 then
     bad := bad || 'progress counts readings at or after the decision, or unsound ones'::text;
   end if;
   if (select prosrc from pg_proc where oid = 'sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz)'::regprocedure)
-     !~ 'sim\.loyalty_progress\(p_cfg, p_member, p_creator, p_as_of, false\)' then
+     !~ 'sim\.loyalty_progress_at\(p_cfg, p_member, p_creator, p_as_of, false\)' then
     bad := bad || 'the four-argument progress is not the strict one'::text;
   end if;
 

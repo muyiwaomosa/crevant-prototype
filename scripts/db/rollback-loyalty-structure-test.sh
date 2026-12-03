@@ -39,7 +39,7 @@ SQL
 )
 check_then_apply "select to_regclass('sim.loyalty_authority_events') is null and to_regclass('sim.loyalty_config_roles') is null
                     and to_regprocedure('ops.set_loyalty_candidate_in_force(text, text, text)') is null
-                    and to_regprocedure('sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)') is null
+                    and to_regprocedure('sim.loyalty_progress_at(sim.loyalty_configs, uuid, uuid, timestamptz, boolean)') is null
                     and to_regprocedure('sim.loyalty_expire_holds(uuid)') is null
                     and to_regprocedure('sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz)') is not null
                     and to_regprocedure('ops.set_loyalty_config(text, text, text)') is not null

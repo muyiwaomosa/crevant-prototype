@@ -568,7 +568,7 @@ revoke all on function sim.loyalty_qualification_counts(uuid, uuid) from public,
 -- readings that sim.loyalty_qualification_counts accepts, made strictly before p_as_of (p_include_at false: what
 -- the award path decides the bonus on, so the reading being decided never establishes the credit that its own
 -- weekly bonus pays for) or up to and including it (p_include_at true: the progress shown to the member after it).
-create function sim.loyalty_progress(p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid, p_as_of timestamptz, p_include_at boolean)
+create function sim.loyalty_progress_at(p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid, p_as_of timestamptz, p_include_at boolean)
 returns jsonb
 language plpgsql
 stable
@@ -699,7 +699,7 @@ begin
     'as_of', p_as_of);
 end;
 $$;
-revoke all on function sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz, boolean) from public, anon, authenticated;
+revoke all on function sim.loyalty_progress_at(sim.loyalty_configs, uuid, uuid, timestamptz, boolean) from public, anon, authenticated;
 
 create or replace function sim.loyalty_progress(p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid, p_as_of timestamptz)
 returns jsonb
@@ -708,7 +708,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select sim.loyalty_progress(p_cfg, p_member, p_creator, p_as_of, false);
+  select sim.loyalty_progress_at(p_cfg, p_member, p_creator, p_as_of, false);
 $$;
 comment on function sim.loyalty_progress(sim.loyalty_configs, uuid, uuid, timestamptz) is 'Relationship progression with one creator against their own cadence (20270110000000). Since 20270113000000 a period counts only qualified readings made strictly before p_as_of that sim.loyalty_qualification_counts accepts: the reading being decided never establishes its own weekly bonus.';
 
@@ -883,11 +883,11 @@ begin
     v_base := v_cfg.base_points;
     -- Progress from qualified readings strictly before this one (20270113000000): this reading never
     -- establishes the consistency its own bonus pays for.
-    v_basis := sim.loyalty_progress(v_cfg, p_member, v_creator, v_q.qualified_at, false);
+    v_basis := sim.loyalty_progress_at(v_cfg, p_member, v_creator, v_q.qualified_at, false);
     v_status := v_basis ->> 'status';
     v_mult := (v_basis ->> 'multiplier')::numeric;
     -- What the member sees after this reading: the same rules, this reading included.
-    v_prog := sim.loyalty_progress(v_cfg, p_member, v_creator, v_q.qualified_at, true);
+    v_prog := sim.loyalty_progress_at(v_cfg, p_member, v_creator, v_q.qualified_at, true);
 
     -- Bonus earning: only with an unlocked benefit, under the configured mechanism.
     v_bs := sim.loyalty_period_start(v_cfg.period_anchor, v_cfg.bonus_period_days, v_q.qualified_at);
@@ -1104,7 +1104,7 @@ begin
         select m.added_at, pg_catalog.jsonb_build_object(
           'creator', m.creator_id, 'username', v.username, 'display_name', v.display_name,
           'slot', sim.loyalty_slot(v_cfg, v_uid, m.creator_id, v_now),
-          'progress', sim.loyalty_progress(v_cfg, v_uid, m.creator_id, v_now, true),
+          'progress', sim.loyalty_progress_at(v_cfg, v_uid, m.creator_id, v_now, true),
           'bonus_remaining', sim.loyalty_bonus_remaining(v_cfg, v_uid, m.creator_id, v_now)) as j
         from social.clique_members m join social.visible_members v on v.id = m.creator_id
         where m.fan_id = v_uid and m.removed_at is null) x), '[]'::jsonb));
