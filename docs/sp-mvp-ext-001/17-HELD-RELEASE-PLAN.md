@@ -11,6 +11,63 @@ database or a GitHub workflow. Every result below comes from local databases
 (a throwaway PostgreSQL 16 and a local Supabase stack, project `heldguard-stg`,
 ports 5642x) and from temporary copies of the migration folder.
 
+## 00. Integration 3 update (`claude/ext-integration-3`, head HEADX)
+
+Round 3 is integrated on `claude/ext-integration-3` (status and evidence:
+`28-INTEGRATED-STATUS-R3.md`): stream T (20270112000000), L (20270113000000),
+A (20270114000000), O (the out of order procedure, no migration) and R (the
+independent staging release, no migration). The **new head is HEADX**; it
+replaces integrated head B (020faff) as the commit to release to staging, now
+through the protected `staging` branch (20-STAGING-RELEASE-STRUCTURE.md, PR
+from `claude/ext-integration-3-promote`), not a merge to `main`.
+
+### 00.1 The held set and its closure
+
+Thirteen held migrations, 20270104000000 to 20270114000000, all in
+`supabase/members-held-migrations.txt` and asserted in
+`scripts/members-workflows.test.mjs`. `heldDependencies()` now pins, for
+round 3:
+
+| Version | Stream | Needs (held) | Switches (created off) | Checks |
+| --- | --- | --- | --- | --- |
+| 20270112000000 taxonomy review and privacy | T | 20270104000000, 20270104100000, 20270104200000, 20270105000000, 20270106000000, 20270108000000, 20270109000000, 20270110000000, 20270111000000 | `taxonomy_delegated_review` | 077, 078 |
+| 20270113000000 loyalty structure and integrity | L | **20261225000000**, 20270106000000, 20270110000000 | none | 075, 076 |
+| 20270114000000 classification fails closed | A | 20270105000000, 20270109000000 | none | 079, 080 |
+
+Closures: T's and L's are all ten of rounds 1 and 2 plus 20261225000000 (T's
+because its `app_features` now names every switch and it replaces
+`discover.member_targets`; L's through C2); A's is only B2's (the stream A
+foundations, 20270105000000, 20270106500000, 20270109000000), so the fail
+closed gate can go with classification alone. Tested release units: each
+round 3 migration on top of the ten plus the official account; A with B2's
+unit; T alone refused (it names switches and replaces an object it does not
+own).
+
+### 00.2 Staging
+
+One push of the thirteen (staging holds 20261225000000). Local dry run on a
+stack at staging's 61 migrations (`int3-ext`, ports +3700): membership gate
+`gate_pending=false`, pending exactly the thirteen; 57 checks passed before;
+CLI 2.122.1 `db push --dry-run` "Would push" the thirteen in order; `db push
+--yes` applied them; all 79 checks passed after; migration list 74 and 74;
+the twelve SP-MVP-EXT switches false; no table grant to `anon` or
+`authenticated` in `taxonomy`, `focus`, `intel`, `signals` or `discover`.
+
+Staging rollback order, newest first: classification fail closed, loyalty
+structure, taxonomy review (restores `app_features` and
+`discover.member_targets` exactly as 20270110000000 and 20270111000000 wrote
+them), then the round 2 and round 1 chain of section 6 (tested as one chain:
+`rollback-test.sh`, 240 passed).
+
+### 00.3 Member Production
+
+Unchanged in kind: the round 3 migrations need the official account through
+their closure (except A), so the member Production release still needs the
+out of order change for 20261225000000, now prepared and rehearsed by stream
+O (26-OFFICIAL-ACCOUNT-RELEASE.md; rehearsal 53 passed in integration 3).
+post-media must be redeployed first; it must now also report the
+`discover_settings` deletion register kind (20270112000000).
+
 ## 0. Integration 2 update (`claude/ext-integration-2`)
 
 Streams A2 (20270108000000), B2 (20270109000000), C2 (20270110000000) and D

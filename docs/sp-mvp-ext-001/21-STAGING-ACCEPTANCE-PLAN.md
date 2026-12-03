@@ -2,9 +2,13 @@
 
 Founder direction of Dec 3, section 9. Runs on staging only
 (`kpudeppgokpjhvaqrprn`, the staging site), after Gate 2 of
-20-STAGING-RELEASE-STRUCTURE.md has put integrated head B on `staging` and
-the ten held migrations on the staging database. Nothing here touches member
-Production, the waitlist project, money or a paid API.
+20-STAGING-RELEASE-STRUCTURE.md has put the round 3 integrated head
+(`claude/ext-integration-3` at HEADX, promoted by
+`claude/ext-integration-3-promote`, which supersedes
+`claude/ext-staging-release-promote`) on `staging` and the thirteen held
+migrations (20270104000000 to 20270114000000) on the staging database.
+Nothing here touches member Production, the waitlist project, money or a paid
+API.
 
 ## 0. Rules for the whole plan
 
@@ -91,7 +95,7 @@ Check after every change: `select feature, enabled from ops.feature_switches ord
 
 | Step | Switch or action | Needs first | Rows |
 | --- | --- | --- | --- |
-| S0 | none: baseline, all eleven off | Gate 2 | A1 to A8 |
+| S0 | none: baseline, all twelve off | Gate 2 | A1 to A8 |
 | S1 | post-media verified READY | Gate 2 step 6 | B1 to B3 |
 | S2 | taxonomy tx-0.2 loaded and activated | S0 | B4, B5 |
 | S3 | `focus_areas` | S1, S2 | C1 to C4 |
@@ -115,8 +119,8 @@ Check after every change: `select feature, enabled from ops.feature_switches ord
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| A1 | F | `select feature, enabled from ops.feature_switches where feature in ('focus_areas','creator_profiles','content_classification','reading_sessions','member_preferences','observed_summary_consent','label_proposals','classification_outcomes','classification_real_provider','clique_loyalty','goal_discover') order by 1;` | eleven rows, all false |
-| A2 | F | `select count(*) from supabase_migrations.schema_migrations where version >= '20270104000000';` | 10 |
+| A1 | F | `select feature, enabled from ops.feature_switches where feature in ('focus_areas','creator_profiles','content_classification','reading_sessions','member_preferences','observed_summary_consent','label_proposals','classification_outcomes','classification_real_provider','clique_loyalty','goal_discover','taxonomy_delegated_review') order by 1;` | twelve rows, all false |
+| A2 | F | `select count(*) from supabase_migrations.schema_migrations where version >= '20270104000000';` | 13 |
 | A3 | F | Register M1, M2, C1, C2 from your invitations (STAGING-ACCEPTANCE.md rows 1 to 4) | each reaches Home with the five destinations; nothing new is asked |
 | A4 | F as C1 | Create three text posts: one about career growth, one about a birthday, one photo with no text | each posted once; Home shows them |
 | A5 | F as C2 | Two posts about personal growth | posted once |

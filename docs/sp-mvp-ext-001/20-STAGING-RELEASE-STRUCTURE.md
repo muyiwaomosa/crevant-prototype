@@ -7,6 +7,14 @@ gates), and the threat review. Branch: `claude/ext-staging-release`
 (integrated head B plus this change). CI-only branch for `main`:
 `claude/ext-staging-release-ci`.
 
+**Integration 3 update.** The release that goes to staging is now the round 3
+integrated head on `claude/ext-integration-3` (**HEADX**: integrated head B
+plus round 3 streams T, L, A and O and this structure, R), promoted by
+`claude/ext-integration-3-promote`, which **supersedes**
+`claude/ext-staging-release-promote` (c62985f; do not open a PR from it). The
+CI-only branch for `main` is unchanged (`claude/ext-staging-release-ci`,
+7ed20f2). Status and evidence: 28-INTEGRATED-STATUS-R3.md.
+
 Nothing here touches `main`, `staging`, Vercel, a hosted database, GitHub
 settings or a paid API. Claude prepared it; the founder applies it.
 
@@ -188,15 +196,19 @@ intended fail-closed state.
 
 ### Gate 2: release B to staging (about 20 minutes)
 
-3. Open a PR from `claude/ext-staging-release-promote` into `staging`. Its
-   tree is exactly `claude/ext-staging-release` (B, the CI changes, stream O's
-   out of order release, and these documents). Wait for the six checks, **Squash and merge**.
+3. Open a PR from **`claude/ext-integration-3-promote`** into `staging` (it
+   supersedes `claude/ext-staging-release-promote`, c62985f, which must not be
+   used). Its parent is the current `staging` tip and its tree is exactly
+   `claude/ext-integration-3` at HEADX (B, round 3 streams T, L, A and O, the
+   CI changes and these documents). Wait for the six checks, **Squash and merge**.
 4. **Actions, Deploy database to staging, Run workflow**, branch **`staging`**,
    mode `plan`, `confirm_project_ref` `kpudeppgokpjhvaqrprn`. Approve the
    `staging` environment. Expected: the release commit in the summary, and a
-   plan of exactly the ten held migrations 20270104000000 to 20270111000000.
-5. The same with mode `apply`. Expected: the ten applied, all staging checks
-   pass, migration list 71 on both sides, all eleven switches off.
+   plan of exactly the thirteen held migrations 20270104000000 to
+   20270114000000.
+5. The same with mode `apply`. Expected: the thirteen applied, all 79 staging
+   checks pass (57 before), migration list 74 on both sides, all twelve
+   SP-MVP-EXT switches off (taxonomy_delegated_review included).
 6. On your computer, at the new `staging` tip (`git fetch origin; git checkout <tip>`):
    * `node scripts/functions/deploy.mjs deploy --target staging --function post-media --commit <tip> --operator <label> --confirm "DEPLOY post-media TO kpudeppgokpjhvaqrprn"`
    * **Actions, Verify Edge Functions**, branch `staging`, target `staging`,
@@ -252,7 +264,7 @@ needs its own authorization after staging acceptance, through the unchanged
 | Production credentials stay out of staging workflows | Production secrets live only in `production` and `members-production`, both `main` only; no staging workflow names them (asserted); repository level Production secrets are refused | Editing a staging workflow to name a Production environment: needs a PR to `main` and to `staging`, CI asserts the environment of every workflow, and the Production environment refuses `staging` |
 | Staging deploys only from authorized, protected branches and verified commits | `refs/heads/staging` only; ruleset in force (read live); tip only; GitHub-signed PR merge; owner only | Direct push, force push, deletion: blocked by the ruleset, no bypass. A crafted commit: not signed by GitHub, refused. An old run re-run: not the tip, refused. Another collaborator: owner checks |
 | Approval, migration, rollback and audit safeguards still work | environment approval; plan before apply; held list for member Production; checksums; checks; rollbacks; ledgers; run summaries | All asserted unchanged by the workflow tests; the staging summary now also records the PR and commit |
-| Production needs explicit founder authorization after staging acceptance | Production workflows unchanged: `main` only, owner only, Production environments with you as reviewer | Merging to `main` is still your action; the held list keeps the ten off member Production until you release them |
+| Production needs explicit founder authorization after staging acceptance | Production workflows unchanged: `main` only, owner only, Production environments with you as reviewer | Merging to `main` is still your action; the held list keeps the thirteen off member Production until you release them |
 
 Residual risks, stated plainly:
 
@@ -261,7 +273,7 @@ Residual risks, stated plainly:
   Two-factor authentication on GitHub and Supabase is the control there.
 * The gate trusts GitHub's own reports (rules, signature, committer). That is
   the same trust the environments already place in GitHub.
-* Staging rollbacks of the ten migrations are still run by hand with psql
+* Staging rollbacks of the thirteen migrations are still run by hand with psql
   (`scripts/db/staging-rollback-*.sql`, check then apply with a phrase), as
   before.
 
