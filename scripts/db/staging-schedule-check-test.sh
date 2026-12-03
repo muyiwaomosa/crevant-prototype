@@ -16,9 +16,14 @@
 #   4. A script that did persist something is caught by the fingerprints.
 #   5. A refused check (no drain key) fails and changes nothing.
 #   6. Timing: it waits outside the 15 minute boundary and for a run in progress.
+#
+# Usage: LOCAL_TEST_PROJECT_ID=<your local stack's project_id> scripts/db/staging-schedule-check-test.sh
+# There is no default stack (scripts/db/local-test-stack.sh).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+# shellcheck source=local-test-stack.sh
+. scripts/db/local-test-stack.sh
+local_test_stack || exit 1
 case "$DB_URL" in
   *@127.0.0.1:*|*@localhost:*) ;;
   *) echo "Refusing: this test only runs against a local database." >&2; exit 1 ;;

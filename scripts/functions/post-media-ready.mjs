@@ -1,21 +1,25 @@
 #!/usr/bin/env node
-// The post-media dependency of the focus_areas and member_preferences switches
-// (founder direction of Dec 3, section 9; 17-HELD-RELEASE-PLAN.md section 5).
+// The post-media dependency of the focus_areas, member_preferences and
+// goal_discover switches (founder direction of Dec 3, section 9;
+// 17-HELD-RELEASE-PLAN.md section 5; 21-STAGING-ACCEPTANCE-PLAN.md).
 //
 // 20270104100000 (focus_areas) and 20270108000000 (member_preferences) write
 // deletion register rows of kinds focus_areas:changed and
-// creator_signals:changed. Only a post-media build whose REPORTED_CHANGES names
-// both reports them to its log (which outlives a database restore); an older
-// build leaves them unreported. So post-media must be redeployed to staging,
-// and proven to be that build, BEFORE either switch is turned on.
+// creator_signals:changed. 20270112000000 writes discover_settings:changed
+// when a member turns behavioural Discover personalisation off or clears it,
+// which can only happen once it was on, and turning it on needs goal_discover.
+// Only a post-media build whose REPORTED_CHANGES names all three reports them
+// to its log (which outlives a database restore); an older build leaves them
+// unreported. So post-media must be redeployed to staging, and proven to be
+// that build, BEFORE any of the three switches is turned on.
 //
 //   node scripts/functions/post-media-ready.mjs check --source-root <export of a commit>
-//       Static: that commit's post-media reports both kinds. Run by
+//       Static: that commit's post-media reports all three kinds. Run by
 //       verify-functions.yml (staging, post-media, deployed) after it has
 //       proven the served build is exactly that commit's source.
 //   node scripts/functions/post-media-ready.mjs live
 //       The founder's gate, run on their computer immediately before turning
-//       focus_areas or member_preferences on (21-STAGING-ACCEPTANCE-PLAN.md):
+//       focus_areas, member_preferences or goal_discover on (21):
 //       reads the build staging's post-media is serving NOW (an unauthenticated
 //       POST, refused, changes nothing), requires its commit to be on
 //       origin/staging, recomputes that commit's post-media digest, which must
@@ -26,6 +30,8 @@
 //       that switch on in the staging SQL editor, recording the verified
 //       build in the switch's audit row. No READY, no statement: the switch
 //       has no other documented path on staging.
+//   live --switch goal_discover
+//       The same for the behavioural Discover setting's switch.
 // Test only: live --base-url http://127.0.0.1:<port> --anchor <git ref>
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -35,8 +41,13 @@ import { fileURLToPath } from 'node:url'
 import { importClosure, sourceDigest } from './source-digest.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-/** The register kinds the two switches create (each must be reported before its switch is on). */
-export const REQUIRED_KINDS = { focus_areas: 'focus_areas:changed', member_preferences: 'creator_signals:changed' }
+/** The register kinds the three switches lead to (each must be reported before its switch is on). */
+export const REQUIRED_KINDS = Object.freeze({
+  focus_areas: 'focus_areas:changed',
+  member_preferences: 'creator_signals:changed',
+  goal_discover: 'discover_settings:changed',
+})
+const SWITCH_LIST = 'focus_areas, member_preferences or goal_discover'
 
 /** Problems with a post-media source export; [] when it reports every required kind. */
 export function sourceProblems(root) {
@@ -52,10 +63,10 @@ export function sourceProblems(root) {
 /**
  * The staging SQL editor statement for one switch, recording the verified
  * post-media build in the audit row (ops.feature_switch_events). Only for the
- * two switches that depend on post-media; staging only.
+ * three switches that depend on post-media; staging only.
  */
 export function switchOnStatement(sw, served) {
-  if (!Object.hasOwn(REQUIRED_KINDS, sw)) throw new Error('--switch must be focus_areas or member_preferences')
+  if (!Object.hasOwn(REQUIRED_KINDS, sw)) throw new Error(`--switch must be ${SWITCH_LIST}`)
   if (!parseBuild(served)) throw new Error('no verified post-media build')
   const reason = `staging acceptance: post-media ${served.slice(0, 12)} verified ready (post-media-ready.mjs)`
   return [
@@ -113,19 +124,19 @@ if (/[\\/]scripts[\\/]functions[\\/]post-media-ready\.mjs$/.test(process.argv[1]
   const opt = (k) => { const i = rest.indexOf(k); return i < 0 ? undefined : rest[i + 1] }
   const done = (problems, ok) => {
     for (const p of problems) console.log(`::error::${p}`)
-    if (problems.length) { console.log('NOT READY: focus_areas and member_preferences must stay off.'); process.exit(1) }
+    if (problems.length) { console.log('NOT READY: focus_areas, member_preferences and goal_discover must stay off.'); process.exit(1) }
     console.log(ok)
   }
   if (action === 'check') {
     const root = opt('--source-root')
     if (!root) { console.error('--source-root is required'); process.exit(2) }
-    done(sourceProblems(root), 'post-media reports focus_areas:changed and creator_signals:changed.')
+    done(sourceProblems(root), 'post-media reports focus_areas:changed, creator_signals:changed and discover_settings:changed.')
   } else if (action === 'live') {
     if (opt('--base-url') === undefined) git(['fetch', '--quiet', 'origin', 'main', 'staging'])
     const sw = opt('--switch')
-    if (sw !== undefined && !Object.hasOwn(REQUIRED_KINDS, sw)) { console.error('--switch must be focus_areas or member_preferences'); process.exit(2) }
+    if (sw !== undefined && !Object.hasOwn(REQUIRED_KINDS, sw)) { console.error(`--switch must be ${SWITCH_LIST}`); process.exit(2) }
     const r = await live({ baseUrl: opt('--base-url'), anchor: opt('--anchor') ?? 'origin/staging' })
-    done(r.problems, `READY: staging post-media serves ${r.served}, which reports both kinds. focus_areas, then member_preferences, may be switched on, one at a time.`)
+    done(r.problems, `READY: staging post-media serves ${r.served}, which reports all three kinds. focus_areas, then member_preferences, then goal_discover, may be switched on, one at a time.`)
     if (sw) console.log(`\nPaste into the staging project's SQL editor (never member Production):\n\n${switchOnStatement(sw, r.served)}`)
   } else {
     console.error('usage: post-media-ready.mjs check --source-root <dir> | live')

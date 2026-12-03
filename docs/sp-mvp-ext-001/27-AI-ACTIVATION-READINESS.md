@@ -248,9 +248,12 @@ alone, without looking at the other copy or at `eval-set.v1.json`.
   (a photo or video with no words, emoji only, "nice").
 * `topics`: up to 3, what the post is about, not what it only mentions.
 * `purpose_primary` and `purpose_secondary`: why the post was written.
-  A question asking for ideas or help is `pur.ask` (active in tx-0.2 since
-  stream T, integration 3; the v1 set still labels its questions
-  `pur.connect` with `asks` true and needs relabelling before the run). Leave blank
+  A question or request for ideas or help is `pur.ask` ("Asking for ideas or
+  help", active in tx-0.2 since stream T): primary where asking is the point
+  of the post, secondary where it follows something else. A question that
+  only invites conversation ("who is coming?") stays `pur.connect`. The v1
+  draft gold follows the same rule (relabelled after integration 3; the
+  validator requires `asks` and `pur.ask` to agree). Leave blank
   for spam or a post without words.
 * `problems`, `capabilities`, `perspectives`: only when the post says so,
   and a problem only beside a topic it belongs to.
