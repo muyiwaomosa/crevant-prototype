@@ -17,7 +17,9 @@ declare
     'public.svc_classify_complete', 'public.svc_classify_run_done',
     'public.app_founder_classification_status', 'public.app_founder_classification_review', 'public.app_founder_classification_decide',
     'public.app_founder_classification_retry', 'public.app_founder_set_classification_settings',
-    'public.app_my_post_labels', 'public.app_remove_post_label'];
+    'public.app_my_post_labels', 'public.app_remove_post_label',
+    -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile (self and founder only) and the founder's backfill.
+    'public.app_observed_creator_profile', 'public.app_founder_classification_backfill'];
   readers text[];
   views text[];
   nosy text[];

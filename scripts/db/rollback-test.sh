@@ -16,8 +16,11 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-MVP-EXT-001 stream A's foundations and
-# SP-UX-002's migrations, newest first (the UX2_CHAIN list below: the creator
+# Later migrations follow the waitlist: SP-MVP-EXT-001 (the integration 20270106500000,
+# scripts/db/rollback-intelligence-integration-test.sh; stream C's reading sessions
+# 20270106000000, scripts/db/rollback-reading-sessions-test.sh; stream B's classification
+# queue 20270105000000, scripts/db/rollback-classification-queue-test.sh; stream A's
+# foundations) and SP-UX-002's migrations, newest first (the UX2_CHAIN list below: the creator
 # profile store 20270104200000, scripts/db/rollback-creator-profile-store-test.sh;
 # the member focus store 20270104100000, scripts/db/rollback-member-focus-store-test.sh;
 # the taxonomy foundation 20270104000000, scripts/db/rollback-taxonomy-foundation-test.sh;
@@ -177,6 +180,9 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270106500000|scripts/db/staging-rollback-intelligence-integration.sql|scripts/db/rollback-intelligence-integration-test.sh|the intelligence integration|the rollback refuses while a later migration exists or a backfill is recorded, and otherwise removes only the snapshot, the observed profile and the backfill"
+  "20270106000000|scripts/db/staging-rollback-reading-sessions.sql|scripts/db/rollback-reading-sessions-test.sh|the reading sessions|the rollback refuses while a later migration exists, the switch, rules or settings were changed or another function uses its records, and otherwise removes only its tables, functions and hook and restores app_features"
+  "20270105000000|scripts/db/staging-rollback-classification-queue.sql|scripts/db/rollback-classification-queue-test.sh|the classification queue|the rollback refuses while a later migration exists, the switch or settings were changed or any job, label or record exists, and otherwise removes only the intel schema, its triggers and functions and its switch"
   "20270104200000|scripts/db/staging-rollback-creator-profile-store.sql|scripts/db/rollback-creator-profile-store-test.sh|the creator profile store|the rollback refuses while a later migration exists, the switch was changed or any profile or change is recorded, and otherwise removes only its tables, functions, switch and action name"
   "20270104100000|scripts/db/staging-rollback-member-focus-store.sql|scripts/db/rollback-member-focus-store-test.sh|the member focus store|the rollback refuses while a later migration exists, the switch was changed or any answer, change or register row is recorded, and otherwise removes only the focus schema, its functions and the names it added to the switch, action and register lists"
   "20270104000000|scripts/db/staging-rollback-taxonomy-foundation.sql|scripts/db/rollback-taxonomy-foundation-test.sh|the taxonomy foundation|the rollback refuses while a later migration exists or a version was loaded, and otherwise removes only the taxonomy schema and its member and founder functions"

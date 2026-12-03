@@ -127,8 +127,10 @@ begin
       bad := bad || (f || ': does not check the founder');
     end if;
   end loop;
-  if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'app\_founder\_%classification%') <> 5 then
-    bad := bad || 'the founder classification functions are not exactly the five expected'::text;
+  -- Five from 20270105000000, plus the backfill from 20270106500000 (SP-MVP-EXT-001 integration) where applied.
+  if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'app\_founder\_%classification%')
+     <> 5 + (to_regprocedure('public.app_founder_classification_backfill(integer, text)') is not null)::integer then
+    bad := bad || 'the founder classification functions are not exactly the five expected (six with the integration backfill)'::text;
   end if;
 
   if cardinality(bad) > 0 then

@@ -195,6 +195,8 @@ declare
     'app_founder_classification_status', 'app_founder_set_classification_settings', 'app_my_post_labels', 'app_remove_post_label'];
   -- SP-MVP-EXT-001 LR-03 (20270106000000): reading sessions (refused while reading_sessions is off) and the founder's telemetry.
   reading text[] := array['app_founder_reading_telemetry', 'app_reading_session_end', 'app_reading_session_report', 'app_reading_session_start'];
+  -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile and the founder's backfill.
+  integration text[] := array['app_founder_classification_backfill', 'app_observed_creator_profile'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -313,6 +315,9 @@ begin
   end if;
   if to_regclass('sim.reading_sessions') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || reading) x);
+  end if;
+  if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || integration) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

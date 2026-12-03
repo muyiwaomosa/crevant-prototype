@@ -412,6 +412,10 @@ begin
                                   'public.app_reading_session_end(uuid,uuid,jsonb)',
                                   'public.app_founder_reading_telemetry(timestamp with time zone,timestamp with time zone)'];
   end if;
+  -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile (self and founder only) and the founder's backfill.
+  if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
+    expected := expected || array['public.app_observed_creator_profile(uuid)', 'public.app_founder_classification_backfill(integer,text)'];
+  end if;
   if to_regclass('social.shares') is not null then
     expected := expected || discovery;
   end if;

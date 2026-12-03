@@ -69,3 +69,4 @@
 063_classification_isolation.sql 20270105000000
 064_reading_sessions.sql 20270106000000
 065_reading_separation.sql 20270106000000
+066_intelligence_integration.sql 20270106500000
