@@ -62,3 +62,5 @@
 056_post_connection_score.sql 20261231910000
 057_ads_lifecycle.sql 20261231920000
 058_discover_affinity.sql 20261231900000
+062_classification_queue.sql 20270105000000
+063_classification_isolation.sql 20270105000000

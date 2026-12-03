@@ -24,7 +24,7 @@ export type RpcResult = { ok: true; data: unknown } | { ok: false; status: numbe
 export interface Deps {
   serviceRpc(fn: string, body: Record<string, unknown>): Promise<RpcResult>
   providers: Partial<Record<'stub' | 'anthropic', ClassifierProvider>>
-  /** Local tests only: the bundled seed, used when the database has no taxonomy function. */
+  /** Unit tests only (the deployed entry point passes null): a snapshot used when the database has no taxonomy function. */
   fallbackTaxonomy: TaxonomySnapshot | null
   /** True only for the exact worker key (constant time); false if none is configured. */
   workerKeyMatches(presented: string): boolean

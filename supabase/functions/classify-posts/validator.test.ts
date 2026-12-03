@@ -1,7 +1,7 @@
 // Unit tests for the classify-posts validator, threshold rule, material edit
 // rule and the stub provider (SP-MVP-EXT-001 WP3 foundations).
 import { describe, expect, it } from 'vitest'
-import seed from './taxonomy-test-seed.json'
+import seed from '../../../src/test/classification-taxonomy-seed.json'
 import { calibrated, decide, isMaterialEdit, outputSchema, parseSnapshot, validateClassification, words, type Calibration, type TaxonomySnapshot } from './validator.ts'
 import { stubClassify, systemPrompt, userMessage } from './providers.ts'
 

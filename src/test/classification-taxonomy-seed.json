@@ -1,5 +1,5 @@
 {
- "_note": "TEST ONLY. A snapshot in the shape of taxonomy.classifier_snapshot() (contract in supabase/migrations/20270105000000_classification_queue.sql), generated from the DRAFT seeds docs/sp-mvp-ext-001/taxonomy/content-taxonomy.v0.1.json and needs-matrix.v0.1.json (not approved, decision D01). Used by the classify-posts tests, and by a local run only when CLASSIFY_TEST_TAXONOMY=1. Never the source of truth: stream A's taxonomy is.",
+ "_note": "Unit test fixture. A snapshot in the shape of taxonomy.classifier_snapshot() (contract in supabase/migrations/20270105000000_classification_queue.sql), generated from the DRAFT seeds docs/sp-mvp-ext-001/taxonomy/content-taxonomy.v0.1.json and needs-matrix.v0.1.json (not approved, decision D01). Used only by the classify-posts unit tests. Never the source of truth: stream A's taxonomy is.",
  "version": "tx-0.1",
  "facets": {
   "topic": [

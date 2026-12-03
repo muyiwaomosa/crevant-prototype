@@ -4,7 +4,7 @@
 // worker key, and that the Anthropic skeleton is never called without its
 // key and flag. All database calls are fakes.
 import { describe, expect, it } from 'vitest'
-import seed from './taxonomy-test-seed.json'
+import seed from '../../../src/test/classification-taxonomy-seed.json'
 import { handle, resultFor, runWorker, type Deps, type RpcResult } from './handler.ts'
 import { anthropicProvider, stubProvider, type ClassifierProvider, type ClassifyRequest, type ProviderResult } from './providers.ts'
 import { parseSnapshot, type TaxonomySnapshot } from './validator.ts'

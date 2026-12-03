@@ -14,12 +14,8 @@
 //                              Vault as classify_worker_key for the schedule
 //   CLASSIFY_ANTHROPIC_ENABLED '1' to allow the Anthropic adapter at all
 //   ANTHROPIC_API_KEY          the provider key (not set anywhere today)
-//   CLASSIFY_TEST_TAXONOMY     '1' on LOCAL Supabase only: use the bundled
-//                              draft taxonomy when the database has none
 import { handle, type Deps, type RpcResult } from './handler.ts'
 import { anthropicProvider, stubProvider } from './providers.ts'
-import { parseSnapshot } from './validator.ts'
-import seed from './taxonomy-test-seed.json' with { type: 'json' }
 import { BUILD_HEADER, BUILD_ID, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim()
@@ -58,7 +54,9 @@ const deps: Deps = {
     stub: stubProvider,
     anthropic: anthropicProvider({ enabled: env('CLASSIFY_ANTHROPIC_ENABLED') === '1', apiKey: env('ANTHROPIC_API_KEY') }),
   },
-  fallbackTaxonomy: role === 'local' && env('CLASSIFY_TEST_TAXONOMY') === '1' ? parseSnapshot(seed) : null,
+  // Deployed code never carries a taxonomy of its own: without the database's
+  // taxonomy.classifier_snapshot() (or a founder-set version) nothing is classified.
+  fallbackTaxonomy: null,
   workerKeyMatches(presented) {
     if (workerKey.length < 32 || presented.length !== workerKey.length) return false
     let diff = 0

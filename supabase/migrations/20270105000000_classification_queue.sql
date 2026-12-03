@@ -371,9 +371,13 @@ begin
   v_version := coalesce(intel.current_taxonomy_version(), 'none');
   update intel.classification_jobs j set status = 'done', outcome = 'superseded', finished_at = pg_catalog.now()
   where j.post_id = p_post and j.status in ('queued', 'failed') and j.content_hash <> v_hash;
+  -- The same words as an earlier, superseded job (an edit undone): that job waits again.
   insert into intel.classification_jobs (post_id, content_hash, taxonomy_version, reason)
   values (p_post, v_hash, v_version, p_reason)
-  on conflict (post_id, content_hash, taxonomy_version) do nothing
+  on conflict (post_id, content_hash, taxonomy_version) do update
+    set status = 'queued', outcome = null, reason = excluded.reason, attempts = 0, next_attempt_at = pg_catalog.now(),
+        last_error = null, finished_at = null, lease_token = null, leased_until = null
+    where intel.classification_jobs.status = 'done' and intel.classification_jobs.outcome = 'superseded'
   returning id into v_id;
   return v_id;
 end;

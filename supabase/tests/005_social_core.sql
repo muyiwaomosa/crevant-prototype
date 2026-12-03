@@ -181,6 +181,9 @@ declare
   ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
   -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
   discover_controls text[] := array['app_discover_settings', 'app_reset_discover_learning', 'app_set_discover_personalised'];
+  -- SP-MVP-EXT-001 stream B (20270105000000): content classification (founder review, the creator's own labels).
+  classification text[] := array['app_founder_classification_decide', 'app_founder_classification_retry', 'app_founder_classification_review',
+    'app_founder_classification_status', 'app_founder_set_classification_settings', 'app_my_post_labels', 'app_remove_post_label'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -284,6 +287,9 @@ begin
   end if;
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_controls) x);
+  end if;
+  if to_regprocedure('public.app_my_post_labels(uuid)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || classification) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
