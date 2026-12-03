@@ -16,12 +16,13 @@ const root = new URL('..', import.meta.url).pathname
 const read = (p) => readFileSync(join(root, p), 'utf8')
 const noComments = (t) => t.replace(/^\s*#.*$/gm, '')
 const VERIFY = '.github/workflows/verify-functions.yml'
-const OWNER_IF = "    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"
+// Member Production is verified from main, staging from the protected staging branch (20-STAGING-RELEASE-STRUCTURE.md).
+const OWNER_IF = "    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((github.ref == 'refs/heads/main' && inputs.target == 'member-production') || (github.ref == 'refs/heads/staging' && inputs.target == 'staging'))"
 const walk = (dir) => readdirSync(join(root, dir)).flatMap((n) => (statSync(join(root, dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]))
 
 const RULES = [
   ['started by hand only', (t) => (/^on:\n {2}workflow_dispatch:$/m.test(t) && !/^ {2}(push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch|workflow_call):/m.test(t) ? null : 'not workflow_dispatch only')],
-  ['main only, started and re-run by the owner only', (t) => (t.split('\n').filter((l) => l === OWNER_IF).length === 1 && (t.match(/^ {4}if:/gm) ?? []).length === 1 ? null : 'owner condition missing')],
+  ['member Production from main, staging from staging, started and re-run by the owner only', (t) => (t.split('\n').filter((l) => l === OWNER_IF).length === 1 && (t.match(/^ {4}if:/gm) ?? []).length === 1 ? null : 'owner condition missing')],
   ['read-only permission, no secret, no variable, no environment', (t) => {
     const c = noComments(t)
     if (!/^permissions:\n {2}contents: read\n {2}statuses: read\n\n/m.test(c) || (c.match(/permissions:/g) ?? []).length !== 1) return 'permissions widened'
@@ -37,7 +38,7 @@ const RULES = [
     const runs = [...t.matchAll(/^ {8}run: (\|\n(?: {10}.*\n)+|.*\n)/gm)].map((m) => m[1])
     return runs.some((r) => /\$\{\{/.test(r)) ? 'an expression inside run' : null
   }],
-  ['the commit must be on main, and the source is exported from it', (t) => (t.includes('git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD') && t.includes('git archive --format=tar "$EXPECTED_COMMIT" supabase/functions') && /fetch-depth: 0/.test(t) ? null : 'commit checks missing')],
+  ['the commit must be on the release branch, and the source is exported from it', (t) => (t.includes('git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD') && t.includes('git archive --format=tar "$EXPECTED_COMMIT" supabase/functions') && /fetch-depth: 0/.test(t) ? null : 'commit checks missing')],
   ['deployed_version must equal the platform version the deploy script recorded for the commit, before verifying', (t) => {
     const c = noComments(t)
     const step = /- name: The deployed version is the one the deploy script observed for this commit\n {8}if: inputs\.mode == 'deployed'\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n(?: {10}.*\n)+ {8}run: \|\n {10}set -euo pipefail\n {10}gh api --paginate "repos\/\$GITHUB_REPOSITORY\/commits\/\$EXPECTED_COMMIT\/statuses\?per_page=100" \| jq -s 'add \/\/ \[\]' > "\$RUNNER_TEMP\/statuses\.json"\n {10}node scripts\/functions\/deploy-record\.mjs check --statuses "\$RUNNER_TEMP\/statuses\.json" --target "\$TARGET" --function "\$FUNCTION" \\\n {12}--commit "\$EXPECTED_COMMIT" --version "\$DEPLOYED_VERSION" --owner "\$GITHUB_REPOSITORY_OWNER" --source-root "\$RUNNER_TEMP\/src"\n/.exec(c)
@@ -52,7 +53,7 @@ for (const [name, rule] of RULES) test(`${VERIFY}: ${name}`, () => assert.equal(
 
 const BREAKS = [
   ['started by hand only', (t) => t.replace('on:\n  workflow_dispatch:', 'on:\n  push:\n  workflow_dispatch:')],
-  ['main only, started and re-run by the owner only', (t) => t.replace(' && github.triggering_actor == github.repository_owner', '')],
+  ['member Production from main, staging from staging, started and re-run by the owner only', (t) => t.replace(' && github.triggering_actor == github.repository_owner', '')],
   ['read-only permission, no secret, no variable, no environment', (t) => t.replace('    runs-on: ubuntu-latest', '    environment: members-production\n    runs-on: ubuntu-latest')],
   ['read-only permission, no secret, no variable, no environment', (t) => t.replace('          MODE: ${{ inputs.mode }}\n          EXPECTED_COMMIT', '          MODE: ${{ inputs.mode }}\n          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n          EXPECTED_COMMIT')],
   ['read-only permission, no secret, no variable, no environment', (t) => t.replace('  contents: read', '  contents: write')],
@@ -60,7 +61,7 @@ const BREAKS = [
   ['never deploys, deletes or uses the Supabase CLI', (t) => t.replace('run: node scripts/functions/verify.mjs', 'run: supabase functions deploy avatar && node scripts/functions/verify.mjs')],
   ['the run title records exactly what was verified', (t) => t.replace(' v${{ inputs.deployed_version }}\n', '\n')],
   ['inputs reach commands only through env (no injection)', (t) => t.replace('--target "$TARGET"', '--target "${{ inputs.target }}"')],
-  ['the commit must be on main, and the source is exported from it', (t) => t.replace('git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD ||', 'true ||')],
+  ['the commit must be on the release branch, and the source is exported from it', (t) => t.replace('git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD ||', 'true ||')],
   ['the verifier runs with the real targets only (no test options)', (t) => t.replace('--source-root "$RUNNER_TEMP/src"\n', '--source-root "$RUNNER_TEMP/src" --skip-absence\n')],
   ['read-only permission, no secret, no variable, no environment', (t) => t.replace('  statuses: read', '  statuses: write')],
   ['read-only permission, no secret, no variable, no environment', (t) => t.replace('          FUNCTION: ${{ inputs.function }}\n          MODE', '          FUNCTION: ${{ inputs.function }}\n          GH_TOKEN: ${{ github.token }}\n          MODE')],

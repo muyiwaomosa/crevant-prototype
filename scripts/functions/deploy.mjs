@@ -8,10 +8,19 @@
 //   node scripts/functions/deploy.mjs delete   --target <t> --function <f> --confirm "DELETE <f> FROM <ref>" --operator <label> --reason <text>
 //
 // Targets: staging, member-production (never the waitlist project).
-// Functions: avatar, post-media, waitlist-bridge (BL-009). On member
-// Production, avatar only, unless postMediaFunctionApproved (post-media) or
-// waitlistBridgeFunctionApproved (waitlist-bridge) is true in
-// config/member-production.json on main.
+// Functions: avatar, post-media, waitlist-bridge (BL-009), classify-posts
+// (staging only). On member Production, avatar only, unless
+// postMediaFunctionApproved (post-media) or waitlistBridgeFunctionApproved
+// (waitlist-bridge) is true in config/member-production.json on main.
+// classify-posts is NEVER deployed to member Production by this script, whatever
+// any approval says, while AI classification is unauthorized there: on staging
+// it runs only the stand-in provider (no provider key; the real provider
+// stays refused by its own flag, key, switch, caps and shadow mode), and does
+// nothing while the content_classification switch is off.
+//
+// Independent staging release (docs/sp-mvp-ext-001/20-STAGING-RELEASE-STRUCTURE.md):
+// staging is deployed from the protected `staging` branch, member Production
+// from `main`. Project references always come from config on origin/main.
 // join-waitlist is never deployed here; it may only be DELETED, and only from
 // member Production (the accident this guards against).
 //
@@ -21,8 +30,13 @@
 //     project, and `supabase projects list` shows exactly that project with
 //     that name and region;
 //   * the typed phrase names the action, function, project (and commit);
-//   * the commit is on origin/main; deploy: it is HEAD and the tree is clean;
-//     rollback: it has a founder-approved entry on main in
+//   * member Production: the commit is on origin/main, and the ledger is read
+//     from main. Staging: the commit is on origin/staging, and the ledger is
+//     read from staging; deploy: the commit is the current tip of staging,
+//     GitHub reports staging as protected, and the commit is signed by GitHub
+//     for a merged pull request (scripts/staging-release.mjs);
+//   * deploy: the commit is HEAD and the tree is clean;
+//     rollback: it has a founder-approved entry in
 //     config/function-deployments.json AND that entry's verification run
 //     succeeded and matches it exactly (a verification alone authorizes nothing);
 //   * member Production: --db-check-run is your successful member database
@@ -65,6 +79,7 @@ import { memberProductionProblems, NAME, REF, REGION } from '../supabase-project
 import { importClosure, sourceDigest } from './source-digest.mjs'
 import { approvedDeployment, ledgerProblems } from './ledger.mjs'
 import { recordContext, recordDescription } from './deploy-record.mjs'
+import { releaseCommitProblems, STAGING_BRANCH, STAGING_GIT_REF } from '../staging-release.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const EVIDENCE = 'docs/function-evidence-log.md'
@@ -72,6 +87,8 @@ const DB_WORKFLOW = '.github/workflows/deploy-db-members-production.yml'
 const VERIFY_WORKFLOW = '.github/workflows/verify-functions.yml'
 const DB_STEP = 'Verify the database identity marker (the first connection; read only)'
 const DAY_MS = 24 * 3600 * 1000
+// The route an unauthenticated POST is sent to after a deploy, to read the served build (refused, changes nothing).
+const SERVED_ROUTE = { avatar: 'upload', 'post-media': 'photo', 'waitlist-bridge': 'photo', 'classify-posts': 'run' }
 
 class Refused extends Error {}
 const refuse = (m) => { throw new Refused(m) }
@@ -145,10 +162,17 @@ export function targetProject(target, projects) {
   refuse('the target must be staging or member-production (never the waitlist project)')
 }
 
+/** Functions that may only ever be deployed to staging (never member Production, whatever an approval says). */
+export const STAGING_ONLY_FUNCTIONS = ['classify-posts']
+
+/** The branch a target is deployed from: staging from the protected staging branch, member Production from main. */
+export const releaseBranch = (target) => (target === 'staging' ? STAGING_BRANCH : 'main')
+
 /** The functions a target may hold, and which may be deployed. */
 export function allowedFunctions(target, memberApprovals) {
   // BL-009: staging also holds waitlist-handoff (deployed with the waitlist's own procedure, like join-waitlist).
-  if (target === 'staging') return { deployable: ['avatar', 'post-media', 'waitlist-bridge'], expected: ['avatar', 'post-media', 'waitlist-bridge', 'join-waitlist', 'waitlist-handoff'] }
+  // classify-posts: staging only (the stand-in provider; it does nothing while content_classification is off).
+  if (target === 'staging') return { deployable: ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts'], expected: ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'join-waitlist', 'waitlist-handoff'] }
   const deployable = memberApprovals?.postMediaFunctionApproved === true ? ['avatar', 'post-media'] : ['avatar']
   if (memberApprovals?.waitlistBridgeFunctionApproved === true) deployable.push('waitlist-bridge')
   return { deployable, expected: deployable }
@@ -186,11 +210,17 @@ export function checkDbRun(run, jobs, { owner, commit, now = Date.now() }) {
   if (!step || step.conclusion !== 'success') refuse('--db-check-run did not pass the database identity marker step')
 }
 
-/** The verification run recorded in a ledger entry: yours, on main, passed, for exactly this deployment. */
+/**
+ * The verification run recorded in a ledger entry: yours, passed, for exactly
+ * this deployment, started by hand on main (member Production) or on the
+ * staging branch (staging; verifications from before the independent staging
+ * release ran on main, and still count for staging).
+ */
 export function checkVerifyRun(run, entry, target, { owner }) {
   if (!run || run.path !== VERIFY_WORKFLOW) refuse('the recorded verification run is not a verify-functions run')
   if (run.id !== entry.verifyRunId) refuse('the recorded verification run id does not match')
-  if (run.event !== 'workflow_dispatch' || run.head_branch !== 'main') refuse('the recorded verification run was not started by hand on main')
+  const branches = target === 'staging' ? [STAGING_BRANCH, 'main'] : ['main']
+  if (run.event !== 'workflow_dispatch' || !branches.includes(run.head_branch)) refuse(`the recorded verification run was not started by hand on ${branches.join(' or ')}`)
   if (run.actor?.login !== owner || run.triggering_actor?.login !== owner) refuse('the recorded verification run was not started by the repository owner')
   if (run.status !== 'completed' || run.conclusion !== 'success') refuse('the recorded verification run did not succeed')
   const title = `verify ${target} ${entry.function} deployed ${entry.commit} v${entry.version}`
@@ -384,7 +414,8 @@ export async function main(argv) {
   const operator = label(o.operator, '--operator')
   if (o.action !== 'deploy' && (typeof o.reason !== 'string' || o.reason.trim().length < 5 || o.reason.length > 300)) refuse('--reason (5 to 300 characters) is required')
   const fn = o.function
-  if (!['avatar', 'post-media', 'waitlist-bridge', 'join-waitlist'].includes(fn)) refuse('--function must be avatar, post-media or waitlist-bridge (join-waitlist: delete from member Production only)')
+  if (!['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'join-waitlist'].includes(fn)) refuse('--function must be avatar, post-media, waitlist-bridge or classify-posts (join-waitlist: delete from member Production only)')
+  if (STAGING_ONLY_FUNCTIONS.includes(fn) && o.action !== 'delete' && o.target !== 'staging') refuse(`${fn} is deployed to staging only: AI classification is not authorized on member Production`)
   if (fn === 'join-waitlist' && !(o.action === 'delete' && o.target === 'member-production')) refuse('join-waitlist is never deployed or rolled back by this script; it may only be deleted from member Production')
 
   const cli = pinnedCli()
@@ -393,6 +424,11 @@ export async function main(argv) {
   git('fetch', '--quiet', 'origin', 'main')
   const main = git('rev-parse', 'origin/main')
   const atMain = (p) => json(git('show', `origin/main:${p}`), p)
+  // The branch this target is released from (staging: the protected staging branch).
+  const branch = releaseBranch(o.target)
+  if (branch !== 'main') git('fetch', '--quiet', 'origin', branch)
+  const anchor = `origin/${branch}`
+  const atAnchor = (p) => json(git('show', `${anchor}:${p}`), p)
   const projects = atMain('config/supabase-projects.json')
   const approvals = atMain('config/member-production.json')
   const p = targetProject(o.target, projects)
@@ -431,17 +467,24 @@ export async function main(argv) {
   }
 
   // The commit.
-  if (run('git', ['merge-base', '--is-ancestor', commit, 'origin/main'], { allowFail: true }) === null) refuse(`${commit.slice(0, 12)} is not on origin/main`)
+  if (run('git', ['merge-base', '--is-ancestor', commit, anchor], { allowFail: true }) === null) refuse(`${commit.slice(0, 12)} is not on ${anchor}`)
   if (o.action === 'deploy') {
     if (git('rev-parse', 'HEAD') !== commit) refuse('--commit is not HEAD: check out the approved commit first')
     const dirty = git('status', '--porcelain').split('\n').filter(Boolean).filter((l) => !l.endsWith(EVIDENCE))
     if (dirty.length) refuse('the working tree is not clean')
+    if (o.target === 'staging') {
+      // Only the protected staging tip, merged through a reviewed pull request and signed by GitHub.
+      if (git('rev-parse', anchor) !== commit) refuse(`${commit.slice(0, 12)} is not the current tip of ${anchor}: staging is deployed only from its protected tip`)
+      const ghRead = (path) => { const r = attempt('gh', ['api', path]); try { return r.ok ? JSON.parse(r.out) : null } catch { return null } }
+      const problems = releaseCommitProblems({ githubRef: STAGING_GIT_REF, sha: commit, branch: ghRead(`repos/${owner.slug}/branches/${STAGING_BRANCH}`), commit: ghRead(`repos/${owner.slug}/commits/${commit}`) })
+      if (problems.length) refuse(`the staging release commit is not verified: ${problems.join('; ')}`)
+    }
   } else {
-    const ledger = atMain('config/function-deployments.json')
+    const ledger = atAnchor('config/function-deployments.json')
     const problems = ledgerProblems(ledger)
-    if (problems.length) refuse(`the deployment ledger on main is invalid, so nothing can be rolled back: ${problems.join('; ')}`)
+    if (problems.length) refuse(`the deployment ledger on ${branch} is invalid, so nothing can be rolled back: ${problems.join('; ')}`)
     const entry = approvedDeployment(ledger, { target: o.target, ref: p.ref, fn, commit })
-    if (!entry) refuse(`${commit.slice(0, 12)} has no founder-approved ${fn} deployment on ${o.target} (${p.ref}) in config/function-deployments.json on main; only a recorded, verified deployment can be rolled back to`)
+    if (!entry) refuse(`${commit.slice(0, 12)} has no founder-approved ${fn} deployment on ${o.target} (${p.ref}) in config/function-deployments.json on ${branch}; only a recorded, verified deployment can be rolled back to`)
     const vrun = json(run('gh', ['api', `repos/${owner.slug}/actions/runs/${entry.verifyRunId}`]), 'the verification run')
     checkVerifyRun(vrun, entry, o.target, { owner: owner.login })
     // Independent evidence: what GitHub's runner itself observed being served.
@@ -542,7 +585,7 @@ export async function main(argv) {
     }
     if (source.result !== 'match') failed(`the deployed source could not be compared exactly with the approved commit (${source.result}: ${source.problems.slice(0, 3).join('; ')})`)
     // The public endpoint must now serve this exact build.
-    const served = await servedBuild(baseUrl(p.ref), fn, fn === 'avatar' ? 'upload' : 'photo', build, process.env.FUNCTIONS_TEST_BASE_URL ? { tries: 3, waitMs: 100 } : {})
+    const served = await servedBuild(baseUrl(p.ref), fn, SERVED_ROUTE[fn], build, process.env.FUNCTIONS_TEST_BASE_URL ? { tries: 3, waitMs: 100 } : {})
     if (!served.ok) failed(`the endpoint serves build ${served.served ?? 'none'}, not ${build}`)
     const summary = { state: 'deployed, unverified', target: o.target, ref: p.ref, function: fn, commit, cliVersion: f.version, build, served: served.served, bundle: f.ezbr_sha256 ?? null, sourceComparison: 'exact match' }
     // The platform version observed here, recorded where the verify workflow
@@ -554,7 +597,7 @@ export async function main(argv) {
     evidence([`${o.action}ed, unverified`, o.target, p.ref, fn, commit, `v${f.version} (CLI)`, operator, o.reason ?? '', `served build ${served.served}; bundle ${f.ezbr_sha256 ?? 'n/a'}; source exact match; version record ${posted.ok ? `posted (${context}: v${f.version})` : 'NOT posted'}`])
     if (!posted.ok) refuse(`deployed v${f.version}, serving build ${build}, but the platform version could not be recorded for the verify workflow (${posted.error}). Verification will fail until it is: post it with gh api --method POST repos/${owner.slug}/statuses/${commit} -f state=success -f context=${context} -f "description=${description}"`)
     summary.versionRecord = { context, description }
-    summary.next = `Run verify-functions.yml with target ${o.target}, function ${fn}, mode deployed, expected_commit ${commit}, deployed_version ${f.version}. Only after it passes, record the approval in config/function-deployments.json in a reviewed PR (build ${build}, verifyRunId of that run).`
+    summary.next = `Run verify-functions.yml from the ${branch} branch with target ${o.target}, function ${fn}, mode deployed, expected_commit ${commit}, deployed_version ${f.version}. Only after it passes, record the approval in config/function-deployments.json in a reviewed PR to ${branch} (build ${build}, verifyRunId of that run).`
     return summary
   } finally {
     rmSync(tmp, { recursive: true, force: true })

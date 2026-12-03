@@ -22,6 +22,13 @@
 #   - with REQUIRE_VERIFY_FULL=1 (the rollback workflow): carry no connection
 #     settings at all except sslmode=verify-full, so full certificate and
 #     hostname verification can't be overridden from the URL
+#
+# Hard Production refusal (docs/sp-mvp-ext-001/20-STAGING-RELEASE-STRUCTURE.md):
+# the expected reference, and the project inside the connection string, must
+# be the staging reference in config/supabase-projects.json and never either
+# Production project recorded there (the waitlist project or member
+# Production). This holds even if a workflow's own EXPECTED_PROJECT_REF were
+# edited on the staging branch.
 set -euo pipefail
 
 fail() { echo "::error::$1"; exit 1; }
@@ -37,8 +44,8 @@ fail() { echo "::error::$1"; exit 1; }
 
 # Parse the URL without ever printing it. On GitHub Actions, mask the password
 # first, in case any later tool echoes part of the URL.
-python3 - <<'PY'
-import os, sys
+CONFIG_FILE="$(cd "$(dirname "$0")/../.." && pwd)/config/supabase-projects.json" python3 - <<'PY'
+import json, os, sys
 from urllib.parse import urlsplit, parse_qs, unquote
 
 def fail(msg):
@@ -47,6 +54,16 @@ def fail(msg):
 
 raw = os.environ["STAGING_DATABASE_URL"]
 expected = os.environ["EXPECTED_PROJECT_REF"]
+try:
+    with open(os.environ["CONFIG_FILE"], encoding="utf-8") as fh:
+        projects = json.load(fh)
+except (OSError, ValueError):
+    fail("config/supabase-projects.json could not be read, so the Production projects can't be refused. Nothing was done.")
+production_refs = {r for r in ((projects.get("production") or {}).get("ref"), (projects.get("memberProduction") or {}).get("ref")) if r}
+if expected in production_refs:
+    fail("The expected project is a Production project. A staging run never touches Production. Nothing was done.")
+if (projects.get("staging") or {}).get("ref") != expected:
+    fail("The expected project is not the staging project in config/supabase-projects.json. Nothing was done.")
 try:
     u = urlsplit(raw)
     port = u.port
@@ -78,6 +95,8 @@ elif host.startswith("db.") and host.endswith(".supabase.co"):
 else:
     fail(f"STAGING_DATABASE_URL must log in as {login} on the approved project (pooler user {login}.<project ref>).")
 
+if ref in production_refs:
+    fail("STAGING_DATABASE_URL belongs to a Production project. A staging run never touches Production.")
 if ref != expected:
     fail("STAGING_DATABASE_URL belongs to a different Supabase project than the approved staging project.")
 if port != 5432:

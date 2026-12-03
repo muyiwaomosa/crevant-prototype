@@ -70,7 +70,7 @@ wrap() { # wrap [VAR=value ...] -- [args...]
   local envs=()
   while [ $# -gt 0 ] && [ "$1" != -- ]; do envs+=("$1"); shift; done
   [ "${1:-}" = -- ] && shift
-  env GITHUB_ACTIONS=true GITHUB_REF=refs/heads/main STAGING_DATABASE_URL="$DB_URL" SCHEDULE_CHECK_LOCAL_TEST=1 \
+  env GITHUB_ACTIONS=true GITHUB_REF=refs/heads/staging STAGING_DATABASE_URL="$DB_URL" SCHEDULE_CHECK_LOCAL_TEST=1 \
       SCHEDULE_CHECK_EPOCH="$SAFE_EPOCH" SCHEDULE_CHECK_SLEEP="$tmp/fake-sleep" \
       EXPECTED_PROJECT_REF=$REF SUPABASE_PROJECT_REF=$REF CONFIRM_PROJECT_REF=$REF "${envs[@]}" "${WRAP:-$WRAPPER}" "$@" 2>&1
 }
@@ -82,8 +82,11 @@ unchanged() { [ "$(state)" = "$STATE" ]; }
 
 # --- 1. Refusals before connecting ----------------------------------------
 out=$(wrap GITHUB_REF=refs/heads/claude/some-branch); code=$?
-[ $code -ne 0 ] && grep -q 'only from the main branch' <<<"$out" && ! grep -q 'Before the check' <<<"$out" && unchanged \
-  && ok "refuses outside main, before connecting" || bad "wrong branch (exit $code): $out"
+[ $code -ne 0 ] && grep -q 'only from the protected staging branch' <<<"$out" && ! grep -q 'Before the check' <<<"$out" && unchanged \
+  && ok "refuses outside the staging branch, before connecting" || bad "wrong branch (exit $code): $out"
+out=$(wrap GITHUB_REF=refs/heads/main); code=$?
+[ $code -ne 0 ] && grep -q 'only from the protected staging branch' <<<"$out" && unchanged \
+  && ok "refuses main (the Production branch), before connecting" || bad "main branch (exit $code): $out"
 for args in "apply" "--mode=apply" "-v mode=apply"; do
   # shellcheck disable=SC2086
   out=$(wrap -- $args); code=$?
