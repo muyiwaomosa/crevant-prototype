@@ -273,10 +273,12 @@ test('CR-05 in tx-0.2: a leadership creator is offered work outcomes, not parent
   assert.ok(creatorOutcomesForSubjectsV2(model, ['top.leadership', 'top.parenting']).includes('out.confident_parenting'))
 })
 
-test('purposes: ask stays proposed; celebrate and inform are not new purposes; only educate, equip and inspire are goal eligible', () => {
+test('purposes: ask is active (founder direction Dec 3, section 5) with a member label and never goal eligible; celebrate and inform are not new purposes; only educate, equip and inspire are goal eligible', () => {
   const { content } = fresh()
   const p = Object.fromEntries(content.purposes.map((x) => [x.id, x]))
-  assert.equal(p['pur.ask'].status, 'proposed')
+  assert.equal(p['pur.ask'].status, 'active')
+  assert.equal(p['pur.ask'].member_label, 'Asking for ideas or help')
+  assert.equal(p['pur.ask'].goal_eligible, false)
   assert.ok(!p['pur.celebrate'] && !p['pur.inform'])
   assert.deepEqual(content.purposes.filter((x) => x.goal_eligible).map((x) => x.id), ['pur.educate', 'pur.equip', 'pur.inspire'])
   // typical_purpose is a classifier prior only: it never feeds the relevance path.

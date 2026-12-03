@@ -1736,10 +1736,12 @@
     {
       "id": "pur.ask",
       "label": "Ask",
-      "description": "PROPOSED optional seventh value: asks for advice, recommendations or help, or asks the community a question. Never served as an answer to an aspiration.",
+      "member_label": "Asking for ideas or help",
+      "description": "The seventh purpose, included by the founder's consolidated direction of Dec 3 (section 5): asks the community a question, or for ideas, recommendations or help. Never goal eligible, so never served as an answer to an aspiration; a sensitive ask follows the advice safety controls (CI-06).",
       "in_source": false,
-      "status": "proposed",
-      "goal_eligible": false
+      "status": "active",
+      "goal_eligible": false,
+      "included_by": "founder direction Dec 3 consolidated, section 5"
     }
   ],
   "formats": [
