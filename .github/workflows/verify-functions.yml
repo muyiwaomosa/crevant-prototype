@@ -12,6 +12,15 @@ name: Verify Edge Functions
 # functions-deploy/<target>/<function>, scripts/functions/deploy-record.mjs). Deploying is never done here: only the founder's
 # scripts/functions/deploy.mjs deploys, from their own computer.
 #
+# Independent staging release (docs/sp-mvp-ext-001/20-STAGING-RELEASE-STRUCTURE.md):
+# a staging deployment is verified from the protected staging branch, a member
+# Production deployment from main; the job refuses any other pairing. Started
+# from staging, it cannot verify member Production as deployed.
+#
+# post-media on staging also proves the build reports the deletion register
+# kinds of focus_areas and member_preferences (scripts/functions/post-media-ready.mjs);
+# neither switch may be turned on in staging before such a run has passed.
+#
 # A passing run is evidence, not authorization. A deployment counts as
 # approved (and as a rollback target) only once the founder records it,
 # with this run's id, in config/function-deployments.json in a reviewed PR.
@@ -31,12 +40,13 @@ on:
           - member-production
         required: true
       function:
-        description: "The function verified (waitlist-bridge: BL-009; join-waitlist: removed mode on member Production only)"
+        description: "The function verified (waitlist-bridge: BL-009; classify-posts: staging only; join-waitlist: removed mode on member Production only)"
         type: choice
         options:
           - avatar
           - post-media
           - waitlist-bridge
+          - classify-posts
           - join-waitlist
         required: true
       mode:
@@ -48,7 +58,7 @@ on:
         default: deployed
         required: true
       expected_commit:
-        description: "The full commit SHA that was deployed (removed mode: the current main commit)"
+        description: "The full commit SHA that was deployed (removed mode: the current tip of the branch you run from)"
         type: string
         required: true
       deployed_version:
@@ -67,7 +77,7 @@ concurrency:
 jobs:
   verify:
     name: Verify ${{ inputs.function }} on ${{ inputs.target }} (${{ inputs.mode }})
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && ((github.ref == 'refs/heads/main' && inputs.target == 'member-production') || (github.ref == 'refs/heads/staging' && inputs.target == 'staging'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -75,17 +85,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: The inputs are well formed, and the commit is on main
+      - name: The inputs are well formed, and the commit is on the target's release branch
         env:
+          TARGET: ${{ inputs.target }}
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           DEPLOYED_VERSION: ${{ inputs.deployed_version }}
           MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
+          case "$TARGET:$GITHUB_REF" in
+            staging:refs/heads/staging|member-production:refs/heads/main) ;;
+            *) echo "::error::$TARGET is verified only from its release branch (staging from staging, member-production from main), not $GITHUB_REF."; exit 1 ;;
+          esac
           [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::expected_commit must be a full 40 character commit SHA."; exit 1; }
           [[ "$DEPLOYED_VERSION" =~ ^[0-9]{1,6}$ ]] || { echo "::error::deployed_version must be a number."; exit 1; }
           if [ "$MODE" = deployed ] && [ "$DEPLOYED_VERSION" = 0 ]; then echo "::error::deployed mode needs the version the deploy script reported."; exit 1; fi
-          git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD || { echo "::error::$EXPECTED_COMMIT is not on main."; exit 1; }
+          git merge-base --is-ancestor "$EXPECTED_COMMIT" HEAD || { echo "::error::$EXPECTED_COMMIT is not on $GITHUB_REF."; exit 1; }
 
       - name: Export the deployed commit's source (for the build stamp)
         env:
@@ -127,3 +142,10 @@ jobs:
           MODE: ${{ inputs.mode }}
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: node scripts/functions/verify.mjs --target "$TARGET" --function "$FUNCTION" --mode "$MODE" --commit "$EXPECTED_COMMIT" --source-root "$RUNNER_TEMP/src"
+
+      # The post-media dependency (17-HELD-RELEASE-PLAN.md section 5): the
+      # verifier above proved the served build is exactly this commit's source;
+      # this proves that source reports both register kinds.
+      - name: post-media reports the register kinds focus_areas and member_preferences need
+        if: inputs.target == 'staging' && inputs.function == 'post-media' && inputs.mode == 'deployed'
+        run: node scripts/functions/post-media-ready.mjs check --source-root "$RUNNER_TEMP/src"

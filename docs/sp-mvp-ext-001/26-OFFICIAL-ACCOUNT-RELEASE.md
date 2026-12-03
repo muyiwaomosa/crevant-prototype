@@ -177,11 +177,13 @@ existing rule "db push runs only in the plan and apply modes" stays exact and
 the two cannot be confused. It shares the member Production queue
 (`deploy-database-members-production`), so it never runs alongside a plan or
 apply. Proposed path: `.github/workflows/deploy-db-members-production-out-of-order.yml`.
-This branch holds it as `scripts/db/fixtures/deploy-db-members-production-out-of-order.yml`;
+Stream R added it there unchanged in behaviour on `claude/ext-staging-release`
+(it reaches `staging` with B, and `main` with B's merge; not the CI-only PR,
+because it needs B's held guard: 20-STAGING-RELEASE-STRUCTURE.md Gate 1);
 `scripts/members-out-of-order-release.test.mjs` checks 16 rules on it (each
-shown to catch a deliberate break) and that this section is the file verbatim.
-Stream R: add the file unchanged, and move those rules into
-`scripts/members-workflows.test.mjs` if preferred. The repository's environment
+shown to catch a deliberate break) and that this section is the file verbatim,
+and `scripts/staging-release-workflows.test.mjs` classifies it as a member
+Production workflow that refuses every staging ref and project. The repository's environment
 settings need no change (it uses the existing `members-production`
 environment, its required reviewer and secrets).
 
@@ -189,10 +191,9 @@ New file `.github/workflows/deploy-db-members-production-out-of-order.yml`:
 
 ```yaml
 name: Release a held migration to member Production out of order
-# PROPOSED by stream O for stream R to add as
-# .github/workflows/deploy-db-members-production-out-of-order.yml (stream R owns
-# the workflows). Not active from here: this copy is a test fixture
-# (scripts/members-out-of-order-release.test.mjs) and the text of
+# Stream O's procedure, added by stream R unchanged in behaviour. Its rules are
+# tested in scripts/members-out-of-order-release.test.mjs and
+# scripts/staging-release-workflows.test.mjs; its text is
 # docs/sp-mvp-ext-001/26-OFFICIAL-ACCOUNT-RELEASE.md section 7.
 run-name: member database out of order ${{ inputs.mode }} ${{ inputs.version }} at ${{ inputs.expected_commit }}
 
@@ -200,7 +201,7 @@ run-name: member database out of order ${{ inputs.mode }} ${{ inputs.version }} 
 # (scripts/db/members-out-of-order-release.mjs RELEASES: 20261225000000, the
 # official Splitpost account) is applied with psql in ONE transaction and
 # recorded, because member Production already records newer migrations and
-# `supabase db push` without --include-all refuses it. This workflow never runs
+# the CLI's `db push` without --include-all refuses it. This workflow never runs
 # db push and never passes --include-all (which would push every older pending
 # migration, not one).
 #

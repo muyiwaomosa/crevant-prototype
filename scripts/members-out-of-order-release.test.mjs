@@ -1,7 +1,7 @@
 // Tests for the out of order release of the official account (20261225000000):
 // scripts/db/members-out-of-order-release.mjs (every refusal that needs no
 // database; the database refusals are in scripts/db/members-out-of-order-release-test.sh)
-// and the proposed workflow (scripts/db/fixtures/deploy-db-members-production-out-of-order.yml,
+// and the proposed workflow (.github/workflows/deploy-db-members-production-out-of-order.yml,
 // for stream R), each rule shown to catch a deliberate break.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import { applySql, functionBody, judge, refuseUrl, RELEASES, rollbackSql, static
 
 const V = '20261225000000'
 const FILE = `supabase/migrations/${V}_official_account.sql`
-const WORKFLOW = 'scripts/db/fixtures/deploy-db-members-production-out-of-order.yml'
+const WORKFLOW = '.github/workflows/deploy-db-members-production-out-of-order.yml'
 const DOC = 'docs/sp-mvp-ext-001/26-OFFICIAL-ACCOUNT-RELEASE.md'
 const read = (p) => readFileSync(p, 'utf8')
 const sha = (s) => createHash('sha256').update(s).digest('hex')

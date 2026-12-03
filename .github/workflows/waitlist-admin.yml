@@ -2,7 +2,7 @@ name: Waitlist admin (staging)
 
 # Waitlist management for the Crevant STAGING Supabase project, through the
 # restricted waitlist_admin login only. Someone starts it by hand from the
-# Actions tab on main, types the staging project reference, and approves the
+# Actions tab on the staging branch, types the staging project reference, and approves the
 # "staging" environment. Every action prints counts only.
 #
 #   summary             totals, verified and unverified, participant groups,
@@ -170,7 +170,7 @@ env:
 jobs:
   admin:
     name: Waitlist ${{ inputs.action }} (staging)
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
@@ -184,6 +184,11 @@ jobs:
       REQUIRE_VERIFY_FULL: '1'
     steps:
       - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
 
       - name: Verify the target is the approved staging project and the restricted admin login
         env:

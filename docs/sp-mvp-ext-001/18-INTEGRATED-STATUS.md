@@ -201,8 +201,15 @@ Clique history in one run). One loyalty case is a real reading session.
   17 section 2.4, not built.
 * **post-media first.** It must be redeployed (staging before `focus_areas` or
   `member_preferences` is on; member Production before release) to report the
-  `focus_areas` and `creator_signals` deletion register kinds.
-* **classify-posts** is not deployable to staging by `deploy.mjs` (17 section 5).
+  `focus_areas` and `creator_signals` deletion register kinds. Now enforced:
+  `verify-functions.yml` checks the deployed commit, and
+  `scripts/functions/post-media-ready.mjs live --switch` is the only path that
+  prints the staging switch statement (20 and 21).
+* **classify-posts**: resolved on `claude/ext-staging-release`. `deploy.mjs`
+  deploys it to staging only (stand-in provider, no key needed), never to
+  member Production (20-STAGING-RELEASE-STRUCTURE.md).
+* **Staging releases** no longer need a merge to `main`: they run from the
+  protected `staging` branch (20-STAGING-RELEASE-STRUCTURE.md).
 * **Discover's `member_settings`** (behavioural opt-in, perspectives): in the
   member's access copy (`app_my_personalisation_copy`) and, when
   behavioural is turned off, on the deletion register (`discover_settings`)

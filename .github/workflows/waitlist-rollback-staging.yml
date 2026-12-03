@@ -13,7 +13,7 @@ name: Waitlist rollback (staging)
 #                              phrase: DELETE THE STAGING CREATOR ACQUISITION
 #
 # Both targets share every safeguard below: the same switch, owner-only
-# start and re-run, main only, staging approval, target verification,
+# start and re-run, staging branch only, staging approval, target verification,
 # verify-full TLS, the dry-run default and the deploy queue.
 #
 #   check  (default) every check, and the drops themselves, inside one
@@ -38,7 +38,7 @@ name: Waitlist rollback (staging)
 #     create variables on this repository; one created at repository level
 #     while a run waits for approval would not be seen by that run's first
 #     job. Approve only runs you started just now.)
-#   * Started by hand only, from main, by the repository owner, and only
+#   * Started by hand only, from the protected staging branch, by the repository owner, and only
 #     re-run by the repository owner: github.actor (who started the
 #     original run) and github.triggering_actor (who started this attempt,
 #     which differs on a re-run) must both be the owner.
@@ -97,7 +97,7 @@ jobs:
   # variables, never the staging environment's.
   switch-scope:
     name: Refuse a repository-level rollback switch
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -113,7 +113,7 @@ jobs:
   rollback:
     name: ${{ inputs.mode == 'apply' && format('Roll back {0} on staging', inputs.target) || format('Rollback check of {0} on staging (no changes)', inputs.target) }}
     needs: switch-scope
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
@@ -152,6 +152,11 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
 
       - name: Verify the target is the approved staging project, with full TLS verification
         env:
