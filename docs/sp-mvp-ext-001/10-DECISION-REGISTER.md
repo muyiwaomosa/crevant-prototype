@@ -13,6 +13,26 @@ recognition is mandatory in the revised MVP; loyalty values are set after
 simulation and controlled testing; you review the loyalty structure before
 approving it.
 
+**Your direction of Dec 3 (second message), recorded as you gave it.** Where
+you approved "in principle" or "subject to" a condition, the condition still
+applies. Full text: `docs/sp-mvp-ext-001/SP-MVP-EXT-001-direction-dec3.md`.
+
+| ID | What you decided | Still open |
+|---|---|---|
+| Positioning | Splitpost is an intentional social platform, not coaching. New principles: Invisible Intelligence, Familiar Rewards, Predictable Earning. Keep "Don't just post. Get your split." and Cobalt Signature; explore "Discover what matters. Stay connected. Get rewarded." Terminology table adopted as wording direction | Final screen wording |
+| D01 | Eight dimensions and relational architecture approved in principle; all layers kept including capabilities; catalogue to be refined (v0.2), intention types overcome, improve, achieve, explore; problem to topic mapping completed; ordinary mappings proposed under delegated authority, high sensitivity mappings need designated human review | v0.2 review; who the designated reviewer is |
+| D02, RG1, RG2 | Unified identity and conditional onboarding approved; optional multi select intro; progressive profiling; under two minutes target; no low interest or subject limits; up to three optional priorities; no problem or goal question required | Usability test result |
+| Taxonomy | Separation of facets kept; hybrid outcomes and capabilities to be evaluated against derived; replacement proposal workflow direction approved; meaningful content check instead of word count; media interfaces prepared, processing inactive | Purposes for ask, celebrate, inform |
+| P16, P17 | Private by default kept until controls exist; creators may explicitly display subjects and purposes; background and intended outcomes private; intents private; background 200 characters unless a constraint justifies 280 | |
+| P18 | Explicit opt in before an observed creator summary is used as a creator level signal or shown publicly; review and withdraw | |
+| P1, P2 | Conservative pilot boundaries and express consent approved, subject to privacy assessment and legal review; private preferences kept from commercial targeting | Legal review |
+| FR-01 | Proceed with stream D under the stated signals and exclusions, behind inactive switches; exact ranking logic to be reviewed before activation | Ranking parameters |
+| L1, L2 | Configuration C no longer the preferred structure. Preferred direction for evaluation: uncapped legitimate base earning per eligible new Clique post, bonus limited where economically necessary; compare four alternatives; engine foundations to continue with all values configurable | Final structure and values after simulation and testers |
+| D05, D06 | No points for AI classified content outside the Clique; classification never a financial eligibility mechanism; legacy gam2-v1 preserved; gam2-v2 and Rules 1.2 drafts not published; 2,500 threshold and levels to be reassessed; 40:20:40 kept; unified economy off; pilot points simulated and not redeemable | Threshold and levels |
+| D03, P3 | Stand-in provider continues; real provider prepared behind inactive switches; consolidated package required before authorization | Provider, terms, spend |
+| DD-21 | Ratified in principle, subject to consistency with this direction; six migrations stay a coordinated held release | |
+| D08 | Feb 1, 2027 external pilot and about Jan 11 internal trial as a provisional planning target, not a commitment | Reassessment against progress |
+
 Identifier note: your new creator requirements are cited CR-01 to CR-12,
 because CI-01 to CI-06 already name the content intelligence requirements.
 
