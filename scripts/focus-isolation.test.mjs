@@ -11,11 +11,13 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '..')
-const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', 'src/app/api/foundations.test.ts'])
+const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', 'src/app/api/foundations.test.ts',
+  // 20270108000000 (stream A2): the optional introduction lives in the focus store.
+  'src/app/api/preferences.ts', 'src/app/api/preferences.test.ts'])
 const RPCS = ['app_my_focus', 'app_set_focus_intents', 'app_set_focus_areas', 'app_remove_focus_area', 'app_grant_focus_consent',
-  'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused']
+  'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused', 'app_set_member_introduction']
 const CLIENT = ['fetchMyFocus', 'setFocusIntents', 'setFocusAreas', 'removeFocusArea', 'grantFocusConsent', 'withdrawFocusConsent', 'clearMyFocus',
-  'setFocusPaused', 'toMyFocus']
+  'setFocusPaused', 'toMyFocus', 'setMemberIntroduction']
 const FORBIDDEN = new RegExp(`\\b(${[...RPCS, ...CLIENT].join('|')})\\b|\\bfocus\\.member_|\\.schema\\(\\s*['"\`]focus['"\`]|api/focus['"]`)
 
 function files(dir) {
