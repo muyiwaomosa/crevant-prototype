@@ -14,7 +14,8 @@ Scope: the privacy, safety and governance side of the MVP scope extension (sourc
 6. **Express consent for four sensitive areas** (Health, Finances, Purpose & Faith, Relationships), asked once per area at the moment a member first picks it, never pre-ticked, withdrawable.
 7. **AI classification only ever sees post content**, never who wrote it, who read it, or anyone's focus areas. It needs a provider that does not train on the content, keeps it briefly or not at all, and signs a data processing agreement. Sending posts to an AI provider outside Canada is a new disclosure that the Terms and Privacy Notice must state before it starts.
 8. **Policy changes**: Privacy Notice, Terms, Community Standards, Rewards Rules, the Constitution draft and a new creator guide all need changes (drafts provided). Recommendation: fold them into the pending 1.1 Privacy Notice and 1.2 Rules drafts so members re-accept once, not twice.
-9. **Engineering can start now** on everything in this document without any founder decision, as long as it stays behind a switch and seeds no sensitive catalogue rows until decision P1 is made. Production activation needs the checklist in section (e).
+9. **Creator Intelligence (CR-01 to CR-12, section 15):** content fields public by default, person fields (including faith and personal experience, with express consent) private by default; nothing labelled verified or expert; the AI-made creator summary is not stored and is shown publicly only by the creator's choice; impact feedback anonymous at 10 or more; the opportunities card uses platform-wide, non-sensitive demand only, from 100 members, editorial in the pilot (this revises P5).
+10. **Engineering can start now** on everything in this document without any founder decision, as long as it stays behind a switch and seeds no sensitive catalogue rows until decision P1 is made. Production activation needs the checklist in section (e).
 
 ## 1. What exists today (verified in the code)
 
@@ -328,6 +329,146 @@ The source already forbids "automated claims of personal transformation" and "eq
 | Health "emotional wellbeing" in the pilot | Crisis exposure with one moderator | Defer to after crisis safeguards are tested |
 | Public disclosure of focus areas | Consent, moderation and harassment surface | Don't build |
 
+## 15. Creator Intelligence and Supply Profiling (CR-01 to CR-12)
+
+Added December 3, 2026, after the founder extended the scope. This section uses the same principles as sections 3 to 13 and changes one earlier recommendation (P5, see 15.8).
+
+### 15.1 What exists today that this touches
+
+| Existing | Fact | Source |
+|---|---|---|
+| One account type | Every member can post, follow and join a Clique. `social.profile_details.identity` (creator, fan or both) is **descriptive only** and grants nothing. Today it is **shown to other members** in people search and creator suggestions | `20261123000000_profile_details.sql:17-22`; `20261231000000_discovery_corrections.sql:73-76` |
+| Public free text | `bio` (160 characters) and `follow_reason` (140), validated, hidden while a profile is under report (`hidden_at`), searchable by other members | `20261123000000_profile_details.sql:62-75`; discovery corrections |
+| Declared creator topics | `social.creator_topics`, declared by the creator, shown and searched | `20261211000000_unified_onboarding.sql:25` |
+| Verification | None of any kind exists | repository search |
+
+### 15.2 What is private and what a creator may make public
+
+The rule: **anything that is about the person stays private unless they choose to show it; anything that describes their content is public by default, because its only purpose is to help members find it**, and the creator sees a preview before saving.
+
+| Field (requirement) | Default | Can the creator make it public? | Used for discovery? |
+|---|---|---|---|
+| Intent, "What brings you to Splitpost?" (CR-02) | **Private** | No (it is an onboarding answer, not a profile field) | Only to choose which onboarding steps to show. Never ranking |
+| Existing "creator, fan or both" (`identity`) | Public today | Keep as is, or retire in favour of CR-02 [FOUNDER P23] | No |
+| Sharing purposes (CR-03: educate, inspire, entertain ...) | Public | Can hide | Yes, only while public |
+| Subjects (CR-04) | Public | Can hide each | Yes, only while public |
+| "How my content helps people" outcomes (CR-05) | Public | Can hide each | Yes, only while public |
+| Background type per subject (CR-06), except the two below | **Private** | Yes, per item | Only while public, and never as a ranking boost in high-risk subjects (15.7) |
+| Background "faith and personal values" (CR-06) | **Private** | Yes, after express consent (15.3) | Only while public; never a boost |
+| Background "personal experience" in a sensitive subject (health, finances, relationships, faith) | **Private** | Yes, after express consent (15.3) | Only while public; never a boost |
+| Short background description, free text (CR-06) | **Private** | Yes | **No.** Display only (15.4) |
+| Observed subjects, from AI labels of their posts (CR-07) | **Shown only to the creator** | Yes, opt-in | Per-post topics yes; the per-creator summary only as in 15.5 |
+| Impact feedback totals (CR-07) | **Shown only to the creator**, above thresholds | Opt-in as a band ("Many members found these posts useful") after the pilot | No (popularity is not expertise) |
+
+Why discovery uses only public declarations: if a hidden subject still made a creator appear in "Creators for Faith", the subject would be revealed anyway. Hidden must mean unused.
+
+All fields are editable and deletable at any time (CR-08); deletion is a hard delete, cascades with the account, and the change is effective on the next request. Creator profile data lives in the `social` schema (it is public-facing by nature), **never** in the private `needs` schema, and the separation check from section 3.2 still forbids any creator-profile function from reading `needs`.
+
+### 15.3 Faith, personal values and personal experience as background
+
+**Yes, this is sensitive personal information about the creator.** "Faith and personal values" reveals religious or philosophical beliefs; "personal experience" with a health, money, relationship or faith subject reveals the creator's own history (for example a past illness or debt). Under PIPEDA it is understood to need express consent; under Quebec's Act, express consent for sensitive information; under the GDPR, religion and health are special category data (all understood, NOT VERIFIED).
+
+It differs from a member's focus areas in one way: the creator usually **wants** it shown, because it is how they present themselves. So the consent covers both storing it and showing it:
+
+> **This tells people something personal about you**
+>
+> Choosing "Faith and personal values" (or "Personal experience" with Health) says something about your beliefs (or your own life). It's kept private unless you choose to show it.
+>
+> [ ] I agree that Splitpost may keep this on my creator profile.
+> [ ] Show it on my profile to signed-in members (you can hide it at any time).
+>
+> [Save] [Don't add this]
+
+Recorded with wording version and time, like focus-area consent. Withdrawing deletes the item. Never inferred: an AI label on a creator's posts never produces a "faith" or "personal experience" background.
+
+### 15.4 Free-text background description
+
+| Rule | Proposal |
+|---|---|
+| Length | 200 characters, one paragraph, the same validation as `bio` (no control characters, at least one visible character) |
+| Visibility | Private until the creator makes it public; when public, shown under the heading **"In their own words"** |
+| Moderation | Reportable as part of the profile; hidden with the profile under report (`hidden_at`), removable by a moderator with a notice, like covers. Community Standards C3 (false qualifications) applies |
+| Claims | No interface element turns words into a badge. The word "verified" or "certified by Splitpost" is refused in the field (simple check); a moderator removes other misleading claims on report. A creator may still write "I'm a registered nurse"; the label beside it says "Self-described. Splitpost doesn't check qualifications." |
+| Not processed | Never sent to the AI classifier, never used for ranking or search matching beyond what the creator makes public, never used in founder aggregates (only "has a description: yes or no" counts) |
+| Retention | Until edited or deleted, or the account is deleted |
+
+### 15.5 The observed creator profile (AI labels aggregated per creator)
+
+**Is it profiling?** Classifying one post is about content. **Summarising a named creator's posts into "this creator mostly posts about X" is an evaluation of a person's characteristics**, which is understood to be profiling under the Quebec Act (technology that allows a person to be profiled must be disclosed, with a way to activate it, and be off by default) and is new personal information about the creator under PIPEDA, needing an identified purpose and reasonable expectations (NOT VERIFIED). Members posting publicly to signed-in members don't necessarily expect a machine-made summary of themselves.
+
+Safe design (recommendation):
+
+1. **Not stored.** The per-creator summary is computed on read from the topics of the creator's live, public posts (like Discover affinity). No "observed profile" table.
+2. **Never sensitive.** Sensitive-tier topics (health, finances, faith, relationships) are never summarised per creator unless the creator has publicly declared that subject. This keeps rule 7.2 (no rolling sensitive post labels up into a person) intact.
+3. **The creator sees it first.** In Your Insights: "Based on your recent posts, Splitpost thinks they're mostly about Career and Music. Not right? Correct a post's topics or hide this." Labelled "Suggested by AI from your posts".
+4. **Public display is opt-in.** Shown on the profile only if the creator turns it on, labelled "Based on recent posts (suggested by AI)".
+5. **Opt-out of summarising.** A creator can turn the summary off. Their posts are still matched individually in Discover (that is content matching, not a profile of them), but no per-creator summary is used for creator discovery or founder comparisons.
+6. **Default for creator discovery ranking:** per-post topic matches only, which works without any summary. The summary adds little ranking value in the pilot.
+
+Whether the summary must be **opt-in** (off by default) for Quebec creators, rather than opt-out, is a counsel question; under the "stricter rule for everyone" assumption of section 2, the safest choice is opt-in for any use beyond showing it privately to the creator [FOUNDER P18].
+
+### 15.6 Impact intelligence (audience feedback) without revealing consumers
+
+A consumer saying "this helped me" on a post about debt reveals something about them. Rules:
+
+1. **Neutral feedback options**: "Useful" and "Not for me" only. No "This helped my anxiety", no free text, no link to the member's focus areas.
+2. **Anonymous to the creator**, always. Only totals, never who, never when to the hour.
+3. **Thresholds:** a post's feedback total is shown to its creator only at **10 or more distinct members**; for posts with a sensitive-tier label, only combined across the creator's posts over 28 days, at 10 or more. Below that: "Not enough feedback yet".
+4. **No points** for giving feedback and no effect on the creator's points (farming and reciprocity rings).
+5. **Not popularity, not expertise.** Impact totals are never shown as "expert", "top" or "trusted", never used to rank creators in high-risk subjects, and only after the pilot may a creator choose to show a coarse band publicly.
+6. Feedback rows (member, post, choice, date) are kept 180 days, deleted with either account or the post, and never exported to the creator or founder at member level.
+
+### 15.7 Self-described versus verified, and high-risk content without verification
+
+**Labelling rule:** Splitpost verifies nothing (CR-12), so **nothing is ever labelled "verified", "expert", "certified", "trusted" or "top"**. Each kind of information carries its source:
+
+| Kind | Label shown |
+|---|---|
+| Declared (CR-03 to CR-06) | "Self-described" |
+| Observed (CR-07) | "Based on recent posts (suggested by AI)" |
+| Impact (CR-07) | "Members' feedback" with a band, never a rank |
+| Any qualification wording | "Self-described. Splitpost doesn't check qualifications." |
+
+**High-risk subjects** (health, finances including investing, debt and loans, relationships counselling, legal matters, and anything touching self-harm). Without verification, these safeguards apply:
+
+1. **Self-declared qualifications never boost ranking** in high-risk subjects. Otherwise a false "I'm a doctor" buys reach, which is exactly the harm verification would prevent.
+2. Creators are recommended in high-risk subjects (creator discovery, CR-09) only if their account is at least [parameter: minimum account age] old, they have published at least [parameter: minimum posts] posts, and they have no upheld moderation action in the last 90 days.
+3. Creator cards in high-risk subjects show the advice line "Shares personal views and experience. Not professional advice."
+4. Emotional wellbeing and self-harm subjects: no creator recommendations in the pilot (consistent with P1).
+5. A reported false qualification is handled under Community Standards C3: the moderator removes the background item or description, with a notice and appeal.
+6. Content opportunities (15.8) never encourage creators to post in high-risk subjects in the pilot.
+
+### 15.8 Founder supply and demand (CR-10) and content opportunities (CR-11): resolving the conflict with P5
+
+**CR-10, founder.** Same thresholds as P4 for demand (5 for dimensions, 10 for finer levels, finer only from 100 active members, complementary suppression, rounding). Supply side counts creators by declared and observed subject, at 5 or more creators per cell. **Declared versus observed differences are reported only in aggregate** ("12 creators declare Finances; 7 of them have recent posts labelled Finances"), never as a per-creator list: a per-creator "claims X but posts Y" list would be a judgement of individuals made by AI. Individual misrepresentation is handled only through reports and moderation.
+
+**CR-11, the conflict.** P5 said no creator-facing focus-area insights. A card that tells a creator "your audience needs help with debt" would reveal members' private focus areas to a creator, in a small audience almost individually. That stays ruled out.
+
+**Recommended design (resolves the conflict):**
+
+| Rule | Value |
+|---|---|
+| Source of demand | **Platform-wide** demand, never the creator's own followers, Clique or viewers |
+| Dimensions | Non-sensitive only: Career, Personal Growth, Lifestyle, Community. Never Health, Finances, Purpose & Faith or Relationships in the MVP |
+| Matching | Shown to a creator only for subjects they have **publicly** declared or posted about |
+| Minimum size | At least **100 active non-test members** platform-wide before the card exists, and at least **10** members behind any topic named |
+| Wording | Coarse, no numbers: "Members are looking for more posts about interview skills. You post about Career." |
+| Refresh | Weekly, fixed snapshot, so differences between days can't isolate a member who just joined |
+| Advisory only | No points, no ranking boost for following it, dismissable, "Post what you want" stays the message |
+| In the pilot (25 members) | The data card cannot meet the minimum, so **the card shows founder-written opportunities** (editorial, no member data) or is hidden |
+
+**Recommendation:** amend P5 to "no creator-facing insight about **their own audience's** focus areas; platform-wide, non-sensitive, thresholded opportunities allowed from 100 active members; editorial card in the pilot". Sensitive-dimension opportunities wait until after the pilot and a fresh decision.
+
+### 15.9 Where this extension adds avoidable complexity
+
+| Element | Concern | Simpler alternative |
+|---|---|---|
+| Seven background types per subject | Heavy onboarding, sensitive items, invites credential claims | Make background entirely optional and later than first setup; start with three types: professional or study, personal experience, interest or hobby. Faith and values as a fourth only if P15 says so |
+| Observed creator profile as a stored, public object | Profiling, accuracy disputes | Per-post matching plus a private, computed-on-read summary |
+| Impact feedback per post | Reveals consumers in small audiences; farming | Totals over 28 days at 10 or more |
+| Data-driven opportunities card in a 25-member pilot | Can't meet any safe threshold | Editorial card |
+| Per-creator declared versus observed list | AI judgement of individuals | Aggregate only |
+
 ## (a) Data inventory: new personal data
 
 | Data | Sensitivity | Purpose | Legal basis and consent | Retention | Who can access |
@@ -346,6 +487,15 @@ The source already forbids "automated claims of personal transformation" and "eq
 | Sensitive access log | Low (operator identity, function) | Accountability | Legitimate operational need | 24 months | Founder |
 | Optional unlinked suggestions (only if built) | Unknown (free text) | Catalogue expansion | Notice; not linked to a member | 90 days | Founder |
 | Loyalty tier per creator and member (owned by the loyalty document) | Low to moderate (shows a relationship) | Simulated CP | Rewards Rules | As the ledger | Member; the creator only as totals; founder |
+| Intent answer, "What brings you to Splitpost?" (CR-02) | Low | Choose onboarding steps; totals | Notice; optional | While the account exists | **Private:** member; founder in totals |
+| Sharing purposes, subjects, outcomes (CR-03 to CR-05) | Low (moderate for subjects in sensitive areas) | Creator discovery (CR-09); supply totals | Notice; creator's choice to publish | Until edited or account deleted | **Public by default, creator can hide each**; hidden items unused |
+| Background type per subject (CR-06), general | Moderate | Display; supply totals | Notice; creator's choice | Until edited or account deleted | **Private by default; creator may make each public** |
+| Background "faith and personal values" or "personal experience" in a sensitive subject | **High** (religious belief, own health or financial history) | Display only | **Express consent** to keep, separate choice to show | Until withdrawn or account deleted | **Private by default; public only by explicit choice** |
+| Background consent records | Moderate | Proof of consent | Necessary | While the account exists | Creator; operator |
+| Background free-text description (CR-06) | Moderate (may contain claims or personal detail) | Display only | Notice; creator's choice | Until edited or account deleted | **Private by default; creator may make public**; moderators on report |
+| Observed subject summary per creator (CR-07) | Moderate (an AI-made evaluation of a person) | Shown to the creator; creator discovery and founder supply totals only as P18 decides | Notice; opt-out at least, opt-in for public display [COUNSEL: opt-in for Quebec] | **Not stored** (computed on read) | **Creator only; public only by opt-in**; founder in totals |
+| Impact feedback ("Useful", "Not for me") per member and post (CR-07) | Moderate (can hint at the giver's needs) | Creator impact totals | Notice; optional act | 180 days; with either account or the post | Giving member; creator **totals only at 10+**; founder totals |
+| Creator moderation history used for high-risk eligibility | Moderate | Safety (15.7) | Existing moderation basis | Existing enforcement retention | System; moderator |
 
 ## (b) Governance document changes
 
@@ -358,7 +508,9 @@ Proposed redlines, each marked DRAFT and never published, in [policy-drafts/](po
 | Community Standards | [COMMUNITY-STANDARDS-REDLINE-DRAFT.md](policy-drafts/COMMUNITY-STANDARDS-REDLINE-DRAFT.md) | Advice content, false credentials, exploiting struggles, asking for others' focus areas, crisis line placement |
 | Rewards Rules | [REWARDS-RULES-REDLINE-DRAFT.md](policy-drafts/REWARDS-RULES-REDLINE-DRAFT.md) | Governance clauses only: focus areas never affect points; future marketplace not promised; no transfer of tiers; leaving always allowed |
 | Constitution (v0.1 draft) | [CONSTITUTION-REDLINE-DRAFT.md](policy-drafts/CONSTITUTION-REDLINE-DRAFT.md) | A principle on private, chosen growth; commitments not to infer, sell or expose focus areas |
-| Creator guidance (new) | [CREATOR-GUIDANCE-DRAFT.md](policy-drafts/CREATOR-GUIDANCE-DRAFT.md) | How classification works, correcting labels, advice content, credentials, no tags required |
+| Creator guidance (new) | [CREATOR-GUIDANCE-DRAFT.md](policy-drafts/CREATOR-GUIDANCE-DRAFT.md) | How classification works, correcting labels, advice content, credentials, no tags required; creator profile fields, self-described labels, observed summary, feedback and opportunities |
+
+Creator profile data (section 15) adds clauses to the Privacy Notice (P18 to P25 in that draft), Terms (T8, T9), Community Standards (C9, C10) and the Constitution (K9).
 
 **Versioning recommendation:** do not issue these as a separate round. Fold the Privacy Notice changes into the pending 1.1 draft (or issue 1.2 replacing it before 1.1 is ever required), and the Rewards Rules changes into the pending 1.2 draft. Terms and Community Standards go from 1.0 to 1.1. Members then re-accept once through the existing mechanism (`20261231200000`).
 
@@ -397,6 +549,13 @@ Likelihood and impact: Low, Medium, High. Owner: **Founder** (accountable for pr
 | R27 | AI errors | Prompt injection in post text manipulates labels (for example to gain Discover reach in a popular area) | Medium | Low | Output validated against allowed ids; caps per creator per topic; spot checks; labels never grant rewards | Engineering |
 | R28 | Cost | AI spend overruns | Medium | Low | Spend cap, pause, reclassify only on material revision | Engineering, Founder |
 | R29 | Governance | Policies drift from code (a promise the code does not keep) | Medium | High | Existing rule: never publish a draft that promises what code does not do; catalog checks that encode each promise | Engineering |
+| R30 | Privacy | Creator's faith or personal health background shown without meaningful consent | Medium | High | Private by default; express consent; separate show choice; withdraw deletes | Engineering |
+| R31 | Regulatory | Observed creator summary is profiling without required transparency or default (Quebec) | Medium | Medium | Not stored; creator sees it first; public opt-in; opt-out; counsel question | Founder, Counsel |
+| R32 | Privacy | Impact feedback or opportunities card reveals individual consumers' needs | Medium | High | Platform-wide only, non-sensitive, 100 members and 10 per topic, coarse wording, weekly snapshots; feedback totals at 10+ | Engineering |
+| R33 | Safety | False self-declared qualifications gain reach in health or finance | High | High | No ranking boost from declared qualifications; "Self-described" labels; eligibility rules; moderation on report | Moderator, Engineering |
+| R34 | Reputational | Members read "suggested creator" as "endorsed expert" | High | Medium | Label rules (15.7); no "expert", "top" or "verified" anywhere; advice line on cards | Founder |
+| R35 | AI errors | Observed summary misdescribes a creator, or AI judgement used against them (declared versus observed) | Medium | Medium | Creator sees and corrects; aggregate-only founder comparisons; no automatic action | Engineering |
+| R36 | Manipulation | Opportunities card or impact totals push creators toward high-risk advice to gain reach | Medium | Medium | No high-risk opportunities in pilot; advisory only; no points | Founder |
 
 ## (d) Founder decisions
 
@@ -416,6 +575,26 @@ Likelihood and impact: Low, Medium, High. Owner: **Founder** (accountable for pr
 | P12 | Retention values | Approve section 12 or amend | Approve; consent record after account deletion is a counsel question | Yes |
 | P13 | Reassessment under `LEGAL-GOVERNANCE.md` section 3 | (a) Founder reassessment only; (b) targeted review on sensitive-data consent, AI transfer and Quebec | **(a) before the pilot, plus (b) limited to three questions** (express consent wording, AI processor transfer, Quebec PIA) if the founder will invite Quebec or EU residents | Yes; blocks Production activation only |
 | P14 | Goal-aligned consumption insights (LR-07) | (a) Build in MVP; (b) defer | **(b)** defer | Yes |
+| P5 (revised) | Creator-facing demand insights (CR-11) | (a) None; (b) platform-wide, non-sensitive, from 100 members and 10 per topic, coarse wording, editorial card in the pilot; (c) audience-specific | **(b)**; never (c) | Yes |
+| P15 | Faith and personal values, and personal experience in sensitive subjects, as creator background | (a) Include with express consent and separate show choice; (b) exclude from the pilot; (c) include without consent | **(a)** | Yes; the consent screen is the same pattern as P2 |
+| P16 | Default visibility of creator fields | (a) Content fields public, person fields private (15.2); (b) all private until published; (c) all public | **(a)** | Yes |
+| P17 | Background free text | (a) 200 characters, private by default, moderated like bio, not used for AI or ranking; (b) none in MVP | **(a)**, or (b) if moderation capacity is a concern | Yes |
+| P18 | Observed creator summary | (a) Computed on read, creator-only, public opt-in, opt-out of use; (b) the same but opt-in for any use; (c) stored public profile | **(b)** under the stricter-rule assumption; (a) only if counsel advises it is enough | Yes |
+| P19 | Impact feedback | (a) "Useful" and "Not for me", totals at 10+, no points; (b) defer | **(a)** | Yes |
+| P20 | Declared versus observed reporting (CR-10) | (a) Aggregate only; (b) per-creator list | **(a)** | Yes |
+| P21 | Self-declared qualifications in high-risk subjects | (a) Display only, never a ranking boost, eligibility rules (15.7); (b) boost them | **(a)**, with the parameter values set by you | Yes; parameters before staging |
+| P22 | Number of background types | (a) The seven in CR-06; (b) three or four to start | **(b)** for a short onboarding; (a) is not unsafe, only heavier | Yes |
+| P23 | Intent answer (CR-02) and the existing public "creator, fan or both" | (a) Intent private; retire the public field; (b) keep both; (c) intent public | **(a)** (CR-01: one account type) | Yes |
+
+### Decisions grouped by when they are needed
+
+| When | Decisions |
+|---|---|
+| **Immediately** (shapes what is built) | P2 consent model; P7 existing gaps G1 and G2; P8 naming; P10 policy release path; P15 sensitive background; P16 default visibility; P23 intent answer; P5 revised (opportunities design) |
+| **During implementation** | P4 thresholds; P6 free text "other"; P9 personalisation default; P12 retention; P14 goal insights; P17 background free text; P18 observed summary; P19 impact feedback; P20 declared versus observed; P22 background types |
+| **Before staging activation** | P1 sensitive dimensions (seed rows); P3 AI provider terms (before any post, even test posts, is sent to a provider); P11 advice and crisis wording; P21 high-risk eligibility parameter values |
+| **Before the external pilot** | P13 reassessment and any targeted review; policy versions approved, published and required; Quebec privacy impact assessment if Quebec residents are invited; counsel questions in the policy drafts |
+| **Before commercial activation** (real advertising, real redemption or marketplace, paid creator products) | Confirm focus areas and creator background never feed ads; targeted legal review for redemption (points liability, expiry, gift cards); any creator-facing insight beyond P5 (b), including sensitive dimensions or public impact bands; any verification or credential programme |
 
 ## (e) What must be true before Production activation
 
@@ -447,6 +626,12 @@ Nothing here is activated in Production by this scope alone (source, section 3).
 17. Advice label, crisis line and self-harm routing live and tested; self-harm-signal posts excluded from Discover.
 18. Moderator coverage plan: safety reports within 24 hours or registration paused.
 
+**Creator intelligence (section 15)**
+21. Hidden creator fields proven unused by discovery, search and the opportunities card; sensitive background stored only with a consent row.
+22. Observed summary not stored, never includes sensitive-tier topics unless publicly declared, and follows P18.
+23. Impact totals and opportunities suppressed below their thresholds (tests with 1 to 9 members); no member id reaches a creator.
+24. No "verified", "expert", "certified", "trusted" or "top" wording anywhere in the app (string test); self-declared qualifications give no ranking boost.
+
 **Unchanged controls confirmed**
-19. Adults only declaration, 25-member cap, invitation and referral only, rewards paused, unified economy off, advertising off, previews off: all still in force (Production checks pass).
-20. Founder accepts the complete journeys on staging with screenshots, including a member who skips every focus area and a member who removes a sensitive area.
+25. Adults only declaration, 25-member cap, invitation and referral only, rewards paused, unified economy off, advertising off, previews off: all still in force (Production checks pass).
+26. Founder accepts the complete journeys on staging with screenshots, including a member who skips every focus area and a member who removes a sensitive area.

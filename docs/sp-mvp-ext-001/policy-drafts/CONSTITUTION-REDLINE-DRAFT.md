@@ -15,4 +15,6 @@ Base: `docs/policies/CONSTITUTION-DRAFT.md`, v0.1. The Constitution is not part 
 | K7 | 5, Creators table | **[NEW]** rows | | Can expect: "To see and correct the topics Splitpost suggests for their posts"; "Discovery without being limited to one niche". Expected to: "Be honest about qualifications; label advice as their own view" | DI-02, CI-05 |
 | K8 | 12, Accountability | **[NEW]** | | "Founder reports about members' focus areas are totals only, with small groups hidden. Each time a person at Splitpost opens focus-area data, it is recorded." | Access logging |
 
+| K9 | 3.10 and 4 | **[NEW]** | | Add to 3.10: "Popularity and feedback are not proof of expertise, and Splitpost verifies no one." Add to 4 (will not): "show a creator which of their followers needs what," "label anyone verified, expert or top," "keep a hidden profile of a creator built from their posts." | CR-07, CR-11, CR-12 |
+
 **[COUNSEL]**: whether K4 commitments belong in the Terms or Privacy Notice as well, so members can rely on them (the v0.1 review note asks the same about the distribution promise).

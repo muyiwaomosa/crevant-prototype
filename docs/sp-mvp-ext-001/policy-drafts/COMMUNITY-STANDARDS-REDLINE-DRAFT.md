@@ -15,6 +15,8 @@ The standards keep their principle: they govern harmful behaviour, not opinions.
 | C5 | 1, new item 18 | **[NEW]** | | "**Asking for private information:** pressuring someone to reveal their focus areas, health, finances, faith or relationships." | Focus areas stay private |
 | C6 | 1.15 Harmful misinformation | **[CHANGED]** | "... such as false emergency information or dangerous medical claims." | "... such as false emergency information, dangerous medical claims (for example telling people to stop prescribed treatment) or dangerous financial claims." | Advice content |
 | C7 | New section after 1: "Sharing advice" | **[NEW]** | | See text below | Advice guidance |
+| C9 | 1, new item 19 | **[NEW]** | | "**Misleading creator profile:** a background, qualification or description that is false, or wording that suggests Splitpost verified or endorsed you. Splitpost never verifies anyone." | CR-06, CR-12 |
+| C10 | 1.10 Spam and manipulation | **[CHANGED]** | "... manipulating Connection Points, goals or referrals." | "... manipulating Connection Points, goals, referrals, post feedback ("Useful") or the topics Splitpost suggests for posts." | Impact feedback farming; R27 |
 | C8 | 3, report reasons | **[UNCHANGED]** | (spam or scam, ..., self-harm, ...) | Reasons stay the same; "False qualifications" is reported as "Impersonation" or "Something else". Adding a reason later is a separate decision | Avoid app change in the MVP |
 
 ### Text for C7, "Sharing advice"
