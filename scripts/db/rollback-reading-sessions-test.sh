@@ -26,7 +26,7 @@ check_then_apply "select to_regclass('sim.reading_sessions') is null and to_regc
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'integrity_flags_kind_check')) !~ 'consumption_velocity'
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'feature_switches_feature_check')) !~ 'reading_sessions'"
 after=$(kept)
-if [ "${after%|*}" = "${KEPT_BEFORE%|*}" ] && [ "${after##*|}" = "$(sed 's/,reading_sessions=f//' <<<"${KEPT_BEFORE##*|}")" ]; then
+if [ "${after%|*}" = "${KEPT_BEFORE%|*}" ] && [ "${after##*|}" = "$(sed 's/,reading_sessions=false//' <<<"${KEPT_BEFORE##*|}")" ]; then
   ok "every member, post, video session and other switch is kept"
 else
   bad "rows changed: $KEPT_BEFORE then $after"

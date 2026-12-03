@@ -24,7 +24,7 @@ check_then_apply "select to_regnamespace('intel') is null and to_regprocedure('p
                     and pg_get_constraintdef((select oid from pg_constraint where conname = 'feature_switches_feature_check')) !~ 'content_classification'
                     and to_regclass('taxonomy.nodes') is not null"
 after=$(kept)
-if [ "${after%|*}" = "${KEPT_BEFORE%|*}" ] && [ "${after##*|}" = "$(sed 's/,content_classification=f//' <<<"${KEPT_BEFORE##*|}")" ]; then
+if [ "${after%|*}" = "${KEPT_BEFORE%|*}" ] && [ "${after##*|}" = "$(sed 's/,content_classification=false//' <<<"${KEPT_BEFORE##*|}")" ]; then
   ok "every member, post and other switch is kept"
 else
   bad "rows changed: $KEPT_BEFORE then $after"
