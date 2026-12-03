@@ -18,6 +18,8 @@
 
 begin;
 
+create temp table topics_before as select md5(coalesce(string_agg(t::text, ',' order by t::text), '')) as fp from social.topics t;
+
 create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-00000500' || n)::uuid $$;
 grant execute on function pg_temp.u(text) to authenticated, anon;
 create function pg_temp.err(sql text) returns text language plpgsql as $$
@@ -344,10 +346,10 @@ begin
      or pg_temp.err($q$delete from taxonomy.changes$q$) !~ 'append-only' then
     raise exception 'FAIL: taxonomy: node identity, versions, mappings or the history can be changed directly';
   end if;
-  if (select count(*) from social.topics) <> 17 then
+  if (select md5(coalesce(string_agg(t::text, ',' order by t::text), '')) from social.topics t) <> (select fp from topics_before) then
     raise exception 'FAIL: taxonomy: social.topics changed';
   end if;
-  raise notice 'PASS: taxonomy: node identity, versions and mappings never change in place, the history is append-only, and the 17 interests of social.topics are untouched';
+  raise notice 'PASS: taxonomy: node identity, versions and mappings never change in place, the history is append-only, and social.topics is untouched';
 end $$;
 
 rollback;

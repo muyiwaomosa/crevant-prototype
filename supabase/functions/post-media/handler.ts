@@ -167,6 +167,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * times only. Rows are marked reported only after they are logged; a row that
  * fails to log is simply reported on the next pass.
  */
+// The register's kinds and changes (20261216000000; focus_areas:changed from
+// 20270104100000, the member id only). A row of any other pair is left
+// unreported, so this list grows with every kind the register takes.
+export const REPORTED_CHANGES = new Set([
+  'account:deleted', 'account:restored', 'post:deleted', 'post:restored', 'comment:deleted', 'comment:restored', 'focus_areas:changed',
+])
+
 export async function reportDeletions(deps: Deps, source: string): Promise<number> {
   const r = await deps.serviceRpc('svc_deletion_register_unreported', { p_limit: 200 })
   if (!r.ok) {
@@ -178,7 +185,7 @@ export async function reportDeletions(deps: Deps, source: string): Promise<numbe
   const ids: number[] = []
   for (const row of rows) {
     if (typeof row.id !== 'number' || typeof row.target_id !== 'string' || !UUID_RE.test(row.target_id)
-        || !['account', 'post', 'comment'].includes(String(row.kind)) || !['deleted', 'restored'].includes(String(row.event))
+        || !REPORTED_CHANGES.has(`${String(row.kind)}:${String(row.event)}`)
         || typeof row.occurred_at !== 'string') continue
     deps.log('deletion_register', { id: row.id, kind: String(row.kind), target_id: row.target_id, change: String(row.event), occurred_at: row.occurred_at })
     ids.push(row.id)
