@@ -235,8 +235,8 @@ Clique history in one run). One loyalty case is a real reading session.
 ## 9. Round 3, stream L: loyalty structure and integrity governance
 
 Branch `claude/ext-loyalty-r3` (from 2b255e0), migration 20270113000000,
-held with C2 (it redefines C2's award path, so the two are released
-together: `heldDependencies` pins both ways). Checks 075 and 076, tests-local
+held with C2 (it redefines C2's award path, so it is never released
+without C2; `heldDependencies` pins it). Checks 075 and 076, tests-local
 580, rollback `staging-rollback-loyalty-structure.sql` (restores the five C2
 functions byte for byte) at the head of the rollback chain. Signals and
 emergency governance: `22-INTEGRITY-SIGNALS.md`.

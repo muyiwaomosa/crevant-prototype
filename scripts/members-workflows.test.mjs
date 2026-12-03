@@ -555,7 +555,7 @@ test('hold rule R4: a shared check constraint an older held migration rewrites s
 test('a held migration released before a held one it needs is refused, older or newer; only units closed under their needs are accepted', () => {
   const six = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000']
   const round2 = ['20270108000000', '20270109000000', '20270110000000', '20270111000000']
-  // Round 3 stream L (loyalty structure and governance) redefines C2's functions: always with round 2.
+  // Round 3 stream L (loyalty structure and governance) redefines C2's functions: never before round 2.
   const round3 = ['20270113000000']
   withFixture((fx) => {
     fx.release(['20270104100000'])
@@ -637,7 +637,7 @@ test('a held migration released before a held one it needs is refused, older or 
     20270106500000: ['20270104000000', '20270104200000', '20270105000000'],
     20270108000000: ['20261225000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000'],
     20270109000000: ['20270104000000', '20270105000000', '20270106500000'],
-    20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000', '20270113000000'],
+    20270110000000: ['20261225000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270111000000'],
     20270111000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270108000000'],
     20270113000000: ['20261225000000', '20270106000000', '20270110000000'],
   })
@@ -652,9 +652,9 @@ test('a held migration released before a held one it needs is refused, older or 
   // Round 2: each of the four closes over all ten plus the official account (20261225000000, which staging holds).
   assert.deepEqual([...closure('20270109000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000'])
   assert.deepEqual([...closure('20270108000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000'])
-  assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2, ...round3].sort())
-  // Round 3 stream L redefines C2's award path and progress: it and C2 are released together or not at all.
-  assert.deepEqual([...closure('20270113000000')].sort(), [...closure('20270110000000')].sort())
+  assert.deepEqual([...closure('20270110000000')].sort(), ['20261225000000', ...six, ...round2].sort())
+  // Round 3 stream L redefines C2's award path and progress: never without C2 (C2 alone stays possible).
+  assert.deepEqual([...closure('20270113000000')].sort(), [...closure('20270110000000'), ...round3].sort())
   assert.deepEqual([...closure('20270111000000')].sort(), ['20261225000000', ...A, '20270105000000', '20270106500000', '20270108000000', '20270111000000'])
   assert.equal(six.length, 6)
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
