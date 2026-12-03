@@ -8,8 +8,10 @@ import seed from '../../../src/test/classification-taxonomy-seed.json'
 import { handle, resultFor, runWorker, type Deps, type RpcResult } from './handler.ts'
 import { anthropicProvider, stubProvider, type ClassifierProvider, type ClassifyRequest, type ProviderResult } from './providers.ts'
 import { parseSnapshot, type TaxonomySnapshot } from './validator.ts'
+import { buildInput } from './input.ts'
 
 const tax = parseSnapshot(seed) as TaxonomySnapshot
+const rq = (text: string): ClassifyRequest => ({ contentType: 'text', text, taxonomyVersion: tax.version, input: buildInput({ input: text, content_type: 'text' }) })
 const settings = {
   provider: 'stub', model: 'stub-keyword-v1', prompt_version: 'p0', taxonomy_version: tax.version,
   accept_threshold: 0.85, review_threshold: 0.7, calibration: { '*:*:explicit': 0.9, '*:*:implied': 0.75, '*:*:weak': 0.5 },
@@ -87,7 +89,7 @@ describe('the kill switch and the caps', () => {
   it('the Anthropic skeleton refuses to call even if asked directly, and never builds a client', async () => {
     let built = 0
     const p = anthropicProvider({ enabled: false, apiKey: '', client: async () => { built++; throw new Error('never') } })
-    expect(await p.classify({ contentType: 'text', text: 'x', taxonomyVersion: tax.version }, tax, 'claude-haiku-5-5', { inputPerMTokUsd: 0, outputPerMTokUsd: 0 }))
+    expect(await p.classify(rq('x'), tax, 'claude-haiku-5-5', { inputPerMTokUsd: 0, outputPerMTokUsd: 0 }))
       .toEqual({ kind: 'retryable', code: 'provider_unavailable' })
     expect(built).toBe(0)
   })
@@ -99,14 +101,14 @@ describe('the kill switch and the caps', () => {
       return { stop_reason: stop, content: [{ type: 'text', text: '{}' }], usage: { input_tokens: 1000, output_tokens: 100 } }
     } } }) })
     const prices = { inputPerMTokUsd: 0.1, outputPerMTokUsd: 0.5 }
-    const r = await p.classify({ contentType: 'text', text: 'hello', taxonomyVersion: tax.version }, tax, 'claude-haiku-5-5', prices)
+    const r = await p.classify(rq('hello'), tax, 'claude-haiku-5-5', prices)
     expect(r).toEqual({ kind: 'ok', raw: '{}', usage: { input_tokens: 1000, output_tokens: 100, cost_micro_usd: 150 } })
     expect(Object.keys(bodies[0]).sort()).toEqual(['cache_control', 'inference_geo', 'max_tokens', 'messages', 'model', 'output_config', 'system'])
     expect(JSON.stringify(bodies[0].messages)).toContain('<post>\\nhello\\n</post>')
     stop = 'refusal'
-    expect((await p.classify({ contentType: 'text', text: 'x', taxonomyVersion: tax.version }, tax, 'm', prices)).kind).toBe('refusal')
+    expect((await p.classify(rq('x'), tax, 'm', prices)).kind).toBe('refusal')
     stop = 'max_tokens'
-    expect((await p.classify({ contentType: 'text', text: 'x', taxonomyVersion: tax.version }, tax, 'm', prices)).kind).toBe('cut_off')
+    expect((await p.classify(rq('x'), tax, 'm', prices)).kind).toBe('cut_off')
   })
 })
 
@@ -116,8 +118,22 @@ describe('the request carries only the post\'s words', () => {
     const f = fake({ jobs: [{ ...job(1, 'Five ways to budget'), author_id: 'u', focus_areas: ['x'] }], provider: p })
     await runWorker(f.deps)
     expect(seen).toHaveLength(1)
-    expect(Object.keys(seen[0]).sort()).toEqual(['contentType', 'taxonomyVersion', 'text'])
+    expect(Object.keys(seen[0]).sort()).toEqual(['contentType', 'input', 'taxonomyVersion', 'text'])
     expect(seen[0].text).toBe('Five ways to budget')
+    // The bundle: the words as typed segments; the transcript and media slots exist, unused and off.
+    expect(seen[0].input).toEqual({ segments: [{ kind: 'body', text: 'Five ways to budget' }], transcript: null, media: null })
+  })
+  it('segments from the claim become the bundle only when they join to the hashed input', async () => {
+    const { p, seen } = recording()
+    const both = 'Morning run by the lake\nSunrise over the water'
+    const f = fake({ jobs: [
+      { ...job(1, both, 1, 'photo_caption'), segments: [{ kind: 'body', text: 'Morning run by the lake' }, { kind: 'photo_description', text: 'Sunrise over the water' }] },
+      { ...job(2, 'Lake swim after work today', 1, 'photo_caption'), segments: [{ kind: 'body', text: 'something else entirely' }], transcript: 'spoken words', media: [{ kind: 'image', ref: 'x' }] },
+    ], provider: p })
+    await runWorker(f.deps)
+    expect(seen.map((r) => r.input.segments.map((s) => s.kind))).toEqual([['body', 'photo_description'], ['body']])
+    expect(seen.map((r) => r.text)).toEqual([both, 'Lake swim after work today'])
+    expect(seen.every((r) => r.input.transcript === null && r.input.media === null)).toBe(true)
   })
   it('a photo or video without words is unclassified without a call', async () => {
     const { p, seen } = recording()
@@ -126,6 +142,74 @@ describe('the request carries only the post\'s words', () => {
     expect(seen).toHaveLength(0)
     expect((f.of('svc_classify_complete')[0].body.p_result as Record<string, unknown>)).toMatchObject({ outcome: 'unclassified', reasons: ['no_text'] })
     expect(s.unclassified).toBe(1)
+  })
+  it('posts without meaningful words are unclassified with their reason, never sent, and cost nothing', async () => {
+    const { p, seen } = recording()
+    const f = fake({ jobs: [
+      job(1, 'https://example.com/article'), job(2, '🎉🎉🙌'), job(3, '#blessed #mondaymotivation'), job(4, 'Wow'),
+      job(5, 'Finally ran my first marathon today'), job(6, 'New job!'),
+    ], provider: p })
+    const s = await runWorker(f.deps)
+    expect(seen.map((r) => r.text)).toEqual(['Finally ran my first marathon today', 'New job!'])
+    const results = f.of('svc_classify_complete').map((c) => c.body.p_result as Record<string, unknown>)
+    expect(results.slice(0, 4).map((r) => [r.outcome, r.reasons, 'usage' in r])).toEqual([
+      ['unclassified', ['link_only'], false], ['unclassified', ['emoji_only'], false], ['unclassified', ['hashtags_only'], false], ['unclassified', ['too_short'], false],
+    ])
+    // No gate call with a cost estimate for an ineligible post: only the two eligible posts were priced.
+    expect(f.of('svc_classify_gate').map((c) => c.body.p_estimate_micro_usd)).toEqual([0, 42, 42])
+    expect(s.unclassified).toBeGreaterThanOrEqual(4)
+  })
+  it('the eligibility rule comes from the gate settings when the database provides one', async () => {
+    const { p, seen } = recording()
+    const strict = { ...settings, eligibility: { version: 'elig-test', min_content_words: 4, min_content_letters: 10 } }
+    const f = fake({ gate: () => ({ go: true, state: 'ok', settings: strict }), jobs: [job(1, 'New job!'), job(2, 'Started a new job in design today')], provider: p })
+    await runWorker(f.deps)
+    expect(seen.map((r) => r.text)).toEqual(['Started a new job in design today'])
+  })
+})
+
+describe('the hard refusal for an external provider', () => {
+  const ready = { ...settings, provider: 'anthropic', real_provider_switch: true, shadow_mode: true, caps_set: true }
+  const fakeAnthropic = (calls: string[]) => anthropicProvider({ enabled: true, apiKey: 'test-key-not-real-000000', client: async () => ({ messages: { create: async (b) => {
+    calls.push(String(b.model))
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'not json' }], usage: { input_tokens: 10, output_tokens: 5 } }
+  } } }) })
+  for (const [what, s, code] of [
+    ['the switch is off', { ...ready, real_provider_switch: false }, 'real_provider_switch_off'],
+    ['the switch is unknown (before the migration)', { ...ready, real_provider_switch: undefined }, 'real_provider_switch_off'],
+    ['shadow mode is off', { ...ready, shadow_mode: false }, 'shadow_mode_required'],
+    ['the caps are not set', { ...ready, caps_set: false }, 'caps_not_set'],
+  ] as const) {
+    it(`refuses before any claim when ${what}`, async () => {
+      const calls: string[] = []
+      const f = fake({ gate: () => ({ go: true, state: 'ok', settings: s }), jobs: [job(1, 'Budget tips for families')] })
+      f.deps.providers.anthropic = fakeAnthropic(calls)
+      const sum = await runWorker(f.deps)
+      expect(sum.state).toBe('provider_refused')
+      expect(f.of('svc_classify_run_done')[0].body.p_error).toBe(code)
+      expect(f.of('svc_classify_claim')).toHaveLength(0)
+      expect(calls).toHaveLength(0)
+    })
+  }
+  it('refuses without the flag or the key even when every database condition holds', async () => {
+    const f = fake({ gate: () => ({ go: true, state: 'ok', settings: ready }), jobs: [job(1, 'Budget tips for families')] })
+    f.deps.providers.anthropic = anthropicProvider({ enabled: true, apiKey: 'short' })
+    expect((await runWorker(f.deps)).state).toBe('provider_unavailable')
+    expect(f.of('svc_classify_claim')).toHaveLength(0)
+  })
+  it('with every condition met, calls the configured model (default Claude Haiku 5.5) and records it', async () => {
+    const calls: string[] = []
+    const f = fake({ gate: () => ({ go: true, state: 'ok', settings: ready }), jobs: [job(1, 'Budget tips for families', 1)] })
+    f.deps.providers.anthropic = fakeAnthropic(calls)
+    await runWorker(f.deps)
+    expect(calls).toEqual(['claude-haiku-5-5'])
+    expect(f.of('svc_classify_complete')[0].body.p_result).toMatchObject({ provider: 'anthropic', model: 'claude-haiku-5-5', outcome: 'retry', error: 'not_json' })
+  })
+  it('the stub needs none of these conditions (no network, no cost)', async () => {
+    const { p, seen } = recording()
+    const f = fake({ gate: () => ({ go: true, state: 'ok', settings: { ...settings, real_provider_switch: false, shadow_mode: false, caps_set: false } }), jobs: [job(1, 'Budget tips for families')], provider: p })
+    await runWorker(f.deps)
+    expect(seen).toHaveLength(1)
   })
 })
 
@@ -162,7 +246,7 @@ describe('results, retries and the dead letter', () => {
   })
   it('a provider that throws is retried, and the pass counts what the database said', async () => {
     const thrower: ClassifierProvider = { name: 'stub', available: true, estimateMicroUsd: () => 0, classify: async () => { throw new Error('boom') } }
-    const f = fake({ jobs: [job(1, 'a b')], provider: thrower, complete: 'dead' })
+    const f = fake({ jobs: [job(1, 'Budget tips for families')], provider: thrower, complete: 'dead' })
     const sum = await runWorker(f.deps)
     expect((f.of('svc_classify_complete')[0].body.p_result as Record<string, unknown>).outcome).toBe('retry')
     expect(sum.dead).toBe(1)
