@@ -99,7 +99,7 @@ created off, on local stacks and staging only).
 | DI-04 | Verify | `app_home_feed_page` (`20261231700000`): chronological, one card per original post, own posts excluded, repost placement fixed (DD-13); unseen creators strip `app_unseen_creators` (`pages.tsx` l.446) | Regression tests proving no Home function reads goals, labels or loyalty tables (extend the existing static checks, for example 054 and 058) | S 1 | DI-01 | Yes |
 | DI-05 | Reuse + Verify | Fair rotation `md5(author_id ‖ UTC day)`, 2 per creator, 30 day freshness, exploration at positions 7/14/21/28, 40% topic cap, sensitive topic allowlist `social.discover_inferable_topics()`; check 058 proves Discover never reads likes, views, opens, `sim.*` or follower counts | Keep all of it; extend check 058 so the new goal source cannot read loyalty, CP or Connection Score tables; goals are declared, so the inference allowlist still applies only to behaviour | S 1.5 | DI-01 | Yes |
 | DI-06 | Reuse + Extend | Tier 2 exploration, `app_discover_empty_reason`, `app_search_posts`, creator search. Gap: posts with no topic are excluded from Discover entirely (`posts.topic` comment, `20261202000000` l.35) | Allow confidently AI-labelled posts into general interest exploration; still never invent relevance (no label, no Discover) | S 1 | CI-04 | Yes |
-| Founder intelligence (section 07) | Extend + Build | Founder reads exist but several are not in the app: `app_founder_overview`, `app_founder_program` are wired; `app_founder_pilot_caps`, `app_founder_pilot_concentration`, `app_founder_cohort_trends`, `app_founder_engagement_vs_issuance`, `app_founder_connection_overview`, `app_founder_integrity_flags`, `app_founder_points_reconciliation` exist in SQL (M5 and `20261230000000`) with no frontend caller (searched `src/`) | Add demand by domain and topic, eligible supply, active relevant creators, recommendation to follow conversion and unmet demand, each suppressed below a cohort floor; wire the existing pilot reads into the founder Insights page at the same time | M 3 | HM-02, CI-04 | Yes |
+| Founder intelligence (section 07) | Extend + Build | Founder reads exist but several are not in the app: `app_founder_overview`, `app_founder_program` are wired; `app_founder_pilot_caps`, `app_founder_pilot_concentration`, `app_founder_cohort_trends`, `app_founder_engagement_vs_issuance`, `app_founder_connection_overview`, `app_founder_integrity_flags`, `app_founder_points_reconciliation`, `app_founder_time_to_qualify`, `app_founder_pilot_patterns`, `app_founder_pilot_operations`, `app_founder_creator_cap` exist in SQL (M5 and `20261230000000`) with no frontend caller (searched `src/`) | Add demand by domain and topic, eligible supply, active relevant creators, recommendation to follow conversion and unmet demand, each suppressed below a cohort floor; wire the existing pilot reads into the founder Insights page at the same time | M 3 | HM-02, CI-04 | Yes |
 
 ### 1.5 Clique loyalty and rewards (LR)
 
@@ -184,7 +184,8 @@ created off, on local stacks and staging only).
 | Integration, review rounds and contingency (20%) | 19.5 |
 | **Total with contingency** | **about 117 engineer days** |
 
-A leaner MVP (section 4.3) brings the base to about 70 days.
+A leaner MVP (section 4.3) brings the base to about 81 days (about 97 with
+contingency).
 
 ---
 
@@ -470,7 +471,7 @@ account. Founder Insights (`insights.tsx`) reads `app_founder_overview` and
 `app_founder_program`.
 
 **Gaps.** The rewards pause has no Control Center control and no audit table
-(the UX-48 plan, section 4, had to use a direct SQL update). Seven founder
+(the UX-48 plan, section 4, had to use a direct SQL update). At least eleven founder
 read functions built for the pilot (M5 and `20261230000000`) have no screen.
 No taxonomy editor, classification queue or AI spend view.
 
@@ -552,3 +553,257 @@ only (no free text), private by default and forever, never sent to the
 classifier or to advertisers, deletable in one tap, and no per member founder
 view (aggregates only, suppressed below 5). Counsel review of the notice is a
 gate before any external member sees these questions.
+
+---
+
+## 3. Impact on previously approved requirements and decisions
+
+Classification: **Unaffected**, **Extended** (kept, built upon), **Superseded**
+(replaced by this scope if the founder adopts it), **Potential conflict**
+(cannot both stand as written; needs a founder decision). Nothing is retired
+by this document. Anything that looks retirable is listed in 3.4 for a
+founder decision.
+
+### 3.1 Register
+
+| Item | Source | Classification | One line reason |
+|---|---|---|---|
+| TA-D1 Dec 23 release, no requirement removed | SP-TA-001 | Potential conflict | About 117 engineer days cannot fit before Dec 23; EXT-D08 rebaselines the schedule |
+| TA-D2 Controlled self-registration | SP-TA-001 | Unaffected | Registration stays closed; onboarding adds optional steps only |
+| TA-D3 Video format limits | SP-TA-001 | Unaffected | No transcoding or transcription added |
+| TA-D4 Policies for counsel, external access closed | SP-TA-001 | Extended | New notice and Rules text for needs, AI and loyalty join the counsel queue |
+| TA-D5 Vercel Pro, email sender | SP-TA-001 | Extended | An AI provider becomes a new paid processor (EXT-D03) |
+| TA-D6 Economic model preserved; point table configurable | SP-TA-001 | Extended | A new rule version uses the configurable table; 40:20:40 untouched |
+| TA-D7 Work-package authorization | SP-TA-001 | Unaffected | Same change control |
+| UX1-D1 Cobalt Signature | SP-UX-001 | Unaffected | New screens follow it |
+| UX1-D2 Welcome once per account | SP-UX-001 | Unaffected | Existing-member card is separate |
+| UX1-D3 Shared content resurfaces once | SP-UX-001 | Unaffected | Home logic untouched (DI-04) |
+| UX1-D4 and UX1-D11 Share reversal, contribution integrity | SP-UX-001 | Potential conflict | If reposts and shares stop earning automatically (LR-08), there is little left to reverse; the principle survives for advocacy awards under review |
+| UX1-D5 Aggregate insights first | SP-UX-001 | Extended | Private growth insights and founder demand views are aggregates |
+| UX1-D6 Progressive Discover, no popularity ranking | SP-UX-001 | Extended | Goal matching adds a source; popularity stays excluded |
+| UX1-D7 Covers, UX1-D8 usernames | SP-UX-001 | Unaffected | Not touched |
+| UX1-D9 Rules 1.1 copy correction | SP-UX-001 | Unaffected | Historical; Rules 1.1 stays the text in force |
+| UX1-D10 Dec 23 baseline: basic creator insights from existing data only, no new view counting | SP-UX-001 | Potential conflict | LR-03 needs new consumption measurement; it must be a new, separately approved capability, not slipped into the Dec 23 baseline |
+| UX2-D10 Aggregate caps observation-only in the pilot | SP-UX-002 | Potential conflict | RI-03 says keep caps until revised rules are validated; an uncapped consumption reward is easier to farm than uncapped saves |
+| UX2-D11 100 CP per creator enforced | SP-UX-002 | Extended | Applies to the new action; it caps one creator's daily value |
+| UX2-D12 gam2-v2 and Rules 1.2 in principle, values unchanged | SP-UX-002 | Potential conflict | gam2-v2 keeps the per-action table that LR-02 and LR-08 replace (3.3) |
+| UX2-D13 Observation-only abnormal volume indicator | SP-UX-002 | Extended | Add slot cycling and consumption velocity flags |
+| UX2-D14 Review thresholds, never automatic reinstatement | SP-UX-002 | Unaffected | Same governance for new caps |
+| UX2-D15 Unified economy intended during the pilot; rewards paused until authorized | SP-UX-002 | Potential conflict | Loyalty CP in the fan pool changes who receives the 20% and risks double funding with a marketplace; recommend unified economy stays off for the MVP |
+| SP-GAM-003 gam2-v1 schedule and Rules 1.1 | SP-GAM-003 | Potential conflict | Core conflict, see 3.2 |
+| SP-GAM-003 Connection Score (lifetime CP), levels 0 to 25,000 | SP-GAM-003 | Extended, with recalibration | Score remains lifetime CP; level thresholds were set for gam2-v1 earn rates |
+| SP-GAM-003 2,500 CP consumer qualification | SP-GAM-003, SP-PRG-001 | Potential conflict | Calibrated to action rewards; time to qualify changes (2.10) |
+| SP-GAM-003 24 hour Clique wait for ×5 | SP-GAM-003 | Potential conflict | LR-04 says multipliers come from consistent engagement, not elapsed time; a 24 hour wait is elapsed time |
+| SP-GAM-003 Qualified video completion (90%, 10 s) | SP-GAM-003 | Extended | Reused as the LR-03 video signal; threshold revalidated |
+| SP-GAM-003 Verified share, qualified referral | SP-GAM-003 | Extended | Kept as the reviewed advocacy path (LR-08) |
+| SP-GAM-003 Original post 0 CP | SP-GAM-003 | Unaffected | LR model rewards consumers; creators still earn no CP for posting |
+| SP-PRG-001 creator qualification CQ-01 to CQ-06 | SP-PRG-001 | Unaffected | Creator milestones do not depend on CP |
+| SP-PRG-001 consumer qualification FQ-01 to FQ-06 | SP-PRG-001 | Potential conflict | FQ-02 and FQ-04 measure actions that stop earning; FQ-01 (10 creators in Clique) and FQ-03 (weekly retention) align well with LR-04 |
+| SP-PRG-001 principles (consistency over volume, connection over attention) | SP-PRG-001 | Extended | LR-04 implements consistency; "connection over attention" is at risk if consumption pays (section 4.2) |
+| SP-PRG-001 progression never determines distribution | SP-PRG-001 | Unaffected | DI-05 keeps loyalty out of ranking |
+| UX-41 live CP feedback | SP-UX-002 | Extended | Reused for immediate balance updates (LR-06) |
+| UX-45 Post Connection Score (M6b, FR-03, DD-02) | SP-UX-002 | Potential conflict (minor) | Weights 2/3/3/5/5 mirror gam2-v1 values; see 3.3 |
+| M6 Discover rules FR-01 (DD-05, DD-17) | SP-UX-002 | Extended | Goal source slots into the same structure; approve together |
+| FR-02 Repost reversal (M5 inert flag) | SP-UX-002 | Superseded if LR-08 adopted | Reposts would earn nothing under the new version, so nothing to reverse; gam2-v1 awards were never reversible anyway |
+| FR-04 Rules 1.2 and notice v1.1 | SP-UX-002 | Potential conflict | Rules 1.2 must become a new Rules version for the loyalty model; notice v1.1 must add needs and AI processing |
+| FR-05 Advertising policies and activation | SP-UX-002 | Unaffected | Add the check that AI labels never feed ads |
+| FR-06 Production applies, activation, pilot launch | SP-UX-002 | Extended | New switches join the activation gates |
+| FR-07 Messaging D1 to D11 | SP-UX-002 | Unaffected | Messages are never sent to the classifier (CI-05) |
+| FR-08 Follow lists notice line | SP-UX-002 | Unaffected | Not touched |
+| DD-13 Home repost placement | SP-UX-002 | Unaffected | Preserved by DI-04 |
+| DD-11 Paused Boost hides pending rows | SP-UX-002 | Unaffected | Same rule applies to loyalty awards while paused |
+| DD-16 Ads fail closed | SP-UX-002 | Unaffected | Not touched |
+| DD-09, DD-14 Follow lists | SP-UX-002 | Unaffected | Not touched |
+| UX-48 points activation plan (founder testing on Production with gam2-v1) | SP-UX-002 corrections | Potential conflict | See 3.2; recommendation: do not run |
+| Inner Clique capacity 25 | `20261120000000` | Unaffected | Retained provisionally (LR-05) |
+| `social.post_views` and `social.post_opens` "never a reward signal" | `20261121000000`, `20261210000000` | Unaffected if a new session is built; Potential conflict if reused | Recommend the new reading session so the commitment stands |
+| DSC-05 one optional author topic per post | IP-4a, `20261202000000` | Extended | AI labels are separate and many; the author topic stays |
+| Interests at most 5 | `20261123000000` | Extended | Raise only if the founder wants more interests (ON-03) |
+| PR #196 correction release (Home filter strip, Profile rows, profile header) | open PR | Unaffected | Independent; must merge first because main is frozen |
+
+### 3.2 gam2-v1 against LR-02 and LR-08, and what it means for UX-48
+
+**The conflict in plain terms.** gam2-v1 rewards *doing something* to a post:
+a save (2 or 10), a meaningful comment (3 or 15), a video watched through (3
+or 15), a repost (5 or 25), a verified share (5 or 25). Likes earn 0. LR-02
+rewards *consuming* each new post of a creator you chose, once, and says
+likes, saves, follows, joins and logins do not stack base rewards. LR-08 says
+reposting does not earn automatically. Under gam2-v1 a Clique repost is the
+single highest earning action (25 CP); under the revised model it earns 0.
+These cannot both be the member's rules at the same time.
+
+**What survives.** The ledger, award path, source key uniqueness, Clique
+check, caps, holds, reversals, verified share and referral review, and video
+completion. Only the rule table (values and which actions count) and the
+multiplier condition change. That is a new rule version, not a rebuild.
+
+**What it means for UX-48.** The UX-48 plan (on
+`claude/sp-ux-002-corrections`, `docs/sp-ux-002/UX-48-POINTS-ACTIVATION.md`)
+would resume issuance on member Production for founder and test accounts
+under gam2-v1 (one recorded SQL update of `sim.reward_settings.paused`). The
+founder has said not to activate the existing reward rules merely to
+demonstrate points if that conflicts with the revised strategy. It does
+conflict:
+* the founder would be testing, and forming impressions of, a schedule (CP
+  for saves, comments, reposts) that the revised strategy replaces;
+* any CP written stays in the append-only ledger under gam2-v1 for good and
+  must then be reconciled under EXT-D06 (small, but real);
+* a resume applies to every active member (there is no per-account switch;
+  plan section 3), so the safety depends on registration staying closed.
+
+**Recommendation (for founder decision).** Do not run the UX-48 activation.
+Close the UX-48 finding as "explained: points are paused by decision D15".
+Demonstrate the loyalty mechanics instead on staging or a local stack under a
+draft loyalty rule version marked illustrative, once LR-02, LR-03 and LR-06
+exist (about 9 engineer days in). If the founder wants to see the existing
+live feedback animation sooner, use the existing local demo at Production's
+migrations (33 of 33 in ACCEPTANCE-CORRECTIONS.md), not Production.
+
+### 3.3 gam2-v2, Rules 1.2 drafts and the Post Connection Score
+
+**gam2-v2 and Rules 1.2 (drafts, not published).** gam2-v2 was designed as
+gam2-v1's values unchanged plus pilot cap observation and repost undo
+reversal (`REWARDS-RULES-1.2-CHANGES.md`, rows R6 to R13). Against the new
+model:
+* Same values, likes 0, Clique ×5 after 24 hours (R7 to R9): conflict with
+  LR-02, LR-04, LR-08.
+* Pilot without daily limits (R10): conflict with RI-03 for a consumption
+  reward.
+* Repost undo reversal (R13, R24): moot if reposts earn nothing.
+* Fixed pool, dilution disclosure, simulated pilot settlement (R18, R19):
+  still useful text, but only relevant if the unified economy runs.
+* Every "no entitlement" and "no monetary value" disclosure (R3), prospective
+  changes only (R26), review not automatic punishment (R23): fully reusable.
+
+Conclusion: gam2-v2 should not be created as drafted. Rules 1.2 should be
+reworked into the Rules version that introduces the loyalty model, reusing
+its disclosure, change and review clauses. Publishing 1.2 and then a further
+version weeks later would mean two member re-acceptance rounds for one
+pilot.
+
+**Post Connection Score (UX-45, M6b, switch off).** It is not a currency and
+never ranks Home or Discover, so it does not contradict the loyalty model.
+Two tensions: its weights (save 2, comment 3, video 3, repost 5, verified
+share 5) are the same numbers as gam2-v1 base points, so members would read
+it as "points the post earned" just as those actions stop earning; and it
+ignores consumption, which becomes the core loyalty signal. Options for the
+founder: (a) keep it author-only as an engagement quality measure and say
+plainly it is not CP; (b) defer FR-03 until the loyalty model is settled, then
+decide whether qualified consumption belongs in it. Recommendation: (b),
+because it costs nothing (the switch is off) and avoids shipping a metric
+whose meaning would shift within weeks.
+
+### 3.4 Proposed retirements, needs founder decision
+
+Nothing below is retired. Each needs an explicit founder decision.
+
+| Proposed retirement | Why | What would remain |
+|---|---|---|
+| The gam2-v1 per-action schedule for **future** awards (saves, comments, reposts, video, shares as independent earners) | Replaced by one base award per qualified Clique post (LR-02, LR-08) | All gam2-v1 ledger rows, unchanged; the rule rows stay for history |
+| The gam2-v2 rule version as drafted and Rules 1.2 in its current form | Built on the schedule above | Reusable clauses folded into the loyalty Rules version |
+| FR-02 repost undo reversal | Nothing to reverse if reposts earn 0 | `repost_undo_reverses` flag stays inert |
+| The 24 hour ×5 Clique multiplier | Elapsed time, not consistency (LR-04) | Clique continuity as an eligibility input to tiers |
+| The UX-48 Production resume under gam2-v1 | Conflicts with the revised strategy (3.2) | Rewards stay paused |
+| Running the unified economy during the MVP pilot (UX2-D15 intention) | Pool dilution and double funding risk (2.13) | Simulated recognition CP; settlement path kept for later |
+| The 2,500 CP target and level thresholds at their current values | Calibrated to gam2-v1 rates | Recalibrated values under EXT-D06 |
+| Consumer goals FQ-02 and FQ-04 in their current form | Measure actions that stop earning | Replace with consistency based measures |
+| Observation-only aggregate caps during the pilot (UX2-D10) for the new consumption action | Farming risk is higher for consumption | Caps enforced until validated |
+
+---
+
+## 4. Reuse first summary, risks and dependencies
+
+### 4.1 What already exists and saves the most work
+
+1. **The economy engine** (`sim.award`, `sim.award_core`, append-only ledger,
+   source keys, holds, reversals, rule versions with recorded changes,
+   pause, cap modes). The loyalty model is a new rule version and one new
+   action, not a new economy. Saves an estimated 15 to 20 days.
+2. **Server-issued video sessions** with interval merging and real-time
+   checks: the design LR-03 needs, ready for video and a template for text
+   and photo reading sessions. Saves about 4 days.
+3. **Discover structure and safeguards** (M6, built and tested behind a
+   switch): rotation, creator caps, exploration floor, topic cap, sensitive
+   allowlist, member controls, and the check that ranking never reads
+   rewards. Goal matching becomes one more source. Saves about 6 days.
+4. **Home's relationship feed and its deduplication** (M4): DI-04 is a
+   regression test, not a build.
+5. **Clique history with removal reasons, capacity guard and locks**: the
+   cooldown and safety exceptions are a few checks on existing rows.
+6. **Integrity flags** (reciprocal engagement, pair concentration, repetitive
+   content, artificial playback) and founder pilot reads (concentration,
+   cohort trends, engagement against issuance): most pilot measures exist in
+   SQL and need a screen.
+7. **Privacy plumbing**: function-only private tables, cascade deletion,
+   deletion register, privacy requests, threshold of five, feature switches
+   with reasons, the durable queue pattern for the classification jobs.
+
+### 4.2 Top risks of rework
+
+1. **Activating or publishing anything under gam2-v1 or gam2-v2 now** (UX-48,
+   Rules 1.2): rework of Rules, member re-acceptance twice, ledger
+   reconciliation.
+2. **Building tiers before EXT-D04 sets the shape**: build the mechanism with
+   versioned parameters, never hard-coded values.
+3. **Writing AI labels into `posts.topic`**: would silently change ad
+   targeting and the author's choice, and would be hard to unwind.
+4. **Reusing `post_views` for rewards**: breaks a documented commitment and
+   rewards scrolling; a later fix would mean reversing awards.
+5. **Turning the unified economy on with consumption CP**: once settled
+   allocations exist they cannot be quietly undone.
+6. **Calling the new concept "goals"**: collides with progression goals in
+   code and copy.
+7. **Attention farming.** Paying CP for each consumed post invites opening
+   posts for points rather than reading them. Mitigations are built in
+   (Clique only, at most 25 creators, new posts only, once per post, per
+   creator cap, server sessions), but the founder should know this pulls
+   against "connection over attention". A simpler alternative that keeps the
+   loyalty idea: award per **week of consistent engagement with a Clique
+   creator** rather than per post. It is cheaper, harder to farm and easier to
+   explain, at the cost of less immediate feedback.
+
+### 4.3 A leaner MVP (proposal)
+
+| Cut or simplify | Saves (days) | Cost |
+|---|---|---|
+| Drop "perspective" and secondary purpose from labels | 1.5 | Less detail in founder analytics |
+| No media analysis; photo and video use text only (unknown otherwise) | 1 | More unknown labels on media posts |
+| No creator correction screen at first (founder review only) | 1.5 | Creators can't fix suggestions until later |
+| Three tiers computed on read, no grace or decay in the first version | 2.5 | Less nuance for low frequency creators (needs a test) |
+| No replacement cooldown at launch, only the `slot_cycling` flag | 1.5 | Relies on tiers resetting to deter cycling |
+| Founder taxonomy editor as SQL plus a read view, full editor later | 3 | Founder needs help to change the taxonomy |
+| Separate creator recommendations later (DI-02) | 2.5 | Creators found through posts only |
+| Pilot measures limited to those already in SQL plus onboarding completion | 3 | Fewer pilot metrics on day one |
+| No mock offers | (avoids) | None |
+
+Lean base: 97.5 minus 16.5, so about 81 engineer days, or about 97 with
+the same 20% contingency.
+
+### 4.4 Overall effort and critical dependencies
+
+**Effort:** 97.5 engineer days base, about 117 with 20% contingency; about
+81 base (97 with contingency) for the lean variant. Founder content work (taxonomy, copy),
+counsel review and AI provider cost are additional.
+
+**Critical dependencies, in order:**
+1. **PR #196 correction release merged and accepted** (main is frozen until
+   then); new work branches from it.
+2. **EXT-D01 taxonomy seed** (content, not code): blocks the taxonomy
+   content, onboarding copy and goal matching quality, not the schema.
+3. **EXT-D03 AI provider, inputs, budget and privacy terms**: blocks live
+   classification; adapter, queue and fake provider can be built first.
+4. **EXT-D04 loyalty parameters and EXT-D06 legacy transition**: block
+   Rules text, recalibration and any activation; mechanics can be built with
+   illustrative versions.
+5. **EXT-D07 Rules and privacy notice with counsel**: gate for any external
+   member seeing needs questions or earning loyalty CP.
+6. **FR-01 Discover rules**: approve with the goal source so ranking changes
+   once.
+7. **Hosted staging applies** need the founder's environment approval
+   (DD-08); every new migration is behind a switch created off.
+
+**Can start now, before any founder decision:** HM-02 schema, CI-01 to CI-05
+with a fake provider, ON-01 to ON-05 with a draft seed, LR-03 reading
+sessions, LR-05 cooldown mechanics, RI-01 to RI-04, PS-01, PS-02, OPS-1 to
+OPS-4 and the Control Center wiring of existing pilot reads, all on local
+stacks and staging behind switches that are off.
