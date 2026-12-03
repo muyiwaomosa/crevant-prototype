@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseApi, type Audience } from './api'
-import { AUDIENCE_PRIVACY_CONFIG, suppressFollowSources } from './privacyThresholds'
+import { AUDIENCE_PRIVACY_CONFIG, followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { audienceStory } from './relationships'
 
 const audience = (followSources: Record<string, number>): Audience => ({
@@ -56,5 +57,31 @@ describe('follow source suppression (provisional minimum)', () => {
     expect(audienceStory(audience({ discover: 4, profile: 3 })).means).toMatch(/found you through elsewhere\./)
     expect(audienceStory(audience({ discover: 6, profile: 3 })).means).toMatch(/Most new followers found you through Discover\./)
     expect(audienceStory(audience({ discover: 3, profile: 3 })).means).toMatch(/found you through elsewhere\./)
+  })
+
+  it('the database minimum is used where the audience read returns one; member Production without it uses the app value', async () => {
+    const read = async (row: Record<string, unknown>) => {
+      const client = { async rpc() { return { data: [row], error: null } } }
+      return createSupabaseApi(client as unknown as SupabaseClient, 'me').audience()
+    }
+    // 20270115000000 already suppressed with 10; the app applies the same 10.
+    let a = await read({ follow_sources_28d: { discover: 7, profile: 12 }, follow_source_minimum: 10 })
+    expect(a?.followSources).toEqual({ profile: 12 })
+    expect(a?.followSourceMinimum).toBe(10)
+    // No column (member Production today) or a broken value: the app's own 5.
+    a = await read({ follow_sources_28d: { discover: 4, profile: 6 } })
+    expect(a?.followSources).toEqual({ profile: 6 })
+    expect(a?.followSourceMinimum).toBe(5)
+    for (const bad of [0, -1, 2.5, '3', null, 101]) expect(followSourceMinimum(bad)).toBe(5)
+    expect(followSourceMinimum(1)).toBe(1)
+    expect(audienceStory({ ...audience({ discover: 7 }), followSourceMinimum: 10 }).means).not.toMatch(/found you through/)
+  })
+
+  it('the app value and the database row start equal, and both are provisional', () => {
+    const sql = readFileSync('supabase/migrations/20270115000000_audience_source_privacy.sql', 'utf8')
+    const row = /\('follow_source_minimum', (\d+), '(provisional|approved)'/.exec(sql)
+    expect(row?.[1]).toBe(String(AUDIENCE_PRIVACY_CONFIG.followSourceMinimum))
+    expect(row?.[2]).toBe('provisional')
+    expect(AUDIENCE_PRIVACY_CONFIG.status).toBe('provisional')
   })
 })

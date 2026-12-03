@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { createLoyaltyApi, type LoyaltySummary } from './api/loyalty'
-import { suppressFollowSources } from './privacyThresholds'
+import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 export * from './api/foundations'
 // SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
 export * from './api/reading'
@@ -290,8 +290,14 @@ export interface Audience {
   activeSupporterCount: number
   newFollowers7d: number
   newFollowersPrev7d: number
-  /** Follows in the last 28 days by where they started. */
+  /** Follows in the last 28 days by where they started; never a count below followSourceMinimum. */
   followSources: Record<string, number>
+  /**
+   * The provisional minimum the counts were suppressed with: the database's
+   * (ops.privacy_thresholds, 20270115000000) where it has one, else the app's
+   * (privacyThresholds.ts).
+   */
+  followSourceMinimum?: number
   supportIntentCount: number
   supportByChoice: Partial<Record<SupportChoice, number>>
   posts28d: number
@@ -3390,6 +3396,8 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       const r = (Array.isArray(data) ? data[0] : null) as Record<string, unknown> | null
       if (!r) return null
+      // The database's minimum (20270115000000) where it returns one; member Production without it uses the app's.
+      const minimum = followSourceMinimum(r.follow_source_minimum)
       const counts = (v: unknown) =>
         Object.fromEntries(Object.entries((v && typeof v === 'object' ? v : {}) as Record<string, unknown>).map(([k, n]) => [k, num(n as number)]))
       return {
@@ -3399,7 +3407,8 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         newFollowers7d: num(r.new_followers_7d as number),
         newFollowersPrev7d: num(r.new_followers_prev_7d as number),
         // Small per-source counts never reach the screen (privacyThresholds.ts, provisional minimum).
-        followSources: suppressFollowSources(counts(r.follow_sources_28d)),
+        followSources: suppressFollowSources(counts(r.follow_sources_28d), minimum),
+        followSourceMinimum: minimum,
         supportIntentCount: num(r.support_intent_count as number),
         supportByChoice: counts(r.support_by_choice) as Partial<Record<SupportChoice, number>>,
         posts28d: num(r.posts_28d as number),

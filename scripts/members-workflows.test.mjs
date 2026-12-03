@@ -219,8 +219,9 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
   // SP-MVP-EXT-001 round 3 stream T (20270112000000, taxonomy review and privacy, switch taxonomy_delegated_review off): held with them.
   // SP-MVP-EXT-001 round 3 stream L (20270113000000, loyalty structure and integrity governance on C2): held with C2.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000'])
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000'])
   // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
+  // Round 3 release governance (20270115000000, follow source suppression in app_my_audience; no switch): held until an authorized release.
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -255,6 +256,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 round 3 stream L (loyalty structure and governance, redefines C2 functions): held with C2.
   assert.ok(!unheld.includes('20270113000000'))
   assert.ok(!unheld.includes('20270114000000'))
+  assert.ok(!unheld.includes('20270115000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -607,7 +609,7 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000'])
     assert.deepEqual(fx.problems(), [])
   })
   withFixture((fx) => {
@@ -624,12 +626,12 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2, ...round3])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000'])
     assert.deepEqual(fx.problems(), [], 'the thirteen with the official account are a release unit')
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000'])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
   // Integration 3: each round 3 migration released on top of the round 2 unit is itself a unit; T alone is refused.
@@ -643,6 +645,11 @@ test('a held migration released before a held one it needs is refused, older or 
     // Stream A with B2's unit only (no switch, no app_features): accepted while T, L and C2 stay held.
     fx.release(['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106500000', '20270109000000', '20270114000000'])
     assert.deepEqual(fx.problems(), [], 'stream A with the classification unit is a release unit')
+  })
+  withFixture((fx) => {
+    // The follow source suppression alone (a privacy fix with no switch, using nothing held) is a release unit.
+    fx.release(['20270115000000'])
+    assert.deepEqual(fx.problems(), [], 'the follow source suppression is a release unit')
   })
   withFixture((fx) => {
     // Stream T alone: its app_features names every earlier switch and it replaces discover.member_targets.
@@ -676,6 +683,8 @@ test('a held migration released before a held one it needs is refused, older or 
     20270112000000: ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270110000000', '20270111000000'],
     20270113000000: ['20261225000000', '20270106000000', '20270110000000'],
     20270114000000: ['20270105000000', '20270109000000'],
+    // The follow source suppression uses nothing a held migration creates or replaces.
+    20270115000000: [],
   })
   const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
   // Release units: stream A (the three need each other); stream B alone; the integration migration and reading
@@ -697,6 +706,8 @@ test('a held migration released before a held one it needs is refused, older or 
   assert.deepEqual([...closure('20270112000000')].sort(), ['20261225000000', ...six, ...round2, '20270112000000'].sort())
   // Round 3 stream A releases only with the classification unit it replaces the gate of (B2's closure).
   assert.deepEqual([...closure('20270114000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000', '20270114000000'])
+  // The follow source suppression is a release unit on its own.
+  assert.deepEqual([...closure('20270115000000')], ['20270115000000'])
   assert.equal(six.length, 6)
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
   for (const v of ['20261223000000', '20261224000000', '20261225000000', '20261226000000']) assert.deepEqual(deps[v], [])

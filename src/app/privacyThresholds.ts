@@ -1,6 +1,8 @@
 // Small-count suppression for what a creator sees about their audience.
 //
-// PROVISIONAL: the value below is not approved. It follows the existing
+// PROVISIONAL: the value below is not approved. The database holds the same
+// value in ops.privacy_thresholds (follow_source_minimum, 20270115000000) and
+// returns it with the audience read; the app uses that one where present. It follows the existing
 // viewer suppression (app_my_audience_summary suppresses below 5 unique
 // viewers, 20261231400000) until the founder approves a value.
 //
@@ -15,6 +17,17 @@ export const AUDIENCE_PRIVACY_CONFIG = Object.freeze({
   /** The smallest per-source count a creator may see. */
   followSourceMinimum: 5,
 })
+
+/**
+ * The minimum to apply: the database's value (ops.privacy_thresholds via
+ * app_my_audience, 20270115000000) when it is a whole number from 1 to 100,
+ * otherwise this file's. The database's row and this file start equal (5).
+ */
+export function followSourceMinimum(fromDatabase: unknown): number {
+  return typeof fromDatabase === 'number' && Number.isInteger(fromDatabase) && fromDatabase >= 1 && fromDatabase <= 100
+    ? fromDatabase
+    : AUDIENCE_PRIVACY_CONFIG.followSourceMinimum
+}
 
 /** The bucket small sources are folded into. */
 export const FOLDED_SOURCE = 'other'
