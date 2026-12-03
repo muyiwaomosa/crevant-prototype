@@ -8039,7 +8039,7 @@ describe('video posts (20261213000000)', () => {
     renderApp('/app/new', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     chooseVideo()
-    expect(await screen.findByText(/Ready to post: 0:20, 1280 x 720/)).toBeTruthy()
+    expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
     expect(f.video.calls.slice(0, 4)).toEqual(['begin:post', 'upload:v1', 'verify:v1', 'poster:v1'])
     // One video per post: no photo or second video while it is attached.
     expect(screen.queryByRole('button', { name: 'Add video' })).toBeNull()
@@ -8096,7 +8096,7 @@ describe('video posts (20261213000000)', () => {
     renderApp('/app/new', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     chooseVideo()
-    expect(await screen.findByText(/Ready to post: 0:20/)).toBeTruthy()
+    expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     let player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
@@ -8143,7 +8143,7 @@ describe('video posts (20261213000000)', () => {
     // A video goes through the video pipeline.
     fireEvent.click(add)
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
-    expect(await screen.findByText(/Ready to post: 0:20/)).toBeTruthy()
+    expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
     expect(f.video.calls[0]).toBe('begin:post')
     expect(f.photo.calls).toEqual([])
     // Something else is refused before anything is sent.
@@ -10813,5 +10813,258 @@ describe('SP-UX-002 UX-41: real-time Connection Points feedback', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('publishing refinement: Create publishes without holding the member', () => {
+  function hold() {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    return { gate, release }
+  }
+  const chooseFile = (name: string, type: string) =>
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], name, { type })] } })
+  const leaveFor = async (name: string) => {
+    fireEvent.click(screen.getAllByRole('link', { name })[0])
+    await act(async () => {})
+    await act(async () => new Promise((r) => setTimeout(r, 5)))
+  }
+
+  it('text: "Publishing your post…" with an indeterminate Cobalt line; "Your post is live!" only after the server confirms', async () => {
+    const f = fakeApi()
+    const h = hold()
+    const create = f.api.createPost.bind(f.api)
+    f.api.createPost = async (b, r) => (await h.gate, create(b, r))
+    renderApp('/app/new', f.api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Hello there' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    const status = await screen.findByTestId('publishing-status')
+    expect(within(status).getByRole('status').textContent).toBe('Publishing your post…')
+    expect(within(status).getByRole('progressbar').getAttribute('data-indeterminate')).toBe('true')
+    expect(within(status).getByRole('progressbar').hasAttribute('aria-valuenow')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Publishing…' }).hasAttribute('disabled')).toBe(true)
+    // The text stays on screen while it publishes.
+    expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Hello there')
+    expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+    expect(POSTED_TOAST).toBe('Your post is live!')
+    h.release()
+    expect(await screen.findByText(POSTED_TOAST)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'View post' })).toBeTruthy()
+  })
+
+  it('photo: the preview stays on screen while it publishes, with no invented percentage', async () => {
+    const f = fakeApi('me', { photos: true })
+    const h = hold()
+    const up = f.api.uploadPhoto.bind(f.api)
+    f.api.uploadPhoto = async (b) => (await h.gate, up(b))
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
+    chooseFile('IMG_0001.HEIC', 'image/heic')
+    await screen.findByRole('img', { name: "The photo you're adding" })
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Canal' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    const status = await screen.findByTestId('publishing-status')
+    expect(status.textContent).toMatch(/Publishing your post…/)
+    expect(status.textContent).not.toMatch(/%|upload|storage|encod|compress/i)
+    expect(screen.getByRole('img', { name: "The photo you're adding" })).toBeTruthy()
+    expect(within(status).getByRole('progressbar').getAttribute('data-indeterminate')).toBe('true')
+    h.release()
+    expect(await screen.findByText(POSTED_TOAST)).toBeTruthy()
+    expect(f.photo.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
+  })
+
+  it('video: Post can be pressed while it gets ready; the line follows the measured progress; the member can leave and the indicator follows them to "live"', async () => {
+    const f = fakeApi('me', { video: true })
+    const h = hold()
+    let report: ((p: number) => void) | null = null
+    f.api.uploadVideoFile = async (ticket, _file, onProgress) => {
+      f.video.calls.push(`upload:${ticket.uploadId}`)
+      onProgress(0.3)
+      report = onProgress
+      await h.gate
+      onProgress(1)
+    }
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
+    chooseFile('IMG_0001.MOV', 'video/quicktime')
+    const draft = await screen.findByTestId('video-attachment')
+    await waitFor(() => expect(within(draft).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('30'))
+    expect(within(draft).getByRole('status').textContent).toBe('Getting your video ready…')
+    expect(draft.textContent).not.toMatch(/upload|convert|encod|compress|%/i)
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'My clip' } })
+    const post = screen.getByRole('button', { name: 'Post' })
+    expect(post.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(post)
+    fireEvent.click(post)
+    const status = await screen.findByTestId('publishing-status')
+    expect(within(status).getByRole('status').textContent).toBe('Publishing your post…')
+    expect(within(status).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('30')
+    act(() => report!(0.55))
+    expect(within(status).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('55')
+    // Leave Create: the publish carries on and a compact line follows on every page.
+    await leaveFor('Discover')
+    const row = await screen.findByTestId('publishing-row')
+    expect(row.getAttribute('data-phase')).toBe('sending')
+    expect(within(row).getByRole('status').textContent).toBe('Publishing your post…')
+    expect(row.textContent).toMatch(/Keep Splitpost open until it's live\./)
+    expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+    expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(0)
+    h.release()
+    await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
+    expect(within(screen.getByTestId('publishing-row')).getByRole('status').textContent).toBe('Your post is live!')
+    expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
+    fireEvent.click(within(screen.getByTestId('publishing-row')).getByRole('button', { name: 'View post' }))
+    expect(await screen.findByText('My clip')).toBeTruthy()
+    expect(screen.queryByTestId('publishing-row')).toBeNull()
+  })
+
+  it('failure away from Create: the line says so with the reason; Try again keeps everything and posts once', async () => {
+    const f = fakeApi('me', { photos: true })
+    const h = hold()
+    let fail = true
+    const create = f.api.createPhotoPost.bind(f.api)
+    f.api.createPhotoPost = async (...a) => {
+      await h.gate
+      if (fail) {
+        fail = false
+        throw new AppApiError('network')
+      }
+      return create(...a)
+    }
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
+    chooseFile('IMG_0001.HEIC', 'image/heic')
+    await screen.findByRole('img', { name: "The photo you're adding" })
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Keep this caption' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await screen.findByTestId('publishing-status')
+    await leaveFor('Discover')
+    h.release()
+    await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('failed'))
+    const row = screen.getByTestId('publishing-row')
+    expect(within(row).getByRole('alert').textContent).toBe("Your post couldn't be published.")
+    expect(row.textContent).toMatch(/couldn't reach Splitpost/)
+    expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
+    expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(1)
+    expect(f.posts.filter((p) => p.media)).toHaveLength(1)
+    expect(f.posts.find((p) => p.media)?.body).toBe('Keep this caption')
+  })
+
+  it('a refusal away from Create offers Edit, which reopens Create with the caption and photo', async () => {
+    const f = fakeApi('me', { photos: true })
+    const h = hold()
+    f.api.createPhotoPost = async () => {
+      await h.gate
+      throw new AppApiError('photo_limit')
+    }
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
+    chooseFile('IMG_0001.HEIC', 'image/heic')
+    await screen.findByRole('img', { name: "The photo you're adding" })
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Tomorrow then' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await screen.findByTestId('publishing-status')
+    await leaveFor('Discover')
+    h.release()
+    await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('failed'))
+    const row = screen.getByTestId('publishing-row')
+    expect(row.textContent).toMatch(/You can post 10 photos a day/)
+    expect(within(row).queryByRole('button', { name: 'Try again' })).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('heading', { name: 'New post' })).toBeTruthy()
+    expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Tomorrow then')
+    expect(screen.queryByTestId('publishing-row')).toBeNull()
+  })
+
+  it('an interrupted connection is shown at once; closing the tab mid-publish asks first, and stops asking once it is live', async () => {
+    const f = fakeApi('me', { video: true })
+    const h = hold()
+    f.api.uploadVideoFile = async (_t, _file, onProgress) => {
+      onProgress(0.2)
+      await h.gate
+      onProgress(1)
+    }
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
+    chooseFile('IMG_0001.MOV', 'video/quicktime')
+    await screen.findByTestId('video-attachment')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    const status = await screen.findByTestId('publishing-status')
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    expect(status.textContent).toMatch(/You're offline\. We'll carry on when your connection is back\./)
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(status.textContent).not.toMatch(/offline/)
+    onLine.mockRestore()
+    const ev = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    h.release()
+    expect(await screen.findByText(POSTED_TOAST)).toBeTruthy()
+    const after = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(after)
+    expect(after.defaultPrevented).toBe(false)
+  })
+})
+
+describe('publishing refinement: across every destination, and a second post meanwhile', () => {
+  it('a video keeps publishing across Home, Discover, Clique, My Split, Profile and Settings; a second post can be drafted but waits, then posts once', async () => {
+    const f = fakeApi('me', { video: true })
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    f.api.uploadVideoFile = async (_t, _file, onProgress) => {
+      onProgress(0.4)
+      await gate
+      onProgress(1)
+    }
+    const sent: string[] = []
+    const createPost = f.api.createPost.bind(f.api)
+    f.api.createPost = async (b, r) => (sent.push(`${b}|${r}`), createPost(b, r))
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
+    await screen.findByTestId('video-attachment')
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'First, a video' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await screen.findByTestId('publishing-status')
+    const stillPublishing = async () => {
+      const row = await screen.findByTestId('publishing-row')
+      expect(['preparing', 'sending', 'processing']).toContain(row.getAttribute('data-phase'))
+    }
+    for (const name of ['Home', 'Discover', 'My Split', 'Profile', 'Settings']) {
+      fireEvent.click(screen.getAllByRole('link', { name })[0])
+      await stillPublishing()
+    }
+    // The Clique, through an in-app link (it has no tab of its own).
+    await waitFor(() => expect(document.querySelector('a[href="/app/clique"]')).not.toBeNull())
+    fireEvent.click(document.querySelector('a[href="/app/clique"]')!)
+    await stillPublishing()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
+    const box = (await screen.findByLabelText('Write a post')) as HTMLTextAreaElement
+    // The first post's line is still there, on Create too.
+    expect(screen.getByTestId('publishing-row')).toBeTruthy()
+    fireEvent.change(box, { target: { value: 'Second, words' } })
+    const post = screen.getByRole('button', { name: 'Post' })
+    expect(post.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByTestId('other-publishing').textContent).toBe("Your other post is still publishing. You can post this one as soon as it's live.")
+    fireEvent.click(post)
+    expect(sent).toEqual([])
+    release()
+    await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(false))
+    expect(screen.queryByTestId('other-publishing')).toBeNull()
+    expect(box.value).toBe('Second, words')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    expect(await screen.findByText(POSTED_TOAST)).toBeTruthy()
+    expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
+    expect(sent).toHaveLength(1)
+    expect(f.posts.filter((p) => p.body === 'Second, words')).toHaveLength(1)
   })
 })
