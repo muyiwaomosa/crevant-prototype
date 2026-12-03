@@ -67,12 +67,15 @@ export interface ClassifierProvider {
   classify(req: ClassifyRequest, tax: TaxonomySnapshot, model: string, prices: Prices): Promise<ProviderResult>
 }
 
-/** What the worker knows from the database gate about the real-provider conditions (20270109000000). */
+/** What the worker knows from the database gate about the real-provider conditions (20270109000000, 20270114000000). */
 export interface RealProviderGate {
   /** The classification_real_provider switch (absent before the migration: treated as off). */
   real_provider_switch?: unknown
   shadow_mode?: unknown
   caps_set?: unknown
+  /** The configured prices (USD per million tokens). Zero or missing would make every estimate and every recorded cost zero, so the caps could never bind. */
+  price_input_per_mtok_usd?: unknown
+  price_output_per_mtok_usd?: unknown
 }
 
 /**
@@ -85,12 +88,32 @@ export function realProviderRefusal(provider: ClassifierProvider, gate: RealProv
   if (gate.real_provider_switch !== true) return 'real_provider_switch_off'
   if (gate.shadow_mode !== true) return 'shadow_mode_required'
   if (gate.caps_set !== true) return 'caps_not_set'
+  // Fail closed on accounting (A, 20270114000000): a paid provider with no price set would be
+  // estimated and recorded at zero, and the caps would never stop it.
+  const price = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN)
+  if (!(price(gate.price_input_per_mtok_usd) > 0) || !(price(gate.price_output_per_mtok_usd) > 0)) return 'prices_not_set'
   if (!provider.available) return 'provider_unavailable'
   return null
 }
 
 // 1 USD per million tokens is 1 micro-USD per token.
 const microUsd = (inTok: number, outTok: number, p: Prices) => Math.ceil(inTok * Math.max(p.inputPerMTokUsd, 0) + outTok * Math.max(p.outputPerMTokUsd, 0))
+
+/**
+ * Published pricing rules the adapter applies on top of the founder's base prices
+ * (https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-03, see
+ * docs/sp-mvp-ext-001/15-D03-PROVIDER-PACKAGE.md section 1):
+ *   * US-only inference (inference_geo "us", which the adapter always sends) costs 1.1 times
+ *     every token price;
+ *   * on Claude Haiku 5.5 a request whose prompt is over 100,000 tokens pays 5 times the
+ *     base prices ($0.50 and $2.50 instead of $0.10 and $0.50). Applied to any model here,
+ *     so a misnamed model can only be over-counted, never under-counted.
+ * Both make the estimate and the recorded cost err on the high side (fail closed).
+ */
+export const US_INFERENCE_MULTIPLIER = 1.1
+export const LONG_PROMPT_TOKENS = 100_000
+export const LONG_PROMPT_MULTIPLIER = 5
+const priceFactor = (promptTokens: number) => US_INFERENCE_MULTIPLIER * (promptTokens > LONG_PROMPT_TOKENS ? LONG_PROMPT_MULTIPLIER : 1)
 
 // ---------------------------------------------------------------------------
 // The deterministic stub.
@@ -218,6 +241,12 @@ export const ANTHROPIC_SDK_SPEC = 'npm:@anthropic-ai/sdk@1.10.0'
 export const MAX_OUTPUT_TOKENS = 1024
 const PREFIX_TOKENS = 4000
 
+/** The worst-case cost of ONE attempt (the full output cap, the prompt over-estimated, the published multipliers). */
+export function attemptEstimateMicroUsd(req: Pick<ClassifyRequest, 'text'>, prices: Prices): number {
+  const prompt = PREFIX_TOKENS + Math.ceil(req.text.length / 2)
+  return Math.ceil(microUsd(prompt, MAX_OUTPUT_TOKENS, prices) * priceFactor(prompt))
+}
+
 export interface AnthropicConfig {
   /** CLASSIFY_ANTHROPIC_ENABLED === '1'. */
   enabled: boolean
@@ -283,16 +312,31 @@ const withTimeout = <T>(p: Promise<T>, ms: number, abort: AbortController): Prom
     p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
   })
 
-function usageOf(u: Record<string, unknown> | undefined, prices: Prices): Usage {
+/**
+ * What one answered call cost. A reply that reports no usage at all is charged the worst-case
+ * estimate of one attempt instead of nothing, so a malformed reply never leaves a gap in the ledger.
+ */
+export function usageOf(u: Record<string, unknown> | undefined, prices: Prices, fallbackMicroUsd = 0): Usage {
   const n = (k: string) => (typeof u?.[k] === 'number' && Number.isFinite(u[k]) && (u[k] as number) > 0 ? (u[k] as number) : 0)
   const input = n('input_tokens'), write = n('cache_creation_input_tokens'), read = n('cache_read_input_tokens'), output = n('output_tokens')
+  const prompt = input + write + read
+  if (prompt + output === 0) return { input_tokens: 0, output_tokens: 0, cost_micro_usd: Math.max(Math.ceil(fallbackMicroUsd), 0) }
   return {
-    input_tokens: input + write + read,
+    input_tokens: prompt,
+    // Thinking tokens (Claude Haiku 5.5 thinks adaptively by default) are billed and reported as output.
     output_tokens: output,
-    // Cache writes cost 1.25 times the input price, cache reads 0.1 times.
-    cost_micro_usd: Math.ceil((input + 1.25 * write + 0.1 * read) * Math.max(prices.inputPerMTokUsd, 0) + output * Math.max(prices.outputPerMTokUsd, 0)),
+    // Cache writes (5 minutes) cost 1.25 times the input price, cache reads 0.1 times; then the US and long-prompt multipliers.
+    cost_micro_usd: Math.ceil(((input + 1.25 * write + 0.1 * read) * Math.max(prices.inputPerMTokUsd, 0) + output * Math.max(prices.outputPerMTokUsd, 0)) * priceFactor(prompt)),
   }
 }
+
+/**
+ * Failures after which the provider may still have processed (and billed) the request: a
+ * timeout, a dropped connection, a server error. They are charged the worst-case estimate so the
+ * caps still count them. A rate limit, an overload or another 4xx is refused before processing
+ * and costs nothing.
+ */
+export const MAYBE_BILLED = new Set(['timeout', 'network_error', 'provider_error'])
 
 export function anthropicProvider(cfg: AnthropicConfig): ClassifierProvider {
   const available = cfg.enabled === true && typeof cfg.apiKey === 'string' && cfg.apiKey.trim().length >= 20
@@ -306,7 +350,8 @@ export function anthropicProvider(cfg: AnthropicConfig): ClassifierProvider {
     name: 'anthropic',
     available,
     external: true,
-    estimateMicroUsd: (req, prices) => microUsd(PREFIX_TOKENS + Math.ceil(req.text.length / 2), MAX_OUTPUT_TOKENS, prices),
+    // The gate is asked for every attempt this call may make, not just the first.
+    estimateMicroUsd: (req, prices) => attemptEstimateMicroUsd(req, prices) * maxAttempts,
     modelFor: (settingsModel) => anthropicModel(settingsModel, cfg.model),
     async classify(req, tax, model, prices) {
       if (!available) return { kind: 'retryable', code: 'provider_unavailable' }
@@ -328,6 +373,11 @@ export function anthropicProvider(cfg: AnthropicConfig): ClassifierProvider {
         output_config: { effort: 'low', format: { type: 'json_schema', schema: outputSchema(tax) } },
       }
       let last: { code: string; retry: boolean; retryAfterMs: number | null } = { code: 'provider_error', retry: false, retryAfterMs: null }
+      const perAttempt = attemptEstimateMicroUsd(req, prices)
+      // Spend of attempts that failed but may have been billed (MAYBE_BILLED), carried into the result.
+      let uncertain = 0
+      let uncertainAttempts = 0
+      const plus = (u: Usage): Usage => (uncertain === 0 ? u : { ...u, cost_micro_usd: u.cost_micro_usd + uncertain })
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         if (attempt > 1) {
           const wait = last.retryAfterMs ?? backoffMs * 2 ** (attempt - 2) * (1 + 0.25 * random())
@@ -336,11 +386,20 @@ export function anthropicProvider(cfg: AnthropicConfig): ClassifierProvider {
           await sleep(Math.round(wait))
         }
         const abort = new AbortController()
+        let c: MessagesClient
         try {
           client ??= cfg.client ? cfg.client() : officialClient(cfg, timeoutMs)
-          const c = await client
+          c = await client
+        } catch {
+          // The client could not be built (the SDK not loadable): nothing reached the provider, nothing
+          // was billed. Rebuilt on the next attempt.
+          client = null
+          last = { code: 'sdk_unavailable', retry: true, retryAfterMs: null }
+          continue
+        }
+        try {
           const res = await withTimeout(c.messages.create(body, { signal: abort.signal, timeout: timeoutMs }), timeoutMs, abort)
-          const usage = usageOf(res.usage, prices)
+          const usage = plus(usageOf(res.usage, prices, perAttempt))
           if (res.stop_reason === 'refusal') return { kind: 'refusal', usage }
           if (res.stop_reason === 'max_tokens') return { kind: 'cut_off', usage }
           const text = res.content?.find((b) => b.type === 'text')?.text ?? ''
@@ -351,10 +410,16 @@ export function anthropicProvider(cfg: AnthropicConfig): ClassifierProvider {
             client = null
           }
           last = classifyError(e)
+          if (MAYBE_BILLED.has(last.code)) {
+            uncertain += perAttempt
+            uncertainAttempts++
+          }
           if (!last.retry) break
         }
       }
-      return { kind: 'retryable', code: last.code }
+      return uncertainAttempts > 0
+        ? { kind: 'retryable', code: last.code, usage: { input_tokens: 0, output_tokens: 0, cost_micro_usd: uncertain } }
+        : { kind: 'retryable', code: last.code }
     },
   }
 }

@@ -82,3 +82,5 @@
 076_loyalty_governance.sql 20270113000000
 077_taxonomy_review_privacy.sql 20270112000000
 078_taxonomy_sensitive_nodes.sql 20270112000000
+079_classification_fail_closed.sql 20270114000000
+080_classification_spend_integrity.sql 20270114000000

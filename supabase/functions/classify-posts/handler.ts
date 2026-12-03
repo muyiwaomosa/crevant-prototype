@@ -191,7 +191,8 @@ export async function runWorker(deps: Deps, limit?: number): Promise<RunSummary>
                  outcome: 'unclassified', reasons: [elig.reason] }
     } else {
       // The kill switch and the caps, checked again before every call.
-      const g = readGate(await deps.serviceRpc('svc_classify_gate', { p_estimate_micro_usd: provider.estimateMicroUsd(req, prices) }))
+      const estimate = provider.estimateMicroUsd(req, prices)
+      const g = readGate(await deps.serviceRpc('svc_classify_gate', { p_estimate_micro_usd: estimate }))
       if (!g || !g.go) {
         stopped = g ? g.state : 'gate_failed'
         await deps.serviceRpc('svc_classify_release', { p_job: job.id, p_lease: job.lease })
@@ -201,7 +202,11 @@ export async function runWorker(deps: Deps, limit?: number): Promise<RunSummary>
       try {
         res = await provider.classify(req, tax, settings.model, prices)
       } catch {
-        res = { kind: 'retryable', code: 'provider_error' }
+        // An adapter that threw cannot say whether the provider billed the call: an external
+        // provider is charged the estimate, so the caps never miss it (A, fail closed).
+        res = (provider.external ?? provider.name !== 'stub')
+          ? { kind: 'retryable', code: 'provider_error', usage: { input_tokens: 0, output_tokens: 0, cost_micro_usd: Math.max(estimate, 0) } }
+          : { kind: 'retryable', code: 'provider_error' }
       }
       result = resultFor(job, res, tax, settings)
     }

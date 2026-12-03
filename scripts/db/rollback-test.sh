@@ -16,9 +16,10 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-MVP-EXT-001 (round 3 stream L's loyalty structure 20270113000000,
-# scripts/db/rollback-loyalty-structure-test.sh; stream T's taxonomy review 20270112000000,
-# scripts/db/rollback-taxonomy-review-test.sh; stream D's Discover ranking 20270111000000,
+# Later migrations follow the waitlist: SP-MVP-EXT-001 (round 3 stream A's classification
+# fail-closed gate 20270114000000, scripts/db/rollback-classification-fail-closed-test.sh; round 3 stream L's
+# loyalty structure 20270113000000, scripts/db/rollback-loyalty-structure-test.sh; stream T's taxonomy review
+# 20270112000000, scripts/db/rollback-taxonomy-review-test.sh; stream D's Discover ranking 20270111000000,
 # scripts/db/rollback-discover-ranking-test.sh; C2's Clique loyalty engine 20270110000000,
 # scripts/db/rollback-clique-loyalty-test.sh; B2 classification corrections 20270109000000,
 # scripts/db/rollback-classification-corrections-test.sh; stream A2's member preferences 20270108000000,
@@ -186,6 +187,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270114000000|scripts/db/staging-rollback-classification-fail-closed.sql|scripts/db/rollback-classification-fail-closed-test.sh|the classification fail-closed gate|the rollback refuses while a later migration exists or the real provider switch is on, and otherwise restores the 20270109000000 gate and keeps every setting, job, label and ledger entry"
   "20270113000000|scripts/db/staging-rollback-loyalty-structure.sql|scripts/db/rollback-loyalty-structure-test.sh|the loyalty structure|the rollback refuses while a later migration exists, any control change, award, ledger entry or delegation is recorded, the designations, configurations or emergency review date were changed or another function uses its objects, and otherwise removes only its tables, functions, triggers, columns and constraint and restores the five C2 functions exactly as 20270110000000 wrote them"
   "20270112000000|scripts/db/staging-rollback-taxonomy-review.sql|scripts/db/rollback-taxonomy-review-test.sh|the taxonomy review|the rollback refuses while a later migration exists, the switch was changed, a delegate, a delegated decision or a discover_settings register row is recorded or another function uses its objects, and otherwise removes only its tables, functions, triggers, switch and register kind, leaving the taxonomy, every mapping and the stores untouched"
   "20270111000000|scripts/db/staging-rollback-discover-ranking.sql|scripts/db/rollback-discover-ranking-test.sh|the Discover ranking|the rollback refuses while a later migration exists, the switch was changed, a member setting or another ranking version is recorded or another function uses its objects, and otherwise removes only its schema, its seven functions and its switch, leaving today's Discover and Home untouched"
