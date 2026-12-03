@@ -70,3 +70,5 @@
 064_reading_sessions.sql 20270106000000
 065_reading_separation.sql 20270106000000
 066_intelligence_integration.sql 20270106500000
+067_member_preferences_taxonomy.sql 20270108000000
+068_creator_privacy_p18.sql 20270108000000

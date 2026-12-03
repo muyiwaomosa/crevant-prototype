@@ -13,13 +13,23 @@
 --                                          explore; aspirations (focus areas)
 --                                          only; INTERNAL (never returned to
 --                                          members, never stored about one)
---        taxonomy.mappings.strength        strong, moderate or weak (null:
---                                          not stated, as in v0.1)
---        taxonomy.mappings.context_condition  when a mapping applies
---                                          (requires_any, requires_all,
---                                          excludes_any node ids, a note), so
---                                          a shared capability alone never
---                                          makes unrelated content relevant
+--        (read from the node or from its attributes, as the tx-0.2 seeds
+--        carry it; both are validated)
+--        taxonomy.mappings.strength        the seed's word (tx-0.2: core,
+--                                          strong, supporting; null when not
+--                                          stated, as in v0.1); any weights
+--                                          are illustrative, never stored
+--        taxonomy.mappings.context_condition  when a mapping applies (a mode
+--                                          such as same_dimension,
+--                                          topic_overlap or unconditional,
+--                                          lists of node ids such as topics,
+--                                          also_dimensions, requires_any, and
+--                                          a note), so a shared capability
+--                                          alone never makes unrelated
+--                                          content relevant
+--        taxonomy.mappings.attributes      the seed's other mapping fields
+--                                          (introduced_in, review_reason, the
+--                                          declared sensitivity)
 --        taxonomy.mappings.review_status   proposed_active (ordinary, proposed
 --                                          under delegated authority, in use),
 --                                          pending_human_review (not in use),
@@ -30,7 +40,10 @@
 --                                          mapping is never proposed_active
 --                                          and never active without
 --                                          reviewed_by (constraint)
---      Loads never record a review; taxonomy.review_mapping (owner, founder
+--      The seed's mapping status is the review status; mappings the loader
+--      withholds from an older schema (source.withheld_mappings: pending or
+--      retired) are loaded here with their status, so they are recorded but
+--      never served. Loads never record a review; taxonomy.review_mapping (owner, founder
 --      function) does, in taxonomy.changes (action review). Members read only
 --      mappings in use; taxonomy.usable_mappings() is the server's (stream D).
 --   3. Member preferences (focus store): focus.member_introduction, the
@@ -101,7 +114,10 @@ alter table taxonomy.nodes
   add constraint nodes_intention_kind check (intention_type is null or kind = 'focus_area');
 comment on column taxonomy.nodes.intention_type is 'Needs Matrix v0.2: the internal intention type of an aspiration (focus area): overcome, improve, achieve or explore. Internal only: never returned to members and never stored about a member; selecting an aspiration is never evidence of a problem. Changes only in a new release.';
 
--- The shape of a context condition (node ids are resolved by the loader).
+-- The shape of a context condition (node ids are resolved by the loader):
+-- an object whose entries are a note (1 to 300 characters), a word (such as
+-- the mode), or a list of 1 to 50 node ids (topics, also_dimensions,
+-- requires_any, requires_all, excludes_any, ...).
 create function taxonomy.valid_context(p_context jsonb)
 returns boolean
 language plpgsql
@@ -118,12 +134,18 @@ begin
     return false;
   end if;
   for e in select * from pg_catalog.jsonb_each(p_context) loop
-    if e.key = 'note' then
+    if e.key !~ '^[a-z][a-z_]{1,39}$' then
+      return false;
+    elsif e.key = 'note' then
       if pg_catalog.jsonb_typeof(e.value) <> 'string' or char_length(e.value #>> '{}') not between 1 and 300 then
         return false;
       end if;
-    elsif e.key in ('requires_any', 'requires_all', 'excludes_any') then
-      if pg_catalog.jsonb_typeof(e.value) <> 'array' or pg_catalog.jsonb_array_length(e.value) not between 1 and 50
+    elsif pg_catalog.jsonb_typeof(e.value) = 'string' then
+      if (e.value #>> '{}') !~ '^[a-z][a-z_]{1,39}$' then
+        return false;
+      end if;
+    elsif pg_catalog.jsonb_typeof(e.value) = 'array' then
+      if pg_catalog.jsonb_array_length(e.value) not between 1 and 50
          or exists (select 1 from pg_catalog.jsonb_array_elements(e.value) x
                     where pg_catalog.jsonb_typeof(x) <> 'string' or (x #>> '{}') !~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$') then
         return false;
@@ -135,20 +157,22 @@ begin
   return true;
 end;
 $$;
-comment on function taxonomy.valid_context(jsonb) is 'Whether a mapping''s context condition is well formed: an object of requires_any, requires_all and excludes_any (lists of 1 to 50 node ids) and an optional note (at most 300 characters). Server use only.';
+comment on function taxonomy.valid_context(jsonb) is 'Whether a mapping''s context condition is well formed: an object of words (such as mode: same_dimension, topic_overlap or unconditional), lists of 1 to 50 node ids (such as topics, also_dimensions, requires_any) and an optional note (at most 300 characters). Server use only.';
 revoke all on function taxonomy.valid_context(jsonb) from public, anon, authenticated;
 
 alter table taxonomy.mappings
-  add column strength text check (strength in ('strong', 'moderate', 'weak')),
+  add column strength text check (strength ~ '^[a-z][a-z_]{1,19}$'),
   add column context_condition jsonb check (taxonomy.valid_context(context_condition)),
   add column review_status text not null default 'proposed_active'
     check (review_status in ('proposed_active', 'pending_human_review', 'active', 'retired')),
   add column high_sensitivity boolean not null default false,
   add column reviewed_by text check (reviewed_by is null or (char_length(reviewed_by) between 2 and 120 and reviewed_by ~ '\S'
                                                            and reviewed_by !~ '[\u0001-\u001F\u007F-\u009F]')),
-  add column reviewed_at timestamptz;
+  add column reviewed_at timestamptz,
+  add column attributes jsonb not null default '{}'::jsonb check (pg_catalog.jsonb_typeof(attributes) = 'object');
 alter table taxonomy.mappings alter column review_status drop default;
-comment on column taxonomy.mappings.strength is 'Needs Matrix v0.2: how strongly the relation holds (strong, moderate, weak); null when the seed does not say (v0.1).';
+comment on column taxonomy.mappings.strength is 'Needs Matrix v0.2: how strongly the relation holds, in the seed''s words (tx-0.2: core, strong, supporting); null when the seed does not say (v0.1). Weights are illustrative and never stored here.';
+comment on column taxonomy.mappings.attributes is 'The seed''s other mapping fields (introduced_in, review_reason, declared sensitivity), kept so nothing is lost. Never returned to members.';
 comment on column taxonomy.mappings.context_condition is 'Needs Matrix v0.2: when the mapping applies (requires_any, requires_all, excludes_any node ids of the same version, and a note); null applies always. A shared capability alone must not make unrelated content relevant.';
 comment on column taxonomy.mappings.review_status is 'proposed_active (an ordinary mapping proposed under delegated authority; in use), pending_human_review (not in use), active (confirmed by the recorded human reviewer; in use) or retired (not in use). Set on load (never active), changed only by taxonomy.review_mapping.';
 comment on column taxonomy.mappings.high_sensitivity is 'True when either end is of high sensitivity, or the seed marks the mapping so. Such a mapping is never proposed_active and becomes active only with a recorded human reviewer.';
@@ -205,8 +229,8 @@ begin
       raise exception 'a taxonomy version''s release and source never change';
     end if;
   else
-    if (new.version_id, new.from_id, new.relation, new.to_id, new.strength, new.context_condition, new.high_sensitivity)
-       is distinct from (old.version_id, old.from_id, old.relation, old.to_id, old.strength, old.context_condition, old.high_sensitivity) then
+    if (new.version_id, new.from_id, new.relation, new.to_id, new.strength, new.context_condition, new.high_sensitivity, new.attributes)
+       is distinct from (old.version_id, old.from_id, old.relation, old.to_id, old.strength, old.context_condition, old.high_sensitivity, old.attributes) then
       raise exception 'taxonomy mappings never change in place, except their review';
     end if;
   end if;
@@ -234,11 +258,13 @@ begin
                             (select pg_catalog.string_agg(pg_catalog.quote_literal(l.x), ', ' order by l.o) from unnest(v_list) with ordinality as l(x, o)));
 end $$;
 
--- The loader, as 20270104000000 with: a node's intention_type; a mapping's
--- strength, context (or context_condition), review_status (never active:
--- a load records no review) and sensitivity ('high' marks it so); the
--- context's node ids must resolve; the same mapping twice with different
--- attributes is refused.
+-- The loader, as 20270104000000 with: a node's intention_type (on the node or
+-- in its attributes); a mapping's strength, context (or context_condition),
+-- review_status (or the seed's status; never active: a load records no
+-- review), sensitivity ('high' marks it so) and other fields (attributes);
+-- the mappings an older loader withholds (source.withheld_mappings) loaded
+-- with their status; the context's node ids must resolve; the same mapping
+-- twice with different attributes is refused.
 create or replace function taxonomy.load_version(p_payload jsonb, p_actor text, p_reason text)
 returns bigint
 language plpgsql
@@ -252,6 +278,7 @@ declare
   v_bad text;
   v_nodes integer;
   v_maps integer;
+  v_all jsonb;
 begin
   if p_actor is null or char_length(v_reason) < 3 or char_length(v_reason) > 500 then
     raise exception 'reason_required' using errcode = 'P0001';
@@ -287,16 +314,27 @@ begin
   if v_bad is not null then
     raise exception 'invalid_taxonomy' using errcode = 'P0001', detail = 'Legacy slugs that are not interests (social.topics): ' || pg_catalog.left(v_bad, 400);
   end if;
+  -- Every mapping: those given, and those an older loader withheld (pending or retired), with their status.
+  if coalesce(pg_catalog.jsonb_typeof(p_payload #> '{source,withheld_mappings}'), 'array') <> 'array' then
+    raise exception 'invalid_taxonomy' using errcode = 'P0001', detail = 'source.withheld_mappings is a list.';
+  end if;
+  v_all := coalesce(p_payload -> 'mappings', '[]'::jsonb)
+           || coalesce((select pg_catalog.jsonb_agg(case when pg_catalog.jsonb_typeof(w) = 'object' and coalesce(w ->> 'review_status', w ->> 'status') is null
+                                                         then w || '{"review_status": "pending_human_review"}'::jsonb else w end)
+                        from pg_catalog.jsonb_array_elements(p_payload #> '{source,withheld_mappings}') w), '[]'::jsonb);
+  if pg_catalog.jsonb_array_length(v_all) > 20000 then
+    raise exception 'invalid_taxonomy' using errcode = 'P0001', detail = 'At most 20000 mappings.';
+  end if;
   -- A mapping is an object; the same one twice must say the same thing.
   select pg_catalog.string_agg(d.k, ', ') into v_bad
   from (select concat_ws(' ', m ->> 'from', m ->> 'relation', m ->> 'to') as k
-        from pg_catalog.jsonb_array_elements(coalesce(p_payload -> 'mappings', '[]'::jsonb)) m
+        from pg_catalog.jsonb_array_elements(v_all) m
         where pg_catalog.jsonb_typeof(m) = 'object'
         group by 1
         having count(distinct pg_catalog.jsonb_build_array(m -> 'strength', coalesce(m -> 'context', m -> 'context_condition'),
-                                                            m -> 'review_status', m -> 'sensitivity')) > 1) d;
+                                                            coalesce(m -> 'review_status', m -> 'status'), m -> 'sensitivity')) > 1) d;
   if v_bad is not null
-     or exists (select 1 from pg_catalog.jsonb_array_elements(coalesce(p_payload -> 'mappings', '[]'::jsonb)) m where pg_catalog.jsonb_typeof(m) <> 'object') then
+     or exists (select 1 from pg_catalog.jsonb_array_elements(v_all) m where pg_catalog.jsonb_typeof(m) <> 'object') then
     raise exception 'invalid_taxonomy' using errcode = 'P0001', detail = 'Mappings given twice with different attributes, or not objects: ' || pg_catalog.left(coalesce(v_bad, ''), 400);
   end if;
 
@@ -316,15 +354,16 @@ begin
            nullif(x ->> 'legacy_slug', ''),
            coalesce(case when x ->> 'sort_order' ~ '^-?[0-9]{1,9}$' then (x ->> 'sort_order')::integer end, (o - 1)::integer),
            coalesce(x -> 'attributes', '{}'::jsonb),
-           nullif(x ->> 'intention_type', '')
+           nullif(coalesce(x ->> 'intention_type', x #>> '{attributes,intention_type}'), '')
     from pg_catalog.jsonb_array_elements(p_payload -> 'nodes') with ordinality as e(x, o);
-    insert into taxonomy.mappings (version_id, from_id, relation, to_id, strength, context_condition, review_status, high_sensitivity)
+    insert into taxonomy.mappings (version_id, from_id, relation, to_id, strength, context_condition, review_status, high_sensitivity, attributes)
     select distinct on (m ->> 'from', m ->> 'relation', m ->> 'to')
            v_id, m ->> 'from', m ->> 'relation', m ->> 'to', nullif(m ->> 'strength', ''),
            case when pg_catalog.jsonb_typeof(coalesce(m -> 'context', m -> 'context_condition')) = 'null' then null
                 else coalesce(m -> 'context', m -> 'context_condition') end,
-           nullif(m ->> 'review_status', ''), coalesce(m ->> 'sensitivity' = 'high', false)
-    from pg_catalog.jsonb_array_elements(coalesce(p_payload -> 'mappings', '[]'::jsonb)) m
+           nullif(coalesce(m ->> 'review_status', m ->> 'status'), ''), coalesce(m ->> 'sensitivity' = 'high', false),
+           m - array['from', 'relation', 'to', 'strength', 'context', 'context_condition', 'review_status', 'status', 'review']
+    from pg_catalog.jsonb_array_elements(v_all) m
     order by m ->> 'from', m ->> 'relation', m ->> 'to';
     set constraints taxonomy.nodes_parent, taxonomy.nodes_merged immediate;
   exception when check_violation or foreign_key_violation or not_null_violation or unique_violation or string_data_right_truncation then
@@ -350,7 +389,7 @@ begin
   select pg_catalog.string_agg(distinct m.from_id || ' ' || m.relation || ' ' || m.to_id || ': ' || (x #>> '{}'), ', ') into v_bad
   from taxonomy.mappings m
   cross join lateral pg_catalog.jsonb_each(m.context_condition) e
-  cross join lateral pg_catalog.jsonb_array_elements(case when e.key = 'note' then '[]'::jsonb else e.value end) x
+  cross join lateral pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(e.value) = 'array' then e.value else '[]'::jsonb end) x
   where m.version_id = v_id and not exists (select 1 from taxonomy.nodes n where n.version_id = v_id and n.id = (x #>> '{}'));
   if v_bad is not null then
     raise exception 'invalid_taxonomy' using errcode = 'P0001', detail = 'Context conditions naming unknown nodes: ' || pg_catalog.left(v_bad, 400);
@@ -495,7 +534,7 @@ begin
   return coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                      'from', m.from_id, 'relation', m.relation, 'to', m.to_id, 'strength', m.strength, 'context', m.context_condition,
                      'review_status', m.review_status, 'high_sensitivity', m.high_sensitivity, 'reviewed_by', m.reviewed_by,
-                     'reviewed_at', m.reviewed_at)
+                     'reviewed_at', m.reviewed_at, 'attributes', m.attributes)
                    order by m.high_sensitivity desc, m.review_status, m.from_id, m.relation, m.to_id)
                    from taxonomy.mappings m
                    where m.version_id = p_version and (p_review_status is null or m.review_status = p_review_status)), '[]'::jsonb);

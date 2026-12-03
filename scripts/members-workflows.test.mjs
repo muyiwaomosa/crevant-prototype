@@ -210,7 +210,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // UX-004-05: the official account, sponsored distribution to several categories and the official account's acceptance refinements stay off member Production until UX-004 is approved for it.
   // SP-GAM-003 Production release (founder, Nov 29): the Connection Economy, the Discover corrections and the qualification basis guard are released, independent of the held ones.
   // SP-MVP-EXT-001 streams A, B and C (foundations, switches off): held until an authorized integrated release (classification: D03).
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000'])
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000'])
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -233,6 +233,9 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 integration (streams A, B and C: taxonomy, member focus store, creator profile store, classification queue,
   // reading sessions; all switches off): held together until an authorized integrated release (post-media first, for 20270104100000).
   assert.ok(!unheld.includes('20270104000000') && !unheld.includes('20270104100000') && !unheld.includes('20270104200000') && !unheld.includes('20270105000000') && !unheld.includes('20270106000000') && !unheld.includes('20270106500000'))
+  // SP-MVP-EXT-001 round 2, stream A2 (taxonomy v0.2 structure, member preferences, creator privacy, P18; switches off): held with them
+  // (post-media first: it must report creator_signals).
+  assert.ok(!unheld.includes('20270108000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))

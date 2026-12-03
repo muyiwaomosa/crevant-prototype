@@ -128,11 +128,11 @@ begin
   if e !~ 'invalid_taxonomy' then raise exception 'FAIL: a2 taxonomy: a high-sensitivity mapping was proposed active (%)', e; end if;
   e := pg_temp.load_err(jsonb_set(jsonb_set(p, '{release}', '"a2-bad5"'), '{mappings,5,context}', '{"requires_any": ["int.nowhere"]}'));
   if e !~ 'Context conditions naming unknown nodes' then raise exception 'FAIL: a2 taxonomy: a context naming an unknown node was accepted (%)', e; end if;
-  e := pg_temp.load_err(jsonb_set(jsonb_set(p, '{release}', '"a2-bad6"'), '{mappings,5,context}', '{"when": "always"}'));
+  e := pg_temp.load_err(jsonb_set(jsonb_set(p, '{release}', '"a2-bad6"'), '{mappings,5,context}', '{"when": "Always!"}'));
   if e !~ 'invalid_taxonomy' then raise exception 'FAIL: a2 taxonomy: a malformed context was accepted (%)', e; end if;
   e := pg_temp.load_err(jsonb_set(jsonb_set(p, '{release}', '"a2-bad7"'), '{mappings,8,strength}', '"weak"'));
   if e !~ 'different attributes' then raise exception 'FAIL: a2 taxonomy: the same mapping twice with different strengths was accepted (%)', e; end if;
-  e := pg_temp.load_err(jsonb_set(jsonb_set(p, '{release}', '"a2-bad8"'), '{mappings,0,strength}', '"huge"'));
+  e := pg_temp.load_err(jsonb_set(jsonb_set(p, '{release}', '"a2-bad8"'), '{mappings,0,strength}', '"Huge strength"'));
   if e !~ 'invalid_taxonomy' then raise exception 'FAIL: a2 taxonomy: an unknown strength was accepted (%)', e; end if;
   if exists (select 1 from taxonomy.versions where release like 'a2-bad%') then
     raise exception 'FAIL: a2 taxonomy: a refused load left a version behind';
