@@ -227,6 +227,11 @@ That reviewed change must also rehearse in Production order (the unheld set,
 then the released ones), because `scripts/db/members-workflow-test.sh` applies
 in version order.
 
+Prepared for 20261225000000 (the official account), round 3 stream O:
+`26-OFFICIAL-ACCOUNT-RELEASE.md`, `scripts/db/members-out-of-order-release.mjs`
+and its rehearsal `scripts/db/members-out-of-order-release-test.sh` (one named
+migration, one transaction, no `--include-all`; not applied anywhere hosted).
+
 ### 2.5 The member Production plan and apply steps
 
 * The plan, the apply and the throwaway rehearsal all build the same folder
