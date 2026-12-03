@@ -134,14 +134,14 @@ begin
   end if;
   -- app_claim_access is how membership is obtained (20261130000000), so it answers instead of refusing.
   n := pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']);
-  if n <> 272 then
-    raise exception 'FAIL: expected 272 member functions to refuse, checked %', n;
+  if n <> 279 then
+    raise exception 'FAIL: expected 279 member functions to refuse, checked %', n;
   end if;
   perform pg_temp.expect_error('select count(*) from social.posts', 'permission denied', 'N reading social.posts directly');
   perform pg_temp.expect_error('select count(*) from ops.member_access', 'permission denied', 'N reading memberships');
   perform pg_temp.expect_error('select count(*) from social.visible_members', 'permission denied', 'N reading the visible member list');
   perform pg_temp.expect_error('update public.profiles set display_name = ''x'' where id = auth.uid()', 'permission denied', 'N writing their profile directly');
-  raise notice 'PASS: signed in without pilot membership, all 272 member functions refuse (no_pilot_access) and no table is reachable';
+  raise notice 'PASS: signed in without pilot membership, all 279 member functions refuse (no_pilot_access) and no table is reachable';
 end $$;
 commit;
 
