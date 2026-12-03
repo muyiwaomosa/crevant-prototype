@@ -63,3 +63,8 @@ See DELEGATED-DECISIONS.md for decisions taken and those reserved.
 ## UX-48 (Dec 3)
 
 Superseded by the revised loyalty strategy (founder decision). Production rewards stay paused; gam2-v1 is not activated. Immediate, server-confirmed points recognition carries into the new loyalty model as a mandatory requirement. The activation plan `UX-48-POINTS-ACTIVATION.md` (on PR #196's branch) is kept for reference only and will not be executed.
+
+
+## Release closed (Dec 3)
+
+Founder accepted all ten Production checks; PR #196 merged (271fdf5) and deployed by Vercel at 14:23 UTC. UX-49 and UX-51 accepted; UX-50 implemented, activation and functional acceptance pending Privacy Notice 1.1; UX-48 superseded by SP-MVP-EXT-001. Main reopened under release governance. See RELEASE-CLOSURE.md.

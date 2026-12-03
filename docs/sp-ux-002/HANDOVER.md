@@ -1,17 +1,18 @@
 # SP-UX-002 founder handover
 
 Updated Dec 2, 2026. Prepared under delegated implementation authority; nothing
-here is a founder approval. Production today: frontend `main` ba98b99 live
+here is a founder approval. Production today: frontend `main` 271fdf5 live (PR #196 on top of ba98b99)
 (PR #193, the PR #194 compatibility fix and the PR #195 compatibility guard),
 database through 20261231920000 after G3 (apply run 46888973655, checks passed,
 0 skipped, 5 held), rewards paused, unified economy off, advertising off,
 registration closed, no new policies published.
 
-**Release not closed.** Your Production acceptance found four issues (UX-48 to
-UX-51). They are being corrected as one consolidated correction release on
-`claude/sp-ux-002-corrections` (Home and Profile) plus the points activation
-plan on `claude/sp-ux-002-points-activation`. Main stays frozen for anything
-else until that release is accepted.
+**Release closed Dec 3, 2026** (founder acceptance of all ten Production
+checks; PR #196 merged as 271fdf5 and deployed). UX-49 and UX-51 accepted;
+UX-50 implemented, activation pending Privacy Notice 1.1; UX-48 superseded by
+the SP-MVP-EXT-001 loyalty strategy. Main is reopened under release governance.
+Record: `RELEASE-CLOSURE.md`. Activation items carried into the revised MVP
+plan. Focus now: SP-MVP-EXT-001.
 
 ## 0. New: SP-MVP-EXT-001 scope extension (Dec 3)
 
@@ -47,7 +48,7 @@ fully integrated app. Exact steps: **DATABASE-RELEASE.md**.
 | R2 | Production check run (G2): **done**, runs 46883436311 and 46884840221 | P1 |
 | R3 | Backup time recorded before G3: **done** | Section 4 |
 | R4 | Production apply (G3): **done**, run 46888973655 at ba98b99 | P2 |
-| R5 | Acceptance corrections UX-48 to UX-51 as one release, then your Production smoke | Correction release PR (to follow) |
+| R5 | Acceptance corrections UX-48 to UX-51 (PR #196) and your Production smoke: **done**, accepted Dec 3 | RELEASE-CLOSURE.md |
 
 No Edge Function deployment, switch, policy or activation is part of this
 release.
