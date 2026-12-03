@@ -19,7 +19,7 @@ compatibility sweep stay mandatory).
 | Database release | G1 staging apply run 46875013657; G2 member check runs 46883436311 and 46884840221 at ba98b99; G3 member Production apply run 46888973655 at ba98b99 (all five migrations through 20261231920000 applied, checks passed, 0 skipped, 5 held) |
 | Integrated frontend | PR #193 (merged), compatibility fix PR #194 (merged as dddcfc9), compatibility guard PR #195 (merged as ba98b99) |
 | Correction release | PR #196 (UX-48 to UX-51, Production marker 20261231920000, allowlist reconciled), merged Dec 3 14:22 UTC as 271fdf5 |
-| PR #196 checks before merge | App, Database, Integration, Browser, Production compatibility, Public site: all success (head a23d7bd, then docs-only 8f9de31) |
+| PR #196 checks | Before merge: all six jobs success (head a23d7bd, then docs-only 8f9de31). After merge on main 271fdf5: App, Database, Integration, Browser, Production compatibility and Public site all success |
 | Production deployment | Vercel splitpost-app deployment for 271fdf5: success at 14:23 UTC (vercel.com/crevant/splitpost-app/9VzJncmaDaXXi3Qk2H77Hj9BwE4A) |
 | Founder Production acceptance | All ten checks passed (Dec 3): Home without filter strip with relationship feed, own posts excluded, reposts once, Clique strip; Profile Cobalt Signature header with default cover, no duplicated rows; Insights and Settings in the header; Help first and Sign out last in Settings; own follow lists; points paused, no cover upload, no advertising |
 
