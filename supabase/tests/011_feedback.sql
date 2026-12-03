@@ -104,7 +104,9 @@ begin
                               'app_founder_set_classifier_rules',
                               -- 20270110000000 adds the loyalty hold resolution, reversal, signal, overview and reconciliation functions; checked in 071.
                               'app_founder_loyalty_resolve_hold', 'app_founder_loyalty_reverse', 'app_founder_loyalty_signal',
-                              'app_founder_loyalty_resolve_signal', 'app_founder_loyalty_overview', 'app_founder_loyalty_reconciliation'))
+                              'app_founder_loyalty_resolve_signal', 'app_founder_loyalty_overview', 'app_founder_loyalty_reconciliation',
+                              -- 20270111000000 adds the Discover ranking versions (read, propose, activate); checked in 073.
+                              'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose', 'app_founder_discover_ranking_activate'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

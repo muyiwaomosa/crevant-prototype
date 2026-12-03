@@ -109,6 +109,11 @@ begin
     members := members || 'public.app_set_member_introduction(text[])'::text;
   end if;
   allowed := array(select to_regprocedure(m)::oid from unnest(members) m) || 'ops.reapply_focus_deletions(jsonb, timestamptz)'::regprocedure::oid;
+  -- SP-MVP-EXT-001 stream D (20270111000000): Discover's one reader of the focus store, behind the
+  -- focus_areas switch, the pause and consent (checked in 073); server only, never ads (074).
+  if to_regprocedure('discover.focus_selections(uuid)') is not null then
+    allowed := allowed || 'discover.focus_selections(uuid)'::regprocedure::oid;
+  end if;
   readers := array(
     select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema', 'focus')
@@ -128,7 +133,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: member focus store: %', bad;
   end if;
-  raise notice 'PASS: member focus store: switch focus_areas is %; nobody but the owner reaches the schema (not members, visitors or the service key, so no edge function, ads, classification, creator insights or Home code); no function, view or policy reads it except its eight member functions (own data only, setters behind the switch and rate limited) and the restore function; rows go with the account; removals and pauses reach the deletion register',
+  raise notice 'PASS: member focus store: switch focus_areas is %; nobody but the owner reaches the schema (not members, visitors or the service key, so no edge function, ads, classification, creator insights or Home code); no function, view or policy reads it except its eight member functions (own data only, setters behind the switch and rate limited), the restore function and Discover''s guarded reader (when 20270111000000 is applied); rows go with the account; removals and pauses reach the deletion register',
     case when (select enabled from ops.feature_switches where feature = 'focus_areas') then 'ON' else 'off' end;
 end $$;
 

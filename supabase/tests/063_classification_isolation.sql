@@ -24,7 +24,10 @@ declare
     -- direct versus derived comparison and rules. Checks 069 and 070 hold them to the same isolation.
     'public.app_propose_post_label', 'public.app_withdraw_label_proposal', 'public.app_my_label_proposals',
     'public.app_founder_label_proposals', 'public.app_founder_label_proposal_decide', 'public.app_founder_outcome_comparison',
-    'public.app_founder_set_classifier_rules'];
+    'public.app_founder_set_classifier_rules',
+    -- SP-MVP-EXT-001 stream D (20270111000000): Discover's two guarded label readers (accepted or confirmed only,
+    -- switch on, shadow mode off; observed creator topics only after the P18 opt-in; checked in 073). Server only.
+    'discover.post_labels', 'discover.creator_observed_topics'];
   readers text[];
   views text[];
   nosy text[];
