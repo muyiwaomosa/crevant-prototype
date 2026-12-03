@@ -2303,7 +2303,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 10,
       "status": "active",
       "note": "Reveals employer or occupation when described."
@@ -2317,7 +2317,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 20,
       "status": "active",
       "note": "May reveal life events; description optional."
@@ -2331,7 +2331,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 30,
       "status": "active",
       "note": "Self-declared; never shown as a credential (CR-12)."
@@ -2345,7 +2345,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 40,
       "status": "active"
     },
@@ -2358,7 +2358,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 50,
       "status": "active",
       "note": "Religious belief is special category data: private by default, never used for ads or inference, public only by the creator's explicit choice."
@@ -2372,7 +2372,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 60,
       "status": "active"
     },
@@ -2385,7 +2385,7 @@
       "verification_supported": false,
       "verified_value_reserved": "verified",
       "public_default": false,
-      "description_max_chars": 140,
+      "description_max_chars": 200,
       "sort_order": 70,
       "status": "active"
     }
