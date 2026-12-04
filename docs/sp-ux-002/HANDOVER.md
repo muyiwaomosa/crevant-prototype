@@ -21,9 +21,11 @@ recorded as a deviation in `R5-AUTHORIZATION.md` section 8). Done: step 2
 frontend (`main` 9b1ab72, founder checks passed), step 3 post-media v5
 (check 47394951214, verify 47398402856), step 4 out of order 20261225000000
 (verify 47399518835, apply 47402825438, queries as expected, official account
-not set up). Now: PR-B #210, then the plan (exactly 15), the apply, PR-C
-(`claude/production-release-c` holds the post-media ledger record). Every
-switch off.
+not set up), step 5 PR-B #210 (`main` 20e96f5), CI fix PR #212 (verify job
+timeout 30 minutes; `main` 7d1c075), step 6 plan 47437666488 (exactly 15),
+step 7 apply 47441635158 (passed; 133 checks; your queries: 12 switches false,
+handover not recorded, 4 held untouched). Now: PR-C #211, then the final
+`check`. Every switch off.
 
 ## 0a. Dec 4: loyalty acceptance
 
