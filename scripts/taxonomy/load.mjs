@@ -292,7 +292,15 @@ export function main(argv) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const r = main(process.argv.slice(2))
+  // exitCode, never process.exit(): stdout to a pipe is written asynchronously,
+  // and exiting at once cut the payload (about 312 KB for tx-0.2) at the
+  // 65,536-byte pipe buffer. Node exits on its own once the write has drained.
+  process.exitCode = r.code
+  // A reader that stops early (| head) is not a crash: report it and fail.
+  process.stdout.on('error', (e) => {
+    process.stderr.write(`error: cannot write the output: ${e.code ?? e.message}\n`)
+    process.exitCode = 1
+  })
   if (r.err) process.stderr.write(r.err)
   if (r.out) process.stdout.write(r.out)
-  process.exit(r.code)
 }

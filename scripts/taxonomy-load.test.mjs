@@ -5,9 +5,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildPayload, DEFAULT_DIR, main, toSql } from './taxonomy/load.mjs'
+
+const LOADER = fileURLToPath(new URL('./taxonomy/load.mjs', import.meta.url))
 
 const needs = {
   kind: 'needs-matrix', release: 'tx-test', version: '0.1',
@@ -232,4 +236,81 @@ test('an aspiration intention type (tx-0.2) is kept in attributes and validated:
   const { errors } = buildPayload(docs(bad, content))
   assert.ok(errors.some((e) => e.includes('goal.career.growth.promoted: unknown intention type "fix"')), errors.join('\n'))
   assert.ok(errors.some((e) => e.includes('dim.career: only an aspiration (goal) has an intention type')), errors.join('\n'))
+})
+
+// The loader is run as `node scripts/taxonomy/load.mjs ... | psql` or `| pbcopy`.
+// It used to end with process.exit(), which cut piped output at the
+// 65,536-byte pipe buffer (the tx-0.2 payload is about 312 KB); the database's
+// jsonb cast then refused the truncated text. These run it as a real child
+// process with stdout piped and a payload well past that size.
+const runPiped = (args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [LOADER, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const out = []
+  let err = ''
+  child.stdout.on('data', (c) => out.push(c))
+  child.stderr.on('data', (c) => { err += c })
+  child.on('error', reject)
+  child.on('close', (code) => resolve({ code, out: Buffer.concat(out), err }))
+})
+
+const bigSeeds = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'taxonomy-pipe-'))
+  const big = structuredClone(content)
+  for (let i = 0; i < 1500; i++) {
+    big.topics.push({ id: `top.filler_${i}`, interest: 'int.career', label: `Filler topic ${i}`, description: 'x'.repeat(120) })
+  }
+  writeFileSync(join(dir, 'needs.json'), JSON.stringify(needs))
+  writeFileSync(join(dir, 'content.json'), JSON.stringify(big))
+  return dir
+}
+
+test('piped stdout carries the whole payload (JSON), not the first 65,536 bytes', async () => {
+  const dir = bigSeeds()
+  try {
+    const r = await runPiped([dir])
+    assert.equal(r.code, 0, r.err)
+    const expected = main([dir])
+    assert.ok(Buffer.byteLength(expected.out) > 4 * 65536, 'fixture is large enough to overflow a pipe buffer')
+    assert.equal(r.out.length, Buffer.byteLength(expected.out))
+    const payload = JSON.parse(r.out.toString('utf8'))
+    assert.equal(payload.nodes.length, JSON.parse(expected.out).nodes.length)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('piped stdout carries the whole SQL statement (--sql), not the first 65,536 bytes', async () => {
+  const dir = bigSeeds()
+  try {
+    const r = await runPiped(['--sql', '--reason', 'pipe test', dir])
+    assert.equal(r.code, 0, r.err)
+    const expected = main(['--sql', '--reason', 'pipe test', dir])
+    assert.equal(r.out.length, Buffer.byteLength(expected.out))
+    const sql = r.out.toString('utf8')
+    assert.ok(sql.endsWith("$taxonomy$);\n"), 'the statement is complete')
+    const json = sql.slice(sql.indexOf('$taxonomy$') + '$taxonomy$'.length, sql.indexOf('$taxonomy$::jsonb'))
+    assert.ok(JSON.parse(json).nodes.length > 1500)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a refusal still exits 1 through a pipe, with the reasons on stderr', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'taxonomy-pipe-'))
+  try {
+    writeFileSync(join(dir, 'bad.json'), '{ not json')
+    const r = await runPiped([dir])
+    assert.equal(r.code, 1)
+    assert.equal(r.out.length, 0)
+    assert.match(r.err, /not valid JSON/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the real seeds arrive whole through a pipe', { skip: !existsSync(DEFAULT_DIR) }, async () => {
+  const r = await runPiped([DEFAULT_DIR])
+  assert.equal(r.code, 0, r.err)
+  assert.equal(r.out.length, Buffer.byteLength(main([DEFAULT_DIR]).out))
+  assert.ok(JSON.parse(r.out.toString('utf8')).nodes.length > 0)
 })
