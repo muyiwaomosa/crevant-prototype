@@ -121,6 +121,28 @@ for policies in none current; do
   echo "PASS: LOYALTY ACCEPTANCE: PASS with policy requirements $policies; nothing kept"
 done
 
+# Staging with no fixture yet, after the handover and with member documents required: the review fixture's loyalty
+# journey makes the accounts (as registrations, documents accepted), never leaving the gate open; the acceptance passes.
+fx() { STAGING_FOUNDER_ACCOUNT_ID=$F STAGING_FIXTURE_MEMBER_EMAIL=la-supporter@example.test \
+       psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode="$1" -v journey="$2" -f scripts/db/staging-review-fixture.sql 2>&1; }
+out=$(fx remove supporter) || fail "the fixture did not remove: $(tail -3 <<<"$out")"
+[ "$(q "select count(*) from auth.users where raw_user_meta_data ->> 'staging_review_fixture' = 'true'")" = 0 ] || fail "fixture accounts left"
+out=$(fx seed supporter || true)
+grep -q "did not reach review" <<<"$out" || fail "the supporter journey was expected to stop after the handover: $(tail -2 <<<"$out")"
+out=$(fx seed loyalty) || fail "the loyalty journey did not seed: $(grep -m2 -E 'ERROR|DETAIL' <<<"$out")"
+grep -q "15 supporting accounts, all active testers" <<<"$out" || fail "the loyalty journey did not report its accounts"
+[ "$(q "select external_access_approved from ops.member_launch_settings where id")" = f ] || fail "the gate is not closed after the loyalty journey"
+[ "$(q "select count(*) from ops.policy_acceptances a join auth.users u on u.id = a.user_id
+        where u.email like 'review-fixture-%@staging-fixture.invalid' and a.source = 'registration'")" = 30 ] \
+  || fail "the fixture accounts did not accept the required documents at registration"
+out=$(fx seed loyalty) || fail "the loyalty journey is not repeatable"
+[ "$(q "select count(*) from auth.users where raw_user_meta_data ->> 'staging_review_fixture' = 'true'")" = 16 ] || fail "a repeat seed added accounts"
+before=$(state)
+out=$(accept)
+grep -q "LOYALTY ACCEPTANCE: PASS" <<<"$out" || { echo "$out" | grep -E "FAIL|ERROR" >&2; fail "the acceptance did not pass on the loyalty journey's accounts"; }
+[ "$(state)" = "$before" ] || fail "the acceptance left something behind (loyalty journey)"
+echo "PASS: the review fixture's loyalty journey seeds after the handover with documents required; LOYALTY ACCEPTANCE: PASS; nothing kept"
+
 # Refused without all 15 fixture accounts (one renamed for this check, then put back), changing nothing.
 q "update auth.users set email = 'moved-' || email where email = 'review-fixture-creator-10@staging-fixture.invalid'" >/dev/null
 before=$(state)
