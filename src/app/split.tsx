@@ -84,8 +84,8 @@ export function MySplitPage() {
           </div>
           {/* UX-41: points recorded but not counted yet, apart from the score (with loyalty on: in the hero). */}
           {!loyalty && <PendingNote />}
-          {/* L4: after the handover, R11's three instructions where 10a shows them. */}
-          {legacyRetired && <LoyaltyHowItWorks />}
+          {/* L4: after the handover (or with loyalty on), the lead, R11's three instructions and what counts, where 10a shows them. */}
+          {(legacyRetired || loyalty !== null) && <LoyaltyHowItWorks />}
           <div className="grid gap-3" data-testid={unified ? 'split-unified' : 'split-goals'}>
             {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
             <div id="split" className="scroll-mt-20" data-testid="split-qualify">

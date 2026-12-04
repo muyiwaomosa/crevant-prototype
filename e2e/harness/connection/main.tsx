@@ -209,7 +209,7 @@ if (loyalty) {
   Object.assign(known, {
     loyaltySummary: async () => ({
       points: { available: balance, pending: 4, base: 32, bonus: 20 }, rewardsPaused: false, earningStatus: 'earning',
-      earningStatusExplanation: 'You are earning points on every eligible post from your Clique.', earningStatusReviewBy: null,
+      earningStatusExplanation: 'You are earning points by keeping up with your Clique.', earningStatusReviewBy: null,
       configVersion: 'loyalty-eb2', configApproved: false, creators: [],
     }),
     pointsBalance: async () => ({ balance, pending: 4, redeemable: false, sources: [] }),

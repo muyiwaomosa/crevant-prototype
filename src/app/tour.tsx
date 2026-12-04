@@ -131,7 +131,7 @@ export const TOUR_COPY = {
         `Saves, meaningful comments, reposts and watched videos earn Connection Points.${likesEarnPoints ? '' : ' Likes don’t.'} Your score and progress update as points are confirmed. Tap the chip to Boost your score.`,
       /** After the legacy handover (20270116000000). */
       loyalty:
-        'Collect points: earn points when you enjoy eligible new posts from your Clique. Every eligible post counts, however many you enjoy. Unlock more: stay connected with a creator to unlock a Points boost. Your balance updates as points are confirmed.',
+        'Earn points by keeping up with your Clique. Every new post you enjoy from them counts, and staying connected with a creator unlocks a Points boost. Tap the chip for how points work.',
     },
     split: {
       title: 'My Split',

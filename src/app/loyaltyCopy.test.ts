@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { BUDGET_USED_LINE, HOW_POINTS_WORK, PENDING_DETAIL, activityTitle, cardFeedback, dayMonth, earningStatusLabel, nextSlotLine, slotNotEarningLine, toastFeedback, todayFrom } from './loyaltyCopy'
+import { BUDGET_USED_LINE, HOW_POINTS_WORK, PENDING_DETAIL, POINTS_DETAILS, POINTS_LEAD, activityTitle, cardFeedback, dayMonth, earningStatusLabel, nextSlotLine, slotNotEarningLine, toastFeedback, todayFrom } from './loyaltyCopy'
 import { TOUR_STEPS, type TourFigures } from './tour'
 
 const award = (over: Partial<LoyaltyAward> = {}): LoyaltyAward => ({
@@ -10,18 +10,28 @@ const award = (over: Partial<LoyaltyAward> = {}): LoyaltyAward => ({
 })
 
 describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 06 R11)', () => {
+  it('the lead is the plain proposition, and no prominent line uses rule terms', () => {
+    expect(POINTS_LEAD).toBe('Earn points by keeping up with your Clique.')
+    const prominent = [POINTS_LEAD, BUDGET_USED_LINE, PENDING_DETAIL, ...HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)]
+    for (const line of prominent) expect(line).not.toMatch(/eligib|qualif|canonical|config|emergency|cooldown/i)
+    // The detail stays, in plain words, behind "How points work".
+    expect(POINTS_DETAILS.map((d) => d.key)).toEqual(['new', 'read', 'once', 'boost', 'paused', 'pending', 'slots'])
+    expect(POINTS_DETAILS.find((d) => d.key === 'new')!.text).toContain('within 7 days')
+    for (const d of POINTS_DETAILS) expect(d.text).not.toMatch(/eligib|qualif|canonical|config|emergency|cooldown/i)
+  })
+
   it('R11: the three instructions, exactly', () => {
     expect(HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)).toEqual([
       'Choose your favourites. Add the creators you love to your Clique. You can have up to 25.',
-      'Collect points. Earn points when you enjoy eligible new posts from your Clique. Every eligible post counts, however many you enjoy.',
+      'Collect points. Earn points when you enjoy new posts from your Clique. Every new post counts, however many you enjoy.',
       'Unlock more. Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up with.',
     ])
   })
 
   it('09a: a confirmed award on the card and in the toast', () => {
     expect(cardFeedback(award(), { inClique: true })).toEqual({ tone: 'confirmed', text: '+4 points · confirmed', extra: undefined })
-    expect(toastFeedback(award(), 'Lena Ortiz')).toEqual({ title: '+4 Connection Points', detail: 'Eligible post from Lena · confirmed' })
-    expect(toastFeedback(award())).toEqual({ title: '+4 Connection Points', detail: 'Eligible post · confirmed' })
+    expect(toastFeedback(award(), 'Lena Ortiz')).toEqual({ title: '+4 Connection Points', detail: 'For keeping up with Lena · confirmed' })
+    expect(toastFeedback(award())).toEqual({ title: '+4 Connection Points', detail: 'For keeping up with your Clique · confirmed' })
     // A replay of an earlier answer says nothing new.
     expect(toastFeedback(award({ replayed: true }))).toBeNull()
   })
@@ -29,8 +39,8 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
   it('09c: the weekly bonus collected, base continues', () => {
     const a = award({ explanationKey: 'bonus_used_up_still_earning_base' })
     expect(cardFeedback(a, { inClique: true })).toEqual({ tone: 'confirmed', text: '+4 points · confirmed', extra: BUDGET_USED_LINE })
-    expect(BUDGET_USED_LINE).toBe("You've collected this week's Points boost. You're still earning points on every eligible post.")
-    expect(toastFeedback(a)).toEqual({ title: '+4 Connection Points', detail: 'Still earning on every eligible post' })
+    expect(BUDGET_USED_LINE).toBe("You've collected this week's Points boost. You're still earning points on every new post from your Clique.")
+    expect(toastFeedback(a)).toEqual({ title: '+4 Connection Points', detail: 'Still earning on every new post' })
   })
 
   it('09d: pending a check, never in the balance', () => {
@@ -43,6 +53,7 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
     const none = (key: string, over: Partial<LoyaltyAward> = {}) => award({ status: 'not_awarded', awarded: false, total: 0, base: 0, explanationKey: key, explanation: 'x', ...over })
     expect(cardFeedback(none('already_earned_for_this_post'), { inClique: true })?.text).toBe('Already earned')
     expect(cardFeedback(none('posted_before_creator_joined_clique'), { inClique: true, creator: 'Maya Chen' })?.text).toBe('Posted before you added Maya')
+    expect(cardFeedback(none('only_new_posts_are_eligible'), { inClique: true })?.text).toBe('Only new posts earn points')
     expect(cardFeedback(none('already_earned_for_this_post'), { inClique: false })).toBeNull()
     expect(toastFeedback(none('already_earned_for_this_post'))).toBeNull()
   })
@@ -82,7 +93,8 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
     const points = TOUR_STEPS.find((s) => s.key === 'points')!.body(f)
     expect(connect).toContain('You can have up to 25.')
     expect(connect).not.toMatch(/times|count for more|after \d+ hours|short wait/)
-    expect(points).toContain('Every eligible post counts, however many you enjoy.')
+    expect(points).toContain('Earn points by keeping up with your Clique.')
+    expect(points).not.toMatch(/eligib/i)
     for (const s of TOUR_STEPS) expect(s.body(f)).not.toMatch(/daily limit|limits apply|a day|Saves, meaningful comments|×/i)
     // Before the handover (member Production today), the tour is unchanged.
     const before = { legacyRetired: false, progress: { cliqueMultiplier: 5, cliqueMinAgeHours: 24 } } as unknown as TourFigures
