@@ -8,6 +8,12 @@ import { ALLOWLIST, ROOT, accepts, appliedSet, callsInSource, check, definedFunc
 
 const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rpcs
 const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
+// The allowlist as it stood between the release recording PR (PR-B) and the apply recording PR (PR-C): the
+// before-release allowlist without the official account's entries (20261225000000, released out of order).
+// Pinned so the pre-G3 scenarios below keep the functions that were still ahead of member Production then,
+// whatever the repository's allowlist holds after later applies are recorded.
+const BEFORE_RELEASE_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const preApplyAllowlist = Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000')))
 
 // Member Production before G3 (Dec 2, 2026): applied through 20261231600000, with the entries
 // that apply resolved. Pinned here so these tests keep exercising a function that is ahead of
@@ -51,7 +57,7 @@ const PRE_G3_ENTRIES = {
     "note": "pre-G3 fixture: app_founder_ads_lifecycle"
   }
 }
-const preG3Allowlist = { ...realAllowlist, ...PRE_G3_ENTRIES }
+const preG3Allowlist = { ...preApplyAllowlist, ...PRE_G3_ENTRIES }
 const preG3Without = (key) => Object.fromEntries(Object.entries(preG3Allowlist).filter(([k]) => k !== key))
 
 test('the current repository passes: every call member Production lacks is allowlisted, and no entry is stale', () => {
@@ -77,7 +83,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20261231920000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270116000000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -207,6 +213,9 @@ test('the member Production release: the recording PRs remove exactly the entrie
       mkdirSync(dirname(join(dir, f)), { recursive: true })
       cpSync(join(ROOT, f), join(dir, f))
     }
+    // appliedThrough as it stood before the apply of the fifteen (the ads lifecycle, G3).
+    const schemaFile = join(dir, 'config/member-production-schema.json')
+    writeFileSync(schemaFile, JSON.stringify({ ...JSON.parse(readFileSync(schemaFile, 'utf8')), appliedThrough: '20261231920000' }, null, 2) + '\n')
     // The lists and allowlist as they stood before the release (scripts/fixtures/members-before-release).
     const before = join(ROOT, 'scripts/fixtures/members-before-release')
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(before, f), join(dir, 'supabase', f))
@@ -225,21 +234,23 @@ test('the member Production release: the recording PRs remove exactly the entrie
     assert.equal(official.length, 8)
     const b = run(dir)
     // The repository records the release (PR-B): its applied set is the test copy's, 20261225000000 included.
-    assert.deepEqual(b.applied, appliedSet(), 'the applied set gains 20261225000000 only')
+    assert.deepEqual(b.applied, appliedSet(ROOT, '20261231920000'), 'the applied set gains 20261225000000 only')
     assert.ok(b.applied.some((f) => f.startsWith('20261225000000')))
     assert.deepEqual([...new Set(named(b.problems))].sort(), official, b.problems.join('\n'))
     assert.deepEqual(run(dir, { allowlist: Object.fromEntries(Object.entries(beforeAllowlist).filter(([k]) => !official.includes(k))) }).problems, [])
     // After the apply recording PR: appliedThrough 20270116000000.
     const all = ofRelease(released)
     const c = run(dir, { appliedThrough: '20270116000000' })
-    assert.equal(c.applied.length, appliedSet().length + released.length - 1)
-    // The repository's allowlist is the one left after the release recording PR.
-    assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(beforeAllowlist).filter((k) => !official.includes(k)).sort())
+    assert.equal(c.applied.length, appliedSet(ROOT, '20261231920000').length + released.length - 1)
+    // The repository records the apply (PR-C): its applied set is the test copy's.
+    assert.deepEqual(c.applied, appliedSet())
     assert.deepEqual([...new Set(named(c.problems))].sort(), all, c.problems.join('\n'))
     const left = Object.fromEntries(Object.entries(beforeAllowlist).filter(([k]) => !all.includes(k)))
     assert.deepEqual(run(dir, { appliedThrough: '20270116000000', allowlist: left }).problems, [])
     // What stays ahead of member Production after the release: only the held waitlist invitations (20261224000000).
     assert.deepEqual([...new Set(Object.values(left).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+    // The repository's allowlist is the one left after the apply recording PR.
+    assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).sort())
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
