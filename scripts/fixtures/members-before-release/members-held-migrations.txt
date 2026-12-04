@@ -1,0 +1,38 @@
+# Migrations held back from MEMBER PRODUCTION (reviewed changes only).
+#
+# A held migration is applied to staging as usual but is never pushed to
+# member Production: the plan and the apply both leave it out of the
+# migration folder and name it in their logs, the pending list and the
+# "every migration is recorded" check ignore it, and its shared check is
+# reported as held. Releasing one is a reviewed change that removes its line.
+#
+# Rules (scripts/db/members-subset.sh fails the workflow otherwise):
+#   * one line per migration: <version> <reason>
+#   * the version is an existing, approved migration after the launch gate
+#     (20261129000000)
+#   * held migrations are the newest ones: nothing that would be pushed may be
+#     newer than a held migration (it could depend on it), except the reviewed
+#     exceptions in supabase/members-independent-migrations.txt
+#   * a held migration must not already be recorded on member Production
+#
+# Format: <14-digit version> <reason>
+20261223000000 BL-009 waitlist handoff: held until the waitlist to member journey is approved for member Production (founder, Nov 28, 2026)
+20261224000000 BL-009 waitlist review and invitations: held until the waitlist to member journey is approved for member Production (founder, Nov 28, 2026)
+20261225000000 UX-004-05 official account and official distribution: held until the founder approves it for member Production (Production deployment is separately governed)
+20261226000000 UX-004-05 sponsored distribution to several categories: held until UX-004 is approved for member Production (founder decision pending)
+20261227000000 SP-UX-004 official account safeguards, bio and link: held until the founder approves SP-UX-004 for member Production
+20270104000000 SP-MVP-EXT-001 stream A taxonomy foundation (switches off): held until an authorized integrated SP-MVP-EXT-001 release for member Production
+20270104100000 SP-MVP-EXT-001 stream A member focus store (switch focus_areas off): held until an authorized integrated SP-MVP-EXT-001 release; post-media must be redeployed first (it must accept the focus_areas deletion register kind)
+20270104200000 SP-MVP-EXT-001 stream A creator profile store (switch creator_profiles off): held until an authorized integrated SP-MVP-EXT-001 release for member Production
+20270105000000 SP-MVP-EXT-001 stream B content classification queue (foundations, switch content_classification off): held until the founder approves classification for member Production (decision D03)
+20270106000000 SP-MVP-EXT-001 stream C reading sessions, LR-03 foundations (switch reading_sessions off): held until an authorized integrated SP-MVP-EXT-001 release for member Production
+20270106500000 SP-MVP-EXT-001 integration of streams A, B and C (classifier snapshot, observed creator profile, founder backfill; existing switches, off): held with the five stream migrations until an authorized integrated release
+20270108000000 SP-MVP-EXT-001 round 2 stream A2 taxonomy v0.2 structure, member preferences, creator profile privacy and the P18 opt-in (switches member_preferences and observed_summary_consent off): held with the SP-MVP-EXT-001 migrations until an authorized integrated release; post-media must be redeployed first (it must report the creator_signals deletion register kind)
+20270109000000 SP-MVP-EXT-001 B2 classification corrections (creator correction proposals, hybrid outcomes and capabilities, meaningful-content rules, real provider gate; switches label_proposals, classification_outcomes and classification_real_provider off): held with the stream migrations until the founder approves classification for member Production (decision D03)
+20270110000000 SP-MVP-EXT-001 C2 configurable Clique loyalty engine (foundations, switch clique_loyalty off, illustrative configuration not approved): held until the founder approves a loyalty configuration and an authorized integrated SP-MVP-EXT-001 release
+20270111000000 SP-MVP-EXT-001 stream D intentional Discover ranking (FR-01 foundations, switch goal_discover off; reads the held taxonomy, focus, creator profile and classification stores): held until an authorized integrated SP-MVP-EXT-001 release
+20270112000000 SP-MVP-EXT-001 round 3 stream T taxonomy review, high sensitivity focus consent, Discover settings on the deletion register and in the access copy (switch taxonomy_delegated_review off): held with the SP-MVP-EXT-001 migrations until an authorized integrated release; post-media must be redeployed first (it must report the discover_settings deletion register kind)
+20270113000000 SP-MVP-EXT-001 round 3 stream L loyalty structure and integrity governance on the C2 engine (staging candidate loyalty-eb2 behind an explicit operator step, founder or delegate emergency controls with review dates, consistency on earlier readings, guarded safety exceptions, review hold expiry; nothing approved, switch clique_loyalty stays off): held with 20270110000000 until the founder approves a loyalty configuration and an authorized integrated release
+20270114000000 SP-MVP-EXT-001 round 3 stream A classification fail closed (the gate refuses an external provider without prices; no new switch): held with the classification migrations until the founder approves classification for member Production (decision D03)
+20270115000000 SP-MVP-EXT-001 round 3 release governance privacy defect fix: app_my_audience suppresses follow source counts below the provisional minimum in ops.privacy_thresholds (no switch, uses nothing held): held with the SP-MVP-EXT-001 migrations until an authorized release; the app keeps its own suppression for member Production meanwhile
+20270116000000 SP-MVP-EXT-001 round 3 legacy handover defect fix (approved by the founder Dec 4): legacy gam2-v1 content and engagement issuance stops once clique_loyalty is enabled, one way, owner-only restore; qualified referral awards unchanged; app_features names legacy_content_retired: held with 20270110000000 and 20270112000000 until the founder approves a loyalty configuration and an authorized integrated release
