@@ -4,7 +4,9 @@
 // seeds too, when docs/sp-mvp-ext-001/taxonomy is on this branch.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildPayload, DEFAULT_DIR, main, toSql } from './taxonomy/load.mjs'
@@ -232,4 +234,46 @@ test('an aspiration intention type (tx-0.2) is kept in attributes and validated:
   const { errors } = buildPayload(docs(bad, content))
   assert.ok(errors.some((e) => e.includes('goal.career.growth.promoted: unknown intention type "fix"')), errors.join('\n'))
   assert.ok(errors.some((e) => e.includes('dim.career: only an aspiration (goal) has an intention type')), errors.join('\n'))
+})
+
+// The loader used to end with process.exit() right after writing to stdout. On
+// a pipe (psql backticks, `| cat`) Node writes stdout asynchronously, so the
+// exit dropped everything past 64 KiB: the 312 KB tx-0.2 payload arrived cut.
+// The payload read through a pipe must be byte for byte the payload written to a file.
+test('the full payload arrives through a pipe, identical to the file output', { skip: !existsSync(DEFAULT_DIR) && 'docs/sp-mvp-ext-001/taxonomy is not on this branch' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'taxonomy-pipe-'))
+  try {
+    const loader = new URL('./taxonomy/load.mjs', import.meta.url).pathname
+    const file = join(dir, 'payload.json')
+    const sh = (cmd) => execFileSync('sh', ['-c', cmd, 'sh', process.execPath, loader, DEFAULT_DIR, file], { maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] })
+    sh('"$1" "$2" "$3" > "$4"')
+    const fromFile = readFileSync(file)
+    // A slow reader, so the writer is still flushing when it reaches the end.
+    const piped = sh('"$1" "$2" "$3" | (sleep 0.5; cat)')
+    const piped2 = sh('"$1" "$2" "$3" | cat')
+    const md5 = (b) => createHash('md5').update(b).digest('hex')
+    assert.ok(fromFile.length > 65536, `the real payload is larger than one pipe buffer (${fromFile.length} bytes)`)
+    assert.equal(piped.length, fromFile.length, 'byte length through a slow pipe')
+    assert.equal(md5(piped), md5(fromFile), 'md5 through a slow pipe')
+    assert.equal(piped2.length, fromFile.length, 'byte length through a pipe')
+    assert.equal(md5(piped2), md5(fromFile), 'md5 through a pipe')
+    JSON.parse(piped.toString('utf8'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the exit code still reaches the caller: a refusal exits 2, a load exits 0', () => {
+  const loader = new URL('./taxonomy/load.mjs', import.meta.url).pathname
+  assert.equal(spawnSync(process.execPath, [loader, '--sql'], { stdio: ['ignore', 'pipe', 'pipe'] }).status, 2)
+  const dir = mkdtempSync(join(tmpdir(), 'taxonomy-exit-'))
+  try {
+    writeFileSync(join(dir, 'needs-matrix.json'), JSON.stringify(needs))
+    writeFileSync(join(dir, 'content-taxonomy.json'), JSON.stringify(content))
+    const ok = spawnSync(process.execPath, [loader, dir], { stdio: ['ignore', 'pipe', 'pipe'] })
+    assert.equal(ok.status, 0, ok.stderr.toString())
+    JSON.parse(ok.stdout.toString('utf8'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
