@@ -680,14 +680,14 @@ function SetupDone({
           )}
           {flow.loyalty && (
             <div className="mt-4 border-t border-hairline pt-3" data-testid="setup-points">
-              <p className="text-body font-semibold text-ink-900">Points, in three steps</p>
+              <p className="text-body font-semibold text-ink-900">Earn points by keeping up with your Clique.</p>
               <ol className="mt-2 space-y-1.5 text-sm text-ink-700">
                 <li>
                   <strong className="text-ink-900">Choose your favourites.</strong> Add the creators you love to your Clique.
                 </li>
                 <li>
-                  <strong className="text-ink-900">Collect points.</strong> Earn points when you enjoy eligible new posts from your Clique. Every eligible post counts,
-                  however many you enjoy.
+                  <strong className="text-ink-900">Collect points.</strong> Earn points when you enjoy new posts from your Clique. Every new post counts, however
+                  many you enjoy.
                 </li>
                 <li>
                   <strong className="text-ink-900">Unlock more.</strong> Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up
