@@ -46,7 +46,8 @@ export function LoyaltyReadingProvider({ children }: { children: ReactNode }) {
     (postId: string, state: ReadingState) => {
       if (!award || !state.qualified || asked.current.has(postId)) return
       asked.current.add(postId)
-      void award(postId).then((a) => {
+      // Fresh when this visit's session is the one that qualified (not a read finished elsewhere).
+      void award(postId, { fresh: state.status === 'qualified' }).then((a) => {
         const t = a ? toastFeedback(a, names.current.get(postId)) : null
         if (t) say(t.title, t.detail)
       })

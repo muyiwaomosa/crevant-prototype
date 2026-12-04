@@ -95,3 +95,8 @@ scripts/db/restore-drill.sh
 # run the real drain (which logs the deletion register outside the database),
 # restore, reconcile from the log, and check (docs/RECOVERY.md).
 scripts/db/recovery-exercise.sh
+# Clique loyalty, last: it turns reading_sessions and clique_loyalty on exactly as
+# staging-loyalty-activate.sql does, reads new Clique posts in the browser and
+# checks the award, the ledger, the one balance, the toast and My Split; then it
+# turns both off, restores legacy awards and puts the fallback config back.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/loyalty-reading-journey.e2e.cjs
