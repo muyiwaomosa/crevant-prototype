@@ -21,6 +21,7 @@ import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
 import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profileDetails'
+import { BackgroundPrompt, CreatorShowsOnProfile, usePreferencesFlow } from './makeYours'
 import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide, useFeatures } from './onboarding'
 import { PostComposer, usePhotosEnabled } from './media'
@@ -726,7 +727,19 @@ function MemberProfile({ username }: { username: string }) {
   )
   return (
     <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
-      <ProfileHeader member={m} onChange={member.reload} about={<MemberAbout details={details.data} topics={topics} website={website.data} />} />
+      <ProfileHeader
+        member={m}
+        onChange={member.reload}
+        about={
+          <>
+            <MemberAbout details={details.data} topics={topics} website={website.data} />
+            {/* SP-MVP-EXT-001 (08b, P16, P17): only what the creator chose to show, while creator profiles are on. */}
+            <CreatorShowsOnProfile memberId={m.id} />
+          </>
+        }
+      />
+      {/* SP-MVP-EXT-001 (00o10): the later background prompt, once, on your own profile. */}
+      {m.isMe && <BackgroundPrompt memberId={m.id} postCount={m.postCount} />}
       {sharedTab ? (
         <div className="mt-2">
           <ProfileTabs value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
@@ -1309,10 +1322,13 @@ export function SettingsPage() {
   const { moderator } = useModeration()
   const { founder } = useFeedbackAccess()
   const guide = useGettingStarted()
+  // SP-MVP-EXT-001 (08 revision 3): while the preference switches are on, Discover and interests is Make Splitpost yours, with What you share beside it.
+  const flow = usePreferencesFlow()
   const settings: Array<[string, string]> = [
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
-    ['/app/settings/discover', 'Discover and interests'],
+    ['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests'],
+    ...(flow?.creator ? ([['/app/settings/sharing', 'What you share']] as Array<[string, string]>) : []),
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
     ['/app/saved', 'Saved posts'],

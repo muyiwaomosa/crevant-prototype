@@ -158,18 +158,34 @@ export function FirstPostGuide() {
 
 // One request per page load: the switches the screens depend on (20261212000000).
 const featureCache = new WeakMap<AppApi, Promise<Features | null>>()
+function loadFeatures(api: AppApi): Promise<Features | null> {
+  let p = featureCache.get(api)
+  if (!p) {
+    p = api.features().catch(() => null)
+    featureCache.set(api, p)
+  }
+  return p
+}
+/** The switches as the server reports them: undefined while loading, null before the migration or when unreachable. */
+export function useFeaturesState(): Features | null | undefined {
+  const api = useAppApi()
+  const [f, setF] = useState<Features | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    loadFeatures(api).then((x) => live && setF(x))
+    return () => {
+      live = false
+    }
+  }, [api])
+  return f
+}
 /** Which features are on; everything is assumed on while loading or before the migration. The server enforces each switch itself. */
 export function useFeatures(): Features {
   const api = useAppApi()
   const [f, setF] = useState<Features | null>(null)
   useEffect(() => {
     let live = true
-    let p = featureCache.get(api)
-    if (!p) {
-      p = api.features().catch(() => null)
-      featureCache.set(api, p)
-    }
-    p.then((x) => live && setF(x))
+    loadFeatures(api).then((x) => live && setF(x))
     return () => {
       live = false
     }
