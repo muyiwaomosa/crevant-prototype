@@ -124,3 +124,34 @@ environment approval:
   replaced readers return the same rows while no official account exists, and
   the rollback does not touch member data.
 - It does not undo steps 2 or 3. Each has its own row in section 6.
+
+## 8. Authorization record
+
+**Founder R5 statement received in the session on December 4, 2026 at about
+18:09 UTC**, word for word as section 4, for RC
+`d4502a8c3ccf7b061c94d7d6b116b8aae7acfc00`. With it the founder confirmed:
+
+- Production project `brfdqkondnnzsguailcc`.
+- Backup point: the scheduled physical backup of December 4, 2026, 10:00:24 UTC.
+- Two-factor sign-in enabled on GitHub and on Supabase.
+- Production frontend acceptance passed (nine manual checks).
+
+**Deviation, recorded as it happened.** PR-A (#209) was merged by the founder
+at 17:53:34 UTC as `main` 9b1ab72, about 15 minutes **before** this statement
+was given. The statement is dated when it was given, not backdated. The merge
+changed only the frontend; its tree is exactly the RC, CI on it is green, the
+founder's Production frontend checks passed, and no database step ran before
+the statement. Nothing else was affected. Every later step runs under the
+statement.
+
+**Recovery window of the backup point.** The 10:00:24 UTC backup restores the
+member Production database as it was at that moment. It does not include
+Storage objects (photos and videos stay in Storage as they are, so a restore
+could leave rows and files out of step), and anything written to the database
+after 10:00:24 UTC (posts, follows, profile edits, points) would be lost by a
+restore. That is acceptable for this release because a restore is not the
+recovery plan: each step before the apply of the 15 has its own procedural
+undo (section 6), and after the apply the plan is fix forward with every switch
+off. The backup is the last resort for a failure none of those can handle, and
+the wider the gap since 10:00 UTC, the more member activity such a restore
+would lose.
