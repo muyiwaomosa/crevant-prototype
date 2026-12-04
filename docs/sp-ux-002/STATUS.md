@@ -3,6 +3,12 @@
 Updated: Dec 4, 2026 (delegated authority, founder away). Production unchanged:
 `main` e302159, rewards paused, unified economy off, ads off, registration closed.
 
+## Production release (Dec 4)
+
+- PR-A #209 merged by the founder (squash) as `main` 9b1ab72, tree identical to the RC d4502a8 (8190be5). Vercel Production build for splitpost-app succeeded. **Founder Production frontend acceptance: PASS, all nine manual checks.** No migration applied yet; every switch off.
+- PR-B rebuilt on 9b1ab72: `claude/production-release-recording-m1` (5204d23, no PR until after the out of order apply). Members workflows 71/71, RPC compat 12/12, out of order 68/68, subset verify, 76 migrations approved. `<DATE>` takes the R5 statement's date.
+- Waiting on: the founder's R5 statement in the session record (with backup point time and two-factor), then doc 40 step 3 (post-media).
+
 ## Clique loyalty on staging (Dec 4)
 
 - Loyalty engine active on staging (20270116000000, EB2 provisional values, staging only). Production unchanged.
