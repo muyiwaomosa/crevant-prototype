@@ -14,6 +14,14 @@ the SP-MVP-EXT-001 loyalty strategy. Main is reopened under release governance.
 Record: `RELEASE-CLOSURE.md`. Activation items carried into the revised MVP
 plan. Focus now: SP-MVP-EXT-001.
 
+## 0a. Dec 4: loyalty acceptance
+
+Your hosted test after PR #203 is recorded as validation of the primary earning
+journey. Next for you: run `staging-loyalty-acceptance.sql` on staging (it ends
+`LOYALTY ACCEPTANCE: PASS` and keeps nothing), paste the output back, and check
+LC9 on the phone (no daily limit messaging). Then merge PR #204 (scripts, CI test,
+definition of done; no app or database change).
+
 ## 0. New: SP-MVP-EXT-001 scope extension (Dec 3)
 
 Full assessment (including your creator intelligence extension CR-01 to CR-12)

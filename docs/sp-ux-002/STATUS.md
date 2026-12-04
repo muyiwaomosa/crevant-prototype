@@ -1,7 +1,14 @@
 # SP-UX-002 implementation status
 
-Updated: Dec 3, 2026 (delegated authority, founder away). Production unchanged:
+Updated: Dec 4, 2026 (delegated authority, founder away). Production unchanged:
 `main` e302159, rewards paused, unified economy off, ads off, registration closed.
+
+## Clique loyalty on staging (Dec 4)
+
+- Loyalty engine active on staging (20270116000000, EB2 provisional values, staging only). Production unchanged.
+- PR #203 fixed the reading journey that earned nothing on hosted staging. **Founder validated the primary earning journey on hosted staging** (H1 to H4).
+- Remaining mandatory checks: `scripts/db/staging-loyalty-acceptance.sql` (29 rows plus hosted reconciliation, rolls back). Passes locally and in its CI test (PR #204). **Pending: the founder's hosted run and LC9 on the phone.**
+- Definition of done now requires real backend evidence for critical journeys (`docs/RELEASE-GOVERNANCE.md`, PR #204). Open gaps from the audit: loyalty paused and pending chips in a browser; publishing progress and Discover ranking journeys not in CI; legacy paused state and "+X" float; no browser evidence for reversals and member deletion; loyalty reconciliation is SQL only.
 
 ## Branches
 
