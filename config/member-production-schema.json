@@ -1,4 +1,4 @@
 {
   "_comment": "The migrations member Production (splitpost-members-production, behind app.splitpost.ca) has applied: the member subset (scripts/db/members-subset.sh, never the held migrations in supabase/members-held-migrations.txt) up to and including appliedThrough. Merging to main deploys the member frontend there, so the frontend must work against exactly this database. Update appliedThrough in the same PR that records a member Production apply (and only then), and remove the entries of config/rpc-ahead-of-production.json that the apply makes stale (the guard names them). Read by scripts/check-rpc-compat.mjs (the static RPC guard, CI App job) and scripts/e2e/production-schema-compat.sh (the browser compatibility sweep, CI Production compatibility job). Rules: docs/RELEASE-GOVERNANCE.md.",
-  "appliedThrough": "20261231920000"
+  "appliedThrough": "20270116000000"
 }

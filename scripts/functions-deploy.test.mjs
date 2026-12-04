@@ -281,6 +281,8 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['staging', 'kpudeppgokpjhvaqrprn', 'avatar', 'd15e14829c44b18ff303c4ed0e907247a86b77e2', 11, 'd15e14829c44b18ff303c4ed0e907247a86b77e2.885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', 46699081203],
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4, 'a49e48c7229f569927ef745061bf2e935ed324e8.fec520bf6447f381fd7f2231da1b5f81e50c470cc595065705070c24006db03c', 46743426995],
     ['member-production', 'brfdqkondnnzsguailcc', 'avatar', 'a49e48c7229f569927ef745061bf2e935ed324e8', 4, 'a49e48c7229f569927ef745061bf2e935ed324e8.885b46b8cdec0b73e384066de5a8649f4e27cf9020fc5abfa86ebe1c77624465', 46744550950],
+    // SP-MVP-EXT-001 release (Dec 4, R5, doc 40 step 3): member Production post-media v5 at 9b1ab72 (PR #209's merge).
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '9b1ab728d50fb0495bc0fd50ed1c15abae66b342', 5, '9b1ab728d50fb0495bc0fd50ed1c15abae66b342.43ad4fbf947a1ce4e53937456add5876a3d7330760d421ff5bef429bad7534f5', 47398402856],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)
