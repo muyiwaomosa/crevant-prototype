@@ -432,3 +432,9 @@ connection strings.
 | 2026-12-04 | post-media v5 deployed (founder) and verified | run 47398402856 | `9b1ab72` | 456 passed, 0 failed; source exact match |
 | 2026-12-04 | Out of order 20261225000000: verify | run 47399518835 | `9b1ab72` | "can be applied out of order now"; nothing changed; 56 recorded |
 | 2026-12-04 | Out of order 20261225000000: apply (backup confirmed) | run 47402825438 | `9b1ab72` | 24 objects created, 7 definitions replaced, nothing else changed; 041 ran; checks passed, 0 skipped, 28 held; founder queries: official account tables 0 (not set up), 7 guard triggers, no other held or EXT version recorded |
+| 2026-12-04 | PR-B #210 merged: 20261225000000 and the fifteen SP-MVP-EXT-001 migrations released from the hold (4 stay held) | PR #210 | `20e96f5` | Merged; tree = PR-B head |
+| 2026-12-04 | Plan | run 47411347054 | `20e96f5` | Not yet applied: exactly the 15 (20270104000000 to 20270116000000); 4 held |
+| 2026-12-04 | Apply attempt | run 47427361115 | `20e96f5` | Cancelled: the throwaway database verification hit its 15 minute limit on a slow runner (96 checks passed, none failed); the apply job never ran; nothing changed on member Production |
+| 2026-12-04 | Verify job timeout 15 to 30 minutes (CI only, no migration or test change) | PR #212 | `7d1c075` | Merged |
+| 2026-12-04 | Plan | run 47437666488 | `7d1c075` | Not yet applied and Would push: exactly the 15, in order; 4 held, not pending |
+| 2026-12-04 | **Apply of the 15 SP-MVP-EXT-001 migrations** (backup confirmed) | run 47441635158 | `7d1c075` | Applied 20270104000000 to 20270116000000; "Every migration is applied."; checks with `--require-all` passed, 0 skipped, 4 held; every new switch created off; unified economy off |
