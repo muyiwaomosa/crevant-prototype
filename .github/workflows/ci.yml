@@ -310,6 +310,15 @@ jobs:
           set -euo pipefail
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
+      # The publishing journey makes its test videos at run time.
+      - name: Install ffmpeg
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
       - name: Start local Supabase (ports reserved, one start-up retry; tests are never retried)
         run: scripts/ci/start-local-supabase.sh
       - name: Run the sign-in journey

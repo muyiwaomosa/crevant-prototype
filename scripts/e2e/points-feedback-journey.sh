@@ -8,12 +8,12 @@
 # project_id and ports in supabase/config.toml, so this can run beside
 # another local stack (its site URL must match APP_PORT). Keep that copy out
 # of the repository.
-# Requires: Docker, psql, ffmpeg, Node 22, Playwright with Chromium and the
+# Requires: Docker, psql, Node 22, Playwright with Chromium and the
 # pinned Supabase CLI. Usage: scripts/e2e/points-feedback-journey.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-EXCLUDE=realtime,imgproxy,postgres-meta,studio,logflare,vector,supavisor,edge-runtime
+EXCLUDE=realtime,imgproxy,postgres-meta,studio,logflare,vector,supavisor  # the Edge runtime runs: the real post-media function signs the video link
 APP_PORT="${APP_PORT:-4176}"
 WD=()
 if [ -n "${SUPABASE_WORKDIR:-}" ]; then WD=(--workdir "$SUPABASE_WORKDIR"); fi
