@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
+import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 export * from './api/foundations'
@@ -759,6 +760,12 @@ export type Features = {
    */
   memberPreferences?: boolean
   observedSummaryConsent?: boolean
+  /**
+   * The focus store and the creator profile store (20270104100000, 20270104200000; created off, absent means off).
+   * With member_preferences they turn on the 08 onboarding flow and settings (src/app/memberSetup.tsx).
+   */
+  focusAreas?: boolean
+  creatorProfiles?: boolean
   labelProposals?: boolean
   classificationOutcomes?: boolean
   goalDiscover?: boolean
@@ -1395,6 +1402,12 @@ export interface AppApi {
   readingSessionStart?(postId: string, requestId: string): Promise<ReadingStart | null>
   readingSessionReport?(session: string, requestId: string, intervals: ReadingInterval[]): Promise<ReadingState | null>
   readingSessionEnd?(session: string, requestId: string, intervals: ReadingInterval[]): Promise<ReadingState | null>
+  /**
+   * SP-MVP-EXT-001: the member's own preferences (focus areas, introduction, creator profile, P18 decisions) for the
+   * 08 onboarding and settings screens, shown only while their switches are on. Optional: a data layer without it
+   * keeps the BL-005 setup.
+   */
+  memberPreferences?: MemberPreferencesApi
   founderSwitches(): Promise<FounderSwitches | null>
   founderSetSwitch(feature: SwitchFeature, enabled: boolean, reason: string): Promise<void>
   /** Progression (20261217000000); null where it is not applied. */
@@ -1576,6 +1589,16 @@ const MESSAGES: Record<string, string> = {
   follow_reason_too_long: 'Keep this to 140 characters.',
   invalid_text: 'Use a single paragraph, without line breaks or special characters.',
   too_many_topics: 'Choose up to 5 interests.',
+  // SP-MVP-EXT-001 preferences (src/app/api/foundationsCommon.ts keeps these codes).
+  focus_unavailable: "This isn't available right now. Nothing was changed.",
+  invalid_focus: "One of those choices isn't available any more. Please choose again.",
+  consent_required: 'Tick the consent box for that area first, or leave its choices out.',
+  creator_profile_unavailable: "This isn't available right now. Nothing was changed.",
+  invalid_creator_profile: "One of those choices isn't available any more. Please choose again.",
+  description_invalid: 'Use one paragraph of up to 200 characters, without special characters.',
+  description_claims_verification: "Splitpost doesn't verify anyone, so please describe it in your own words without saying it's verified.",
+  not_displayable: 'That stays private for now and can’t be shown on your profile.',
+  observed_summary_unavailable: "This isn't available right now. Nothing was changed.",
   unknown_topic: "One of those interests isn't available any more. Please choose again.",
   not_available: "This isn't available yet. Please try again later.",
   already_reported: "You've already reported this. We'll review it.",
@@ -4368,7 +4391,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
@@ -4379,6 +4402,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     readingSessionStart: (postId, requestId) => createReadingApi(client).start(postId, requestId),
     readingSessionReport: (session, requestId, intervals) => createReadingApi(client).report(session, requestId, intervals),
     readingSessionEnd: (session, requestId, intervals) => createReadingApi(client).end(session, requestId, intervals),
+    memberPreferences: createMemberPreferencesApi(client),
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')
       if (error) {

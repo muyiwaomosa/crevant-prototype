@@ -13,6 +13,9 @@ import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
 import { displayNameProblem, messageFor, usernameProblem, type AppApi, type MyDetails, type RegistrationOutcome } from './api'
 import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
+import { PreferencesSetup } from './memberSetup'
+import { preferencesFlowFor } from './preferencesModel'
+import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
 import { MediaProvider } from './media'
@@ -202,6 +205,9 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
   const [details, setDetails] = useState<MyDetails | null | undefined>(undefined)
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
+  // SP-MVP-EXT-001 (08 revision 3): the new flow only while its switches are on; otherwise BL-005, unchanged.
+  const features = useFeaturesState()
+  const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
     let live = true
     api.myDetails().then(
@@ -219,7 +225,16 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
       </Frame>
     )
   }
-  if (details && !details.onboarded && !done && !onAccount) return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+  if (details && !details.onboarded && !done && !onAccount) {
+    if (features === undefined)
+      return (
+        <Frame>
+          <Spinner label="Getting things ready…" />
+        </Frame>
+      )
+    if (flow) return <PreferencesSetup initial={details} flow={flow} onDone={() => setDone(true)} />
+    return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+  }
   return <>{children}</>
 }
 

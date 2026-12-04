@@ -3,8 +3,8 @@
 // policy outside the store's own functions reads it. This is the same rule
 // for the code: no app screen (Home, Discover, ads, creator insights,
 // profiles) and no Edge Function (classification included) may call the focus
-// functions or name the focus schema. Only the focus api module may, and
-// until a screen is approved for it (EXT-WP1), nothing else.
+// functions or name the focus schema. Only the focus api module may, and the
+// member's own preference screens approved in 08-UX-PREVIEWS revision 3.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -13,7 +13,12 @@ import { join, relative } from 'node:path'
 const ROOT = join(import.meta.dirname, '..')
 const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', 'src/app/api/foundations.test.ts',
   // 20270108000000 (stream A2): the optional introduction lives in the focus store.
-  'src/app/api/preferences.ts', 'src/app/api/preferences.test.ts'])
+  'src/app/api/preferences.ts', 'src/app/api/preferences.test.ts',
+  // The approved member screens (08-UX-PREVIEWS revision 3): the member's own onboarding and Settings › Make
+  // Splitpost yours, shown only while focus_areas and member_preferences are on. Own data only; never Home,
+  // Discover ranking, ads, insights or anyone else's profile.
+  'src/app/api/memberPreferences.ts', 'src/app/preferencesModel.ts', 'src/app/memberSetup.tsx', 'src/app/makeYours.tsx',
+  'src/app/memberSetup.test.tsx'])
 const RPCS = ['app_my_focus', 'app_set_focus_intents', 'app_set_focus_areas', 'app_remove_focus_area', 'app_grant_focus_consent',
   'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused', 'app_set_member_introduction']
 const CLIENT = ['fetchMyFocus', 'setFocusIntents', 'setFocusAreas', 'removeFocusArea', 'grantFocusConsent', 'withdrawFocusConsent', 'clearMyFocus',

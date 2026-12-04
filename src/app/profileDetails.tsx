@@ -22,6 +22,8 @@ import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } fro
 import { ProfilePictureField } from './avatars'
 import { InviterCard } from './onboarding'
 import { OfficialFollowCard, OfficialFollowNotice } from './official'
+import { useFeaturesState } from './onboarding'
+import { LIFTED_TOPIC_LIMIT, topicLimit, topicLimitProblem } from './preferencesModel'
 
 /**
  * Profile details (Build 5, Stage 5.1): identity preference, interests, bio
@@ -33,11 +35,12 @@ import { OfficialFollowCard, OfficialFollowNotice } from './official'
  */
 
 /** Step N of M, as text and a progress bar. */
-export function SetupProgress({ step, total, label }: { step: number; total: number; label: string }) {
+export function SetupProgress({ step, total, label, note }: { step: number; total: number; label: string; note?: string }) {
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-700">
         Step {step} of {total}: {label}
+        {note && <span className="font-medium text-ink-600"> · {note}</span>}
       </p>
       <div
         role="progressbar"
@@ -76,6 +79,7 @@ export function TopicPicker({
   max = LIMITS.topics,
   legend = 'Your interests',
   hint,
+  lifted,
 }: {
   topics: Topic[]
   value: string[]
@@ -85,24 +89,38 @@ export function TopicPicker({
   max?: number
   legend?: string
   hint?: string
+  /**
+   * Interests while member_preferences is on (SP-MVP-EXT-001 A2): the server's technical safeguard (200) is the
+   * limit, and the "suggest 3, up to 5" wording is not shown.
+   */
+  lifted?: { max: number }
 }) {
   const id = useId()
-  const full = value.length >= max
+  const limit = lifted ? lifted.max : max
+  const full = value.length >= limit
   const enough = value.length >= SUGGESTED_TOPICS
   const interests = max === LIMITS.topics
+  // Off after on: more than the limit already chosen (while member_preferences was on). They can be kept or removed.
+  const over = !lifted && interests && value.length > max
   return (
     <fieldset>
       <legend className={hideLegend ? 'sr-only' : 'text-sm font-semibold text-ink-800'}>{legend}</legend>
       <p id={`${id}-hint`} className="mt-1 text-sm text-ink-500">
-        {hint ?? `We suggest at least ${SUGGESTED_TOPICS}. You can choose up to ${LIMITS.topics}, and change them any time.`}
+        {hint ?? (lifted ? 'Choose as many as you like, and change them any time.' : `We suggest at least ${SUGGESTED_TOPICS}. You can choose up to ${LIMITS.topics}, and change them any time.`)}
       </p>
       <p
         id={`${id}-count`}
         aria-live="polite"
         data-testid={interests ? 'topic-progress' : 'posting-topic-progress'}
-        className={clsx('mt-1 text-sm font-semibold', (interests ? enough : value.length > 0) ? 'text-brand-800' : 'text-ink-700')}
+        className={clsx('mt-1 text-sm font-semibold', (interests && !lifted ? enough : value.length > 0) ? 'text-brand-800' : 'text-ink-700')}
       >
-        {interests ? topicProgress(value.length) : `${value.length} of ${max} chosen`}
+        {lifted
+          ? `${value.length} chosen`
+          : over
+            ? `${value.length} chosen. You can keep these; to add another, first remove some to get below ${max}.`
+            : interests
+              ? topicProgress(value.length)
+              : `${value.length} of ${max} chosen`}
       </p>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-describedby={`${id}-hint ${id}-count`}>
         {topics.map((t) => {
@@ -176,11 +194,11 @@ export function ShortText({
   )
 }
 
-export function detailsProblem(d: ProfileDetails): string | null {
+export function detailsProblem(d: ProfileDetails, limits?: { topics: number; stored: string[] }): string | null {
   return (
     shortTextProblem(d.bio ?? '', LIMITS.bio, 'your bio') ??
     shortTextProblem(d.followReason ?? '', LIMITS.followReason, 'this') ??
-    (d.topics.length > LIMITS.topics ? `Choose up to ${LIMITS.topics} interests.` : null)
+    (limits ? topicLimitProblem(d.topics, limits.stored, limits.topics) : d.topics.length > LIMITS.topics ? `Choose up to ${LIMITS.topics} interests.` : null)
   )
 }
 
@@ -359,6 +377,11 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
 export function DetailsEditor() {
   const api = useAppApi()
   const { topics } = useTopics()
+  // The interest limit: 5, or the server's 200 while member_preferences is on. Interests stored while it was on are
+  // kept when it is off again (only newly added ones count against 5).
+  const features = useFeaturesState()
+  const lifted = features?.memberPreferences === true
+  const [stored, setStored] = useState<string[]>([])
   const [draft, setDraft] = useState<ProfileDetails | null | undefined>(undefined)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -370,7 +393,7 @@ export function DetailsEditor() {
   useEffect(() => {
     let live = true
     api.myDetails().then(
-      (d) => live && setDraft(d),
+      (d) => live && (setDraft(d), setStored(d?.topics ?? [])),
       (e) => live && setLoadError(e),
     )
     api.myWebsite().then(
@@ -394,7 +417,7 @@ export function DetailsEditor() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!draft) return
-    const p = detailsProblem(draft)
+    const p = detailsProblem(draft, { topics: topicLimit(features), stored })
     if (p) {
       setProblem(p)
       return
@@ -408,6 +431,7 @@ export function DetailsEditor() {
     setProblem(null)
     try {
       await api.saveDetails(fields(draft))
+      setStored(draft.topics)
       if (link.url !== storedWebsite) {
         const stored = await api.setMyWebsite(link.url ?? '')
         setStoredWebsite(stored)
@@ -426,7 +450,9 @@ export function DetailsEditor() {
       <h2 id="about-you-title" className="font-display text-lg font-bold text-ink-900">
         About you
       </h2>
-      {topics && <TopicPicker topics={topics} value={draft.topics} onChange={(t) => set({ topics: t })} />}
+      {topics && (
+        <TopicPicker topics={topics} value={draft.topics} onChange={(t) => set({ topics: t })} lifted={lifted ? { max: LIFTED_TOPIC_LIMIT } : undefined} />
+      )}
       <ShortText label="Short bio" hint="Optional. One line about you." value={draft.bio ?? ''} onChange={(bio) => set({ bio })} max={LIMITS.bio} />
       <WebsiteField
         value={website}
