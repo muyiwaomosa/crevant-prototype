@@ -13,38 +13,6 @@
       "migration": "20261224000000_waitlist_invitations.sql",
       "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
     },
-    "app_official_account": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. officialAccount returns null: no official badge, follow notice or From Splitpost space. Tests: src/app/official.test.tsx 'shows no badge before the official account is set up'; src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Home."
-    },
-    "app_official_feed": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. officialFeed returns an empty list and Home shows no From Splitpost space. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Home."
-    },
-    "app_official_dismiss": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. Called only from an official post's dismiss control, which never renders while app_official_feed is missing (empty list). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Home."
-    },
-    "app_founder_official_status": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. founderOfficial returns null and the Control Center official panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
-    },
-    "app_founder_official_audience_count": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
-    },
-    "app_founder_official_publish": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
-    },
-    "app_founder_official_edit": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
-    },
-    "app_founder_official_withdraw": {
-      "migration": "20261225000000_official_account.sql",
-      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
-    },
     "app_taxonomy": {
       "migration": "20270104000000_taxonomy_foundation.sql",
       "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. fetchTaxonomy (src/app/api/taxonomy.ts) returns null. Tests: src/app/api/foundations.test.ts 'is absent (null) before the migration, and empty while switched off'."
