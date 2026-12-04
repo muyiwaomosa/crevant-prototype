@@ -158,6 +158,8 @@ const trace = (m, post) => ({
   // C's new posts, after M joined.
   const p1 = newPost(c, words(20, `home ${RUN}`))
 
+  let emergencyOn = false
+  let signalId = null
   const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights'] })
   try {
     const ctx = await newContext(browser)
@@ -228,10 +230,93 @@ const trace = (m, post) => ({
     const t0 = trace(m, before)
     check('posted before joining: qualified but not awarded (posted_before_clique)', /^not_awarded:posted_before_clique:/.test(t0.award), t0.award || 'no award')
     check('…the balance stays 8', Number((await bal())?.balance) === 8)
+
+    // 5. Earning paused (an emergency control, recorded with the founder as actor): the chip says so, a qualified
+    //    read earns nothing and nothing is pending; resuming takes the status away again.
+    sql(`select ops.set_loyalty_emergency_until('founder', 'loyalty reading journey: pause earning', true, false, null, null, null)`)
+    emergencyOn = true
+    check('earning paused: the effective emergency control is on', sql(`select (sim.loyalty_emergency_effective()).earning_paused`) === 't')
+    const p3 = newPost(c, words(20, `paused ${RUN}`))
+    await page.goto(`${APP}/app`)
+    const status = page.locator('[data-testid="score-chip"][data-loyalty="true"] [data-testid="loyalty-earning-status"]')
+    check('earning paused: the chip shows the earning status', await status.waitFor({ timeout: 15000 }).then(() => true, () => false))
+    check('earning paused: its status is earning_paused', (await status.getAttribute('data-status').catch(() => null)) === 'earning_paused')
+    check('earning paused: it is labelled as paused', /paused/i.test(await status.innerText().catch(() => '')), await status.innerText().catch(() => ''))
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'loyalty-earning-paused-390.png') })
+    await page.goto(`${APP}/app/post/${p3}`)
+    await page.locator('[data-testid="post"]', { hasText: `Loyalty paused ${RUN}` }).first().waitFor({ timeout: 15000 })
+    await sleep(9000)
+    const t3 = await until(async () => { const t = trace(m, p3); return t.award ? t : null }, 15000) || trace(m, p3)
+    check('earning paused: the read qualified', /^qualified:/.test(t3.sessions) && t3.qualified, t3.sessions || 'no session')
+    check('earning paused: recorded as not earned (earning_paused), nothing issued', t3.award === 'not_awarded:earning_paused:0+0:loyalty-eb2', t3.award || 'no award')
+    check('earning paused: no ledger row for the post', t3.ledger === '0', t3.ledger)
+    const b3 = await bal()
+    check('earning paused: the balance stays 8 and nothing is pending', Number(b3?.balance) === 8 && Number(b3?.pending) === 0, JSON.stringify(b3).slice(0, 120))
+    check('earning paused: no "+4 Connection Points" feedback', (await page.getByText('+4 Connection Points').count()) === 0)
+    sql(`select ops.set_loyalty_emergency_until('founder', 'loyalty reading journey: resume earning', false, false, null, null, null)`)
+    emergencyOn = false
+    await page.goto(`${APP}/app`)
+    await page.locator('[data-testid="loyalty-balance"]').waitFor({ timeout: 15000 })
+    await sleep(1000)
+    check('earning resumed: the chip no longer shows a paused status', (await page.locator('[data-testid="loyalty-earning-status"]').count()) === 0)
+
+    // 6. A held award: the founder records a review signal on C's next post (app_founder_loyalty_signal), M reads
+    //    it; the award is pending review, shown apart on the chip and never in the balance. The founder then
+    //    releases the hold and the points join the balance.
+    // The launch founder (the only account that may hold the founder cohort): the one earlier journeys set, given
+    // this journey's password (local test database only), else a new one set here.
+    let fEmail
+    const launchFounder = sql("select coalesce(founder_user_id::text, '') from ops.member_launch_settings")
+    if (launchFounder) {
+      fEmail = sql(`select email from auth.users where id = '${launchFounder}'`)
+      const r = await fetch(`${API}/auth/v1/admin/users/${launchFounder}`, { method: 'PUT', headers: adminHeaders, body: JSON.stringify({ password: PASSWORD }) })
+      if (!r.ok) throw new Error('could not set the founder password')
+      sql(`select ops.grant_member_access('${launchFounder}', 'founder', 'loyalty-reading-journey')`)
+    } else {
+      fEmail = `loy-f-${RUN}@example.test`
+      const f = await createMember(fEmail, `loyf${RUN}`, 'Fern Founder')
+      sql(`select ops.set_launch_founder('loyalty-reading-journey', '${f}', 'SET THE LAUNCH FOUNDER')`)
+      sql(`select ops.grant_member_access('${f}', 'founder', 'loyalty-reading-journey')`)
+    }
+    const fTok = await fetch(`${API}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: PUB, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: fEmail, password: PASSWORD }) })
+    const fToken = (await fTok.json()).access_token
+    const p4 = newPost(c, words(20, `held ${RUN}`))
+    const sig = await rpc(fToken, 'app_founder_loyalty_signal', { p_kind: 'other', p_member: null, p_creator: null, p_post: p4, p_note: 'loyalty reading journey: hold this post for review' })
+    check('held: the founder records a review signal on the post', sig.status === 200 && Number(sig.body) > 0, sig.text.slice(0, 120))
+    signalId = Number(sig.body) || null
+    await page.goto(`${APP}/app/post/${p4}`)
+    await page.locator('[data-testid="post"]', { hasText: `Loyalty held ${RUN}` }).first().waitFor({ timeout: 15000 })
+    await sleep(9000)
+    const t4 = await until(async () => { const t = trace(m, p4); return t.award ? t : null }, 15000) || trace(m, p4)
+    check('held: the read qualified', /^qualified:/.test(t4.sessions) && t4.qualified, t4.sessions || 'no session')
+    check('held: the award is pending review, base 4', t4.award === 'pending_review:pending_review:4+0:loyalty-eb2', t4.award || 'no award')
+    check('held: the award state is pending_review', sql(`select sim.loyalty_award_state(id) from sim.loyalty_awards where member_id = '${m}' and post_id = '${p4}'`) === 'pending_review')
+    const b4 = await bal()
+    check('held: the balance stays 8 and 4 are pending, apart', Number(b4?.balance) === 8 && Number(b4?.pending) === 4, JSON.stringify(b4).slice(0, 120))
+    await page.goto(`${APP}/app`)
+    const pend = page.locator('[data-testid="score-chip"][data-loyalty="true"] [data-testid="loyalty-pending"]')
+    check('held: the chip shows the pending points on their own line', await pend.waitFor({ timeout: 15000 }).then(() => true, () => false))
+    check('held: the pending line names the 4 points', /\b4\b/.test(await pend.innerText().catch(() => '')), await pend.innerText().catch(() => ''))
+    const shownHeld = await until(async () => ((await page.locator('[data-testid="loyalty-balance"]').getAttribute('data-value').catch(() => null)) === '8' ? '8' : null), 8000)
+    check('held: the chip balance stays 8 (pending not included)', shownHeld === '8', String(shownHeld))
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'loyalty-pending-390.png') })
+    const awardId = Number(sql(`select id from sim.loyalty_awards where member_id = '${m}' and post_id = '${p4}'`))
+    const rel = await rpc(fToken, 'app_founder_loyalty_resolve_hold', { p_award: awardId, p_decision: 'release', p_reason: 'loyalty reading journey: reviewed, release' })
+    check('held: the founder releases the hold', rel.status === 200, rel.text.slice(0, 160))
+    const clr = await rpc(fToken, 'app_founder_loyalty_resolve_signal', { p_signal: signalId, p_outcome: 'cleared', p_reason: 'loyalty reading journey: cleared' })
+    check('held: the founder clears the signal', clr.status === 200 || clr.status === 204, clr.text.slice(0, 160))
+    signalId = null
+    const b5 = await bal()
+    check('released: the balance is 12 and nothing is pending', Number(b5?.balance) === 12 && Number(b5?.pending) === 0, JSON.stringify(b5).slice(0, 120))
+    await page.goto(`${APP}/app`)
+    const shownRel = await until(async () => ((await page.locator('[data-testid="loyalty-balance"]').getAttribute('data-value').catch(() => null)) === '12' ? '12' : null), 15000)
+    check('released: the chip shows 12 and no pending line', shownRel === '12' && (await page.locator('[data-testid="loyalty-pending"]').count()) === 0, String(shownRel))
     await ctx.close()
   } finally {
     await browser.close()
     // Put the database back for later journeys.
+    if (emergencyOn) sql(`select ops.set_loyalty_emergency_until('founder', 'loyalty reading journey: resume earning', false, false, null, null, null)`)
+    if (signalId) sql(`insert into sim.loyalty_signal_resolutions (signal_id, outcome, reason, resolved_by) values (${signalId}, 'cleared', 'loyalty reading journey: cleared', 'loyalty-reading-journey') on conflict (signal_id) do nothing`)
     sql(`update ops.feature_switches set enabled = false, updated_at = now(), updated_by = 'loyalty-reading-journey' where feature in ('clique_loyalty', 'reading_sessions')`)
     sql(`select ops.restore_legacy_content_awards('founder', 'loyalty reading journey: restore for later journeys', 'RESTORE LEGACY CONTENT AWARDS')`)
     sql(`select ops.set_loyalty_fallback_in_force('founder', 'loyalty reading journey: back to the fallback')`)

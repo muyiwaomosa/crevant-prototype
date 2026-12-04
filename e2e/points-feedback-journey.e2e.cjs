@@ -14,11 +14,15 @@
 //  5. Paused: the paused wording, no CP indicator, and a save records and
 //     shows nothing.
 // WCAG 2.2 AA and no sideways scrolling on the key screens; no CSP violations.
-// Run by scripts/e2e/points-feedback-journey.sh (or with the same variables as
-// scripts/e2e/auth-journey.sh). Needs ffmpeg (a 12 s WebM is made at run time).
+// Nothing is faked: the video is a real file in the private post-videos bucket,
+// its signed link comes from the real post-media function in the Edge runtime,
+// and every award is the server's. Run by scripts/e2e/auth-journey.sh (CI,
+// Browser job) or scripts/e2e/points-feedback-journey.sh.
+// Fixture: e2e/fixtures/video/vp8-12s-test-pattern.webm (a 12 s VP8 test
+// pattern; the open-source Chromium plays WebM, not H.264).
 const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
-const { readFileSync, existsSync, mkdirSync } = require('node:fs')
+const { readFileSync, mkdirSync } = require('node:fs')
 const path = require('node:path')
 
 const env = (k) => {
@@ -109,34 +113,21 @@ async function rpc(token, fn, args = {}) {
   return { status: r.status, body: text ? JSON.parse(text) : null, text }
 }
 
-// A 12 s WebM for the video post (the open-source Chromium plays WebM, not H.264), served at the post's signed link.
-function videoFile() {
-  const dir = path.join(__dirname, '..', 'e2e-dist')
-  mkdirSync(dir, { recursive: true })
-  const file = path.join(dir, 'ux41-video-12s.webm')
-  if (!existsSync(file)) {
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=duration=12:size=640x360:rate=24', '-c:v', 'libvpx', '-b:v', '300k', file])
-  }
-  return readFileSync(file)
-}
-function serveVideo(bytes) {
-  return (route) => {
-    const m = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '')
-    if (!m) return route.fulfill({ status: 200, contentType: 'video/webm', headers: { 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' }, body: bytes })
-    const start = Number(m[1])
-    const end = m[2] ? Number(m[2]) : bytes.length - 1
-    return route.fulfill({
-      status: 206,
-      contentType: 'video/webm',
-      headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${bytes.length}`, 'access-control-allow-origin': '*' },
-      body: bytes.subarray(start, end + 1),
-    })
-  }
+// The 12 s video for the video post, stored for real in the private bucket at the post's path (as the post-media
+// function stores a checked upload). The bucket accepts video/mp4 only; Chromium reads the container itself.
+const VIDEO = readFileSync(path.join(__dirname, 'fixtures', 'video', 'vp8-12s-test-pattern.webm'))
+async function storeVideo(objectPath) {
+  const r = await fetch(`${API}/storage/v1/object/post-videos/${objectPath}`, {
+    method: 'POST',
+    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'video/mp4', 'x-upsert': 'true' },
+    body: VIDEO,
+  })
+  if (!r.ok) throw new Error(`could not store the video: ${r.status} ${await r.text()}`)
 }
 
 const csp = []
 const consoleErrors = []
-async function newContext(browser, video) {
+async function newContext(browser) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference', hasTouch: true })
   await ctx.route(`${APP}/**`, async (route) => {
     if (route.request().resourceType() !== 'document') return route.continue()
@@ -149,13 +140,6 @@ async function newContext(browser, video) {
       if (!/disposed|closed|Target page|Route is already handled/i.test(String(e && e.message))) throw e
     }
   })
-  if (video) {
-    // The post-media Edge Function isn't running locally here: its signed link for the one video post, and the file.
-    await ctx.route(`${API}/functions/v1/post-media/video-links`, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ videos: { [video.post]: { src: `/object/sign/post-videos/${video.path}?token=journey`, poster: null } } }) }),
-    )
-    await ctx.route(`${API}/storage/v1/object/sign/post-videos/**`, serveVideo(video.bytes))
-  }
   ctx.on('console', (m) => {
     if (/Content Security Policy/i.test(m.text())) csp.push(m.text())
     if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) consoleErrors.push(m.text())
@@ -195,6 +179,9 @@ async function scrollTo(locator) {
     args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights', '--autoplay-policy=no-user-gesture-required'],
   })
   const wasPaused = sql('select paused from sim.reward_settings where id') === 't'
+  // Video playback on for the journey (its own switch), put back as it was at the end.
+  const playbackWas = sql("select enabled from ops.feature_switches where feature = 'video_playback'") === 't'
+  sql("update ops.feature_switches set enabled = true, updated_at = now(), updated_by = 'points-feedback-journey' where feature = 'video_playback'")
   let founderToken = null
   try {
     const email = (k) => `pf-${k}-${RUN}@example.test`
@@ -217,11 +204,12 @@ async function scrollTo(locator) {
     const pLike = await make(tC, 'Small win: the plant survived')
     const pPaused = await make(tC, 'One more thought on rest days')
     const pClique = await make(tQ, 'Clique notes from the studio')
-    // The video post: a stored 12 s video, written as the post-media function would after its checks.
+    // The video post: a stored 12 s video, recorded as the post-media function records a checked upload.
     const upload = sql(`select gen_random_uuid()`)
     const vPath = `${c}/${upload}.mp4`
+    await storeVideo(vPath)
     sql(`insert into social.media_uploads (id, user_id, kind, purpose, full_path, feed_path, status, width, height, full_bytes, declared_bytes, duration_ms, codec, stored_at, finished_at)
-         values ('${upload}', '${c}', 'video', 'post', '${vPath}', '${c}/${upload}-poster.jpg', 'published', 640, 360, 200000, 200000, 12000, 'avc1', now(), now())`)
+         values ('${upload}', '${c}', 'video', 'post', '${vPath}', '${c}/${upload}-poster.jpg', 'published', 320, 180, ${VIDEO.length}, ${VIDEO.length}, 12000, 'avc1', now(), now())`)
     const pVideo = sql(`insert into social.posts (author_id, body, media_kind) values ('${c}', '${body('Twelve seconds of test pattern')}', 'video') returning id`).split('\n')[0]
     sql(`insert into social.post_media (post_id, upload_id, kind, description) values ('${pVideo}', '${upload}', 'video', 'A colour test pattern')`)
     await rpc(tM, 'app_follow', { p_creator: c })
@@ -230,8 +218,7 @@ async function scrollTo(locator) {
     // (Clique history is append-only, so the row is written with its earlier time rather than rewritten.)
     sql(`insert into social.clique_members (fan_id, creator_id, added_at) values ('${m}', '${q}', now() - interval '25 hours')`)
 
-    const video = { post: pVideo, path: vPath, bytes: videoFile() }
-    const ctx = await newContext(browser, video)
+    const ctx = await newContext(browser)
     const page = await ctx.newPage()
     await signIn(page, email('m'))
     await page.getByTestId('connection-card').waitFor()
@@ -294,6 +281,7 @@ async function scrollTo(locator) {
       })
       const float = k.getByTestId('cp-float')
       await float.waitFor({ timeout: 30000 })
+      check('Video: it played from a signed link to the private bucket (the real post-media function)', /\/storage\/v1\/object\/sign\/post-videos\/.+token=/.test(await player.evaluate((v) => v.currentSrc || v.src)))
       const row = ledger(m, pVideo, 'video_completion')
       check('Video: the float is the ledger row\'s amount', row !== '' && (await float.textContent()) === `+${row} CP`, `${await float.textContent()} vs ledger ${row}`)
       session += Number(row)
@@ -387,6 +375,7 @@ async function scrollTo(locator) {
   } finally {
     // Put rewards back as they were.
     if (founderToken) await rpc(founderToken, 'app_founder_set_rewards', { p_paused: wasPaused }).catch(() => null)
+    sql(`update ops.feature_switches set enabled = ${playbackWas}, updated_at = now(), updated_by = 'points-feedback-journey' where feature = 'video_playback'`)
     await browser.close()
   }
   if (failures > 0) {
