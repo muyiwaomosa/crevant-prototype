@@ -40,10 +40,11 @@ on:
         default: seed
         required: true
       journey:
-        description: "The journey to prepare (supporter for now)"
+        description: "supporter = the fixture supporter under review; loyalty = the fixture accounts only, for the loyalty acceptance"
         type: choice
         options:
           - supporter
+          - loyalty
         default: supporter
         required: true
 

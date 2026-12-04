@@ -33,6 +33,8 @@ automated checks enforce them on every pull request.
 4. **No link or field without its data.** A link, tab or button must never lead
    to a page that then says something isn't available; a form must never offer
    a field the database won't store.
+5. **Done means accepted against a real backend.** See the definition of done
+   below.
 
 ## Where member Production stands: `config/member-production-schema.json`
 
@@ -94,6 +96,58 @@ id and ports; `COMPAT_SHOTS=<dir>` keeps a screenshot of each failing page,
 `COMPAT_KEEP=1` leaves the stack running). It needs Docker, psql, the pinned
 Supabase CLI and Playwright, and takes about four minutes.
 
+## Definition of done: integrated acceptance
+
+The lesson: on Dec 4 the hosted staging app earned no Clique loyalty points,
+although every mocked test and demo mode screenshot passed. The reading
+journey had never been driven against a real backend in the shape members use
+(PR #203 fixed it; the founder then validated the earning journey on hosted
+staging).
+
+A change touching a **critical stakeholder journey** is done only when that
+journey has **end to end acceptance evidence against a real backend**.
+Critical journeys are those involving authentication, points (legacy or
+loyalty), content publishing, relationships (follows, Clique), discovery,
+advertising, or financial records (ledgers, balances, settlements,
+reconciliation).
+
+Real backend evidence is one of:
+
+- a browser journey in `e2e/*.e2e.cjs` run by the CI Browser job against the
+  local Supabase stack (real Auth, Postgres, RLS, Edge Functions), with no
+  `page.route` fakes of Supabase and no demo mode;
+- a database acceptance script run on the real schema and checked in CI (for
+  example `scripts/db/staging-loyalty-acceptance-test.sh`), for rules a browser
+  cannot reach (ceilings, holds, reversals, reconciliation);
+- a recorded run on hosted staging (the founder's run of a committed script, or
+  the founder's own hosted test), noted in STATUS with its date and result.
+
+What does **not** count as acceptance: demo mode (`?demo`, `?loyalty=1`
+harness screenshots), `page.route` or mocked server responses, unit and
+component tests. They stay useful for those layers; they never close a
+critical journey on their own.
+
+The scope conformance audit applies the same test: a delivered item that
+touches a critical journey is "conforming" only when its evidence is real
+backend evidence. Where evidence is missing, it is listed below as a gap with
+its owner, not silently counted as done.
+
+### Where the critical journeys stand (Dec 4 audit)
+
+| Journey | Real backend evidence | Gap |
+|---|---|---|
+| Sign in, access gate, onboarding | CI Browser journeys | none |
+| Publishing, Discover feed | CI Browser journeys (publish basic); `publishing-journey` not in CI | progress states and Discover ranking not in CI |
+| Follows, Clique | CI Browser journeys | none |
+| Clique loyalty earning | `loyalty-reading-journey` in CI; founder hosted test after PR #203; acceptance script in CI | paused and pending chips not yet driven in a browser |
+| Loyalty rules (ceilings, holds, replays, switch-over, reconciliation) | `staging-loyalty-acceptance.sql` in CI; hosted run pending | founder hosted run |
+| Legacy points, combined balance after handover | database tests | browser journey for paused legacy state and "+X" float |
+| Advertising (Control Center campaigns) | CI Browser journeys | none |
+| Financial records, reversals, member deletion | database tests and RPC checks | no browser evidence; Control Center has no loyalty reconciliation page (SQL only) |
+
+Harness screenshots cited as acceptance in older records
+(`ACCEPTANCE-CORRECTIONS.md`) are design evidence only.
+
 ## What the checks don't cover
 
 They check RPC names and argument names, and the pages a sweep reaches. Table
@@ -111,5 +165,8 @@ not by this sweep.
 > call ahead of it is in `config/rpc-ahead-of-production.json`; migrations keep
 > the deployed frontend working; a recorded member Production apply updates
 > `appliedThrough` and removes stale entries.
+>
+> **Integrated acceptance:** a change to a critical journey names its real
+> backend evidence; mocks and demo mode do not count.
 
 The pull request template (`.github/pull_request_template.md`) carries it.
