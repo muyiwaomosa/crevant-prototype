@@ -11,3 +11,7 @@ Merging to main deploys the member frontend to member Production, whatever migra
 - [ ] No link, tab or button leads to a page that says something isn't available, and no form field is dropped by the database (CI: Production compatibility)
 - [ ] Migrations keep the deployed frontend working: nothing it calls is dropped, renamed or given a new required argument
 - [ ] If this records a member Production apply: `appliedThrough` is updated and the stale allowlist entries are removed
+
+## Integrated acceptance (definition of done, docs/RELEASE-GOVERNANCE.md)
+
+- [ ] If this touches authentication, points, publishing, relationships, discovery, advertising or financial records: the journey has end to end evidence against a real backend (CI browser journey, database acceptance in CI, or a recorded hosted staging run), named here. Mocks and demo mode don't count.

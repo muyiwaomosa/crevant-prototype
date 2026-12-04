@@ -228,12 +228,17 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
   )
 }
 
-/** 10a "How it works": R11's three instructions. */
+/** 10a "How points work": the lead, R11's three instructions and what counts (the chip's sheet links here). */
 export function LoyaltyHowItWorks() {
   return (
-    <section aria-labelledby="split-how-points-title" className="grid gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5" data-testid="split-how-points">
+    <section
+      id="how-points-work"
+      aria-labelledby="split-how-points-title"
+      className="grid scroll-mt-20 gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5"
+      data-testid="split-how-points"
+    >
       <h2 id="split-how-points-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
-        How it works
+        How points work
       </h2>
       <HowPointsWork />
     </section>
