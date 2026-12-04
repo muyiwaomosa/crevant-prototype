@@ -113,7 +113,7 @@ migration redefines what it replaces.
 | A4 | A current backup or restore point recorded (Supabase, Database, Backups) and 2FA confirmed on GitHub and Supabase | Founder | open |
 | A5 | post-media redeployed to member Production at the PR-A commit and verified **before** any EXT migration (the held list makes it a precondition: account deletion reporting must know the `focus_areas`, `creator_signals` and `discover_settings` kinds) | Founder | open |
 | A6 | The out of order release of 20261225000000: mode `verify`, then `apply`. The workflow exists only once PR-A is on `main` | Founder | open |
-| A7 | PR-B merged after A6 and before the EXT plan; its CI green (its Production compatibility job then sweeps the intermediate state) | Claude prepares, founder merges | prepared on branch `claude/production-release-recording`, not opened (section 4.2) |
+| A7 | PR-B merged after A6 and before the EXT plan; its CI green (its Production compatibility job then sweeps the intermediate state) | Claude prepares, founder merges | list changes prepared on branch `claude/production-release-recording` (draft, not opened); its test re-pinning is still to do (section 4.2) |
 | A8 | The EXT plan lists exactly the 15; the apply passes `members-run-checks.sh --require-all` (041, 059 to 082) | Founder | open |
 | A9 | PR-C merged after the apply (raises `appliedThrough`, removes the 32 EXT entries, records post-media); its CI Production compatibility job is the post-release sweep | Claude prepares after the apply, founder merges | run locally ahead of time (section 2) |
 
@@ -190,9 +190,23 @@ rebased on the PR-A merge commit (M1), merged by the founder at step 5:
   20261225000000 "out of order by scripts/db/members-out-of-order-release.mjs"),
   switches off, with the founder's authorization date filled in when opened.
 * `config/rpc-ahead-of-production.json`: the 8 official entries removed.
-* The tests that pin the held list updated (the pins only; the hold rules,
-  guards and assertions stay).
 * `appliedThrough` unchanged.
+
+The branch holds the list changes only (one commit, marked draft). With them,
+17 existing tests fail, all because they describe the pre-release state, not
+because a rule breaks: the pinned held list, the hold rule fixtures that use
+the EXT migrations as their held examples, the RPC tests pinned to the
+official entries, and the out of order release suite, which run on the
+repository's own lists. Before PR-B is opened, those tests move to a fixture
+that restores the pre-release lists (the rules and assertions stay as they
+are). That is more than the "pins only" that 26 and 31 expected.
+
+The out of order release suite also shows why the order is enforced by the
+tooling itself: at a commit with PR-B, `members-out-of-order-release.mjs`
+**refuses** 20261225000000 ("it replaces public.app_set_profile_details, which
+the newer 20270108000000 (applied on member Production) also defines: applying
+it out of order would regress 20270108000000", and the same for
+20270116000000). So step 4 must run at M1, before PR-B, as planned.
 
 ### 4.3 PR-C, after the apply
 
@@ -248,7 +262,7 @@ is why PR-B follows step 4 directly.
 |---|---|---|
 | 2 Frontend | Vercel, project `splitpost-app`, Deployments, the previous Production deployment, Instant Rollback (then promote again later); or a revert PR | always: the earlier frontend works on every later schema |
 | 3 post-media | `deploy.mjs rollback --target member-production --function post-media --commit a49e48c7...` with its phrase | before 20270104100000 is recorded |
-| 4 Out of order | `rollback-verify`, then `rollback` with `REMOVE 20261225000000 FROM MEMBER PRODUCTION`; revert PR-B with it | step 7 or any official account setup |
+| 4 Out of order | if PR-B is merged, revert it first (the script plans against the lists of the commit it runs at); then `rollback-verify`, then `rollback` with `REMOVE 20261225000000 FROM MEMBER PRODUCTION` | step 7 or any official account setup |
 | 5 PR-B | revert PR | before step 7 |
 | 7 EXT apply | switches stay off; fix forward by a new reviewed migration; a database restore is the last resort and loses member data written after the restore point | n/a |
 | 8 PR-C | revert PR (it only records) | always |
@@ -277,9 +291,12 @@ publishes a policy. What a reviewer should know:
 4. **Order matters:** PR-B before step 4 would make CI check the frontend
    against a schema Production lacks; `appliedThrough` before step 7 would do
    the same. Both are prevented by keeping them out of `staging` until then.
-5. **`main` does not have the out of order workflow yet;** it arrives with
+5. **The out of order script refuses 20261225000000 at a commit where the
+   EXT migrations are no longer held** (they redefine `app_set_profile_details`
+   after it). Run step 4 at M1, never after PR-B.
+6. **`main` does not have the out of order workflow yet;** it arrives with
    PR-A, so step 4 cannot run before step 2.
-6. **Staging may not show legacy behaviour with the switch off any more** if
+7. **Staging may not show legacy behaviour with the switch off any more** if
    `clique_loyalty` was turned on there for the loyalty validation (the
    handover is then recorded on staging). The equivalence evidence for
    Production is the CI database tests, not staging.
