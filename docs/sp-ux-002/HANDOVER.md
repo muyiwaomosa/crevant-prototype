@@ -14,6 +14,17 @@ the SP-MVP-EXT-001 loyalty strategy. Main is reopened under release governance.
 Record: `RELEASE-CLOSURE.md`. Activation items carried into the revised MVP
 plan. Focus now: SP-MVP-EXT-001.
 
+## 0. Dec 4: Production release in progress (R5)
+
+R5 statement given Dec 4, about 18:09 UTC (PR-A merged 17:53:34 UTC, before it;
+recorded as a deviation in `R5-AUTHORIZATION.md` section 8). Done: step 2
+frontend (`main` 9b1ab72, founder checks passed), step 3 post-media v5
+(check 47394951214, verify 47398402856), step 4 out of order 20261225000000
+(verify 47399518835, apply 47402825438, queries as expected, official account
+not set up). Now: PR-B #210, then the plan (exactly 15), the apply, PR-C
+(`claude/production-release-c` holds the post-media ledger record). Every
+switch off.
+
 ## 0a. Dec 4: loyalty acceptance
 
 Your hosted test after PR #203 is recorded as validation of the primary earning

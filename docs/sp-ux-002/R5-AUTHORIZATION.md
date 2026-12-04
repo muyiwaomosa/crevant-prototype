@@ -155,3 +155,12 @@ undo (section 6), and after the apply the plan is fix forward with every switch
 off. The backup is the last resort for a failure none of those can handle, and
 the wider the gap since 10:00 UTC, the more member activity such a restore
 would lose.
+
+## 9. Step evidence
+
+| Step | Evidence | Result |
+|---|---|---|
+| 2 Frontend | PR-A #209 merged 17:53:34 UTC as 9b1ab72 (tree = RC); CI green on `main`; founder's nine manual checks | pass |
+| 3 post-media | database check run 47394951214 (0 skipped, 29 held test files); deploy v5 by the founder, source exact match; verify run 47398402856 (456/0, build 9b1ab728...43ad4fbf) | pass; ledger record on `claude/production-release-c` (PR-C) |
+| 4 Out of order 20261225000000 | verify run 47399518835; apply run 47402825438 (24 objects created, 7 definitions replaced; 041 ran; 0 skipped, 28 held); founder queries: 1 statement, official tables 0, 7 triggers, no other held or EXT version recorded | pass; official account not set up |
+| 5 PR-B | #210: releases exactly 20261225000000 and the 15; 4 stay held. Inventory 76 = 57 recorded + 4 held + 15 to apply | open |
