@@ -46,12 +46,17 @@ or held evidence (`docs/PHOTOS.md`). If members later depend on their media
 ## Evidence that recovery works
 
 * **Every CI run** (Browser job): after all 19 journeys, `scripts/db/restore-drill.sh`
-  takes a full backup of the database, restores it into a new, empty database,
-  and checks that every table has the same row count, that the financial and
-  advertising reconciliation (`scripts/db/audit/reconciliation.sql`) passes and
-  matches the original, and that the member authorization audit passes on the
-  restored copy. It runs in about 3 seconds on a database holding every
-  journey's data.
+  takes a full backup of the database, restores it into a new, empty database
+  on its own throwaway server (a fresh container from the same image, data in
+  memory, removed afterwards), and checks that every table has the same row
+  count, that the financial and advertising reconciliation
+  (`scripts/db/audit/reconciliation.sql`) passes and matches the original, and
+  that the member authorization audit passes on the restored copy. It only
+  reads the local stack, which the journeys and integration tests share, and it
+  refuses any restore target that is not its own new throwaway server
+  (`scripts/db/restore-drill-refusal-test.sh` proves each refusal changes
+  nothing). It runs in about 5 seconds on a database holding every journey's
+  data.
 * **Reconciliation** can be run read-only on staging at any time (paste
   `scripts/db/audit/reconciliation.sql` into the SQL editor). Every row must say
   `ok = true`. It checks that each closed month allocates exactly its pool,

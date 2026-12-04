@@ -294,5 +294,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const r = main(process.argv.slice(2))
   if (r.err) process.stderr.write(r.err)
   if (r.out) process.stdout.write(r.out)
-  process.exit(r.code)
+  // Not process.exit(): on a pipe, stdout is written asynchronously, and an
+  // immediate exit drops everything past the first 64 KiB (the 312 KB tx-0.2
+  // payload arrived truncated). Setting the exit code lets Node flush stdout
+  // fully, then exit with it (scripts/taxonomy-load.test.mjs proves it).
+  process.exitCode = r.code
 }
