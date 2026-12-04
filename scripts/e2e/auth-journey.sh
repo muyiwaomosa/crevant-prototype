@@ -102,6 +102,9 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/points-feedback-journey.e2e.cjs
 # Publishing progress states (SP-UX-002): held, throttled and interrupted requests against the real database,
 # Storage and post-media function; video posts on for the journey and put back at its end. Needs ffmpeg.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/publishing-journey.e2e.cjs
+# Points reversal and account deletion: a moderator-removed post reverses the save it earned (chip and My Split
+# follow); a member asks to delete her account in Settings, the founder confirms, and she can no longer sign in.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/reversal-deletion-journey.e2e.cjs
 # Clique loyalty, last: it turns reading_sessions and clique_loyalty on exactly as
 # staging-loyalty-activate.sql does, reads new Clique posts in the browser and
 # checks the award, the ledger, the one balance, the toast and My Split, earning
