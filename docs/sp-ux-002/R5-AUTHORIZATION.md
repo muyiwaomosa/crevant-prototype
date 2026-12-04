@@ -24,7 +24,7 @@ the evidence and lists what is still open.
 | What the 29 rows cover | uncapped base earning (LC2, LC3, LC5), no duplicate base (H5, LC4), weekly boost as its own entry (H7, LC6), one balance (H8), reciprocal Clique earns without a hold (H11), pending holds, release and decline (H12, J1), pause, bonus pause and ceilings (J2 to J5), switch off and restore refusal (X1 to X4), legacy preserved and no overlap (LC7, LC8) |
 | Primary earning journey on hosted staging | founder validated after PR #203 (H1 to H4) |
 | Critical journeys with a real backend | in CI from PR #207 (loyalty paused and pending, points feedback, publishing, reversal, account deletion) |
-| **LC9 on the phone** (no daily limit messaging) | **open: founder** |
+| LC9 on the phone (founder, hosted staging, Dec 4) | **PASS.** Points keep accumulating across qualifying Clique posts, no obsolete daily limit messaging appears, and My Split reflects confirmed points. Staging acceptance is closed |
 
 Section 1 of the run (the hosted totals printed before the rows) was not
 pasted. It is not needed for the result, because J6, H9, H10, LC7 and LC8
@@ -35,7 +35,7 @@ totals in the record. Nothing needs to be run again.
 
 The statement in section 4 confirms a current backup point, so these come first:
 
-1. LC9 on the phone (no daily limit messaging).
+1. LC9 on the phone: **done, PASS (Dec 4)**.
 2. A fresh backup or restore point: Supabase, member Production project
    `brfdqkondnnzsguailcc`, Database, Backups. Note its time.
 3. Two-factor sign-in confirmed on GitHub and on Supabase.
