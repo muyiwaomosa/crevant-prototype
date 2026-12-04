@@ -438,3 +438,4 @@ connection strings.
 | 2026-12-04 | Verify job timeout 15 to 30 minutes (CI only, no migration or test change) | PR #212 | `7d1c075` | Merged |
 | 2026-12-04 | Plan | run 47437666488 | `7d1c075` | Not yet applied and Would push: exactly the 15, in order; 4 held, not pending |
 | 2026-12-04 | **Apply of the 15 SP-MVP-EXT-001 migrations** (backup confirmed) | run 47441635158 | `7d1c075` | Applied 20270104000000 to 20270116000000; "Every migration is applied."; checks with `--require-all` passed, 0 skipped, 4 held; every new switch created off; unified economy off |
+| 2026-12-04 | Post-apply acceptance (founder, read-only SQL on member Production) | founder message | `7d1c075` | All 12 SP-MVP-EXT-001 switches false; `sim.legacy_handover.retired_at` null (handover not recorded, legacy points as before); the 15 applied; 133 checks passed; the 4 held untouched. Accepted |
