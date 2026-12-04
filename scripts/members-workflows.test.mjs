@@ -219,7 +219,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
   // SP-MVP-EXT-001 round 3 stream T (20270112000000, taxonomy review and privacy, switch taxonomy_delegated_review off): held with them.
   // SP-MVP-EXT-001 round 3 stream L (20270113000000, loyalty structure and integrity governance on C2): held with C2.
-  // Member Production release (doc 40, founder authorization of <DATE>): 20261225000000 out of order, then the fifteen
+  // Member Production release (doc 40, founder authorization of December 4, 2026): 20261225000000 out of order, then the fifteen
   // SP-MVP-EXT-001 migrations in one apply, every switch off. Four stay held. The hold as it stood before the release is
   // kept in scripts/fixtures/members-before-release, where the hold rule proofs below still run.
   assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
