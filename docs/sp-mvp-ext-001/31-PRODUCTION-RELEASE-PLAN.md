@@ -233,9 +233,12 @@ the same state); 1 deploy command; 1 verify run (no approval).
   rehearsal and workflow (`deploy-db-members-production-out-of-order.yml`);
   the held guard; post-media's register kinds; classify-posts (staging only);
   the taxonomy, AI evaluation and loyalty tooling; documents 14 to 32.
-* **Frontend, file level** (`src/`, `main` to the follow-ups head; build
-  config, `index.html`, `public/`, `vercel.json`, `package.json` unchanged):
-  27 non-test files, +3 123 / -148 (`src/site`, `src/public` unchanged).
+* **Frontend, file level** (`src/`, `main` cf0d991 to the staging tip
+  8de0e57; build config, `index.html`, `public/`, `vercel.json`,
+  `package.json` unchanged): 28 non-test files, +3 148 / -151 (`src/site`,
+  `src/public` unchanged). Besides the files named below, this includes
+  `control.tsx` (Control Center switch labels wrap at 320 px, 4 lines) and
+  `api/foundationsCommon.ts` (shared helpers for the inert API modules).
   * **Live for members:** the publishing refinement (`media.tsx`,
     `publishing.ts`, `publishingStore.tsx`, `pages.tsx`, `MemberArea.tsx`,
     `index.css`: publishing continues across the app, a compact publishing
