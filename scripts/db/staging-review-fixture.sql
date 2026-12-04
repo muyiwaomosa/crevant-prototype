@@ -29,8 +29,20 @@
 --   -v mode=remove    delete every fixture account and, through the same
 --                     deletion as an account deletion (auth.users cascade and
 --                     the deletion register trigger), everything they made.
---   -v journey=supporter   the journey to prepare (only supporter for now; a
---                     creator journey can be added as another branch below).
+--   -v journey=supporter   the journey to prepare: supporter (above), or
+--                     loyalty: only the fixture accounts themselves (the
+--                     supporter and the 15 supporting accounts, no posts, no
+--                     goals), for the loyalty acceptance
+--                     (staging-loyalty-acceptance.sql), which works on them
+--                     inside its own rolled back transaction. The supporter
+--                     journey's legacy goals cannot be met once the loyalty
+--                     handover has retired legacy content awards; loyalty
+--                     needs none of them.
+--
+-- Policy acceptance: a fixture account is created as a registration creates
+-- one, with the member documents currently required (if any) accepted in its
+-- sign-up metadata, so the launch gate's policy check applies to it as to
+-- any member.
 -- Environment: STAGING_FOUNDER_ACCOUNT_ID (the staging launch founder, the
 -- database's own proof that this is staging) and, for seed and dry-run,
 -- STAGING_FIXTURE_MEMBER_EMAIL.
@@ -171,7 +183,12 @@ declare
   c record;
 begin
   if not exists (select 1 from auth.users u where u.id = p_id) then
-    v_vals := pg_catalog.format('%L, %L, now(), %L, now()', p_id, p_email, '{"staging_review_fixture": true}');
+    -- As a registration: the required member documents (if any) accepted in the sign-up metadata.
+    v_vals := pg_catalog.format('%L, %L, now(), %L, now()', p_id, p_email,
+      '{"staging_review_fixture": true}'::jsonb
+      || coalesce((select pg_catalog.jsonb_build_object('policies_accepted',
+                     pg_catalog.jsonb_object_agg(r.document, r.version) || '{"wording": "staging-review-fixture"}'::jsonb)
+                   from ops.policy_requirements r having count(*) > 0), '{}'::jsonb));
     -- Hosted Auth columns, where present: string columns Auth reads must not be null.
     for c in select x.col, x.val from (values
         ('instance_id', pg_catalog.quote_literal('00000000-0000-0000-0000-000000000000')),
@@ -225,8 +242,8 @@ begin
   if v_mode not in ('seed', 'dry-run', 'remove') then
     raise exception 'refused: mode must be seed, dry-run or remove';
   end if;
-  if v_mode <> 'remove' and current_setting('fx.journey') <> 'supporter' then
-    raise exception 'refused: journey must be supporter (the only journey this fixture prepares for now)';
+  if v_mode <> 'remove' and current_setting('fx.journey') not in ('supporter', 'loyalty') then
+    raise exception 'refused: journey must be supporter or loyalty';
   end if;
   -- Member Production carries its environment marker: never there.
   if pg_catalog.to_regclass('env_identity.marker') is not null then
@@ -259,16 +276,18 @@ begin
   if not pg_catalog.has_function_privilege('ops.set_external_access(text, boolean, text)', 'execute') then
     v_problems := v_problems || 'the connection is not the database owner, so it cannot use the launch gate''s recorded switch'::text;
   end if;
-  if not ops.feature_on('sharing') then
+  if current_setting('fx.journey') = 'loyalty' then
+    null; -- the loyalty journey makes the accounts only: none of the supporter goals' prerequisites apply
+  elsif not ops.feature_on('sharing') then
     v_problems := v_problems || 'sharing is switched off, so "Share posts outside Splitpost" cannot be met (Control Center, switches)'::text;
   end if;
-  if not ops.feature_on('progression') then
+  if current_setting('fx.journey') = 'supporter' and not ops.feature_on('progression') then
     v_problems := v_problems || 'progression is switched off, so the goals and the review would not show (Control Center, switches)'::text;
   end if;
-  if (select r.paused from sim.reward_settings r where r.id) then
+  if current_setting('fx.journey') = 'supporter' and (select r.paused from sim.reward_settings r where r.id) then
     v_problems := v_problems || 'rewards are paused, so no contribution can be recognized (resume them in Control Center)'::text;
   end if;
-  if (select g.targets from sim.goal_versions g where g.audience = 'consumer' order by g.id desc limit 1)
+  if current_setting('fx.journey') = 'supporter' and (select g.targets from sim.goal_versions g where g.audience = 'consumer' order by g.id desc limit 1)
      is distinct from '{"clique_creators": 10, "meaningful_engagements": 30, "engaged_creators": 3, "supporting_weeks": 4, "external_shares": 5, "qualified_referrals": 5}'::jsonb then
     v_problems := v_problems || 'the supporter goals in force are not the approved benchmarks; the fixture never changes them'::text;
   end if;
@@ -296,6 +315,9 @@ declare
   w integer;
 begin
   if current_setting('fx.mode') = 'remove' then
+    return;
+  end if;
+  if current_setting('fx.journey') <> 'supporter' then
     return;
   end if;
   select u.id into v_member from auth.users u where lower(u.email) = current_setting('fx.email');
@@ -396,6 +418,35 @@ begin
   perform sim.check_qualification(v_member, 'consumer');
 end $$;
 
+-- 1b. Seed (seed and dry-run): the loyalty journey. The fixture accounts only, each made exactly as above
+-- (fx_account: a tester through fx_grant, adult confirmed, named); no post, follow, Clique or goal.
+do $$
+declare
+  v_member uuid;
+  k integer;
+begin
+  if current_setting('fx.mode') = 'remove' or current_setting('fx.journey') <> 'loyalty' then
+    return;
+  end if;
+  select u.id into v_member from auth.users u where lower(u.email) = current_setting('fx.email');
+  v_member := coalesce(v_member, pg_catalog.gen_random_uuid());
+  perform pg_catalog.set_config('fx.salt', v_member::text, true);
+  perform pg_temp.fx_account(v_member, current_setting('fx.email'), 'review_fixture_supporter', 'Review fixture supporter', true);
+  for k in 1 .. 10 loop
+    perform pg_temp.fx_account(pg_temp.fx_id('creator:' || k), 'review-fixture-creator-' || k || '@staging-fixture.invalid',
+      'review_fixture_c' || pg_catalog.lpad(k::text, 2, '0'), 'Review fixture creator ' || k, false);
+  end loop;
+  for k in 1 .. 5 loop
+    perform pg_temp.fx_account(pg_temp.fx_id('referred:' || k), 'review-fixture-referral-' || k || '@staging-fixture.invalid',
+      'review_fixture_r' || k, 'Review fixture referral ' || k, false);
+  end loop;
+  if (select count(*) from auth.users u join ops.member_access a on a.user_id = u.id and a.status = 'active' and a.cohort = 'tester'
+      where u.email ~ '^review-fixture-(creator-([1-9]|10)|referral-[1-5])@staging-fixture\.invalid$') <> 15 then
+    raise exception 'the 15 fixture accounts are not all active testers';
+  end if;
+  raise notice 'Fixture accounts for the loyalty acceptance: the supporter and 15 supporting accounts, all active testers';
+end $$;
+
 -- 2. Verify (seed and dry-run): under review, every approved goal met, the rules unchanged.
 do $$
 declare
@@ -404,7 +455,7 @@ declare
   v_targets jsonb;
   v_status text;
 begin
-  if current_setting('fx.mode') = 'remove' then
+  if current_setting('fx.mode') = 'remove' or current_setting('fx.journey') <> 'supporter' then
     return;
   end if;
   select u.id into v_member from auth.users u where lower(u.email) = current_setting('fx.email');

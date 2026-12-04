@@ -314,12 +314,20 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-fdfdfd0
 set local role authenticated;
 do $$
 declare a record;
+  -- Raw per-source counts as 20261201000000 wrote them; from 20270115000000 every source below the
+  -- provisional minimum (5) is folded into other and other below it left out (tests-local 610 covers the folding).
+  v_sources jsonb := '{}'::jsonb;
 begin
+  if not exists (select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+                 where n.nspname = 'ops' and c.relname = 'privacy_thresholds') then
+    v_sources := '{"profile": 1, "comment": 1}'::jsonb;
+  end if;
   select * into a from public.app_my_audience();
   if a.follower_count <> 2 or a.clique_count <> 1 or a.active_supporter_count <> 1
      or a.new_followers_7d <> 1 or a.support_intent_count <> 2
      or a.support_by_choice <> '{"not_sure": 1, "usd_10": 1}'::jsonb
-     or a.follow_sources_28d <> '{"profile": 1, "comment": 1}'::jsonb or a.posts_28d <> 4 then
+     or a.follow_sources_28d <> v_sources
+     or a.posts_28d <> 4 then
     raise exception 'FAIL: A''s audience: %', a;
   end if;
   raise notice 'PASS: the audience insight counts stages, growth, follow sources and Support Intent by option';

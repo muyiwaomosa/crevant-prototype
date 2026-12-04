@@ -14,6 +14,10 @@
 // reads back (so the float equals the ledger amount); ?paused=1 (rewards
 // paused in app_features: no awards, no CP indicator), ?pending=1 (a referral
 // pending review, shown apart), ?score=N (the starting score, for a level).
+// SP-MVP-EXT-001 loyalty member experience: ?loyalty=1 turns clique_loyalty,
+// reading_sessions and legacy_content_retired on, with a sample balance and
+// activity; a reading session qualifies at its first report and its award is
+// ?award=pending (09d), ?award=earned (already earned), else +4 confirmed (09a).
 import '@fontsource-variable/inter'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
@@ -34,6 +38,8 @@ const qualifiedNow = q.get('qualified') === '1'
 const unified = q.get('unified') !== '0'
 const paused = q.get('paused') === '1'
 const pendingRef = q.get('pending') === '1'
+const loyalty = q.get('loyalty') === '1'
+const awardKind = q.get('award')
 const ME = { id: '00000000-0000-4000-8000-00000000a001', username: 'maya_cooks', displayName: 'Maya Chen' }
 const CREATOR = { id: '00000000-0000-4000-8000-00000000c001', username: 'daniel_trains', displayName: 'Daniel Okafor' }
 const CREATOR2 = { id: '00000000-0000-4000-8000-00000000c002', username: 'priya_reads', displayName: 'Priya Natarajan' }
@@ -131,7 +137,10 @@ const known: Partial<AppApi> = {
   myStanding: async () => null,
   myNotices: async () => [],
   photoStatus: async () => false,
-  features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: false, rewards: !paused }),
+  features: async () => ({
+    ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: false, rewards: !paused,
+    ...(loyalty ? { cliqueLoyalty: true, readingSessions: true, legacyContentRetired: true } : {}),
+  }),
   adFor: async () => null,
   myProgress: async () => myProgress,
   myPoints: async () => ({ recognized: 970, redeemablePending: 0, redeemableApproved: 270, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 315 }),
@@ -187,6 +196,46 @@ const known: Partial<AppApi> = {
   memberConnection: async (id: string) => (off || id !== CREATOR.id ? null : { score: 3180, level: 4, levelName: 'Influencer', nextThreshold: 10000, progressPct: 9 }),
   myReferralJourney: async () => (off ? null : { registered: 5, emailVerified: 4, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 1 }),
 }
+// The loyalty member experience (?loyalty=1): sample values only (illustrative EB2: 4 base, Points boost +10).
+let balance = 1252
+const loyaltyAwarded = new Set<string>()
+const entry = (id: number, h: number, over: Record<string, unknown>) => ({
+  source: 'clique_loyalty', id, at: ago(h), award: id, component: 'base', kind: 'award', state: 'issued', points: 4, post: null,
+  creator: CREATOR.id, creatorUsername: CREATOR.username, ruleVersion: 'loyalty-eb2', fundingClass: 'simulated', financialEligibility: 'none',
+  countsInBalance: true, explanationKey: 'earned_base_points', explanation: 'You earned Connection Points for this post.', triggeredByPost: null, ...over,
+})
+if (loyalty) {
+  const rs = (qualified: boolean) => ({ session: 'harness-reading', status: qualified ? 'qualified' : 'recording', qualified, visibleMs: qualified ? 6000 : 0, requiredMs: 6000, replayed: false })
+  Object.assign(known, {
+    loyaltySummary: async () => ({
+      points: { available: balance, pending: 4, base: 32, bonus: 20 }, rewardsPaused: false, earningStatus: 'earning',
+      earningStatusExplanation: 'You are earning points by keeping up with your Clique.', earningStatusReviewBy: null,
+      configVersion: 'loyalty-eb2', configApproved: false, creators: [],
+    }),
+    pointsBalance: async () => ({ balance, pending: 4, redeemable: false, sources: [] }),
+    pointsActivity: async () => [
+      ...[...loyaltyAwarded].map((p, i) => entry(100 + i, 0, { post: p })),
+      entry(4, 0.1, { state: 'pending_review', countsInBalance: false, explanationKey: 'points_pending_review', creator: CREATOR2.id, creatorUsername: CREATOR2.username }),
+      entry(3, 0.2, {}),
+      entry(2, 30, { component: 'bonus', points: 10, explanationKey: 'weekly_points_boost', explanation: `Points boost: you kept up with ${CREATOR.username} last week` }),
+      entry(1, 31, { creator: CREATOR2.id, creatorUsername: CREATOR2.username }),
+    ],
+    loyaltyAward: async (postId: string) => {
+      const base = { post: postId, recorded: true, base: 4, bonus: 0, reason: null, boost: null, progress: null, review: { status: 'none', dueAt: null }, nextSlotAt: null, configApproved: false }
+      if (awardKind === 'pending')
+        return { ...base, status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review', explanation: 'These points are pending a check.', replayed: false }
+      if (awardKind === 'earned' || loyaltyAwarded.has(postId))
+        return { ...base, status: 'not_awarded', awarded: false, pending: false, base: 0, total: 0, pendingPoints: 0, explanationKey: 'already_earned_for_this_post', explanation: 'You have already earned points for this post.', replayed: false }
+      loyaltyAwarded.add(postId)
+      balance += 4
+      return { ...base, status: 'issued', awarded: true, pending: false, total: 4, pendingPoints: 0, explanationKey: 'earned_base_points', explanation: 'You earned Connection Points for this post.', replayed: false }
+    },
+    readingSessionStart: async () => ({ eligible: true, state: rs(false), format: 'text', rules: { maxSessionMs: 1800000, reportEveryMs: 1000, visibleShare: 0.5, interactionWindowMs: 30000, maxIntervals: 50 } }),
+    readingSessionReport: async () => rs(true),
+    readingSessionEnd: async () => rs(true),
+  } as Partial<AppApi>)
+}
+
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi

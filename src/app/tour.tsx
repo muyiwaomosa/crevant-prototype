@@ -55,6 +55,8 @@ export type TourFigures = {
   schedule: PointsScheduleItem[] | null | undefined
   progress: ConnectionProgress | null | undefined
   boost: BoostOverview | null | undefined
+  /** The legacy handover (20270116000000): no legacy per-action points or Clique multiplier is described. */
+  legacyRetired?: boolean
 }
 
 export type DemoKind = 'engage'
@@ -82,6 +84,7 @@ const times = (m: number) => (Number.isInteger(m) && m < WORDS.length ? `${WORDS
 
 /** The Clique multiplier and its wait, from the server (app_boost_overview, else app_connection_progress). */
 function clique(f: TourFigures): { m: number; hours: number | null } | null {
+  if (f.legacyRetired) return null
   const m = f.boost?.clique.multiplier ?? f.progress?.cliqueMultiplier
   if (!positive(m) || m <= 1) return null
   const h = f.boost ? f.boost.clique.minAgeHours : f.progress?.cliqueMinAgeHours
@@ -115,6 +118,8 @@ export const TOUR_COPY = {
         `Follow creators you enjoy. Add the people who matter most to your Clique: ${
           c ? `${c.hours ? `after ${n(c.hours)} hours` : 'after a short wait'}, your contributions to them count ${times(c.m)}.` : 'after a short wait, your contributions to them count for more.'
         }`,
+      /** L4: after the legacy handover no Clique multiplier is said; R11's first instruction instead. */
+      loyalty: 'Follow creators you enjoy. Choose your favourites: add the creators you love to your Clique. You can have up to 25.',
     },
     engage: {
       title: 'Engage and repost',
@@ -124,6 +129,9 @@ export const TOUR_COPY = {
       title: 'Connection Points and progress',
       body: (likesEarnPoints: boolean) =>
         `Saves, meaningful comments, reposts and watched videos earn Connection Points.${likesEarnPoints ? '' : ' Likes don’t.'} Your score and progress update as points are confirmed. Tap the chip to Boost your score.`,
+      /** After the legacy handover (20270116000000). */
+      loyalty:
+        'Earn points by keeping up with your Clique. Every new post you enjoy from them counts, and staying connected with a creator unlocks a Points boost. Tap the chip for how points work.',
     },
     split: {
       title: 'My Split',
@@ -154,9 +162,9 @@ const S = TOUR_COPY.stops
 export const TOUR_STEPS: TourStepDef[] = [
   { key: 'home', title: S.home.title, route: '/app', anchors: ['home'], body: () => S.home.body },
   { key: 'discover', title: S.discover.title, route: '/app/discover', anchors: ['discover'], body: () => S.discover.body },
-  { key: 'connect', title: S.connect.title, route: '/app', anchors: ['clique-row'], centredWithout: true, body: (f) => S.connect.body(clique(f)) },
+  { key: 'connect', title: S.connect.title, route: '/app', anchors: ['clique-row'], centredWithout: true, body: (f) => (f.legacyRetired ? S.connect.loyalty : S.connect.body(clique(f))) },
   { key: 'engage', title: S.engage.title, demo: 'engage', body: () => S.engage.body },
-  { key: 'points', title: S.points.title, route: '/app', anchors: ['score', 'split'], body: (f) => S.points.body(likesEarn(f)) },
+  { key: 'points', title: S.points.title, route: '/app', anchors: ['score', 'split'], body: (f) => (f.legacyRetired ? S.points.loyalty : S.points.body(likesEarn(f))) },
   { key: 'split', title: S.split.title, route: '/app/split', anchors: ['split'], body: () => S.split.body },
 ]
 
@@ -198,6 +206,7 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   'uploadPhoto', 'requestPhotoCleanup', 'beginVideoUpload', 'uploadVideoFile', 'verifyVideo', 'uploadVideoPoster',
   // engagement and points
   'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport',
+  'readingSessionStart', 'readingSessionReport', 'readingSessionEnd', 'loyaltyAward',
   // relationships
   'follow', 'unfollow', 'cliqueAdd', 'cliqueRemove', 'cliqueReplace', 'mute', 'unmute', 'block', 'unblock', 'recordSupportIntent',
   // measurement and background writes
@@ -209,7 +218,7 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
 ])
 
 /** The local answer of a sandboxed method: what "nothing happened" looks like to its caller. */
-const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null, openShared: null, videoSessionStart: null, videoSessionReport: null, adFor: null, myReferralCode: null }
+const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null, openShared: null, videoSessionStart: null, videoSessionReport: null, readingSessionStart: null, readingSessionReport: null, readingSessionEnd: null, loyaltyAward: null, adFor: null, myReferralCode: null }
 
 /** Moderator, founder and other writes (never reached from the tour's screens, sandboxed all the same). */
 const OTHER_WRITES = new Set([
@@ -545,7 +554,7 @@ function useTourFigures(): TourFigures {
       live = false
     }
   }, [api])
-  return { schedule: connection?.schedule, progress: connection?.progress, boost }
+  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true }
 }
 
 function TourOverlay({ step }: { step: number }) {

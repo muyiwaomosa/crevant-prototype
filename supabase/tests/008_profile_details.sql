@@ -40,6 +40,8 @@ end $$;
 
 -- 2. The rules the app relies on are in the database.
 do $$
+declare
+  v_limit integer;
 begin
   if not exists (select 1 from pg_constraint where conrelid = 'social.profile_details'::regclass and contype = 'c'
                  and pg_get_constraintdef(oid) ~ 'identity' and pg_get_constraintdef(oid) ~ 'creator' and pg_get_constraintdef(oid) ~ 'fan' and pg_get_constraintdef(oid) ~ 'both') then
@@ -52,9 +54,20 @@ begin
   if not exists (select 1 from pg_constraint where conrelid = 'social.member_topics'::regclass and contype = 'f' and confrelid = 'social.topics'::regclass) then
     raise exception 'FAIL: interests are not limited to the topic list';
   end if;
-  if position('too_many_topics' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0
-     or position('cardinality(v_topics) > 5' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0 then
+  if position('too_many_topics' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0 then
     raise exception 'FAIL: app_set_profile_details does not limit interests to 5';
+  end if;
+  if position('cardinality(v_topics) > 5' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0 then
+    -- 20270108000000 (SP-MVP-EXT-001 A2): the limit comes from taxonomy.selection_limit, 5 while member_preferences is off (check 068).
+    -- Read through EXECUTE, so this check also runs where the held taxonomy schema does not exist (the member subset).
+    if position('cardinality(v_topics) > v_limit' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0
+       or to_regprocedure('taxonomy.selection_limit(text)') is null then
+      raise exception 'FAIL: app_set_profile_details does not limit interests to 5';
+    end if;
+    execute 'select taxonomy.selection_limit(''interests'')' into v_limit;
+    if v_limit is distinct from (case when ops.feature_on('member_preferences') then 200 else 5 end) then
+      raise exception 'FAIL: app_set_profile_details does not limit interests to 5 (limit %)', v_limit;
+    end if;
   end if;
   if (select count(*) from social.topics where active) < 1 then
     raise exception 'FAIL: the topic list is empty';

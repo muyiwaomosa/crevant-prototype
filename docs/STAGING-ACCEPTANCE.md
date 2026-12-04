@@ -350,6 +350,35 @@ Allocation percentages are not shown to members until the Rewards Rules are lega
 | 63 | Supabase, staging, Database, Backups (after the transfer, B2) | At least one daily backup is listed (`docs/RECOVERY.md`) |
 | 64 | As a creator, add a photo to a new post | Above the caption: "Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos." |
 
+### Publishing experience (SP-UX-002 publishing refinement)
+
+Frontend only (`docs/sp-ux-002/PUBLISHING-REFINEMENT.md`); no migration. Before and after previews: `docs/sp-ux-002/publishing-previews/index.html`. Do each row on a phone (about 390 px) and on a laptop. For "slow" rows use a weak mobile signal, or Chrome DevTools, Network, "Slow 4G" on the laptop. Photo and video rows need photo posts and New video uploads on for staging.
+
+| # | Do this | Expect |
+|---|---|---|
+| 65 | Create: write a text post and press Post | "Publishing your post…" with a slim Cobalt line under the text, then Home with "Your post is live!" and View post. No percentage, no technical words |
+| 66 | Create: add a photo, a caption, press Post (slow connection) | The photo and caption stay on screen with "Publishing your post…" and a moving line (it shows no number, because the browser measures none for a photo). "Your post is live!" only once the post opens with View post |
+| 67 | Create: add a video (a minute or more) | "Getting your video ready…" with a still of the video and a slim line that fills as it really progresses; "You can keep writing while it gets ready." Then "Ready to post · m:ss" (no pixel sizes) |
+| 68 | Create: add a long video and press Post before it is ready | Post works straight away; "Publishing your post…" or "Getting your video ready…" with the line |
+| 69 | Row 68, then tap Discover, then Home, while it publishes | A compact line under the header on every page: a thumbnail, the status, "Keep Splitpost open until it's live." and the line. It never covers the page |
+| 70 | Row 69, wait | The line changes to "Your post is live!" with View post only once the post exists (View post opens it), and goes after a few seconds |
+| 71 | Row 68, then turn Wi-Fi and data off for a few seconds, then on | The line says "You're offline. We'll carry on when your connection is back." and then finishes; the video is posted once |
+| 72 | Row 68, then try to close or reload the tab | The browser asks before leaving. Nothing says the post continues after the tab is closed (it does not) |
+| 73 | Create: add a photo, turn the connection off, press Post | "Your post couldn't be published." with the reason, and Try again; the photo and caption are kept. Turn the connection on, Try again: one post, "Your post is live!" |
+| 74 | Row 69 with a post the server refuses (for example an 11th photo in a day) | The line says "Your post couldn't be published." with the reason; no Try again for that refusal, but Edit reopens Create with the caption and photo |
+| 75 | Phone settings: reduce motion on; repeat row 65 | The line is a still, faint bar; nothing slides |
+| 76 | After rows 65 to 74, check your profile | Each post appears exactly once (no duplicates from Try again or double taps) |
+
+**Founder acceptance checks (the founder's conditions for accepting this refinement):**
+
+| # | Check | Accept when |
+|---|---|---|
+| 77 | The compact publishing line feels native to Cobalt Signature (rows 69 to 71, phone and laptop) | It reads as part of the app: same card, type, Cobalt line and spacing as the rest of Splitpost; nothing looks bolted on |
+| 78 | Publishing continues reliably across Home, Discover, Clique, My Split, Profile and Settings | During row 68, visit each in turn (the Clique from Settings, Your Clique): the line stays on every page and the post goes live once |
+| 79 | Starting another post during an active upload is handled gracefully | During row 68, open Create and write a second post: it can be drafted; Post waits with "Your other post is still publishing. You can post this one as soon as it's live." Nothing interrupts the first; once it is live, Post the second: each appears once |
+| 80 | Video publishing does not noticeably slow the rest of the app | During row 67 or 68 with a long video, move between pages and scroll: it feels as quick as with nothing publishing |
+| 81 | Success and retry states stay accurate and server confirmed | Across rows 65 to 79, "Your post is live!" never appears before the post opens with View post, and every Try again ends with exactly one post |
+
 ---
 
 ## 4. PB-1, member Production operations (needs your approval)

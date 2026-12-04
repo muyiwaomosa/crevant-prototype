@@ -38,6 +38,21 @@ export const STAGING_GIT_REF = 'refs/heads/staging'
 /** The step name every staging workflow uses for the gate (the tests look for it). */
 export const GATE_STEP_NAME = 'The run is on the protected staging branch at a verified, reviewed commit'
 const SHA = /^[0-9a-f]{40}$/
+/**
+ * The only commit fields the gate checks. `gh api repos/{repo}/commits/{sha}`
+ * returns the whole diff too: a squash-merged promotion touching hundreds of
+ * files is over a megabyte, beyond Node's default output buffer, and the read
+ * then failed ("the commit could not be read"). Asking GitHub for just these
+ * fields keeps the answer small whatever the size of the promotion; nothing
+ * the checks use is dropped.
+ */
+export const COMMIT_FIELDS_JQ = '{sha: .sha, committer: {login: .committer.login}, commit: {message: .commit.message, verification: {verified: .commit.verification.verified, reason: .commit.verification.reason}}}'
+/** The `gh api` arguments that read a commit for the checks. */
+export function commitReadArgs(repo, sha) {
+  return ['api', `repos/${repo}/commits/${sha}`, '--jq', COMMIT_FIELDS_JQ]
+}
+/** Output buffer for every GitHub read here (the branch and rules answers are small; this is a margin). */
+export const GH_MAX_BUFFER = 16 * 1024 * 1024
 /** The ruleset rules that must be in force on `staging` (20-STAGING-RELEASE-STRUCTURE.md section 2). */
 export const REQUIRED_RULES = ['pull_request', 'required_status_checks', 'non_fast_forward', 'deletion']
 
@@ -118,8 +133,8 @@ export function summaryLines({ workflow, sha, commit, ref, actor }) {
   ]
 }
 
-function ghApi(path) {
-  return JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }))
+function ghApi(args) {
+  return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: GH_MAX_BUFFER }))
 }
 
 function gate(env) {
@@ -131,10 +146,10 @@ function gate(env) {
   let branch = null
   let rules = null
   let commit = null
-  try { branch = ghApi(`repos/${repo}/branches/${STAGING_BRANCH}`) } catch { /* reported below */ }
-  try { rules = ghApi(`repos/${repo}/rules/branches/${STAGING_BRANCH}`) } catch { /* reported below */ }
+  try { branch = ghApi(['api', `repos/${repo}/branches/${STAGING_BRANCH}`]) } catch { /* reported below */ }
+  try { rules = ghApi(['api', `repos/${repo}/rules/branches/${STAGING_BRANCH}`]) } catch { /* reported below */ }
   if (SHA.test(sha ?? '')) {
-    try { commit = ghApi(`repos/${repo}/commits/${sha}`) } catch { /* reported below */ }
+    try { commit = ghApi(commitReadArgs(repo, sha)) } catch { /* reported below */ }
   }
   const problems = releaseCommitProblems({ githubRef: env.GITHUB_REF, sha, branch, rules, commit })
   if (!problems.length && env.GITHUB_STEP_SUMMARY) {

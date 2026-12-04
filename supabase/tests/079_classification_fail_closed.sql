@@ -1,0 +1,69 @@
+-- Staging-safe, read-only: SP-MVP-EXT-001 round 3 stream A (20270114000000).
+-- The classification gate fails closed and shadow mode keeps labels away from
+-- Discover, ads, rewards and Home:
+--   * intel.gate names every refusal, prices_not_set included, and checks the
+--     switch, the caps, the real provider switch, shadow mode and the prices
+--     before it compares any spend;
+--   * every reader of intel.post_labels outside the classification schema is
+--     either the author's or the founder's own view, a worker function, or a
+--     Discover reader that requires content_classification on AND shadow mode
+--     off;
+--   * nothing in the ads or sim (points, rewards, loyalty) schemas and no Home
+--     feed function reads labels, directly or through the Discover readers.
+-- Catalog reads only. Skipped until classification is applied.
+
+\set ON_ERROR_STOP on
+select to_regnamespace('intel') is not null as classification_applied \gset
+\if :classification_applied
+
+do $$
+declare
+  src text := (select p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname = 'intel' and p.proname = 'gate');
+  st text;
+  pos integer;
+  last_pos integer := 0;
+  unguarded text[];
+  leaks text[];
+begin
+  if src is null then
+    raise exception 'FAIL: classification fail closed: intel.gate is missing';
+  end if;
+  -- Every refusal, in the order it is decided: nothing about spend is consulted before the switches, caps and prices.
+  foreach st in array array['''off''', '''caps_not_set''', '''real_provider_off''', '''shadow_required''', '''prices_not_set''',
+                             '''monthly_cap_reached''', '''daily_cap_reached''', '''no_taxonomy'''] loop
+    pos := strpos(src, 'v_state := ' || st);
+    if pos = 0 or pos < last_pos then
+      raise exception 'FAIL: classification fail closed: intel.gate does not decide % (or not in the fail-closed order)', st;
+    end if;
+    last_pos := pos;
+  end loop;
+  if src !~ 'price_input_per_mtok_usd > 0 and s\.price_output_per_mtok_usd > 0' then
+    raise exception 'FAIL: classification fail closed: intel.gate does not refuse an external provider with a zero price';
+  end if;
+
+  -- Readers of labels outside intel: own views (author, founder), the worker, or Discover behind the switch and shadow mode.
+  select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into unguarded
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname not in ('intel', 'pg_catalog', 'information_schema')
+    and p.prosrc ~ 'intel\.post_labels'
+    and not (n.nspname = 'public' and p.proname ~ '^(svc_classify_|app_founder_|app_my_|app_remove_post_label$|app_propose_post_label$|app_withdraw_label_proposal$|app_observed_creator_profile$)')
+    and not (p.prosrc ~ 'shadow_mode' and p.prosrc ~ 'content_classification');
+  if cardinality(unguarded) > 0 then
+    raise exception 'FAIL: classification fail closed: labels are read outside the classification views without the switch and shadow mode: %', unguarded;
+  end if;
+
+  -- Ads, points, rewards and loyalty (sim) and Home never read labels, directly or through Discover's readers.
+  select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into leaks
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where (n.nspname in ('ads', 'sim') or (n.nspname = 'public' and p.proname ~ '^(app_home|app_feed|app_ads|app_points|app_reward|app_loyalty|app_my_points|app_boost)'))
+    and p.prosrc ~ '(intel\.|discover\.post_labels|discover\.creator_observed_topics)';
+  if cardinality(leaks) > 0 then
+    raise exception 'FAIL: classification fail closed: ads, rewards, loyalty or Home read labels: %', leaks;
+  end if;
+  raise notice 'PASS: classification fail closed: the gate refuses (off, caps, real provider, shadow, prices, monthly, daily, taxonomy) before spending; labels reach Discover only with the switch on and shadow mode off, and never ads, rewards or Home';
+end $$;
+
+\else
+\echo 'Skipped 079_classification_fail_closed.sql: 20270105000000 is not applied here.'
+\endif

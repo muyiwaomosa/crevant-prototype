@@ -115,6 +115,12 @@ export type PointsAction =
   | { type: 'loaded'; progress: ConnectionProgress | null; paused?: boolean; rows?: PointsEntry[] | null; inFlight?: string[] }
   /** float: shown beside the action; speak: said in the store's polite region (when no message says it already). */
   | { type: 'award'; target: AwardTarget; award: LatestAward; rows: PointsEntry[] | null; float: boolean; speak: boolean }
+  /**
+   * The loyalty member experience (L2): a server-confirmed loyalty award for a post (app_loyalty_award), counted
+   * once per post in "this session". The balance itself is read again from the server (app_points_balance); the
+   * legacy score and progress are not moved by it (they are another ledger).
+   */
+  | { type: 'loyalty-award'; postId: string; points: number }
   | { type: 'float-done'; id: number }
   | { type: 'milestone-done'; id: number }
   | { type: 'unavailable' }
@@ -207,6 +213,11 @@ export function pointsReducer(s: PointsState, a: PointsAction): PointsState {
       const spoken = a.speak ? { id: seq, text: words } : s.spoken
       const base: PointsState = { ...s, progress, claimed, seq, session: s.session + points, floats, spoken }
       return { ...base, ...withMilestone(base, s.progress, progress, a.speak ? words : undefined) }
+    }
+    case 'loyalty-award': {
+      const key = `y:${a.postId}`
+      if (s.paused || a.points <= 0 || s.claimed.includes(key)) return s
+      return { ...s, claimed: [...s.claimed, key], session: s.session + a.points }
     }
     case 'float-done':
       return { ...s, floats: s.floats.filter((f) => f.id !== a.id) }

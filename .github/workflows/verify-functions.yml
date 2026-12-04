@@ -18,8 +18,9 @@ name: Verify Edge Functions
 # from staging, it cannot verify member Production as deployed.
 #
 # post-media on staging also proves the build reports the deletion register
-# kinds of focus_areas and member_preferences (scripts/functions/post-media-ready.mjs);
-# neither switch may be turned on in staging before such a run has passed.
+# kinds of focus_areas, member_preferences and goal_discover (focus_areas:changed,
+# creator_signals:changed, discover_settings:changed; scripts/functions/post-media-ready.mjs);
+# none of the three switches may be turned on in staging before such a run has passed.
 #
 # A passing run is evidence, not authorization. A deployment counts as
 # approved (and as a rollback target) only once the founder records it,
@@ -145,7 +146,7 @@ jobs:
 
       # The post-media dependency (17-HELD-RELEASE-PLAN.md section 5): the
       # verifier above proved the served build is exactly this commit's source;
-      # this proves that source reports both register kinds.
-      - name: post-media reports the register kinds focus_areas and member_preferences need
+      # this proves that source reports all three register kinds.
+      - name: post-media reports the register kinds focus_areas, member_preferences and goal_discover need
         if: inputs.target == 'staging' && inputs.function == 'post-media' && inputs.mode == 'deployed'
         run: node scripts/functions/post-media-ready.mjs check --source-root "$RUNNER_TEMP/src"

@@ -8,7 +8,7 @@
 //      fallback to the original calls.
 //   2. The new schema (the migration reapplied): the same request id sent
 //      twice is one post, through the server's request id.
-// The later migrations (member launch gate 20261129000000, photo audience 20261128000000, photo posts 20261127000000, feedback 20261126000000, profile pictures 20261125000000, moderation 20261124000000, profile details 20261123000000, pilot membership 20261122000000, viewed state
+// The later migrations (every one in LATER, through the loyalty legacy handover 20270116000000; among them member launch gate 20261129000000, photo audience 20261128000000, photo posts 20261127000000, feedback 20261126000000, profile pictures 20261125000000, moderation 20261124000000, profile details 20261123000000, pilot membership 20261122000000, viewed state
 // 20261121000000, then the Inner Clique 20261120000000) are rolled back
 // first, newest first, and reapplied last,
 // oldest first, because each staging rollback refuses while a later migration
@@ -26,6 +26,21 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270116000000', name: 'loyalty_legacy_handover', file: 'supabase/migrations/20270116000000_loyalty_legacy_handover.sql', rollback: 'scripts/db/staging-rollback-loyalty-legacy-handover.sql', phrase: 'REMOVE STAGING LOYALTY LEGACY HANDOVER' },
+  { version: '20270115000000', name: 'audience_source_privacy', file: 'supabase/migrations/20270115000000_audience_source_privacy.sql', rollback: 'scripts/db/staging-rollback-audience-source-privacy.sql', phrase: 'REMOVE STAGING AUDIENCE SOURCE PRIVACY' },
+  { version: '20270114000000', name: 'classification_fail_closed', file: 'supabase/migrations/20270114000000_classification_fail_closed.sql', rollback: 'scripts/db/staging-rollback-classification-fail-closed.sql', phrase: 'REMOVE STAGING CLASSIFICATION FAIL CLOSED' },
+  { version: '20270113000000', name: 'loyalty_structure_integrity', file: 'supabase/migrations/20270113000000_loyalty_structure_integrity.sql', rollback: 'scripts/db/staging-rollback-loyalty-structure.sql', phrase: 'REMOVE STAGING LOYALTY STRUCTURE' },
+  { version: '20270112000000', name: 'taxonomy_review_privacy', file: 'supabase/migrations/20270112000000_taxonomy_review_privacy.sql', rollback: 'scripts/db/staging-rollback-taxonomy-review.sql', phrase: 'REMOVE STAGING TAXONOMY REVIEW' },
+  { version: '20270111000000', name: 'discover_ranking', file: 'supabase/migrations/20270111000000_discover_ranking.sql', rollback: 'scripts/db/staging-rollback-discover-ranking.sql', phrase: 'REMOVE STAGING DISCOVER RANKING' },
+  { version: '20270110000000', name: 'clique_loyalty_engine', file: 'supabase/migrations/20270110000000_clique_loyalty_engine.sql', rollback: 'scripts/db/staging-rollback-clique-loyalty.sql', phrase: 'REMOVE STAGING CLIQUE LOYALTY' },
+  { version: '20270109000000', name: 'classification_corrections', file: 'supabase/migrations/20270109000000_classification_corrections.sql', rollback: 'scripts/db/staging-rollback-classification-corrections.sql', phrase: 'REMOVE STAGING CLASSIFICATION CORRECTIONS' },
+  { version: '20270108000000', name: 'member_preferences', file: 'supabase/migrations/20270108000000_member_preferences.sql', rollback: 'scripts/db/staging-rollback-member-preferences.sql', phrase: 'REMOVE STAGING MEMBER PREFERENCES' },
+  { version: '20270106500000', name: 'intelligence_integration', file: 'supabase/migrations/20270106500000_intelligence_integration.sql', rollback: 'scripts/db/staging-rollback-intelligence-integration.sql', phrase: 'REMOVE STAGING INTELLIGENCE INTEGRATION' },
+  { version: '20270106000000', name: 'reading_sessions', file: 'supabase/migrations/20270106000000_reading_sessions.sql', rollback: 'scripts/db/staging-rollback-reading-sessions.sql', phrase: 'REMOVE STAGING READING SESSIONS' },
+  { version: '20270105000000', name: 'classification_queue', file: 'supabase/migrations/20270105000000_classification_queue.sql', rollback: 'scripts/db/staging-rollback-classification-queue.sql', phrase: 'REMOVE STAGING CLASSIFICATION QUEUE' },
+  { version: '20270104200000', name: 'creator_profile_store', file: 'supabase/migrations/20270104200000_creator_profile_store.sql', rollback: 'scripts/db/staging-rollback-creator-profile-store.sql', phrase: 'REMOVE STAGING CREATOR PROFILE STORE' },
+  { version: '20270104100000', name: 'member_focus_store', file: 'supabase/migrations/20270104100000_member_focus_store.sql', rollback: 'scripts/db/staging-rollback-member-focus-store.sql', phrase: 'REMOVE STAGING MEMBER FOCUS STORE' },
+  { version: '20270104000000', name: 'taxonomy_foundation', file: 'supabase/migrations/20270104000000_taxonomy_foundation.sql', rollback: 'scripts/db/staging-rollback-taxonomy-foundation.sql', phrase: 'REMOVE STAGING TAXONOMY FOUNDATION' },
   { version: '20261231920000', name: 'ads_lifecycle', file: 'supabase/migrations/20261231920000_ads_lifecycle.sql', rollback: 'scripts/db/staging-rollback-ads-lifecycle.sql', phrase: 'REMOVE STAGING ADS LIFECYCLE' },
   { version: '20261231910000', name: 'post_connection_score', file: 'supabase/migrations/20261231910000_post_connection_score.sql', rollback: 'scripts/db/staging-rollback-post-connection-score.sql', phrase: 'REMOVE STAGING POST CONNECTION SCORE' },
   { version: '20261231900000', name: 'discover_affinity', file: 'supabase/migrations/20261231900000_discover_affinity.sql', rollback: 'scripts/db/staging-rollback-discover-affinity.sql', phrase: 'REMOVE STAGING DISCOVER AFFINITY' },

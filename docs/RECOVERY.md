@@ -46,12 +46,17 @@ or held evidence (`docs/PHOTOS.md`). If members later depend on their media
 ## Evidence that recovery works
 
 * **Every CI run** (Browser job): after all 19 journeys, `scripts/db/restore-drill.sh`
-  takes a full backup of the database, restores it into a new, empty database,
-  and checks that every table has the same row count, that the financial and
-  advertising reconciliation (`scripts/db/audit/reconciliation.sql`) passes and
-  matches the original, and that the member authorization audit passes on the
-  restored copy. It runs in about 3 seconds on a database holding every
-  journey's data.
+  takes a full backup of the database, restores it into a new, empty database
+  on its own throwaway server (a fresh container from the same image, data in
+  memory, removed afterwards), and checks that every table has the same row
+  count, that the financial and advertising reconciliation
+  (`scripts/db/audit/reconciliation.sql`) passes and matches the original, and
+  that the member authorization audit passes on the restored copy. It only
+  reads the local stack, which the journeys and integration tests share, and it
+  refuses any restore target that is not its own new throwaway server
+  (`scripts/db/restore-drill-refusal-test.sh` proves each refusal changes
+  nothing). It runs in about 5 seconds on a database holding every journey's
+  data.
 * **Reconciliation** can be run read-only on staging at any time (paste
   `scripts/db/audit/reconciliation.sql` into the SQL editor). Every row must say
   `ok = true`. It checks that each closed month allocates exactly its pool,
@@ -107,6 +112,35 @@ founder's, in the Supabase and Vercel dashboards, unless marked Claude.
      again, re-applies later restores, and skips anything from before the
      backup. Running it again, or with both sources, changes nothing more.
      Each re-applied deletion is itself recorded in the restored register.
+   * Then, once 20270104100000 is applied (SP-MVP-EXT-001 foundations), the
+     same events again: `select ops.reapply_focus_deletions('<the events>'::jsonb, '<backup time>');`.
+     For every member with a `focus_areas` / `changed` event after the backup
+     it deletes their stored intents, focus areas and consent records again
+     and pauses their personalisation, so nothing a member removed or paused
+     comes back from the backup (the member chooses again). The event names
+     only the member. `ops.reapply_deletions` skips these events.
+   * Then, once 20270108000000 is applied (SP-MVP-EXT-001 round 2, P18), the
+     same events again: `select ops.reapply_creator_signal_withdrawals('<the events>'::jsonb, '<backup time>');`.
+     For every member with a `creator_signals` / `changed` event after the
+     backup (a creator withdrew an opt-in to the use of their observed
+     creator summary) it records a withdrawal again (source `restore`) of
+     any opt-in the backup brought back, so a withdrawn opt-in never comes
+     back. The event names only the member. The other two functions skip
+     these events. (The `post-media` function reports `creator_signals` /
+     `changed` rows from the version on this branch: redeploy it before
+     20270108000000 reaches a hosted database, or those rows stay
+     unreported, which the drain's checks show.)
+   * Then, once 20270112000000 is applied (SP-MVP-EXT-001 round 3, stream T),
+     the same events again: `select ops.reapply_discover_settings_withdrawals('<the events>'::jsonb, '<backup time>');`.
+     For every member with a `discover_settings` / `changed` event after the
+     backup (they turned behavioural Discover personalisation off, or cleared
+     their Discover settings while it was on) it turns behavioural
+     personalisation off again, so an opt-out never comes back from the
+     backup. Chosen perspectives are left as restored (choices, not
+     consents). The event names only the member. The other functions skip
+     these events. (The `post-media` function reports `discover_settings` /
+     `changed` rows from the version on this branch: redeploy it before
+     20270112000000 reaches a hosted database.)
    * Check that none of the listed accounts exists and none of the listed
      posts or comments is visible (Claude runs this from the list).
    * **Fails safe.** Incomplete evidence keeps the restored app restricted

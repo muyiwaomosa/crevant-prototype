@@ -5,6 +5,7 @@ import { type DiscoverSettings, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote } from './components'
 import { useTopicList } from './content'
+import { MakeSplitpostYoursPage, usePreferencesFlow } from './makeYours'
 
 /**
  * Settings, Discover and interests (/app/settings/discover; SP-UX-002 M6,
@@ -33,6 +34,9 @@ export function DiscoverSettingsPage() {
       live = false
     }
   }, [api])
+  // SP-MVP-EXT-001 (08 revision 3, screen 03): while the preference switches are on, this page is Make Splitpost yours.
+  const flow = usePreferencesFlow()
+  if (flow) return <MakeSplitpostYoursPage flow={flow} activity={settings?.available ? <ActivitySettings settings={settings} onChange={setSettings} /> : null} />
   return (
     <>
       <PageHeader title="Discover and interests" subtitle="What Discover starts from, and what it may use." />

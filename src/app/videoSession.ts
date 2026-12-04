@@ -14,6 +14,11 @@ import { createCompletionTracker, pageVisible, type CompletionTracker } from './
  * that anyone watched, and nothing here claims they are.
  *
  * Before the functions exist (null), nothing is tracked or sent.
+ *
+ * After the legacy handover (20270116000000, legacyRetired) the playback is
+ * still reported (the Clique loyalty engine counts it through its own hook),
+ * but no legacy award or daily limit is ever passed on: a session the server
+ * closes as awarded or limited just ends quietly.
  */
 
 export const REPORT_EVERY_MS = 8000
@@ -34,6 +39,7 @@ export function useVideoCompletion(
   ref: React.RefObject<HTMLVideoElement | null>,
   onAward: (a: Award) => void,
   enabled = true,
+  legacyRetired = false,
 ): VideoHandlers {
   const tracker = useRef<CompletionTracker>(createCompletionTracker())
   // undefined: not started; 'starting': waiting for the server; string: open; null: nothing more to do for this video.
@@ -43,6 +49,8 @@ export function useVideoCompletion(
   const active = enabled && !post.isMine
   const award = useRef(onAward)
   award.current = onAward
+  const retired = useRef(legacyRetired)
+  retired.current = legacyRetired
 
   const feed = useCallback(() => {
     const v = ref.current
@@ -69,7 +77,7 @@ export function useVideoCompletion(
           if (r.status === 'recognized' || r.status === 'pending_review' || r.status === 'limit_reached') {
             // Awarded (or qualified past a daily limit): this video is done.
             session.current = null
-            award.current({ status: r.status, points: r.points, clique: r.clique })
+            if (!retired.current) award.current({ status: r.status, points: r.points, clique: r.clique })
           } else if (r.status === 'artificial') {
             session.current = null
           } else if (r.status === 'not_qualified' || r.status === 'expired' || final) {

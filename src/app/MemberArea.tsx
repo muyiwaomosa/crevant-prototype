@@ -13,15 +13,20 @@ import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
 import { displayNameProblem, messageFor, usernameProblem, type AppApi, type MyDetails, type RegistrationOutcome } from './api'
 import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
+import { PreferencesSetup } from './memberSetup'
+import { preferencesFlowFor } from './preferencesModel'
+import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
 import { MediaProvider } from './media'
 import { VideoProvider } from './video'
+import { PublishingIndicator, PublishingProvider } from './publishingStore'
 import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
+import { LoyaltyReadingProvider } from './loyaltyReading'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
@@ -117,9 +122,12 @@ function Gate() {
                     <ProgressProvider>
                       <ConnectionProvider>
                         <RecognitionProvider>
-                          <TourProvider>
-                            <MemberLayout />
-                          </TourProvider>
+                          {/* L1, L2: reading sessions and the loyalty award (inert while reading_sessions is off). */}
+                          <LoyaltyReadingProvider>
+                            <TourProvider>
+                              <MemberLayout />
+                            </TourProvider>
+                          </LoyaltyReadingProvider>
                         </RecognitionProvider>
                       </ConnectionProvider>
                     </ProgressProvider>
@@ -197,6 +205,9 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
   const [details, setDetails] = useState<MyDetails | null | undefined>(undefined)
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
+  // SP-MVP-EXT-001 (08 revision 3): the new flow only while its switches are on; otherwise BL-005, unchanged.
+  const features = useFeaturesState()
+  const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
     let live = true
     api.myDetails().then(
@@ -214,7 +225,16 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
       </Frame>
     )
   }
-  if (details && !details.onboarded && !done && !onAccount) return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+  if (details && !details.onboarded && !done && !onAccount) {
+    if (features === undefined)
+      return (
+        <Frame>
+          <Spinner label="Getting things ready…" />
+        </Frame>
+      )
+    if (flow) return <PreferencesSetup initial={details} flow={flow} onDone={() => setDone(true)} />
+    return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+  }
   return <>{children}</>
 }
 
@@ -488,6 +508,7 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   return (
     <ToastProvider>
+      <PublishingProvider>
       <ContextRailProvider value={railSlot}>
         <div className="min-h-dvh bg-paper text-body leading-[1.5]" data-testid="member-shell">
           <a
@@ -547,6 +568,8 @@ function MemberLayout() {
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
             <main id="main" tabIndex={-1} className="min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12">
               <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
+                {/* Publishing refinement: a post still on its way after the member left Create. */}
+                <PublishingIndicator />
                 <Outlet />
               </div>
             </main>
@@ -569,6 +592,7 @@ function MemberLayout() {
           </nav>
         </div>
       </ContextRailProvider>
+      </PublishingProvider>
     </ToastProvider>
   )
 }

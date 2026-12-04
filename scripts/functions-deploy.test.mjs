@@ -108,7 +108,11 @@ const server = http.createServer((req, res) => {
   res.writeHead(401, { 'Content-Type': 'application/json', 'X-Splitpost-Build': build })
   res.end('{"error":"not_signed_in"}')
 })
-server.listen(0, '127.0.0.1', () => { fs.writeFileSync(process.env.FAKE_PORT_FILE, String(server.address().port)) })
+// Written whole, then renamed: the test never reads a port file that exists but is still empty.
+server.listen(0, '127.0.0.1', () => {
+  fs.writeFileSync(process.env.FAKE_PORT_FILE + '.tmp', String(server.address().port))
+  fs.renameSync(process.env.FAKE_PORT_FILE + '.tmp', process.env.FAKE_PORT_FILE)
+})
 `
 
 /** A throwaway repository: main has (optionally) a member Production config; returns helpers. */
@@ -145,8 +149,12 @@ function setup({ member = true, postMediaApproved = false } = {}) {
   writeFileSync(join(dir, 'endpoint.cjs'), FAKE_ENDPOINT)
   writeFileSync(join(dir, 'state.json'), '{}')
   const endpoint = spawn('node', [join(dir, 'endpoint.cjs')], { env: { ...process.env, FAKE_STATE: join(dir, 'state.json'), FAKE_PORT_FILE: join(dir, 'port') }, stdio: 'ignore' })
-  for (let i = 0; i < 200 && !existsSync(join(dir, 'port')); i++) execFileSync('sleep', ['0.05'])
-  const port = readFileSync(join(dir, 'port'), 'utf8')
+  // Under load the endpoint can take longer than 10 s to start (integration 3 saw this flake): wait up to 60 s for
+  // its port, which it writes atomically, and fail with a clear message rather than an empty or missing port.
+  const portFile = join(dir, 'port')
+  for (const until = Date.now() + 60000; !existsSync(portFile) && Date.now() < until;) execFileSync('sleep', ['0.05'])
+  const port = existsSync(portFile) ? readFileSync(portFile, 'utf8').trim() : ''
+  if (!/^[0-9]+$/.test(port)) throw new Error('the fake endpoint did not start within 60 s')
   const head = () => g('rev-parse', 'HEAD')
   const state = (patch = {}) => {
     const commit = head()

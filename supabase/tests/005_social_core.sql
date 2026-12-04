@@ -69,7 +69,9 @@ begin
                             -- the SP-UX-001 baseline (20261231400000), once applied
                             'member_milestones',
                             -- SP-UX-001 refinement (20261231500000), once applied
-                            'profile_covers', 'cover_uploads', 'cover_events', 'repost_firsts')
+                            'profile_covers', 'cover_uploads', 'cover_events', 'repost_firsts',
+                            -- SP-MVP-EXT-001 stream A, the creator profile store (20270104200000), once applied
+                            'creator_purposes', 'creator_subjects', 'creator_outcomes', 'creator_background', 'creator_profile_settings')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -181,6 +183,39 @@ declare
   ads_lifecycle text[] := array['app_founder_ads_lifecycle', 'app_founder_set_campaign_status'];
   -- SP-UX-002 M6 (20261231900000): the member's own Discover controls.
   discover_controls text[] := array['app_discover_settings', 'app_reset_discover_learning', 'app_set_discover_personalised'];
+  -- SP-MVP-EXT-001 stream A foundations: the taxonomy (20270104000000), the member focus store (20270104100000)
+  -- and the creator profile store (20270104200000).
+  taxonomy_fns text[] := array['app_founder_taxonomy_activate', 'app_founder_taxonomy_changes', 'app_founder_taxonomy_edit', 'app_founder_taxonomy_load',
+                               'app_founder_taxonomy_version', 'app_founder_taxonomy_versions', 'app_taxonomy'];
+  focus_fns text[] := array['app_clear_my_focus', 'app_grant_focus_consent', 'app_my_focus', 'app_remove_focus_area', 'app_set_focus_areas',
+                            'app_set_focus_intents', 'app_set_focus_paused', 'app_withdraw_focus_consent'];
+  creator_profile_fns text[] := array['app_clear_creator_profile', 'app_creator_profile', 'app_my_creator_profile', 'app_set_creator_profile'];
+  -- SP-MVP-EXT-001 stream B (20270105000000): content classification (founder review, the creator's own labels).
+  classification text[] := array['app_founder_classification_decide', 'app_founder_classification_retry', 'app_founder_classification_review',
+    'app_founder_classification_status', 'app_founder_set_classification_settings', 'app_my_post_labels', 'app_remove_post_label'];
+  -- SP-MVP-EXT-001 LR-03 (20270106000000): reading sessions (refused while reading_sessions is off) and the founder's telemetry.
+  reading text[] := array['app_founder_reading_telemetry', 'app_reading_session_end', 'app_reading_session_report', 'app_reading_session_start'];
+  -- SP-MVP-EXT-001 integration (20270106500000): the observed creator profile and the founder's backfill.
+  integration text[] := array['app_founder_classification_backfill', 'app_observed_creator_profile'];
+  -- SP-MVP-EXT-001 round 2 stream A2 (20270108000000): the mapping review, the optional introduction and the P18 opt-in.
+  a2_fns text[] := array['app_founder_taxonomy_mappings', 'app_founder_taxonomy_review_mapping', 'app_my_observed_summary_consent',
+                         'app_set_member_introduction', 'app_set_observed_summary_consent'];
+  -- SP-MVP-EXT-001 B2 (20270109000000): creator correction proposals, the founder's comparison and rules.
+  classification_b2 text[] := array['app_founder_label_proposal_decide', 'app_founder_label_proposals', 'app_founder_outcome_comparison',
+    'app_founder_set_classifier_rules', 'app_my_label_proposals', 'app_propose_post_label', 'app_withdraw_label_proposal'];
+  -- SP-MVP-EXT-001 C2 (20270110000000): the loyalty engine, the one balance and Points activity (refused or empty while
+  -- clique_loyalty is off), and the founder's hold resolution, signals, overview and reconciliation.
+  loyalty text[] := array['app_founder_loyalty_overview', 'app_founder_loyalty_reconciliation', 'app_founder_loyalty_resolve_hold',
+    'app_founder_loyalty_resolve_signal', 'app_founder_loyalty_reverse', 'app_founder_loyalty_signal', 'app_loyalty_award', 'app_loyalty_summary',
+    'app_points_activity', 'app_points_balance'];
+  -- SP-MVP-EXT-001 stream D (20270111000000): the intentional Discover ranking (goal_discover), the member's settings and the founder's versions.
+  discover_ranking text[] := array['app_clear_discover_ranking_settings', 'app_discover_for_you', 'app_discover_ranking_settings',
+    'app_founder_discover_ranking_activate', 'app_founder_discover_ranking_config', 'app_founder_discover_ranking_propose',
+    'app_set_discover_ranking_settings'];
+  -- SP-MVP-EXT-001 round 3 stream T (20270112000000): delegated mapping review (taxonomy_delegated_review), the founder's
+  -- delegates and review records, and the member's access copy of the personalisation stores.
+  taxonomy_review text[] := array['app_founder_taxonomy_delegates', 'app_founder_taxonomy_review_records', 'app_founder_taxonomy_set_delegate',
+    'app_my_personalisation_copy', 'app_taxonomy_delegate_review_mapping'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -284,6 +319,39 @@ begin
   end if;
   if to_regprocedure('public.app_discover_settings()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_controls) x);
+  end if;
+  if to_regprocedure('public.app_taxonomy()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || taxonomy_fns) x);
+  end if;
+  if to_regprocedure('public.app_my_focus()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || focus_fns) x);
+  end if;
+  if to_regprocedure('public.app_my_creator_profile()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || creator_profile_fns) x);
+  end if;
+  if to_regprocedure('public.app_my_post_labels(uuid)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || classification) x);
+  end if;
+  if to_regclass('sim.reading_sessions') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || reading) x);
+  end if;
+  if to_regprocedure('public.app_observed_creator_profile(uuid)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || integration) x);
+  end if;
+  if to_regprocedure('public.app_set_member_introduction(text[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || a2_fns) x);
+  end if;
+  if to_regprocedure('public.app_propose_post_label(uuid, text, text, bigint, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || classification_b2) x);
+  end if;
+  if to_regclass('sim.loyalty_awards') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || loyalty) x);
+  end if;
+  if to_regprocedure('public.app_discover_for_you(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_ranking) x);
+  end if;
+  if to_regprocedure('public.app_my_personalisation_copy()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || taxonomy_review) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -508,13 +576,18 @@ begin
                -- And (20261231200000) the required document versions and the member's own
                -- acceptances, read and written only for the signed-in member (check 049),
                -- and (20261231300000) whether the signed-in member has one outstanding (check 050).
-               and regexp_replace(p.prosrc, 'ops\.(pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
+               -- And (20270115000000) the provisional minimum of follow sources a creator may see,
+               -- a non-member configuration value, read only through ops.follow_source_minimum (check 081).
+               and regexp_replace(p.prosrc, 'ops\.(follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
                   -- SP-UX-002 M5 (20261231800000): the founder's pilot observation helpers, read only (check 055);
                   -- the event stream only through sim.pilot_events.
-                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text)\M)') then
+                  -- SP-MVP-EXT-001 LR-03 (20270106000000): reading sessions, their rules, qualifications and refusals (check 064).
+                  -- SP-MVP-EXT-001 C2 (20270110000000): the loyalty engine's own objects, sim.loyalty_* (checks 071 and 072).
+                  -- The legacy handover (20270116000000): whether legacy content awards are stopped or retired, read only (check 082).
+                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired)\M)') then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
   if exists (
