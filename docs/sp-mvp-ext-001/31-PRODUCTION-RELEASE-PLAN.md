@@ -8,16 +8,27 @@ authorization after staging acceptance, approval clicks grouped into one
 session.
 
 Prepared only. Nothing here touched `main`, `staging`, a hosted database,
-Vercel, GitHub settings, a workflow run or a pull request. Base:
-`claude/ext-integration-3` (d4d7433, integrated head 08517e3) plus
-`claude/ext-r3-followups` (a44ceff at the time of writing; it adds
-20270115000000, the server-side audience count suppression, when pushed).
-Together, once CI is green, they are the **release candidate (RC)**. The
-staging acceptance session is in 32-STAGING-ACCEPTANCE-SESSION.md.
+Vercel, GitHub settings, a workflow run or a pull request. The **release
+candidate (RC)** is the `staging` tip
+8de0e573026ebe23c33bd9c0d4702f5841f27402 (PR #200, the round 3 follow-ups,
+on top of the round 3 integrated head 08517e3 promoted in PR #198). It carries
+**14 EXT migrations, 20270104000000 to 20270115000000**; the last one,
+20270115000000, is the server-side audience count suppression. Its staging
+evidence is in section 0. The staging acceptance session is in
+32-STAGING-ACCEPTANCE-SESSION.md.
 
 Words used: **PR-A** the Production promotion PR, **PR-B** the release
 recording PR, **PR-C** the apply recording PR, **OOR** the out of order release
 of 20261225000000 (26), **EXT** the SP-MVP-EXT-001 migrations.
+
+## 0. The RC on staging (Dec 3, 2026)
+
+| Evidence | Result |
+|---|---|
+| `staging` tip | 8de0e573026ebe23c33bd9c0d4702f5841f27402 (PR #200) |
+| Deploy database to staging, run 47228349878 | applied the 14 held EXT migrations: 20270104000000, 20270104100000, 20270104200000, 20270105000000, 20270106000000, 20270106500000, 20270108000000, 20270109000000, 20270110000000, 20270111000000, 20270112000000, 20270113000000, 20270114000000, 20270115000000. All 80 check files (001 to 081) passed, 129 PASS notices, zero failures; the migration list shows 75 on both sides; all twelve SP-MVP-EXT-001 switches off |
+| post-media v11 at 8de0e57, Verify Edge Functions run 47231174013 | passed (454 checks); reports `focus_areas:changed`, `creator_signals:changed` and `discover_settings:changed` |
+| classify-posts v1 at 8de0e57 | deployed with an exact source match. Verify Edge Functions run 47231595021 failed (33 passed, 23 failed) only because the `CLASSIFY_WORKER_KEY` function secret is not set yet (the function answers 503 while unconfigured). Open: set the secret, no redeploy, then verify again |
 
 ## 1. Critical path classification
 
@@ -30,9 +41,9 @@ capability on, not deploying it. **Non-blocking** items are deferred.
 | # | Item | Source | Owner | Closed by |
 |---|---|---|---|---|
 | R1 | Gate 1 settings (ruleset `staging release`, `staging` environment limited to `staging`, no repository secrets). The CI-only PR is already merged (#197, cf0d991) | 20 s.5, 28 s.7.1 | Founder | 20 s.2 clicks (15 min) |
-| R2 | The RC on staging: integration 3 CI fixes and the follow-ups merged, CI green, promoted to `staging` (Gate 2), database applied, post-media and classify-posts deployed and verified there | 29 s.2, 28 s.7.1, follow-ups | Claude builds, founder merges and runs | 20 s.5 Gate 2 against the RC promotion branch |
+| R2 | The RC on staging: promoted to `staging` (PR #198, PR #200, tip 8de0e57), database applied (run 47228349878), post-media deployed and verified (run 47231174013), classify-posts deployed. **Open:** classify-posts verified once `CLASSIFY_WORKER_KEY` is set (run 47231595021 failed only for that) | 29 s.2, 28 s.7.1, follow-ups, section 0 | Founder | set the secret, then Verify Edge Functions again |
 | R3 | Staging acceptance of the RC with switches exercised (32) | 21 s.5, directive | Founder | 32 (90 min) |
-| R4 | 20270115000000 (audience count suppression) on the RC, in `members-held-migrations.txt`, `approved-migrations.sha256` and `members-checks.txt` (081, 082), applied and accepted on staging. If it is not in the accepted RC, it is **not** in this release (manifest of 13) | follow-ups | Claude | RC CI, Gate 2 |
+| R4 | 20270115000000 (audience count suppression) in the release: it is on the RC (8de0e57), in `members-held-migrations.txt`, `approved-migrations.sha256` and `members-checks.txt` (081), and applied on staging (run 47228349878, check 081 passed). **Open:** accepted with the RC in 32. The release is 14 EXT migrations | follow-ups, section 0 | Founder | 32 |
 | R5 | One consolidated Production authorization (section 3.0) and a confirmed backup point (section 4.1) | directive, 26 s.8 | Founder | section 3.0 |
 | R6 | PR-A merged into `main` with the six checks green, including Production compatibility on today's schema | 20 s.6, RELEASE-GOVERNANCE | Founder merges | section 3, step 2 |
 | R7 | post-media redeployed to member Production at the PR-A commit and verified, **before** any EXT migration. Strictly the old build only fails to report the new register kinds, which no one can write while the switches are off; it stays a blocker because the held list makes it a precondition and a missed report breaks account deletion reporting once 200 such rows exist (17 s.4 step 1) | held list, 17 | Founder | section 3, step 3 |
@@ -67,7 +78,7 @@ capability on, not deploying it. **Non-blocking** items are deferred.
 | N1 | 20261223000000, 20261224000000 (waitlist handoff and invitations), 20261226000000 (ads to several categories), 20261227000000 (official refinements) stay held | No EXT migration needs them (`heldDependencies()`); the hold guard passes with them held (section 2.2); 20261227000000 needs 20261225000000 and would need its own OOR entry, review and authorization |
 | N2 | The docs branch taxonomy test still asserts Ask is proposed | Docs branch only |
 | N3 | 21 does not exercise delegated review or the consent wording | Both stay off |
-| N4 | Rolling back stream T alone is refused by design (chain 14, 13, 12) | Rollback limit, documented |
+| N4 | Rolling back stream T alone is refused by design (chain 15, 14, 13, 12) | Rollback limit, documented |
 | N5 | The evaluation set relabel (questions to `pur.ask`) | Done on the follow-ups (30dd856); needed only for A8 |
 | N6 | The staging photo cleanup test failing on untouched `main` | Fixed on the follow-ups (437cf46); local test, not a Production path |
 | N7 | Requiring signed commits on `main` | Option only (section 3.1) |
@@ -81,17 +92,17 @@ capability on, not deploying it. **Non-blocking** items are deferred.
   56 migrations, the member subset through that version (foundation 10,
   activation 8 in one transaction, 38 later, of which 15 are the reviewed
   independent ones 20261228000000 to 20261231920000).
-* Held (18): 20261223000000 to 20261227000000 and the 13 EXT migrations
-  20270104000000 to 20270114000000.
+* Held (19): 20261223000000 to 20261227000000 and the 14 EXT migrations
+  20270104000000 to 20270115000000.
 * Edge Functions: avatar and post-media at a49e48c7 (ledger, Dec 1);
   classify-posts, join-waitlist and waitlist-bridge absent.
 
 ### 2.2 Older held migrations: what is released
 
-Checked on a copy of the RC lists with `heldGuardProblems()` and
-`members-subset.sh verify`: releasing **20261225000000 plus the 13 EXT** while
+Checked on a copy of the RC lists (8de0e57) with `heldGuardProblems()` and
+`members-subset.sh verify`: releasing **20261225000000 plus the 14 EXT** while
 **20261223000000, 20261224000000, 20261226000000 and 20261227000000 stay
-held** gives **no hold rule problem**, and `members-subset.sh` accepts it (56
+held** gives **no hold rule problem**, and `members-subset.sh` accepts it (57
 later, held exactly those four).
 
 | Version | Released? | How |
@@ -126,27 +137,27 @@ turn and stops at the first failure.
 | 8 | 20270109000000 classification corrections | 04000000, 05000000, 06500000 | label_proposals, classification_outcomes, classification_real_provider | refuses while off; real provider gated by flag, key, switch, caps, shadow mode | `staging-rollback-classification-corrections.sql` | the same |
 | 9 | 20270110000000 Clique loyalty engine | **20261225000000**, 04100000, 04200000, 05000000, 06000000, 08000000, 09000000, 11000000 | clique_loyalty | no award while off; illustrative loyalty-v0; points simulated, not redeemable | `staging-rollback-clique-loyalty.sql` | refuses once an award or config event exists |
 | 10 | 20270111000000 Discover ranking | 04000000, 04100000, 04200000, 05000000, 08000000 | goal_discover | For you is unchanged while off; dr-0.1 seeded unapproved | `staging-rollback-discover-ranking.sql` | refuses once settings are stored |
-| 11 | 20270112000000 taxonomy review and privacy | the ten above | taxonomy_delegated_review | names all twelve switches in `app_features` (keeps every key today's frontend reads); consent gate on Discover | `staging-rollback-taxonomy-review.sql` (restores `app_features` and `discover.member_targets` byte for byte) | chain only: 14, 13, then 12 |
+| 11 | 20270112000000 taxonomy review and privacy | the ten above | taxonomy_delegated_review | names all twelve switches in `app_features` (keeps every key today's frontend reads); consent gate on Discover | `staging-rollback-taxonomy-review.sql` (restores `app_features` and `discover.member_targets` byte for byte) | chain only: 15, 14, 13, then 12 |
 | 12 | 20270113000000 loyalty structure and integrity | **20261225000000**, 06000000, 10000000 | none | nothing earns while clique_loyalty is off; loyalty-eb2 only behind an operator step | `staging-rollback-loyalty-structure.sql` | the same as 9 |
-| 13 | 20270114000000 classification fails closed | 05000000, 09000000 | none | the gate refuses an external provider without prices | `staging-rollback-classification-fail-closed.sql` | first in the chain |
-| 14 | 20270115000000 audience count suppression (if in the RC, R4) | none expected | none | **live, not switched**: replaces `app_my_audience` (20261201000000) with the same signature and folds follow source counts below 5 into "other"; only reduces what a creator sees; the frontend already suppresses the same way | its own staging rollback from the follow-ups (restores 20261201000000's body) | confirm its needs with `heldDependencies()` at the RC; if it needs nothing it can still only go with this unit because the hold test requires every 2027 migration to be held until released |
+| 13 | 20270114000000 classification fails closed | 05000000, 09000000 | none | the gate refuses an external provider without prices | `staging-rollback-classification-fail-closed.sql` | after 15 in the chain |
+| 14 | 20270115000000 audience count suppression | none (`heldDependencies()` at 8de0e57) | none | **live, not switched**: replaces `app_my_audience` (20261201000000) with the same signature and folds follow source counts below 5 into "other"; only reduces what a creator sees; the frontend already suppresses the same way | `staging-rollback-audience-source-privacy.sql` (restores 20261201000000's body; `rollback-audience-source-privacy-test.sh`) | first in the chain; it needs nothing held, but goes with this unit because the hold test requires every 2027 migration to be held until released |
 
 ### 2.4 What the recording PRs change, and when
 
 Production compatibility rule: the frontend must work on the deployed schema
-at every moment. PR-A ships the frontend while all 13 or 14 stay held; every
+at every moment. PR-A ships the frontend while all 14 stay held; every
 new call is in `config/rpc-ahead-of-production.json` with its fallback
 (Production compatibility sweep 136 of 136 on integration 3).
 
 | When | PR | Changes | Proof prepared (copy of the RC lists) |
 |---|---|---|---|
-| Before the session | **PR-A** promotion | the accepted RC tree; held list unchanged (18 held) | CI six checks |
-| **After** the OOR apply, **before** the EXT plan | **PR-B** release recording | `members-held-migrations.txt`: remove 20261225000000 and every EXT line (4 held remain). `members-independent-migrations.txt`: add 20261225000000 (26 s.9 wording) and each EXT version with "released to member Production with the integrated SP-MVP-EXT-001 unit, founder authorization of <date>, switches off". `rpc-ahead-of-production.json`: remove the 8 official entries (the guard names exactly these: checked). `scripts/members-workflows.test.mjs`: the pinned held list, the "every 2027 migration is held" assertion (now: held, or released by a recorded authorization), the release unit pins; `scripts/check-rpc-compat.test.mjs`: 20261225000000 out of the "never applied" pin; `scripts/members-out-of-order-release.test.mjs` pins. `appliedThrough` stays 20261231920000 | guard: no problems; RPC guard: exactly the 8 official entries stale, none else |
-| **After** the EXT apply | **PR-C** apply recording | `appliedThrough` to 20270114000000 (or 20270115000000); remove the 31 EXT entries the guard names (3 waitlist entries remain); `config/function-deployments.json`: the post-media deployment with its verify run id; the evidence in this document | RPC guard with `appliedThrough` 20270114000000 names exactly 39 stale entries (8 official, 31 EXT); after PR-B removed 8, PR-C removes 31 |
+| Before the session | **PR-A** promotion | the accepted RC tree; held list unchanged (19 held) | CI six checks |
+| **After** the OOR apply, **before** the EXT plan | **PR-B** release recording | `members-held-migrations.txt`: remove 20261225000000 and the 14 EXT lines (4 held remain). `members-independent-migrations.txt`: add 20261225000000 (26 s.9 wording) and each EXT version with "released to member Production with the integrated SP-MVP-EXT-001 unit, founder authorization of <date>, switches off". `rpc-ahead-of-production.json`: remove the 8 official entries (the guard names exactly these: checked). `scripts/members-workflows.test.mjs`: the pinned held list, the "every 2027 migration is held" assertion (now: held, or released by a recorded authorization), the release unit pins; `scripts/check-rpc-compat.test.mjs`: 20261225000000 out of the "never applied" pin; `scripts/members-out-of-order-release.test.mjs` pins. `appliedThrough` stays 20261231920000 | guard: no problems; RPC guard: exactly the 8 official entries stale, none else |
+| **After** the EXT apply | **PR-C** apply recording | `appliedThrough` to 20270115000000; remove the 31 EXT entries the guard names (3 waitlist entries remain); `config/function-deployments.json`: the post-media deployment with its verify run id; the evidence in this document | RPC guard with `appliedThrough` 20270115000000 names exactly 39 stale entries of the 42 (8 official, 31 EXT; 20270115000000 adds none, it replaces `app_my_audience`, which Production already has); after PR-B removed 8, PR-C removes 31 |
 
 `supabase/members-checks.txt` needs **no change** in PR-B or PR-C: it already
-maps 041 to 20261225000000 and 059 to 080 (081, 082 come with
-20270115000000). `members-run-checks.sh` reports a check as held while its
+maps 041 to 20261225000000 and 059 to 081 to the 14 EXT migrations (081 is
+20270115000000's check). `members-run-checks.sh` reports a check as held while its
 migration is held, skipped while it is released but not recorded, and
 requires it in apply mode once recorded.
 
@@ -167,8 +178,8 @@ until PR-B lands, which is the intended window. PR-C after the apply: raising
 > PR-A into `main` (frontend to app.splitpost.ca); post-media to member
 > Production at that commit; the out of order release of 20261225000000
 > (schema only, the official account not set up, 26 s.8); PR-B; the
-> member Production apply of 20270104000000 to 20270114000000
-> [and 20270115000000]; PR-C. 20261223000000, 20261224000000, 20261226000000
+> member Production apply of the 14 migrations 20270104000000 to
+> 20270115000000; PR-C. 20261223000000, 20261224000000, 20261226000000
 > and 20261227000000 stay held. No switch is turned on, no reward is made
 > real, no paid AI is called, no policy is published and external
 > registration is not changed by this authorization. A current backup point
@@ -198,14 +209,14 @@ steps 3 and 4 (the runs check the commit).
 | Step | Who | Action | Verify | Stop if |
 |---|---|---|---|---|
 | 0 Preflight (10 min) | F, C | Founder: section 4.1 backup check; 2FA on GitHub and Supabase; no repository secrets. Claude: PR-A green, every commit verified, the RC tree equals the accepted staging tip (`git diff <staging tip> <PR-A head>` empty), `node scripts/e2e/production-smoke.mjs --phase pre-database --expect-commit <current main>` passes on the live site | all pass | any fails |
-| 1 Baseline, optional (5 min) | F | **Deploy database to member Production**, mode `check` at current `main` | "Not yet applied: none", held 18, "Member Production checks passed" | any error |
+| 1 Baseline, optional (5 min) | F | **Deploy database to member Production**, mode `check` at current `main` | "Not yet applied: none", held 19, "Member Production checks passed" | any error |
 | 2 Frontend (15 min) | F | **Merge PR-A** (from `claude/ext-production-promote`: parent the current `main`, tree exactly the accepted staging tip; squash). Vercel builds `main` for app.splitpost.ca | Vercel deployment Ready; `production-smoke.mjs --phase pre-database --expect-commit <M1>` (Claude, and with the founder's token: section 6); manual list 6.2 items 1 to 4 | page error, any failed request, smoke failure: Vercel instant rollback (4.3), stop |
 | 3 post-media (15 min) | F | Mode `check` at M1 (the run id is the deploy's `--db-check-run`); on your computer at M1: `node scripts/functions/deploy.mjs deploy --target member-production --function post-media --commit <M1> --operator founder --db-check-run <id> --confirm "DEPLOY post-media TO brfdqkondnnzsguailcc"`; then **Verify Edge Functions** (`member-production`, `post-media`, `deployed`, M1, the printed version) | verify passes; `node scripts/functions/post-media-ready.mjs check --source-root <export of M1>` names all three kinds (Claude) | deploy or verify fails: `deploy.mjs rollback` to a49e48c7 (ledger), stop |
 | 4 Official account schema (25 min) | F | **Release a held migration to member Production out of order**, mode `verify`, version 20261225000000, at M1; then mode `apply`, phrase `RELEASE 20261225000000 TO MEMBER PRODUCTION OUT OF ORDER`, `backup_confirmed` true | "Verified ... can be applied out of order now"; then "Applied: 20261225000000 in one transaction and recorded; 24 objects created, 7 definitions replaced, nothing else changed"; 26 s.9 step 6 queries (0 rows set up, 7 triggers, no other held version recorded) | any `refused`: nothing changed, stop. After apply, a failed query: OOR `rollback-verify`, then `rollback` |
 | 5 PR-B (15 min, CI runs during step 4) | F | **Merge PR-B** (opened by Claude right after step 2, rebased on M1) | CI green; `main` = M2 | CI red: do not merge; Production is consistent (official schema applied, EXT held); fix PR-B |
-| 6 EXT plan (20 min) | F | Mode `plan` at M2 | "Not yet applied": exactly the 13 (or 14) EXT versions; dry run "Would push" them in order; nothing older | anything else listed: stop |
-| 7 EXT apply (25 min) | F | Mode `apply` at M2, phrase `APPLY TO MEMBER PRODUCTION`, `backup_confirmed` true | "Every migration is applied."; `members-run-checks.sh --require-all` passes (041, 059 to 080 [081, 082] run); section 6 snapshot: twelve switches false, no grants to `anon` or `authenticated` in `taxonomy`, `focus`, `intel`, `signals`, `discover` | a failed migration: the CLI stops; switches are off, so members are unaffected; Claude reads the log; fix forward (4.2) |
-| 8 PR-C and final check (20 min) | F | **Merge PR-C**; mode `check` at M3 | "Not yet applied: none"; held 4; checks passed; `production-smoke.mjs --phase post-database --expect-commit <M3>` with the token | any failure: Claude investigates; the switches stay off |
+| 6 EXT plan (20 min) | F | Mode `plan` at M2 | "Not yet applied": exactly the 14 EXT versions, 20270104000000 to 20270115000000; dry run "Would push" them in order; nothing older | anything else listed: stop |
+| 7 EXT apply (25 min) | F | Mode `apply` at M2, phrase `APPLY TO MEMBER PRODUCTION`, `backup_confirmed` true | "Every migration is applied."; `members-run-checks.sh --require-all` passes (041, 059 to 081 run); section 6 snapshot: twelve switches false, no grants to `anon` or `authenticated` in `taxonomy`, `focus`, `intel`, `signals`, `discover` | a failed migration: the CLI stops; switches are off, so members are unaffected; Claude reads the log; fix forward (4.2) |
+| 8 PR-C and final check (20 min) | F | **Merge PR-C**; mode `check` at M3 | "Not yet applied: none"; held 4; 71 migrations recorded (56 today, 57 after step 4, plus the 14); checks passed; `production-smoke.mjs --phase post-database --expect-commit <M3>` with the token | any failure: Claude investigates; the switches stay off |
 
 Clicks in the session: 3 merges; 7 `members-production` approvals (step 1
 check, step 3 check, step 4 verify and apply, step 6 plan, step 7 apply, step
@@ -217,9 +228,8 @@ the same state); 1 deploy command; 1 verify run (no approval).
 * **From** `claude/ext-production-promote` **into** `main`. Built by Claude
   after acceptance with plain `git commit` (signed): parent the current
   `main` tip, tree exactly the accepted `staging` tip.
-* **Contains** (against `main` cf0d991 at the time of writing): the 13 EXT
-  migrations (14 with the follow-ups) and their approved hashes, held list,
-  checks 059 to 080 (082), local tests and rollback scripts; the OOR script,
+* **Contains** (against `main` cf0d991 at the time of writing): the 14 EXT
+  migrations and their approved hashes, held list, checks 059 to 081, local tests and rollback scripts; the OOR script,
   rehearsal and workflow (`deploy-db-members-production-out-of-order.yml`);
   the held guard; post-media's register kinds; classify-posts (staging only);
   the taxonomy, AI evaluation and loyalty tooling; documents 14 to 32.
@@ -389,7 +399,7 @@ come from `config/supabase-projects.json`. Tests without network:
 
 | Block | When (provisional) | Duration | Founder actions |
 |---|---|---|---|
-| **Staging release** | Dec 7 to 10 | 35 min | Apply Gate 1 settings (20 s.2); merge the RC promotion PR into `staging`; Deploy database to staging `plan`, `apply` (2 approvals); deploy and verify post-media and classify-posts on staging (20 s.5 step 6) |
+| **Staging release** | done Dec 3 (section 0), except one step | 5 min left | Set the classify-posts `CLASSIFY_WORKER_KEY` secret and run Verify Edge Functions again (R2) |
 | **Staging acceptance session** (32) | within 3 days of the staging release | 90 min | Run the prepared switch and snapshot blocks; visual, experience and business acceptance across member, creator and founder journeys; say "accepted" or name the failures |
 | **Production authorization** | the same day | 10 min | Read sections 1 to 4; give the text of 3.0 (one message) |
 | **Production execution session** | the next working day | about 2.5 hours, of which about 45 min of your attention | Steps 0 to 8: 3 merges, 7 environment approvals, 1 deploy command, 1 verify run, the backup check, the manual list |

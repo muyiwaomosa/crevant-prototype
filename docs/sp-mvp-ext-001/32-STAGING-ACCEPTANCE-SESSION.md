@@ -16,8 +16,8 @@ acceptance across the member, creator and founder journeys.
 
 | # | What | Who | Evidence |
 |---|---|---|---|
-| P1 | The RC (31 s.0) on `staging` through its promotion PR; Deploy database to staging `plan` then `apply` | Founder (Gate 2, 20 s.5) | run log: 13 or 14 pushed, all staging checks passed, migration list equal on both sides |
-| P2 | post-media and classify-posts deployed to staging from the tip and verified | Founder | two Verify Edge Functions runs; the post-media run names `focus_areas:changed`, `creator_signals:changed` and `discover_settings:changed` |
+| P1 | The RC (31 s.0) on `staging` through its promotion PR; Deploy database to staging `plan` then `apply` | Founder (Gate 2, 20 s.5) | **Done Dec 3:** `staging` at 8de0e57 (PR #200); run 47228349878 pushed the 14 EXT migrations 20270104000000 to 20270115000000, all 80 check files (001 to 081) passed (129 PASS, zero failures), migration list 75 on both sides, twelve switches off |
+| P2 | post-media and classify-posts deployed to staging from the tip and verified | Founder | two Verify Edge Functions runs. **post-media done:** v11 at 8de0e57, run 47231174013 passed (454) and names `focus_areas:changed`, `creator_signals:changed` and `discover_settings:changed`. **classify-posts open:** v1 deployed at 8de0e57 with an exact source match; run 47231595021 failed (33 passed, 23 failed) only because the `CLASSIFY_WORKER_KEY` function secret is not set (the function answers 503 while unconfigured); set the secret, no redeploy, and verify again |
 | P3 | `node scripts/functions/post-media-ready.mjs live` | Founder | `READY: staging post-media serves <tip>...` |
 | P4 | classify-posts worker key and schedule (21 s.S7 preamble: Vault `classify_worker_key`, `scripts/db/schedule-classification.sql` check then apply) | Founder | psql output |
 | P5 | Staging review fixture, mode `seed` | Founder | run log |
@@ -71,8 +71,7 @@ union all select 'switch events', count(*)::text from ops.feature_switch_events
 order by 1;
 ```
 
-Expected at the start: twelve switches `false`; migrations 13 (14 with the
-follow-ups); grants 0; no active taxonomy version; no jobs, no awards; no
+Expected at the start: twelve switches `false`; migrations 14; grants 0; no active taxonomy version; no jobs, no awards; no
 unreported register rows of the new kinds. Claude keeps each snapshot as the
 evidence.
 
