@@ -98,8 +98,20 @@ scripts/db/restore-drill.sh
 # run the real drain (which logs the deletion register outside the database),
 # restore, reconcile from the log, and check (docs/RECOVERY.md).
 scripts/db/recovery-exercise.sh
+# Legacy Connection Points feedback (SP-UX-002 UX-41), before the loyalty handover below: "+X CP" beside save,
+# repost and a real video watch-through (its signed link from the real post-media function), the chip moving to
+# the server's score, and the paused state (rewards switched on, then paused, and put back as they were).
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/points-feedback-journey.e2e.cjs
+# Publishing progress states (SP-UX-002): held, throttled and interrupted requests against the real database,
+# Storage and post-media function; video posts on for the journey and put back at its end. Needs ffmpeg.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/publishing-journey.e2e.cjs
+# Points reversal and account deletion: a moderator-removed post reverses the save it earned (chip and My Split
+# follow); a member asks to delete her account in Settings, the founder confirms, and she can no longer sign in.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/reversal-deletion-journey.e2e.cjs
 # Clique loyalty, last: it turns reading_sessions and clique_loyalty on exactly as
 # staging-loyalty-activate.sql does, reads new Clique posts in the browser and
-# checks the award, the ledger, the one balance, the toast and My Split; then it
-# turns both off, restores legacy awards and puts the fallback config back.
+# checks the award, the ledger, the one balance, the toast and My Split, earning
+# paused (nothing earned, the chip says so) and a held award (pending apart from
+# the balance, then released); then it turns both off, restores legacy awards
+# and puts the fallback config back.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/loyalty-reading-journey.e2e.cjs
