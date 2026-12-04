@@ -155,4 +155,8 @@ done
 # workflow runs it: refusals, dry run, seed, test-data exclusion, idempotence,
 # the founder's approval, and removal.
 scripts/db/staging-review-fixture-test.sh
+
+# The SP-MVP-EXT-001 staging configuration (scripts/db/staging-config.sql), platform neutral, with its payload
+# file from scripts/taxonomy/write-payload-sql.mjs: refusals change nothing, tx-0.2 loads whole, switches stay off.
+scripts/db/staging-config-test.sh
 echo "Database checks passed"
