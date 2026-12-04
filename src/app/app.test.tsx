@@ -11553,6 +11553,34 @@ describe('the loyalty member experience (L1 to L7)', () => {
     expect(calls.filter((c) => c === `award:${id}`)).toHaveLength(1)
   }, 15000)
 
+  it('L2: the server issues the award inside the qualification, so it answers replayed; this visit qualified it, so it is said as new', async () => {
+    const f = fakeApi()
+    const calls = loyal(f, ON, (post) => AWARD({ post, replayed: true }))
+    f.clique.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Light on the harbour, early')
+    renderApp(`/app/post/${id}`, f.api)
+    const toast = await screen.findByTestId('recognition', {}, { timeout: 8000 })
+    expect(calls).toContain(`award:${id}`)
+    expect(toast.textContent).toContain('+4 Connection Points')
+    expect((await screen.findByTestId('loyalty-card-line')).getAttribute('data-tone')).toBe('confirmed')
+  }, 15000)
+
+  it('L2: a read that qualified elsewhere (already_qualified) is not said again as new', async () => {
+    const f = fakeApi()
+    const calls = loyal(f, ON, (post) => AWARD({ post, replayed: true }))
+    const done = (): ReadingState => ({ session: 's1', status: 'already_qualified', qualified: true, visibleMs: 6000, requiredMs: 6000, replayed: false })
+    f.api.readingSessionReport = async () => (calls.push('report'), done())
+    f.api.readingSessionEnd = async () => (calls.push('end'), done())
+    f.clique.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Light on the harbour, opened on a second device')
+    renderApp(`/app/post/${id}`, f.api)
+    const line = await screen.findByTestId('loyalty-card-line', {}, { timeout: 8000 })
+    expect(calls).toContain(`award:${id}`)
+    expect(line.getAttribute('data-tone')).toBe('confirmed')
+    await settle(300)
+    expect(screen.queryByTestId('recognition')).toBeNull()
+  }, 15000)
+
   it('L2: pending a check (09d) is said and shown as pending, never added; why no points (already earned) is on the card only', async () => {
     const f = fakeApi()
     loyal(f, ON, (post) => AWARD({ post, status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review' }))

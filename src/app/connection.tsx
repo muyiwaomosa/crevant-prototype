@@ -72,7 +72,12 @@ type Ctx = {
   /** L2: the server's award answer per post, this visit. */
   loyaltyAwards: ReadonlyMap<string, LoyaltyAward>
   /** L2: asks the server for the award of a post whose reading session qualified; the balance is read again after. */
-  loyaltyAward: (postId: string) => Promise<LoyaltyAward | null>
+  /**
+   * Asks for the post's loyalty award. `fresh`: this visit's own reading session just qualified the post. The
+   * server issues the award inside that qualification, so its answer here is a replay of an award the member has
+   * not been told about yet: it is shown as new (once, the caller asks once per post per visit).
+   */
+  loyaltyAward: (postId: string, opts?: { fresh?: boolean }) => Promise<LoyaltyAward | null>
   floats: Float[]
   notice: PointsState['notice']
   spoken: PointsState['spoken']
@@ -267,10 +272,11 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   }, [])
   const dismissFloat = useCallback((id: number) => void apply({ type: 'float-done', id }), [apply])
   const loyaltyAward = useCallback<Ctx['loyaltyAward']>(
-    async (postId) => {
+    async (postId, opts) => {
       if (!api.loyaltyAward) return null
-      const a = await api.loyaltyAward(postId).catch(() => null)
-      if (!a) return null
+      const answer = await api.loyaltyAward(postId).catch(() => null)
+      if (!answer) return null
+      const a = opts?.fresh && answer.replayed ? { ...answer, replayed: false } : answer
       setLoyaltyAwards((m) => new Map(m).set(postId, a))
       // Counted once in "this session" when the server issued it now (never a replay of an earlier answer).
       if (a.status === 'issued' && a.awarded && !a.replayed) apply({ type: 'loyalty-award', postId, points: a.total })
