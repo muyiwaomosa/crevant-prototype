@@ -734,3 +734,43 @@ test('a held migration released before a held one it needs is refused, older or 
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
   for (const v of ['20261223000000', '20261224000000', '20261225000000', '20261226000000']) assert.deepEqual(deps[v], [])
 })
+
+// The member Production release (docs/sp-mvp-ext-001/40-PRODUCTION-RELEASE-PACKAGE.md): 20261225000000 out of order
+// (deploy-db-members-production-out-of-order.yml), then the release recording PR, then ONE member Production apply
+// of the fifteen SP-MVP-EXT-001 migrations. Proved here on a copy of the lists, never on the repository's own: the
+// repository keeps all twenty held until the out of order apply is recorded (doc 40 section 4).
+const PRODUCTION_RELEASE_EXT = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000',
+  '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000']
+test('the member Production release: 20261225000000 out of order, then the fifteen SP-MVP-EXT-001 migrations in one apply; the four others stay held', () => {
+  // Every SP-MVP-EXT-001 migration on this branch is in the release: a new one must be added to doc 40 and here, or held apart.
+  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000'), PRODUCTION_RELEASE_EXT)
+  const stayHeld = ['20261223000000', '20261224000000', '20261226000000', '20261227000000']
+  withFixture((fx) => {
+    fx.release(['20261225000000', ...PRODUCTION_RELEASE_EXT])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), stayHeld)
+    assert.deepEqual(fx.problems(), [], 'the release is closed under its needs and passes R1 to R4')
+    assert.match(fx.subset('verify'), /held for member Production: 20261223000000 20261224000000 20261226000000 20261227000000\.$/m)
+    // What the normal apply pushes after the out of order release: exactly the fifteen, all newer than the newest
+    // recorded today (20261231920000), so no --include-all. 20261225000000 is older: only the out of order workflow
+    // applies it.
+    const unheld = fx.subset('unheld').trim().split('\n')
+    assert.deepEqual(unheld.filter((v) => v > '20261231920000'), PRODUCTION_RELEASE_EXT)
+    assert.ok(unheld.includes('20261225000000') && '20261225000000' < '20261231920000')
+    // The four that stay held need nothing released here except 20261225000000 (20261227000000 needs it), and nothing released needs them.
+    const deps = heldDependencies(fx.dir)
+    assert.deepEqual(Object.keys(deps).sort(), stayHeld)
+    assert.deepEqual(deps['20261227000000'], [])
+    for (const v of ['20261223000000', '20261224000000', '20261226000000']) assert.deepEqual(deps[v], [])
+  })
+  withFixture((fx) => {
+    // The fifteen without the official account are refused: it cannot go in the same db push (it is older than what is recorded).
+    fx.release(PRODUCTION_RELEASE_EXT)
+    const p = fx.problems()
+    assert.ok(p.length > 0 && p.every((x) => x.includes('20261225000000')), p.join('\n'))
+  })
+  // Today the repository holds all twenty; each released migration has its member check (041, 059 to 082).
+  const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
+  assert.deepEqual(run('held').trim().split('\n'), [...stayHeld, '20261225000000', ...PRODUCTION_RELEASE_EXT].sort())
+  const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
+  for (const v of ['20261225000000', ...PRODUCTION_RELEASE_EXT]) assert.ok(checked.has(v), `${v} has a member check`)
+})
