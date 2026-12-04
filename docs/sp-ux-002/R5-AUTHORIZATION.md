@@ -54,7 +54,7 @@ opening registration. Those are the activation decisions in
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1 | PR-A ([#209](https://github.com/muyiwaomosa/crevant-prototype/pull/209)): branch `claude/pr-a-release-d4502a8`, head cd25f82: a merge of `main` into the RC whose tree is exactly the RC tree 8190be5 (main's only missing commits, #197, were carried forward and extended on staging by #198 to #200). CI running. Opened for CI only; merging it is the deployment | Claude checks CI and that the head is still the RC | open, not to be merged before section 4 |
+| 1 | PR-A ([#209](https://github.com/muyiwaomosa/crevant-prototype/pull/209)): branch `claude/pr-a-release-d4502a8`, head cd25f82: a merge of `main` into the RC whose tree is exactly the RC tree 8190be5 (main's only missing commits, #197, were carried forward and extended on staging by #198 to #200). **All seven checks green, Production compatibility included; mergeable; `main` still cf0d991.** Opened for CI only; merging it is the deployment | Claude checks CI and that the head is still the RC | open, not to be merged before section 4 |
 | 2 | Doc 40 section 5 steps 0 to 8: preflight, merge PR-A (squash), post-media, out of order 20261225000000, PR-B, plan shows exactly 15, apply, PR-C, final check | Founder, with Claude checking each result | PR-B ready on `claude/production-release-recording` (rebased on the PR-A merge); PR-C prepared after the apply |
 
 ## 6. Recovery: what each step can and cannot undo
