@@ -7,7 +7,7 @@ Updated: Dec 4, 2026 (delegated authority, founder away). Production unchanged:
 
 - PR-A #209 merged by the founder (squash) as `main` 9b1ab72, tree identical to the RC d4502a8 (8190be5). Vercel Production build for splitpost-app succeeded. **Founder Production frontend acceptance: PASS, all nine manual checks.** No migration applied yet; every switch off.
 - PR-B rebuilt on 9b1ab72: `claude/production-release-recording-m1` (5204d23, no PR until after the out of order apply). Members workflows 71/71, RPC compat 12/12, out of order 68/68, subset verify, 76 migrations approved. `<DATE>` takes the R5 statement's date.
-- **R5 statement given Dec 4, about 18:09 UTC** (after the PR-A merge at 17:53:34 UTC; deviation recorded in `R5-AUTHORIZATION.md` section 8, not backdated). Backup point: scheduled physical backup Dec 4 10:00:24 UTC (database only; Storage not included; later changes not included). Two-factor on GitHub and Supabase confirmed. Next: doc 40 step 3 (post-media).
+- **R5 statement given Dec 4, about 18:09 UTC** (after the PR-A merge at 17:53:34 UTC; deviation recorded in `R5-AUTHORIZATION.md` section 8, not backdated). Backup point: scheduled physical backup Dec 4 10:00:24 UTC (database only; Storage not included; later changes not included). Two-factor on GitHub and Supabase confirmed. Step 3 done: database check run 47394951214 passed at 9b1ab72 (0 skipped, 29 held); post-media v5 deployed to member Production (founder; source exact match); verify run 47398402856 passed (456/0, build 9b1ab728...43ad4fbf). Ledger entry, evidence log and pinned tests on `claude/production-release-c` (PR-C, opened after the apply). Next: step 4, the out of order release of 20261225000000.
 
 ## Clique loyalty on staging (Dec 4)
 
