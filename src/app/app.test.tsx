@@ -3530,6 +3530,8 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(card.getByText(/^Posts from the people you choose to follow, newest first/)).toBeTruthy()
     expect(card.getByText(/fair turn for every creator.*popularity, scores and rewards never set the order/)).toBeTruthy()
     expect(document.body.textContent!.match(/fair turn/g)).toHaveLength(1)
+    // Member Production (no loyalty): Help says nothing about how points work.
+    expect(screen.queryByTestId('help-points')).toBeNull()
   })
 
   it('Your Insights tells your audience story: What happened, What it means, What to do next', async () => {
@@ -6430,8 +6432,9 @@ describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () 
     await waitFor(() => expect(screen.queryByTestId('boost-earn-loyalty')).toBeTruthy())
     // L4: R11's three instructions replace the legacy schedule, under "How it works".
     expect(within(screen.getByTestId('boost-earn-loyalty')).getAllByTestId('how-points-step').map((s) => s.getAttribute('data-step'))).toEqual(['choose', 'collect', 'unlock'])
-    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('Every eligible post counts, however many you enjoy.')
-    expect(within(screen.getByTestId('boost-earn')).getByRole('heading', { level: 2 }).textContent).toBe('How it works')
+    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('Earn points by keeping up with your Clique.')
+    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('Every new post counts, however many you enjoy.')
+    expect(within(screen.getByTestId('boost-earn')).getByRole('heading', { level: 2 }).textContent).toBe('How points work')
     expect(screen.queryByRole('heading', { name: 'Ways to earn' })).toBeNull()
     expect(screen.getAllByTestId('boost-earn-row').map((r) => r.getAttribute('data-action'))).toEqual(['qualified_referral'])
     expect(screen.queryByTestId('boost-left')).toBeNull()
@@ -9318,7 +9321,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     points: { available: 40, pending: 0, base: 32, bonus: 8 },
     rewardsPaused: false,
     earningStatus: 'earning' as const,
-    earningStatusExplanation: 'You are earning points on every eligible post from your Clique.',
+    earningStatusExplanation: 'You are earning points by keeping up with your Clique.',
     earningStatusReviewBy: null,
     configVersion: 'loyalty-eb2',
     configApproved: false,
@@ -11414,7 +11417,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
   })
   const SUMMARY = (over: Partial<LoyaltySummary> = {}): LoyaltySummary => ({
     points: { available: 40, pending: 4, base: 32, bonus: 8 }, rewardsPaused: false, earningStatus: 'earning',
-    earningStatusExplanation: 'You are earning points on every eligible post from your Clique.', earningStatusReviewBy: null,
+    earningStatusExplanation: 'You are earning points by keeping up with your Clique.', earningStatusReviewBy: null,
     configVersion: 'loyalty-eb2', configApproved: false, creators: [], ...over,
   })
   const today = new Date().toISOString()
@@ -11483,9 +11486,24 @@ describe('the loyalty member experience (L1 to L7)', () => {
     fireEvent.click(chip)
     const sheet = await screen.findByTestId('connection-card-body')
     expect(within(sheet).getAllByTestId('how-points-step')).toHaveLength(3)
+    // The plain lead, and a plain link to the detail; no rule terms in the sheet.
+    expect(within(sheet).getByTestId('points-lead').textContent).toBe('Earn points by keeping up with your Clique.')
+    expect(within(sheet).getByTestId('how-points-link').getAttribute('href')).toBe('/app/split#how-points-work')
+    expect(within(sheet).queryByTestId('points-details')).toBeNull()
+    expect(sheet.textContent).not.toMatch(/eligib|qualif|canonical|config|emergency|cooldown/i)
     expect(within(sheet).getByTestId('loyalty-sheet-pending').textContent).toContain("Pending points aren't in your balance yet")
     expect(within(sheet).queryByTestId('connection-clique-tip')).toBeNull()
     expect(within(sheet).queryByTestId('connection-daily-limit')).toBeNull()
+  })
+
+  it('on: Help has How points work, the plain lead first and the detail folded under What counts', async () => {
+    const f = fakeApi()
+    loyal(f, ON)
+    renderApp('/app/help', f.api)
+    const help = await screen.findByTestId('help-points')
+    expect(within(help).getByRole('heading', { level: 2 }).textContent).toBe('How points work')
+    expect(within(help).getByTestId('points-lead').textContent).toBe('Earn points by keeping up with your Clique.')
+    expect(within(help).getAllByTestId('points-detail').map((d) => d.getAttribute('data-detail'))).toEqual(['new', 'read', 'once', 'boost', 'paused', 'pending', 'slots'])
   })
 
   it('L7: a paused earning status shows on the chip and in the My Split hero', async () => {
@@ -11517,6 +11535,14 @@ describe('the loyalty member experience (L1 to L7)', () => {
     )
     expect(hero.textContent).not.toMatch(/Connection Score|\$/)
     const how = screen.getByTestId('split-how-points')
+    expect(how.id).toBe('how-points-work')
+    expect(within(how).getByRole('heading', { level: 2 }).textContent).toBe('How points work')
+    expect(within(how).getByTestId('points-lead').textContent).toBe('Earn points by keeping up with your Clique.')
+    // What counts: the detail, folded under the lead, with the Rewards Rules.
+    const details = within(how).getByTestId('points-details')
+    expect(within(details).getAllByTestId('points-detail')).toHaveLength(7)
+    expect(details.textContent).toContain('within 7 days')
+    expect(within(details).getByRole('link', { name: 'Rewards Rules' }).getAttribute('href')).toBe('/rewards-rules')
     expect(within(how).getAllByTestId('how-points-step').map((s) => s.textContent)).toEqual([
       expect.stringContaining('Choose your favourites.'),
       expect.stringContaining('Collect points.'),
@@ -11544,7 +11570,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     expect(calls).toContain(`start:${id}`)
     expect(calls).toContain(`award:${id}`)
     expect(toast.textContent).toContain('+4 Connection Points')
-    expect(toast.textContent).toContain('Eligible post from Creator · confirmed')
+    expect(toast.textContent).toContain('For keeping up with Creator · confirmed')
     const line = await screen.findByTestId('loyalty-card-line')
     expect(line.getAttribute('data-tone')).toBe('confirmed')
     expect(line.textContent).toBe('+4 points · confirmed')

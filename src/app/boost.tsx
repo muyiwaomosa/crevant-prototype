@@ -502,7 +502,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       <section aria-labelledby="boost-earn-title" className="grid gap-2" data-testid="boost-earn">
         <h2 id="boost-earn-title" className={SECTION}>
           {/* L4: after the handover the legacy schedule is over; R11's three instructions take its place. */}
-          {v.legacyRetired ? 'How it works' : 'Ways to earn'}
+          {v.legacyRetired ? 'How points work' : 'Ways to earn'}
           {v.paused && <PausedTag />}
         </h2>
         {v.paused && <p className="text-meta text-sp-muted" data-testid="boost-earn-paused">{POINTS_COPY.pausedRulesNote}</p>}

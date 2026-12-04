@@ -1,7 +1,7 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Check, Pause } from 'lucide-react'
+import { Check, ChevronRight, Pause } from 'lucide-react'
 import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
@@ -12,7 +12,7 @@ import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
 import { BoostStatusPill, BoostStatusSection, toBoostView, type BoostView } from './boostStatus'
 import type { EarningStatus, LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { HOW_POINTS_WORK, POINTS_PILOT_LINE, earningStatusLabel, pendingLine, todayFrom } from './loyaltyCopy'
+import { HOW_POINTS_WORK, POINTS_DETAILS, POINTS_LEAD, POINTS_PILOT_LINE, earningStatusLabel, pendingLine, todayFrom } from './loyaltyCopy'
 
 /**
  * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
@@ -536,7 +536,7 @@ function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; ope
             {account.earningStatusExplanation || status}
           </p>
         )}
-        <HowPointsWork compact />
+        <HowPointsWork compact onNavigate={onClose} />
         <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('tint'), 'w-full')}>
           Open My Split
         </Link>
@@ -545,21 +545,58 @@ function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; ope
   )
 }
 
-/** R11: the three instructions (My Split's How it works, 10a; the chip's sheet). */
-export function HowPointsWork({ compact = false }: { compact?: boolean }) {
+/** Where "How points work" is in full: My Split's section (10a), with what counts. */
+export const HOW_POINTS_HREF = '/app/split#how-points-work'
+
+/**
+ * The lead and R11's three instructions (My Split, Boost your score, Help; the chip's sheet). In full it also holds
+ * what counts (the detail behind the lead, folded) and the Rewards Rules; compact, a plain "How points work" link.
+ */
+export function HowPointsWork({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   return (
-    <ol className={clsx('m-0 grid list-none p-0', compact ? 'gap-2' : 'gap-3')} data-testid="how-points-work">
-      {HOW_POINTS_WORK.map((s) => (
-        <li key={s.key} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5" data-testid="how-points-step" data-step={s.key}>
-          <span className="mt-0.5 grid size-6 place-items-center rounded-full bg-sp-secondary-tint text-caption font-bold text-brand-700" aria-hidden="true">
-            {HOW_POINTS_WORK.indexOf(s) + 1}
-          </span>
-          <span className={clsx(compact ? 'text-caption' : 'text-meta', 'text-ink-700')}>
-            <b className="text-ink-900">{s.title}</b> {s.body}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div className={clsx('grid', compact ? 'gap-2' : 'gap-3')} data-testid="how-points-work">
+      <p className={clsx('m-0 font-semibold text-ink-900', compact ? 'text-caption' : 'text-meta')} data-testid="points-lead">
+        {POINTS_LEAD}
+      </p>
+      <ol className={clsx('m-0 grid list-none p-0', compact ? 'gap-2' : 'gap-3')}>
+        {HOW_POINTS_WORK.map((s) => (
+          <li key={s.key} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5" data-testid="how-points-step" data-step={s.key}>
+            <span className="mt-0.5 grid size-6 place-items-center rounded-full bg-sp-secondary-tint text-caption font-bold text-brand-700" aria-hidden="true">
+              {HOW_POINTS_WORK.indexOf(s) + 1}
+            </span>
+            <span className={clsx(compact ? 'text-caption' : 'text-meta', 'text-ink-700')}>
+              <b className="text-ink-900">{s.title}</b> {s.body}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {compact ? (
+        <Link to={HOW_POINTS_HREF} onClick={onNavigate} className="justify-self-start text-caption font-semibold text-brand-700 underline underline-offset-2" data-testid="how-points-link">
+          How points work
+        </Link>
+      ) : (
+        <details className="group rounded-[12px] border border-hairline" data-testid="points-details">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-meta font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
+            What counts
+            <ChevronRight className="size-4 text-ink-400 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+          </summary>
+          <ul className="m-0 grid list-disc gap-1.5 pb-3 pl-7 pr-3 text-meta text-ink-700">
+            {POINTS_DETAILS.map((d) => (
+              <li key={d.key} data-testid="points-detail" data-detail={d.key}>
+                {d.text}
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 px-3 pb-3 text-meta text-ink-700">
+            See also the{' '}
+            <a href="/rewards-rules" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">
+              Rewards Rules
+            </a>
+            .
+          </p>
+        </details>
+      )}
+    </div>
   )
 }
 

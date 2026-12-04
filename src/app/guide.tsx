@@ -7,7 +7,7 @@ import type { Me, MyDetails, MyPoints, Topic } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { useLoad } from './components'
 import { useProgressContext } from './journey'
-import { useConnection } from './connection'
+import { HowPointsWork, useConnection } from './connection'
 import { HomeTourEntry, useLaunchTour } from './tour'
 import { SendFeedbackLink } from './feedback'
 
@@ -302,10 +302,27 @@ export function HelpPage() {
       <div className="mt-4">
         <HomeAndDiscover />
       </div>
+      <HelpPoints />
       <div className="mt-4">
         <GuideReplays feedback />
       </div>
     </>
+  )
+}
+
+/** Help's "How points work" (loyalty on, or after the handover): the lead, R11's steps and what counts. Nothing otherwise. */
+function HelpPoints() {
+  const ctx = useConnection()
+  if (!ctx?.loyalty && ctx?.legacyRetired !== true) return null
+  return (
+    <section aria-labelledby="help-points" className="mt-4" data-testid="help-points">
+      <Card className="p-5">
+        <h2 id="help-points" className="mb-2 font-display text-lg font-bold text-ink-900">
+          How points work
+        </h2>
+        <HowPointsWork />
+      </Card>
+    </section>
   )
 }
 
