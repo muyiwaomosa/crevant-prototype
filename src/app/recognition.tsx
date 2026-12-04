@@ -19,6 +19,10 @@ import { goalText, journeyProgress } from './progression'
  * only that is said: "+15 Connection Points", pending review, or nothing.
  * The Home card and My Split are refreshed from the server at the same time.
  * Before that function exists, the earlier behaviour is kept unchanged.
+ *
+ * The legacy handover (20270116000000): with clique_loyalty on, or once legacy
+ * content awards are retired, no per-action award, daily limit or "Daily
+ * points limit reached" message is said at all.
  */
 
 export const RECOGNIZED_ACTION: Record<string, string> = {
@@ -227,7 +231,8 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
 
   const announce = useCallback(
     (award: LatestAward, target?: AwardTarget) => {
-      const text = awardText(award)
+      // After the legacy handover (20270116000000) no legacy award or daily limit is said (awardText answers null).
+      const text = awardText(award, connection?.legacyRetired === true)
       if (!text || connection?.paused) return
       void (async () => {
         const r = target ? await confirmAward(target, award, false, api.myPointsHistory().catch(() => null)) : { fresh: true, floated: false }
@@ -252,13 +257,16 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       return (async () => {
         try {
           if (target) {
+            // After the legacy handover (20270116000000) a like, save, comment, repost, share or video earns no
+            // legacy points: nothing to read or say (the Clique loyalty engine reports its own awards).
+            if (connection?.legacyRetired) return null
             const done = connection?.begin(target)
             try {
               // The award and the member's newest ledger rows together: the row says whether this award is new (its key).
               const rowsRead = connection ? api.myPointsHistory().catch(() => null) : undefined
               const award = await api.latestAward(target.postId, target.action)
               if (award !== null) {
-                const text = awardText(award)
+                const text = awardText(award, connection?.legacyRetired === true)
                 if (!text || connection?.paused) return null
                 const r = await confirmAward(target, award, options?.speak === true, rowsRead)
                 // An earlier award (an unsave and save again, a second comment): nothing new to say.

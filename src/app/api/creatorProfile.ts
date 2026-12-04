@@ -45,12 +45,13 @@ export type CreatorProfileChanges = {
   subjects?: string[]
   outcomes?: string[]
   background?: BackgroundChoice[]
-  /** At most 280 characters of plain text; null or blank clears it. */
+  /** At most 200 characters of plain text (DESCRIPTION_MAX); null or blank clears it. */
   description?: string | null
   visibility?: Partial<Visibility>
 }
 
-export const DESCRIPTION_MAX = 280
+/** The background description limit: 200 characters, the database check since 20270108000000 (direction P17). */
+export const DESCRIPTION_MAX = 200
 
 const items = (v: unknown): ProfileItem[] =>
   list(v).flatMap((raw) => {

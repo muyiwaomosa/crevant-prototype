@@ -1,0 +1,668 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { AuthProvider } from '../auth/AuthProvider'
+import MemberRoutes from './MemberRoutes'
+import type { AppApi, Features, ProfileDetails } from './api'
+import type { MyFocus } from './api/focus'
+import type { CreatorProfile } from './api/creatorProfile'
+import { DESCRIPTION_MAX } from './api/creatorProfile'
+import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
+import type { ObservedSummaryConsent } from './api/preferences'
+import type { TaxonomyNode } from './api/taxonomy'
+import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, topicLimit, topicLimitProblem } from './preferencesModel'
+
+/**
+ * SP-MVP-EXT-001, 08-UX-PREVIEWS revision 3: the onboarding flow, Make
+ * Splitpost yours, What you share and the interest limit, against the real
+ * members area with an in-memory data layer. With the switches off (or the
+ * functions absent, as on member Production) BL-005 is unchanged.
+ */
+
+const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
+const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+
+const node = (id: string, kind: TaxonomyNode['kind'], label: string, o: Partial<TaxonomyNode> = {}): TaxonomyNode => ({
+  id,
+  kind,
+  parent: null,
+  label,
+  memberLabel: null,
+  description: null,
+  synonyms: [],
+  sensitivity: 'standard',
+  legacySlug: null,
+  sortOrder: null,
+  ...o,
+})
+const NODES: TaxonomyNode[] = [
+  node('dim.relationships', 'dimension', 'Relationships', { sensitivity: 'high', sortOrder: 10 }),
+  node('dim.finances', 'dimension', 'Money', { sensitivity: 'high', sortOrder: 20 }),
+  node('dim.career', 'dimension', 'Career & work', { sensitivity: 'elevated', sortOrder: 30 }),
+  node('dim.lifestyle', 'dimension', 'Lifestyle & fun', { sortOrder: 70 }),
+  node('dom.relationships.parenting', 'domain', 'Parenting', { parent: 'dim.relationships', memberLabel: 'Raising children', sensitivity: 'elevated', sortOrder: 1 }),
+  node('dom.relationships.other', 'domain', 'Other', { parent: 'dim.relationships', memberLabel: 'Something else, or not sure yet', sortOrder: 9 }),
+  node('dom.finances.debt_budgeting', 'domain', 'Debt & budgeting', { parent: 'dim.finances', memberLabel: 'Budgeting and paying off debt', sensitivity: 'high', sortOrder: 1 }),
+  node('dom.finances.saving_wealth', 'domain', 'Saving', { parent: 'dim.finances', memberLabel: 'Saving and building wealth', sensitivity: 'elevated', sortOrder: 2 }),
+  node('dom.career.business', 'domain', 'Business', { parent: 'dim.career', memberLabel: 'Starting or running a business', sortOrder: 1 }),
+  node('dom.career.advancement', 'domain', 'Advancement', { parent: 'dim.career', memberLabel: 'Growing in your career', sensitivity: 'elevated', sortOrder: 2 }),
+  node('dom.lifestyle.travel', 'domain', 'Travel', { parent: 'dim.lifestyle', memberLabel: 'Travel and adventure' }),
+  node('int.food', 'interest', 'Food & cooking', { legacySlug: 'food', sortOrder: 10 }),
+  node('int.money', 'interest', 'Money & business', { legacySlug: 'money', sortOrder: 20 }),
+  node('int.family', 'interest', 'Family & parenting', { legacySlug: 'family', sensitivity: 'elevated', sortOrder: 30 }),
+  node('top.weeknight', 'topic', 'Weeknight meals', { parent: 'int.food' }),
+  node('pur.educate', 'purpose', 'Educate'),
+  node('pur.equip', 'purpose', 'Equip'),
+  node('pur.inspire', 'purpose', 'Inspire'),
+  node('pur.express', 'purpose', 'Express'),
+  node('pur.entertain', 'purpose', 'Entertain'),
+  node('pur.connect', 'purpose', 'Connect'),
+  node('pur.ask', 'purpose', 'Ask'),
+  node('bkg.everyday_life', 'background_type', 'Everyday life'),
+  node('bkg.faith_values', 'background_type', 'Faith and personal values', { sensitivity: 'high' }),
+  node('out.calm', 'outcome', 'Calm', { memberLabel: 'Feeling calmer' }),
+]
+const TOPICS = ['food', 'money', 'tech', 'music', 'film', 'comedy', 'gaming', 'travel'].map((slug) => ({ slug, label: slug[0].toUpperCase() + slug.slice(1) }))
+
+const ALL_ON: Partial<Features> = { focusAreas: true, memberPreferences: true, creatorProfiles: true, observedSummaryConsent: true }
+
+type Call = [string, ...unknown[]]
+
+/** An in-memory MemberPreferencesApi. Any other method read (such as the superseded setFocusIntents) fails the test. */
+function fakePrefs(calls: Call[], start: { focus?: Partial<MyFocus>; consent?: Partial<ObservedSummaryConsent>; profile?: Partial<CreatorProfile> } = {}) {
+  let focus: MyFocus = { available: true, intents: [], selections: [], consents: [], personalisationPaused: false, introduction: [], ...start.focus }
+  let profile: CreatorProfile = { available: true, purposes: [], subjects: [], outcomes: [], background: [], description: null, visibility: { purposes: false, subjects: false, outcomes: false, description: false }, ...start.profile }
+  let consent: ObservedSummaryConsent = { available: true, recommendationSignal: false, publicDisplay: false, history: [], ...start.consent }
+  const label = (id: string) => NODES.find((n) => n.id === id)?.memberLabel ?? NODES.find((n) => n.id === id)?.label ?? id
+  const impl: MemberPreferencesApi = {
+    taxonomy: async () => ({ available: true, release: 'tx-test', nodes: NODES, mappings: [] }),
+    myFocus: async () => focus,
+    setFocusAreas: async (choices) => {
+      calls.push(['setFocusAreas', choices])
+      focus = {
+        ...focus,
+        selections: choices.map((c) => ({ id: c.id, kind: 'domain', dimension: NODES.find((n) => n.id === c.id)?.parent ?? 'dim.x', priority: !!c.priority, label: label(c.id), status: 'active', mergedInto: null, updatedAt: null })),
+      }
+      return focus
+    },
+    grantFocusConsent: async (d, t) => {
+      calls.push(['grantFocusConsent', d, t])
+      focus = { ...focus, consents: [...focus.consents, { dimension: d, consentTextId: t, grantedAt: ago(0), endedAt: null, endedReason: null }] }
+      return focus
+    },
+    withdrawFocusConsent: async (d) => {
+      calls.push(['withdrawFocusConsent', d])
+      focus = { ...focus, consents: focus.consents.map((c) => (c.dimension === d ? { ...c, endedAt: ago(0) } : c)), selections: focus.selections.filter((s) => s.dimension !== d) }
+      return focus
+    },
+    clearMyFocus: async () => {
+      calls.push(['clearMyFocus'])
+      focus = { ...focus, selections: [], consents: [], introduction: [] }
+      return focus
+    },
+    setFocusPaused: async (p) => {
+      calls.push(['setFocusPaused', p])
+      focus = { ...focus, personalisationPaused: p }
+      return focus
+    },
+    setIntroduction: async (choices) => {
+      calls.push(['setIntroduction', choices])
+      focus = { ...focus, introduction: choices }
+      return focus
+    },
+    myCreatorProfile: async () => profile,
+    creatorProfile: async () => ({ ...profile, subjects: profile.visibility?.subjects ? profile.subjects : [], purposes: profile.visibility?.purposes ? profile.purposes : [], visibility: null }),
+    saveCreatorProfile: async (changes) => {
+      calls.push(['saveCreatorProfile', changes])
+      profile = {
+        ...profile,
+        ...(changes.subjects ? { subjects: changes.subjects.map((id) => ({ id, kind: NODES.find((n) => n.id === id)?.kind === 'topic' ? ('topic' as const) : ('interest' as const), label: label(id) })) } : {}),
+        ...(changes.purposes ? { purposes: changes.purposes.map((id) => ({ id, label: label(id) })) } : {}),
+        ...(changes.outcomes ? { outcomes: changes.outcomes.map((id) => ({ id, label: label(id) })) } : {}),
+        ...(changes.background ? { background: changes.background.map((b) => ({ type: b.type, typeLabel: label(b.type), subject: b.subject ?? null, subjectLabel: null, selfDeclared: true as const })) } : {}),
+        ...(changes.description !== undefined ? { description: changes.description } : {}),
+        ...(changes.visibility ? { visibility: { ...profile.visibility!, ...changes.visibility } } : {}),
+      }
+      return profile
+    },
+    clearCreatorProfile: async () => {
+      calls.push(['clearCreatorProfile'])
+      profile = { ...profile, purposes: [], subjects: [], outcomes: [], background: [], description: null }
+      return profile
+    },
+    observedConsent: async () => consent,
+    optInObserved: async (scope, t) => {
+      calls.push(['optInObserved', scope, t])
+      consent = {
+        ...consent,
+        ...(scope === 'recommendation_signal' ? { recommendationSignal: true } : { publicDisplay: true }),
+        history: [...consent.history, { scope, action: 'opt_in', consentTextId: t, source: 'member', recordedAt: ago(0) }],
+      }
+      return consent
+    },
+    withdrawObserved: async (scope) => {
+      calls.push(['withdrawObserved', scope])
+      consent = { ...consent, ...(scope === 'recommendation_signal' ? { recommendationSignal: false } : { publicDisplay: false }) }
+      return consent
+    },
+    observedSummary: async () => ({ available: true, topics: [{ id: 'top.weeknight', label: 'Weeknight meals' }], purposes: [{ id: 'pur.educate', label: 'Educate' }] }),
+  }
+  return new Proxy(impl, {
+    get(t, k: string) {
+      if (k in t) return t[k as keyof MemberPreferencesApi]
+      if (k === 'then') return undefined
+      throw new Error(`unexpected preferences call: ${k}`)
+    },
+  })
+}
+
+function makeApi(opts: { features?: Partial<Features>; onboarded?: boolean; topics?: string[]; prefs?: MemberPreferencesApi | null; calls?: Call[]; postCount?: number }) {
+  const calls: Call[] = opts.calls ?? []
+  let details = { identity: 'both' as const, bio: 'Home cook', followReason: null, topics: opts.topics ?? [], onboarded: opts.onboarded ?? true }
+  const known: Partial<AppApi> = {
+    accessState: async () => ({ status: 'active', expiresAt: null }),
+    ownProfile: async () => ({ ...ME, createdAt: ago(48) }) as never,
+    me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 2, followerCount: 4, cliqueCount: 0, postCount: opts.postCount ?? 1 }),
+    member: async (u: string) =>
+      (u === ME.username
+        ? { id: ME.id, username: ME.username, displayName: ME.displayName, isMe: true, postCount: opts.postCount ?? 1, followerCount: 4, followingCount: 2, followedByMe: false, inMyClique: false, followsMe: false, cliqueCount: 0 }
+        : null) as never,
+    memberPosts: async () => [],
+    memberDetails: async () => details as never,
+    myMilestones: async () => ({ welcomeCompletedAt: ago(40), tourCompletedAt: ago(40), tourDismissedAt: null }) as never,
+    myDetails: async () => details as never,
+    saveDetails: async (d: ProfileDetails) => {
+      calls.push(['saveDetails', d])
+      details = { ...details, ...d, onboarded: true } as typeof details
+    },
+    myWebsite: async () => null,
+    feedbackAccess: async () => ({ available: true, founder: false }),
+    moderationAccess: async () => ({ available: true, moderator: false }),
+    features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, ...opts.features }) as Features,
+    topics: async () => TOPICS,
+    suggested: async () => [],
+    myNotices: async () => [],
+    relationships: async () => [],
+    following: async () => [],
+    postMeta: async () => ({}),
+    photoLinks: async () => ({}),
+    avatarLinks: async () => ({}),
+    discoverSettings: async () => null,
+  }
+  if (opts.prefs !== null) (known as { memberPreferences?: MemberPreferencesApi }).memberPreferences = opts.prefs ?? fakePrefs(calls)
+  const api = new Proxy(known, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null) }) as AppApi
+  return { api, calls }
+}
+
+const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
+const auth = {
+  auth: {
+    getSession: async () => ({ data: { session: SESSION }, error: null }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+  },
+} as unknown as SupabaseClient
+
+function renderAt(path: string, api: AppApi) {
+  for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
+  window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
+  return render(
+    <AuthProvider client={auth}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/app/*" element={<MemberRoutes api={api} />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+}
+
+const settle = () => act(() => new Promise((r) => setTimeout(r, 30)))
+const names = (calls: Call[]) => calls.map((c) => c[0])
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+})
+
+describe('preferences model (08 revision 3)', () => {
+  it('needs focus_areas and member_preferences for the new flow; creator steps need creator_profiles', () => {
+    expect(preferencesFlow(null)).toBeNull()
+    expect(preferencesFlow({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true })).toBeNull()
+    expect(preferencesFlow({ ...({} as Features), focusAreas: true })).toBeNull()
+    expect(preferencesFlow({ ...({} as Features), memberPreferences: true })).toBeNull()
+    expect(preferencesFlow({ ...({} as Features), focusAreas: true, memberPreferences: true })).toEqual({ creator: false, observedSummary: false, loyalty: false })
+    expect(preferencesFlow({ ...({} as Features), ...ALL_ON })).toEqual({ creator: true, observedSummary: true, loyalty: false })
+  })
+
+  it('groups What matters: everyday interests first, then life areas with their domains, "Something else" left out, consent wording per sensitive area', () => {
+    const g = mattersGroups(NODES, TOPICS)
+    expect(g.map((x) => x.heading)).toEqual(['Everyday life and fun', 'Relationships and family', 'Money', 'Work and business'])
+    expect(g[1].choices.map((c) => c.label)).toEqual(['Raising children'])
+    expect(g[1].consent).toEqual({ words: 'relationship and family', textId: 'focus-consent-relationships-v1' })
+    expect(g[2].consent?.textId).toBe('focus-consent-finances-v1')
+    expect(g[3].consent).toBeNull()
+    // A sensitive area without approved wording is not offered.
+    expect(mattersGroups([node('dim.x', 'dimension', 'X', { sensitivity: 'high' }), node('dom.x.a', 'domain', 'A', { parent: 'dim.x' })], null)).toEqual([])
+  })
+
+  it('saves choices in a sensitive area only with consent, and at most three priorities', () => {
+    const g = mattersGroups(NODES, TOPICS)
+    const chosen = ['dom.finances.saving_wealth', 'dom.career.business', 'dom.career.advancement', 'dom.relationships.parenting']
+    expect(focusToSave(g, chosen, [], [])).toEqual([
+      { id: 'dom.career.business', priority: false },
+      { id: 'dom.career.advancement', priority: false },
+    ])
+    expect(focusToSave(g, chosen, ['dim.finances', 'dim.relationships'], chosen).filter((c) => c.priority)).toHaveLength(3)
+  })
+
+  it('the interest limit: 5 while member_preferences is off, 200 while on; off after on refuses only newly added interests', () => {
+    expect(topicLimit(null)).toBe(5)
+    expect(topicLimit({ memberPreferences: true } as Features)).toBe(200)
+    const stored = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    expect(topicLimitProblem(stored, stored, 5)).toBeNull()
+    expect(topicLimitProblem(stored.slice(1), stored, 5)).toBeNull()
+    expect(topicLimitProblem([...stored, 'h'], stored, 5)).toMatch(/Choose up to 5 interests/)
+    expect(topicLimitProblem(['a', 'b', 'c', 'd', 'e', 'f'], [], 5)).toMatch(/Choose up to 5/)
+  })
+
+  it('kinds of posts stand for the taxonomy purposes (asking folded into Start conversations)', () => {
+    expect(postKinds(NODES).map((k) => k.name)).toEqual(['Teach and explain', 'Inspire and encourage', 'Share my life', 'Entertain', 'Start conversations'])
+    expect(purposesOf(['teach', 'conversations'], NODES)).toEqual(['pur.educate', 'pur.equip', 'pur.connect', 'pur.ask'])
+  })
+
+  it('the background description limit is the database one: 200 characters (P17)', () => {
+    expect(DESCRIPTION_MAX).toBe(200)
+  })
+})
+
+describe('the preferences data layer', () => {
+  function client(answers: Record<string, { data?: unknown; error?: unknown }>) {
+    const rpcs: string[] = []
+    return {
+      rpcs,
+      c: { rpc: async (fn: string) => (rpcs.push(fn), { data: answers[fn]?.data ?? null, error: answers[fn]?.error ?? null }) } as unknown as SupabaseClient,
+    }
+  }
+  it('sets the introduction with app_set_member_introduction, never app_set_focus_intents', async () => {
+    const { c, rpcs } = client({ app_set_member_introduction: { data: { available: true, introduction: [{ choice: 'connect' }] } } })
+    const f = await createMemberPreferencesApi(c).setIntroduction(['connect'])
+    expect(f.introduction).toEqual(['connect'])
+    expect(rpcs).toEqual(['app_set_member_introduction'])
+    expect('setFocusIntents' in createMemberPreferencesApi(c)).toBe(false)
+  })
+  it("reads the own observed summary, null before the migration", async () => {
+    const missing = client({ app_observed_creator_profile: { error: { code: 'PGRST202', message: 'Could not find the function public.app_observed_creator_profile without parameters in the schema cache' } } })
+    expect(await createMemberPreferencesApi(missing.c).observedSummary()).toBeNull()
+    const on = client({ app_observed_creator_profile: { data: { available: true, topics: [{ id: 'top.a', label: 'A', posts: 2 }], purposes: [] } } })
+    expect(await createMemberPreferencesApi(on.c).observedSummary()).toEqual({ available: true, topics: [{ id: 'top.a', label: 'A' }], purposes: [] })
+  })
+  it('no screen calls the superseded app_set_focus_intents', () => {
+    const files: string[] = []
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n)
+        if (statSync(p).isDirectory()) walk(p)
+        else if (/\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n)) files.push(p)
+      }
+    }
+    walk(join(__dirname))
+    const users = files.filter((f) => /setFocusIntents\s*\(|['"]app_set_focus_intents['"]/.test(readFileSync(f, 'utf8')))
+    expect(users.map((f) => f.replace(/\\/g, '/').replace(/.*src\/app\//, ''))).toEqual(['api/focus.ts'])
+  })
+})
+
+describe('onboarding with the switches on (08 one recommended flow)', () => {
+  it('walks the Create and share path: introduction, what matters with no limit and consent, right now, sharing, kind of posts, people, all set', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+    renderAt('/app', api)
+    const setup = await screen.findByTestId('preferences-setup')
+    expect(setup.getAttribute('data-step')).toBe('intro')
+    expect(screen.getByTestId('value-proposition').textContent).toMatch(/Discover what matters\. Stay connected\. Get rewarded\./)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/What would you like to do on Splitpost\?/)
+    const step = () => screen.getByRole('progressbar').getAttribute('aria-valuetext')
+    expect(step()).toBe("Step 2 of 5: What you'd like to do")
+    expect(screen.getByTestId('intro-length').textContent).toMatch(/5 steps, about 1 minute/)
+    press(/Create and share/)
+    expect(screen.getByTestId('intro-length').textContent).toMatch(/Create and share adds two short questions: 7 steps, under 2 minutes/)
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('matters'))
+    expect(calls).toContainEqual(['setIntroduction', ['create_share']])
+
+    // What matters: everyday interests (no limit, no "suggest 3, up to 5") and life areas.
+    await screen.findByRole('group', { name: 'Everyday life and fun' }).catch(() => undefined)
+    expect(screen.queryByText(/We suggest at least 3/)).toBeNull()
+    expect(screen.queryByText(/up to 5/)).toBeNull()
+    for (const t of ['Food', 'Money', 'Tech', 'Music', 'Film', 'Comedy', 'Gaming']) press(t)
+    expect(screen.getByTestId('matters-count').textContent).toBe('7 chosen · no limit')
+    press('Saving and building wealth')
+    const consent = screen.getByTestId('focus-consent')
+    expect(consent.textContent).toMatch(/Use my money choices to personalize my Discover\./)
+    expect(consent.textContent).toMatch(/Not saved until ticked\./)
+    expect((within(consent).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(within(consent).getByRole('checkbox'))
+    press('Starting or running a business')
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('now'))
+    expect(calls).toContainEqual(['grantFocusConsent', 'dim.finances', 'focus-consent-finances-v1'])
+    expect(calls).toContainEqual([
+      'setFocusAreas',
+      [
+        { id: 'dom.finances.saving_wealth', priority: false },
+        { id: 'dom.career.business', priority: false },
+      ],
+    ])
+    const saved = calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails
+    expect(saved.topics).toHaveLength(7)
+    expect(saved).toMatchObject({ identity: 'both', bio: 'Home cook' })
+    expect(step()).toBe('Step 4 of 7: Right now')
+
+    // Right now: up to three.
+    press('Saving and building wealth')
+    expect(screen.getByTestId('right-now-count').textContent).toBe('1 of 3 chosen')
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('share'))
+    expect(calls.filter((c) => c[0] === 'setFocusAreas').at(-1)![1]).toEqual([
+      { id: 'dom.finances.saving_wealth', priority: true },
+      { id: 'dom.career.business', priority: false },
+    ])
+
+    // What you love to share: started from what matters (standard subjects only), with specialties.
+    expect(screen.getByRole('button', { name: 'Food & cooking' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Money & business' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Family & parenting' }).getAttribute('aria-pressed')).toBe('false')
+    press('Weeknight meals')
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('purpose'))
+    expect(calls).toContainEqual(['saveCreatorProfile', { subjects: ['int.food', 'int.money', 'top.weeknight'] }])
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Teach and explain/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Start conversations/ }))
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('people'))
+    expect(calls).toContainEqual(['saveCreatorProfile', { purposes: ['pur.educate', 'pur.equip', 'pur.connect', 'pur.ask'] }])
+    expect(screen.getByText(/What matters to you is never shown to them/)).toBeTruthy()
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('done'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("You're all set")
+    expect(screen.getByText(/Later, only if you want:/)).toBeTruthy()
+    // Points are explained only while the EB2 loyalty switch is on.
+    expect(screen.queryByTestId('setup-points')).toBeNull()
+    press('Go to Home')
+    await waitFor(() => expect(screen.queryByTestId('preferences-setup')).toBeNull())
+  })
+
+  it('without Create and share it is 5 steps; Skip on what matters drops Right now', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+    renderAt('/app', api)
+    await screen.findByTestId('preferences-setup')
+    press(/Connect with people/)
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('matters'))
+    press('Skip: What matters to you')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('people'))
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 4 of 4: People you might like')
+    expect(calls).toContainEqual(['saveDetails', { identity: 'both', bio: 'Home cook', followReason: null, topics: [] }])
+    expect(names(calls)).not.toContain('setFocusAreas')
+  })
+
+  it('Right now is asked only when a life area was saved: interests alone, or a sensitive area without consent, go on to people', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+    renderAt('/app', api)
+    await screen.findByTestId('preferences-setup')
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('matters'))
+    press('Food')
+    press('Saving and building wealth')
+    press('Continue')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('people'))
+    expect(calls).toContainEqual(['setFocusAreas', []])
+    expect(names(calls)).not.toContain('grantFocusConsent')
+  })
+
+  it('"Skip the questions" goes straight to the end and still finishes setup', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+    renderAt('/app', api)
+    await screen.findByTestId('preferences-setup')
+    press('Skip the questions')
+    await waitFor(() => expect(screen.getByTestId('preferences-setup').getAttribute('data-step')).toBe('done'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("You're in")
+    expect(screen.getByText(/You skipped the questions\. That's completely fine/)).toBeTruthy()
+    expect(names(calls)).toEqual(['saveDetails'])
+  })
+
+  it('creator steps need creator_profiles: with it off, Create and share adds no steps', async () => {
+    const { api } = makeApi({ features: { focusAreas: true, memberPreferences: true }, onboarded: false })
+    renderAt('/app', api)
+    await screen.findByTestId('preferences-setup')
+    press(/Create and share/)
+    expect(screen.getByTestId('intro-length').textContent).toMatch(/^5 steps/)
+  })
+})
+
+describe('onboarding with the switches off: BL-005 unchanged', () => {
+  for (const [label, features] of [
+    ['all off', {}],
+    ['member_preferences off', { focusAreas: true, creatorProfiles: true }],
+    ['focus_areas off', { memberPreferences: true }],
+  ] as Array<[string, Partial<Features>]>) {
+    it(`${label}: the BL-005 interests step with its limit of 5, and nothing of the new flow`, async () => {
+      const { api, calls } = makeApi({ features, onboarded: false })
+      renderAt('/app', api)
+      expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+      expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 4: Your interests')
+      expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
+      expect(screen.queryByTestId('preferences-setup')).toBeNull()
+      await settle()
+      expect(calls.filter((c) => c[0] !== 'saveDetails')).toEqual([])
+    })
+  }
+  it('a data layer without the preferences (member Production) keeps BL-005 even with the switches reported on', async () => {
+    const { api } = makeApi({ features: ALL_ON, onboarded: false, prefs: null })
+    renderAt('/app', api)
+    expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+  })
+})
+
+describe('the interest limit in Edit profile', () => {
+  it('member_preferences on: no limit of 5 and no "suggest 3, up to 5" wording', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, topics: ['food'] })
+    renderAt('/app/profile?edit=1', api)
+    const progress = await screen.findByTestId('topic-progress')
+    await waitFor(() => expect(progress.textContent).toBe('1 chosen'))
+    expect(screen.queryByText(/We suggest at least 3/)).toBeNull()
+    for (const t of ['Money', 'Tech', 'Music', 'Film', 'Comedy', 'Gaming']) press(t)
+    expect(progress.textContent).toBe('7 chosen')
+    press('Save details')
+    await waitFor(() => expect(names(calls)).toContain('saveDetails'))
+    expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toHaveLength(7)
+  })
+
+  it('member_preferences off: the limit of 5 and its wording, as before', async () => {
+    const { api } = makeApi({ features: {}, topics: ['food', 'money', 'tech', 'music', 'film'] })
+    renderAt('/app/profile?edit=1', api)
+    expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
+    expect(screen.getByTestId('topic-progress').textContent).toBe("5 of 5 chosen, the most you can pick.")
+    expect((screen.getByRole('button', { name: 'Comedy' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('off after on: more than 5 stored interests save unchanged; only newly added ones are refused', async () => {
+    const stored = ['food', 'money', 'tech', 'music', 'film', 'comedy', 'gaming']
+    const { api, calls } = makeApi({ features: {}, topics: stored })
+    renderAt('/app/profile?edit=1', api)
+    const progress = await screen.findByTestId('topic-progress')
+    expect(progress.textContent).toMatch(/7 chosen\. You can keep these/)
+    // Unchanged: saves.
+    press('Save details')
+    await waitFor(() => expect(names(calls)).toContain('saveDetails'))
+    expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toEqual(stored)
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Removing one still saves.
+    press('Gaming')
+    press('Save details')
+    await waitFor(() => expect(calls.filter((c) => c[0] === 'saveDetails')).toHaveLength(2))
+    // Adding one that wasn't stored is refused (the picker also stays full).
+    expect((screen.getByRole('button', { name: 'Travel' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('Settings › Make Splitpost yours (03)', () => {
+  it('replaces Discover and interests while the switches are on; members can view, change, pause and clear', async () => {
+    const calls: Call[] = []
+    const prefs = fakePrefs(calls, {
+      focus: {
+        introduction: ['connect'],
+        selections: [{ id: 'dom.career.business', kind: 'domain', dimension: 'dim.career', priority: true, label: 'Starting or running a business', status: 'active', mergedInto: null, updatedAt: null }],
+      },
+    })
+    const { api } = makeApi({ features: ALL_ON, prefs, calls })
+    renderAt('/app/settings', api)
+    const list = await screen.findByTestId('settings-list')
+    await waitFor(() => expect(within(list).getByRole('link', { name: /Make Splitpost yours/ }).getAttribute('href')).toBe('/app/settings/discover'))
+    expect(within(list).getByRole('link', { name: /What you share/ }).getAttribute('href')).toBe('/app/settings/sharing')
+    cleanup()
+
+    renderAt('/app/settings/discover', api)
+    expect(await screen.findByRole('heading', { name: 'Make Splitpost yours', level: 1 })).toBeTruthy()
+    const matters = await screen.findByTestId('yours-matters')
+    expect(within(matters).getByText('Starting or running a business')).toBeTruthy()
+    const now = screen.getByTestId('yours-now')
+    expect(within(now).getByRole('button', { name: 'Remove Starting or running a business from right now' })).toBeTruthy()
+
+    // The introduction: changeable here.
+    fireEvent.click(within(screen.getByTestId('yours-intro')).getByRole('button', { name: 'Learn and explore' }))
+    await waitFor(() => expect(calls).toContainEqual(['setIntroduction', ['connect', 'learn_explore']]))
+
+    // Pause without deleting.
+    fireEvent.click(screen.getByTestId('yours-use-switch'))
+    await waitFor(() => expect(calls).toContainEqual(['setFocusPaused', true]))
+    expect(await screen.findByText(/Paused\. Discover shows a varied mix/)).toBeTruthy()
+
+    // Change: add a sensitive area with consent; withdraw it again by unticking.
+    fireEvent.click(screen.getByTestId('yours-matters-edit'))
+    press('Raising children')
+    fireEvent.click(within(screen.getByTestId('focus-consent')).getByRole('checkbox'))
+    fireEvent.click(screen.getByTestId('yours-matters-save'))
+    await waitFor(() => expect(calls).toContainEqual(['grantFocusConsent', 'dim.relationships', 'focus-consent-relationships-v1']))
+    await waitFor(() => expect(within(screen.getByTestId('yours-matters')).getByText('Raising children')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('yours-matters-edit'))
+    fireEvent.click(within(screen.getByTestId('focus-consent')).getByRole('checkbox'))
+    expect(screen.getByText(/Saving withdraws your consent for that area/)).toBeTruthy()
+    fireEvent.click(screen.getByTestId('yours-matters-save'))
+    await waitFor(() => expect(calls).toContainEqual(['withdrawFocusConsent', 'dim.relationships']))
+
+    // Clear all, after a confirmation.
+    fireEvent.click(screen.getByTestId('yours-clear-ask'))
+    expect(screen.getByText(/Who you follow stays\. This can't be undone\./)).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Confirm clear' })).getByRole('button', { name: 'Clear all' }))
+    await waitFor(() => expect(calls).toContainEqual(['clearMyFocus']))
+    expect(await screen.findByText(/Cleared\. Discover shows a varied mix/)).toBeTruthy()
+  })
+
+  it('switches off: Discover and interests as before', async () => {
+    const { api, calls } = makeApi({ features: {} })
+    renderAt('/app/settings/discover', api)
+    expect(await screen.findByRole('heading', { name: 'Discover and interests' })).toBeTruthy()
+    await settle()
+    expect(screen.queryByText('Make Splitpost yours')).toBeNull()
+    expect(calls).toEqual([])
+  })
+})
+
+describe('Settings › What you share (13a) and the summary from your posts (13b, 13c)', () => {
+  it('private by default; each display switch on its own; background limited to 200 characters', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: ALL_ON, prefs: fakePrefs(calls, { profile: { subjects: [{ id: 'int.food', kind: 'interest', label: 'Food & cooking' }] } }), calls })
+    renderAt('/app/settings/sharing', api)
+    const subjects = await screen.findByTestId('share-subjects')
+    expect(within(subjects).getByText(/Off\. Private: only used to suggest your posts\./)).toBeTruthy()
+    fireEvent.click(screen.getByTestId('share-subjects-show'))
+    await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { visibility: { subjects: true } }]))
+    expect(await within(subjects).findByText(/Your profile shows "Shares about: Food & cooking"/)).toBeTruthy()
+    expect(names(calls).filter((n) => n === 'saveCreatorProfile')).toHaveLength(1)
+
+    // Background: the high sensitivity type waits for approved consent wording; the description counts to 200.
+    const bg = screen.getByTestId('share-background')
+    expect(within(bg).queryByRole('button', { name: 'Faith and personal values' })).toBeNull()
+    expect(within(bg).getByText('0/200')).toBeTruthy()
+    fireEvent.click(within(bg).getByRole('button', { name: 'Everyday life' }))
+    fireEvent.change(within(bg).getByRole('textbox'), { target: { value: 'We paid off our family debt in four years.' } })
+    fireEvent.click(screen.getByTestId('share-background-save'))
+    await waitFor(() =>
+      expect(calls).toContainEqual(['saveCreatorProfile', { background: [{ type: 'bkg.everyday_life' }], description: 'We paid off our family debt in four years.' }]),
+    )
+  })
+
+  it('opting in needs a ticked use (observed-signal-v1, observed-display-v1); withdrawing stops both', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: ALL_ON, prefs: fakePrefs(calls), calls })
+    renderAt('/app/settings/sharing', api)
+    fireEvent.click(await screen.findByTestId('share-summary-open'))
+    const sheet = await screen.findByTestId('sheet')
+    expect(await within(sheet).findByText('Weeknight meals')).toBeTruthy()
+    const allow = within(sheet).getByTestId('summary-allow') as HTMLButtonElement
+    expect(allow.disabled).toBe(true)
+    fireEvent.click(within(sheet).getByTestId('summary-recs'))
+    expect(allow.disabled).toBe(false)
+    fireEvent.click(allow)
+    await waitFor(() => expect(calls).toContainEqual(['optInObserved', 'recommendation_signal', 'observed-signal-v1']))
+    expect(names(calls)).not.toContain('withdrawObserved')
+    expect(await within(screen.getByTestId('share-summary')).findByText('On')).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('share-summary-open'))
+    const again = await screen.findByTestId('sheet')
+    fireEvent.click(within(again).getByTestId('summary-pub'))
+    fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls).toContainEqual(['optInObserved', 'public_display', 'observed-display-v1']))
+
+    fireEvent.click(await screen.findByTestId('share-summary-open'))
+    fireEvent.click(within(await screen.findByTestId('sheet')).getByTestId('summary-withdraw'))
+    await waitFor(() => expect(calls.filter((c) => c[0] === 'withdrawObserved').map((c) => c[1])).toEqual(['recommendation_signal', 'public_display']))
+    expect(await within(screen.getByTestId('share-summary')).findByText('Off')).toBeTruthy()
+  })
+
+  it('opting in is not offered while observed_summary_consent is off', async () => {
+    const { api } = makeApi({ features: { ...ALL_ON, observedSummaryConsent: false }, prefs: fakePrefs([], { consent: { available: false } }) })
+    renderAt('/app/settings/sharing', api)
+    await screen.findByTestId('share-subjects')
+    await settle()
+    expect(screen.queryByTestId('share-summary')).toBeNull()
+  })
+})
+
+describe('your profile: what a creator shows (08b) and the later background prompt (00o10)', () => {
+  it('shows only the subjects the creator chose to show, and offers the background prompt once after the third post', async () => {
+    const calls: Call[] = []
+    const prefs = fakePrefs(calls, {
+      focus: { introduction: ['create_share'] },
+      profile: { subjects: [{ id: 'int.food', kind: 'interest', label: 'Food & cooking' }], visibility: { subjects: true, purposes: false, outcomes: false, description: false } },
+    })
+    const { api } = makeApi({ features: ALL_ON, prefs, calls, postCount: 3 })
+    renderAt('/app/profile', api)
+    expect((await screen.findByTestId('creator-shows')).textContent).toMatch(/Shares about: Food & cooking/)
+    const prompt = await screen.findByTestId('background-prompt')
+    fireEvent.click(within(prompt).getByRole('button', { name: "Don't ask again" }))
+    expect(screen.getByTestId('background-prompt-closed').textContent).toMatch(/We won't ask again/)
+    cleanup()
+    renderAt('/app/profile', api)
+    await screen.findByTestId('creator-shows')
+    await settle()
+    expect(screen.queryByTestId('background-prompt')).toBeNull()
+  })
+
+  it('nothing new on the profile with the switches off', async () => {
+    const { api, calls } = makeApi({ features: {}, postCount: 5 })
+    renderAt('/app/profile', api)
+    await screen.findByTestId('profile')
+    await settle()
+    expect(screen.queryByTestId('creator-shows')).toBeNull()
+    expect(screen.queryByTestId('background-prompt')).toBeNull()
+    expect(calls).toEqual([])
+  })
+})
+
+vi.setConfig({ testTimeout: 15000 })

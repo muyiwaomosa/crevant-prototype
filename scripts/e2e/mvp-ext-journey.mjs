@@ -65,6 +65,8 @@ const setSwitches = (names, on) => sql`update ops.feature_switches set enabled =
                                        where feature = any(${names}::text[]) and enabled is distinct from ${on}`
 // Round 3 governance (20270113000000), when applied: the founder delegates the journey's actor for a day.
 const [{ governed }] = await sql`select to_regclass('sim.loyalty_authority_events') is not null as governed`
+// The legacy handover (20270116000000), when applied: legacy content issuance stops while clique_loyalty is on.
+const [{ handover }] = await sql`select to_regclass('sim.legacy_handover') is not null as handover`
 async function ensureDelegate() {
   if (!governed) return
   const [{ authority }] = await sql`select sim.loyalty_actor_authority(${ACTOR}, 'config') as authority`
@@ -81,6 +83,13 @@ async function resetLoyalty() {
   }
   const [e] = await sql`select earning_paused or bonus_paused or aggregate_daily_points is not null or creator_daily_points is not null as on from sim.loyalty_emergency`
   if (e.on) await sql`select ops.set_loyalty_emergency(${ACTOR}, 'Journey: emergency controls off', false, false, null, null)`
+  // The legacy handover (20270116000000), when applied: turning clique_loyalty on retired legacy content awards for good.
+  // On this local stack only, put them back with the owner's recorded restore (the switch is off by now), so the
+  // original journey and later runs see legacy awards as before.
+  if (handover) {
+    const [{ retired, on }] = await sql`select (select retired_at is not null from sim.legacy_handover where id) as retired, ops.feature_on('clique_loyalty') as on`
+    if (retired && !on) await sql`select ops.restore_legacy_content_awards(${ACTOR}, 'Journey: legacy content awards back after the local run', 'RESTORE LEGACY CONTENT AWARDS')`
+  }
 }
 
 if (process.argv[2] === 'reset') {
@@ -384,6 +393,11 @@ try {
   const [{ n: crowdPoints }] = await sql`select coalesce(sum(points), 0)::int n from sim.points_ledger where member_id = any(${crowd.map((u) => u.id)}::uuid[])`
   const order2 = (await feed()).items.map((i) => i.id)
   ok(same(order, order2), `likes, saves, comments, a repost, follows and the points they earned (${crowdPoints}) never move the order`, { order, order2 })
+  // The legacy handover (20270116000000), when applied: clique_loyalty is on, so none of that engagement earns legacy points.
+  if (handover) {
+    const [{ n: crowdRefused }] = await sql`select count(*)::int n from sim.unrewarded where member_id = any(${crowd.map((u) => u.id)}::uuid[])`
+    ok(crowdPoints === 0 && crowdRefused === 0, 'with clique_loyalty on, likes, saves, comments, a repost and follows earn no legacy points and record no legacy limit', { crowdPoints, crowdRefused })
+  }
   // Priorities rank, never exclude.
   const pc = pos(f, Pa), pg = pos(f, Pb)
   await as(D, 'app_set_focus_areas', { p_selections: [{ id: 'goal.career.advancement.work_well' }, { id: 'dim.personal_growth', priority: true }] })
@@ -471,17 +485,43 @@ try {
      'the 100 a week bonus budget is used up across 11 Boost Plus creators; base points continue (bonus used up, still earning base)',
      { bonus: tot(wk4, 'bonus'), base: tot(wk4, 'base'), last: wk4[10].explanation_key })
 
-  // 6d. One balance: legacy plus loyalty; the reconciliation finds no double count.
+  // 6d. One balance: legacy plus loyalty; the reconciliation finds no double count. With clique_loyalty on, a save of a
+  // post by a creator outside the member's Clique earns no legacy points (the legacy handover, 20270116000000).
+  const legacyConfirmed = async (m) => Number(Object.fromEntries(((await as(m, 'app_points_balance')).sources ?? []).map((s) => [s.source, s]))['gam2-v1']?.confirmed ?? 0)
+  const legacyBefore = await legacyConfirmed(L1)
   await as(L1, 'app_save', { p_post: Pa.id })
   const bal = await as(L1, 'app_points_balance')
   const sum = await as(L1, 'app_loyalty_summary')
   const src = Object.fromEntries((bal.sources ?? []).map((s) => [s.source, s]))
   const act1 = await as(L1, 'app_points_activity', { p_before: null, p_limit: 200 })
   const counted = act1.filter((e) => e.counts_in_balance).reduce((s, e) => s + Number(e.points), 0)
-  ok(Number(bal.balance) === Number(src['gam2-v1']?.confirmed) + Number(sum.points?.available) && Number(src['gam2-v1']?.confirmed) > 0
+  const legacyAfter = Number(src['gam2-v1']?.confirmed ?? 0)
+  ok(Number(bal.balance) === legacyAfter + Number(sum.points?.available) && (handover ? legacyAfter === legacyBefore : legacyAfter > legacyBefore)
      && Number(sum.points?.available) > 0 && counted === Number(bal.balance) && bal.redeemable === false,
-     'one balance: legacy confirmed plus loyalty confirmed, simulated and not redeemable; Points activity adds up to it',
-     { balance: bal.balance, legacy: src['gam2-v1']?.confirmed, loyalty: sum.points?.available, counted })
+     handover
+       ? 'one balance: legacy confirmed (unchanged by a save with clique_loyalty on) plus loyalty confirmed, simulated and not redeemable; Points activity adds up to it'
+       : 'one balance: legacy confirmed plus loyalty confirmed, simulated and not redeemable; Points activity adds up to it',
+     { balance: bal.balance, legacyBefore, legacy: legacyAfter, loyalty: sum.points?.available, counted })
+  if (handover) {
+    // Ordinary engagement earns nothing from either engine, on a non-Clique post (Pa, by E[4]) and on a post by a
+    // creator in the member's Clique (rp, by Cr): no legacy ledger row, no legacy limit, no loyalty award.
+    const legacyRows = async (m) => Number((await sql`select count(*) c from sim.points_ledger where member_id = ${m.id}`)[0].c)
+    const limits = async (m) => Number((await sql`select count(*) c from sim.unrewarded where member_id = ${m.id}`)[0].c)
+    const [lr0, ul0, ll0] = [await legacyRows(L1), await limits(L1), await ledgerOf(L1)]
+    for (const p of [Pa.id, rp]) {
+      await as(L1, 'app_like', { p_post: p })
+      await as(L1, 'app_add_comment', { p_post: p, p_body: `A considered comment on this post from the reader, run ${run}` })
+      await as(L1, 'app_repost', { p_post: p })
+    }
+    const [lr1, ul1, ll1] = [await legacyRows(L1), await limits(L1), await ledgerOf(L1)]
+    ok(lr1 === lr0 && ul1 === ul0 && ll1 === ll0,
+       'with clique_loyalty on, a like, comment and repost on a non-Clique post and on a Clique creator\'s post add no legacy ledger row, no limit reached and no loyalty award',
+       { legacyRows: [lr0, lr1], limits: [ul0, ul1], loyaltyRows: [ll0, ll1] })
+    // A Clique qualified read earns the loyalty base exactly once, and nothing from the legacy engine.
+    const [{ base, legacy }] = await sql`select (select count(*)::int from sim.loyalty_ledger where member_id = ${L1.id} and post_id = ${rp} and component = 'base' and reverses is null) as base,
+                                                (select count(*)::int from sim.points_ledger where member_id = ${L1.id} and post_id = ${rp}) as legacy`
+    ok(base === 1 && legacy === 0, 'a qualified read of a Clique creator\'s post earns the loyalty base once and no legacy points', { base, legacy })
+  }
   const rec = await as(F, 'app_founder_loyalty_reconciliation')
   ok(rec.ok === true && Number(rec.displayed_total) === Number(rec.legacy_total) + Number(rec.loyalty_total),
      'the founder\'s reconciliation: displayed total = legacy + loyalty, no double count', { ok: rec.ok, displayed: rec.displayed_total, legacy: rec.legacy_total, loyalty: rec.loyalty_total })
@@ -677,7 +717,7 @@ try {
                                         is distinct from (${s.provider}, ${s.model}, ${s.daily_cap_usd}, ${s.monthly_cap_usd}, ${s.price_input_per_mtok_usd}, ${s.price_output_per_mtok_usd})`
   await sql`update intel.settings set shadow_mode = ${s.shadow_mode} where id and shadow_mode is distinct from ${s.shadow_mode}`
   await sql`update intel.settings set proposal_limits = ${sql.json(saved.limits.proposal_limits)} where id and proposal_limits is distinct from ${sql.json(saved.limits.proposal_limits)}`
-  console.log('      restored: round 2 switches off, loyalty-v0, no emergency control, shadow mode and proposal limits as before; this run\'s Discover posts deleted')
+  console.log('      restored: round 2 switches off, loyalty-v0, no emergency control, legacy content awards restored, shadow mode and proposal limits as before; this run\'s Discover posts deleted')
 }
 
 console.log(`MVP-EXT journey: ${pass} passed, ${fail} failed`)

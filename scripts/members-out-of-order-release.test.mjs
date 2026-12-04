@@ -70,7 +70,8 @@ test('the repository plan: no refusal, and it names what it needs, creates, repl
     ['public.app_founder_activation', 'function', '20261219000000', 0],
     ['public.app_set_profile_details', 'function', '20261123000000', 0],
   ])
-  assert.deepEqual(plan.replaces.find((r) => r.object === 'public.app_set_profile_details').laterHeld, ['20270108000000'])
+  // 20270116000000 (O2) redefines it again after the member preferences, both held.
+  assert.deepEqual(plan.replaces.find((r) => r.object === 'public.app_set_profile_details').laterHeld, ['20270108000000', '20270116000000'])
   assert.ok(plan.touches.length > 0 && plan.touches.every((t) => t.reviewed && t.sameSignature))
   assert.deepEqual(plan.activates.map((a) => a.migration), ['20261231400000', '20261231500000', '20261231700000'])
   assert.deepEqual(plan.releasedProblems, [])

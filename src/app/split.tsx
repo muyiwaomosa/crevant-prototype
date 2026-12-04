@@ -10,7 +10,7 @@ import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
-import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
+import { ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
@@ -48,6 +48,8 @@ export function MySplitPage() {
   const ready = progress !== undefined && (connection === null || connection.progress !== undefined)
   const p = connection?.progress ?? null
   const unified = p?.unifiedEconomy ? p : null
+  const loyalty = connection?.loyalty ?? null
+  const legacyRetired = connection?.legacyRetired === true
   useEffect(() => {
     if (!ready || !target) return
     const el = document.getElementById(target)
@@ -70,9 +72,20 @@ export function MySplitPage() {
       ) : (
         <div data-testid={enabled ? 'split-progression' : 'split-basic'} className="grid gap-3">
           {/* 1. Points earned. */}
-          <div className="mt-1">{p ? <PointsHero p={p} paused={connection?.paused === true} /> : points ? <PointsHeroBasic points={points} /> : null}</div>
-          {/* UX-41: points recorded but not counted yet, apart from the score. */}
-          <PendingNote />
+          <div className="mt-1">
+            {/* L3: with clique_loyalty on, the one Connection Points balance (10a); otherwise as before. */}
+            {loyalty ? (
+              <LoyaltyHero account={loyalty} paused={connection?.paused === true} />
+            ) : p ? (
+              <PointsHero p={p} paused={connection?.paused === true} />
+            ) : points ? (
+              <PointsHeroBasic points={points} />
+            ) : null}
+          </div>
+          {/* UX-41: points recorded but not counted yet, apart from the score (with loyalty on: in the hero). */}
+          {!loyalty && <PendingNote />}
+          {/* L4: after the handover, R11's three instructions where 10a shows them. */}
+          {legacyRetired && <LoyaltyHowItWorks />}
           <div className="grid gap-3" data-testid={unified ? 'split-unified' : 'split-goals'}>
             {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
             <div id="split" className="scroll-mt-20" data-testid="split-qualify">
@@ -101,7 +114,7 @@ export function MySplitPage() {
           <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 pt-2" data-testid="split-activity-section">
             <SectionTitle id="activity-history">Recent activity</SectionTitle>
             <div className="pb-2 pt-1">
-              <ActivityHistory history={history} />
+              {loyalty ? <LoyaltyActivity entries={loyalty.activity} /> : <ActivityHistory history={history} />}
             </div>
           </section>
           <section aria-labelledby="split-more-title" className="grid gap-2" data-testid="split-more">
@@ -145,7 +158,7 @@ export function MySplitPage() {
                 </section>
               </More>
               <More id="how-more" title="How My Split works" testId="split-more-how">
-                <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} target={unified ? unified.qualificationTarget : null} />
+                <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} legacyRetired={connection?.legacyRetired === true} target={unified ? unified.qualificationTarget : null} />
               </More>
             </div>
           </section>
@@ -526,7 +539,16 @@ export const RECOGNIZED_WITH_SCHEDULE = [
   'Only what Splitpost’s servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
 ]
 
-function HowMySplitWorks({ rulesFromSchedule = false, target = null }: { rulesFromSchedule?: boolean; target?: number | null }) {
+/**
+ * The legacy handover (20270116000000): with clique_loyalty on, or once legacy content awards are retired, the
+ * per-action rules and their daily limits are over. Plain words only (the loyalty configuration is not approved).
+ */
+export const RECOGNIZED_AFTER_HANDOVER = [
+  'New posts from creators in your Clique that you read or watch on Splitpost earn Connection Points, once per post, with no daily limit. Consistency bonuses are added separately. Bringing someone who joins through your personal link and follows a creator still earns referral points.',
+  'Likes, comments, saves, reposts, shares, posting and posts from creators outside your Clique earn no new points. Only what Splitpost’s servers record counts, points for content that is deleted or removed are reversed, and the points you earned before keep counting.',
+]
+
+function HowMySplitWorks({ rulesFromSchedule = false, legacyRetired = false, target = null }: { rulesFromSchedule?: boolean; legacyRetired?: boolean; target?: number | null }) {
   const unified = target !== null
   const how = unified ? unifiedHow(target) : null
   return (
@@ -546,7 +568,14 @@ function HowMySplitWorks({ rulesFromSchedule = false, target = null }: { rulesFr
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-2 pb-3 text-meta leading-relaxed text-ink-700">
-                {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : how?.[t.key] ? how[t.key] : t.body).map((p) => (
+                {(legacyRetired && t.key === 'recognized'
+                  ? RECOGNIZED_AFTER_HANDOVER
+                  : rulesFromSchedule && t.key === 'recognized'
+                    ? RECOGNIZED_WITH_SCHEDULE
+                    : how?.[t.key]
+                      ? how[t.key]
+                      : t.body
+                ).map((p) => (
                   <p key={p}>{p}</p>
                 ))}
               </div>

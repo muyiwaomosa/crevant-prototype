@@ -13,6 +13,7 @@ import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
 import { DiscoverSettingsPage } from './discoverSettings'
+import { WhatYouSharePage } from './makeYours'
 import { BoostPage } from './boost'
 import { FollowListPage } from './followLists'
 import type { AppApi } from './api'
@@ -55,6 +56,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
           <Route path="settings/discover" element={<DiscoverSettingsPage />} />
+          {/* SP-MVP-EXT-001 (08 revision 3, screen 13a): only linked while creator_profiles and the preference switches are on. */}
+          <Route path="settings/sharing" element={<WhatYouSharePage />} />
           {/* A stub for now: the Boost package builds this page. */}
           <Route path="boost" element={<BoostPage />} />
           {/* SP-UX-001 UX-16: your account, inside the members area's shell. */}

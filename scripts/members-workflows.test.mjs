@@ -219,9 +219,10 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
   // SP-MVP-EXT-001 round 3 stream T (20270112000000, taxonomy review and privacy, switch taxonomy_delegated_review off): held with them.
   // SP-MVP-EXT-001 round 3 stream L (20270113000000, loyalty structure and integrity governance on C2): held with C2.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000'])
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
   // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
   // Round 3 release governance (20270115000000, follow source suppression in app_my_audience; no switch): held until an authorized release.
+  // Round 3 legacy handover (20270116000000, legacy content issuance retired once clique_loyalty is enabled; replaces app_features): held with C2 and T.
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
@@ -257,6 +258,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(!unheld.includes('20270113000000'))
   assert.ok(!unheld.includes('20270114000000'))
   assert.ok(!unheld.includes('20270115000000'))
+  assert.ok(!unheld.includes('20270116000000'))
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -385,7 +387,10 @@ test('an independent migration redefines nothing and uses nothing that only a he
   assert.deepEqual(m5.filter((o) => o.replace).map((o) => o.name).sort(), [
     'ops.set_economy_setting', 'public.app_boost_overview', 'public.app_connection_progress', 'public.app_points_schedule', 'public.app_unrepost', 'sim.award', 'sim.award_core',
   ])
-  for (const o of m5) assert.ok(!heldNames.has(o.name), `20261231800000 defines ${o.name}, which a held migration defines or replaces`)
+  // Held migrations older than M5 only: the held 20270116000000 (the legacy handover) replaces sim.award, sim.award_core and
+  // app_features after it (see heldNamesBefore).
+  const heldBeforeM5 = heldNamesBefore('20261231800000')
+  for (const o of m5) assert.ok(!heldBeforeM5.has(o.name), `20261231800000 defines ${o.name}, which an older held migration defines or replaces`)
   assert.ok(!/app_founder_overview|app_founder_program|app_feed_items_page/.test(m5sql.replace(/--.*$/gm, '')))
   // Nothing is switched on apply: both caps are created enforced, no version reverses reposts, the active version stays.
   assert.match(m5sql, /add column aggregate_caps_enforced boolean not null default true,\n\s+add column creator_cap_enforced boolean not null default true;/)
@@ -609,7 +614,7 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000', '20270116000000'])
     assert.deepEqual(fx.problems(), [])
   })
   withFixture((fx) => {
@@ -626,12 +631,12 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2, ...round3])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000'])
     assert.deepEqual(fx.problems(), [], 'the thirteen with the official account are a release unit')
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
   // Integration 3: each round 3 migration released on top of the round 2 unit is itself a unit; T alone is refused.
@@ -650,6 +655,17 @@ test('a held migration released before a held one it needs is refused, older or 
     // The follow source suppression alone (a privacy fix with no switch, using nothing held) is a release unit.
     fx.release(['20270115000000'])
     assert.deepEqual(fx.problems(), [], 'the follow source suppression is a release unit')
+  })
+  withFixture((fx) => {
+    // The legacy handover with the thirteen (it replaces T's app_features and reads the clique_loyalty switch) is a release unit.
+    fx.release(['20261225000000', ...six, ...round2, ...round3, '20270116000000'])
+    assert.deepEqual(fx.problems(), [], 'the thirteen with the official account and the legacy handover are a release unit')
+  })
+  withFixture((fx) => {
+    // The legacy handover alone is refused: it replaces app_features after the older held T and names its switches.
+    fx.release(['20270116000000'])
+    const p = fx.problems()
+    assert.ok(p.some((l) => l.startsWith('R') && l.includes('20270116000000') && l.includes('app_features')), p.join('\n'))
   })
   withFixture((fx) => {
     // Stream T alone: its app_features names every earlier switch and it replaces discover.member_targets.
@@ -685,6 +701,10 @@ test('a held migration released before a held one it needs is refused, older or 
     20270114000000: ['20270105000000', '20270109000000'],
     // The follow source suppression uses nothing a held migration creates or replaces.
     20270115000000: [],
+    // The legacy handover replaces app_features (naming every switch, after T) and reads the clique_loyalty switch;
+    // its integrity signals leave out the official account's posts as the legacy awards did (social.is_official);
+    // O2 redefines app_set_profile_details and app_set_creator_topics after 20270108000000 (taxonomy.selection_limit).
+    20270116000000: ['20261225000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000'],
   })
   const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
   // Release units: stream A (the three need each other); stream B alone; the integration migration and reading
@@ -708,6 +728,8 @@ test('a held migration released before a held one it needs is refused, older or 
   assert.deepEqual([...closure('20270114000000')].sort(), [...A, '20270105000000', '20270106500000', '20270109000000', '20270114000000'])
   // The follow source suppression is a release unit on its own.
   assert.deepEqual([...closure('20270115000000')], ['20270115000000'])
+  // The legacy handover releases only with T's closure (C2 and the round 2 unit with the official account).
+  assert.deepEqual([...closure('20270116000000')].sort(), [...closure('20270112000000'), '20270116000000'].sort())
   assert.equal(six.length, 6)
   assert.deepEqual(deps['20261227000000'], ['20261225000000'])
   for (const v of ['20261223000000', '20261224000000', '20261225000000', '20261226000000']) assert.deepEqual(deps[v], [])

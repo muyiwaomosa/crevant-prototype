@@ -11,7 +11,12 @@
 --   * existing reward controls are untouched: no loyalty function writes the
 --     legacy gam2-v1 ledger, the point rules, the reward settings (paused,
 --     caps), the connection rules or sim.unrewarded, or calls sim.award or
---     sim.reverse; sim.award and sim.award_core never mention loyalty;
+--     sim.reverse; the legacy award functions never call a loyalty function
+--     or touch a loyalty record;
+--   * once the legacy handover (20270116000000) is applied, sim.award and
+--     sim.award_core stop legacy content and engagement issuance while the
+--     clique_loyalty switch is on or the handover is recorded, so the two
+--     engines never issue together;
 --   * the one member-facing balance reads the legacy gam2-v1 ledger without
 --     valuing, settling or converting anything, and never claims redeemable
 --     value;
@@ -31,6 +36,7 @@ declare
   r record;
   code text;
   hook text;
+  handover boolean;
 begin
   for r in
     select n.nspname || '.' || p.proname as name, p.prosrc
@@ -66,10 +72,37 @@ begin
     bad := bad || 'sim.loyalty_award does not refuse while the switch is off or rewards are paused'::text;
   end if;
 
-  -- sim.award and sim.award_core never reach the loyalty engine.
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where n.nspname = 'sim' and p.proname in ('award', 'award_core', 'capture', 'reverse') and p.prosrc ~* 'loyalty') then
-    bad := bad || 'the legacy award functions mention loyalty'::text;
+  -- The legacy award functions never reach the loyalty engine: they call none of its functions and touch none of
+  -- its records. (They may and, once 20270116000000 is applied, must check the clique_loyalty switch: see below.)
+  for r in
+    select n.nspname || '.' || p.proname as name
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'sim' and p.proname in ('award', 'award_core', 'capture', 'capture_connection', 'reverse')
+      and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '\msim\.loyalty_[a-z_]+\M'
+  loop
+    bad := bad || (r.name || ' reaches the loyalty engine');
+  end loop;
+
+  -- The legacy handover (20270116000000): the two engines never issue together. Once it is applied, sim.award and
+  -- sim.award_core must stop legacy content and engagement issuance while the clique_loyalty switch is on or the
+  -- handover is recorded, through sim.legacy_content_stopped, which must check both.
+  handover := to_regprocedure('sim.legacy_content_stopped(text)') is not null;
+  if handover then
+    code := regexp_replace((select prosrc from pg_proc where oid = 'sim.legacy_content_stopped(text)'::regprocedure), '--[^\n]*', '', 'g');
+    if position('ops.feature_on(''clique_loyalty'')' in code) = 0 or position('sim.legacy_content_retired()' in code) = 0 then
+      bad := bad || 'sim.legacy_content_stopped does not check both the clique_loyalty switch and the recorded handover'::text;
+    end if;
+    if position('sim.legacy_handover' in regexp_replace((select prosrc from pg_proc where oid = 'sim.legacy_content_retired()'::regprocedure), '--[^\n]*', '', 'g')) = 0 then
+      bad := bad || 'sim.legacy_content_retired does not read the recorded handover'::text;
+    end if;
+    for r in
+      select p.oid::regprocedure::text as name
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'sim' and p.proname in ('award', 'award_core')
+        and position('if sim.legacy_content_stopped(p_action) then' in p.prosrc) = 0
+    loop
+      bad := bad || (r.name || ' does not stop legacy issuance while clique_loyalty is on or the handover is recorded');
+    end loop;
   end if;
 
   -- Nobody else reads the loyalty records.
@@ -107,7 +140,9 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: loyalty separation: %', bad;
   end if;
-  raise notice 'PASS: loyalty separation (C2 foundations): no classification, taxonomy or focus read (not a financial eligibility mechanism); no like, comment, save, repost, share, view or open earns; no existing reward control or the legacy ledger is written; the engine refuses while off or paused; nothing else reads its records';
+  raise notice 'PASS: loyalty separation (C2 foundations): no loyalty function reads classification, the taxonomy or member focus, or likes, comments, saves, reposts, shares, views, opens or ads; no loyalty function writes an existing reward control, the legacy ledger or the reading records; the loyalty engine refuses while its switch is off or rewards are paused; the legacy award functions never reach the loyalty engine%; nothing else reads its records; only the qualification trigger awards',
+    case when handover then ' and stop legacy content and engagement issuance while clique_loyalty is on or the handover is recorded'
+         else ' (the legacy handover, 20270116000000, is not applied here)' end;
 end $$;
 
 \else

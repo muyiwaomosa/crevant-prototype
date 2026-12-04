@@ -11,7 +11,9 @@
 -- of three choices, changeable, grants nothing, is in the access copy, and is
 -- cleared and registered like the rest; at most three current priorities;
 -- choosing an aspiration stores the id only, never a problem; the legacy
--- limits stay 5 and 3 until member_preferences is on, then 200.
+-- limits stay 5 and 3 until member_preferences is on, then 200; off after on
+-- (20270116000000, O2) a member keeps and can save with what they stored, can
+-- remove items, and cannot add beyond 5 and 3.
 --
 --   F = ...05400001 founder   A = 0002   B = 0003
 \set ON_ERROR_STOP on
@@ -346,6 +348,86 @@ begin
     raise exception 'FAIL: a2 legacy limits: an unknown posting topic was accepted';
   end if;
   raise notice 'PASS: a2 legacy limits: 5 interests and 3 posting topics while member_preferences is off; generous (200) when on; unknown topics still refused';
+end $$;
+
+
+-- ===========================================================================
+-- 7. O2 (20270116000000): off after on. A list over the limit is refused only when it adds an item the member does
+--    not already have stored; keeping or removing stored ones is always allowed, adding beyond the limit is not.
+do $$
+declare
+  six text := 'array[''food'', ''money'', ''tech'', ''learning'', ''music'', ''film'']';
+  seven text := 'array[''food'', ''money'', ''tech'', ''learning'', ''music'', ''film'', ''comedy'']';
+  swapped text := 'array[''food'', ''money'', ''tech'', ''learning'', ''music'', ''comedy'']';
+  five text := 'array[''food'', ''money'', ''tech'', ''learning'', ''music'']';
+  e text;
+  n integer;
+  v text[];
+begin
+  -- On: any number up to 200, adding included (7 interests, 5 posting topics), then back to 6 and 4.
+  update ops.feature_switches set enabled = true where feature = 'member_preferences';
+  e := pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, null, null, %s))', seven));
+  n := (select count(*) from social.member_topics where user_id = pg_temp.u('0003'));
+  e := e || pg_temp.call_err('0003', 'select to_jsonb(public.app_set_creator_topics(array[''food'', ''money'', ''tech'', ''learning'', ''music'']))');
+  n := n * 10 + (select count(*) from social.creator_topics where user_id = pg_temp.u('0003'));
+  e := e || pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, null, null, %s))', six));
+  e := e || pg_temp.call_err('0003', 'select to_jsonb(public.app_set_creator_topics(array[''food'', ''money'', ''tech'', ''learning'']))');
+  if e <> '' or n <> 75 then
+    raise exception 'FAIL: o2 on: more than the off limits was refused while member_preferences is on (%, %)', e, n;
+  end if;
+
+  -- Off, never more than the limit stored (member 0002): up to 5 and 3 accepted, 6 and 4 refused, as before.
+  -- (One call per statement: the order of the calls matters, and SQL does not fix the order inside an expression.)
+  update ops.feature_switches set enabled = false where feature = 'member_preferences';
+  e := pg_temp.call_err('0002', format('select to_jsonb(public.app_set_profile_details(null, null, null, %s))', five));
+  if e <> '' then raise exception 'FAIL: o2 off: 5 interests were refused (%)', e; end if;
+  if pg_temp.call_err('0002', format('select to_jsonb(public.app_set_profile_details(null, null, null, %s))', six)) !~ 'too_many_topics' then
+    raise exception 'FAIL: o2 off: 6 interests were accepted for a member who had 5 stored';
+  end if;
+  e := pg_temp.call_err('0002', 'select to_jsonb(public.app_set_creator_topics(array[''food'', ''money'', ''tech'']))');
+  if e <> '' then raise exception 'FAIL: o2 off: 3 posting topics were refused (%)', e; end if;
+  if pg_temp.call_err('0002', 'select to_jsonb(public.app_set_creator_topics(array[''food'', ''money'', ''tech'', ''learning'']))') !~ 'too_many_posting_topics' then
+    raise exception 'FAIL: o2 off: 4 posting topics were accepted for a member who had 3 stored';
+  end if;
+
+  -- Off after on (member 0003: 6 interests and 4 posting topics stored while on).
+  -- Saving the bio with the 6 stored interests unchanged succeeds and keeps them.
+  e := pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, ''Still me'', ''For the recipes'', %s))', six));
+  if e <> '' or (select bio from social.profile_details where user_id = pg_temp.u('0003')) is distinct from 'Still me'
+     or (select count(*) from social.member_topics where user_id = pg_temp.u('0003')) <> 6 then
+    raise exception 'FAIL: o2 off after on: saving the details with the 6 stored interests unchanged was refused or changed them (%)', e;
+  end if;
+  -- Adding a 7th, or swapping one for a new one, is refused and changes nothing.
+  if pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, ''x'', null, %s))', seven)) !~ 'too_many_topics: Choose up to 5 interests' then
+    raise exception 'FAIL: o2 off after on: a 7th interest was accepted';
+  end if;
+  if pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, ''x'', null, %s))', swapped)) !~ 'too_many_topics' then
+    raise exception 'FAIL: o2 off after on: swapping a stored interest for a new one beyond the limit was accepted';
+  end if;
+  if (select bio from social.profile_details where user_id = pg_temp.u('0003')) is distinct from 'Still me'
+     or (select array_agg(topic order by topic) from social.member_topics where user_id = pg_temp.u('0003')) <> array['film', 'food', 'learning', 'money', 'music', 'tech'] then
+    raise exception 'FAIL: o2 off after on: a refused save changed something';
+  end if;
+  -- Removing one succeeds (5 left); adding one back is then refused (6 with a new one).
+  e := pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, ''Still me'', null, %s))', five));
+  if e <> '' or (select count(*) from social.member_topics where user_id = pg_temp.u('0003')) <> 5 then
+    raise exception 'FAIL: o2 off after on: removing an interest was refused (%)', e;
+  end if;
+  if pg_temp.call_err('0003', format('select to_jsonb(public.app_set_profile_details(null, ''Still me'', null, %s))', six)) !~ 'too_many_topics' then
+    raise exception 'FAIL: o2 off after on: adding an interest back beyond the limit was accepted';
+  end if;
+  -- Posting topics, the same: the 4 stored kept, a 5th refused, removing one succeeds.
+  e := pg_temp.call_err('0003', 'select to_jsonb(public.app_set_creator_topics(array[''tech'', ''food'', ''money'', ''learning'']))');
+  if e <> '' then raise exception 'FAIL: o2 off after on: keeping the 4 stored posting topics was refused (%)', e; end if;
+  if pg_temp.call_err('0003', 'select to_jsonb(public.app_set_creator_topics(array[''food'', ''money'', ''tech'', ''learning'', ''music'']))') !~ 'too_many_posting_topics'
+     or (select count(*) from social.creator_topics where user_id = pg_temp.u('0003')) <> 4 then
+    raise exception 'FAIL: o2 off after on: a 5th posting topic was accepted';
+  end if;
+  e := pg_temp.call_err('0003', 'select to_jsonb(public.app_set_creator_topics(array[''food'', ''money'', ''tech'']))');
+  if e <> '' or (select count(*) from social.creator_topics where user_id = pg_temp.u('0003')) <> 3 then
+    raise exception 'FAIL: o2 off after on: removing a posting topic was refused (%)', e;
+  end if;
+  raise notice 'PASS: o2 off after on: with member_preferences off again, a member keeps (and can save with) the interests and posting topics stored while it was on, can remove them, and cannot add beyond 5 and 3; never-over members keep the old limits; on, the generous limits stay';
 end $$;
 
 rollback;

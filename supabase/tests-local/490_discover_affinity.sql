@@ -258,6 +258,16 @@ rollback to savepoint only_food;
 -- ===========================================================================
 -- 10. No interests and no engagement: 20261231500000's order, less the topic cap
 -- (with a legitimate repost lift in play).
+--
+-- The daily fair rotation orders creators by md5(author || UTC day), so which posts reach this 30 post page
+-- changes from day to day, and C05's post (the fixture's lift) is outside it on some days. To keep a lift in
+-- play every day, three legitimate reposts also go to the first recent post that M2's order places at
+-- position 3 or later on today's page (the same reposters, inside a savepoint undone after this section).
+savepoint lift_today;
+select pg_temp.snap('f0_today', '000000f1', null, 30, 'pg_temp.m2_discover_feed');
+select id as lift_today from m6_pages where name = 'f0_today' and pos between 3 and 28 and id <> pg_temp.p(5) order by pos limit 1 \gset
+insert into social.reposts (reposter_id, post_id) select pg_temp.u('f000000' || k), :'lift_today'::uuid from generate_series(1, 3) k;
+select set_config('m6.lift_today', :'lift_today', true) is not null as lift_chosen;
 
 select pg_temp.snap('f0', '000000f1');
 select pg_temp.snap('f0', '000000f1', null, 50, 'pg_temp.m2_discover_feed');
@@ -286,11 +296,12 @@ begin
   if exists (select 1 from m6_pages where name = 'f0' and fn = 'public.app_discover_feed' and (tier <> 1 or reason !~ '^New in .*\. Choose interests to tailor this$')) then
     raise exception 'FAIL: discover affinity: a member with no interests got a tier 2 post or another reason';
   end if;
-  if array_position(pg_temp.ids('f0'), pg_temp.p(5)) is null then
+  if array_position(pg_temp.ids('f0'), current_setting('m6.lift_today')::uuid) is null then
     raise exception 'FAIL: discover affinity: the lift fixture is not in play';
   end if;
   raise notice 'PASS: discover affinity: no interests and no engagement gets 20261231500000''s order (rounds, rotation, the repost lift of 2) less the topic cap';
 end $$;
+rollback to savepoint lift_today;
 
 -- ===========================================================================
 -- 3. Threshold. B (Food): one saved Travel post, commented on and reposted too, is one post.

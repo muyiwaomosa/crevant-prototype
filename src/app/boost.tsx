@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, ExternalLink, Rocket } from 'lucide-react'
 import { Sheet, buttonClass } from '../components/ui'
 import type { BoostOverview, ConnectionProgress, Me, PointsEntry, PointsScheduleItem, UnseenCreator } from './api'
 import { useAppApi } from './AppApiContext'
-import { fmt, qualifyingScore, useConnection } from './connection'
+import { HowPointsWork, REFERRAL_ACTIONS, fmt, qualifyingScore, useConnection } from './connection'
 import { actionLabel } from './pointsLabels'
 import { PausedNote, PausedTag, PendingNote, useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
@@ -65,6 +65,13 @@ export type BoostView = {
   shareVerified: boolean | null
   duplicateWindowDays: number | null
   recent: Array<{ action: string; points: number; clique: boolean; status: string; createdAt: string; creator: string | null }>
+  /** The legacy handover (20270116000000): the legacy per-action rules are over (withoutLegacyRules). */
+  legacyRetired?: boolean
+  /**
+   * L5: the one-currency economy (app_connection_progress unified_economy), as toQualification reads it. Only then
+   * does a points target decide qualifying, so only then are the qualify bar and its sentences shown.
+   */
+  unified?: boolean
 }
 
 const pos = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0
@@ -104,6 +111,7 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
   const earn = (schedule ?? []).filter((s) => s.general > 0)
   return {
     source: 'fallback',
+    unified: p.unifiedEconomy === true,
     paused: false,
     score: p.score,
     qualifyingScore: qualifyingScore(p),
@@ -133,6 +141,28 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
 }
 
 /**
+ * The legacy handover (20270116000000): with clique_loyalty on, or once legacy content awards are retired, no legacy
+ * per-action way to earn, daily or per-creator limit, Clique multiplier or "left today" is shown; referral rows stay
+ * (referral points are in the one balance). The score, today, this month and recent contributions stay the server's.
+ */
+export function withoutLegacyRules(v: BoostView): BoostView {
+  return {
+    ...v,
+    earn: v.earn.filter((r) => REFERRAL_ACTIONS.has(r.action)).map((r) => ({ ...r, clique: null, dailyLimit: null, leftToday: null })),
+    zero: [],
+    dailyLimit: null,
+    dailyLeft: null,
+    creatorDailyLimit: null,
+    clique: null,
+    video: null,
+    shareVerified: null,
+    duplicateWindowDays: null,
+    legacyRetired: true,
+  }
+}
+
+
+/**
  * UX-41: one balance everywhere. The figures that move with each award (score, level, today, this month, how close
  * to qualifying) come from the shared store, the same values as the Score chip and My Split; the rules stay the overview's.
  */
@@ -144,6 +174,7 @@ export function withStore(v: BoostView, p: ConnectionProgress | null | undefined
   if (!p) return out
   return {
     ...out,
+    unified: p.unifiedEconomy === true,
     score: p.score,
     qualifyingScore: qualifyingScore(p),
     target: p.qualificationTarget > 0 ? p.qualificationTarget : v.target,
@@ -299,14 +330,16 @@ function useBoostView(): { view: BoostView | null | undefined; me: Me | null; un
       live = false
     }
   }, [api, needHistory])
+  const retired = connection?.legacyRetired === true
   const view = useMemo<BoostView | null | undefined>(() => {
-    if (overview) return withStore(fromOverview(overview), connection?.progress, connection?.paused === true)
+    const shown = (v: BoostView) => (retired ? withoutLegacyRules(v) : v)
+    if (overview) return shown(withStore(fromOverview(overview), connection?.progress, connection?.paused === true))
     if (overview === undefined) return undefined
     if (failed) return null
     const p = connection?.progress
     if (p === undefined) return undefined
-    return p ? withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true) : null
-  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history])
+    return p ? shown(withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true)) : null
+  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history, retired])
   return { view, me, unseen }
 }
 
@@ -341,6 +374,8 @@ export function BoostPage() {
 }
 
 function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | null; unseen: UnseenCreator[] | null; onOpen: (r: EarnRow) => void }) {
+  // L5: the qualify bar and its sentences only under the one-currency economy (as toQualification), never from a bare target.
+  const qualifyByPoints = v.unified === true && v.target > 0
   const pct = v.target > 0 ? Math.max(0, Math.min(100, (v.qualifyingScore / v.target) * 100)) : 0
   const toGo = Math.max(0, v.target - v.qualifyingScore)
   const steps = nextSteps(v, me, unseen)
@@ -366,7 +401,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
             </span>
           )}
         </p>
-        {v.target > 0 && (
+        {qualifyByPoints && (
           <div className="grid gap-1" data-testid="boost-qualify">
             <div
               role="progressbar"
@@ -414,9 +449,14 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       {/* 2: why it matters, in one line; the rule behind an expandable. */}
       <Fold title="Why your score matters" testId="boost-why">
         <p>
-          Your score adds up the points you keep for supporting creators, and it never resets. Levels are recognition. Supporters qualify for rewards at{' '}
-          {v.target > 0 ? fmt(v.target) : 'the qualification target'} points, counting only points that aren’t under review, while in good standing and after an
-          integrity review by Splitpost.
+          Your score adds up the points you keep for supporting creators, and it never resets. Levels are recognition.
+          {qualifyByPoints && (
+            <span data-testid="boost-why-target">
+              {' '}
+              Supporters qualify for rewards at {fmt(v.target)} points, counting only points that aren’t under review, while in good standing and after an
+              integrity review by Splitpost.
+            </span>
+          )}
         </p>
         <p className="mt-2">
           Rewards in early access are simulated. Connection Points are not money and have no cash value.{' '}
@@ -461,11 +501,17 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       {/* 3: how to increase it, every earning activity from the server. */}
       <section aria-labelledby="boost-earn-title" className="grid gap-2" data-testid="boost-earn">
         <h2 id="boost-earn-title" className={SECTION}>
-          Ways to earn
+          {/* L4: after the handover the legacy schedule is over; R11's three instructions take its place. */}
+          {v.legacyRetired ? 'How it works' : 'Ways to earn'}
           {v.paused && <PausedTag />}
         </h2>
         {v.paused && <p className="text-meta text-sp-muted" data-testid="boost-earn-paused">{POINTS_COPY.pausedRulesNote}</p>}
-        {v.earn.length === 0 ? (
+        {v.legacyRetired && (
+          <div className={clsx(PANEL, 'p-3.5')} data-testid="boost-earn-loyalty">
+            <HowPointsWork />
+          </div>
+        )}
+        {v.legacyRetired && v.earn.length === 0 ? null : v.earn.length === 0 ? (
           <p className={clsx(PANEL, 'p-3.5 text-meta text-ink-900')}>The ways to earn aren’t available right now.</p>
         ) : (
           <ul className={clsx(PANEL, 'divide-y divide-hairline overflow-hidden')}>
@@ -557,12 +603,14 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       </section>
 
       <Fold title="How qualifying works" testId="boost-qualifying">
-        <p>
+        {qualifyByPoints && (
+        <p data-testid="boost-qualifying-target">
           Supporters qualify at {v.target > 0 ? `${fmt(v.target)} points` : 'the qualification target'}. Points under review don’t count until the review clears them.
           You also need to be in good standing, and Splitpost reviews every account for integrity before it qualifies.
         </p>
-        <p className="mt-2">
-          Daily and per-creator limits apply, and points can be reversed if the content is removed. See the{' '}
+        )}
+        <p className={qualifyByPoints ? 'mt-2' : undefined}>
+          {v.legacyRetired ? 'Points can be reversed if the content is removed.' : 'Daily and per-creator limits apply, and points can be reversed if the content is removed.'} See the{' '}
           <a href="/rewards-rules" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">
             Rewards Rules
           </a>

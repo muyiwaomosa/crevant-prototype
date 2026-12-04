@@ -10,7 +10,8 @@
 -- data only), the focus schema's own helpers and the restore function;
 -- every row belongs to a member and goes when the account goes; removals
 -- and pauses reach the deletion register; the setters are behind the
--- switch and rate limited.
+-- switch and rate limited (setting intents, once superseded by
+-- 20270116000000, refuses and writes nothing instead).
 
 \set ON_ERROR_STOP on
 select to_regprocedure('public.app_my_focus()') is not null as focus_store_applied \gset
@@ -88,7 +89,11 @@ begin
        or pg_get_function_identity_arguments(f::regprocedure) ~ 'uuid' then
       bad := bad || (f || ': not members only, own data only, or not owner-run with an empty search path');
     end if;
-    if f ~ 'app_set_focus_(intents|areas)|app_grant_focus_consent' and (position('ops.feature_on(''focus_areas'')' in src) = 0
+    -- Once superseded by app_set_member_introduction (20270116000000), setting intents always refuses and writes
+    -- nothing: that needs no switch or rate limit (check 082 proves it).
+    if f ~ 'app_set_focus_(intents|areas)|app_grant_focus_consent'
+       and not (f = 'public.app_set_focus_intents(text[])' and position('raise exception ''superseded''' in src) > 0 and src !~* '(insert|delete|update)\s')
+       and (position('ops.feature_on(''focus_areas'')' in src) = 0
        or position('social.content_rate_check(v_uid, array[''focus_setting''], 60)' in src) = 0) then
       bad := bad || (f || ': not behind the switch, or not rate limited');
     end if;

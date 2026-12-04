@@ -3,8 +3,10 @@
 -- switch (created off). One transaction, rolled back at the end.
 --
 -- Proves: while the switch is off members read nothing and can't store
--- anything, but can always remove, withdraw, clear and pause; intents and
--- focus areas are active taxonomy ids of the right kind only; priorities
+-- anything, but can always remove, withdraw, clear and pause; setting intents
+-- is superseded by app_set_member_introduction (20270116000000: always
+-- refused, recorded answers kept); focus areas are active taxonomy ids of the
+-- right kind only; priorities
 -- never exclude; a high-tier dimension needs a recorded consent (wording
 -- version and time) and withdrawing it deletes its selections; every
 -- function is own data only and nothing is reachable directly, not even by
@@ -87,12 +89,16 @@ begin
   if (v ->> 'available')::boolean or v -> 'selections' <> '[]' or v -> 'intents' <> '[]' or v -> 'consents' <> '[]' then
     raise exception 'FAIL: focus store: the read is not empty while the switch is off: %', v;
   end if;
-  foreach f in array array['select public.app_set_focus_intents(array[''itn.learn_grow''])', 'select public.app_set_focus_areas(''[]'')',
+  foreach f in array array['select public.app_set_focus_areas(''[]'')',
                            'select public.app_grant_focus_consent(''dim.relationships'', ''focus-consent-v1'')'] loop
     if coalesce(pg_temp.call_err('0002', f), '') !~ 'focus_unavailable' then
       raise exception 'FAIL: focus store: % was not refused while the switch is off', f;
     end if;
   end loop;
+  -- The intents answer is superseded by app_set_member_introduction (20270116000000): refused whatever the switch.
+  if coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_intents(array[''itn.learn_grow''])'), '') !~ 'superseded' then
+    raise exception 'FAIL: focus store: setting intents was not refused as superseded while the switch is off';
+  end if;
   foreach f in array array['select public.app_remove_focus_area(''dim.career'')', 'select public.app_withdraw_focus_consent(''dim.health'')',
                            'select public.app_clear_my_focus()', 'select public.app_set_focus_paused(false)'] loop
     if pg_temp.call_err('0002', f) is not null then
@@ -101,10 +107,12 @@ begin
   end loop;
   -- Switch on, but no active taxonomy: still nothing can be stored.
   update ops.feature_switches set enabled = true where feature = 'focus_areas';
-  if coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_intents(array[''itn.learn_grow''])'), '') !~ 'focus_unavailable' then
-    raise exception 'FAIL: focus store: intents were stored without an active taxonomy';
+  if coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_intents(array[''itn.learn_grow''])'), '') !~ 'superseded'
+     or coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_areas(''[]'')'), '') !~ 'focus_unavailable'
+     or exists (select 1 from focus.member_intents where member_id = pg_temp.u('0002')) then
+    raise exception 'FAIL: focus store: something was stored without an active taxonomy';
   end if;
-  raise notice 'PASS: focus store: focus_areas is created off; while it is off the read is empty and setting intents, focus areas or consent is refused, while removing, withdrawing, clearing and pausing still work; without an active taxonomy nothing is stored';
+  raise notice 'PASS: focus store: focus_areas is created off; while it is off the read is empty and setting focus areas or consent is refused (setting intents is always refused as superseded), while removing, withdrawing, clearing and pausing still work; without an active taxonomy nothing is stored';
 end $$;
 
 -- The taxonomy the members choose from (as the founder would load it).
@@ -130,26 +138,36 @@ select taxonomy.activate_version(taxonomy.load_version($j${
   ]}$j$, 'test', 'focus test taxonomy'), 'test', 'focus test taxonomy');
 
 -- ===========================================================================
--- 2. Intents: the listed answers only, multi-select, replaced as a whole.
+-- 2. Intents: superseded by app_set_member_introduction (20270116000000). Answers an older app recorded are kept
+--    and read with their labels; setting them is always refused (superseded) and writes nothing; removing one still
+--    reaches the deletion register.
 do $$
 declare
   v jsonb;
+  f text;
+  acts bigint := (select count(*) from social.content_actions where member_id = pg_temp.u('0002'));
 begin
-  v := pg_temp.call('0002', 'select public.app_set_focus_intents(array[''itn.create_share'', ''itn.learn_grow'', ''itn.learn_grow''])');
+  -- As an older app recorded them.
+  insert into focus.member_intents (member_id, intent_id) values (pg_temp.u('0002'), 'itn.create_share'), (pg_temp.u('0002'), 'itn.learn_grow');
+  foreach f in array array['select public.app_set_focus_intents(array[''itn.create_share'', ''itn.learn_grow''])',
+                           'select public.app_set_focus_intents(array[''itn.connect_explore''])', 'select public.app_set_focus_intents(array[]::text[])',
+                           'select public.app_set_focus_intents(array[''itn.retired''])', 'select public.app_set_focus_intents(array[''dim.career''])',
+                           'select public.app_set_focus_intents(array[''creator''])'] loop
+    if coalesce(pg_temp.call_err('0002', f), '') !~ 'superseded' then
+      raise exception 'FAIL: focus store: % was not refused as superseded', f;
+    end if;
+  end loop;
+  v := pg_temp.call('0002', 'select public.app_my_focus()');
   if not (v ->> 'available')::boolean or (select string_agg(x ->> 'id', ',') from jsonb_array_elements(v -> 'intents') x) <> 'itn.learn_grow,itn.create_share'
-     or (v -> 'intents' -> 0 ->> 'label') <> 'Learn and grow' then
-    raise exception 'FAIL: focus store: intents were not stored as chosen: %', v;
+     or (v -> 'intents' -> 0 ->> 'label') <> 'Learn and grow'
+     or (select count(*) from social.content_actions where member_id = pg_temp.u('0002')) <> acts then
+    raise exception 'FAIL: focus store: a superseded call changed the recorded intents, or they are not read as recorded: %', v;
   end if;
-  if coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_intents(array[''itn.retired''])'), '') !~ 'invalid_focus'
-     or coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_intents(array[''dim.career''])'), '') !~ 'invalid_focus'
-     or coalesce(pg_temp.call_err('0002', 'select public.app_set_focus_intents(array[''creator''])'), '') !~ 'invalid_focus' then
-    raise exception 'FAIL: focus store: a deprecated, wrong-kind or unknown intent was accepted';
+  delete from focus.member_intents where member_id = pg_temp.u('0002') and intent_id = 'itn.create_share';
+  if pg_temp.reg('0002') <> 1 then
+    raise exception 'FAIL: focus store: removing a recorded intent was not registered';
   end if;
-  v := pg_temp.call('0002', 'select public.app_set_focus_intents(array[''itn.connect_explore''])');
-  if (select string_agg(x ->> 'id', ',') from jsonb_array_elements(v -> 'intents') x) <> 'itn.connect_explore' or pg_temp.reg('0002') <> 1 then
-    raise exception 'FAIL: focus store: replacing intents did not remove the others, or the removal was not registered';
-  end if;
-  raise notice 'PASS: focus store: intents are any of the listed answers (deprecated, other kinds and unknown ids refused), replaced as a whole; removing one reaches the deletion register';
+  raise notice 'PASS: focus store: setting intents is superseded (always refused, writes nothing, whatever the answers); intents recorded earlier are kept and read with their labels; removing one reaches the deletion register';
 end $$;
 
 -- ===========================================================================
@@ -284,7 +302,7 @@ begin
     raise exception 'FAIL: focus store: a null pause was accepted';
   end if;
   -- Clear all.
-  perform pg_temp.call('0002', 'select public.app_set_focus_intents(array[''itn.learn_grow''])');
+  insert into focus.member_intents (member_id, intent_id) values (pg_temp.u('0002'), 'itn.connect_explore') on conflict do nothing;  -- recorded earlier
   perform pg_temp.call('0002', 'select public.app_set_focus_paused(true)');
   v := pg_temp.call('0002', 'select public.app_clear_my_focus()');
   if pg_temp.sel(v) <> '' or v -> 'intents' <> '[]' or v -> 'consents' <> '[]' or (v ->> 'personalisation_paused')::boolean
@@ -304,7 +322,7 @@ declare
   r jsonb;
 begin
   -- B and C have answers; B removes one after the "backup" at t0. C changed nothing since.
-  perform pg_temp.call('0003', 'select public.app_set_focus_intents(array[''itn.learn_grow''])');
+  insert into focus.member_intents (member_id, intent_id) values (pg_temp.u('0003'), 'itn.learn_grow');  -- recorded earlier
   perform pg_temp.call('0003', $q$select public.app_set_focus_areas('[{"id": "dim.career"}, {"id": "dim.lifestyle"}]')$q$);
   perform pg_temp.call('0004', $q$select public.app_set_focus_areas('[{"id": "dim.lifestyle"}]')$q$);
   perform pg_temp.call('0003', $q$select public.app_remove_focus_area('dim.lifestyle')$q$);
@@ -333,7 +351,7 @@ begin
     raise exception 'FAIL: focus store: the recovery function is callable by members or the service key';
   end if;
   -- Account deletion cascades.
-  perform pg_temp.call('0004', 'select public.app_set_focus_intents(array[''itn.learn_grow''])');
+  insert into focus.member_intents (member_id, intent_id) values (pg_temp.u('0004'), 'itn.learn_grow');  -- recorded earlier
   perform pg_temp.call('0004', 'select public.app_set_focus_paused(true)');
   delete from auth.users where id = pg_temp.u('0004');
   if exists (select 1 from focus.member_selections where member_id = pg_temp.u('0004')) or exists (select 1 from focus.member_intents where member_id = pg_temp.u('0004'))
@@ -352,8 +370,8 @@ declare
 begin
   insert into social.content_actions (member_id, action) select pg_temp.u('0003'), 'focus_setting' from generate_series(1, 60);
   if coalesce(pg_temp.call_err('0003', $q$select public.app_set_focus_areas('[{"id": "dim.lifestyle"}]')$q$), '') !~ 'rate_limited'
-     or coalesce(pg_temp.call_err('0003', 'select public.app_set_focus_intents(array[''itn.create_share''])'), '') !~ 'rate_limited' then
-    raise exception 'FAIL: focus store: the setters are not rate limited';
+     or coalesce(pg_temp.call_err('0003', 'select public.app_set_focus_intents(array[''itn.create_share''])'), '') !~ 'superseded' then
+    raise exception 'FAIL: focus store: setting focus areas is not rate limited, or setting intents is not refused as superseded';
   end if;
   if pg_temp.call_err('0003', $q$select public.app_remove_focus_area('dim.career')$q$) is not null then
     raise exception 'FAIL: focus store: removing was rate limited';

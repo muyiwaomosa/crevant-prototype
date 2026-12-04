@@ -85,3 +85,4 @@
 079_classification_fail_closed.sql 20270114000000
 080_classification_spend_integrity.sql 20270114000000
 081_audience_source_privacy.sql 20270115000000
+082_loyalty_legacy_handover.sql 20270116000000
