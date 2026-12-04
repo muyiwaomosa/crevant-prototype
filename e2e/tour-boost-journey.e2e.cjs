@@ -319,8 +319,16 @@ async function settled(page) {
       await body.waitFor()
       check('Boost reads app_boost_overview (not the fallback)', (await body.getAttribute('data-source')) === 'overview')
       check('the score is the server\'s', (await page.getByTestId('boost-score').innerText()) === Number(b.progress.score).toLocaleString('en-US'))
+      // L5 (20270116000000 handover): the points target decides qualifying only in the one-currency economy, so the
+      // qualify bar shows only when app_connection_progress reports unified_economy; otherwise it must not show at all.
+      const conn = await rpc(token, 'app_connection_progress')
+      const unified = conn.body?.unified_economy === true
       const target = Number(b.progress.qualification_target).toLocaleString('en-US')
-      check('progress is to the server\'s qualification target', (await page.getByTestId('boost-qualify-line').innerText()).includes(`of ${target}`))
+      if (unified) {
+        check('progress is to the server\'s qualification target', (await page.getByTestId('boost-qualify-line').innerText()).includes(`of ${target}`))
+      } else {
+        check('without the unified economy no points target is shown (L5)', (await page.getByTestId('boost-qualify').count()) === 0 && !(await body.innerText()).includes(`of ${target} to qualify`), String(conn.body?.unified_economy))
+      }
       const earning = b.actions.filter((a) => a.earns)
       const rows = await page.getByTestId('boost-earn-row').evaluateAll((els) => els.map((e) => ({ action: e.getAttribute('data-action'), points: e.querySelector('[data-testid="boost-points"]').textContent })))
       check('every earning activity is listed with the server\'s points', JSON.stringify(rows) === JSON.stringify(earning.map((a) => ({ action: a.action, points: `+${a.general}` }))), JSON.stringify(rows))
