@@ -17,10 +17,10 @@ plan. Focus now: SP-MVP-EXT-001.
 ## 0a. Dec 4: loyalty acceptance
 
 Your hosted test after PR #203 is recorded as validation of the primary earning
-journey. Next for you: run `staging-loyalty-acceptance.sql` on staging (it ends
-`LOYALTY ACCEPTANCE: PASS` and keeps nothing), paste the output back, and check
-LC9 on the phone (no daily limit messaging). Merge PR #204 first (the script
-your run uses), then #205, #206, #207 and #208 into staging, all green.
+journey. Your hosted acceptance run passed (29 rows, nothing kept) and the
+hosted ledger reconciled in the same run. PRs #204 to #208 are merged into
+staging. Next for you: LC9 on the phone (no daily limit messaging), then the
+statement in `R5-AUTHORIZATION.md` section 3 (RC d4502a8).
 
 Critical path to Production (doc 40 in PR #208): staging acceptance closes, then
 your one R5 authorization (`FOUNDER-DECISIONS-DEC4.md` item 1), backup point and
