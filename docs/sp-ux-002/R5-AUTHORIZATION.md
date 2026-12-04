@@ -31,7 +31,16 @@ pasted. It is not needed for the result, because J6, H9, H10, LC7 and LC8
 assert the same reconciliation. Paste it from the same window if you want the
 totals in the record. Nothing needs to be run again.
 
-## 3. The authorization (give it once LC9 is checked)
+## 3. Before the authorization (founder)
+
+The statement in section 4 confirms a current backup point, so these come first:
+
+1. LC9 on the phone (no daily limit messaging).
+2. A fresh backup or restore point: Supabase, member Production project
+   `brfdqkondnnzsguailcc`, Database, Backups. Note its time.
+3. Two-factor sign-in confirmed on GitHub and on Supabase.
+
+## 4. The authorization (give it once section 3 is done)
 
 > I accept the staging release of `d4502a8c3ccf7b061c94d7d6b116b8aae7acfc00` and authorize its deployment to member Production with every SP-MVP-EXT-001 switch off: the merge of PR-A into `main` (frontend to app.splitpost.ca); post-media to member Production at that commit; the out of order release of 20261225000000 (schema only, the official account not set up); PR-B; the member Production apply of the 15 migrations 20270104000000 to 20270116000000; PR-C. 20261223000000, 20261224000000, 20261226000000 and 20261227000000 stay held. `clique_loyalty` stays off, so the legacy handover is not recorded and legacy points work as today; activating it later needs its own authorization. No switch is turned on, no reward is made real, no paid AI is called, no policy is published and external registration is not changed by this authorization. A current backup point is confirmed.
 
@@ -41,16 +50,75 @@ rewards, paid AI, publishing the Rules or Privacy Notice 1.1, advertising, or
 opening registration. Those are the activation decisions in
 `FOUNDER-DECISIONS-DEC4.md` section 2. None of them holds deployment.
 
-## 4. What remains, in order
+## 5. What follows the authorization
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1 | LC9 on the phone | Founder | open |
-| 2 | The statement in section 3 | Founder | open |
-| 3 | Backup point (Supabase, Database, Backups) and 2FA on GitHub and Supabase | Founder | open |
-| 4 | PR-A: open from `staging` at the RC into `main`; check `git diff` RC to PR-A head is empty and CI is green | Claude | ready, opened on the founder's word (opening it does not deploy; merging does) |
-| 5 | Merge PR-A, then the doc 40 section 5 steps 2 to 8: frontend checks, post-media, out of order 20261225000000, PR-B, plan shows exactly 15, apply, PR-C, final check | Founder, with Claude checking each result | PR-B ready on `claude/production-release-recording` (to be rebased on the PR-A merge); PR-C prepared after the apply |
+| 1 | PR-A ([#209](https://github.com/muyiwaomosa/crevant-prototype/pull/209)): head pinned at the RC on `claude/pr-a-release-d4502a8`, CI running. Opened for CI only; merging it is the deployment | Claude checks CI and that the head is still the RC | open, not to be merged before section 4 |
+| 2 | Doc 40 section 5 steps 0 to 8: preflight, merge PR-A (squash), post-media, out of order 20261225000000, PR-B, plan shows exactly 15, apply, PR-C, final check | Founder, with Claude checking each result | PR-B ready on `claude/production-release-recording` (rebased on the PR-A merge); PR-C prepared after the apply |
 
-Point of no return: the apply of the 15 (doc 40 step 7). Before it, each step
-has its own rollback (doc 40 "Rollback by step"). After it, every switch stays
-off and any fix goes forward through a reviewed migration.
+## 6. Recovery: what each step can and cannot undo
+
+A correction to the earlier summary, which said every step before the apply
+can be rolled back. That holds only with the conditions below.
+
+| Step | How it is undone | Until | Limits |
+|---|---|---|---|
+| 2 Frontend (PR-A) | Vercel, `splitpost-app`, Instant Rollback to the previous Production deployment, or a revert PR | always | the earlier frontend works on every later schema in this release |
+| 3 post-media | `deploy.mjs rollback --target member-production --function post-media --commit a49e48c7...` with its phrase | 20270104100000 is recorded (step 7) | afterwards the older function would not know the new deletion kinds |
+| 4 Official account schema (20261225000000) | section 7 | step 5 without a revert, step 7 at the latest | section 7 |
+| 5 PR-B | revert PR (lists and tests only; Vercel rebuilds the same frontend) | step 7 | none before step 7 |
+| 7 Apply of the 15 | **not reversible by procedure.** Switches stay off; fix forward by a new reviewed migration. A database restore is the last resort and loses member data written after the restore point | n/a | this is the point of no return |
+| 8 PR-C | revert PR (it only records) | always | none |
+
+## 7. The official account migration (20261225000000): rollback and its limits
+
+**Procedure.** Actions, workflow "Release a held migration to member
+Production out of order" (`deploy-db-members-production-out-of-order.yml`),
+run by the repository owner from `main`, with the `members-production`
+environment approval:
+
+1. mode `rollback-verify`: rehearses the removal inside a transaction on member
+   Production and rolls it back. Changes nothing. Reports "Rollback check passed"
+   or the refusal.
+2. mode `rollback`, phrase `REMOVE 20261225000000 FROM MEMBER PRODUCTION`: in one
+   transaction removes the 24 objects the migration created, restores the 7
+   definitions it replaced (`app_feed_items_page`, `app_set_profile_details`,
+   `app_founder_overview`, `app_founder_activation`, `ops.connections`,
+   `social.visible_members`, `social.listed_members`) exactly as the earlier
+   migrations wrote them, and deletes its history row. It then re-reads the
+   database and fails loudly if any object or record remains or any definition
+   differs.
+
+**It refuses, changing nothing, when:**
+
+- any of `social.official_account`, `social.official_posts`,
+  `social.official_deliveries`, `social.official_auto_follows` or
+  `ops.official_actions` holds a row (the official account was set up or used;
+  this release never sets it up);
+- any migration newer than 20261225000000 is recorded that was not already on
+  member Production before it, so the first of the 15 applied in step 7 ends
+  the window;
+- `main` carries the PR-B lists. The procedure plans against the lists of the
+  commit it runs at, and at the PR-B commit it refuses every mode. Revert PR-B
+  first (a merge to `main`; the frontend is unchanged), then run steps 1 and 2;
+- any replaced function on the database differs from what its last migration
+  wrote (drift), or the history is not what it verified.
+
+**Limits.**
+
+- The practical window is between step 4 and step 5. After step 5 it needs a
+  PR-B revert first. After step 7 it is impossible by design: fix forward.
+- It has never been run against member Production itself. The evidence is the
+  rehearsal the workflow runs on a throwaway database before every real run
+  (`scripts/db/members-out-of-order-release-test.sh`): apply, `rollback-verify`,
+  rollback, schema equal to the pre-release dump byte for byte with data and
+  history unchanged, and both refusals above. Step 1 is the check on the real
+  database.
+- While it is applied, setting a username or display name that reads as
+  "splitpost" is refused. Those refusals leave no record; after a rollback such
+  names are allowed again. Names that already read that way are never touched.
+- Member activity during the window (posts, follows, profile edits) is kept. The
+  replaced readers return the same rows while no official account exists, and
+  the rollback does not touch member data.
+- It does not undo steps 2 or 3. Each has its own row in section 6.

@@ -19,8 +19,9 @@ plan. Focus now: SP-MVP-EXT-001.
 Your hosted test after PR #203 is recorded as validation of the primary earning
 journey. Your hosted acceptance run passed (29 rows, nothing kept) and the
 hosted ledger reconciled in the same run. PRs #204 to #208 are merged into
-staging. Next for you: LC9 on the phone (no daily limit messaging), then the
-statement in `R5-AUTHORIZATION.md` section 3 (RC d4502a8).
+staging. PR-A is open for CI only (#209, pinned at RC d4502a8). Next for you:
+LC9 on the phone, a fresh backup point and two-factor on GitHub and Supabase
+(`R5-AUTHORIZATION.md` section 3), then the statement in section 4.
 
 Critical path to Production (doc 40 in PR #208): staging acceptance closes, then
 your one R5 authorization (`FOUNDER-DECISIONS-DEC4.md` item 1), backup point and
