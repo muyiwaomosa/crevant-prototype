@@ -19,8 +19,16 @@ plan. Focus now: SP-MVP-EXT-001.
 Your hosted test after PR #203 is recorded as validation of the primary earning
 journey. Next for you: run `staging-loyalty-acceptance.sql` on staging (it ends
 `LOYALTY ACCEPTANCE: PASS` and keeps nothing), paste the output back, and check
-LC9 on the phone (no daily limit messaging). Then merge PR #204 (scripts, CI test,
-definition of done; no app or database change).
+LC9 on the phone (no daily limit messaging). Merge PR #204 first (the script
+your run uses), then #205, #206, #207 and #208 into staging, all green.
+
+Critical path to Production (doc 40 in PR #208): staging acceptance closes, then
+your one R5 authorization (`FOUNDER-DECISIONS-DEC4.md` item 1), backup point and
+two-factor, PR-A into `main`, post-media redeploy, the out of order release of
+20261225000000 (before PR-B: the script refuses it afterwards), PR-B (draft
+ready on `claude/production-release-recording`), plan shows exactly 15, apply,
+then PR-C. Activation decisions (D07, A6, handover, A11, D-7, FR-05, P18, A1 to
+A3, D03) do not hold deployment.
 
 ## 0. New: SP-MVP-EXT-001 scope extension (Dec 3)
 
