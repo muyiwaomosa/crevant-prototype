@@ -24,8 +24,8 @@ frontend (`main` 9b1ab72, founder checks passed), step 3 post-media v5
 not set up), step 5 PR-B #210 (`main` 20e96f5), CI fix PR #212 (verify job
 timeout 30 minutes; `main` 7d1c075), step 6 plan 47437666488 (exactly 15),
 step 7 apply 47441635158 (passed; 133 checks; your queries: 12 switches false,
-handover not recorded, 4 held untouched). Now: PR-C #211, then the final
-`check`. Every switch off.
+handover not recorded, 4 held untouched), step 8 PR-C #211 (`main` 7a1ee2e).
+Now: the final `check` at 7a1ee2e. Every switch off.
 
 ## 0a. Dec 4: loyalty acceptance
 
