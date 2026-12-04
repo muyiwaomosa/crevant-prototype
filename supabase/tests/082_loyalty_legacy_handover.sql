@@ -19,7 +19,17 @@
 --     content or engagement action, and no member with both a legacy and a
 --     loyalty award for the same post;
 --   * the restore is owner only (no member, visitor, service or founder app
---     path) and app_features names the retired state.
+--     path) and app_features names the retired state;
+--   * the integrity scan's engagement signals (reciprocal_engagement,
+--     pair_concentration, repetitive_content) read the engagement itself, not
+--     the legacy ledger or sim.unrewarded, which stop growing after the
+--     handover; the ledger is read only for referral awards; the helpers are
+--     server only (tests-local 625 proves equality with the earlier
+--     implementation before the handover and the flags after it);
+--   * app_set_profile_details and app_set_creator_topics refuse a list over
+--     the limit only when it adds an item not already stored (O2).
+--   * app_set_focus_intents is superseded: it always refuses and writes
+--     nothing.
 
 \set ON_ERROR_STOP on
 select to_regclass('sim.legacy_handover') is not null as legacy_handover_applied \gset
@@ -117,6 +127,41 @@ begin
     end if;
   end if;
 
+  -- The engagement signals keep working after the handover.
+  src := regexp_replace((select prosrc from pg_proc where oid = 'sim.integrity_scan()'::regprocedure), '--[^\n]*', '', 'g');
+  if src ~ '\msim\.(points_ledger|unrewarded)\M'
+     or (select count(*) from regexp_matches(src, 'sim\.legacy_notional_interactions\(v_from\)', 'g')) <> 2
+     or position('sim.legacy_comment_repeated(c.id)' in src) = 0 or position('sim.legacy_post_repeated(p.id)' in src) = 0
+     or position('a.n >= 5 and b.n >= 5' in src) = 0 or position('x.p >= 50 and x.p * 2 >= x.total' in src) = 0
+     or position('having count(*) >= 3' in src) = 0 or position('interval ''7 days''' in src) = 0 then
+    bad := bad || 'sim.integrity_scan does not read the engagement itself with the same window and thresholds'::text;
+  end if;
+  src := regexp_replace((select prosrc from pg_proc where oid = 'sim.legacy_notional_interactions(timestamptz)'::regprocedure), '--[^\n]*', '', 'g');
+  if position('from sim.points_ledger l' in src) = 0 or (select count(*) from regexp_matches(src, '\msim\.points_ledger\M', 'g')) <> 1
+     or position('l.action in (''qualified_referral'', ''qualified_referral_recognition'', ''own_audience_referral'')' in src) = 0
+     or src ~ '\msim\.unrewarded\M' then
+    bad := bad || 'the engagement signals read the legacy ledger for anything but referral awards'::text;
+  end if;
+  foreach f in array array['sim.legacy_notional_interactions(timestamptz)', 'sim.legacy_comment_repeated(uuid)', 'sim.legacy_post_repeated(uuid)', 'sim.integrity_scan()'] loop
+    if has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute') then
+      bad := bad || (f || ' is callable by members or visitors');
+    end if;
+  end loop;
+  src := (select prosrc from pg_proc where oid = 'public.app_set_focus_intents(text[])'::regprocedure);
+  if position('raise exception ''superseded''' in src) = 0 or src ~* '(insert|delete|update)\s'
+     or position('social.current_member()' in src) = 0 or position('social.current_member()' in src) > position('raise exception ''superseded''' in src) then
+    bad := bad || 'app_set_focus_intents is not superseded (members only, then it must refuse and write nothing)'::text;
+  end if;
+  -- O2: a list over the limit is refused only when it adds an item not already stored (off after on).
+  if position('not exists (select 1 from social.member_topics m where m.user_id = v_uid and m.topic = x)' in
+              (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0
+     or position('not exists (select 1 from social.creator_topics c where c.user_id = v_uid and c.topic = t)' in
+              (select prosrc from pg_proc where oid = 'public.app_set_creator_topics(text[])'::regprocedure)) = 0
+     or has_function_privilege('anon', 'public.app_set_profile_details(text, text, text, text[])', 'execute')
+     or not has_function_privilege('authenticated', 'public.app_set_creator_topics(text[])', 'execute') then
+    bad := bad || 'app_set_profile_details or app_set_creator_topics still refuses a stored list over the limit (O2), or lost its grants'::text;
+  end if;
+
   -- Only the owner can undo it; the internal functions are not callable by anyone else.
   foreach f in array array['ops.restore_legacy_content_awards(text, text, text)', 'sim.retire_legacy_content(text, text)',
                            'sim.legacy_content_stopped(text)', 'sim.legacy_content_retired()', 'sim.legacy_handover_on_switch()'] loop
@@ -136,7 +181,7 @@ begin
   if cardinality(bad) > 0 then
     raise exception 'FAIL: legacy handover: %', bad;
   end if;
-  raise notice 'PASS: legacy handover (%): legacy content and engagement issuance stops right after the pause check while clique_loyalty is on or once retired, referral awards never stop; capture, app_latest_award and app_video_session_report are gated; the record is guarded and audited; nothing legacy was issued or refused for content since the handover and no post is in both engines; only the owner can undo it',
+  raise notice 'PASS: legacy handover (%): legacy content and engagement issuance stops right after the pause check while clique_loyalty is on or once retired, referral awards never stop; capture, app_latest_award and app_video_session_report are gated; the record is guarded and audited; nothing legacy was issued or refused for content since the handover and no post is in both engines; only the owner can undo it; the integrity scan''s engagement signals read the engagement itself (referral awards alone from the ledger), same window and thresholds; app_set_focus_intents is superseded; a stored list over the limit can still be saved (O2)',
     case when h.retired_at is null then 'not retired' else 'retired since ' || h.retired_at::text end;
 end $$;
 

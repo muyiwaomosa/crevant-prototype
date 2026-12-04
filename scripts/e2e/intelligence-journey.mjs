@@ -130,8 +130,11 @@ ok(snap?.version === payload.release && snap.facets.topic.includes('top.career_g
 const feats = await as(M, 'app_features')
 ok(['content_classification', 'creator_profiles', 'focus_areas', 'reading_sessions'].every((k) => feats[k] === true), 'app_features names every switch, all on', feats)
 
-// 2. A member: intents, a sensitive focus area with consent, interests.
-await as(M, 'app_set_focus_intents', { p_intents: ['itn.learn_grow', 'itn.connect_explore'] })
+// 2. A member: a sensitive focus area with consent, interests. The earlier intents answer is superseded by
+// app_set_member_introduction (20270116000000): refused, and nothing is written.
+let superseded = null
+try { await as(M, 'app_set_focus_intents', { p_intents: ['itn.learn_grow', 'itn.connect_explore'] }) } catch (e) { superseded = e.message }
+ok(/superseded/.test(superseded ?? ''), 'setting the earlier intents answer is refused as superseded', superseded)
 let refused = null
 try { await as(M, 'app_set_focus_areas', { p_selections: [{ id: 'dim.relationships' }] }) } catch (e) { refused = e.message }
 ok(/consent/.test(refused ?? ''), 'a high-sensitivity focus area is refused without consent', refused)

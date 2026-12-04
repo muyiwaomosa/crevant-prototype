@@ -5,7 +5,8 @@ import { Bookmark, ChevronDown, Heart, Info, MessageCircle, PenLine, PlayCircle,
 import { Skeleton, buttonClass } from '../components/ui'
 import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
-import { OnHoldNote, fmt, qualifyingScore, useConnection } from './connection'
+import { HowPointsWork, OnHoldNote, fmt, qualifyingScore, useConnection, type LoyaltyAccount } from './connection'
+import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine } from './loyaltyCopy'
 import { PausedNote, useCountUp } from './points'
 import { ENTITLEMENT, StatusPill } from './progression'
 import type { Enabled } from './journey'
@@ -168,6 +169,110 @@ export function PointsHero({ p, paused = false }: { p: ConnectionProgress; pause
         </dl>
       )}
     </section>
+  )
+}
+
+/**
+ * My Split's hero with clique_loyalty on (08 screen 10a, L3 and L7): "Connection Points", Simulated, the one
+ * balance (app_points_balance: legacy and loyalty points together, never converted), today, the pending points and
+ * a paused earning status apart, then R11's line on what points are for today.
+ */
+export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccount; paused?: boolean }) {
+  const status = earningStatusLabel(account.earningStatus)
+  return (
+    <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero" data-loyalty="true">
+      <div className="flex items-center justify-between gap-2">
+        <HeroLabel>Connection Points</HeroLabel>
+        <span className="rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="split-loyalty-simulated">
+          Simulated
+        </span>
+      </div>
+      <HeroValue value={account.balance} />
+      {paused ? (
+        <PausedNote tone="dark" className="relative" />
+      ) : (
+        <dl className="relative flex flex-wrap gap-x-[18px] gap-y-1 text-meta" data-testid="split-hero-stats">
+          <div className="flex flex-col-reverse" data-testid="split-hero-today">
+            <dt>
+              today<span className="sr-only"> (points confirmed)</span>
+            </dt>
+            <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
+              +{fmt(account.today ?? 0)}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {(account.pending > 0 || status) && (
+        <p className="relative m-0 flex flex-wrap gap-1.5 text-caption" data-testid="split-loyalty-meta">
+          {status && (
+            <span className="rounded-full bg-paper/15 px-2 py-px font-semibold" data-testid="split-loyalty-status" data-status={account.earningStatus}>
+              {status}
+            </span>
+          )}
+          {account.pending > 0 && (
+            <span className="rounded-full border border-dashed border-paper/60 px-2 py-px font-semibold" data-testid="split-loyalty-pending">
+              {pendingLine(account.pending)} · not in your balance yet
+            </span>
+          )}
+        </p>
+      )}
+      {status && account.earningStatusExplanation && (
+        <p className="relative m-0 text-meta opacity-90" data-testid="split-loyalty-status-line">
+          {account.earningStatusExplanation}
+        </p>
+      )}
+      <p className="relative m-0 text-meta opacity-90" data-testid="split-loyalty-pilot">
+        {POINTS_PILOT_LINE}
+      </p>
+    </section>
+  )
+}
+
+/** 10a "How it works": R11's three instructions. */
+export function LoyaltyHowItWorks() {
+  return (
+    <section aria-labelledby="split-how-points-title" className="grid gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5" data-testid="split-how-points">
+      <h2 id="split-how-points-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+        How it works
+      </h2>
+      <HowPointsWork />
+    </section>
+  )
+}
+
+/** 10a "Recent earnings" (L3): the server's activity, base points and Points boosts apart, pending said as pending. */
+export function LoyaltyActivity({ entries }: { entries: LoyaltyAccount['activity'] }) {
+  if (!entries || entries.length === 0)
+    return (
+      <p className="rounded-[18px] border border-dashed border-ink-200 p-4 text-center text-sm text-ink-500" data-testid="loyalty-activity-empty">
+        Nothing here yet. Points you earn appear here once Splitpost confirms them.
+      </p>
+    )
+  return (
+    <ul className="grid" data-testid="loyalty-activity">
+      {entries.slice(0, 8).map((e) => {
+        const state = activityState(e)
+        const boost = e.explanationKey === 'weekly_points_boost' || e.component === 'bonus'
+        return (
+          <li
+            key={`${e.source}-${e.id}-${e.component}`}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-b border-hairline py-2.5 text-sm text-ink-900"
+            data-testid="loyalty-activity-entry"
+            data-kind={boost ? 'boost' : e.source === 'clique_loyalty' ? 'base' : 'earlier'}
+          >
+            <div className="min-w-0">
+              <div className="truncate">{activityTitle(e)}</div>
+              <div className="truncate text-meta text-ink-500">
+                {[e.creatorUsername ? `@${e.creatorUsername}` : null, state, e.at ? whenLabel(e.at) : null].filter(Boolean).join(' · ')}
+              </div>
+            </div>
+            <span className={clsx('text-right font-bold tabular-nums', e.points < 0 && 'text-danger', state && 'text-ink-500')}>
+              {state && state.startsWith('Pending') ? 'Pending' : e.points > 0 ? `+${fmt(e.points)}` : fmt(e.points)}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { Card } from '../components/ui'
 import { BOOST_STATUS_LABELS, type BoostStatus, type EarningStatus, type LoyaltySummary } from './api/loyalty'
+import { slotNotEarningLine } from './loyaltyCopy'
 
 /**
  * SP-MVP-EXT-001 round 3 (stream L): behind the clique_loyalty switch, the six
@@ -98,7 +99,7 @@ export function BoostStatusSection({ view }: { view: BoostView }) {
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink-900">{c.name}</span>
                   <span className="block text-meta text-ink-600">
-                    {c.earning ? BOOST_STATUS_HINTS[c.status] : c.nextSlotAt ? 'This Clique slot is not earning yet. See your Next available Clique slot.' : 'Beyond your earning Clique slots.'}
+                    {c.earning ? BOOST_STATUS_HINTS[c.status] : c.nextSlotAt ? slotNotEarningLine(c.nextSlotAt) /* L6: the date itself, R11 */ : 'Beyond your earning Clique slots.'}
                   </span>
                 </span>
                 <BoostStatusPill status={c.status} />

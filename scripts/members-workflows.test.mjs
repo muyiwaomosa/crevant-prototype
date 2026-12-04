@@ -701,8 +701,10 @@ test('a held migration released before a held one it needs is refused, older or 
     20270114000000: ['20270105000000', '20270109000000'],
     // The follow source suppression uses nothing a held migration creates or replaces.
     20270115000000: [],
-    // The legacy handover replaces app_features (naming every switch, after T) and reads the clique_loyalty switch.
-    20270116000000: ['20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000'],
+    // The legacy handover replaces app_features (naming every switch, after T) and reads the clique_loyalty switch;
+    // its integrity signals leave out the official account's posts as the legacy awards did (social.is_official);
+    // O2 redefines app_set_profile_details and app_set_creator_topics after 20270108000000 (taxonomy.selection_limit).
+    20270116000000: ['20261225000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000'],
   })
   const closure = (v, seen = new Set([v])) => { for (const d of deps[v]) if (!seen.has(d)) { seen.add(d); closure(d, seen) } return seen }
   // Release units: stream A (the three need each other); stream B alone; the integration migration and reading

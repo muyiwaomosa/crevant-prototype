@@ -23,6 +23,7 @@ import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
+import { LoyaltyReadingProvider } from './loyaltyReading'
 import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
@@ -118,9 +119,12 @@ function Gate() {
                     <ProgressProvider>
                       <ConnectionProvider>
                         <RecognitionProvider>
-                          <TourProvider>
-                            <MemberLayout />
-                          </TourProvider>
+                          {/* L1, L2: reading sessions and the loyalty award (inert while reading_sessions is off). */}
+                          <LoyaltyReadingProvider>
+                            <TourProvider>
+                              <MemberLayout />
+                            </TourProvider>
+                          </LoyaltyReadingProvider>
                         </RecognitionProvider>
                       </ConnectionProvider>
                     </ProgressProvider>

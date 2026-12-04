@@ -40,7 +40,24 @@ check_then_apply "select to_regclass('sim.legacy_handover') is null
                     and has_function_privilege('authenticated', 'public.app_features()', 'execute')
                     and has_function_privilege('authenticated', 'public.app_latest_award(uuid, text)', 'execute')
                     and has_function_privilege('authenticated', 'public.app_video_session_report(uuid, jsonb, boolean)', 'execute')
-                    and not has_function_privilege('authenticated', 'sim.award(uuid, text, text, uuid, uuid)', 'execute')"
+                    and not has_function_privilege('authenticated', 'sim.award(uuid, text, text, uuid, uuid)', 'execute')
+                    and to_regprocedure('sim.legacy_notional_interactions(timestamptz)') is null
+                    and to_regprocedure('sim.legacy_comment_repeated(uuid)') is null
+                    and to_regprocedure('sim.legacy_post_repeated(uuid)') is null
+                    and position('from sim.points_ledger l' in (select prosrc from pg_proc where oid = 'sim.integrity_scan()'::regprocedure)) > 0
+                    and position('from sim.unrewarded u' in (select prosrc from pg_proc where oid = 'sim.integrity_scan()'::regprocedure)) > 0
+                    and obj_description('sim.integrity_scan()'::regprocedure, 'pg_proc') is null
+                    and not has_function_privilege('authenticated', 'sim.integrity_scan()', 'execute')
+                    and position('invalid_focus' in (select prosrc from pg_proc where oid = 'public.app_set_focus_intents(text[])'::regprocedure)) > 0
+                    and position('superseded' in (select prosrc from pg_proc where oid = 'public.app_set_focus_intents(text[])'::regprocedure)) = 0
+                    and obj_description('public.app_set_focus_intents(text[])'::regprocedure, 'pg_proc') like 'Replaces the signed-in member''s answers%'
+                    and has_function_privilege('authenticated', 'public.app_set_focus_intents(text[])', 'execute')
+                    and position('O2 (' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) = 0
+                    and position('if cardinality(v_topics) > v_limit then' in (select prosrc from pg_proc where oid = 'public.app_set_profile_details(text, text, text, text[])'::regprocedure)) > 0
+                    and position('O2 (' in (select prosrc from pg_proc where oid = 'public.app_set_creator_topics(text[])'::regprocedure)) = 0
+                    and position('20270116000000' in obj_description('public.app_set_profile_details(text, text, text, text[])'::regprocedure, 'pg_proc')) = 0
+                    and has_function_privilege('authenticated', 'public.app_set_creator_topics(text[])', 'execute')
+                    and not has_function_privilege('anon', 'public.app_set_profile_details(text, text, text, text[])', 'execute')"
 if [ "$(kept)" = "$KEPT_BEFORE" ] \
    && [ "$(q "select count(*) || '|' || coalesce(md5(string_agg(id::text || source_key || points, ',' order by id)), '') from sim.points_ledger")" = "$LEGACY_BEFORE" ] \
    && [ "$(q "select count(*) || '|' || coalesce(md5(string_agg(source_key || reason, ',' order by source_key)), '') from sim.unrewarded")" = "$UNREW_BEFORE" ] \

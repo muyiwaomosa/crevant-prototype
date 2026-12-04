@@ -10,7 +10,7 @@ import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
-import { ActivityHistory, EligibilityPanel, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
+import { ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
@@ -48,6 +48,8 @@ export function MySplitPage() {
   const ready = progress !== undefined && (connection === null || connection.progress !== undefined)
   const p = connection?.progress ?? null
   const unified = p?.unifiedEconomy ? p : null
+  const loyalty = connection?.loyalty ?? null
+  const legacyRetired = connection?.legacyRetired === true
   useEffect(() => {
     if (!ready || !target) return
     const el = document.getElementById(target)
@@ -70,9 +72,20 @@ export function MySplitPage() {
       ) : (
         <div data-testid={enabled ? 'split-progression' : 'split-basic'} className="grid gap-3">
           {/* 1. Points earned. */}
-          <div className="mt-1">{p ? <PointsHero p={p} paused={connection?.paused === true} /> : points ? <PointsHeroBasic points={points} /> : null}</div>
-          {/* UX-41: points recorded but not counted yet, apart from the score. */}
-          <PendingNote />
+          <div className="mt-1">
+            {/* L3: with clique_loyalty on, the one Connection Points balance (10a); otherwise as before. */}
+            {loyalty ? (
+              <LoyaltyHero account={loyalty} paused={connection?.paused === true} />
+            ) : p ? (
+              <PointsHero p={p} paused={connection?.paused === true} />
+            ) : points ? (
+              <PointsHeroBasic points={points} />
+            ) : null}
+          </div>
+          {/* UX-41: points recorded but not counted yet, apart from the score (with loyalty on: in the hero). */}
+          {!loyalty && <PendingNote />}
+          {/* L4: after the handover, R11's three instructions where 10a shows them. */}
+          {legacyRetired && <LoyaltyHowItWorks />}
           <div className="grid gap-3" data-testid={unified ? 'split-unified' : 'split-goals'}>
             {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
             <div id="split" className="scroll-mt-20" data-testid="split-qualify">
@@ -101,7 +114,7 @@ export function MySplitPage() {
           <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20 pt-2" data-testid="split-activity-section">
             <SectionTitle id="activity-history">Recent activity</SectionTitle>
             <div className="pb-2 pt-1">
-              <ActivityHistory history={history} />
+              {loyalty ? <LoyaltyActivity entries={loyalty.activity} /> : <ActivityHistory history={history} />}
             </div>
           </section>
           <section aria-labelledby="split-more-title" className="grid gap-2" data-testid="split-more">

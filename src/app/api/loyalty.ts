@@ -166,7 +166,8 @@ export const LOYALTY_EXPLANATIONS: Readonly<Record<string, string>> = {
   own_posts_do_not_earn: 'Your own posts do not earn Connection Points.',
   already_earned_for_this_post: 'You have already earned points for this post.',
   add_creator_to_clique_to_earn: 'Add this creator to your Clique to earn Connection Points for their new posts.',
-  next_available_clique_slot: 'This Clique slot is not earning yet. See your Next available Clique slot.',
+  // L6: the screens add the date itself where the server sends one (loyaltyCopy.ts slotNotEarningLine), never a bare reference.
+  next_available_clique_slot: 'This Clique slot is not earning yet.',
   clique_earning_limit_reached: 'Only your earliest Clique creators earn points. This creator is beyond your earning limit.',
   creator_not_available: 'This creator is not available.',
   only_new_posts_are_eligible: 'Only new posts earn Connection Points.',

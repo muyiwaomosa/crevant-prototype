@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
-import { createLoyaltyApi, type LoyaltySummary } from './api/loyalty'
+import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
+import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 export * from './api/foundations'
 // SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
@@ -1378,6 +1379,22 @@ export interface AppApi {
    * Optional: a data layer without it shows the levels as before.
    */
   loyaltySummary?(): Promise<LoyaltySummary | null>
+  /**
+   * The loyalty member experience (L2, L3): the server's award for a post whose reading session qualified
+   * (app_loyalty_award), the one Connection Points balance (app_points_balance) and its activity
+   * (app_points_activity). Each answers null while clique_loyalty is off or the function is missing (member
+   * Production today), so nothing about loyalty appears. Optional: a data layer without them shows nothing new.
+   */
+  loyaltyAward?(postId: string): Promise<LoyaltyAward | null>
+  pointsBalance?(): Promise<PointsBalance | null>
+  pointsActivity?(before?: string | null, limit?: number): Promise<PointsActivityEntry[] | null>
+  /**
+   * Reading sessions (L1, 20270106000000, switch reading_sessions): null while the switch is off or the functions
+   * are missing, which keeps the reading tracker inert. Writes: the tour sandboxes them.
+   */
+  readingSessionStart?(postId: string, requestId: string): Promise<ReadingStart | null>
+  readingSessionReport?(session: string, requestId: string, intervals: ReadingInterval[]): Promise<ReadingState | null>
+  readingSessionEnd?(session: string, requestId: string, intervals: ReadingInterval[]): Promise<ReadingState | null>
   founderSwitches(): Promise<FounderSwitches | null>
   founderSetSwitch(feature: SwitchFeature, enabled: boolean, reason: string): Promise<void>
   /** Progression (20261217000000); null where it is not applied. */
@@ -4355,6 +4372,13 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
+    // The same null answers: missing functions (member Production) or the switch off.
+    loyaltyAward: (postId) => createLoyaltyApi(client).award(postId),
+    pointsBalance: () => createLoyaltyApi(client).balance(),
+    pointsActivity: (before, limit) => createLoyaltyApi(client).activity(before ?? null, limit ?? 50),
+    readingSessionStart: (postId, requestId) => createReadingApi(client).start(postId, requestId),
+    readingSessionReport: (session, requestId, intervals) => createReadingApi(client).report(session, requestId, intervals),
+    readingSessionEnd: (session, requestId, intervals) => createReadingApi(client).end(session, requestId, intervals),
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')
       if (error) {

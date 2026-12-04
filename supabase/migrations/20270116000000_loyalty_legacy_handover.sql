@@ -56,12 +56,26 @@
 --      (SQL editor), with the phrase RESTORE LEGACY CONTENT AWARDS, refused
 --      while clique_loyalty is on; recorded. No member or founder app path can
 --      undo the handover.
+--   6. sim.integrity_scan (as 20261230000000 wrote it): reciprocal_engagement,
+--      pair_concentration and repetitive_content read the engagement itself
+--      instead of the legacy ledger and sim.unrewarded, which stop growing
+--      after the handover; same window, same thresholds, each interaction
+--      valued as the legacy rules in force would have valued it, without the
+--      daily limits (the documented equivalence is in section 7).
+--   7. public.app_set_focus_intents (20270104100000) is superseded by
+--      app_set_member_introduction (20270108000000): it now always refuses
+--      (superseded) and writes nothing (O3).
+--   8. public.app_set_profile_details and public.app_set_creator_topics
+--      (20270108000000) refuse a list over the limit only when it adds an
+--      item the member does not already have stored, so a member who chose
+--      more while member_preferences was on can still save after it goes off
+--      (O2).
 --
 -- Nothing already recorded changes: no legacy ledger row, unrewarded row,
 -- award, referral or audit record is converted, repriced, reversed or
 -- deleted. Restorations of hidden content (sim.restore_hidden), reversals of
 -- deleted content (sim.reverse), referral review and month close are
--- unchanged. Tests: check 082 (staging-safe), tests-local 620; staging
+-- unchanged. Recorded focus intents are kept. Tests: check 082 (staging-safe), tests-local 620, 625, 505 and 540; staging
 -- rollback scripts/db/staging-rollback-loyalty-legacy-handover.sql (refused
 -- once the handover has happened).
 
@@ -643,7 +657,360 @@ revoke all on function public.app_features() from public, anon;
 grant execute on function public.app_features() to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 7. If clique_loyalty is already on when this is applied, the handover happens now.
+-- 7. Integrity signals that keep working after the handover
+--
+-- sim.integrity_scan (20261230000000) read the legacy ledger for
+-- reciprocal_engagement and pair_concentration, and sim.unrewarded for
+-- repetitive_content. After the handover neither grows for content and
+-- engagement, so those signals would go silently blind, and with them the
+-- relationship and content families sim.loyalty_integrity reads. They now
+-- read the engagement itself (likes, saves, comments, reposts, shares, share
+-- opens, video sessions, posts), over the same 7 day window, with the same
+-- thresholds.
+--
+-- The documented equivalence: each interaction counts as the legacy gam2-v1
+-- engine would have recorded it, with the rule version in force
+-- (sim.reward_settings.rule_version): once per member, post and action (the
+-- legacy source keys and the one reward per post rule), never for the
+-- member's own content or the official account, only for actions whose rule
+-- is worth points, valued at the rule's points or, where the legacy rule
+-- applied the Clique multiplier (the creator in the member's Clique for at
+-- least clique_min_age at that moment), its Clique points. The daily limits
+-- (per action, the daily total and per creator), the global pause and the
+-- policies gate are not applied: they limited what was paid out, they were
+-- never evidence. Referral awards are still issued by the legacy engine, so
+-- they are read from the legacy ledger as before. Before the handover, on the
+-- same data and within those limits, the results equal those of the earlier
+-- implementation (tests-local 620 runs both). Known differences: an
+-- interaction since undone (unlike, unsave, unrepost) is no longer counted,
+-- and a redone one counts at its new time; the legacy ledger kept the first.
+
+-- A meaningful comment the legacy capture recorded as a duplicate
+-- (duplicate_comment): the same normalized text by the same member within the
+-- duplicate window before it, while the rule version in force has connection
+-- rules (sim.capture_connection, 20261230000000).
+create function sim.legacy_comment_repeated(p_comment uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select social.meaningful_comment(c.body)
+           and v.version is not null
+           and (select s.rule_version from sim.reward_settings s where s.id) = v.version
+           and exists (select 1 from social.comments o
+                       where o.author_id = c.author_id and o.id <> c.id
+                         and (o.created_at, o.id::text) < (c.created_at, c.id::text)
+                         and o.created_at >= c.created_at - v.duplicate_window
+                         and sim.normalized_text(o.body) = sim.normalized_text(c.body))
+    from social.comments c, sim.connection_settings() v
+    where c.id = p_comment), false);
+$$;
+revoke all on function sim.legacy_comment_repeated(uuid) from public, anon, authenticated;
+
+-- A post the legacy capture recorded as repetitive (repetitive_post): only while
+-- original posts are worth points under the rule version in force, an
+-- eligible post (live and not hidden when published, by a member with active
+-- access) repeating the author's text within the duplicate window before it.
+create function sim.legacy_post_repeated(p_post uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select exists (select 1 from sim.point_rules r join sim.reward_settings s on s.id and r.version = s.rule_version
+                   where r.action = 'original_post' and r.points > 0)
+           and (p.deleted_at is null or p.deleted_at > p.created_at)
+           and (p.hidden_at is null or p.hidden_at > p.created_at)
+           and exists (select 1 from ops.member_access a where a.user_id = p.author_id and a.status = 'active'
+                       and (a.expires_at is null or a.expires_at > p.created_at))
+           and v.version is not null and sim.normalized_text(p.body) <> ''
+           and exists (select 1 from social.posts o
+                       where o.author_id = p.author_id and o.id <> p.id
+                         and (o.created_at, o.id::text) < (p.created_at, p.id::text)
+                         and o.created_at >= p.created_at - v.duplicate_window
+                         and sim.normalized_text(o.body) = sim.normalized_text(p.body))
+           and (select s.rule_version from sim.reward_settings s where s.id) = v.version
+    from social.posts p, sim.connection_settings() v
+    where p.id = p_post), false);
+$$;
+revoke all on function sim.legacy_post_repeated(uuid) from public, anon, authenticated;
+
+-- Every interaction since p_from as the legacy engine would have recorded it
+-- (the documented equivalence above), with the referral awards from the ledger.
+create function sim.legacy_notional_interactions(p_from timestamptz)
+returns table (member_id uuid, creator_id uuid, post_id uuid, action text, points integer, at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with v as (select c.* from sim.connection_settings() c),
+  conn as (select c.* from sim.connection_rules c join sim.reward_settings s on s.id and c.version = s.rule_version),
+  engaged as (
+    -- A like, on a post live when liked.
+    select l.user_id as m, p.author_id as c, l.post_id as p, 'like'::text as a, l.created_at as t
+    from social.likes l join social.posts p on p.id = l.post_id
+    where p.deleted_at is null or p.deleted_at > l.created_at
+    union all
+    select x.member_id, p.author_id, x.post_id, 'save', x.saved_at
+    from social.saves x join social.posts p on p.id = x.post_id
+    union all
+    select x.reposter_id, p.author_id, x.post_id, 'repost', x.created_at
+    from social.reposts x join social.posts p on p.id = x.post_id
+    union all
+    -- The first meaningful comment on a post that was not a duplicate (the one reward per post rule).
+    select * from (
+      select distinct on (x.author_id, x.post_id) x.author_id, p.author_id, x.post_id, 'meaningful_comment'::text, x.created_at
+      from social.comments x join social.posts p on p.id = x.post_id
+      where social.meaningful_comment(x.body) and not sim.legacy_comment_repeated(x.id)
+      order by x.author_id, x.post_id, x.created_at, x.id::text) k
+    union all
+    -- A video completion: coverage of at least video_required_share of the duration, on a post live then.
+    select * from (
+      select distinct on (x.member_id, x.post_id) x.member_id, p.author_id, x.post_id, 'video_completion'::text, x.finished_at
+      from sim.video_sessions x join social.posts p on p.id = x.post_id, v
+      where x.finished_at is not null and (p.deleted_at is null or p.deleted_at > x.finished_at)
+        and coalesce((select sum((e ->> 1)::bigint - (e ->> 0)::bigint) from pg_catalog.jsonb_array_elements(x.covered) e), 0)
+            >= pg_catalog.ceil(x.duration_ms * v.video_required_share)
+      order by x.member_id, x.post_id, x.finished_at, x.id::text) k
+  ),
+  shared as (
+    -- A share click earns only under a version that does not verify shares (or one without connection rules).
+    select x.member_id as m, p.author_id as c, x.post_id as p, x.created_at as t
+    from social.shares x join social.posts p on p.id = x.post_id
+    where not coalesce((select conn.share_requires_verification from conn), false)
+    union all
+    -- A verified share: someone who opened the member's share link then saved, commented on, finished or reposted
+    -- the post (sim.share_verification), never the sharer or the author, on a post live then.
+    select l.member_id, p.author_id, l.post_id, e.t
+    from sim.share_links l
+    join sim.share_opens o on o.token = l.token
+    join engaged e on e.m = o.opener_id and e.p = l.post_id and e.a in ('save', 'meaningful_comment', 'video_completion', 'repost')
+                  and e.t >= o.opened_at
+    join social.posts p on p.id = l.post_id and (p.deleted_at is null or p.deleted_at > e.t)
+    where exists (select 1 from conn) and l.member_id <> o.opener_id and p.author_id <> o.opener_id
+  ),
+  everything as (
+    select e.m, e.c, e.p, e.a, e.t from engaged e
+    union all
+    select * from (select distinct on (x.m, x.p) x.m, x.c, x.p, 'external_share'::text, x.t from shared x order by x.m, x.p, x.t) k
+  )
+  select x.m, x.c, x.p, x.a,
+         case when exists (select 1 from conn) and r.clique_points is not null
+                   and exists (select 1 from social.clique_members cm, conn
+                               where cm.fan_id = x.m and cm.creator_id = x.c and cm.added_at <= x.t - conn.clique_min_age
+                                 and (cm.removed_at is null or cm.removed_at > x.t))
+              then r.clique_points else r.points end,
+         x.t
+  from everything x
+  join sim.point_rules r on r.version = (select s.rule_version from sim.reward_settings s where s.id) and r.action = x.a and r.points > 0
+  where x.t >= p_from and x.c is not null and x.c <> x.m
+    and not social.is_official(x.m) and not social.is_official(x.c)
+  union all
+  -- Referral awards: still issued by the legacy engine in every state.
+  select l.member_id, l.creator_id, l.post_id, l.action, l.points, l.created_at
+  from sim.points_ledger l
+  where l.action in ('qualified_referral', 'qualified_referral_recognition', 'own_audience_referral')
+    and l.reverses is null and l.points > 0 and l.created_at >= p_from;
+$$;
+revoke all on function sim.legacy_notional_interactions(timestamptz) from public, anon, authenticated;
+
+-- Deterministic flags over the last 7 days, recorded for today (idempotent), as 20261230000000 wrote it, with the
+-- three engagement signals reading the engagement itself.
+create or replace function sim.integrity_scan()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_conn sim.connection_rules := sim.connection_settings();
+  v_day date := (pg_catalog.now() at time zone v_conn.time_zone)::date;
+  v_from timestamptz := pg_catalog.now() - interval '7 days';
+  n integer := 0;
+  k integer;
+begin
+  -- Reciprocal engagement: two members each with at least 5 interactions on the other's posts.
+  insert into sim.integrity_flags (kind, member_id, other_id, day, detail)
+  with i as (select l.member_id, l.creator_id, count(*) as n from sim.legacy_notional_interactions(v_from) l
+             where l.creator_id is not null group by 1, 2)
+  select 'reciprocal_engagement', a.member_id, a.creator_id, v_day, pg_catalog.jsonb_build_object('awards', a.n, 'back', b.n)
+  from i a
+  join i b
+    on b.member_id = a.creator_id and b.creator_id = a.member_id
+  where a.n >= 5 and b.n >= 5
+  on conflict do nothing;
+  get diagnostics k = row_count; n := n + k;
+  -- Concentration: at least half of a member's CP (and at least 50) from one creator.
+  insert into sim.integrity_flags (kind, member_id, other_id, day, detail)
+  select 'pair_concentration', x.member_id, x.creator_id, v_day, pg_catalog.jsonb_build_object('points', x.p, 'of', x.total)
+  from (select l.member_id, l.creator_id, sum(l.points) as p, sum(sum(l.points)) over (partition by l.member_id) as total
+        from sim.legacy_notional_interactions(v_from) l
+        where l.action in ('like', 'save', 'meaningful_comment', 'video_completion', 'repost', 'external_share')
+        group by l.member_id, l.creator_id) x
+  where x.creator_id is not null and x.p >= 50 and x.p * 2 >= x.total
+  on conflict do nothing;
+  get diagnostics k = row_count; n := n + k;
+  -- Referral lockstep: three or more people joining through one referrer within an hour.
+  insert into sim.integrity_flags (kind, member_id, day, detail)
+  select 'referral_lockstep', r.referrer_id, v_day, pg_catalog.jsonb_build_object('registrations', max(r.n))
+  from (select r.referrer_id, count(*) over (partition by r.referrer_id order by r.claimed_at range between interval '1 hour' preceding and current row) as n
+        from ops.registrations r where r.kind = 'referral' and r.referrer_id is not null and r.claimed_at >= v_from) r
+  where r.n >= 3
+  group by r.referrer_id
+  on conflict do nothing;
+  get diagnostics k = row_count; n := n + k;
+  -- Repetitive content: three or more duplicate comments or repeated posts, as the legacy capture recorded them.
+  insert into sim.integrity_flags (kind, member_id, day, detail)
+  select 'repetitive_content', u.member_id, v_day, pg_catalog.jsonb_build_object('unrewarded', count(*))
+  from (select c.author_id as member_id from social.comments c where c.created_at >= v_from and sim.legacy_comment_repeated(c.id)
+        union all
+        select p.author_id from social.posts p where p.created_at >= v_from and sim.legacy_post_repeated(p.id)) u
+  group by u.member_id having count(*) >= 3
+  on conflict do nothing;
+  get diagnostics k = row_count; n := n + k;
+  return n;
+end;
+$$;
+comment on function sim.integrity_scan() is 'Deterministic integrity flags over the last 7 days, recorded for today (idempotent). Reciprocal engagement, pair concentration and repetitive content read the engagement itself (sim.legacy_notional_interactions: each interaction as the legacy gam2-v1 rules in force would have recorded it, without the daily limits; referral awards from the ledger), so they keep working after the legacy handover (20270116000000); referral lockstep reads registrations.';
+revoke all on function sim.integrity_scan() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8. The earlier focus intents answer is superseded (O3)
+--
+-- "What brings you to Splitpost?" as taxonomy intents (20270104100000) was
+-- replaced by the optional introduction, app_set_member_introduction
+-- (20270108000000). The old function stays, so an older app gets a clear
+-- answer, but it refuses (superseded) and writes nothing. Answers already
+-- recorded are kept.
+create or replace function public.app_set_focus_intents(p_intents text[])
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  -- Members only, as every member function (check 007): a non-member is refused as before, a member is told it is superseded.
+  perform social.current_member();
+  raise exception 'superseded' using errcode = 'P0001', detail = 'Use app_set_member_introduction.';
+end;
+$$;
+comment on function public.app_set_focus_intents(text[]) is 'Superseded by app_set_member_introduction (20270116000000): always refused (superseded); writes nothing. Answers already recorded are kept.';
+
+-- ---------------------------------------------------------------------------
+-- 9. Interests and posting topics off after on (O2)
+--
+-- public.app_set_profile_details and public.app_set_creator_topics, as
+-- 20270108000000 last wrote them, refused any list longer than the limit
+-- (5 interests and 3 posting topics while member_preferences is off) even
+-- when nothing was added: a member who chose more while the switch was on
+-- could no longer save their bio or follow reason once it went off. Copied
+-- exactly; only that check changes: a list over the limit is refused only
+-- when it contains an item the member does not already have stored.
+-- Keeping or removing stored items is always allowed; adding beyond the
+-- limit is still refused. A concurrent save can never take a member past
+-- what they already had stored.
+
+create or replace function public.app_set_profile_details(p_identity text, p_bio text, p_follow_reason text, p_topics text[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+  v_identity text := nullif(lower(pg_catalog.btrim(coalesce(p_identity, ''))), '');
+  v_bio text := nullif(pg_catalog.regexp_replace(coalesce(p_bio, ''), '^\s+|\s+$', '', 'g'), '');
+  v_reason text := nullif(pg_catalog.regexp_replace(coalesce(p_follow_reason, ''), '^\s+|\s+$', '', 'g'), '');
+  v_topics text[];
+  v_onboarded boolean;
+  v_limit integer := taxonomy.selection_limit('interests');
+begin
+  if v_identity is not null and v_identity not in ('creator', 'fan', 'both') then
+    raise exception 'invalid_identity' using errcode = 'P0001', detail = 'Choose creator, fan or both.';
+  end if;
+  if v_bio is not null and char_length(v_bio) > 160 then
+    raise exception 'bio_too_long' using errcode = 'P0001', detail = 'Keep your bio to 160 characters.';
+  end if;
+  if v_reason is not null and char_length(v_reason) > 140 then
+    raise exception 'follow_reason_too_long' using errcode = 'P0001', detail = 'Keep this to 140 characters.';
+  end if;
+  if (v_bio is not null and v_bio ~ '[\u0001-\u001F\u007F-\u009F]')
+     or (v_reason is not null and v_reason ~ '[\u0001-\u001F\u007F-\u009F]') then
+    raise exception 'invalid_text' using errcode = 'P0001', detail = 'Use a single paragraph without special characters.';
+  end if;
+
+  select coalesce(array_agg(distinct x), '{}') into v_topics
+  from unnest(coalesce(p_topics, '{}')) x where x is not null;
+  -- O2 (20270116000000): over the limit only when something is added; keeping or removing stored interests is always
+  -- allowed (a member who chose more while member_preferences was on can still save after it goes off).
+  if cardinality(v_topics) > v_limit
+     and exists (select 1 from unnest(v_topics) x where not exists (select 1 from social.member_topics m where m.user_id = v_uid and m.topic = x)) then
+    raise exception 'too_many_topics' using errcode = 'P0001', detail = pg_catalog.format('Choose up to %s interests.', v_limit);
+  end if;
+  if exists (select 1 from unnest(v_topics) x where not exists (select 1 from social.topics t where t.slug = x and t.active)) then
+    raise exception 'unknown_topic' using errcode = 'P0001', detail = 'Choose interests from the list.';
+  end if;
+
+  v_onboarded := exists (select 1 from social.profile_details d where d.user_id = v_uid and d.onboarded_at is not null);
+
+  -- The details row first: its row lock serialises concurrent saves by the
+  -- same member, so the interests can never exceed the limit.
+  insert into social.profile_details as d (user_id, identity, bio, follow_reason, onboarded_at)
+  values (v_uid, v_identity, v_bio, v_reason, pg_catalog.now())
+  on conflict (user_id) do update
+    set identity = excluded.identity, bio = excluded.bio, follow_reason = excluded.follow_reason,
+        onboarded_at = coalesce(d.onboarded_at, excluded.onboarded_at), updated_at = pg_catalog.now();
+
+  delete from social.member_topics m where m.user_id = v_uid and m.topic <> all (v_topics);
+  insert into social.member_topics (user_id, topic)
+  select v_uid, x from unnest(v_topics) x
+  on conflict do nothing;
+
+  -- The first time setup is done (saved or skipped): follow the official
+  -- account, as the setup screen says, and receive the welcome post (20261225000000).
+  if not v_onboarded then
+    perform social.official_onboarding_follow(v_uid);
+  end if;
+end;
+$$;
+comment on function public.app_set_profile_details(text, text, text, text[]) is 'Saves the member''s own details and interests (at most 5, or 200 while member_preferences is on; a longer list is refused only when it adds an interest, 20270116000000) and marks setup done. The identity preference is descriptive only and grants nothing. The first time, the member follows the official Splitpost account (disclosed on screen) and receives the welcome post.';
+
+create or replace function public.app_set_creator_topics(p_topics text[])
+returns text[]
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+  v_topics text[] := coalesce((select array_agg(distinct pg_catalog.btrim(t)) from unnest(coalesce(p_topics, '{}')) t
+                               where pg_catalog.btrim(t) <> ''), '{}');
+begin
+  -- O2 (20270116000000): over the limit only when something is added; keeping or removing stored topics is always allowed.
+  if cardinality(v_topics) > taxonomy.selection_limit('posting_topics')
+     and exists (select 1 from unnest(v_topics) t where not exists (select 1 from social.creator_topics c where c.user_id = v_uid and c.topic = t)) then
+    raise exception 'too_many_posting_topics' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from unnest(v_topics) t where not exists (select 1 from social.topics s where s.slug = t and s.active)) then
+    raise exception 'invalid_posting_topic' using errcode = 'P0001';
+  end if;
+  delete from social.creator_topics where user_id = v_uid and topic <> all (v_topics);
+  insert into social.creator_topics (user_id, topic) select v_uid, t from unnest(v_topics) t on conflict do nothing;
+  return (select coalesce(array_agg(c.topic order by s.sort_order), '{}') from social.creator_topics c
+          join social.topics s on s.slug = c.topic where c.user_id = v_uid);
+end;
+$$;
+comment on function public.app_set_creator_topics(text[]) is 'Sets what the member posts about (at most 3 active topics, or 200 while member_preferences is on; a longer list is refused only when it adds a topic, 20270116000000). Optional; never restricts anything.';
+
+-- ---------------------------------------------------------------------------
+-- 10. If clique_loyalty is already on when this is applied, the handover happens now.
 
 select sim.retire_legacy_content('migration', 'clique_loyalty was already on when 20270116000000 was applied: legacy content issuance retired')
 where ops.feature_on('clique_loyalty');

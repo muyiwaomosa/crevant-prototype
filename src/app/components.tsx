@@ -11,6 +11,7 @@ import { relativeTime } from '../lib/time'
 import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
 import { useAppApi } from './AppApiContext'
 import { useTrackView } from './ViewTracker'
+import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
 import { PictureAvatar } from './avatars'
 import { PostPhoto } from './media'
@@ -123,6 +124,15 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
   const api = useAppApi()
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
   const trackView = useTrackView(post.id, !post.isMine)
+  // L1: the reading tracker (inert unless reading_sessions is on); the post's own page counts as the page.
+  const trackReading = usePostReading(post, !linkToPost)
+  const watch = useCallback(
+    (el: Element | null) => {
+      trackView(el)
+      trackReading(el)
+    },
+    [trackView, trackReading],
+  )
   const [liked, setLiked] = useState(post.likedByMe)
   const [likes, setLikes] = useState(post.likeCount)
   const [comments, setComments] = useState(post.commentCount)
@@ -188,7 +198,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
 
   return (
     <Card className="px-4 pb-1.5 pt-3.5">
-      <article ref={trackView} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
+      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
         {sharer &&
           (reposters ? (
             <SharedBy by={sharer} second={reposters[1]} others={Math.max(post.reposterCount ?? 0, reposters.length) - 1} />
@@ -255,6 +265,8 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         {post.media?.kind === 'video' && <PostVideo post={post} />}
         {/* Post Connection Score (UX-45): in the meta area, never the action row; only where the server sends one. */}
         <PostScoreChip post={post} />
+        {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
+        <LoyaltyCardLine post={post} />
         {confirming && (
           <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
             <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>
