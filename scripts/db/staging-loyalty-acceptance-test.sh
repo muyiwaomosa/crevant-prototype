@@ -25,37 +25,43 @@ psql "$ADMIN" -q -X -c "drop database if exists $DB with (force)" -c "create dat
 P=(psql "$URL" -v ON_ERROR_STOP=1 -q -X)
 q() { "${P[@]}" -At -c "$1"; }
 
-# A database shaped like staging: every migration recorded, one launch founder, external access closed, the hourly
-# hold expiry scheduled, and a member who already earned in the hosted app (the founder's own test).
+# A database shaped like staging: every migration recorded, one launch founder, external access CLOSED, the hourly
+# hold expiry scheduled, the staging review fixture seeded by its own script (as its workflow seeds staging), and the
+# fixture supporter's hosted read (the founder's own test). This test never opens the launch gate itself.
 "${P[@]}" -f scripts/db/bootstrap-roles.sql >/dev/null 2>&1 || true
 "${P[@]}" -f scripts/db/bootstrap-supabase-stub.sql >/dev/null
 for f in supabase/migrations/*.sql; do "${P[@]}" -f "$f" >/dev/null 2>&1 || fail "migration $f"; done
-"${P[@]}" >/dev/null <<'SQL'
+F=00000000-0000-4000-8000-00000000f001
+"${P[@]}" >/dev/null <<SQL
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key);
 create schema if not exists cron;
 create table if not exists cron.job (jobname text, schedule text, active boolean);
 insert into cron.job values ('loyalty-hold-expiry', '17 * * * *', true);
-insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
-  ('00000000-0000-4000-8000-00000000f001', 'la-founder@example.test', now(), '{}'),
-  ('00000000-0000-4000-8000-00000000f002', 'la-member@example.test', now(), '{}'),
-  ('00000000-0000-4000-8000-00000000f003', 'la-creator@example.test', now(), '{}');
-update public.profiles p set username = 'la_' || right(p.id::text, 4), display_name = 'Test ' || right(p.id::text, 4)
-where p.id in ('00000000-0000-4000-8000-00000000f001', '00000000-0000-4000-8000-00000000f002', '00000000-0000-4000-8000-00000000f003');
-update ops.member_launch_settings set founder_user_id = '00000000-0000-4000-8000-00000000f001' where id;
-select ops.grant_member_access('00000000-0000-4000-8000-00000000f001', 'founder', 'loyalty-acceptance-test');
-select ops.set_external_access('loyalty-acceptance-test', true, 'APPROVE EXTERNAL MEMBER ACCESS');
-select ops.grant_member_access(u, 'tester', 'loyalty-acceptance-test')
-from unnest(array['00000000-0000-4000-8000-00000000f002', '00000000-0000-4000-8000-00000000f003']::uuid[]) u;
-select ops.set_external_access('loyalty-acceptance-test', false);
-insert into ops.age_attestations (user_id, wording_version, source)
-select u, 'adult-v1', 'test' from unnest(array['00000000-0000-4000-8000-00000000f001', '00000000-0000-4000-8000-00000000f002',
-                                               '00000000-0000-4000-8000-00000000f003']::uuid[]) u on conflict do nothing;
-insert into social.follows (follower_id, creator_id, followed_at)
-values ('00000000-0000-4000-8000-00000000f002', '00000000-0000-4000-8000-00000000f003', now() - interval '2 hours');
-insert into social.clique_members (fan_id, creator_id, added_at)
-values ('00000000-0000-4000-8000-00000000f002', '00000000-0000-4000-8000-00000000f003', now() - interval '1 hour');
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('$F', 'la-founder@example.test', now(), '{}');
+update public.profiles p set username = 'la_founder', display_name = 'Test founder' where p.id = '$F';
+update ops.member_launch_settings set founder_user_id = '$F' where id;
+select ops.grant_member_access('$F', 'founder', 'loyalty-acceptance-test');
+insert into ops.age_attestations (user_id, wording_version, source) values ('$F', 'adult-v1', 'test') on conflict do nothing;
+-- What the review fixture needs on staging (its own prerequisites): sharing and progression on, rewards running.
+update ops.feature_switches set enabled = true where feature in ('sharing', 'progression');
+insert into ops.feature_switches (feature, enabled) select 'progression', true where not exists (select 1 from ops.feature_switches where feature = 'progression');
+update sim.reward_settings set paused = false where id;
 SQL
+[ "$(q "select external_access_approved from ops.member_launch_settings where id")" = f ] || fail "external access is not closed"
+# The approved supporter goals in force, set as the founder through the founder function.
+APPROVED='{"clique_creators": 10, "meaningful_engagements": 30, "engaged_creators": 3, "supporting_weeks": 4, "external_shares": 5, "qualified_referrals": 5}'
+if [ "$(q "select (select targets from sim.goal_versions where audience = 'consumer' order by id desc limit 1) is distinct from '$APPROVED'::jsonb")" = t ]; then
+  q "select pg_catalog.set_config('request.jwt.claims', '{\"sub\":\"$F\",\"role\":\"authenticated\"}', false);
+     set role authenticated;
+     select public.app_founder_set_goals('consumer', '$APPROVED', 'test setup: the approved supporter benchmarks, as on staging')" >/dev/null
+fi
+out=$(STAGING_FOUNDER_ACCOUNT_ID=$F STAGING_FIXTURE_MEMBER_EMAIL=la-supporter@example.test \
+      psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -v journey=supporter -f scripts/db/staging-review-fixture.sql 2>&1) \
+  || fail "the staging review fixture did not seed: $(tail -5 <<<"$out")"
+[ "$(q "select external_access_approved from ops.member_launch_settings where id")" = f ] || fail "the gate is not closed after the fixture"
+S=$(q "select id from auth.users where email = 'la-supporter@example.test'")
+[ -n "$S" ] || fail "no fixture supporter"
 for f in supabase/migrations/*.sql; do q "insert into supabase_migrations.schema_migrations values ('$(basename "$f" | cut -d_ -f1)') on conflict do nothing"; done
 
 state() { q "select (select count(*) from auth.users), (select count(*) from ops.member_access), (select count(*) from social.posts),
@@ -81,15 +87,17 @@ out=$(psql "$URL" -X -f scripts/db/staging-loyalty-verify.sql 2>&1 || true)
 grep -q "LOYALTY ACTIVE: PASS" <<<"$out" || fail "verify did not pass"
 echo "PASS: activation, then verify: LOYALTY ACTIVE: PASS"
 
-# The founder's own hosted read: a qualified reading of a new Clique post, awarded at once.
-q "with p as (insert into social.posts (author_id, body) values ('00000000-0000-4000-8000-00000000f003', 'A hosted test post after joining') returning id)
+# The founder's own hosted read: the fixture supporter joins the founder's Clique, reads a new post, awarded at once.
+q "insert into social.follows (follower_id, creator_id, followed_at) values ('$S', '$F', now() - interval '2 hours') on conflict do nothing;
+   insert into social.clique_members (fan_id, creator_id, added_at) values ('$S', '$F', now() - interval '1 hour')" >/dev/null
+q "with p as (insert into social.posts (author_id, body) values ('$F', 'A hosted test post after joining') returning id)
    insert into sim.reading_qualifications (member_id, post_id, author_id, format, source, session_id, rule_version, required_ms, visible_ms, qualified_at)
-   select '00000000-0000-4000-8000-00000000f002', p.id, '00000000-0000-4000-8000-00000000f003', 'text', 'reading', gen_random_uuid(), 'reading-v0', 3000, 3100, now() from p" >/dev/null
+   select '$S', p.id, '$F', 'text', 'reading', gen_random_uuid(), 'reading-v0', 3000, 3100, now() from p" >/dev/null
 [ "$(q "select outcome || ':' || base_points from sim.loyalty_awards")" = "issued:4" ] || fail "the hosted read was not awarded"
 
 # The trace, read only.
 before=$(state)
-out=$(psql "$URL" -X -q -v member=la-member@example.test -f scripts/db/staging-loyalty-trace.sql 2>&1 || true)
+out=$(psql "$URL" -X -q -v member=la-supporter@example.test -f scripts/db/staging-loyalty-trace.sql 2>&1 || true)
 grep -q "| issued " <<<"$out" || fail "the trace does not show the award"
 [ "$(psql "$URL" -X -q -v member=nobody@example.test -f scripts/db/staging-loyalty-trace.sql 2>&1)" = "No account with that email here. Check the address and run it again." ] \
   || fail "the trace does not say an unknown address plainly"
@@ -100,17 +108,30 @@ echo "PASS: the trace shows the award, says an unknown address plainly, changes 
 for policies in none current; do
   if [ "$policies" = current ]; then
     q "insert into ops.policy_requirements (document, version, set_at, set_by) values ('terms', '1.0', now(), 'test'), ('rewards', '1.0', now(), 'test')" >/dev/null
+    # The founder and the supporter accepted in the app; the 15 fixture accounts have not (the acceptance accepts
+    # for them through the member function, inside its transaction).
     q "insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source)
-       select u, d, '1.0', 'test', now(), 'in_app'
-       from unnest(array['00000000-0000-4000-8000-00000000f001', '00000000-0000-4000-8000-00000000f002',
-                         '00000000-0000-4000-8000-00000000f003']::uuid[]) u, unnest(array['terms', 'rewards']) d" >/dev/null
+       select u, d, '1.0', 'test', now(), 'in_app' from unnest(array['$F', '$S']::uuid[]) u, unnest(array['terms', 'rewards']) d" >/dev/null
   fi
   before=$(state)
   out=$(accept)
   grep -q "LOYALTY ACCEPTANCE: PASS" <<<"$out" || { echo "$out" | grep -E "FAIL|ERROR" >&2; fail "the acceptance did not pass (policies: $policies)"; }
   [ "$(state)" = "$before" ] || fail "the acceptance left something behind (policies: $policies): $before -> $(state)"
+  [ "$(q "select external_access_approved from ops.member_launch_settings where id")" = f ] || fail "the gate is not closed"
   echo "PASS: LOYALTY ACCEPTANCE: PASS with policy requirements $policies; nothing kept"
 done
+
+# Refused without all 15 fixture accounts (one renamed for this check, then put back), changing nothing.
+q "update auth.users set email = 'moved-' || email where email = 'review-fixture-creator-10@staging-fixture.invalid'" >/dev/null
+before=$(state)
+out=$(accept || true)
+grep -q "supporting accounts are not all here (found 14)" <<<"$out" || fail "it did not refuse a missing fixture account: $(grep -m1 -iE 'refused|error' <<<"$out")"
+[ "$(state)" = "$before" ] || fail "the missing-fixture refusal changed something"
+q "update auth.users set email = substr(email, 7) where email = 'moved-review-fixture-creator-10@staging-fixture.invalid'" >/dev/null
+echo "PASS: the acceptance refuses without the review fixture's accounts and changes nothing"
+
+# The acceptance never names the launch gate's switch (it creates no account and grants nothing).
+! grep -q "set_external_access" scripts/db/staging-loyalty-acceptance.sql || fail "the acceptance names the launch gate's switch"
 
 # Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null
