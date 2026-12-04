@@ -17,6 +17,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
 import { useAnnounceAward } from './recognition'
+import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 
@@ -168,7 +169,8 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
   // SP-GAM-003: qualified video completion; only the server's result is ever said.
   const announce = useAnnounceAward()
   // UX-41: the award is counted once in the shared store and shown on the player (the float), by the server's amount.
-  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }))
+  const legacyRetired = useConnection()?.legacyRetired === true
+  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), true, legacyRetired)
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)

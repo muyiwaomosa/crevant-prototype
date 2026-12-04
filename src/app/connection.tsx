@@ -1,4 +1,4 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Check, Pause } from 'lucide-react'
@@ -41,6 +41,13 @@ type Ctx = {
    * Plus) replaces the six levels on every surface; null keeps the levels (switch off, or member Production today).
    */
   boost: BoostView | null
+  /**
+   * The legacy handover (20270116000000): with clique_loyalty on, or once legacy content awards were retired (it stays
+   * retired with the switch off again), the legacy per-action rewards are over. progress and schedule then carry no
+   * daily limit, no Clique multiplier and no per-action earning (only referral rows stay), and no legacy award text is
+   * said. False where app_features names neither (member Production today: exactly as before).
+   */
+  legacyRetired: boolean
   floats: Float[]
   notice: PointsState['notice']
   spoken: PointsState['spoken']
@@ -89,6 +96,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   if (store.current === null) store.current = initialPoints(savedSession(memberId))
   const [state, setState] = useState<PointsState>(store.current)
   const [boost, setBoost] = useState<BoostView | null>(null)
+  const [legacyRetired, setLegacyRetired] = useState(false)
   const apply = useCallback((a: PointsAction) => {
     const next = pointsReducer(store.current!, a)
     if (next !== store.current) {
@@ -123,6 +131,8 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     const summary = features?.cliqueLoyalty === true && api.loyaltySummary ? await api.loyaltySummary().catch(() => null) : null
     if (id < staleBefore.current) return
     setBoost(toBoostView(summary))
+    // A failed read keeps what was known.
+    if (features) setLegacyRetired(legacyRewardsRetired(features))
     if (!progress) {
       apply({ type: 'unavailable' })
       return
@@ -207,9 +217,11 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
   const dismissFloat = useCallback((id: number) => void apply({ type: 'float-done', id }), [apply])
+  const progress = useMemo(() => (legacyRetired && state.progress ? withoutLegacyLimits(state.progress) : state.progress), [legacyRetired, state.progress])
+  const shownSchedule = useMemo(() => (legacyRetired && schedule ? withoutLegacySchedule(schedule) : schedule), [legacyRetired, schedule])
   const value: Ctx = {
-    progress: state.progress,
-    schedule,
+    progress,
+    schedule: shownSchedule,
     refresh,
     paused: state.paused,
     pending: state.pending,
@@ -217,6 +229,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     // Levels are not shown while the Boost statuses are: no level-up moment either (the level records are kept).
     milestone: boost && state.milestone?.key.startsWith('level:') ? null : state.milestone,
     boost,
+    legacyRetired,
     floats: state.floats,
     notice: state.notice,
     spoken: state.spoken,
@@ -259,8 +272,30 @@ export const fmt = (n: number) => n.toLocaleString('en-US')
 
 export const LIMIT_REACHED = "You've reached today's points limit for this. You can keep engaging; points start again tomorrow."
 
-/** The message after a server-confirmed award; null when there is nothing to say. */
-export function awardText(a: LatestAward | null): { title: string; detail: string } | null {
+/** The actions that still earn legacy points after the handover (20270116000000): referrals, in the one balance. */
+export const REFERRAL_ACTIONS: ReadonlySet<string> = new Set(['qualified_referral', 'qualified_referral_recognition', 'own_audience_referral'])
+
+/** Whether the legacy per-action rewards are over: clique_loyalty on, or legacy content awards retired (20270116000000). */
+export function legacyRewardsRetired(f: { cliqueLoyalty?: boolean; legacyContentRetired?: boolean } | null | undefined): boolean {
+  return f?.cliqueLoyalty === true || f?.legacyContentRetired === true
+}
+
+/** After the handover: no daily limit and no Clique multiplier (legacy rules only); the score and points stay the server's. */
+export function withoutLegacyLimits(p: ConnectionProgress): ConnectionProgress {
+  return { ...p, dailyLimit: 0, cliqueMultiplier: 1 }
+}
+
+/** After the handover: only the referral rows of the schedule, with no daily limit (no per-action earning is offered). */
+export function withoutLegacySchedule(s: PointsScheduleItem[]): PointsScheduleItem[] {
+  return s.filter((x) => REFERRAL_ACTIONS.has(x.action)).map((x) => ({ ...x, clique: null, dailyLimit: null }))
+}
+
+/**
+ * The message after a server-confirmed award; null when there is nothing to say. After the handover (legacyRetired)
+ * there is no legacy per-action award or daily limit to speak of: always null.
+ */
+export function awardText(a: LatestAward | null, legacyRetired = false): { title: string; detail: string } | null {
+  if (legacyRetired) return null
   if (!a || a.status === 'none') return null
   if (a.status === 'limit_reached') return { title: 'Daily points limit reached', detail: LIMIT_REACHED }
   if (a.points <= 0) return null

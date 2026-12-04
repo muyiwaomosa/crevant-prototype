@@ -898,6 +898,12 @@ describe('Home, one entry per original post (20261231700000)', () => {
     expect((await fakeClient([{ data: { profile_reposts: true } }]).api.features())?.profileReposts).toBe(true)
     expect((await fakeClient([{ data: {} }]).api.features())?.profileReposts).toBe(false)
   })
+
+  it('legacy_content_retired is read from app_features (20270116000000), not retired when absent (member Production today)', async () => {
+    expect((await fakeClient([{ data: { legacy_content_retired: true } }]).api.features())?.legacyContentRetired).toBe(true)
+    expect((await fakeClient([{ data: { legacy_content_retired: false, clique_loyalty: false } }]).api.features())?.legacyContentRetired).toBe(false)
+    expect((await fakeClient([{ data: { ads: true } }]).api.features())?.legacyContentRetired).toBe(false)
+  })
 })
 
 describe('Followers / Following (UX-44, 20261231700000)', () => {

@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, ExternalLink, Rocket } from 'lucide-react'
 import { Sheet, buttonClass } from '../components/ui'
 import type { BoostOverview, ConnectionProgress, Me, PointsEntry, PointsScheduleItem, UnseenCreator } from './api'
 import { useAppApi } from './AppApiContext'
-import { fmt, qualifyingScore, useConnection } from './connection'
+import { REFERRAL_ACTIONS, fmt, qualifyingScore, useConnection } from './connection'
 import { actionLabel } from './pointsLabels'
 import { PausedNote, PausedTag, PendingNote, useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
@@ -65,6 +65,8 @@ export type BoostView = {
   shareVerified: boolean | null
   duplicateWindowDays: number | null
   recent: Array<{ action: string; points: number; clique: boolean; status: string; createdAt: string; creator: string | null }>
+  /** The legacy handover (20270116000000): the legacy per-action rules are over (withoutLegacyRules). */
+  legacyRetired?: boolean
 }
 
 const pos = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0
@@ -131,6 +133,30 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
       .map((h) => ({ action: h.action, points: h.points, clique: false, status: h.status, createdAt: h.createdAt, creator: h.creator?.displayName ?? null })),
   }
 }
+
+/**
+ * The legacy handover (20270116000000): with clique_loyalty on, or once legacy content awards are retired, no legacy
+ * per-action way to earn, daily or per-creator limit, Clique multiplier or "left today" is shown; referral rows stay
+ * (referral points are in the one balance). The score, today, this month and recent contributions stay the server's.
+ */
+export function withoutLegacyRules(v: BoostView): BoostView {
+  return {
+    ...v,
+    earn: v.earn.filter((r) => REFERRAL_ACTIONS.has(r.action)).map((r) => ({ ...r, clique: null, dailyLimit: null, leftToday: null })),
+    zero: [],
+    dailyLimit: null,
+    dailyLeft: null,
+    creatorDailyLimit: null,
+    clique: null,
+    video: null,
+    shareVerified: null,
+    duplicateWindowDays: null,
+    legacyRetired: true,
+  }
+}
+
+/** After the handover: how points are earned now, in plain words (no figure: the loyalty configuration is not approved). */
+export const LOYALTY_EARN_NOTE = 'Read or watch new posts from creators in your Clique: each new post earns points once, with no daily limit. Consistency bonuses are added separately.'
 
 /**
  * UX-41: one balance everywhere. The figures that move with each award (score, level, today, this month, how close
@@ -299,14 +325,16 @@ function useBoostView(): { view: BoostView | null | undefined; me: Me | null; un
       live = false
     }
   }, [api, needHistory])
+  const retired = connection?.legacyRetired === true
   const view = useMemo<BoostView | null | undefined>(() => {
-    if (overview) return withStore(fromOverview(overview), connection?.progress, connection?.paused === true)
+    const shown = (v: BoostView) => (retired ? withoutLegacyRules(v) : v)
+    if (overview) return shown(withStore(fromOverview(overview), connection?.progress, connection?.paused === true))
     if (overview === undefined) return undefined
     if (failed) return null
     const p = connection?.progress
     if (p === undefined) return undefined
-    return p ? withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true) : null
-  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history])
+    return p ? shown(withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true)) : null
+  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history, retired])
   return { view, me, unseen }
 }
 
@@ -465,7 +493,12 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           {v.paused && <PausedTag />}
         </h2>
         {v.paused && <p className="text-meta text-sp-muted" data-testid="boost-earn-paused">{POINTS_COPY.pausedRulesNote}</p>}
-        {v.earn.length === 0 ? (
+        {v.legacyRetired && (
+          <p className={clsx(PANEL, 'p-3.5 text-meta text-ink-900')} data-testid="boost-earn-loyalty">
+            {LOYALTY_EARN_NOTE}
+          </p>
+        )}
+        {v.legacyRetired && v.earn.length === 0 ? null : v.earn.length === 0 ? (
           <p className={clsx(PANEL, 'p-3.5 text-meta text-ink-900')}>The ways to earn aren’t available right now.</p>
         ) : (
           <ul className={clsx(PANEL, 'divide-y divide-hairline overflow-hidden')}>
@@ -562,7 +595,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           You also need to be in good standing, and Splitpost reviews every account for integrity before it qualifies.
         </p>
         <p className="mt-2">
-          Daily and per-creator limits apply, and points can be reversed if the content is removed. See the{' '}
+          {v.legacyRetired ? 'Points can be reversed if the content is removed.' : 'Daily and per-creator limits apply, and points can be reversed if the content is removed.'} See the{' '}
           <a href="/rewards-rules" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">
             Rewards Rules
           </a>

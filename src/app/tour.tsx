@@ -55,6 +55,8 @@ export type TourFigures = {
   schedule: PointsScheduleItem[] | null | undefined
   progress: ConnectionProgress | null | undefined
   boost: BoostOverview | null | undefined
+  /** The legacy handover (20270116000000): no legacy per-action points or Clique multiplier is described. */
+  legacyRetired?: boolean
 }
 
 export type DemoKind = 'engage'
@@ -82,6 +84,7 @@ const times = (m: number) => (Number.isInteger(m) && m < WORDS.length ? `${WORDS
 
 /** The Clique multiplier and its wait, from the server (app_boost_overview, else app_connection_progress). */
 function clique(f: TourFigures): { m: number; hours: number | null } | null {
+  if (f.legacyRetired) return null
   const m = f.boost?.clique.multiplier ?? f.progress?.cliqueMultiplier
   if (!positive(m) || m <= 1) return null
   const h = f.boost ? f.boost.clique.minAgeHours : f.progress?.cliqueMinAgeHours
@@ -124,6 +127,8 @@ export const TOUR_COPY = {
       title: 'Connection Points and progress',
       body: (likesEarnPoints: boolean) =>
         `Saves, meaningful comments, reposts and watched videos earn Connection Points.${likesEarnPoints ? '' : ' Likes don’t.'} Your score and progress update as points are confirmed. Tap the chip to Boost your score.`,
+      /** After the legacy handover (20270116000000). */
+      loyalty: 'Reading or watching new posts from creators in your Clique earns Connection Points, once per post. Your score updates as points are confirmed. Tap the chip to Boost your score.',
     },
     split: {
       title: 'My Split',
@@ -156,7 +161,7 @@ export const TOUR_STEPS: TourStepDef[] = [
   { key: 'discover', title: S.discover.title, route: '/app/discover', anchors: ['discover'], body: () => S.discover.body },
   { key: 'connect', title: S.connect.title, route: '/app', anchors: ['clique-row'], centredWithout: true, body: (f) => S.connect.body(clique(f)) },
   { key: 'engage', title: S.engage.title, demo: 'engage', body: () => S.engage.body },
-  { key: 'points', title: S.points.title, route: '/app', anchors: ['score', 'split'], body: (f) => S.points.body(likesEarn(f)) },
+  { key: 'points', title: S.points.title, route: '/app', anchors: ['score', 'split'], body: (f) => (f.legacyRetired ? S.points.loyalty : S.points.body(likesEarn(f))) },
   { key: 'split', title: S.split.title, route: '/app/split', anchors: ['split'], body: () => S.split.body },
 ]
 
@@ -545,7 +550,7 @@ function useTourFigures(): TourFigures {
       live = false
     }
   }, [api])
-  return { schedule: connection?.schedule, progress: connection?.progress, boost }
+  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true }
 }
 
 function TourOverlay({ step }: { step: number }) {

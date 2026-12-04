@@ -145,7 +145,7 @@ export function MySplitPage() {
                 </section>
               </More>
               <More id="how-more" title="How My Split works" testId="split-more-how">
-                <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} target={unified ? unified.qualificationTarget : null} />
+                <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} legacyRetired={connection?.legacyRetired === true} target={unified ? unified.qualificationTarget : null} />
               </More>
             </div>
           </section>
@@ -526,7 +526,16 @@ export const RECOGNIZED_WITH_SCHEDULE = [
   'Only what Splitpost’s servers record counts. Each contribution counts once, daily limits apply, and points for content that is deleted or removed are reversed.',
 ]
 
-function HowMySplitWorks({ rulesFromSchedule = false, target = null }: { rulesFromSchedule?: boolean; target?: number | null }) {
+/**
+ * The legacy handover (20270116000000): with clique_loyalty on, or once legacy content awards are retired, the
+ * per-action rules and their daily limits are over. Plain words only (the loyalty configuration is not approved).
+ */
+export const RECOGNIZED_AFTER_HANDOVER = [
+  'New posts from creators in your Clique that you read or watch on Splitpost earn Connection Points, once per post, with no daily limit. Consistency bonuses are added separately. Bringing someone who joins through your personal link and follows a creator still earns referral points.',
+  'Likes, comments, saves, reposts, shares, posting and posts from creators outside your Clique earn no new points. Only what Splitpost’s servers record counts, points for content that is deleted or removed are reversed, and the points you earned before keep counting.',
+]
+
+function HowMySplitWorks({ rulesFromSchedule = false, legacyRetired = false, target = null }: { rulesFromSchedule?: boolean; legacyRetired?: boolean; target?: number | null }) {
   const unified = target !== null
   const how = unified ? unifiedHow(target) : null
   return (
@@ -546,7 +555,14 @@ function HowMySplitWorks({ rulesFromSchedule = false, target = null }: { rulesFr
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-2 pb-3 text-meta leading-relaxed text-ink-700">
-                {(rulesFromSchedule && t.key === 'recognized' ? RECOGNIZED_WITH_SCHEDULE : how?.[t.key] ? how[t.key] : t.body).map((p) => (
+                {(legacyRetired && t.key === 'recognized'
+                  ? RECOGNIZED_AFTER_HANDOVER
+                  : rulesFromSchedule && t.key === 'recognized'
+                    ? RECOGNIZED_WITH_SCHEDULE
+                    : how?.[t.key]
+                      ? how[t.key]
+                      : t.body
+                ).map((p) => (
                   <p key={p}>{p}</p>
                 ))}
               </div>

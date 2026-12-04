@@ -6410,6 +6410,26 @@ describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () 
     expect(text).not.toMatch(/guarantee|you will earn|income|payout|\$\s?\d|20 characters/i)
   })
 
+  it('after the legacy handover (20270116000000) shows no legacy way to earn, limit or Clique multiplier; referrals stay', async () => {
+    const f = fakeApi()
+    f.ux.boost = OVERVIEW()
+    f.onb.features = { ...f.onb.features, legacyContentRetired: true }
+    await f.api.follow('c1')
+    renderApp('/app/boost', f.api)
+    await screen.findByTestId('boost-body')
+    await waitFor(() => expect(screen.queryByTestId('boost-earn-loyalty')).toBeTruthy())
+    expect(screen.getByTestId('boost-earn-loyalty').textContent).toMatch(/new posts from creators in your Clique/i)
+    expect(screen.getAllByTestId('boost-earn-row').map((r) => r.getAttribute('data-action'))).toEqual(['qualified_referral'])
+    expect(screen.queryByTestId('boost-left')).toBeNull()
+    expect(screen.queryByTestId('boost-clique')).toBeNull()
+    expect(screen.queryByTestId('boost-zero')).toBeNull()
+    expect(screen.queryByTestId('boost-limit')).toBeNull()
+    expect(screen.getByTestId('boost-limits').textContent).toBe('Only what Splitpost records counts.')
+    expect(screen.getByTestId('boost-today').textContent).not.toMatch(/left/)
+    expect(page().textContent).not.toMatch(/a day|daily limits|limit reached|per-creator|done for today|left today|×/i)
+    expect(screen.getByTestId('boost-score').textContent).toBe('1,225')
+  })
+
   it('opens each activity in a sheet with its conditions from the server', async () => {
     const f = fakeApi()
     f.ux.boost = OVERVIEW({ video: { minSeconds: 15, requiredShare: 0.8 }, duplicateWindowDays: 3 })
@@ -9495,19 +9515,21 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(screen.queryByTestId('connection-on-hold')).toBeNull()
   })
 
-  it('Home says plainly when today’s limit is reached', async () => {
+  it('Home says plainly when today’s limit is reached (clique_loyalty off, legacy content not retired)', async () => {
     const f = fakeApi()
     f.gam.progress = economy({ today: 200 })
+    f.onb.features = { ...f.onb.features, cliqueLoyalty: false, legacyContentRetired: false }
     renderApp('/app', f.api)
     fireEvent.click(await screen.findByTestId('score-chip'))
     expect((await screen.findByTestId('connection-limit')).textContent).toBe("You've reached today's points limit. You can keep engaging; points start again tomorrow.")
     expect(screen.getByTestId('connection-today').textContent).toBe('Points today, of 200+200')
   })
 
-  it('feedback says when an award is on hold for review, or when a daily limit was reached', async () => {
+  it('feedback says when an award is on hold for review, or when a daily limit was reached (clique_loyalty off, legacy content not retired)', async () => {
     const f = fakeApi()
     f.gam.progress = economy()
     f.gam.schedule = SCHEDULE
+    f.onb.features = { ...f.onb.features, cliqueLoyalty: false, legacyContentRetired: false }
     f.follows.add(f.key('me', 'c1'))
     f.seedPost('c1', 'A post')
     renderApp('/app', f.api)
@@ -9522,6 +9544,132 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
     expect(await screen.findByText('Daily points limit reached')).toBeTruthy()
     expect(screen.getByText("You've reached today's points limit for this. You can keep engaging; points start again tomorrow.")).toBeTruthy()
+  })
+
+  // The counterpart: after the legacy handover the same server answers say nothing about legacy points or limits.
+  for (const [label, flags] of [
+    ['clique_loyalty on', { cliqueLoyalty: true, legacyContentRetired: true }],
+    ['clique_loyalty off after the handover', { cliqueLoyalty: false, legacyContentRetired: true }],
+  ] as const) {
+    it(`feedback says nothing about a held legacy award or a daily limit after the handover (${label})`, async () => {
+      const f = fakeApi()
+      f.gam.progress = economy()
+      f.gam.schedule = SCHEDULE
+      f.onb.features = { ...f.onb.features, ...flags }
+      f.follows.add(f.key('me', 'c1'))
+      f.seedPost('c1', 'A post')
+      renderApp('/app', f.api)
+      const card = within(await screen.findByTestId('post'))
+      f.gam.award = { status: 'held', points: 2, clique: false }
+      fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+      await settle()
+      expect(screen.queryByText(/Connection Points on hold for review/)).toBeNull()
+      f.gam.award = { status: 'limit_reached', points: 0, clique: false }
+      fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+      expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
+      await settle()
+      expect(screen.queryByText('Daily points limit reached')).toBeNull()
+      expect(screen.queryByText("You've reached today's points limit for this. You can keep engaging; points start again tomorrow.")).toBeNull()
+      expect(document.body.textContent).not.toMatch(/points limit|start again tomorrow/)
+    })
+  }
+
+  // The legacy handover (20270116000000): with clique_loyalty on, or retired with the switch off again, the legacy
+  // per-action rewards are over: no award text, daily limit, schedule or Clique multiplier anywhere.
+  for (const [label, flags] of [
+    ['clique_loyalty on', { cliqueLoyalty: true }],
+    ['legacy content retired, clique_loyalty off again', { legacyContentRetired: true }],
+  ] as const) {
+    it(`after the legacy handover (${label}) no legacy award, daily limit or per-action schedule is said or shown`, async () => {
+      const f = fakeApi()
+      f.gam.progress = economy({ today: 200 })
+      f.gam.schedule = SCHEDULE
+      f.onb.features = { ...f.onb.features, ...flags }
+      f.follows.add(f.key('me', 'c1'))
+      f.seedPost('c1', 'A post')
+      renderApp('/app', f.api)
+      const card = within(await screen.findByTestId('post'))
+      await settle()
+      expect(screen.queryByTestId('potential-points')).toBeNull()
+      f.gam.award = { status: 'limit_reached', points: 0, clique: false }
+      fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+      fireEvent.click(card.getByRole('button', { name: 'Repost' }))
+      expect(await screen.findByText('Added to your Reposts.')).toBeTruthy()
+      await settle()
+      expect(screen.queryByText('Daily points limit reached')).toBeNull()
+      expect(document.body.textContent).not.toMatch(/points limit|Connection Points on hold|\+\d+ Connection Points/)
+      // The score sheet: the score and today's points stay; no limit, no daily total, no Clique multiplier.
+      fireEvent.click(screen.getByTestId('score-chip'))
+      await screen.findByRole('dialog', { name: 'Connection Score' })
+      expect(screen.queryByTestId('connection-limit')).toBeNull()
+      expect(screen.getByTestId('connection-today').textContent).toBe('Points today+200')
+      expect(screen.queryByTestId('connection-daily-limit')).toBeNull()
+      expect(screen.queryByTestId('connection-clique-tip')).toBeNull()
+    })
+  }
+
+  it('with neither switch nor retirement (member Production today) the legacy award text, limit and schedule are exactly as before', async () => {
+    const f = fakeApi()
+    f.gam.progress = economy({ today: 200 })
+    f.gam.schedule = SCHEDULE
+    f.onb.features = { ...f.onb.features, cliqueLoyalty: false, legacyContentRetired: false }
+    f.follows.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'A post')
+    renderApp('/app', f.api)
+    const card = within(await screen.findByTestId('post'))
+    await settle()
+    f.gam.award = { status: 'limit_reached', points: 0, clique: false }
+    fireEvent.click(await card.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Daily points limit reached')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('score-chip'))
+    expect((await screen.findByTestId('connection-limit')).textContent).toMatch(/today's points limit/)
+    expect(screen.getByTestId('connection-daily-limit')).toBeTruthy()
+  })
+
+  it('after the legacy handover My Split explains the new earning without daily limits', async () => {
+    const f = fakeApi()
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    f.onb.features = { ...f.onb.features, legacyContentRetired: true }
+    renderApp('/app/split', f.api)
+    const how = await screen.findByTestId('explain-recognized')
+    await waitFor(() => expect(how.textContent).toMatch(/creators in your Clique that you read or watch/))
+    expect(how.textContent).toMatch(/with no daily limit/)
+    expect(how.textContent).toMatch(/referral points/)
+    expect(how.textContent).not.toMatch(/daily limits apply|engaging with your Clique earns more/)
+  })
+
+  it('after the legacy handover a video the server closes as limited or awarded says nothing', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    f.onb.features = { ...f.onb.features, legacyContentRetired: true }
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Morning routine')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+    f.gam.videoStart = { eligible: true, session: 'sess-1', durationMs: 20000, requiredMs: 18000, minSeconds: 10 }
+    f.gam.videoAnswers = [{ status: 'limit_reached', coveragePct: 92, points: 0, clique: false }]
+    renderApp('/app', f.api)
+    const post = within(await screen.findByTestId('post'))
+    const player = (await post.findByTestId('post-video-player')) as HTMLVideoElement
+    await settle()
+    const state = { currentTime: 0, paused: false, ended: false, seeking: false }
+    for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+    fireEvent.play(player)
+    await settle()
+    for (let s = 0; s <= 18; s += 0.5) {
+      state.currentTime = s
+      fireEvent.timeUpdate(player)
+    }
+    state.paused = true
+    state.ended = true
+    fireEvent.ended(player)
+    await settle()
+    expect(f.gam.videoReports.length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(screen.queryByTestId('cp-float')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/points limit/)
   })
 
   it('a video reports only visible, forward playback to its server session, and only the server’s award is said', async () => {

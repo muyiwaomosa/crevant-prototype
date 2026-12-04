@@ -701,6 +701,8 @@ export type PointsHistory = ReturnType<typeof usePointsHistory>
 
 export function ActivityHistory({ history }: { history: PointsHistory }) {
   const { rows, error, more, loadingOlder, older } = history
+  // The legacy handover (20270116000000): no daily limits to speak of.
+  const legacyRetired = useConnection()?.legacyRetired === true
   const [full, setFull] = useState(false)
   if (rows === undefined)
     return (
@@ -769,7 +771,9 @@ export function ActivityHistory({ history }: { history: PointsHistory }) {
         })}
       </ul>
       <p className="pt-2.5 text-caption text-ink-500">
-        Likes, posting, following and ad views earn no points. Each action earns once, within your daily limits.
+        {legacyRetired
+          ? 'New posts from creators in your Clique that you read or watch earn points, once per post. Likes, posting, following and ad views earn no points.'
+          : 'Likes, posting, following and ad views earn no points. Each action earns once, within your daily limits.'}
       </p>
       {!full && rows.length > 5 && (
         <button type="button" onClick={() => setFull(true)} className={clsx(buttonClass('secondary', 'sm'), 'mt-1')}>
