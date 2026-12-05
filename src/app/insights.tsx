@@ -430,7 +430,13 @@ function HubOverview({ d }: { d: HubData }) {
           line={a ? <FollowerChange n={a.new_followers} before={a.new_followers_before} /> : undefined}
         />
         <Metric label="People engaged" value={summaryFigure(s, (x) => x.engagedViewers)} info={ENGAGED_INFO} testId="hub-engaged" line={`Last ${d.days} days`} />
-        <SplitTile />
+        {/* A dl holds only term and value pairs: the Earnings link is the value of its own pair. */}
+        <div className="grid">
+          <dt className="sr-only">Earnings</dt>
+          <dd className="grid">
+            <SplitTile />
+          </dd>
+        </div>
       </dl>
       {split && (
         <Block title="Who you reached" testId="hub-reached-split">

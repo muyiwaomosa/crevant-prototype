@@ -171,8 +171,8 @@ async function signIn(page, email) {
       sql(`insert into social.likes (user_id, post_id) values ('${x}', '${travelPost}') on conflict do nothing`)
       const after = (await rpc(token, 'app_discover_feed', {})).body.map((r) => r.id).join(',')
       check('engagement never reorders For you', before === after)
-      // Decision 6 (Dec 1): the purpose line.
-      check('For you says "Discover content that matches your interests."', (await page.getByTestId('discover-purpose').innerText()).trim() === 'Discover content that matches your interests.')
+      // SP-UX-003 UX-08: the purpose line, said once.
+      check('For you says "Discover what matters to you."', (await page.getByTestId('discover-purpose').innerText()).trim() === 'Discover what matters to you.')
       await screenChecks(page, 'Discover, For you in tiers')
       await ctx.close()
     }
@@ -247,7 +247,7 @@ async function signIn(page, email) {
       check('Post insights reads the detail function', (await page.getByTestId('insight-views').getAttribute('data-source')) === 'detail')
       const fig = async (id) => (await figures.getByTestId(id).innerText()).replace(/\s+/g, ' ').trim()
       check('exact figures: 5 viewers, 1 engaged, 4 viewed only, 20%',
-        (await fig('figure-unique')) === 'Viewers 5' && (await fig('figure-engaged')) === 'Engaged 1' && (await fig('figure-passive')) === 'Viewed only 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
+        (await fig('figure-unique')) === 'People reached 5' && (await fig('figure-engaged')) === 'People engaged 1' && (await fig('figure-passive')) === 'Viewed only 4' && (await fig('figure-rate')) === 'Engagement rate 20%',
         [await fig('figure-unique'), await fig('figure-engaged'), await fig('figure-passive'), await fig('figure-rate')].join(' | '))
       check('one save, no likes (a real zero), and total views not measured (never 0)',
         (await fig('meter-saves')) === 'Saves 1' && (await fig('meter-likes')) === 'Likes 0' && (await fig('figure-total-views')) === 'Total views Not measured yet',
@@ -258,7 +258,7 @@ async function signIn(page, email) {
       await page.locator('[data-testid="insight-view-audience"][aria-hidden="false"]').waitFor()
       const sp = async (id) => (await splits.getByTestId(id).innerText()).replace(/\s+/g, ' ')
       check('follower split at the time of viewing: 2 followers, 3 not following', /Followers 2 .*Not following 3/.test(await sp('split-follow')), await sp('split-follow'))
-      check('new or returning: all 5 new to Kemi\'s posts', /New 5 .*Returning 0/.test(await sp('split-new')), await sp('split-new'))
+      check('new or returning: all 5 new to Kemi\'s posts', /New to your posts 5 .*Seen your posts before 0/.test(await sp('split-new')), await sp('split-new'))  // SP-UX-003 UX-10 labels
       check('how they found it is not measured', /Not measured yet/.test(await sp('audience-surface')))
       await page.keyboard.press('ArrowRight')
       await page.locator('[data-testid="insight-view-attention"][aria-hidden="false"]').waitFor()
