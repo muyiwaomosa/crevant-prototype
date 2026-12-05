@@ -95,8 +95,14 @@ begin
   if (select retired from rs_state) then
     raise exception 'FAIL: rewards settlement: the handover is already recorded before the test';
   end if;
-  if (select pool from rs_state) <> 0 or exists (select 1 from sim.settlements where month between pg_temp.m(7) and pg_temp.m(0)) then
-    raise exception 'FAIL: rewards settlement: the test needs an empty open pool and its months unclosed (pool %)', (select pool from rs_state);
+  -- Earlier tests can leave the open pool below zero (corrections recorded after their closes): bring it to zero with
+  -- simulated revenue (20% of a content ad is the fan pool) so every amount below is exact.
+  if (select pool from rs_state) < 0 then
+    insert into sim.revenue_entries (month, kind, creator_id, net_cents, note, recorded_by)
+    values (pg_temp.m(7), 'content_ad', pg_temp.u('0010'), -5 * (select pool from rs_state), 'rs test: level the pool', 'test');
+  end if;
+  if sim.open_pool_cents() <> 0 or exists (select 1 from sim.settlements where month between pg_temp.m(7) and pg_temp.m(0)) then
+    raise exception 'FAIL: rewards settlement: the test needs an empty open pool and its months unclosed (pool %)', sim.open_pool_cents();
   end if;
 end $$;
 

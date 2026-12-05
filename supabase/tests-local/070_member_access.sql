@@ -47,6 +47,9 @@ grant execute on function pg_temp.expect_error(text, text, text) to authenticate
 
 -- Every public.app_* function, called with null arguments, as the current role.
 -- Expects each to refuse with `expected`, except those listed in `except_fns`.
+-- 309 member functions, plus the founder's settlement view once the Wave 2 rewards consolidation (20270117000000) is applied.
+create function pg_temp.member_function_count() returns integer language sql stable as $$
+  select 309 + case when to_regprocedure('public.app_founder_settlements()') is not null then 1 else 0 end $$;
 create function pg_temp.every_member_function_refuses(expected text, except_fns text[])
 returns integer
 language plpgsql
@@ -134,14 +137,14 @@ begin
   end if;
   -- app_claim_access is how membership is obtained (20261130000000), so it answers instead of refusing.
   n := pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']);
-  if n <> 309 then
-    raise exception 'FAIL: expected 309 member functions to refuse, checked %', n;
+  if n <> pg_temp.member_function_count() then
+    raise exception 'FAIL: expected % member functions to refuse, checked %', pg_temp.member_function_count(), n;
   end if;
   perform pg_temp.expect_error('select count(*) from social.posts', 'permission denied', 'N reading social.posts directly');
   perform pg_temp.expect_error('select count(*) from ops.member_access', 'permission denied', 'N reading memberships');
   perform pg_temp.expect_error('select count(*) from social.visible_members', 'permission denied', 'N reading the visible member list');
   perform pg_temp.expect_error('update public.profiles set display_name = ''x'' where id = auth.uid()', 'permission denied', 'N writing their profile directly');
-  raise notice 'PASS: signed in without pilot membership, all 309 member functions refuse (no_pilot_access) and no table is reachable';
+  raise notice 'PASS: signed in without pilot membership, all % member functions refuse (no_pilot_access) and no table is reachable', pg_temp.member_function_count();
 end $$;
 commit;
 
@@ -151,7 +154,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 set local role authenticated;
 do $$
 begin
-  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> 309 then
+  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> pg_temp.member_function_count() then
     raise exception 'FAIL: not every member function was checked';
   end if;
   raise notice 'PASS: an account with no profile and no membership is refused by every member function';
@@ -164,10 +167,10 @@ set local role anon;
 do $$
 begin
   perform pg_temp.expect_error('select * from public.app_access_state()', 'permission denied', 'anon reading an access state');
-  if pg_temp.every_member_function_refuses('permission denied', array['app_public_post']) <> 311 then
+  if pg_temp.every_member_function_refuses('permission denied', array['app_public_post']) <> pg_temp.member_function_count() + 2 then
     raise exception 'FAIL: not every member function was checked for anon';
   end if;
-  raise notice 'PASS: anonymous visitors can call none of the 311 member functions';
+  raise notice 'PASS: anonymous visitors can call none of the % member functions', pg_temp.member_function_count() + 2;
 end $$;
 commit;
 
@@ -329,7 +332,7 @@ begin
   if (select status from public.app_access_state()) <> 'revoked' then
     raise exception 'FAIL: N''s state is not revoked';
   end if;
-  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> 309 then
+  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> pg_temp.member_function_count() then
     raise exception 'FAIL: not every member function was checked after revocation';
   end if;
   raise notice 'PASS: revocation takes effect on the next request, for all 56 member functions';
@@ -366,7 +369,7 @@ begin
   if st.status <> 'expired' then
     raise exception 'FAIL: B''s state is % after expiry', st;
   end if;
-  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> 309 then
+  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> pg_temp.member_function_count() then
     raise exception 'FAIL: not every member function was checked after expiry';
   end if;
   raise notice 'PASS: an expired membership is refused by all 56 member functions, and the account sees "expired"';
