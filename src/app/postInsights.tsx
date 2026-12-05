@@ -3,12 +3,11 @@ import clsx from 'clsx'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Clock, Eye, Info, Lock, RefreshCw } from 'lucide-react'
 import { Skeleton, buttonClass, cardClass } from '../components/ui'
-import type { AudienceInsights, AudienceSummary, Post, PostInsightsDetail, VideoAttention } from './api'
+import type { AudienceInsights, Post, PostInsightsDetail, VideoAttention } from './api'
 import { useAppApi } from './AppApiContext'
 import { messageFor } from './api'
 import { actionClass } from './content'
 import { MeterRows, Ring, SplitBar, TimelineBars } from './insightCharts'
-import { PostScoreSection } from './postScore'
 
 /**
  * Post Insights (SP-UX-001 UX-06, extended by UX-24 Phase 1): aggregate
@@ -21,10 +20,10 @@ import { PostScoreSection } from './postScore'
  * (I1 to I10, N6), pending founder approval.
  */
 
-export const VIEW_DEFINITION = 'A viewer saw at least half the post for 2 seconds, or opened it. Each person counts once.'
-export const ENGAGED_DEFINITION = 'Engaged: liked, commented, saved, reposted, shared or watched through.'
+export const VIEW_DEFINITION = 'People reached: each person who saw at least half the post on screen, or opened it. Each person counts once.'
+export const ENGAGED_DEFINITION = 'People engaged: each person who liked, commented, saved, reposted, shared or watched through. Each person counts once.'
 /** app_post_insights (the fallback) doesn't count likes as engagement. */
-export const ENGAGED_DEFINITION_BASIC = 'Engaged: commented, saved, reposted, shared or watched through.'
+export const ENGAGED_DEFINITION_BASIC = 'People engaged: each person who commented, saved, reposted, shared or watched through. Each person counts once.'
 export const SHARE_TAPS_DEFINITION = "Taps on Share outside Splitpost. A tap doesn't mean the share was sent."
 export const NO_IDENTITIES = 'Totals only. We never show who viewed.'
 export const NOT_MEASURED = 'Not measured yet'
@@ -388,8 +387,6 @@ export function PostInsightsPage() {
             ) : (
               <InsightViews m={state.data} />
             )}
-            {/* Post Connection Score (UX-45): only where the server returns it (the switch is on). */}
-            <PostScoreSection post={mine} />
             <p className="m-0 flex items-center gap-1.5 text-meta text-ink-600" data-testid="no-identities">
               <Lock className="size-3.5 shrink-0" aria-hidden="true" />
               {NO_IDENTITIES}
@@ -413,24 +410,39 @@ function prefersReducedMotion() {
 }
 
 /**
- * Overview, Audience and Attention: three full-width views side by side that
- * snap as you swipe (touch), with tabs as the accessible way between them
- * (click, or the arrow keys, Home and End). Only the current view is
- * reachable by keyboard and screen readers; with reduced motion the switch
- * is instant.
+ * Full-width views side by side that snap as you swipe (touch), with tabs as the accessible way between them
+ * (click, or the arrow keys, Home and End) and page indicators under them. Only the current view is reachable by
+ * keyboard and screen readers; with reduced motion the switch is instant. Post insights (Overview, Audience,
+ * Attention) and the Insights hub (Overview, Audience, Content, SP-UX-003 UX-07) both use it. Test ids carry the
+ * prefix: `${prefix}-views`, `${prefix}-tabs`, `${prefix}-track`, `${prefix}-view-${id}`, `${prefix}-dots`.
  */
-export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; initial?: ViewId }) {
+export function SwipeViews({
+  views,
+  label,
+  prefix,
+  initial,
+  panelClassName,
+  data,
+}: {
+  views: ReadonlyArray<{ id: string; label: string; body: ReactNode }>
+  label: string
+  prefix: string
+  initial?: string
+  panelClassName?: string
+  data?: Record<string, string>
+}) {
   const base = useId()
-  const [active, setActive] = useState(Math.max(0, VIEWS.findIndex((v) => v.id === initial)))
+  const [active, setActive] = useState(Math.max(0, views.findIndex((v) => v.id === initial)))
   const track = useRef<HTMLDivElement>(null)
   const tabs = useRef<Array<HTMLButtonElement | null>>([])
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const count = views.length
   const scrollTo = (i: number) => {
     const el = track.current
     if (el && typeof el.scrollTo === 'function') el.scrollTo({ left: i * el.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
   const go = (i: number, focus = false) => {
-    const n = (i + VIEWS.length) % VIEWS.length
+    const n = (i + count) % count
     setActive(n)
     scrollTo(n)
     if (focus) tabs.current[n]?.focus()
@@ -442,7 +454,7 @@ export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; in
       const el = track.current
       if (!el || el.clientWidth === 0) return
       const i = Math.round(el.scrollLeft / el.clientWidth)
-      if (i >= 0 && i < VIEWS.length) setActive(i)
+      if (i >= 0 && i < count) setActive(i)
     }, 90)
   }
   useEffect(
@@ -464,19 +476,15 @@ export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; in
     if (e.key === 'ArrowRight') go(active + 1, true)
     else if (e.key === 'ArrowLeft') go(active - 1, true)
     else if (e.key === 'Home') go(0, true)
-    else if (e.key === 'End') go(VIEWS.length - 1, true)
+    else if (e.key === 'End') go(count - 1, true)
     else return
     e.preventDefault()
   }
-  const body: Record<ViewId, ReactNode> = {
-    overview: <OverviewView m={m} />,
-    audience: <AudienceView m={m} />,
-    attention: <AttentionView m={m} />,
-  }
+  const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v]))
   return (
-    <div className="grid gap-3" data-testid="insight-views" data-source={m.source}>
-      <div role="tablist" aria-label="Post insights views" onKeyDown={onKey} className="flex gap-1 rounded-full bg-ink-100/80 p-1" data-testid="insight-tabs">
-        {VIEWS.map((v, i) => (
+    <div className="grid gap-3" data-testid={`${prefix}-views`} {...attrs}>
+      <div role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 rounded-full bg-ink-100/80 p-1" data-testid={`${prefix}-tabs`}>
+        {views.map((v, i) => (
           <button
             key={v.id}
             ref={(el) => {
@@ -498,8 +506,8 @@ export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; in
           </button>
         ))}
       </div>
-      <div ref={track} onScroll={onScroll} className="no-scrollbar relative flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain" data-testid="insight-track">
-        {VIEWS.map((v, i) => (
+      <div ref={track} onScroll={onScroll} className="no-scrollbar relative flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain" data-testid={`${prefix}-track`}>
+        {views.map((v, i) => (
           <section
             key={v.id}
             id={`${base}-panel-${v.id}`}
@@ -508,19 +516,43 @@ export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; in
             aria-hidden={active !== i}
             inert={active !== i}
             tabIndex={active === i ? 0 : -1}
-            className={clsx(cardClass, 'relative w-full shrink-0 snap-start snap-always p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-500')}
-            data-testid={`insight-view-${v.id}`}
+            className={clsx('relative w-full shrink-0 snap-start snap-always outline-none focus-visible:ring-2 focus-visible:ring-brand-500', panelClassName)}
+            data-testid={`${prefix}-view-${v.id}`}
           >
-            {m.suppressed ? <BelowThreshold threshold={m.threshold} /> : body[v.id]}
+            {v.body}
           </section>
         ))}
       </div>
-      <div className="flex justify-center gap-1.5" aria-hidden="true">
-        {VIEWS.map((v, i) => (
-          <span key={v.id} className={clsx('h-1.5 rounded-full transition-all motion-reduce:transition-none', active === i ? 'w-5 bg-brand-600' : 'w-1.5 bg-ink-200')} />
+      <div className="flex justify-center gap-1.5" aria-hidden="true" data-testid={`${prefix}-dots`}>
+        {views.map((v, i) => (
+          <span
+            key={v.id}
+            className={clsx('h-1.5 rounded-full transition-all motion-reduce:transition-none', active === i ? 'w-5 bg-brand-600' : 'w-1.5 bg-ink-200')}
+            data-testid={`${prefix}-dot`}
+            data-active={active === i ? 'true' : 'false'}
+          />
         ))}
       </div>
     </div>
+  )
+}
+
+/** Post insights' three views; below the threshold every view gives the reason and no figure. */
+export function InsightViews({ m, initial = 'overview' }: { m: InsightsModel; initial?: ViewId }) {
+  const body: Record<ViewId, ReactNode> = {
+    overview: <OverviewView m={m} />,
+    audience: <AudienceView m={m} />,
+    attention: <AttentionView m={m} />,
+  }
+  return (
+    <SwipeViews
+      prefix="insight"
+      label="Post insights views"
+      initial={initial}
+      data={{ source: m.source }}
+      panelClassName={clsx(cardClass, 'p-4')}
+      views={VIEWS.map((v) => ({ id: v.id, label: v.label, body: m.suppressed ? <BelowThreshold threshold={m.threshold} /> : body[v.id] }))}
+    />
   )
 }
 
@@ -569,8 +601,8 @@ function OverviewView({ m }: { m: InsightsModel }) {
         </dl>
       </div>
       <dl className="grid grid-cols-3 gap-2">
-        <Tile label="Viewers" value={num(o.viewers)} testId="figure-unique" />
-        <Tile label="Engaged" value={num(o.engaged)} testId="figure-engaged" />
+        <Tile label="People reached" value={num(o.viewers)} testId="figure-unique" />
+        <Tile label="People engaged" value={num(o.engaged)} testId="figure-engaged" />
         <Tile label="Viewed only" value={num(o.viewedOnly)} testId="figure-passive" />
       </dl>
       <div className="grid gap-2">
@@ -593,7 +625,7 @@ function OverviewView({ m }: { m: InsightsModel }) {
       </dl>
       <Definition>
         <p>{VIEW_DEFINITION}</p>
-        <p>{m.source === 'detail' ? ENGAGED_DEFINITION : ENGAGED_DEFINITION_BASIC} Engagement rate: engaged ÷ viewers.</p>
+        <p>{m.source === 'detail' ? ENGAGED_DEFINITION : ENGAGED_DEFINITION_BASIC} Engagement rate: people engaged ÷ people reached.</p>
         <p>{SHARE_TAPS_DEFINITION}</p>
         {/* Decision F3 vocabulary: viewers (each person once) are measured; total views are not. */}
         <p data-testid="total-views-note">Total views and reading time: {NOT_MEASURED}.</p>
@@ -625,7 +657,7 @@ function AudienceView({ m }: { m: InsightsModel }) {
       <p className="text-meta text-ink-600">When they viewed</p>
       <Pair title="Following you" left={['Followers', a.followers]} right={['Not following', a.notFollowing]} testId="split-follow" missing={missing} />
       <Pair title="Your Clique" left={['In your Clique', a.clique]} right={['Not in your Clique', a.notClique]} testId="split-clique" missing={missing} />
-      <Pair title="New or returning" left={['New', a.newViewers]} right={['Returning', a.returning]} testId="split-new" missing={missing} />
+      <Pair title="New to your posts or returning" left={['New to your posts', a.newViewers]} right={['Seen your posts before', a.returning]} testId="split-new" missing={missing} />
       <Pair title="Engaged or viewed only" left={['Engaged', m.overview.engaged]} right={['Viewed only', m.overview.viewedOnly]} testId="split-engaged" missing={missing} />
       <div className="grid gap-1" data-testid="audience-surface">
         <h3 className="text-meta font-bold text-ink-900">How they found it</h3>
@@ -634,7 +666,7 @@ function AudienceView({ m }: { m: InsightsModel }) {
         </p>
       </div>
       <Definition>
-        <p>New: this was the first of your posts they saw. Returning: they had seen another of your posts before.</p>
+        <p>New to your posts: this was the first of your posts they saw. Seen your posts before: they had seen another of your posts first. (Returning audience in Insights is different: people who viewed your posts on 2 or more days.)</p>
         <p>Following and Clique are as they were when each person first saw the post.</p>
         <p>We never show who viewed. Seeing individual viewers would need a privacy review first.</p>
       </Definition>
@@ -750,76 +782,5 @@ export function BelowThreshold({ threshold }: { threshold: number; subject?: str
         <p className="mt-0.5 text-meta text-ink-600">This protects viewers' privacy.</p>
       </div>
     </div>
-  )
-}
-
-/**
- * The hub's 30-day figures, in the same tile language: hairline tiles with
- * the number above a 12px muted label, then the follower and Clique splits.
- */
-export function AudienceFigures({ insights }: { insights: AudienceInsights; subject?: string }) {
-  if (insights.suppressed || insights.uniqueViewers === null) return <BelowThreshold threshold={insights.threshold} />
-  const i = insights
-  const n = (v: number | null) => (v === null ? null : fmtCount(Math.max(0, v)))
-  return (
-    <div className="grid gap-3" data-testid="audience-figures">
-      <div className="flex items-center gap-4">
-        <Ring share={i.engagementRate ?? 0} testId="engagement-ring">
-          {i.engagementRate === null ? '' : ratePct(i.engagementRate)}
-        </Ring>
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-2.5">
-          <Tile label="Viewers" value={fmtCount(i.uniqueViewers!)} testId="figure-unique" />
-          <Tile label="Engaged" value={n(i.engagedViewers)} testId="figure-engaged" />
-        </dl>
-      </div>
-      <div className="grid gap-3" data-testid="audience-splits">
-        <p className="text-caption text-sp-muted">When they viewed</p>
-        {i.followerViewers !== null && i.nonFollowerViewers !== null && (
-          <SplitBar testId="split-follow" left={{ label: 'Followers', value: i.followerViewers }} right={{ label: 'Not following', value: i.nonFollowerViewers }} />
-        )}
-        {i.cliqueViewers !== null && i.generalViewers !== null && (
-          <SplitBar testId="split-clique" left={{ label: 'In your Clique', value: i.cliqueViewers }} right={{ label: 'Not in your Clique', value: i.generalViewers }} />
-        )}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Insights: "Viewers, last 30 days" across the member's own posts, with the
- * same figures and threshold. Nothing at all before the migration.
- */
-export function AudienceSummarySection({ renderSection }: { renderSection: (body: ReactNode) => ReactNode }) {
-  const api = useAppApi()
-  const [state, setState] = useState<{ data?: AudienceSummary | null; error?: unknown }>({})
-  const load = useCallback(() => {
-    setState({})
-    api.myAudienceSummary(30).then(
-      (data) => setState({ data }),
-      (error) => setState({ error }),
-    )
-  }, [api])
-  useEffect(load, [load])
-  // Nothing until the server answers: before the migration the section never appears (no flash of a skeleton).
-  if (state.data === null || (state.data === undefined && state.error === undefined)) return null
-  return (
-    <>
-      {renderSection(
-        state.error !== undefined ? (
-          <LoadFailed what="your viewer figures" error={state.error} retry={load} />
-        ) : state.data === undefined ? (
-          <FiguresSkeleton />
-        ) : (
-          <div className="space-y-3" data-testid="audience-summary">
-            <p className="text-meta text-ink-600">
-              {state.data.posts === 0
-                ? 'You haven’t posted in the last 30 days.'
-                : `Across your ${state.data.posts === 1 ? 'post' : `${fmtCount(state.data.posts)} posts`} from the last ${state.data.days || 30} days.`}
-            </p>
-            <AudienceFigures insights={state.data} />
-          </div>
-        ),
-      )}
-    </>
   )
 }

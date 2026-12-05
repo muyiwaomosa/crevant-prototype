@@ -955,6 +955,59 @@ describe('functions ahead of member Production degrade when missing', () => {
     await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
   })
 
+  it('Discover D7 reads (20270118100000) fall back to the legacy topics, the legacy topic posts and app_discover_people', async () => {
+    const { api, calls } = fakeClient([
+      { error: missing('app_discover_topics') },
+      { data: [{ slug: 'food', label: 'Food' }] },
+      { error: missing('app_discover_topic_posts', 'p_limit, p_topic') },
+      { data: [] },
+      { error: missing('app_discover_topic_posts', 'p_limit, p_topic') },
+      { error: missing('app_discover_people_cards', 'p_limit, p_query, p_topic') },
+      {
+        data: [
+          { id: 'm1', username: 'ann', display_name: 'Ann', post_count: 3, follower_count: 9, followed_by_me: false, in_my_clique: false, bio: 'Bio', follow_reason: 'Recipes weekly', topics: ['food'], shared_topics: 1 },
+          { id: 'm2', username: 'bo', display_name: 'Bo', post_count: 0, follower_count: 0, followed_by_me: true, in_my_clique: false, bio: '  ', follow_reason: null, topics: [], shared_topics: 0 },
+        ],
+      },
+    ])
+    expect(await api.discoverTopics!()).toEqual([{ id: 'food', label: 'Food', legacySlug: 'food', source: 'legacy' }])
+    expect(await api.discoverTopicPosts!({ id: 'food', label: 'Food', legacySlug: 'food', source: 'legacy' })).toEqual([])
+    expect(calls[3]).toEqual({ fn: 'app_discover_content', args: { p_topic: 'food', p_limit: 30 } })
+    // A subject without a legacy topic has nothing to fall back to.
+    expect(await api.discoverTopicPosts!({ id: 'int.career', label: 'Career', legacySlug: null, source: 'taxonomy' })).toBeNull()
+    const cards = await api.discoverPeopleCards!('', undefined)
+    expect(calls.at(-1)?.fn).toBe('app_discover_people')
+    expect(cards).toEqual([
+      { id: 'm1', username: 'ann', displayName: 'Ann', statement: 'Recipes weekly', statementSource: 'follow_reason', postingTopics: [], reason: 'shares_interests', followedByMe: false, inMyClique: false },
+      { id: 'm2', username: 'bo', displayName: 'Bo', statement: null, statementSource: null, postingTopics: [], reason: 'new_to_explore', followedByMe: true, inMyClique: false },
+    ])
+    // Personal interests are never shown as posting topics, and no follower count is carried.
+    expect(JSON.stringify(cards)).not.toMatch(/follower|food/)
+  })
+
+  it('Discover D7 reads map the server rows defensively', async () => {
+    const { api, calls } = fakeClient([
+      { data: [{ id: 'int.career', label: 'Career', legacy_slug: null, sort: 1, source: 'taxonomy' }] },
+      { data: [] },
+      {
+        data: [
+          {
+            id: 'm1', username: 'ann', display_name: 'Ann', statement: 'Bio text', statement_source: 'bio',
+            posting_topics: [{ id: 'int.food', label: 'Food', legacy_slug: 'food' }, { id: 3 }], reason: 'matches_interests', followed_by_me: false, in_my_clique: false,
+          },
+          { id: 'm2', username: 'bo', display_name: 'Bo', statement: null, statement_source: null, posting_topics: null, reason: 'popular', followed_by_me: false, in_my_clique: false },
+        ],
+      },
+    ])
+    expect(await api.discoverTopics!()).toEqual([{ id: 'int.career', label: 'Career', legacySlug: null, source: 'taxonomy' }])
+    await api.discoverTopicPosts!({ id: 'int.career', label: 'Career', legacySlug: null, source: 'taxonomy' })
+    expect(calls[1]).toEqual({ fn: 'app_discover_topic_posts', args: { p_topic: 'int.career', p_limit: 30 } })
+    const cards = await api.discoverPeopleCards!(' ann ', 'food')
+    expect(calls[2]).toEqual({ fn: 'app_discover_people_cards', args: { p_query: 'ann', p_topic: 'food', p_limit: 30 } })
+    expect(cards[0]).toMatchObject({ statement: 'Bio text', statementSource: 'bio', postingTopics: [{ id: 'int.food', label: 'Food', legacySlug: 'food' }], reason: 'matches_interests' })
+    expect(cards[1]).toMatchObject({ postingTopics: [], reason: 'new_to_explore' })
+  })
+
   it('creator post labels (20270117000000) read as absent, and setting them says not available', async () => {
     const { api } = fakeClient([
       { error: missing('app_post_label_options') },

@@ -83,6 +83,8 @@ export type LoyaltySummary = {
   earningStatusReviewBy: string | null
   configVersion: string
   configApproved: boolean
+  /** The configuration in force: base points per qualifying post (earning.base_points); null where not returned. */
+  basePoints?: number | null
   creators: LoyaltyCreator[]
 }
 
@@ -265,6 +267,7 @@ export function toLoyaltySummary(raw: unknown): LoyaltySummary | null {
     earningStatusReviewBy: s(r.earning_status_review_by),
     configVersion: s(r.config_version) ?? '',
     configApproved: r.config_approved === true,
+    basePoints: nOrNull(obj(r.earning)?.base_points),
     creators: creators.flatMap((c): LoyaltyCreator[] => {
       const x = obj(c)
       if (!x || typeof x.creator !== 'string') return []

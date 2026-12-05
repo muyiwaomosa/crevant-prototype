@@ -204,7 +204,7 @@ const gridFeed: TieredPost[] = Array.from({ length: 18 }, (_, i) => {
   const who = GRID_PEOPLE[i % GRID_PEOPLE.length]
   const base = post(n, who, isText ? GRID_TEXT[GRID_TEXT_AT.indexOf(i)] : 'A moment from this week, shared with the people who get it.', 1 + i)
   const p = isText ? base : i % 6 === 2 ? video(base, 37 + i * 11) : photo(base, PICS[i % PICS.length])
-  // The first is stored as a tall 9:16 photo: its post page shows it whole, held to 4:5 on the ivory letterbox (UX-35).
+  // The first is stored as a tall 9:16 photo: its post page shows it full width in a 4:5 box, cropped from the centre in the feed only (SP-UX-003 UX-04).
   const shaped = i === 0 && p.media?.kind === 'photo' ? { ...p, media: { ...p.media, width: 900, height: 1600 } } : p
   return tiered(shaped, i < 12 ? 1 : 2, i < 12 ? FOOD : TRAVEL, i < 12 ? 'Because you’re interested in Food & cooking' : 'New on Splitpost, outside your interests: Travel')
 })

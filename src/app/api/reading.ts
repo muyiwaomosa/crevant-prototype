@@ -30,14 +30,28 @@ export type ReadingState = {
   replayed: boolean
 }
 
-/** The server's rules for the app, sent with a new session (illustrative until the founder approves values). */
+/**
+ * The server's rules for the app, sent with a new session. A server older than
+ * reading-v3 (20270118000000) sends no minimum stretch, viewport share or
+ * scroll settle share: the app then uses the founder's D1 values.
+ */
 export type ReadingRules = {
   maxSessionMs: number
   reportEveryMs: number
+  /** A post counts as on screen when at least this share of it is visible... */
   visibleShare: number
+  /** ...or when its visible part covers at least this share of the viewport height. */
+  viewportShare: number
   interactionWindowMs: number
   maxIntervals: number
+  /** An on-screen stretch shorter than this is never reported. */
+  minStretchMs: number
+  /** Counting pauses while the feed moves faster than this many viewport heights a second. */
+  scrollSettleShare: number
 }
+
+/** Founder decision D1 (reading-v3): the app's rules when the server does not send them. */
+export const D1_DEFAULTS = { visibleShare: 0.6, viewportShare: 0.6, minStretchMs: 1500, scrollSettleShare: 0.25 } as const
 
 export type ReadingStart =
   | { eligible: true; state: ReadingState; format: ReadingFormat; rules: ReadingRules }
@@ -87,9 +101,12 @@ export function toReadingStart(raw: unknown): ReadingStart | null {
     rules: {
       maxSessionMs: n(r.max_session_ms, 30 * 60 * 1000),
       reportEveryMs: Math.max(1000, n(r.report_every_ms, 5000)),
-      visibleShare: Math.min(1, Math.max(0.01, n(r.visible_share, 0.5))),
+      visibleShare: Math.min(1, Math.max(0.01, n(r.visible_share, D1_DEFAULTS.visibleShare))),
+      viewportShare: Math.min(1, Math.max(0.01, n(r.viewport_share, D1_DEFAULTS.viewportShare))),
       interactionWindowMs: Math.max(1000, n(r.interaction_window_ms, 30000)),
       maxIntervals: Math.max(1, n(r.max_intervals, 50)),
+      minStretchMs: Math.max(0, n(r.min_stretch_ms, D1_DEFAULTS.minStretchMs)),
+      scrollSettleShare: Math.max(0.01, n(r.scroll_settle_share, D1_DEFAULTS.scrollSettleShare)),
     },
   }
 }

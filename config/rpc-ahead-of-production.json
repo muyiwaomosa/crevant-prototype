@@ -13,17 +13,17 @@
       "migration": "20261224000000_waitlist_invitations.sql",
       "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
     },
-    "app_post_label_options": {
-      "migration": "20270117000000_creator_post_labels.sql",
-      "note": "Held migration (Wave 2). postLabelOptions returns null and the composer and editor offer the legacy topics as chips, as before. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; src/app/app.test.tsx 'creator post labels' (before the migration)."
+    "app_discover_topics": {
+      "migration": "20270118100000_discover_eligibility.sql",
+      "note": "Held migration (SP-UX-003 D7). discoverTopics falls back to app_topics: the 17 legacy topics (source legacy). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (Discover D7 reads)."
     },
-    "app_post_creator_labels": {
-      "migration": "20270117000000_creator_post_labels.sql",
-      "note": "Held migration (Wave 2). postCreatorLabels returns null and the editor starts with no labels. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'."
+    "app_discover_topic_posts": {
+      "migration": "20270118100000_discover_eligibility.sql",
+      "note": "Held migration (SP-UX-003 D7). discoverTopicPosts falls back to app_discover_content with the topic's legacy slug (only legacy topics are offered without app_discover_topics). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (Discover D7 reads)."
     },
-    "app_set_post_labels": {
-      "migration": "20270117000000_creator_post_labels.sql",
-      "note": "Held migration (Wave 2). Called only when label options are available (never while app_post_label_options is missing); setPostLabels throws not_available and categorize() and the editor ignore it, so the post keeps its topic. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'."
+    "app_discover_people_cards": {
+      "migration": "20270118100000_discover_eligibility.sql",
+      "note": "Held migration (SP-UX-003 D7). discoverPeopleCards falls back to app_discover_people mapped to cards (why follow, else bio; shares_interests when an interest is shared, else new_to_explore; no posting topics). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (Discover D7 reads)."
     }
   }
 }

@@ -87,3 +87,5 @@
 081_audience_source_privacy.sql 20270115000000
 082_loyalty_legacy_handover.sql 20270116000000
 083_creator_post_labels.sql 20270117000000
+084_reading_v3.sql 20270118000000
+086_discover_eligibility.sql 20270118100000

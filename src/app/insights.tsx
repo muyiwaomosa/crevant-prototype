@@ -1,29 +1,32 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Download, Eye, Lightbulb } from 'lucide-react'
+import { ChevronRight, Download, Eye, Info, Lightbulb, Lock } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
   messageFor,
   type AcquisitionCohort,
   type Audience,
+  type AudienceSummary,
   type ContributionInsights,
   type CreatorInsights,
   type FounderOverview,
   type FounderProgram,
   type ProgramPeriod,
+  type Topic,
   type TopPosts,
   VIEWER_THRESHOLD,
 } from './api'
-import { audienceStory } from './relationships'
+import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { useAppApi } from './AppApiContext'
 import { InvitationLinksPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
-import { AudienceSummarySection, NOT_MEASURED, postInsightsPath } from './postInsights'
-import { Ring } from './insightCharts'
+import { NOT_MEASURED, NO_IDENTITIES, SwipeViews, fmtCount, postInsightsPath } from './postInsights'
+import { Ring, SplitBar } from './insightCharts'
 
 /**
  * Intelligence (IP-8, 20261210000000). Every insight answers three questions:
@@ -201,12 +204,12 @@ export function founderStory(o: FounderOverview): Story {
 }
 
 // ---------------------------------------------------------------------------
-// Insights (unified, Nov 28; the one hub since SP-UX-001 r2): one page, reached from the header and Profile, for every
-// member, with no creator or consumer identity to pick. It explains
-// performance and what to try next; rewards and progression stay in My Split.
-// Every core section is always shown: where there is nothing to count yet it
-// says so plainly ("not yet measured") and how to start. Only the existing
-// intelligence functions are read; nothing is estimated on the device.
+// Insights (unified, Nov 28; the one hub since SP-UX-001 r2; swipeable since SP-UX-003 UX-07): one page, reached
+// from the header, for every member, with no creator or consumer identity to pick. Three views, Overview, Audience
+// and Content, in the same swipe-and-tabs pattern as Post insights. Prominent figures, one short line at most each;
+// "Not measured yet" where there is nothing to count. Only the existing aggregate reads are used, nothing is estimated
+// on the device, no viewer is ever identified and every count of people below the privacy minimum (5) reads
+// "Fewer than 5". Points and simulated earnings stay in My Split: the hub only links to it.
 
 function useCreatorInsights(days: number) {
   const api = useAppApi()
@@ -215,6 +218,7 @@ function useCreatorInsights(days: number) {
   useEffect(() => {
     let live = true
     setData(undefined)
+    setError(null)
     api.creatorInsights(days).then(
       (d) => live && setData(d),
       (e) => live && (setError(e), setData(null)),
@@ -230,6 +234,7 @@ function useValue<T>(load: () => Promise<T>, deps: unknown[]) {
   const [v, setV] = useState<T | null | undefined>(undefined)
   useEffect(() => {
     let live = true
+    setV(undefined)
     load().then(
       (x) => live && setV(x),
       () => live && setV(null),
@@ -242,10 +247,12 @@ function useValue<T>(load: () => Promise<T>, deps: unknown[]) {
   return v
 }
 
+const PERIODS = [7, 28] as const
+
 function Period({ days, setDays }: { days: number; setDays: (d: number) => void }) {
   return (
-    <div role="group" aria-label="Period" className="mb-2 flex gap-2">
-      {[7, 28].map((d) => (
+    <div role="group" aria-label="Period" className="mb-3 flex gap-2" data-testid="insights-period">
+      {PERIODS.map((d) => (
         <button
           key={d}
           type="button"
@@ -260,252 +267,66 @@ function Period({ days, setDays }: { days: number; setDays: (d: number) => void 
   )
 }
 
-function Section({ title, kind, testId, children }: { title: string; kind?: 'Non-binding'; testId: string; children: ReactNode }) {
-  const id = `insights-${testId}`
-  return (
-    <section aria-labelledby={id} data-testid={testId} className="mt-5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 id={id} className="font-display text-lg font-bold text-ink-900">
-          {title}
-        </h2>
-        {kind && <Tag kind={kind} />}
-      </div>
-      <Card className="space-y-3 p-4 sm:p-5">{children}</Card>
-    </section>
-  )
+/** The privacy minimum for counts of people on the hub (privacyThresholds.ts; the same 5 as every viewer figure). */
+const PEOPLE_MINIMUM = VIEWER_THRESHOLD
+/** A count of people as a creator may see it: 0, or at least the minimum; anything between reads "Fewer than 5". */
+export function peopleFigure(n: number | null | undefined, minimum: number = PEOPLE_MINIMUM): string | null {
+  if (n === null || n === undefined || !Number.isFinite(n)) return null
+  const v = Math.max(0, Math.floor(n))
+  if (v > 0 && v < minimum) return `Fewer than ${minimum}`
+  return fmtCount(v)
 }
+const LOADING = '…'
 
-function Stats({ rows }: { rows: Array<[string, ReactNode]> }) {
+/** One prominent figure: its label (with an optional definition behind an info icon), the value, one short line. */
+function Metric({ label, value, line, info, testId, missing = NOT_MEASURED }: { label: string; value: string | null | undefined; line?: ReactNode; info?: string; testId: string; missing?: string }) {
   return (
-    <dl className={`grid gap-3 ${rows.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dd className="font-display text-2xl font-extrabold tabular-nums text-ink-900">{value}</dd>
-          <dt className="text-meta leading-snug text-ink-600">{label}</dt>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-/** What to do next: the insight's third step, or how to start where nothing is measured yet. */
-function Next({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex gap-3 rounded-2xl border border-spark-200 bg-spark-50 px-3 py-2.5 text-body text-ink-900" data-testid="insight-next">
-      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-spark-700" aria-hidden="true" />
-      <div>
-        <p className="text-caption font-bold uppercase tracking-wide text-spark-700">What to do next</p>
-        <div>{children}</div>
-      </div>
+    <div className="grid content-start gap-1 rounded-[18px] border border-hairline bg-card px-3.5 py-3" data-testid={testId}>
+      <dt className="flex items-start justify-between gap-2 text-meta font-semibold text-ink-700">
+        <span>{label}</span>
+        {info && (
+          <details className="group relative" data-testid="metric-info">
+            <summary className="grid size-6 cursor-pointer list-none place-items-center rounded-full text-ink-400 hover:text-ink-700 [&::-webkit-details-marker]:hidden">
+              <Info className="size-4" aria-hidden="true" />
+              <span className="sr-only">About {label.toLowerCase()}</span>
+            </summary>
+            <p className="absolute right-0 z-10 mt-1 w-56 rounded-[12px] bg-ink-900 px-3 py-2 text-caption font-normal text-paper shadow-lg">{info}</p>
+          </details>
+        )}
+      </dt>
+      {value === undefined ? (
+        <dd className="font-display text-title-lg font-extrabold text-ink-300" aria-label="Loading">
+          {LOADING}
+        </dd>
+      ) : value === null ? (
+        <dd className="py-1 text-meta font-semibold text-ink-600" data-testid="not-measured">
+          {missing}
+        </dd>
+      ) : (
+        <dd className={clsx('font-display font-extrabold tabular-nums leading-tight text-sp-ink', value.startsWith('Fewer') ? 'text-title' : 'text-title-lg')} data-testid="metric-value">
+          {value}
+        </dd>
+      )}
+      {line && <dd className="text-caption text-sp-muted">{line}</dd>}
     </div>
   )
 }
 
-/** The three approved questions (IP-8), compact: What happened, What it means, What to do next. */
-function MiniSteps({ story }: { story: Story }) {
+/** A titled block in a view: a chart or a list, one short line at most. */
+function Block({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
   return (
-    <div className="space-y-2.5" data-testid="insight-steps">
-      <div>
-        <p className="text-caption font-bold uppercase tracking-wide text-ink-600">What happened</p>
-        <div className="text-body text-ink-900">{story.happened}</div>
-      </div>
-      <div>
-        <p className="text-caption font-bold uppercase tracking-wide text-ink-600">What it means</p>
-        <p className="text-body text-ink-800">{story.means}</p>
-      </div>
-      <Next>{story.next}</Next>
+    <div className="grid gap-2.5 rounded-[18px] border border-hairline bg-card px-3.5 py-3" data-testid={testId}>
+      <h3 className="font-display text-body font-bold text-ink-900">{title}</h3>
+      {children}
     </div>
   )
 }
 
-const UNAVAILABLE = 'This isn’t available yet in the pilot.'
-
-function NotYet({ children }: { children: ReactNode }) {
+function Quiet({ children, testId = 'not-yet-measured' }: { children: ReactNode; testId?: string }) {
   return (
-    <p className="rounded-2xl bg-paper px-3 py-2 text-meta text-ink-700" data-testid="not-yet-measured">
-      <span className="font-semibold text-ink-900">Not yet measured. </span>
+    <p className="text-meta text-sp-muted" data-testid={testId}>
       {children}
     </p>
-  )
-}
-
-export function InsightsPage() {
-  const api = useAppApi()
-  const [days, setDays] = useState(7)
-  const { data, error } = useCreatorInsights(days)
-  const audience = useValue(() => api.audience(), [api])
-  return (
-    <>
-      {/* SP-UX-001 r2: the one Insights hub, opened from the chart in the header (and from your profile). Content,
-          audience, connections and performance only: points, contributions, qualification and earnings are in My Split (UX-20). */}
-      <PageHeader title="Insights" subtitle="How your posts are doing. Only you see this." />
-      <p className="-mt-2 mb-3 flex items-center gap-1.5 text-meta text-ink-600" data-testid="insights-post-hint">
-        <Eye className="size-4 shrink-0" aria-hidden="true" />
-        For one post, tap the eye on it.
-      </p>
-      <Period days={days} setDays={setDays} />
-      {data === undefined ? (
-        <Spinner label="Loading your insights…" />
-      ) : (
-        <>
-          {data === null && error !== null && <Message tone="error">{messageFor(error)}</Message>}
-          <ReachSection i={data} />
-          {/* UX-06: who viewed your posts, as totals only (nothing below 5 viewers); absent before the migration. */}
-          <AudienceSummarySection
-            renderSection={(body) => (
-              <Section title="Viewers, last 30 days" testId="audience-summary-section">
-                {body}
-              </Section>
-            )}
-          />
-          <TopPostsSection i={data} />
-          <AudienceSection i={data} a={audience} />
-          <ConnectionSection i={data} />
-        </>
-      )}
-      <p className="mt-5 text-meta text-ink-600" data-testid="insights-split-link">
-        Points and simulated rewards are in{' '}
-        <Link to="/app/split" className="font-semibold text-brand-700 underline">
-          My Split
-        </Link>
-        .
-      </p>
-    </>
-  )
-}
-
-function ReachSection({ i }: { i: CreatorInsights | null }) {
-  if (!i)
-    return (
-      <Section title="Reach" testId="attention-face">
-        <NotYet>{UNAVAILABLE}</NotYet>
-      </Section>
-    )
-  const a = i.attention
-  const story = attentionStory(i)
-  return (
-    <Section title="Reach" testId="attention-face">
-      <div className="flex items-center gap-4">
-        {a.followers > 0 && (
-          <Ring share={a.reached / a.followers} testId="reach-ring">
-            {`${pct(a.reached, a.followers)}%`}
-          </Ring>
-        )}
-        <div className="min-w-0 flex-1">
-          <Stats
-            rows={[
-              ['Posts', a.posts],
-              ['Followers', a.followers],
-              ['Viewers', a.reached],
-            ]}
-          />
-        </div>
-      </div>
-      {/* Being in followers' Home and being seen are different things: only the second is a figure. */}
-      <p className="rounded-2xl bg-paper px-3 py-2.5 text-meta text-ink-700" data-testid="coverage-vs-reach">
-        {a.followers === 0
-          ? 'Reach is not yet measured. It starts with your first followers.'
-          : `${a.reached} of ${a.followers} ${a.followers === 1 ? 'follower' : 'followers'} saw a post (${pct(a.reached, a.followers)}%).`}
-      </p>
-      {a.posts === 0 ? (
-        <Next>
-          Reach starts with your first post.{' '}
-          <Link to="/app/new" className="font-semibold text-brand-700 underline">
-            Create a post
-          </Link>
-        </Next>
-      ) : (
-        <MiniSteps story={story} />
-      )}
-    </Section>
-  )
-}
-
-/**
- * Top posts (UX-24): app_my_top_posts, only posts at or above the 5-viewer
- * threshold, each opening its Post insights. Before the refinement migration,
- * app_creator_insights' list with anything under the threshold left out.
- */
-function TopPostsSection({ i }: { i: CreatorInsights | null }) {
-  const api = useAppApi()
-  const [top, setTop] = useState<{ data?: TopPosts | null; error?: unknown }>({})
-  const load = useCallback(() => {
-    setTop({})
-    api.myTopPosts(30).then(
-      (data) => setTop({ data }),
-      (error) => setTop({ error }),
-    )
-  }, [api])
-  useEffect(load, [load])
-  const fallback = (i?.attention.top_posts ?? []).filter((p) => Number(p.views) >= VIEWER_THRESHOLD)
-  const rows: Array<{ id: string; excerpt: string; viewers: number; engaged: number | null; rate: number | null }> =
-    top.data != null
-      ? top.data.posts.map((p) => ({ id: p.id, excerpt: p.excerpt, viewers: p.uniqueViewers, engaged: p.engagedViewers, rate: p.engagementRate }))
-      : fallback.map((p) => ({ id: p.id, excerpt: p.excerpt, viewers: p.views, engaged: null, rate: null }))
-  const below = top.data?.belowThreshold ?? 0
-  const threshold = top.data?.threshold ?? VIEWER_THRESHOLD
-  const max = Math.max(1, ...rows.map((r) => r.viewers))
-  const empty =
-    below > 0
-      ? `Your top posts show here once a post reaches ${threshold} viewers. This protects viewers’ privacy.`
-      : !i && top.data == null
-        ? UNAVAILABLE
-        : top.data != null && top.data.posts.length === 0
-          ? 'No posts in the last 30 days. Your top posts will show here.'
-          : `Your top posts will show here once a post reaches ${threshold} viewers.`
-  return (
-    <Section title="Top posts" testId="content-insights">
-      {top.data === undefined && top.error === undefined ? (
-        <Spinner label="Loading your top posts…" />
-      ) : top.error !== undefined && rows.length === 0 ? (
-        <Message tone="error">{messageFor(top.error)}</Message>
-      ) : rows.length === 0 ? (
-        <>
-          <NotYet>{empty}</NotYet>
-          <Next>
-            Give each post a topic so people who care about it can find it in Discover.{' '}
-            <Link to="/app/new" className="font-semibold text-brand-700 underline">
-              Create a post
-            </Link>
-          </Next>
-        </>
-      ) : (
-        <>
-          <ol className="grid gap-3" data-testid="top-posts">
-            {rows.map((p, n) => (
-              <li key={p.id} data-testid="top-post">
-                <Link to={postInsightsPath(p.id)} className="group grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-2xl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-                  <span className="flex items-baseline gap-2">
-                    <span className="font-display text-meta font-extrabold text-ink-500" aria-hidden="true">
-                      {n + 1}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-900 group-hover:underline">{p.excerpt || 'A post without text'}</span>
-                    <ChevronRight className="size-4 shrink-0 self-center text-ink-500" aria-hidden="true" />
-                  </span>
-                  <span className="h-2 rounded-full bg-ink-100" aria-hidden="true">
-                    <span className="block h-2 rounded-full bg-brand-600" style={{ width: `${(100 * p.viewers) / max}%` }} />
-                  </span>
-                  <span className="text-meta text-ink-600">
-                    {p.viewers} {p.viewers === 1 ? 'viewer' : 'viewers'}
-                    {p.engaged !== null && ` · ${p.engaged} engaged`}
-                    {p.rate !== null && ` · ${Math.round(Math.max(0, Math.min(1, p.rate)) * 100)}% engagement`}
-                    <span className="sr-only">, see Post insights</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          {below > 0 && (
-            <p className="text-meta text-ink-600" data-testid="top-posts-below">
-              {below} {below === 1 ? 'post has' : 'posts have'} fewer than {threshold} viewers, so {below === 1 ? 'it isn’t' : 'they aren’t'} listed.
-            </p>
-          )}
-          <p className="text-meta text-ink-600" data-testid="top-posts-vocabulary">
-            Viewers: each person counts once. Total views: {NOT_MEASURED}.
-          </p>
-        </>
-      )}
-    </Section>
   )
 }
 
@@ -514,87 +335,292 @@ function Bars({ rows }: { rows: Array<[string, number]> }) {
   return (
     <ul className="space-y-2">
       {rows.map(([label, n]) => (
-        <li key={label} className="grid grid-cols-[7rem_1fr_2rem] items-center gap-2 text-body">
-          <span className="text-ink-800">{label}</span>
+        <li key={label} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-body">
+          <span className="truncate text-ink-800">{label}</span>
           <span className="h-2.5 rounded-full bg-ink-100" aria-hidden="true">
             <span className="block h-2.5 rounded-full bg-brand-600" style={{ width: `${(100 * n) / max}%` }} />
           </span>
-          <span className="text-right font-semibold tabular-nums text-ink-900">{n}</span>
+          <span className="text-right font-semibold tabular-nums text-ink-900">{fmtCount(n)}</span>
         </li>
       ))}
     </ul>
   )
 }
 
-function AudienceSection({ i, a }: { i: CreatorInsights | null; a: Audience | null | undefined }) {
-  const story = a ? audienceStory(a) : null
-  const att = i?.attention
-  if (!i && !a)
-    return (
-      <Section title="Audience" testId="audience-insight">
-        <NotYet>{a === undefined ? 'Loading…' : UNAVAILABLE}</NotYet>
-      </Section>
-    )
+const REACHED_INFO = 'Each person who saw at least half of one of your posts on screen, or opened one, in this period. Each person counts once.'
+const ENGAGED_INFO = 'Each person who liked, commented, saved, reposted, shared or watched one of your posts through. Each person counts once.'
+const RETURNING_INFO = 'People who viewed your posts on 2 or more days in this period.'
+const FOLLOWERS_SAW_INFO = 'Your followers who saw at least one of your posts in this period.'
+
+type HubData = {
+  days: number
+  i: CreatorInsights | null | undefined
+  error: unknown
+  audience: Audience | null | undefined
+  summary: AudienceSummary | null | undefined
+  top: TopPosts | null | undefined
+  topics: Topic[] | null | undefined
+}
+
+export function InsightsPage() {
+  const api = useAppApi()
+  const [days, setDays] = useState<number>(28)
+  const { data: i, error } = useCreatorInsights(days)
+  const audience = useValue(() => api.audience(), [api])
+  const summary = useValue(() => api.myAudienceSummary(days), [api, days])
+  const top = useValue(() => api.myTopPosts(days), [api, days])
+  const topics = useValue(() => api.topics(), [api])
+  const d: HubData = { days, i, error, audience, summary, top, topics }
   return (
-    <Section title="Audience" testId="audience-insight">
-      <Stats
-        rows={[
-          // Followers and new followers for the chosen period, from the same read as Reach; the audience read adds the rest.
-          ['Followers', att ? att.followers : (a?.followerCount ?? 0)],
-          [att ? 'New this period' : 'New in 7 days', att ? att.new_followers : (a?.newFollowers7d ?? 0)],
-          ['In your Clique', a ? a.cliqueCount : (i?.retention.clique ?? 0)],
-          ['Active supporters', a ? a.activeSupporterCount : (i?.retention.active_supporters ?? 0)],
+    <>
+      {/* SP-UX-001 r2: the one Insights hub, opened from the chart in the header. Content, audience and performance
+          only: points, contributions, qualification and earnings are in My Split (UX-20), linked from Overview. */}
+      <PageHeader title="Insights" subtitle="How your posts are doing. Only you see this." />
+      <p className="-mt-2 mb-3 flex items-center gap-1.5 text-meta text-ink-600" data-testid="insights-post-hint">
+        <Eye className="size-4 shrink-0" aria-hidden="true" />
+        For one post, tap the eye on it.
+      </p>
+      <Period days={days} setDays={setDays} />
+      {i === null && error !== null && <Message tone="error">{messageFor(error)}</Message>}
+      <SwipeViews
+        prefix="hub"
+        label="Insights views"
+        views={[
+          { id: 'overview', label: 'Overview', body: <HubOverview d={d} /> },
+          { id: 'audience', label: 'Audience', body: <HubAudience d={d} /> },
+          { id: 'content', label: 'Content', body: <HubContent d={d} /> },
         ]}
       />
-      {att && att.new_followers > 0 ? (
-        <div>
-          <h3 className="mb-2 font-semibold text-ink-900">
-            Where your {att.new_followers === 1 ? 'new follower' : `${att.new_followers} new followers`} came from
-          </h3>
-          <Bars
-            rows={Object.entries(att.sources)
-              .sort((x, y) => y[1] - x[1])
-              .map(([k, n]) => [SOURCE_LABEL[k] ?? k, n])}
-          />
-        </div>
-      ) : (
-        <NotYet>Where new followers find you (Discover, search, a post, your profile) appears here once someone follows you.</NotYet>
-      )}
-      {/* Support intentions (non-binding, monthly amounts) live in My Split, "Potential monthly support" (decision 5). */}
-      {story ? <MiniSteps story={story} /> : <Next>Post with a topic and share your profile link: followers come from Discover, search and shared posts.</Next>}
-    </Section>
+      <p className="mt-3 flex items-center gap-1.5 text-meta text-ink-600" data-testid="no-identities">
+        <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+        {NO_IDENTITIES}
+      </p>
+    </>
   )
 }
 
-function ConnectionSection({ i }: { i: CreatorInsights | null }) {
-  if (!i)
-    return (
-      <Section title="Returning followers" testId="retention-face">
-        <NotYet>{UNAVAILABLE}</NotYet>
-      </Section>
-    )
-  const r = i.retention
-  const story = retentionStory(i)
+/** People reached and engaged come from the viewer summary (suppressed below 5 by the server). */
+function summaryFigure(s: AudienceSummary | null | undefined, pick: (s: AudienceSummary) => number | null): string | null | undefined {
+  if (s === undefined) return undefined
+  if (s === null) return null
+  if (s.suppressed || s.uniqueViewers === null) return `Fewer than ${s.threshold || PEOPLE_MINIMUM}`
+  const v = pick(s)
+  return v === null ? null : fmtCount(Math.max(0, v))
+}
+
+function followersOf(d: HubData): number | null | undefined {
+  if (d.audience) return d.audience.followerCount
+  if (d.i) return d.i.attention.followers
+  return d.audience === undefined || d.i === undefined ? undefined : null
+}
+
+function HubOverview({ d }: { d: HubData }) {
+  const s = d.summary
+  const followers = followersOf(d)
+  const a = d.i?.attention
+  const split = s && !s.suppressed && s.followerViewers !== null && s.nonFollowerViewers !== null ? s : null
   return (
-    <Section title="Returning followers" testId="retention-face">
-      <Stats
-        rows={[
-          ['Engaged followers this week', r.connections_this_week],
-          ['Last week', r.connections_last_week],
-          ['Active supporters', r.active_supporters],
-          ['Came back 2+ days', r.returning],
-        ]}
-      />
-      <details className="text-meta text-ink-700">
-        <summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold text-brand-700">What counts</summary>
-        <p className="mt-1">Followers who commented, saved, reposted, shared or opened a post. Reading time isn’t measured yet, so this can only be an undercount.</p>
-      </details>
-      {r.followers === 0 ? (
-        <Next>Connections start with your first followers. Post with a topic so Discover can show your work to people who care about it.</Next>
-      ) : (
-        <MiniSteps story={story} />
+    <div className="grid gap-3" data-testid="hub-overview">
+      <dl className="grid grid-cols-2 gap-2.5">
+        <Metric label="People reached" value={summaryFigure(s, (x) => x.uniqueViewers)} info={REACHED_INFO} testId="hub-reached" line={`Last ${d.days} days`} />
+        <Metric
+          label="Followers"
+          value={followers === undefined ? undefined : followers === null ? null : fmtCount(followers)}
+          testId="hub-followers"
+          line={a ? <FollowerChange n={a.new_followers} before={a.new_followers_before} /> : undefined}
+        />
+        <Metric label="People engaged" value={summaryFigure(s, (x) => x.engagedViewers)} info={ENGAGED_INFO} testId="hub-engaged" line={`Last ${d.days} days`} />
+        {/* A dl holds only term and value pairs: the Earnings link is the value of its own pair. */}
+        <div className="grid">
+          <dt className="sr-only">My Split</dt>
+          <dd className="grid">
+            <SplitTile />
+          </dd>
+        </div>
+      </dl>
+      {split && (
+        <Block title="Who you reached" testId="hub-reached-split">
+          <SplitBar left={{ label: 'Followers', value: split.followerViewers! }} right={{ label: 'Not following', value: split.nonFollowerViewers! }} />
+        </Block>
       )}
-    </Section>
+      {d.i && d.i.attention.posts === 0 && (
+        <p className="text-meta text-ink-600" data-testid="hub-first-post">
+          Insights start with your first post.{' '}
+          <Link to="/app/new" className="font-semibold text-brand-700 underline">
+            Create a post
+          </Link>
+        </p>
+      )}
+    </div>
+  )
+}
+
+function FollowerChange({ n, before }: { n: number; before: number }) {
+  return (
+    <span data-testid="hub-followers-change">
+      <span className={clsx('font-semibold', n > before ? 'text-success' : 'text-ink-700')}>+{fmtCount(n)} new</span> · {fmtCount(before)} the period before
+    </span>
+  )
+}
+
+/** Simulated earnings live in My Split (UX-20): a link-out, labelled Simulated, never an amount here. */
+function SplitTile() {
+  return (
+    <Link
+      to="/app/split"
+      className="grid content-start gap-1 rounded-[18px] border border-hairline bg-card px-3.5 py-3 hover:bg-ink-50"
+      data-testid="insights-split-link"
+    >
+      <span className="text-meta font-semibold text-ink-700">Earnings</span>
+      <span className="justify-self-start rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Simulated</span>
+      <span className="mt-auto inline-flex items-center gap-1 text-meta font-semibold text-brand-700">
+        In My Split <ChevronRight className="size-4" aria-hidden="true" />
+      </span>
+    </Link>
+  )
+}
+
+function HubAudience({ d }: { d: HubData }) {
+  const i = d.i
+  const a = d.audience
+  const followers = followersOf(d)
+  const clique = a ? a.cliqueCount : i ? i.retention.clique : d.audience === undefined || d.i === undefined ? undefined : null
+  const loading = i === undefined
+  const reached = i ? i.attention.reached : null
+  const reachedShown = loading ? undefined : peopleFigure(reached)
+  const showRing = i && i.attention.followers > 0 && reached !== null && reached >= PEOPLE_MINIMUM
+  const minimum = followSourceMinimum(a?.followSourceMinimum)
+  const sources = i ? Object.entries(suppressFollowSources(i.attention.sources, minimum)).sort((x, y) => y[1] - x[1]) : []
+  return (
+    <div className="grid gap-3" data-testid="hub-audience">
+      <dl className="grid grid-cols-2 gap-2.5">
+        <Metric label="Followers" value={followers === undefined ? undefined : followers === null ? null : fmtCount(followers)} testId="hub-audience-followers" />
+        <Metric label="Clique members" value={clique === undefined ? undefined : clique === null ? null : fmtCount(clique)} testId="hub-clique" />
+        <Metric label="Returning audience" value={loading ? undefined : peopleFigure(i?.retention.returning)} info={RETURNING_INFO} testId="hub-returning" line="Viewed on 2 or more days" />
+        <Metric label="Followers who saw a post" value={reachedShown} info={FOLLOWERS_SAW_INFO} testId="hub-followers-reached" line={`Last ${d.days} days`} />
+      </dl>
+      {showRing && (
+        <Block title="Share of followers reached" testId="reach-share">
+          <div className="flex items-center gap-4">
+            <Ring share={i.attention.reached / i.attention.followers} testId="reach-ring">
+              {`${pct(i.attention.reached, i.attention.followers)}%`}
+            </Ring>
+            <p className="text-meta text-ink-700" data-testid="coverage-vs-reach">
+              {fmtCount(i.attention.reached)} of {fmtCount(i.attention.followers)} followers saw a post.
+            </p>
+          </div>
+        </Block>
+      )}
+      <Block title="Where new followers came from" testId="follow-sources">
+        {loading ? (
+          <Quiet testId="follow-sources-loading">{LOADING}</Quiet>
+        ) : !i ? (
+          <Quiet>{NOT_MEASURED}</Quiet>
+        ) : sources.length > 0 ? (
+          <Bars rows={sources.map(([k, n]) => [SOURCE_LABEL[k] ?? k, n])} />
+        ) : i.attention.new_followers > 0 ? (
+          <Quiet>Shown once at least {minimum} new followers come from one place. This protects their privacy.</Quiet>
+        ) : (
+          <Quiet>Not measured yet. Appears once someone follows you.</Quiet>
+        )}
+      </Block>
+    </div>
+  )
+}
+
+type TopRow = { id: string; excerpt: string; reached: number; engaged: number | null; topic: string | null }
+
+function HubContent({ d }: { d: HubData }) {
+  const i = d.i
+  const t = d.top
+  // Before the refinement migration: app_creator_insights' list, with anything under the threshold left out.
+  const fallback = (i?.attention.top_posts ?? []).filter((p) => Number(p.views) >= VIEWER_THRESHOLD)
+  const rows: TopRow[] =
+    t != null
+      ? t.posts.map((p) => ({ id: p.id, excerpt: p.excerpt, reached: p.uniqueViewers, engaged: p.engagedViewers, topic: p.topic }))
+      : fallback.map((p) => ({ id: p.id, excerpt: p.excerpt, reached: p.views, engaged: null, topic: p.topic }))
+  const loading = t === undefined && i === undefined
+  const below = t?.belowThreshold ?? 0
+  const threshold = t?.threshold ?? VIEWER_THRESHOLD
+  const max = Math.max(1, ...rows.map((r) => r.reached))
+  const label = (slug: string) => d.topics?.find((x) => x.slug === slug)?.label ?? null
+  const byTopic = new Map<string, number>()
+  for (const r of rows) {
+    const name = r.topic ? label(r.topic) : null
+    if (name) byTopic.set(name, (byTopic.get(name) ?? 0) + r.reached)
+  }
+  const topics = [...byTopic.entries()].sort((x, y) => y[1] - x[1])
+  const r = i?.retention
+  return (
+    <div className="grid gap-3" data-testid="content-insights">
+      <Block title="Top posts" testId="hub-top-posts">
+        {loading ? (
+          <Quiet testId="top-posts-loading">{LOADING}</Quiet>
+        ) : rows.length === 0 ? (
+          <Quiet>
+            {below > 0
+              ? `Not measured yet. Your top posts show here once a post reaches ${threshold} people. This protects their privacy.`
+              : i === null && t === null
+                ? `${NOT_MEASURED}.`
+                : `Not measured yet. Your top posts show here once a post reaches ${threshold} people.`}
+          </Quiet>
+        ) : (
+          <>
+            <ol className="grid gap-2.5" data-testid="top-posts">
+              {rows.map((p, n) => (
+                <li key={p.id} data-testid="top-post">
+                  <Link to={postInsightsPath(p.id)} className="group grid gap-1.5 rounded-2xl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-display text-meta font-extrabold text-ink-500" aria-hidden="true">
+                        {n + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-semibold text-ink-900 group-hover:underline">{p.excerpt || 'A post without text'}</span>
+                      <ChevronRight className="size-4 shrink-0 self-center text-ink-500" aria-hidden="true" />
+                    </span>
+                    <span className="h-2 rounded-full bg-ink-100" aria-hidden="true">
+                      <span className="block h-2 rounded-full bg-brand-600" style={{ width: `${(100 * p.reached) / max}%` }} />
+                    </span>
+                    <span className="text-meta text-ink-600">
+                      {fmtCount(p.reached)} reached
+                      {p.engaged !== null && ` · ${fmtCount(p.engaged)} engaged`}
+                      <span className="sr-only">, see Post insights</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            {below > 0 && (
+              <p className="text-caption text-sp-muted" data-testid="top-posts-below">
+                {below} more {below === 1 ? 'post' : 'posts'} reached fewer than {threshold} people, so {below === 1 ? 'it isn’t' : 'they aren’t'} listed.
+              </p>
+            )}
+          </>
+        )}
+      </Block>
+      <Block title="Topics of your top posts" testId="hub-topics">
+        {topics.length > 0 ? <Bars rows={topics} /> : <Quiet>{rows.length > 0 ? 'Not measured yet. Add a topic to your posts.' : `${NOT_MEASURED}.`}</Quiet>}
+      </Block>
+      <Block title="Change over the period" testId="hub-change">
+        {i === undefined ? (
+          <Quiet testId="hub-change-loading">{LOADING}</Quiet>
+        ) : !i || !r ? (
+          <Quiet>{NOT_MEASURED}.</Quiet>
+        ) : (
+          <dl className="grid grid-cols-2 gap-2.5">
+            <div data-testid="change-followers">
+              <dt className="text-caption text-sp-muted">New followers</dt>
+              <dd className="font-display text-title font-extrabold tabular-nums text-sp-ink">+{fmtCount(i.attention.new_followers)}</dd>
+              <dd className="text-caption text-sp-muted">{fmtCount(i.attention.new_followers_before)} the period before</dd>
+            </div>
+            <div data-testid="change-engaged">
+              <dt className="text-caption text-sp-muted">Engaged followers this week</dt>
+              <dd className="font-display text-title font-extrabold tabular-nums text-sp-ink">{peopleFigure(r.connections_this_week)}</dd>
+              <dd className="text-caption text-sp-muted">{peopleFigure(r.connections_last_week)} last week</dd>
+            </div>
+          </dl>
+        )}
+      </Block>
+    </div>
   )
 }
 

@@ -446,7 +446,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     expect(screen.getByTestId('policies')).toBeTruthy()
     fill()
     await screen.findByTestId('register-sent')
-    const accepted = { wording: 'policies-v1', terms: '1.0-interim', privacy: '1.0-interim', standards: '1.0-interim', rewards: '1.1-interim' }
+    const accepted = { wording: 'policies-v1', terms: '1.0-interim', privacy: '1.2-interim', standards: '1.0-interim', rewards: '1.3-interim' }
     expect(client.auth.signUp).toHaveBeenCalledWith({
       email: 'new@example.test',
       password: 'a-long-password-1',

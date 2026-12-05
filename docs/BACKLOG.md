@@ -41,3 +41,12 @@ deployments and acceptance gates.
 | Publish the photo privacy wording | 5.3 | draft in `docs/PRIVACY-NOTICE-PILOT-PHOTOS-DRAFT.md`, with notes for review; publish with the feedback wording **before external invitations** |
 | A workflow to run the photo cleanup schedule script | 5.3 | today the founder runs it once with psql (`docs/PHOTOS.md`); a manual staging workflow could replace that |
 | Photo full copy at 1280 px | 5.3 | only if the hosted processing check fails at 1600 px |
+
+## After SP-UX-003 (founder, Dec 5, 2026; not in this release)
+
+| Item | Area | Notes |
+|---|---|---|
+| Historical reach trends | Intelligence | People reached over time in Insights. Needs reach recorded per week; today only period totals exist, so nothing is drawn rather than invented |
+| Weekly audience growth chart | Intelligence | Followers gained per week, on the Audience view. Same per-week data need |
+| Trending content discovery | Discover | Posts gaining authentic engagement momentum (recent saves, meaningful comments, reposts from distinct members), not popularity or follower counts alone; same eligibility and safety rules as For you |
+| New creators discovery | Discover | Fair exposure for emerging creators, shown in the approved People grid |

@@ -1,7 +1,7 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Check, ChevronRight, Pause } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CalendarCheck, Check, CircleCheck, Pause, UserPlus, Users } from 'lucide-react'
 import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
@@ -12,7 +12,7 @@ import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
 import { BoostStatusPill, BoostStatusSection, toBoostView, type BoostView } from './boostStatus'
 import type { EarningStatus, LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { HOW_POINTS_WORK, POINTS_DETAILS, POINTS_LEAD, POINTS_PILOT_LINE, earningStatusLabel, pendingLine, todayFrom } from './loyaltyCopy'
+import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, earningStatusLabel, howPointsSteps, pendingLine, todayFrom, type HowPointsStep } from './loyaltyCopy'
 
 /**
  * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
@@ -47,6 +47,8 @@ export type LoyaltyAccount = {
   lifetime: number | null
   periodEligible: number | null
   simulatedEarningsCents: number | null
+  /** The loyalty configuration's base points per qualifying post (How points work); null where not returned. */
+  basePoints?: number | null
 }
 
 type Ctx = {
@@ -203,6 +205,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
               lifetime: features.rewardsConsolidated === true ? balance.lifetime : null,
               periodEligible: features.rewardsConsolidated === true ? balance.periodEligible : null,
               simulatedEarningsCents: features.rewardsConsolidated === true ? balance.simulatedEarningsCents : null,
+              basePoints: summary?.basePoints ?? null,
             }
           : null,
       )
@@ -552,7 +555,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
   )
 }
 
-/** The chip's sheet with clique_loyalty on: the balance, pending apart, the earning status and R11's three instructions. */
+/** The chip's sheet with clique_loyalty on: the balance, pending apart, the earning status and D3's four steps (How points work). */
 function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; open: boolean; onClose: () => void }) {
   const status = earningStatusLabel(account.earningStatus)
   return (
@@ -596,57 +599,95 @@ function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; ope
   )
 }
 
-/** Where "How points work" is in full: My Split's section (10a), with what counts. */
-export const HOW_POINTS_HREF = '/app/split#how-points-work'
+/** Each step's icon and its tinted circle (D3 preview 08). */
+const STEP_LOOK: Record<HowPointsStep['key'], { Icon: typeof Users; tint: string }> = {
+  clique: { Icon: Users, tint: 'bg-brand-50 text-brand-700' },
+  posts: { Icon: BookOpen, tint: 'bg-success-tint text-success' },
+  consistent: { Icon: CalendarCheck, tint: 'bg-sp-secondary-tint text-sp-secondary-text' },
+  invite: { Icon: UserPlus, tint: 'bg-spark-50 text-spark-700' },
+}
 
 /**
- * The lead and R11's three instructions (My Split, Boost your score, Help; the chip's sheet). In full it also holds
- * what counts (the detail behind the lead, folded) and the Rewards Rules; compact, a plain "How points work" link.
+ * D3 "How points work" (SP-UX-003 UX-06): the lead, four steps with their values, no like or comment needed, the
+ * simulated line and the Rewards Rules link, always visible. One component everywhere points are explained (the
+ * chip's sheet, My Split, Boost your score, Help, setup); the detailed rules are the Rewards Rules, not repeated
+ * here. The two figures are the server's where it sends them (the configuration's base points, the schedule's
+ * referral award), else the approved 4 and 10. Compact (the sheet, setup) carries its own heading.
  */
 export function HowPointsWork({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
+  const ctx = useConnection()
+  const referral = ctx?.schedule?.find((x) => x.action === 'qualified_referral')?.general ?? null
+  const steps = howPointsSteps({ base: ctx?.loyalty?.basePoints ?? null, referral })
   return (
-    <div className={clsx('grid', compact ? 'gap-2' : 'gap-3')} data-testid="how-points-work">
-      <p className={clsx('m-0 font-semibold text-ink-900', compact ? 'text-caption' : 'text-meta')} data-testid="points-lead">
+    <div className={clsx('grid', compact ? 'gap-2.5' : 'gap-3')} data-testid="how-points-work" data-variant={compact ? 'compact' : 'full'}>
+      {compact && (
+        <h3 className="m-0 font-display text-base font-extrabold leading-snug text-ink-900" data-testid="points-title">
+          {POINTS_TITLE}
+        </h3>
+      )}
+      <p className={clsx('m-0 text-sp-muted', compact ? 'text-meta' : 'text-body')} data-testid="points-lead">
         {POINTS_LEAD}
       </p>
-      <ol className={clsx('m-0 grid list-none p-0', compact ? 'gap-2' : 'gap-3')}>
-        {HOW_POINTS_WORK.map((s) => (
-          <li key={s.key} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5" data-testid="how-points-step" data-step={s.key}>
-            <span className="mt-0.5 grid size-6 place-items-center rounded-full bg-sp-secondary-tint text-caption font-bold text-brand-700" aria-hidden="true">
-              {HOW_POINTS_WORK.indexOf(s) + 1}
-            </span>
-            <span className={clsx(compact ? 'text-caption' : 'text-meta', 'text-ink-700')}>
-              <b className="text-ink-900">{s.title}</b> {s.body}
-            </span>
-          </li>
-        ))}
+      <ol className="m-0 grid list-none divide-y divide-hairline rounded-[16px] border border-hairline bg-card p-0">
+        {steps.map((s, i) => {
+          const { Icon, tint } = STEP_LOOK[s.key]
+          return (
+            <li
+              key={s.key}
+              className={clsx('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center', compact ? 'gap-2.5 px-3 py-2.5' : 'gap-3 px-3.5 py-3')}
+              data-testid="how-points-step"
+              data-step={s.key}
+            >
+              <span className={clsx('grid shrink-0 place-items-center rounded-full', tint, compact ? 'size-9' : 'size-11')} aria-hidden="true">
+                <Icon className={compact ? 'size-[18px]' : 'size-5'} />
+              </span>
+              <span className="min-w-0">
+                <b className={clsx('block font-semibold text-ink-900', compact ? 'text-meta' : 'text-body')} data-testid="how-points-step-title">
+                  {i + 1}. {s.title}
+                </b>
+                <span className={clsx('block text-ink-700', compact ? 'text-caption' : 'text-meta')} data-testid="how-points-step-body">
+                  {s.body}
+                </span>
+              </span>
+              {s.value ? (
+                s.key === 'consistent' ? (
+                  <span className="rounded-full bg-sp-secondary-tint px-2.5 py-1 text-caption font-bold text-sp-secondary-text" data-testid="how-points-value">
+                    {s.value}
+                  </span>
+                ) : (
+                  <span className="grid justify-items-center text-center" data-testid="how-points-value">
+                    <b className={clsx('font-display font-extrabold leading-none tabular-nums text-spark-700', compact ? 'text-title' : 'text-title-lg')}>{s.value}</b>
+                    <span className="text-caption font-semibold uppercase tracking-[0.08em] text-sp-muted">points</span>
+                  </span>
+                )
+              ) : (
+                <span aria-hidden="true" />
+              )}
+            </li>
+          )
+        })}
       </ol>
-      {compact ? (
-        <Link to={HOW_POINTS_HREF} onClick={onNavigate} className="justify-self-start text-caption font-semibold text-brand-700 underline underline-offset-2" data-testid="how-points-link">
-          How points work
-        </Link>
-      ) : (
-        <details className="group rounded-[12px] border border-hairline" data-testid="points-details">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-meta font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
-            What counts
-            <ChevronRight className="size-4 text-ink-400 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
-          </summary>
-          <ul className="m-0 grid list-disc gap-1.5 pb-3 pl-7 pr-3 text-meta text-ink-700">
-            {POINTS_DETAILS.map((d) => (
-              <li key={d.key} data-testid="points-detail" data-detail={d.key}>
-                {d.text}
-              </li>
-            ))}
-          </ul>
-          <p className="m-0 px-3 pb-3 text-meta text-ink-700">
-            See also the{' '}
-            <a href="/rewards-rules" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">
-              Rewards Rules
-            </a>
-            .
-          </p>
-        </details>
-      )}
+      <p
+        className={clsx('m-0 flex items-center gap-2 rounded-[14px] bg-success-tint font-semibold text-ink-900', compact ? 'px-3 py-2 text-meta' : 'px-3.5 py-2.5 text-body')}
+        data-testid="points-no-engagement"
+      >
+        <CircleCheck className="size-5 shrink-0 text-success" aria-hidden="true" />
+        {POINTS_NO_ENGAGEMENT_LINE}
+      </p>
+      <p className="m-0 text-center text-caption text-sp-muted" data-testid="points-simulated">
+        {POINTS_SIMULATED_LINE}
+      </p>
+      <a
+        href={REWARDS_RULES_HREF}
+        target="_blank"
+        rel="noreferrer"
+        onClick={onNavigate}
+        className="inline-flex min-h-10 items-center justify-center gap-1 justify-self-center text-meta font-semibold text-brand-700 underline underline-offset-2"
+        data-testid="points-rules-link"
+      >
+        {REWARDS_RULES_LINK}
+        <ArrowUpRight className="size-4" aria-hidden="true" />
+      </a>
     </div>
   )
 }
