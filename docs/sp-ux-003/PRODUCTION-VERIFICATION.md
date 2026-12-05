@@ -138,28 +138,43 @@ privacy `1.2-interim` (members accept it once), then turn on
 `follow_lists_public` in Control Center. The blocking, visibility and moderation
 rules are already enforced by the server (`app_member_follow_list`).
 
-## 4. Release order for reading-v3 and Rewards Rules 1.3-interim (D1)
+## 4. Release order: reading-v3, Rewards Rules 1.3-interim, Privacy Notice 1.2-interim (D1, D6)
 
-Sign-up and continued membership need the accepted versions to match
-`ops.policy_requirements` exactly, so the new rules text and the database
-requirement go out together. Awaiting founder approval: the 1.3-interim text
-(`docs/policies/interim-1.0/REWARDS-RULES.md`, section 5 and "What changed")
-and its effective date (December 8, 2026, a placeholder that moves with the
-release).
+Approved by the founder on December 5, 2026: Rewards Rules 1.3-interim (section 5
+and "What changed") and Privacy Notice 1.2-interim (the Followers and Following
+line in section 3 above). Both are published in the same release and required
+in one call, so members go through one acceptance screen. Sign-up and continued
+membership need the accepted versions to match `ops.policy_requirements`
+exactly, so the text and the requirement go out minutes apart.
 
-1. Apply migration `20270118000000_reading_v3.sql` with the member Production
-   migration workflow. It adds `reading-v3` and the server-side one-post-at-a-time
-   rule; existing balances and awards are untouched.
-2. Merge the release into `main` so the 1.3-interim text and the new client
-   tracker deploy.
-3. Within a minute or two, in the SQL Editor (use the terms, privacy and
-   standards versions the query in section 1 shows):
+**Effective date.** Both texts say December 6, 2026, the day expected for step 3.
+The effective date is the day both are required on Production: if step 3 happens
+on another day, change the date in the release PR into `main` (both headers, the
+privacy notice's section 11 line, `docs/policies/interim-1.0/README.md` and the
+two pinned tests in `src/public`).
+
+1. Apply migration `20270118000000_reading_v3.sql` (and the Discover migration
+   `20270118100000_discover_eligibility.sql`) with the member Production
+   migration workflow. `reading-v3` goes into `sim.reading_settings`, and
+   `sim.reading_rules_current()` maps only `reading-v1` to `reading-v2`, so v3 is
+   the rule in force whatever the handover state (tested both ways:
+   `supabase/tests-local/680_reading_v3.sql`, `supabase/tests/084_reading_v3.sql`).
+   Balances, awards and sessions already opened are untouched.
+2. Merge the release into `main`: the two texts and the new app deploy.
+3. Within a minute or two, in the SQL Editor:
 
 ```sql
-select ops.set_policy_requirements('founder', '1.0-interim', '1.1-interim', '1.0-interim', '1.3-interim',
-  'SP-UX-003 D1: Rewards Rules 1.3-interim, qualified views need real attention (reading-v3)');
+select ops.set_policy_requirements('founder', '1.0-interim', '1.2-interim', '1.0-interim', '1.3-interim',
+  'SP-UX-003: Privacy Notice 1.2-interim (Followers and Following) and Rewards Rules 1.3-interim (reading-v3)');
 ```
 
-4. Run the section 1 query again: `reading_in_force.version` is `reading-v3` and
-   `policy_required.rewards.version` is `1.3-interim`. A day later its
-   `baseline_14_days` shows the slower, steadier qualification.
+4. Control Center, Operational switches: turn on `follow_lists_public`. Reason:
+   "SP-UX-003 D6: others' Followers and Following lists (Privacy Notice 1.2 section 5)".
+5. Run the section 1 query again: `reading_in_force.version` is `reading-v3`,
+   `policy_required` shows privacy `1.2-interim` and rewards `1.3-interim`, and
+   `switches.follow_lists_public.enabled` is true.
+
+Baseline to compare against afterwards (D4, December 5, 19:10 UTC, under
+`reading-v2`): 2 qualified photo sessions, median 4.4 s; 1 qualified text
+session, median 4.3 s; 3 loyalty awards, 12 base points, 0 bonus. Too small a
+sample for conclusions; it is kept as the reference point.

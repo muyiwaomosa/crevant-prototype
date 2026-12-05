@@ -24,7 +24,7 @@ belong to an earlier release that used the same name. This directive supersedes 
 | UX-08 | Discover | **Refine** (nav, copy) + **Correct** (For you) + **Build** (People grid, Topics grid) + **Complete** (data) | Tabs already read For you · People · Topics. For you shows posts as a square tile grid with a creators rail mixed in. People is a list, with the reason "Posts about X". Topics lists 17 legacy chips with no search | For you: real post cards, no creators rail. People: 2/3/4 column grid card (cover, picture, name, posting topics, value statement, reason, Follow). Topics: searchable grid. A migration for the 22 topics in Discover and the People reason and posting topics | Frontend part yes; the 22 topics need the migration and an active taxonomy version |
 | UX-09 | Discover fallback | **Correct** | Root cause confirmed (section 5) | Eligibility fix in `app_discover_feed`, `app_discover_empty_reason`, `app_discover_content`; truthful empty state | Yes (migration plus frontend) |
 | UX-10 | Post views and metrics | **Refine** (3 of 4 exist) + **decision** (qualified viewers) | People reached and engaged (`app_post_insights_detail`), returning audience (two definitions), a card view count at 5+ viewers behind `post_viewer_counts` (off). No identifiable viewer list exists anywhere | Relabel, one definition of returning. Qualified viewers need a privacy decision (section 6) | Relabel yes. Card counts: **done on Production, Dec 5** (`post_viewer_counts` on, acceptance passed) |
-| UX-11 | Follower and following lists | **Activate** (own) / blocked (others) | `followLists.tsx` and `app_member_follow_list` on Production. Own lists work whatever the switch. Others' lists need `follow_lists_public`, off | Others' lists need one Privacy Notice line about who follows whom (DD-09; notice 1.1 has none). Then the switch | Own: already live. Others: **founder decision** on the notice line |
+| UX-11 | Follower and following lists | **Activate** (own) / blocked (others) | `followLists.tsx` and `app_member_follow_list` on Production. Own lists work whatever the switch. Others' lists need `follow_lists_public`, off | Others' lists need one Privacy Notice line about who follows whom (DD-09; notice 1.1 has none). Then the switch | Own: already live. Others: Privacy Notice 1.2-interim **approved Dec 5**, published in the release; `follow_lists_public` on once 1.2 is required |
 | UX-12 | Profile Reposts | **Activate** | "Reposts" tab, attribution, visitor rules, idempotent repost awards, all on Production. Switch `profile_reposts` off; notice 1.1 covers it | Confirm 1.1 is required, founder turns `profile_reposts` on, visitor smoke test | **Done on Production, Dec 5** (`profile_reposts` on, acceptance passed) |
 | UX-13 | Connection Score alignment | **Reconcile** + **Correct** (presentation) | Section 4 | Presentation only, no formula change; **founder decision** on the post-level figure | Yes (frontend) |
 
@@ -45,6 +45,36 @@ Already live: your own follower and following lists (UX-11).
 four functional acceptance checks passed (the phone check in
 `PRODUCTION-VERIFICATION.md` section 2). These checks are not repeated in the release
 acceptance.
+
+## 2a. D4 Production verification (complete, December 5, 2026, 19:10 UTC)
+
+* Rewards consolidated: handover recorded December 5, 07:42 UTC. Loyalty
+  `loyalty-eb2-a` in force: base 4, Boost +4, Boost Plus +10, no base or
+  ordinary caps, weekly consistency bonus budget 100, 25 earning creators,
+  336 h replacement cooldown. Rewards and emergency pauses off, no emergency
+  ceilings. The approved economic configuration is active.
+* Referrals: the legacy rule table still holds 100 / 20 / 20. It is consulted
+  only before the handover and is left unchanged as history. After the handover
+  `sim.award_core` sends both referral kinds to `sim.referral_award`
+  (20270117000000), which writes a fixed 10 points per joiner (qualified:
+  reward-eligible, pending review; own audience: recognized), with no volume
+  caps and no separate recognition (`supabase/tests-local/670_rewards_settlement.sql`
+  checks both at 10). The ledger has no post-handover referral award yet:
+  **observation item, not a release blocker**.
+* Switches on: `profile_covers`, `profile_reposts`, `post_viewer_counts`,
+  `creator_profiles`, `reading_sessions`, `clique_loyalty`, `goal_discover`,
+  `member_preferences`, `focus_areas`, `progression`. Taxonomy `tx-0.2` active, so
+  the 22 topics need no further activation. `follow_lists_public`, advertising,
+  content classification, the real AI provider and the weighted Connection
+  Score stay off.
+* Policies required: terms 1.0, privacy 1.1, standards 1.0, rewards 1.2 (all
+  interim). Next: privacy 1.2 and rewards 1.3 together (verification section 4).
+* Reading: the setting says `reading-v1`; `reading_rules_current()` reads
+  `reading-v2` (photo 2 s, text 3 to 10 s, 50% visible, 20 sessions, 30 s
+  window). `reading-v3` replaces it through the setting, before or after the
+  handover.
+* Migrations: latest 20270117000000, 73 applied.
+* Baseline kept for comparison after `reading-v3` (verification section 4).
 
 ## 3. UX-01: consumption qualification
 

@@ -1,20 +1,16 @@
-> **Interim Early Access Policy v1.1. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.2. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.1-interim | Effective date: December 5, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.2-interim | Effective date: December 6, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.1
+## What changed in version 1.2
 
-* **Viewing new posts from your Clique:** to award Clique points, our server records when a post was on your screen while you used the app. It never proves you read or watched anything, and it isn't used for ads, Discover or creator insights (sections 2 and 3).
-* **Clique points and Boost:** we keep a record of the points you earn, your progress with each creator and any review (section 2).
-* **What matters to you:** you can tell us about yourself, your interests and the areas of life you care about. Some areas (relationships and family, money, health, faith, cultural community) are saved only with your consent (sections 2, 3 and 8).
-* **Creator profiles:** creators can describe what they post about and why. It's private unless the creator chooses to show it (section 5).
-* **Discover "For you":** Discover can use what you told us to suggest posts, and explains each suggestion. It never uses your likes, views, points or ads (section 3).
-* **Cover images, view counts and your Reposts list** (sections 2, 5 and 10).
-* **The official Splitpost account:** new members follow it automatically and can unfollow it (section 5).
+* **Followers and Following:** members who can see your profile can see who you follow and who follows you (section 5).
+
+The changes made in version 1.1 are listed in section 11; the 1.1 text is kept on file.
 
 ## 1. Who we are
 
@@ -73,6 +69,7 @@ We never collect payment details. We don't sell personal information.
 
 * Your profile, posts and comments are visible to signed-in members, except people you've blocked (and people who blocked you). Your cover image is shown the same way, never to people without an account, and not while your profile is hidden after a report.
 * The posts you repost are listed on your profile, under Reposts, for signed-in members who can see your profile.
+* Who you follow and who follows you are listed on your profile for signed-in members who can see your profile. People you've blocked (and people who blocked you) aren't listed and can't see your lists, and accounts hidden after a report aren't listed.
 * Members who can see a post see how many different people viewed it, once at least 5 have. Nobody sees who viewed a post. Creators see where new followers came from only in groups of at least 5.
 * **Your viewing signals, Clique points, Boost and slots** are visible to you and to authorized Splitpost staff, not to other members. Creators don't see who gave them Boost.
 * **What matters to you** is private to you. Nobody else sees it, including creators.
@@ -144,6 +141,8 @@ When you delete your account, we remove your profile, posts, comments, follows a
 We publish every new version with a new version number and date. If a change affects how we use information you've already given us, we'll ask you to accept it first.
 
 **Version 1.1-interim (December 5, 2026):** adds viewing signals and Clique points (sections 2, 3 and 10), what matters to you and its consents, creator profiles, Discover "For you" and your activity in Discover, the official account, cover images, view counts and your Reposts list.
+
+**Version 1.2-interim (December 6, 2026):** your Followers and Following lists can be seen by members who can see your profile (section 5).
 
 ## 12. Contact
 
