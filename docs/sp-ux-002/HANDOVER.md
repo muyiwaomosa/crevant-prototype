@@ -14,7 +14,14 @@ the SP-MVP-EXT-001 loyalty strategy. Main is reopened under release governance.
 Record: `RELEASE-CLOSURE.md`. Activation items carried into the revised MVP
 plan. Focus now: SP-MVP-EXT-001.
 
-## 0. Dec 4: Production release in progress (R5)
+## 00. Dec 5: R5 closed, activation track open
+
+Final check run 47452907530 passed at `main` 7a1ee2e (0 skipped, 4 held), and
+you closed R5. Activation follows `ACTIVATION-PLAN.md`: three waves, your
+Dec 5 direction recorded there, policy drafts for counsel in `policy-drafts/`.
+Nothing is switched on until you authorize each wave explicitly.
+
+## 0. Dec 4: Production release (R5, closed Dec 5)
 
 R5 statement given Dec 4, about 18:09 UTC (PR-A merged 17:53:34 UTC, before it;
 recorded as a deviation in `R5-AUTHORIZATION.md` section 8). Done: step 2
@@ -25,7 +32,7 @@ not set up), step 5 PR-B #210 (`main` 20e96f5), CI fix PR #212 (verify job
 timeout 30 minutes; `main` 7d1c075), step 6 plan 47437666488 (exactly 15),
 step 7 apply 47441635158 (passed; 133 checks; your queries: 12 switches false,
 handover not recorded, 4 held untouched), step 8 PR-C #211 (`main` 7a1ee2e).
-Now: the final `check` at 7a1ee2e. Every switch off.
+Final `check` run 47452907530 passed at 7a1ee2e (Dec 5). R5 closed. Every switch off.
 
 ## 0a. Dec 4: loyalty acceptance
 

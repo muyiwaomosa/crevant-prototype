@@ -1,7 +1,9 @@
 # SP-UX-002 implementation status
 
-Updated: Dec 4, 2026 (delegated authority, founder away). Production unchanged:
-`main` e302159, rewards paused, unified economy off, ads off, registration closed.
+Updated: Dec 5, 2026. **R5 closed (founder, Dec 5): final check run 47452907530
+passed at `main` 7a1ee2e, 0 skipped, 4 held.** Member Production: RC d4502a8, the
+15 EXT migrations applied, every EXT switch off, rewards paused, unified economy
+off, ads off, registration closed. Next: feature activation, `ACTIVATION-PLAN.md`.
 
 ## Production release (Dec 4)
 
