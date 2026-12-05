@@ -432,7 +432,7 @@ function HubOverview({ d }: { d: HubData }) {
         <Metric label="People engaged" value={summaryFigure(s, (x) => x.engagedViewers)} info={ENGAGED_INFO} testId="hub-engaged" line={`Last ${d.days} days`} />
         {/* A dl holds only term and value pairs: the Earnings link is the value of its own pair. */}
         <div className="grid">
-          <dt className="sr-only">Earnings</dt>
+          <dt className="sr-only">My Split</dt>
           <dd className="grid">
             <SplitTile />
           </dd>
