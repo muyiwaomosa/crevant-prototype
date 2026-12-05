@@ -47,6 +47,17 @@
 --      and NOT put in force (that stays the founder's audited step:
 --      select ops.set_loyalty_config('loyalty-eb2-a', 'founder', '<reason>');).
 --      sim.loyalty_emergency.thresholds_approved is unchanged (not approved).
+--   9. Rewards consolidation, part 1 (founder, Dec 5). Every change acts only
+--      once the handover is recorded (sim.legacy_content_retired()); applied
+--      with the switches off, every function answers exactly as before.
+--      F1: sim.connection_score (and so sim.qualifying_score) also counts
+--      confirmed Clique loyalty points (sim.loyalty_confirmed_points).
+--      Moderation: a hide no longer reverses fans' confirmed points
+--      (sim.loyalty_post_hidden, public.app_mod_hide: the author's own legacy
+--      points only). Safety: a block-backed removal costs no slot while the
+--      block stays, with no count limit; it lapses on unblock; a re-block
+--      within the cooldown earns no new exemption; a report-only removal keeps
+--      safety_exempt_max (sim.loyalty_safety_exempt, sim.loyalty_block_backed).
 --
 -- Privacy: labels describe a post, never a member. Nothing here reads the
 -- focus store, member preferences, aspirations or member topics, and no
@@ -781,3 +792,245 @@ where id;
 --   select ops.set_loyalty_config('loyalty-eb2-a', 'founder', '<reason>');
 -- The candidate guard concerns only the designated staging candidate (loyalty-eb2); sim.loyalty_config_roles and
 -- sim.loyalty_emergency are unchanged.
+
+-- ---------------------------------------------------------------------------
+-- 9. Rewards consolidation, part 1 (founder, Dec 5, 2026). Every change below acts only once the handover to the
+--    Clique loyalty engine is recorded (sim.legacy_content_retired(), set when clique_loyalty is first switched on):
+--    applied with the switches off, every function answers exactly as before.
+
+-- F1: the Connection Score also counts confirmed Clique loyalty points (base and bonus) after the handover. The two
+-- ledgers are separate and the handover stops legacy content points, so nothing is counted twice. Confirmed means the
+-- entry's current state is recognized or approved: never pending_review, rejected, a reversal or a reversed entry.
+-- Settlement never writes the loyalty ledger, so it never reduces the score.
+create function sim.loyalty_confirmed_points(p_member uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when sim.legacy_content_retired() then coalesce((
+    select sum(l.points) from sim.loyalty_ledger l
+    where l.member_id = p_member and l.reverses is null and l.points > 0
+      and sim.loyalty_entry_state(l.id) in ('recognized', 'approved')), 0) else 0 end::bigint;
+$$;
+revoke all on function sim.loyalty_confirmed_points(uuid) from public, anon, authenticated;
+comment on function sim.loyalty_confirmed_points(uuid) is 'Confirmed Clique loyalty points (base and bonus, current state recognized or approved) once the handover is recorded; 0 before it. Part of the Connection Score (20270117000000).';
+
+create or replace function sim.connection_score(p_member uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(l.points), 0)::bigint + sim.loyalty_confirmed_points(p_member) from sim.points_ledger l
+  where l.member_id = p_member and l.reverses is null and l.points > 0
+    and (not l.redeemable or l.economy)
+    and sim.award_state(l.id) in ('recognized', 'approved', 'settled');
+$$;
+
+-- Held loyalty points are pending_review, which is never confirmed, so the qualifying score's deduction stays the
+-- legacy one; loyalty points under review never enable qualification.
+create or replace function sim.qualifying_score(p_member uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select sim.connection_score(p_member) - coalesce((
+    select sum(l.points) from sim.points_ledger l
+    where l.member_id = p_member and l.reverses is null and l.points > 0
+      and (not l.redeemable or l.economy)
+      and sim.award_state(l.id) in ('recognized', 'approved', 'settled')
+      and sim.award_held(l.id)), 0)::bigint;
+$$;
+
+-- Moderation: after the handover, hiding a post no longer takes back the confirmed loyalty points of the members who
+-- read it (pending ones stay pending and go through the normal review). Restoring a post still gives back points an
+-- earlier hide reversed. Before the handover, exactly as 20270110000000. Reversals for fraud, duplication or
+-- ineligibility (the founder's reversal and review paths) are unchanged.
+create or replace function sim.loyalty_post_hidden()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+begin
+  if old.hidden_at is null and new.hidden_at is not null then
+    if not sim.legacy_content_retired() then
+      for r in select a.id from sim.loyalty_awards a where a.canonical_post_id = new.id or a.post_id = new.id loop
+        perform sim.loyalty_reverse_award(r.id, 'The post was hidden by moderation.', 'loyalty:hidden', 'moderation');
+      end loop;
+    end if;
+  elsif old.hidden_at is not null and new.hidden_at is null then
+    for r in
+      select l.* from sim.loyalty_ledger l join sim.loyalty_awards a on a.id = l.award_id
+      where (a.canonical_post_id = new.id or a.post_id = new.id) and l.status = 'reversal' and l.source_key like 'loyalty:hidden:%'
+        and sim.loyalty_entry_state(l.reverses) = 'reversal'
+        and l.id = (select max(x.id) from sim.loyalty_ledger x where x.reverses = l.reverses)
+    loop
+      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason, actor)
+      values (r.member_id, r.award_id, r.component, 'recognized', -r.points, r.config_version, 'loyalty:restored:' || r.id,
+              r.creator_id, r.post_id, r.reverses, 'The post was restored.', 'moderation')
+      on conflict (source_key) do nothing;
+    end loop;
+  end if;
+  return null;
+end;
+$$;
+
+-- The moderator's hide: after the handover, the legacy points reversed on a hidden post are the author's own only.
+create or replace function public.app_mod_hide(p_report uuid, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_moderator();
+  v_note text := ops.clean_note(p_note);
+  r record;
+  v_action bigint;
+  v_key text;
+begin
+  select * into r from ops.content_reports where id = p_report for update;
+  if r.id is null then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if r.target_type = 'post' then
+    update social.posts set hidden_at = pg_catalog.now(), deleted_at = pg_catalog.now()
+    where id = r.target_id and deleted_at is null;
+    if not found then
+      raise exception 'not_live' using errcode = 'P0001', detail = 'This post is already hidden or deleted.';
+    end if;
+    -- Points earned on the hidden post are reversed (a restore does not re-award).
+    for v_key in select l.source_key from sim.points_ledger l
+                 where l.post_id = r.target_id and l.reverses is null and l.action <> 'qualified_referral'
+                   -- After the handover (20270117000000, founder Dec 5, 2026): only the author's own points on the hidden post; the
+                   -- points of members who engaged with it in good faith stay. Before it, exactly as 20261207000000.
+                   and (not sim.legacy_content_retired() or l.member_id = r.target_owner_id)
+    loop
+      perform sim.reverse(v_key, 'hidden:' || v_key);
+    end loop;
+  elsif r.target_type = 'comment' then
+    -- Hiding sets deleted_at, so the rewards trigger reverses the comment's points.
+    update social.comments set hidden_at = pg_catalog.now(), deleted_at = pg_catalog.now()
+    where id = r.target_id and deleted_at is null;
+    if not found then
+      raise exception 'not_live' using errcode = 'P0001', detail = 'This comment is already hidden or deleted.';
+    end if;
+    -- Points restored after an earlier hide are taken back again (20261207000000).
+    for v_key in select l.source_key from sim.points_ledger l
+                 where l.reverses is null and l.points > 0 and l.source_key like 'restored:%'
+                   and l.source_key like '%comment-deleted:' || r.target_id::text
+    loop
+      perform sim.reverse(v_key, 'hidden:' || v_key);
+    end loop;
+  else
+    if not exists (select 1 from public.profiles where id = r.target_id) then
+      raise exception 'not_live' using errcode = 'P0001';
+    end if;
+    -- A member with no details yet gets an empty, hidden row (setup marked
+    -- done, so hiding never sends them back through first-time setup).
+    insert into social.profile_details as d (user_id, hidden_at, onboarded_at) values (r.target_id, pg_catalog.now(), pg_catalog.now())
+    on conflict (user_id) do update set hidden_at = pg_catalog.now() where d.hidden_at is null;
+    if not found then
+      raise exception 'not_live' using errcode = 'P0001', detail = 'This profile is already hidden.';
+    end if;
+  end if;
+  update ops.content_reports set status = 'hidden', resolved_at = pg_catalog.now()
+  where target_type = r.target_type and target_id = r.target_id and status = 'open';
+  insert into ops.moderation_actions (actor_id, actor_label, action, target_type, target_id, report_id, note)
+  values (v_uid, 'moderator', 'hide', r.target_type, r.target_id, r.id, v_note)
+  returning id into v_action;
+  perform ops.notify_member(r.target_owner_id, 'content_hidden', r.target_type, r.target_id, r.reason,
+                            coalesce(r.snapshot->>'body', r.snapshot->>'bio', r.snapshot->>'display_name'), v_action, null, null);
+end;
+$$;
+
+-- Safety removals (sim.loyalty_safety_exempt). After the handover:
+--   * a removal backed by the member's block of the creator costs no slot, with no count limit, for as long as the
+--     block stays in place (seen at p_at). Unblocked, the exemption lapses and that slot cools from the original
+--     removal time (sim.loyalty_slot counts removals by removed_at);
+--   * cycling guard: a block-backed removal of a creator the member already removed under a block within the cooldown
+--     window (replacement_cooldown_hours) before it is not a new exemption;
+--   * a report-only removal (no block) keeps the safety_exempt_max limit, counted over report-only removals;
+--   * blocking and reporting are never restricted: this only decides the cooldown.
+-- Before the handover (the engine is off then anyway), exactly as 20270113000000.
+create or replace function sim.loyalty_safety_exempt(p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid, p_removed_at timestamptz,
+                                                     p_reason text, p_at timestamptz)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_blocked boolean;
+begin
+  if p_removed_at is null then
+    return false;
+  end if;
+  if sim.loyalty_creator_side_safety(p_cfg, p_member, p_creator, p_removed_at, p_reason, p_at) then
+    return true;
+  end if;
+  if not sim.loyalty_member_safety_act(p_cfg, p_member, p_creator, p_removed_at, p_reason, p_at) then
+    return false;
+  end if;
+  -- Added back: the relationship resumed, so the removal was not a safety removal after all (it cools from its own time).
+  if exists (select 1 from social.clique_members m
+             where m.fan_id = p_member and m.creator_id = p_creator and m.added_at > p_removed_at and m.added_at <= p_at) then
+    return false;
+  end if;
+  if sim.legacy_content_retired() then
+    v_blocked := sim.loyalty_block_backed(p_member, p_creator, p_removed_at, p_reason);
+    if v_blocked then
+      -- Only while the block stays in place, and never twice for the same creator within the cooldown window.
+      return exists (select 1 from social.blocks b where b.blocker_id = p_member and b.blocked_id = p_creator and b.blocked_at <= p_at)
+         and not exists (select 1 from social.clique_members m
+                         where m.fan_id = p_member and m.creator_id = p_creator and m.removed_at < p_removed_at
+                           and m.removed_at >= p_removed_at - pg_catalog.make_interval(hours => p_cfg.replacement_cooldown_hours)
+                           and sim.loyalty_block_backed(p_member, p_creator, m.removed_at, m.removal_reason));
+    end if;
+    -- Report only: at most safety_exempt_max such removals in the window cost no slot.
+    return (select count(*) from social.clique_members m
+            where m.fan_id = p_member and m.removed_at <= p_at
+              and m.removed_at >= p_removed_at - pg_catalog.make_interval(days => p_cfg.safety_exempt_window_days)
+              and (m.removed_at < p_removed_at or (m.removed_at = p_removed_at and m.creator_id < p_creator))
+              and not sim.loyalty_creator_side_safety(p_cfg, p_member, m.creator_id, m.removed_at, m.removal_reason, p_at)
+              and not sim.loyalty_block_backed(p_member, m.creator_id, m.removed_at, m.removal_reason)
+              and sim.loyalty_member_safety_act(p_cfg, p_member, m.creator_id, m.removed_at, m.removal_reason, p_at)) < p_cfg.safety_exempt_max;
+  end if;
+  -- At most safety_exempt_max member-initiated safety removals in the window cost no slot.
+  if (select count(*) from social.clique_members m
+      where m.fan_id = p_member and m.removed_at <= p_at
+        and m.removed_at >= p_removed_at - pg_catalog.make_interval(days => p_cfg.safety_exempt_window_days)
+        and (m.removed_at < p_removed_at or (m.removed_at = p_removed_at and m.creator_id < p_creator))
+        and not sim.loyalty_creator_side_safety(p_cfg, p_member, m.creator_id, m.removed_at, m.removal_reason, p_at)
+        and sim.loyalty_member_safety_act(p_cfg, p_member, m.creator_id, m.removed_at, m.removal_reason, p_at)) >= p_cfg.safety_exempt_max then
+    return false;
+  end if;
+  return true;
+end;
+$$;
+comment on function sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz) is 'Whether a Clique removal costs no earning slot: the creator blocked the member or was suspended; or the member blocked or reported the creator at the removal (safety_report_window_hours) and did not add them back. After the handover (20270117000000): a block-backed removal is exempt with no count limit while the block stays in place (never twice for the same creator within the cooldown window); a report-only one keeps safety_exempt_max in safety_exempt_window_days. Before it, every such removal counts toward safety_exempt_max. Safety actions are never blocked; this only decides the cooldown.';
+
+-- Whether the member's removal of a creator was made with a block of that creator (at the removal, either side by a minute).
+create function sim.loyalty_block_backed(p_member uuid, p_creator uuid, p_removed_at timestamptz, p_reason text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_reason = 'blocked'
+     and (exists (select 1 from social.block_events e where e.blocker_id = p_member and e.blocked_id = p_creator and e.action = 'blocked'
+                    and e.occurred_at between p_removed_at - interval '1 minute' and p_removed_at + interval '1 minute')
+          or exists (select 1 from social.blocks b where b.blocker_id = p_member and b.blocked_id = p_creator
+                       and b.blocked_at between p_removed_at - interval '1 minute' and p_removed_at + interval '1 minute'));
+$$;
+revoke all on function sim.loyalty_block_backed(uuid, uuid, timestamptz, text) from public, anon, authenticated;

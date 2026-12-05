@@ -52,6 +52,8 @@ begin
      or to_regprocedure('discover.creator_subjects(uuid[], bigint)') is null
      or to_regprocedure('taxonomy.selectable_subject(bigint, text)') is null
      or to_regprocedure('intel.creator_labels_json(uuid)') is null
+     or to_regprocedure('sim.loyalty_confirmed_points(uuid)') is null
+     or to_regprocedure('sim.loyalty_block_backed(uuid, uuid, timestamp with time zone, text)') is null
      or not exists (select 1 from sim.reading_rules where version = 'reading-v1')
      or not exists (select 1 from sim.loyalty_configs where version = 'loyalty-eb2-a') then
     raise exception 'refused: expected objects are missing (20270117000000 creator post labels), so the database is not in the state this rollback was written for';
@@ -79,9 +81,13 @@ begin
                         'public.app_post_creator_labels(uuid)'::regprocedure, 'discover.creator_subjects(uuid[], bigint)'::regprocedure,
                         'taxonomy.selectable_subject(bigint, text)'::regprocedure, 'intel.creator_labels_json(uuid)'::regprocedure,
                         'discover.post_labels(uuid[], bigint)'::regprocedure, 'discover.rank(uuid, integer, jsonb)'::regprocedure,
-                        'public.app_discover_for_you(integer)'::regprocedure, 'intel.posts_deleted()'::regprocedure)
+                        'public.app_discover_for_you(integer)'::regprocedure, 'intel.posts_deleted()'::regprocedure,
+                        'sim.loyalty_confirmed_points(uuid)'::regprocedure, 'sim.connection_score(uuid)'::regprocedure,
+                        'sim.loyalty_block_backed(uuid, uuid, timestamp with time zone, text)'::regprocedure,
+                        'sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamp with time zone, text, timestamp with time zone)'::regprocedure)
       and (p.prosrc ~ 'creator_label_events' or p.prosrc ~ '\m(app_set_post_labels|app_post_label_options|app_post_creator_labels|creator_labels_json|selectable_subject)\M'
-           or p.prosrc ~ 'discover\.creator_subjects' or p.prosrc ~ 'reading-v1' or p.prosrc ~ 'loyalty-eb2-a')) then
+           or p.prosrc ~ 'discover\.creator_subjects' or p.prosrc ~ 'reading-v1' or p.prosrc ~ 'loyalty-eb2-a'
+           or p.prosrc ~ '\m(loyalty_confirmed_points|loyalty_block_backed)\M')) then
     raise exception 'refused, nothing changed: another function uses an object of 20270117000000';
   end if;
 end $$;
@@ -438,6 +444,175 @@ begin
   return null;
 end;
 $$;
+
+-- Rewards consolidation part 1: the score, the hide paths and the safety exemption exactly as before.
+-- Exactly as 20261230000000 wrote it.
+create or replace function sim.connection_score(p_member uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(l.points), 0)::bigint from sim.points_ledger l
+  where l.member_id = p_member and l.reverses is null and l.points > 0
+    and (not l.redeemable or l.economy)
+    and sim.award_state(l.id) in ('recognized', 'approved', 'settled');
+$$;
+
+-- Exactly as 20261230000000 wrote it.
+create or replace function sim.qualifying_score(p_member uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select sim.connection_score(p_member) - coalesce((
+    select sum(l.points) from sim.points_ledger l
+    where l.member_id = p_member and l.reverses is null and l.points > 0
+      and (not l.redeemable or l.economy)
+      and sim.award_state(l.id) in ('recognized', 'approved', 'settled')
+      and sim.award_held(l.id)), 0)::bigint;
+$$;
+
+-- Exactly as 20270110000000 wrote it.
+create or replace function sim.loyalty_post_hidden()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+begin
+  if old.hidden_at is null and new.hidden_at is not null then
+    for r in select a.id from sim.loyalty_awards a where a.canonical_post_id = new.id or a.post_id = new.id loop
+      perform sim.loyalty_reverse_award(r.id, 'The post was hidden by moderation.', 'loyalty:hidden', 'moderation');
+    end loop;
+  elsif old.hidden_at is not null and new.hidden_at is null then
+    for r in
+      select l.* from sim.loyalty_ledger l join sim.loyalty_awards a on a.id = l.award_id
+      where (a.canonical_post_id = new.id or a.post_id = new.id) and l.status = 'reversal' and l.source_key like 'loyalty:hidden:%'
+        and sim.loyalty_entry_state(l.reverses) = 'reversal'
+        and l.id = (select max(x.id) from sim.loyalty_ledger x where x.reverses = l.reverses)
+    loop
+      insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, creator_id, post_id, reverses, reason, actor)
+      values (r.member_id, r.award_id, r.component, 'recognized', -r.points, r.config_version, 'loyalty:restored:' || r.id,
+              r.creator_id, r.post_id, r.reverses, 'The post was restored.', 'moderation')
+      on conflict (source_key) do nothing;
+    end loop;
+  end if;
+  return null;
+end;
+$$;
+
+-- Exactly as 20261207000000 wrote it.
+create or replace function public.app_mod_hide(p_report uuid, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_moderator();
+  v_note text := ops.clean_note(p_note);
+  r record;
+  v_action bigint;
+  v_key text;
+begin
+  select * into r from ops.content_reports where id = p_report for update;
+  if r.id is null then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if r.target_type = 'post' then
+    update social.posts set hidden_at = pg_catalog.now(), deleted_at = pg_catalog.now()
+    where id = r.target_id and deleted_at is null;
+    if not found then
+      raise exception 'not_live' using errcode = 'P0001', detail = 'This post is already hidden or deleted.';
+    end if;
+    -- Points earned on the hidden post are reversed (a restore does not re-award).
+    for v_key in select l.source_key from sim.points_ledger l
+                 where l.post_id = r.target_id and l.reverses is null and l.action <> 'qualified_referral'
+    loop
+      perform sim.reverse(v_key, 'hidden:' || v_key);
+    end loop;
+  elsif r.target_type = 'comment' then
+    -- Hiding sets deleted_at, so the rewards trigger reverses the comment's points.
+    update social.comments set hidden_at = pg_catalog.now(), deleted_at = pg_catalog.now()
+    where id = r.target_id and deleted_at is null;
+    if not found then
+      raise exception 'not_live' using errcode = 'P0001', detail = 'This comment is already hidden or deleted.';
+    end if;
+    -- Points restored after an earlier hide are taken back again (20261207000000).
+    for v_key in select l.source_key from sim.points_ledger l
+                 where l.reverses is null and l.points > 0 and l.source_key like 'restored:%'
+                   and l.source_key like '%comment-deleted:' || r.target_id::text
+    loop
+      perform sim.reverse(v_key, 'hidden:' || v_key);
+    end loop;
+  else
+    if not exists (select 1 from public.profiles where id = r.target_id) then
+      raise exception 'not_live' using errcode = 'P0001';
+    end if;
+    -- A member with no details yet gets an empty, hidden row (setup marked
+    -- done, so hiding never sends them back through first-time setup).
+    insert into social.profile_details as d (user_id, hidden_at, onboarded_at) values (r.target_id, pg_catalog.now(), pg_catalog.now())
+    on conflict (user_id) do update set hidden_at = pg_catalog.now() where d.hidden_at is null;
+    if not found then
+      raise exception 'not_live' using errcode = 'P0001', detail = 'This profile is already hidden.';
+    end if;
+  end if;
+  update ops.content_reports set status = 'hidden', resolved_at = pg_catalog.now()
+  where target_type = r.target_type and target_id = r.target_id and status = 'open';
+  insert into ops.moderation_actions (actor_id, actor_label, action, target_type, target_id, report_id, note)
+  values (v_uid, 'moderator', 'hide', r.target_type, r.target_id, r.id, v_note)
+  returning id into v_action;
+  perform ops.notify_member(r.target_owner_id, 'content_hidden', r.target_type, r.target_id, r.reason,
+                            coalesce(r.snapshot->>'body', r.snapshot->>'bio', r.snapshot->>'display_name'), v_action, null, null);
+end;
+$$;
+
+-- Exactly as 20270113000000 wrote it.
+create or replace function sim.loyalty_safety_exempt(p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid, p_removed_at timestamptz,
+                                          p_reason text, p_at timestamptz)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_removed_at is null then
+    return false;
+  end if;
+  if sim.loyalty_creator_side_safety(p_cfg, p_member, p_creator, p_removed_at, p_reason, p_at) then
+    return true;
+  end if;
+  if not sim.loyalty_member_safety_act(p_cfg, p_member, p_creator, p_removed_at, p_reason, p_at) then
+    return false;
+  end if;
+  -- Added back: the relationship resumed, so the removal was not a safety removal after all (it cools from its own time).
+  if exists (select 1 from social.clique_members m
+             where m.fan_id = p_member and m.creator_id = p_creator and m.added_at > p_removed_at and m.added_at <= p_at) then
+    return false;
+  end if;
+  -- At most safety_exempt_max member-initiated safety removals in the window cost no slot.
+  if (select count(*) from social.clique_members m
+      where m.fan_id = p_member and m.removed_at <= p_at
+        and m.removed_at >= p_removed_at - pg_catalog.make_interval(days => p_cfg.safety_exempt_window_days)
+        and (m.removed_at < p_removed_at or (m.removed_at = p_removed_at and m.creator_id < p_creator))
+        and not sim.loyalty_creator_side_safety(p_cfg, p_member, m.creator_id, m.removed_at, m.removal_reason, p_at)
+        and sim.loyalty_member_safety_act(p_cfg, p_member, m.creator_id, m.removed_at, m.removal_reason, p_at)) >= p_cfg.safety_exempt_max then
+    return false;
+  end if;
+  return true;
+end;
+$$;
+
+comment on function sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz) is 'Whether a Clique removal costs no earning slot: the creator blocked the member or was suspended; or the member blocked or reported the creator at the removal (safety_report_window_hours), did not add them back, and has not used more than safety_exempt_max such removals in safety_exempt_window_days. Safety actions are never blocked; this only decides the cooldown.';
+drop function sim.loyalty_confirmed_points(uuid);
+drop function sim.loyalty_block_backed(uuid, uuid, timestamp with time zone, text);
 
 -- The new objects.
 drop function public.app_set_post_labels(uuid, text, text[], text);

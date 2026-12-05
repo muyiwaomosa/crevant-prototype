@@ -54,7 +54,13 @@ check_then_apply "select to_regclass('intel.creator_label_events') is null
                     and not exists (select 1 from sim.loyalty_configs where version = 'loyalty-eb2-a')
                     and exists (select 1 from sim.loyalty_configs where version = 'loyalty-eb2' and not approved)
                     and exists (select 1 from pg_trigger where tgname = 'reading_rules_append_only' and tgenabled = 'O')
-                    and exists (select 1 from pg_trigger where tgname = 'loyalty_configs_append_only' and tgenabled = 'O')"
+                    and exists (select 1 from pg_trigger where tgname = 'loyalty_configs_append_only' and tgenabled = 'O')
+                    and to_regprocedure('sim.loyalty_confirmed_points(uuid)') is null
+                    and to_regprocedure('sim.loyalty_block_backed(uuid, uuid, timestamptz, text)') is null
+                    and position('loyalty' in (select prosrc from pg_proc where oid = 'sim.connection_score(uuid)'::regprocedure)) = 0
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'sim.loyalty_post_hidden()'::regprocedure)) = 0
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'public.app_mod_hide(uuid, text)'::regprocedure)) = 0
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamptz, text, timestamptz)'::regprocedure)) = 0"
 LOYALTY_AFTER=$(q "select (select string_agg(version || approved, ',' order by version) from sim.loyalty_configs) || '|' || (select config_version from sim.loyalty_settings where id) || '|' || (select count(*) from sim.loyalty_control_events) || '|' || (select string_agg(version || role, ',' order by role) from sim.loyalty_config_roles)")
 if [ "$(kept)" = "$KEPT_BEFORE" ] \
    && [ "$(q "select count(*) || '|' || coalesce(md5(string_agg(id::text || facet || node_id || source || review_state, ',' order by id)), '') from intel.post_labels")" = "$LABELS_BEFORE" ] \

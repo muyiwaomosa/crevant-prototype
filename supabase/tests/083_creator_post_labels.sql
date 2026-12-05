@@ -220,6 +220,38 @@ begin
   raise notice 'PASS: creator post labels (20270117000000): signed in only, server helpers and the append-only event record reachable by no client role; the author''s own live visible post, good standing, never the official account, active ids, 2 topics and 1 purpose at most, founder rejections stand, rate limited, only accepted creator labels written; no label function reads member focus, aspirations, preferences or another member''s data, and suggestions never assign; no loyalty, points, reward, settlement, reading or ads function reads labels; Discover reads creator labels only while goal_discover is on; deleting a post removes its events; D4 approved copies in place, loyalty-eb2-a not designated';
 end $$;
 
+-- Rewards consolidation part 1 (section 9): every change waits for the handover, and the new helpers are server only.
+do $$
+declare
+  bad text[] := '{}';
+  f text;
+begin
+  foreach f in array array['sim.loyalty_confirmed_points(uuid)', 'sim.loyalty_block_backed(uuid, uuid, timestamp with time zone, text)'] loop
+    if has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute') then
+      bad := bad || (f || ' is callable by members')::text;
+    end if;
+  end loop;
+  if position('sim.legacy_content_retired()' in (select prosrc from pg_proc where oid = 'sim.loyalty_confirmed_points(uuid)'::regprocedure)) = 0
+     or position('sim.loyalty_confirmed_points(p_member)' in (select prosrc from pg_proc where oid = 'sim.connection_score(uuid)'::regprocedure)) = 0 then
+    bad := bad || 'the Connection Score does not count loyalty points only after the handover'::text;
+  end if;
+  if position('if not sim.legacy_content_retired() then' in (select prosrc from pg_proc where oid = 'sim.loyalty_post_hidden()'::regprocedure)) = 0 then
+    bad := bad || 'a hide still reverses loyalty awards after the handover'::text;
+  end if;
+  if position('(not sim.legacy_content_retired() or l.member_id = r.target_owner_id)' in
+              (select prosrc from pg_proc where oid = 'public.app_mod_hide(uuid, text)'::regprocedure)) = 0 then
+    bad := bad || 'a moderator''s hide still reverses fans'' points after the handover'::text;
+  end if;
+  if position('if sim.legacy_content_retired() then' in (select prosrc from pg_proc
+        where oid = 'sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamp with time zone, text, timestamp with time zone)'::regprocedure)) = 0 then
+    bad := bad || 'the block-backed safety exemption is not gated on the handover'::text;
+  end if;
+  if cardinality(bad) > 0 then
+    raise exception 'FAIL: rewards consolidation: %', bad;
+  end if;
+  raise notice 'PASS: rewards consolidation (20270117000000): the Connection Score counts confirmed loyalty points, a hide keeps the fans'' points and block-backed safety removals stay exempt, each only after the handover; the helpers are server only';
+end $$;
+
 \else
 \echo 'Skipped 083_creator_post_labels.sql: 20270117000000 is not applied here.'
 \endif
