@@ -812,7 +812,16 @@ export type Features = {
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
 export type FollowListEntry = MemberSummary & { followedAt: string; followedByMe: boolean }
-export type SwitchFeature = 'ads' | 'sharing' | 'video_posts' | 'video_playback' | 'progression' | 'profile_covers'
+export type SwitchFeature =
+  | 'ads'
+  | 'sharing'
+  | 'video_posts'
+  | 'video_playback'
+  | 'progression'
+  | 'profile_covers'
+  | 'profile_reposts'
+  | 'post_viewer_counts'
+  | 'follow_lists_public'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean

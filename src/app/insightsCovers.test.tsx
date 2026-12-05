@@ -492,6 +492,33 @@ describe('UX-50: covers switched on, end to end in the members area', () => {
     expect(panel.getByText(/Keep it off until Member Privacy Notice 1\.1/)).toBeTruthy()
     expect(panel.getByRole('button', { name: 'Turn profile covers on' })).toBeTruthy()
   })
+
+  it('SP-UX-003 D9: Control Center names the Reposts, view count and follower list switches instead of raw keys', async () => {
+    const { api } = makeApi({
+      feedbackAccess: async () => ({ available: true, founder: true }),
+      founderSwitches: async () => ({
+        switches: [
+          { feature: 'profile_reposts', enabled: false, updatedAt: ago(5) },
+          { feature: 'post_viewer_counts', enabled: false, updatedAt: ago(5) },
+          { feature: 'follow_lists_public', enabled: false, updatedAt: ago(5) },
+        ],
+        registrationPaused: true,
+        externalAccessApproved: false,
+        rewardsPaused: false,
+        photosEnabled: true,
+        recent: [],
+      }),
+    })
+    renderAt('/app/control', api)
+    const panel = within(await screen.findByTestId('switches-panel'))
+    expect(panel.getByText('Reposts on profiles: Off')).toBeTruthy()
+    expect(panel.getByText('Post view counts: Off')).toBeTruthy()
+    expect(panel.getByText("Others' follower lists: Off")).toBeTruthy()
+    expect(panel.getByText(/once at least 5 have; never who/)).toBeTruthy()
+    expect(panel.getByText(/Keep it off until a Member Privacy Notice that discloses it/)).toBeTruthy()
+    expect(panel.getByRole('button', { name: 'Turn reposts on profiles on' })).toBeTruthy()
+    expect(panel.queryByText(/profile_reposts|post_viewer_counts|follow_lists_public/)).toBeNull()
+  })
 })
 
 describe('UX-24: Post insights in three views', () => {
