@@ -81,9 +81,9 @@ describe('member policies: published by a reviewed PR once the founder approved 
     expect(registrationPolicies()?.map((p) => p.key)).toEqual(['terms', 'privacy', 'standards', 'rewards'])
     expect(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version, p.effectiveDate])).toEqual([
       ['terms', '1.0-interim', 'November 29, 2026'],
-      ['privacy', '1.1-interim', 'December 6, 2026'],
+      ['privacy', '1.1-interim', 'December 5, 2026'],
       ['standards', '1.0-interim', 'November 29, 2026'],
-      ['rewards', '1.2-interim', 'December 6, 2026'],
+      ['rewards', '1.2-interim', 'December 5, 2026'],
     ])
     expect(POLICY_TEXT_FILES).toHaveLength(4)
     // Each keeps its interim label, shown as written.

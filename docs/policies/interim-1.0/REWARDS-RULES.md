@@ -2,7 +2,7 @@
 
 # Splitpost Rewards Rules (Connection Points, simulated rewards and qualification)
 
-Version: 1.2-interim | Effective date: December 6, 2026 | Operator: 1000859123 ONTARIO INC.
+Version: 1.2-interim | Effective date: December 5, 2026 | Operator: 1000859123 ONTARIO INC.
 
 ## Read this first
 
@@ -17,7 +17,7 @@ Version: 1.2-interim | Effective date: December 6, 2026 | Operator: 1000859123 O
 
 * **Points now come from enjoying new posts by the creators in your Clique.** You earn 4 points for each new post from a Clique creator that you actually view (section 2), with no daily limit on these points.
 * **Showing up for a creator each week builds Boost.** A weekly bonus of 4 points at Boost and 10 points at Boost Plus, per creator, up to 100 bonus points a week (section 3).
-* **Likes, saves, comments, video completions, reposts, shares and publishing no longer earn points** from December 6, 2026. Each qualified referral earns 10 points, with no daily limit.
+* **Likes, saves, comments, video completions, reposts, shares and publishing no longer earn points** from December 5, 2026. Each qualified referral earns 10 points, with no daily limit.
 * **Your Connection Points are your one running total.** Clique points count toward it, and the six levels are gone.
 * **Simulated earnings start from your first qualifying contribution.** There is no longer a supporter qualification step, and nothing is shown as Locked.
 * **Points you already have stay exactly as they are.** Nothing is converted, repriced or taken away because of this change.

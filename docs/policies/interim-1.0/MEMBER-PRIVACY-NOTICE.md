@@ -2,7 +2,7 @@
 
 # Splitpost Member Privacy Notice
 
-Version: 1.1-interim | Effective date: December 6, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.1-interim | Effective date: December 5, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
@@ -143,7 +143,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 
 We publish every new version with a new version number and date. If a change affects how we use information you've already given us, we'll ask you to accept it first.
 
-**Version 1.1-interim (December 6, 2026):** adds viewing signals and Clique points (sections 2, 3 and 10), what matters to you and its consents, creator profiles, Discover "For you" and your activity in Discover, the official account, cover images, view counts and your Reposts list.
+**Version 1.1-interim (December 5, 2026):** adds viewing signals and Clique points (sections 2, 3 and 10), what matters to you and its consents, creator profiles, Discover "For you" and your activity in Discover, the official account, cover images, view counts and your Reposts list.
 
 ## 12. Contact
 
