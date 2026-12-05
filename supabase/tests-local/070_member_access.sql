@@ -47,9 +47,11 @@ grant execute on function pg_temp.expect_error(text, text, text) to authenticate
 
 -- Every public.app_* function, called with null arguments, as the current role.
 -- Expects each to refuse with `expected`, except those listed in `except_fns`.
--- 309 member functions, plus the founder's settlement view once the Wave 2 rewards consolidation (20270117000000) is applied.
+-- 309 member functions, plus the founder's settlement view once the Wave 2 rewards consolidation (20270117000000) is applied,
+-- plus Discover's topics, a topic's posts and the People cards once D7 (20270118100000) is applied.
 create function pg_temp.member_function_count() returns integer language sql stable as $$
-  select 309 + case when to_regprocedure('public.app_founder_settlements()') is not null then 1 else 0 end $$;
+  select 309 + case when to_regprocedure('public.app_founder_settlements()') is not null then 1 else 0 end
+             + case when to_regprocedure('public.app_discover_topics()') is not null then 3 else 0 end $$;
 create function pg_temp.every_member_function_refuses(expected text, except_fns text[])
 returns integer
 language plpgsql

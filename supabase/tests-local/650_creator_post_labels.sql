@@ -412,19 +412,28 @@ begin
   if f ->> 'mode' <> 'ranked' or it is null or (it ->> 'tier')::integer <> 1 or it ->> 'topic' is not null or it ->> 'topic_label' <> 'Career' then
     raise exception 'FAIL: creator post labels: a creator-subject post is not ranked for a matching member with classification off: %', f;
   end if;
-  if pg_temp.item(f, '0d02') is not null then
-    raise exception 'FAIL: creator post labels: a post with no topic and no subject entered For you';
+  -- D7 (20270118100000): a post with no topic and no subject is eligible as exploration only, explained without a topic.
+  if (pg_temp.item(f, '0d02') ->> 'tier')::integer is distinct from 2 or pg_temp.item(f, '0d02') ->> 'source' <> 'explore'
+     or pg_temp.item(f, '0d02') ->> 'topic_label' is not null
+     or pg_temp.item(f, '0d02') ->> 'reason' not in ('Something new to explore', 'New creator on Splitpost') then
+    raise exception 'FAIL: creator post labels: a post with no topic and no subject is not exploration in For you: %', pg_temp.item(f, '0d02');
   end if;
   -- The AI label on 0a01 stays behind the classification switch: 0a01 is M's match through C's own labels only.
   if exists (select 1 from discover.post_labels(array[pg_temp.u('0a01')], taxonomy.active_version()) l where l.node_id = 'top.interviews') then
     raise exception 'FAIL: creator post labels: an AI label was read with classification off';
   end if;
-  -- goal_discover off: no creator labels at all.
+  -- goal_discover off: the ranking reads no creator labels. The subject reader follows creator_profiles (D7,
+  -- 20270118100000): it answers with goal_discover off and nothing while creator_profiles is off.
   perform pg_temp.switch('goal_discover', false);
   if exists (select 1 from discover.post_labels(array[pg_temp.u('0d01'), pg_temp.u('0a01')], taxonomy.active_version()))
-     or exists (select 1 from discover.creator_subjects(array[pg_temp.u('0d01')], taxonomy.active_version())) then
-    raise exception 'FAIL: creator post labels: creator labels read while goal_discover is off';
+     or not exists (select 1 from discover.creator_subjects(array[pg_temp.u('0d01')], taxonomy.active_version())) then
+    raise exception 'FAIL: creator post labels: the ranking read creator labels while goal_discover is off, or the subject reader did not follow creator_profiles';
   end if;
+  perform pg_temp.switch('creator_profiles', false);
+  if exists (select 1 from discover.creator_subjects(array[pg_temp.u('0d01')], taxonomy.active_version())) then
+    raise exception 'FAIL: creator post labels: creator subjects read while creator_profiles is off';
+  end if;
+  perform pg_temp.switch('creator_profiles', true);
   perform pg_temp.switch('goal_discover', true);
   -- The founder rejects X's subject through the existing correction path.
   lab := (select x.id from intel.post_labels x where x.post_id = pg_temp.u('0d01') and x.source = 'creator' and x.facet = 'interest');
@@ -436,7 +445,7 @@ begin
   if pg_temp.err(pg_temp.set('0006', '0d01', 'int.career', null, null)) !~ 'label_rejected' then
     raise exception 'FAIL: creator post labels: a rejected label was added back';
   end if;
-  raise notice 'PASS: creator post labels: For you ranks a post whose only subject is its creator''s (no legacy topic) with every classification switch off; never while goal_discover is off; AI labels keep their gate; the founder''s rejection removes it and stands';
+  raise notice 'PASS: creator post labels: For you ranks a post whose only subject is its creator''s (no legacy topic) with every classification switch off, and a post with neither as exploration (D7); the ranking reads no creator label while goal_discover is off, subjects follow creator_profiles; AI labels keep their gate; the founder''s rejection removes it and stands';
 end $$;
 
 -- ===========================================================================

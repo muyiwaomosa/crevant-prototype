@@ -183,7 +183,9 @@ begin
     bad := bad || 'discover.post_labels reads creator labels outside goal_discover or AI labels outside the classification gate'::text;
   end if;
   code := (select prosrc from pg_proc where oid = 'discover.creator_subjects(uuid[], bigint)'::regprocedure);
-  if position('ops.feature_on(''goal_discover'')' in code) = 0 or position('x.source = ''creator''' in code) = 0
+  -- D7 (20270118100000): the subject reader is gated on creator_profiles (the switch under which subjects are set).
+  if (position('ops.feature_on(''goal_discover'')' in code) = 0 and position('ops.feature_on(''creator_profiles'')' in code) = 0)
+     or position('x.source = ''creator''' in code) = 0
      or position('x.review_state in (''accepted'', ''confirmed'')' in code) = 0 or position('p.hidden_at is null' in code) = 0 then
     bad := bad || 'discover.creator_subjects reads labels it must not'::text;
   end if;

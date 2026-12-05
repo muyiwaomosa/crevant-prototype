@@ -14,7 +14,9 @@
 --     Discover ranking reads nothing of ads;
 --   * Home and today's Discover are untouched: the Home feed functions and
 --     app_discover_feed read nothing of the new ranking, the goal_discover
---     switch, the focus store or labels.
+--     switch, the focus store or labels; since D7 (20270118100000) today's
+--     Discover reads one thing of it: a post's creator subject, through
+--     discover.post_subjects (behind creator_profiles).
 
 \set ON_ERROR_STOP on
 select to_regprocedure('public.app_discover_for_you(integer)') is not null as discover_ranking_applied \gset
@@ -73,7 +75,10 @@ begin
     where n.nspname = 'public'
       and p.proname in ('app_home_feed_page', 'app_feed', 'app_feed_items_page', 'app_feed_resurfaced', 'app_unseen_creators',
                         'app_discover_feed', 'app_discover', 'app_discover_empty_reason', 'app_suggested_creators', 'app_discover_people')
-      and regexp_replace(coalesce(p.prosrc, ''), '--[^\n]*', '', 'g') ~ '(\m"?discover"?\.|goal_discover|app_discover_for_you|\mfocus\.|\mintel\.|post_labels)'
+      -- D7 (20270118100000): today's Discover may read a post's creator subject (discover.post_subjects, a public
+      -- choice of the post's author, behind creator_profiles), and nothing else of the ranking, focus areas or labels.
+      and replace(regexp_replace(coalesce(p.prosrc, ''), '--[^\n]*', '', 'g'), 'discover.post_subjects(', '')
+          ~ '(\m"?discover"?\.|goal_discover|app_discover_for_you|\mfocus\.|\mintel\.|post_labels)'
   loop
     bad := bad || (r.name || ' (Home or today''s Discover) reads the new ranking, its switch, focus areas or labels');
   end loop;

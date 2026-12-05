@@ -218,6 +218,8 @@ declare
     'app_my_personalisation_copy', 'app_taxonomy_delegate_review_mapping'];
   -- SP-MVP-EXT-001 Wave 2 (20270117000000): creator post labels (creator_profiles): the choices, the author's own labels, setting them.
   creator_post_labels text[] := array['app_post_creator_labels', 'app_post_label_options', 'app_set_post_labels'];
+  -- SP-UX-003 D7 (20270118100000): Discover's topics, a topic's posts and the People cards (signed-in members, own view).
+  discover_d7 text[] := array['app_discover_people_cards', 'app_discover_topic_posts', 'app_discover_topics'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -357,6 +359,9 @@ begin
   end if;
   if to_regprocedure('public.app_set_post_labels(uuid, text, text[], text)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || creator_post_labels) x);
+  end if;
+  if to_regprocedure('public.app_discover_topics()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_d7) x);
   end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only, checked in 083).
   if to_regprocedure('public.app_founder_settlements()') is not null then
