@@ -39,6 +39,14 @@ export type LoyaltyAccount = {
   /** Confirmed today, from the server's activity entries; null without them. */
   today: number | null
   activity: PointsActivityEntry[] | null
+  /**
+   * The rewards consolidation (20270117000000), each null before it is applied: lifetime Connection Points (the one
+   * cumulative figure, never reduced by settlement), the points counting toward this month's simulated pool, and the
+   * simulated earnings (not money, never redeemable).
+   */
+  lifetime: number | null
+  periodEligible: number | null
+  simulatedEarningsCents: number | null
 }
 
 type Ctx = {
@@ -67,6 +75,13 @@ type Ctx = {
   legacyRetired: boolean
   /** app_features names reading_sessions as on (L1: the reading tracker is mounted only then). */
   readingSessions: boolean
+  /**
+   * app_features names rewards_consolidated as on (20270117000000): Connection Points is the one cumulative figure,
+   * supporter qualification is retired (creators unchanged) and referrals carry no daily limit. False on member
+   * Production today: every surface keeps today's behaviour exactly, levels included (founder, Dec 5: the inactive
+   * release changes no member-facing rule before its replacement is active).
+   */
+  rewardsConsolidated: boolean
   /** L3, L7: the one balance while clique_loyalty is on; null otherwise. */
   loyalty: LoyaltyAccount | null
   /** L2: the server's award answer per post, this visit. */
@@ -128,6 +143,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [boost, setBoost] = useState<BoostView | null>(null)
   const [legacyRetired, setLegacyRetired] = useState(false)
   const [readingSessions, setReadingSessions] = useState(false)
+  const [rewardsConsolidated, setRewardsConsolidated] = useState(false)
   const [loyalty, setLoyalty] = useState<LoyaltyAccount | null>(null)
   const [loyaltyAwards, setLoyaltyAwards] = useState<ReadonlyMap<string, LoyaltyAward>>(() => new Map())
   const apply = useCallback((a: PointsAction) => {
@@ -174,6 +190,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     if (features) {
       setLegacyRetired(legacyRewardsRetired(features))
       setReadingSessions(features.readingSessions === true)
+      setRewardsConsolidated(features.rewardsConsolidated === true)
       setLoyalty(
         loyaltyOn && balance
           ? {
@@ -183,6 +200,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
               earningStatusExplanation: summary?.earningStatusExplanation ?? '',
               today: todayFrom(activity),
               activity,
+              lifetime: features.rewardsConsolidated === true ? balance.lifetime : null,
+              periodEligible: features.rewardsConsolidated === true ? balance.periodEligible : null,
+              simulatedEarningsCents: features.rewardsConsolidated === true ? balance.simulatedEarningsCents : null,
             }
           : null,
       )
@@ -287,7 +307,12 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     [api, apply, refresh],
   )
   const progress = useMemo(() => (legacyRetired && state.progress ? withoutLegacyLimits(state.progress) : state.progress), [legacyRetired, state.progress])
-  const shownSchedule = useMemo(() => (legacyRetired && schedule ? withoutLegacySchedule(schedule) : schedule), [legacyRetired, schedule])
+  const shownSchedule = useMemo(() => {
+    const s = legacyRetired && schedule ? withoutLegacySchedule(schedule) : schedule
+    // Consolidated: referrals carry no daily, weekly or monthly limit (founder decision, Dec 5), and each is the one
+    // award the server makes (sim.referral_award: 10), not the legacy rule's value that app_points_schedule still reads.
+    return rewardsConsolidated && s ? s.map((x) => (REFERRAL_ACTIONS.has(x.action) ? { ...x, general: CONSOLIDATED_REFERRAL_POINTS[x.action] ?? x.general, dailyLimit: null } : x)) : s
+  }, [legacyRetired, rewardsConsolidated, schedule])
   const value: Ctx = {
     progress,
     schedule: shownSchedule,
@@ -295,11 +320,12 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     paused: state.paused,
     pending: state.pending,
     session: state.session,
-    // Levels are not shown while the Boost statuses are: no level-up moment either (the level records are kept).
-    milestone: boost && state.milestone?.key.startsWith('level:') ? null : state.milestone,
+    // No level-up moment while the Boost statuses show, or once consolidated (the six levels are gone; records kept).
+    milestone: (boost || rewardsConsolidated) && state.milestone?.key.startsWith('level:') ? null : state.milestone,
     boost,
     legacyRetired,
     readingSessions,
+    rewardsConsolidated,
     loyalty,
     loyaltyAwards,
     loyaltyAward,
@@ -421,16 +447,24 @@ function nextLine(p: ConnectionProgress) {
   return `${fmt(p.remaining ?? Math.max(0, (p.nextThreshold ?? 0) - p.score))} points to Level ${p.nextLevel}, ${p.nextName}`
 }
 
-/** The next milestone on the chip's seam: the qualification target before qualifying, then the next level. */
-export function nextMilestone(p: ConnectionProgress, levels = true): { pct: number; label: string; name: string; tail?: string } {
-  if (toQualification(p) !== null) {
+/** Consolidated (no levels) there is no next rung: the total simply keeps growing. */
+export const GROWS_LINE = 'Your total keeps growing with every confirmed contribution. It never resets.'
+
+/**
+ * The line on the chip's seam: the qualification target before qualifying (one-currency economy only, and never once
+ * supporter qualification is retired), else Boost status (clique_loyalty on), else the next level; consolidated, the
+ * plain lifetime line instead (the six levels are gone).
+ */
+export function nextMilestone(p: ConnectionProgress, opts: { boost?: boolean; consolidated?: boolean } = {}): { pct: number; label: string; name: string; tail?: string } {
+  if (!opts.consolidated && toQualification(p) !== null) {
     const q = qualifyingScore(p)
     // The preview's sub-line: "49% of 2,500 to qualify as a supporter". The chip drops the tail whole when it doesn't fit.
     const head = `${Math.floor(Math.min(100, (q / p.qualificationTarget) * 100))}% of ${fmt(p.qualificationTarget)} to qualify`
     return { pct: (q / p.qualificationTarget) * 100, label: `${head} as a supporter`, tail: 'as a supporter', name: 'Progress to qualification' }
   }
-  // With clique_loyalty on there are no levels to progress through: Boost status is per Clique creator.
-  if (!levels) return { pct: 100, label: 'Boost status grows with each Clique creator', name: 'Boost status, per Clique creator' }
+  // With clique_loyalty on: Boost status is per Clique creator.
+  if (opts.boost) return { pct: 100, label: 'Boost status grows with each Clique creator', name: 'Boost status, per Clique creator' }
+  if (opts.consolidated) return { pct: 100, label: 'Grows with every confirmed contribution', name: 'Lifetime total, never resets' }
   if (p.nextLevel === null || p.nextName === null) return { pct: 100, label: `${p.levelName}, the top level`, name: `${p.levelName}, the top level` }
   return {
     pct: p.progressPct,
@@ -464,7 +498,9 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
   const ctx = useConnection()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
-  const shown = useCountUp(account.balance)
+  // Consolidated: the lifetime total is the one cumulative figure (settlement never reduces it).
+  const figure = account.lifetime ?? account.balance
+  const shown = useCountUp(figure)
   const paused = ctx?.paused === true
   const status = earningStatusLabel(account.earningStatus)
   return (
@@ -486,7 +522,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
               Simulated
             </span>
           </span>
-          <span className="mt-0.5 block font-display text-title font-extrabold leading-none tabular-nums" data-testid="loyalty-balance" data-value={account.balance}>
+          <span className="mt-0.5 block font-display text-title font-extrabold leading-none tabular-nums" data-testid="loyalty-balance" data-value={figure}>
             {fmt(shown)}
           </span>
           {(status || account.pending > 0 || (ctx?.session ?? 0) > 0) && (
@@ -523,9 +559,24 @@ function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; ope
     <Sheet open={open} onClose={onClose} title="Connection Points" description={POINTS_PILOT_LINE}>
       <div className="grid gap-3" data-testid="connection-card-body">
         <dl className="grid grid-cols-2 gap-2.5">
-          <ScoreStat label="Your balance" value={fmt(account.balance)} testId="loyalty-sheet-balance" />
+          {account.lifetime !== null ? (
+            <ScoreStat label="Lifetime total" value={fmt(account.lifetime)} testId="loyalty-sheet-balance" />
+          ) : (
+            <ScoreStat label="Your balance" value={fmt(account.balance)} testId="loyalty-sheet-balance" />
+          )}
           <ScoreStat label="Confirmed today" value={`+${fmt(account.today ?? 0)}`} testId="loyalty-sheet-today" />
+          {account.periodEligible !== null && (
+            <ScoreStat label="Counting toward this month's simulated pool" value={fmt(account.periodEligible)} testId="loyalty-sheet-period" />
+          )}
+          {account.simulatedEarningsCents !== null && (
+            <ScoreStat label="Simulated earnings, not money" value={`$${(account.simulatedEarningsCents / 100).toFixed(2)}`} testId="loyalty-sheet-simulated" />
+          )}
         </dl>
+        {account.simulatedEarningsCents !== null && (
+          <p className="m-0 text-caption text-sp-muted" data-testid="loyalty-sheet-simulated-note">
+            Simulated earnings are a calculation, not money. Nothing is paid or owed, and they can't be redeemed.
+          </p>
+        )}
         {account.pending > 0 && (
           <p className="m-0 text-caption text-sp-ink" data-testid="loyalty-sheet-pending">
             {pendingLine(account.pending)}. Pending points aren't in your balance yet; we'll tell you the outcome.
@@ -605,7 +656,8 @@ function ScoreChip() {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const p = ctx?.progress
-  const m = p ? nextMilestone(p, !ctx?.boost) : null
+  const consolidated = ctx?.rewardsConsolidated === true
+  const m = p ? nextMilestone(p, { boost: !!ctx?.boost, consolidated }) : null
   const pct = m ? Math.round(Math.max(0, Math.min(100, m.pct))) : 0
   // UX-41: the score counts up to the confirmed value, the bar extends with a brief seafoam segment.
   const shownScore = useCountUp(p?.score ?? undefined)
@@ -615,7 +667,7 @@ function ScoreChip() {
   const milestone = paused ? null : ctx.milestone
   const meta = !paused && (ctx.session > 0 || ctx.pending.points > 0 || ctx.pending.referrals > 0)
   return (
-    <section aria-label="Your Connection Score" className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
+    <section aria-label={consolidated ? 'Your Connection Points' : 'Your Connection Score'} className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
       {/* The preview's .score: cobalt, radius 18, 9px 12px; mark | label, value, level, seam, sub | today. */}
       <button
         type="button"
@@ -640,11 +692,14 @@ function ScoreChip() {
         <SplitpostLogo className="size-8" />
         <span className="min-w-0">
           <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
-            <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80">Connection Score</span>
+            {/* Consolidated: one cumulative figure, named Connection Points everywhere (never beside a second "score"). */}
+            <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80" data-testid="connection-figure-name">
+              {consolidated ? 'Connection Points' : 'Connection Score'}
+            </span>
             <span className="font-display text-title font-extrabold leading-none tabular-nums" data-testid="connection-score" data-value={p.score}>
               {fmt(shownScore)}
             </span>
-            {!ctx.boost && (
+            {!ctx.boost && !consolidated && (
               <span
                 className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-ink-900' : 'bg-sp-accent/25')}
                 data-testid="connection-level"
@@ -713,33 +768,54 @@ function ScoreChip() {
           </span>
         )}
       </button>
-      <ConnectionSheet p={p} paused={paused} pending={ctx.pending} session={ctx.session} boost={ctx.boost} open={open} onClose={close} />
+      <ConnectionSheet p={p} paused={paused} pending={ctx.pending} session={ctx.session} boost={ctx.boost} consolidated={consolidated} open={open} onClose={close} />
     </section>
   )
 }
 
-function ConnectionSheet({ p, paused, pending, session, boost, open, onClose }: { p: ConnectionProgress; paused: boolean; pending: Pending; session: number; boost: BoostView | null; open: boolean; onClose: () => void }) {
-  const toQualify = toQualification(p)
+function ConnectionSheet({
+  p,
+  paused,
+  pending,
+  session,
+  boost,
+  consolidated,
+  open,
+  onClose,
+}: {
+  p: ConnectionProgress
+  paused: boolean
+  pending: Pending
+  session: number
+  boost: BoostView | null
+  consolidated: boolean
+  open: boolean
+  onClose: () => void
+}) {
+  const toQualify = consolidated ? null : toQualification(p)
   const limitReached = !paused && p.dailyLimit > 0 && p.today >= p.dailyLimit
+  const name = consolidated ? 'Connection Points' : 'Connection Score'
   const levels = p.levels.length
   // The preview's score sheet: lede, a 2 x 2 .stat-grid, fine print, then "Open My Split".
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title="Connection Score"
+      title={name}
       description="All the points you keep, added up. It never resets."
     >
       <div className="grid gap-3" data-testid="connection-card-body">
         {paused && <PausedNote text={POINTS_COPY.pausedScore} testId="connection-sheet-paused" />}
         <dl className="grid grid-cols-2 gap-2.5">
-          <ScoreStat label="Connection Score" value={fmt(p.score)} />
+          <ScoreStat label={consolidated ? 'Connection Points, lifetime' : 'Connection Score'} value={fmt(p.score)} />
           {!paused && (
             <ScoreStat label={p.dailyLimit > 0 ? `Points today, of ${fmt(p.dailyLimit)}` : 'Points today'} value={`+${fmt(p.today)}`} testId="connection-today" />
           )}
           {!paused && <ScoreStat label="Points this month" value={`+${fmt(p.thisMonth)}`} testId="connection-month" />}
           {boost ? (
             <ScoreStat label="Boost status" value={boostCounts(boost)} testId="connection-boost-status" />
+          ) : consolidated ? (
+            <ScoreStat label="Points under review" value={fmt(pending.points)} testId="connection-pending-stat" />
           ) : (
             <ScoreStat label={levels > 0 ? `Level ${p.level} of ${levels}` : `Level ${p.level}`} value={p.levelName} />
           )}
@@ -757,7 +833,9 @@ function ConnectionSheet({ p, paused, pending, session, boost, open, onClose }: 
             ? `${fmt(toQualify)} points to ${fmt(p.qualificationTarget)}, not counting points under review. Then, in good standing, Splitpost reviews your account before it qualifies.`
             : boost
               ? 'Your Boost status is with each creator in your Clique: see it in My Split.'
-              : nextLine(p)}
+              : consolidated
+                ? GROWS_LINE
+                : nextLine(p)}
         </p>
         {!paused && <OnHoldNote p={p} className="m-0 text-caption text-sp-muted" />}
         {limitReached && (
@@ -783,7 +861,7 @@ function ConnectionSheet({ p, paused, pending, session, boost, open, onClose }: 
             </p>
           )}
         </div>
-        <p className="m-0 text-caption text-sp-muted">{boost ? 'Boost status is' : 'Levels are'} recognition only. Connection Points are not money and have no cash value.</p>
+        <p className="m-0 text-caption text-sp-muted">{boost ? 'Boost status is recognition only. ' : consolidated ? '' : 'Levels are recognition only. '}Connection Points are not money and have no cash value.</p>
         {/* SP-UX-001 r2: the chip offers what to do next first. */}
         <BoostButton onClick={onClose} className="w-full" />
         <Link to="/app/split#connection" onClick={onClose} className={clsx(buttonClass('tint'), 'w-full')}>
@@ -859,11 +937,12 @@ export function boostCounts(b: BoostView): string {
   return parts.length > 0 ? parts.join(', ') : 'Connected'
 }
 
-/** My Split (2): score, level and next milestone (with clique_loyalty on: score and Boost statuses, no level). */
+/** My Split (2): score, level and next milestone (with clique_loyalty on: score and Boost statuses; consolidated: no level). */
 export function ConnectionScoreSection() {
   const ctx = useConnection()
   const p = ctx?.progress
   if (!p) return null
+  const consolidated = ctx.rewardsConsolidated
   if (ctx.boost)
     return (
       <section id="connection" aria-labelledby="connection-title" className="scroll-mt-20" data-testid="split-connection-score">
@@ -894,14 +973,18 @@ export function ConnectionScoreSection() {
           <p className="font-display text-display font-extrabold leading-none tabular-nums text-ink-900" data-testid="split-connection-total">
             {fmt(p.score)}
           </p>
-          <p className="text-body font-semibold text-ink-800" data-testid="split-connection-level">
-            Level {p.level}, {p.levelName}
-          </p>
+          {!consolidated && (
+            <p className="text-body font-semibold text-ink-800" data-testid="split-connection-level">
+              Level {p.level}, {p.levelName}
+            </p>
+          )}
         </div>
         <p className="text-meta text-ink-700">+{fmt(p.today)} earned today</p>
-        <ProgressBar pct={p.nextLevel === null ? 100 : p.progressPct} label={p.nextLevel === null ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
+        {!consolidated && (
+          <ProgressBar pct={p.nextLevel === null ? 100 : p.progressPct} label={p.nextLevel === null ? `${p.levelName}, the top level` : `Progress to ${p.nextName ?? 'the next level'}`} />
+        )}
         <p className="text-meta text-ink-700" data-testid="split-connection-next">
-          {p.nextLevel === null ? nextLine(p) : `Next milestone: ${nextLine(p)}.`}
+          {consolidated ? GROWS_LINE : p.nextLevel === null ? nextLine(p) : `Next milestone: ${nextLine(p)}.`}
         </p>
         <p className="text-meta text-ink-600">Connection Points recognize how you help creators grow. They are not money and have no cash value.</p>
       </Card>
@@ -915,7 +998,8 @@ export function ConnectionJourneySection() {
   const p = ctx?.progress
   // With clique_loyalty on: the three Boost statuses, per Clique creator, instead of the six levels.
   if (ctx?.boost) return <BoostStatusSection view={ctx.boost} />
-  if (!p || p.levels.length === 0) return null
+  // Consolidated: the six levels are gone from the member experience (their records are kept).
+  if (!p || p.levels.length === 0 || ctx?.rewardsConsolidated) return null
   return (
     <section id="journey" aria-labelledby="journey-title" className="scroll-mt-20" data-testid="split-connection-journey">
       <h2 id="journey-title" className="mb-2 mt-2 font-display text-lg font-bold text-ink-900">
@@ -972,6 +1056,8 @@ export function ReferralStages() {
   const api = useAppApi()
   const j = useRead<ReferralJourney>(() => api.myReferralJourney(), [api])
   const referral = useReferralPoints()
+  const ownAudience = useReferralPoints('own_audience_referral')
+  const consolidated = useConnection()?.rewardsConsolidated === true
   if (!j) return null
   const stages: Array<{ key: string; label: string; count: number; note?: string }> = [
     { key: 'registered', label: 'Registered', count: j.registered },
@@ -995,18 +1081,43 @@ export function ReferralStages() {
           ))}
         </ol>
         <p className="mt-3 text-meta leading-relaxed text-ink-700" data-testid="referral-rule">
-          Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps, and every
-          qualified referral is reviewed by Splitpost before its points are awarded{referral !== null ? ` (+${fmt(referral)} Connection Points)` : ''}.
+          {consolidated
+            ? referralRuleConsolidated(referral, ownAudience)
+            : `Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps, and every qualified referral is reviewed by Splitpost before its points are awarded${referral !== null ? ` (+${fmt(referral)} Connection Points)` : ''}.`}
         </p>
       </Card>
     </div>
   )
 }
 
-/** The qualified referral's points from the schedule, or null. */
-function useReferralPoints(): number | null {
+/** A referral's points from the schedule (the qualified referral by default), or null. */
+function useReferralPoints(action = 'qualified_referral'): number | null {
   const s = useConnection()?.schedule
-  return s?.find((x) => x.action === 'qualified_referral')?.general ?? null
+  return s?.find((x) => x.action === action)?.general ?? null
+}
+
+/** The approved referral values (Dec 5): the server's schedule decides, these are what it carries once consolidated. */
+export const REFERRAL_POINTS = 10
+export const OWN_AUDIENCE_POINTS = 10
+/** Once consolidated, what each referral action awards (one award per person who joins). */
+export const CONSOLIDATED_REFERRAL_POINTS: Readonly<Record<string, number>> = {
+  qualified_referral: REFERRAL_POINTS,
+  qualified_referral_recognition: REFERRAL_POINTS,
+  own_audience_referral: OWN_AUDIENCE_POINTS,
+}
+
+/**
+ * The referral rule once consolidated (Dec 5): 10 points per qualified referral and 10 per own-audience referral,
+ * no volume limit, one award per person who joins, and enjoying your Clique stays the main way to earn.
+ */
+export function referralRuleConsolidated(referral: number | null, ownAudience: number | null): string {
+  const r = fmt(referral ?? REFERRAL_POINTS)
+  const o = fmt(ownAudience ?? OWN_AUDIENCE_POINTS)
+  return (
+    `Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps and Splitpost reviews it; each qualified referral earns ${r} Connection Points, with no daily limit. ` +
+    `When your own audience joins through your link, you earn ${o} points per person, outside the simulated fan pool. Each person who joins counts once. ` +
+    'Recruiting is never required: enjoying new posts from your Clique is the main way to earn.'
+  )
 }
 
 /**
@@ -1026,11 +1137,13 @@ export function useMemberConnection(memberId: string | undefined): MemberConnect
  */
 export function LevelBadge({ c, memberId }: { c: MemberConnection | null; memberId?: string }) {
   const boost = useConnection()?.boost
+  const consolidated = useConnection()?.rewardsConsolidated === true
   if (boost) {
     const status = memberId ? boost.byCreator.get(memberId) : undefined
     return status ? <BoostStatusPill status={status} testId="profile-boost-status" /> : null
   }
-  if (!c) return null
+  // Consolidated: the six levels are gone from the member experience, so nothing beside the name.
+  if (!c || consolidated) return null
   return (
     <span className="inline-flex shrink-0 items-center rounded-full bg-brand-50 px-2 py-0.5 text-caption font-bold text-brand-800" data-testid="profile-level-badge">
       Level {c.level}, {c.levelName}
@@ -1039,14 +1152,16 @@ export function LevelBadge({ c, memberId }: { c: MemberConnection | null; member
 }
 
 export function MemberConnectionPanel({ c, name }: { c: MemberConnection | null; name: string }) {
-  const boost = useConnection()?.boost
+  const ctx = useConnection()
+  const boost = ctx?.boost
+  const consolidated = ctx?.rewardsConsolidated === true
   if (!c) return null
-  // With clique_loyalty on: the score only, no level or progress to a level.
-  if (boost)
+  // With clique_loyalty on, or consolidated: the score only, no level or progress to a level.
+  if (boost || consolidated)
     return (
       <div className="mt-3 max-w-md rounded-2xl bg-paper px-3 py-2.5" data-testid="profile-connection">
         <p className="text-meta text-ink-700">
-          Connection Score <strong className="tabular-nums text-ink-900">{fmt(c.score)}</strong>
+          {consolidated ? 'Connection Points' : 'Connection Score'} <strong className="tabular-nums text-ink-900">{fmt(c.score)}</strong>
         </p>
       </div>
     )

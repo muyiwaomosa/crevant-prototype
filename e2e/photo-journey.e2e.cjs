@@ -156,7 +156,7 @@ const makePhoto = (page, w, h) =>
   }
   check('at 390px: Post at the top, then the photo, Change photo and Remove photo (44px targets), then the caption', await layout())
   // Keyboard: from Change photo, Tab moves to Remove photo, then the caption,
-  // then the optional topic (20261202000000), then Post.
+  // then the optional Subject chips (20270117000000), and from the last of them to Post.
   {
     const focused = (l) => l.evaluate((el) => el === document.activeElement)
     await form.getByRole('button', { name: 'Change photo' }).focus()
@@ -165,10 +165,11 @@ const makePhoto = (page, w, h) =>
     await pageP.keyboard.press('Tab')
     const b = await focused(form.getByRole('textbox', { name: 'Write a post' }))
     await pageP.keyboard.press('Tab')
-    const t = await focused(form.getByRole('combobox', { name: 'Topic (optional)' }))
+    const t = await form.getByTestId('subject-picker').evaluate((el) => el.contains(document.activeElement))
+    await form.getByTestId('subject-picker').getByRole('button').last().focus()
     await pageP.keyboard.press('Tab')
     const c = await focused(form.getByRole('button', { name: 'Post', exact: true }))
-    check('Tab order: Change photo, Remove photo, the caption, the topic, then Post', a && b && t && c, `${a} ${b} ${t} ${c}`)
+    check('Tab order: Change photo, Remove photo, the caption, the subject, then Post', a && b && t && c, `${a} ${b} ${t} ${c}`)
   }
   {
     const v = await axe(pageP, 'main')

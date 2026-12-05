@@ -1,16 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, ExternalLink, Hash, Link as LinkIcon, Pencil, Repeat2, Share as ShareIcon } from 'lucide-react'
+import { Bookmark, ChevronDown, ExternalLink, Hash, Link as LinkIcon, Pencil, Repeat2, Share as ShareIcon } from 'lucide-react'
 import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
-import { AppApiError, LIMITS, messageFor, type PointsScheduleItem, type Post, type PostMeta, type Topic } from './api'
+import {
+  AppApiError,
+  LIMITS,
+  MAX_POST_TOPICS,
+  NO_LABELS,
+  messageFor,
+  type PointsScheduleItem,
+  type Post,
+  type PostLabelOptions,
+  type PostLabels,
+  type PostMeta,
+  type Topic,
+} from './api'
 import { useAppApi } from './AppApiContext'
 import { useFeatures } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
+import { PickChip } from './memberSetup'
 
 /**
  * Content (IP-4a, 20261202000000): post topics, saves, reposts and editing.
@@ -176,44 +189,6 @@ export function useTopicList(): Topic[] | null {
   return topics
 }
 
-export function TopicSelect({
-  value,
-  onChange,
-  topics,
-  label = 'Topic (optional)',
-  describedBy,
-}: {
-  value: string
-  onChange: (v: string) => void
-  topics: Topic[]
-  label?: string
-  /** The id of a hint about the topic (the composer's TopicPrompt). */
-  describedBy?: string
-}) {
-  const id = useId()
-  return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-meta font-semibold text-ink-700">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-describedby={describedBy}
-        className="h-10 rounded-full border border-ink-200 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-      >
-        <option value="">No topic</option>
-        {topics.map((t) => (
-          <option key={t.slug} value={t.slug}>
-            {t.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
-}
-
 /**
  * SP-UX-001 UX-11: a gentle prompt in the composer while a post has no topic.
  * Discover only shows posts with a topic, so this says why, once, quietly.
@@ -227,15 +202,215 @@ export function TopicPrompt({ id }: { id: string }) {
   )
 }
 
-/** Gives a just-published post its topic. A retry of the same post is fine. */
-export async function categorize(api: ReturnType<typeof useAppApi>, postId: string, topic: string | undefined) {
-  if (!topic) return
-  try {
-    await api.setPostTopic(postId, topic)
-  } catch (e) {
-    // Already categorized (a retried publish): nothing to do.
-    if (!(e instanceof AppApiError && e.code === 'not_found')) throw e
+/**
+ * Gives a just-published post its topic and, where the creator chose them,
+ * its labels (20270117000000). The legacy topic goes first, so the subject
+ * always agrees with it. A retry of the same post is fine, and so is a
+ * database without labels yet: the post keeps its topic.
+ */
+export async function categorize(api: ReturnType<typeof useAppApi>, postId: string, topic: string | undefined, labels?: PostLabels) {
+  if (topic) {
+    try {
+      await api.setPostTopic(postId, topic)
+    } catch (e) {
+      // Already categorized (a retried publish): nothing to do.
+      if (!(e instanceof AppApiError && e.code === 'not_found')) throw e
+    }
   }
+  if (!labels || !hasLabels(labels)) return
+  try {
+    await api.setPostLabels(postId, labels)
+  } catch (e) {
+    // Labels are optional: before the migration, or while switched off, the post stands as published.
+    if (!(e instanceof AppApiError && (e.code === 'not_available' || e.code === 'post_labels_unavailable'))) throw e
+  }
+}
+
+export const hasLabels = (l: PostLabels) => l.subject !== null || l.topics.length > 0 || l.purpose !== null
+
+/** A post's category as the composer and editor hold it: the legacy topic slug and the creator labels. */
+export type PostCategory = { topic: string; labels: PostLabels }
+export const NO_CATEGORY: PostCategory = { topic: '', labels: NO_LABELS }
+
+/** The label choices (null before 20270117000000 or while switched off; the composer then offers the topics as before). */
+export function usePostLabelOptions(): PostLabelOptions | null {
+  const api = useAppApi()
+  const [options, setOptions] = useState<PostLabelOptions | null>(null)
+  useEffect(() => {
+    let live = true
+    api.postLabelOptions().then(
+      (o) => live && setOptions(o),
+      () => live && setOptions(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  return options
+}
+
+/** The topics a creator said they post about (registration), shown first where labels are not available. */
+function useCreatorTopicSuggestions(enabled: boolean): string[] {
+  const api = useAppApi()
+  const [topics, setTopics] = useState<string[]>([])
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    api.myCreatorSetup().then(
+      (c) => live && setTopics(c?.postingTopics ?? []),
+      () => live && setTopics([]),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, enabled])
+  return topics
+}
+
+const FIRST_SUBJECTS = 6
+
+/**
+ * The Subject picker (founder, Dec 5, 2026): one optional tap. The creator's
+ * own registration choices come first as suggestions, never preselected;
+ * "More subjects" shows all of them. "Add detail" opens up to two more
+ * specific topics and what the post mainly does, both optional. Before
+ * 20270117000000, or while labels are switched off, it offers the legacy
+ * topics the same way.
+ */
+export function SubjectPicker({
+  value,
+  onChange,
+  topics,
+  options,
+  describedBy,
+}: {
+  value: PostCategory
+  onChange: (v: PostCategory) => void
+  /** The legacy topics (app_topics). */
+  topics: Topic[]
+  options: PostLabelOptions | null
+  describedBy?: string
+}) {
+  const legacySuggestions = useCreatorTopicSuggestions(options === null)
+  const [more, setMore] = useState(false)
+  const [detail, setDetail] = useState(() => value.labels.topics.length > 0 || value.labels.purpose !== null)
+  const { labels } = value
+  // A post that already has detail (the editor, once its labels arrive) shows it.
+  const hasDetail = labels.topics.length > 0 || labels.purpose !== null
+  useEffect(() => {
+    if (hasDetail) setDetail(true)
+  }, [hasDetail])
+  // Each chip: its key, its label and what choosing it means.
+  type Choice = { key: string; label: string; pick: () => PostCategory }
+  let choices: Choice[]
+  let chosen: string | null
+  let suggested: string[]
+  if (options) {
+    choices = options.subjects.map((x) => ({
+      key: x.id,
+      label: x.label,
+      pick: () => ({ topic: x.legacySlug ?? '', labels: { subject: x.id, topics: [], purpose: labels.purpose } }),
+    }))
+    chosen = labels.subject ?? options.subjects.find((x) => x.legacySlug !== null && x.legacySlug === value.topic)?.id ?? null
+    suggested = options.suggested.subjects
+  } else {
+    choices = topics.map((t) => ({ key: t.slug, label: t.label, pick: () => ({ topic: t.slug, labels: NO_LABELS }) }))
+    chosen = value.topic || null
+    suggested = legacySuggestions
+  }
+  const known = new Set(choices.map((c) => c.key))
+  const first = suggested.filter((k) => known.has(k))
+  const head = first.length > 0 ? first : choices.slice(0, FIRST_SUBJECTS).map((c) => c.key)
+  const rank = (k: string) => (head.includes(k) ? head.indexOf(k) : head.length)
+  const shown = more ? choices : choices.filter((c) => head.includes(c.key) || c.key === chosen).sort((a, b) => rank(a.key) - rank(b.key))
+  const clear = () => onChange({ topic: '', labels: { subject: null, topics: [], purpose: labels.purpose } })
+  const subjectTopics = options && chosen ? options.topics.filter((t) => t.subject === chosen) : []
+  const purposes = options?.purposes ?? []
+  const canDetail = options !== null && (subjectTopics.length > 0 || purposes.length > 0)
+  const suggestedFirst = <T extends { id: string }>(rows: T[], first: string[]) =>
+    [...rows].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)))
+  return (
+    <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy} data-testid="subject-picker">
+      <legend className="text-meta font-semibold text-ink-700">
+        Subject <span className="font-normal text-ink-500">(optional)</span>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {shown.map((c) => (
+          <PickChip key={c.key} on={c.key === chosen} onClick={() => (c.key === chosen ? clear() : onChange(c.pick()))}>
+            {c.label}
+          </PickChip>
+        ))}
+        {(more || choices.length > shown.length) && (
+          <button
+            type="button"
+            aria-expanded={more}
+            onClick={() => setMore((m) => !m)}
+            className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          >
+            {more ? 'Fewer subjects' : 'More subjects'}
+            <ChevronDown className={clsx('h-4 w-4 transition-transform', more && 'rotate-180')} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {canDetail && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={detail}
+            onClick={() => setDetail((d) => !d)}
+            className="inline-flex min-h-11 items-center gap-1 text-meta font-semibold text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          >
+            Add detail (optional)
+            <ChevronDown className={clsx('h-4 w-4 transition-transform', detail && 'rotate-180')} aria-hidden="true" />
+          </button>
+          {detail && (
+            <div className="space-y-3 rounded-2xl bg-ink-50 p-3" data-testid="label-detail">
+              {subjectTopics.length > 0 && (
+                <div role="group" aria-label={`More specific, up to ${MAX_POST_TOPICS}`} className="space-y-1.5">
+                  <p className="text-meta font-semibold text-ink-700">More specific (up to {MAX_POST_TOPICS})</p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestedFirst(subjectTopics, options?.suggested.topics ?? []).map((t) => {
+                      const on = labels.topics.includes(t.id)
+                      return (
+                        <PickChip
+                          key={t.id}
+                          on={on}
+                          disabled={!on && labels.topics.length >= MAX_POST_TOPICS}
+                          onClick={() =>
+                            onChange({
+                              topic: value.topic,
+                              labels: { ...labels, subject: chosen, topics: on ? labels.topics.filter((x) => x !== t.id) : [...labels.topics, t.id] },
+                            })
+                          }
+                        >
+                          {t.label}
+                        </PickChip>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              {purposes.length > 0 && (
+                <div role="group" aria-label="This post mainly" className="space-y-1.5">
+                  <p className="text-meta font-semibold text-ink-700">This post mainly…</p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestedFirst(purposes, options?.suggested.purposes ?? []).map((x) => {
+                      const on = labels.purpose === x.id
+                      return (
+                        <PickChip key={x.id} on={on} onClick={() => onChange({ topic: value.topic, labels: { ...labels, subject: chosen, purpose: on ? null : x.id } })}>
+                          {x.label}
+                        </PickChip>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </fieldset>
+  )
 }
 
 /** Edit button and inline editor for the author's own post. */
@@ -254,6 +429,7 @@ export function EditPost({
   const api = useAppApi()
   const { meta, available, set } = usePostMeta(post.id)
   const topics = useTopicList()
+  const labelOptions = usePostLabelOptions()
   const [own, setOwn] = useState(false)
   const open = controlled ?? own
   const setOpen = (o: boolean) => {
@@ -261,19 +437,33 @@ export function EditPost({
     onOpenChange?.(o)
   }
   const [body, setBody] = useState(post.body)
-  const [topic, setTopic] = useState('')
+  const [category, setCategory] = useState<PostCategory>(NO_CATEGORY)
+  // The labels as they were when the editor opened (only a change is sent).
+  const [before, setBefore] = useState<PostLabels>(NO_LABELS)
+  const topic = category.topic
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const textId = useId()
   // Opened from the menu: start from the post as it is now.
   useEffect(() => {
-    if (controlled && meta) {
-      setBody(post.body)
-      setTopic(meta.topic ?? '')
-      setError(null)
-    }
+    if (controlled && meta) start()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlled])
+  function start() {
+    setBody(post.body)
+    setCategory({ topic: meta?.topic ?? '', labels: NO_LABELS })
+    setBefore(NO_LABELS)
+    setError(null)
+    // The post's own labels, where there are any (null before 20270117000000).
+    api.postCreatorLabels(post.id).then(
+      (l) => {
+        if (!l) return
+        setBefore(l)
+        setCategory((c) => ({ ...c, labels: l }))
+      },
+      () => undefined,
+    )
+  }
   if (!available || !meta || !post.isMine) return null
   const length = [...body.trim()].length
   const over = length > LIMITS.post
@@ -283,9 +473,7 @@ export function EditPost({
       <button
         type="button"
         onClick={() => {
-          setBody(post.body)
-          setTopic(meta.topic ?? '')
-          setError(null)
+          start()
           setOpen(true)
         }}
         aria-label="Edit post"
@@ -300,6 +488,13 @@ export function EditPost({
     try {
       const nextTopic = topic || null
       await api.editPost(post.id, body, nextTopic)
+      if (JSON.stringify(category.labels) !== JSON.stringify(before)) {
+        try {
+          await api.setPostLabels(post.id, category.labels)
+        } catch (e) {
+          if (!(e instanceof AppApiError && (e.code === 'not_available' || e.code === 'post_labels_unavailable'))) throw e
+        }
+      }
       const label = topics?.find((t) => t.slug === nextTopic)?.label ?? null
       const changed = body.trim() !== post.body || nextTopic !== meta?.topic
       set({ topic: nextTopic, topicLabel: label, ...(changed ? { editedAt: new Date().toISOString() } : {}) })
@@ -324,11 +519,11 @@ export function EditPost({
         className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {topics && <TopicSelect value={topic} onChange={setTopic} topics={topics} label="Topic" />}
         <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')}>
           {length}/{LIMITS.post}
         </span>
       </div>
+      {topics && <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />}
       <p className="text-meta text-ink-600">People will see that this post was edited. Photos can't be changed.</p>
       {error !== null && <ErrorNote error={error} />}
       <div className="flex gap-2">

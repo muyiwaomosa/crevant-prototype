@@ -769,6 +769,18 @@ begin
   before := (pg_temp.call('0002', 'select public.app_loyalty_summary()') #>> '{points,available}')::int;
   update social.posts set hidden_at = now(), deleted_at = now() where id = p;
   mid := (pg_temp.call('0002', 'select public.app_loyalty_summary()') #>> '{points,available}')::int;
+  -- The founder's moderation rule (Dec 5, 20270117000000): once the handover is recorded (it is here: clique_loyalty
+  -- is on), a hide no longer takes back fans' confirmed points. 660 proves that rule in both states, and that a
+  -- restore still gives back what an earlier hide reversed.
+  if to_regprocedure('sim.loyalty_confirmed_points(uuid)') is not null and sim.legacy_content_retired() then
+    update social.posts set hidden_at = null, deleted_at = null where id = p;
+    after := (pg_temp.call('0002', 'select public.app_loyalty_summary()') #>> '{points,available}')::int;
+    if before <> 114 or mid <> 114 or after <> 114 or pg_temp.award('0002', p) ->> 'status' <> 'issued' then
+      raise exception 'FAIL: clique loyalty: after the handover a hide keeps the fan''s points: % % %', before, mid, after;
+    end if;
+    raise notice 'PASS: clique loyalty: after the handover (20270117000000) hiding a post keeps the fan''s confirmed points';
+    return;
+  end if;
   if pg_temp.award('0002', p) ->> 'status' <> 'reversed' or pg_temp.award('0002', p) ->> 'explanation_key' <> 'points_reversed' then
     raise exception 'FAIL: clique loyalty: a hidden post''s award is not reversed';
   end if;

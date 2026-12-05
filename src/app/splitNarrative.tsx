@@ -6,7 +6,7 @@ import { Skeleton, buttonClass } from '../components/ui'
 import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
 import { HowPointsWork, OnHoldNote, fmt, qualifyingScore, useConnection, type LoyaltyAccount } from './connection'
-import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine } from './loyaltyCopy'
+import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine, MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PausedNote, useCountUp } from './points'
 import { ENTITLEMENT, StatusPill } from './progression'
 import type { Enabled } from './journey'
@@ -140,7 +140,7 @@ function HeroValue({ value }: { value: number }) {
  * Score, then today and this month, as on the Score chip. No seam graphic,
  * no dollar figure; how close to qualifying is the next section.
  */
-export function PointsHero({ p, paused = false }: { p: ConnectionProgress; paused?: boolean }) {
+export function PointsHero({ p, paused = false, consolidated = false }: { p: ConnectionProgress; paused?: boolean; consolidated?: boolean }) {
   const stats: Array<[string, string, string]> = [
     // Points, as on the Score chip ("+18 today"); screen readers hear "points".
     ['today', 'today', `+${fmt(p.today)}`],
@@ -148,7 +148,7 @@ export function PointsHero({ p, paused = false }: { p: ConnectionProgress; pause
   ]
   return (
     <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero">
-      <HeroLabel help={SCORE_HELP}>Connection Score</HeroLabel>
+      <HeroLabel help={SCORE_HELP}>{consolidated ? 'Connection Points' : 'Connection Score'}</HeroLabel>
       <HeroValue value={p.score} />
       {/* UX-41: while points are paused, no points counters: one plain line instead. */}
       {paused ? (
@@ -187,7 +187,13 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
           Simulated
         </span>
       </div>
-      <HeroValue value={account.balance} />
+      {/* Consolidated: the lifetime total is the one cumulative figure (settlement never reduces it). */}
+      <HeroValue value={account.lifetime ?? account.balance} />
+      {account.lifetime !== null && (
+        <p className="relative m-0 text-caption opacity-90" data-testid="split-loyalty-lifetime">
+          Lifetime total. It never resets, and settlement never reduces it.
+        </p>
+      )}
       {paused ? (
         <PausedNote tone="dark" className="relative" />
       ) : (
@@ -200,7 +206,28 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
               +{fmt(account.today ?? 0)}
             </dd>
           </div>
+          {account.periodEligible !== null && (
+            <div className="flex flex-col-reverse" data-testid="split-hero-period">
+              <dt>counting toward this month's simulated pool</dt>
+              <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
+                {fmt(account.periodEligible)}
+              </dd>
+            </div>
+          )}
+          {account.simulatedEarningsCents !== null && (
+            <div className="flex flex-col-reverse" data-testid="split-hero-simulated">
+              <dt>simulated earnings, not money, not redeemable</dt>
+              <dd className="font-display font-extrabold leading-[1.3] tabular-nums" style={{ fontSize: 18 }}>
+                {dollars(account.simulatedEarningsCents)}
+              </dd>
+            </div>
+          )}
         </dl>
+      )}
+      {account.periodEligible !== null && (
+        <p className="relative m-0 text-caption opacity-90" data-testid="split-loyalty-cutoff">
+          {MONTH_CUTOFF_LINE}
+        </p>
       )}
       {(account.pending > 0 || status) && (
         <p className="relative m-0 flex flex-wrap gap-1.5 text-caption" data-testid="split-loyalty-meta">
@@ -448,12 +475,13 @@ function TargetLine({ p }: { p: ConnectionProgress }) {
 
 /** Panel 2 in the one-currency economy: the target, where qualification stands, and the on-hold note. */
 export const QUALIFY_TITLE = 'How close you are to qualifying'
+export const CREATOR_QUALIFY_TITLE = 'Creator earnings qualification'
 
 /** The member's level, from the server's progression: "Level 3 of 6, Contributor · 1,260 points to Influencer". */
 export function LevelLine({ p }: { p: ConnectionProgress }) {
-  // With clique_loyalty on, Boost statuses (per Clique creator) replace the levels.
-  const boost = useConnection()?.boost
-  if (!p.levelName || boost) return null
+  // With clique_loyalty on, Boost statuses (per Clique creator) replace the levels; consolidated, the levels are gone.
+  const ctx = useConnection()
+  if (!p.levelName || ctx?.boost || ctx?.rewardsConsolidated) return null
   const of = p.levels.length > 0 ? ` of ${p.levels.length}` : ''
   const next = p.nextName && p.remaining !== null && p.remaining > 0 ? ` · ${fmt(p.remaining)} points to ${p.nextName}` : ''
   return (
@@ -494,11 +522,24 @@ export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: str
   )
 }
 
-/** Panel 2 without the one-currency economy: the score toward the target, and each kind of earnings' own status. */
-export function GoalsEligibilityPanel({ p, progress }: { p: ConnectionProgress | null; progress: Enabled | null }) {
+/** Consolidated (Dec 5): the line where the supporter qualification journey was. */
+export const SUPPORTER_RETIRED_LINE =
+  "Supporters don't need to qualify. Your simulated earnings count from your first qualifying contribution, and nothing is shown as Locked."
+
+/**
+ * Panel 2 without the one-currency economy: the score toward the target, and each kind of earnings' own status.
+ * Consolidated (Dec 5): supporter qualification is retired, so only the creator status stays, exactly as before.
+ */
+export function GoalsEligibilityPanel({ p, progress, consolidated = false }: { p: ConnectionProgress | null; progress: Enabled | null; consolidated?: boolean }) {
+  const audiences = consolidated ? (['creator'] as const) : (['consumer', 'creator'] as const)
   return (
-    <Panel id="split-eligibility-title" title={QUALIFY_TITLE} testId="split-eligibility-panel">
-      {p && p.qualificationTarget > 0 && (
+    <Panel id="split-eligibility-title" title={consolidated ? CREATOR_QUALIFY_TITLE : QUALIFY_TITLE} testId="split-eligibility-panel">
+      {consolidated && (
+        <p className="text-sm text-ink-900" data-testid="split-supporter-retired">
+          {SUPPORTER_RETIRED_LINE}
+        </p>
+      )}
+      {!consolidated && p && p.qualificationTarget > 0 && (
         <>
           <TargetTrack p={p} />
           <p className="text-sm text-ink-900">
@@ -509,8 +550,8 @@ export function GoalsEligibilityPanel({ p, progress }: { p: ConnectionProgress |
       {p && <LevelLine p={p} />}
       {progress ? (
         <ul className="grid gap-1.5">
-          {(['consumer', 'creator'] as const).map((a) => (
-            <li key={a} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-900">
+          {audiences.map((a) => (
+            <li key={a} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-900" data-testid={`split-eligibility-${a}`}>
               <span>{ENTITLEMENT[a]}</span>
               <StatusPill status={progress[a].status} />
             </li>
@@ -519,7 +560,11 @@ export function GoalsEligibilityPanel({ p, progress }: { p: ConnectionProgress |
       ) : (
         <p className="text-sm text-ink-900">Rewards eligibility isn't switched on yet. Your contributions are still recognized.</p>
       )}
-      <p className={FINE}>Each kind of earnings is reviewed on its own. Nothing unlocks until Splitpost's review approves it.</p>
+      <p className={FINE}>
+        {consolidated
+          ? "Creator earnings are reviewed on their own. Nothing unlocks until Splitpost's review approves it."
+          : "Each kind of earnings is reviewed on its own. Nothing unlocks until Splitpost's review approves it."}
+      </p>
     </Panel>
   )
 }
@@ -686,10 +731,16 @@ export function GoalsRewardsPanel({
   progress,
   points,
   creatorCents,
+  consolidated = false,
+  supporterCents = null,
 }: {
   progress: Enabled | null
   points: MyPoints | null | undefined
   creatorCents: number | null
+  /** Consolidated (Dec 5): supporter earnings are one simulated figure, with no Locked or Unlocked state. */
+  consolidated?: boolean
+  /** app_points_balance's simulated earnings, once consolidated; null before it is applied. */
+  supporterCents?: number | null
 }) {
   const group = (a: 'consumer' | 'creator', e: EarningsByState) => {
     const who = a === 'consumer' ? 'Supporter' : 'Creator'
@@ -701,9 +752,16 @@ export function GoalsRewardsPanel({
       </dl>
     )
   }
-  const total = progress ? progress.earnings.consumer.accumulatedCents + progress.earnings.creator.accumulatedCents : 0
+  // Consolidated: the supporter's simulated earnings, the server's figure (the accumulated amount before it exists).
+  const supporter = consolidated ? (supporterCents ?? (progress ? progress.earnings.consumer.accumulatedCents : null)) : null
+  const supporterRow = supporter !== null && (
+    <dl key="consumer" className="grid gap-2" data-testid="split-rewards-consumer" data-consolidated="true">
+      <MoneyRow label="Supporter, simulated earnings" cents={supporter} testId="split-rewards-supporter-simulated" />
+    </dl>
+  )
+  const total = progress ? (supporter ?? progress.earnings.consumer.accumulatedCents) + progress.earnings.creator.accumulatedCents : (supporter ?? 0)
   // Before the rewards functions exist there is nothing to show: no figure at all, never a $0.00 promise.
-  const nothingToShow = !progress && !points && creatorCents === null
+  const nothingToShow = !progress && !points && creatorCents === null && supporter === null
   return (
     <Panel id="split-rewards-title" title={EARNED_TITLE} testId="split-rewards">
       <EarnGroup title={ACTUAL_INCOME} tag={<Tag>Actual</Tag>} testId="split-income-actual">
@@ -719,14 +777,15 @@ export function GoalsRewardsPanel({
           </p>
         ) : (
           <>
-            {progress && [group('consumer', progress.earnings.consumer), group('creator', progress.earnings.creator)]}
+            {progress && [consolidated ? supporterRow : group('consumer', progress.earnings.consumer), group('creator', progress.earnings.creator)]}
+            {!progress && supporterRow}
             {/* A creator share only where the server has one: never a $0.00 for a figure that isn't there. */}
             {!progress && creatorCents !== null && (
               <dl className="grid gap-2" data-testid="split-rewards-creator">
                 <MoneyRow label="Creator share, estimated" cents={creatorCents} />
               </dl>
             )}
-            {points && (
+            {points && !consolidated && (
               <dl className="grid gap-2" data-testid="split-rewards-estimate">
                 <MoneyRow label="Reward-eligible points, estimated" cents={points.simulatedValueCents} />
               </dl>
@@ -737,7 +796,10 @@ export function GoalsRewardsPanel({
       </EarnGroup>
       <p className={FINE} data-testid="split-rewards-note">
         {progress && total === 0 ? 'Nothing yet. Your split grows as you post and as you support the creators you value. ' : ''}
-        Simulated amounts accumulated so far; estimates are fixed when the month closes. {REWARDS_NOTE}
+        {consolidated
+          ? `Simulated earnings are a calculation, not money: nothing is paid, held or owed, and they can’t be redeemed. Supporter earnings count from your first qualifying contribution. ${MONTH_CUTOFF_LINE} `
+          : 'Simulated amounts accumulated so far; estimates are fixed when the month closes. '}
+        {REWARDS_NOTE}
       </p>
     </Panel>
   )

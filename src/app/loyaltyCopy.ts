@@ -42,6 +42,13 @@ export const POINTS_DETAILS: ReadonlyArray<{ key: string; text: string }> = [
 /** R11 "What points are for today", on the My Split hero (10a). */
 export const POINTS_PILOT_LINE = "Points are part of the Splitpost pilot. They are simulated, have no cash value and can't be redeemed yet."
 
+/**
+ * The rewards consolidation (Dec 5): the monthly eligibility cutoff is not the moment the month is closed. Points
+ * confirmed by the cutoff count toward that month; the simulated settlement is calculated later.
+ */
+export const MONTH_CUTOFF_LINE =
+  'Points confirmed by midnight on the 1st, Toronto time, count toward that month. The month’s simulated settlement may be calculated a few days later; points confirmed after the cutoff count toward the next month.'
+
 /** 09c and R11 "Weekly bonus budget used". */
 export const BUDGET_USED_LINE = "You've collected this week's Points boost. You're still earning points on every new post from your Clique."
 

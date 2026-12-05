@@ -26,6 +26,8 @@ import {
   type PostCursor,
   type FeedFilter,
   type CreatorSetup,
+  type PostLabelOptions,
+  type PostLabels,
   type Inviter,
   type RegistrationSettings,
   type InvitationLink,
@@ -400,6 +402,12 @@ function fakeApi(
     pendingOutcomes: 0,
   }
   // Unified onboarding, privacy requests and switches (20261211000000, 20261212000000).
+  // Creator post labels (20270117000000): absent (null options) unless a test sets them.
+  const labels = {
+    options: null as PostLabelOptions | null,
+    byPost: new Map<string, PostLabels>(),
+    calls: [] as Array<{ id: string; labels: PostLabels }>,
+  }
   const onb = {
     setup: { postingTopics: [] as string[], posts: 0, followers: 0, joinedThroughMyLink: 0 } as CreatorSetup | null,
     inviter: null as Inviter | null,
@@ -1252,6 +1260,25 @@ function fakeApi(
       }
       return out
     },
+    async postLabelOptions() {
+      return labels.options
+    },
+    async postCreatorLabels(id) {
+      if (!labels.options) return null
+      const p = posts.find((x) => x.id === id && !x.deleted && x.author === meId)
+      return p ? (labels.byPost.get(id) ?? { subject: null, topics: [], purpose: null }) : null
+    },
+    async setPostLabels(id, l) {
+      if (!labels.options) throw new AppApiError('not_available')
+      const p = posts.find((x) => x.id === id && !x.deleted && x.author === meId)
+      if (!p) throw new AppApiError('not_found')
+      if (l.topics.length > 2) throw new AppApiError('too_many_post_topics')
+      const slug = labels.options.subjects.find((x) => x.id === l.subject)?.legacySlug ?? null
+      if (l.subject && postTopics.has(id) && postTopics.get(id) !== slug) throw new AppApiError('subject_mismatch')
+      labels.calls.push({ id, labels: l })
+      labels.byPost.set(id, l)
+      return l
+    },
     async setPostTopic(id, topic) {
       const p = posts.find((x) => x.id === id && !x.deleted && x.author === meId)
       if (!p || postTopics.has(id)) throw new AppApiError('not_found')
@@ -2051,6 +2078,7 @@ function fakeApi(
   }
   return {
     api,
+    labels,
     photo,
     video,
     posts,
@@ -4502,7 +4530,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const fake = fakeApi()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'My weekly budget, explained' } })
-    fireEvent.change(await screen.findByLabelText('Topic (optional)'), { target: { value: 'money' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Money & business' }))
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
     fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
@@ -4621,7 +4649,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const editor = within(screen.getByTestId('post-editor'))
     fireEvent.change(editor.getByLabelText('Edit your post'), { target: { value: 'Final version' } })
-    fireEvent.change(editor.getByLabelText('Topic'), { target: { value: 'tech' } })
+    fireEvent.click(editor.getByRole('button', { name: 'Tech' }))
     expect(editor.getByText(/People will see that this post was edited/)).toBeTruthy()
     fireEvent.click(editor.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Final version')).toBeTruthy()
@@ -5201,10 +5229,128 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/new', fake.api)
     const prompt = await screen.findByTestId('topic-prompt')
     expect(prompt.textContent).toBe('Add a topic so new people can find this')
-    const select = screen.getByLabelText('Topic (optional)')
-    expect(select.getAttribute('aria-describedby')).toBe(prompt.id)
-    fireEvent.change(select, { target: { value: 'food' } })
+    const picker = screen.getByRole('group', { name: /Subject/ })
+    expect(picker.getAttribute('aria-describedby')).toBe(prompt.id)
+    fireEvent.click(within(picker).getByRole('button', { name: 'Food & cooking' }))
     expect(screen.queryByTestId('topic-prompt')).toBeNull()
+  })
+})
+
+describe('creator post labels (Wave 2, 20270117000000)', () => {
+  const options = (): PostLabelOptions => ({
+    subjects: [
+      { id: 'int.food', label: 'Food & cooking', legacySlug: 'food', sensitivity: 'standard' },
+      { id: 'int.money', label: 'Money & business', legacySlug: 'money', sensitivity: 'standard' },
+      { id: 'int.tech', label: 'Tech', legacySlug: 'tech', sensitivity: 'standard' },
+      { id: 'int.music', label: 'Music', legacySlug: 'music', sensitivity: 'standard' },
+      { id: 'int.travel', label: 'Travel', legacySlug: 'travel', sensitivity: 'standard' },
+      { id: 'int.books', label: 'Books & writing', legacySlug: 'books', sensitivity: 'standard' },
+      { id: 'int.career', label: 'Career', legacySlug: null, sensitivity: 'standard' },
+      { id: 'int.relationships', label: 'Relationships', legacySlug: null, sensitivity: 'elevated' },
+    ],
+    topics: [
+      { id: 'top.interviews', label: 'Interviews', subject: 'int.career', sensitivity: 'standard' },
+      { id: 'top.leadership', label: 'Leadership', subject: 'int.career', sensitivity: 'standard' },
+      { id: 'top.career_growth', label: 'Career growth', subject: 'int.career', sensitivity: 'standard' },
+    ],
+    purposes: [
+      { id: 'pur.teach', label: 'Teaches something', description: null },
+      { id: 'pur.story', label: 'Tells a story', description: null },
+    ],
+    suggested: { subjects: ['int.career'], topics: ['top.leadership'], purposes: ['pur.story'] },
+  })
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+
+  it('suggestions come first and nothing is chosen for the creator; More subjects shows the rest', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    const picker = await screen.findByRole('group', { name: /Subject/ })
+    await waitFor(() => expect(within(picker).getAllByRole('button', { pressed: false })[0].textContent).toBe('Career'))
+    // Only the suggestion shows until the creator asks for more; nothing is preselected.
+    expect(within(picker).queryByRole('button', { name: 'Relationships' })).toBeNull()
+    expect(within(picker).queryAllByRole('button', { pressed: true })).toEqual([])
+    fireEvent.click(within(picker).getByRole('button', { name: 'More subjects' }))
+    expect(within(picker).getByRole('button', { name: 'Relationships' })).toBeTruthy()
+    expect(within(picker).queryAllByRole('button', { pressed: true })).toEqual([])
+    // Detail stays folded away until asked for.
+    expect(screen.queryByTestId('label-detail')).toBeNull()
+  })
+
+  it('a subject on its own (one without a legacy topic) is enough; topics up to two and a purpose are optional', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'What I learned in my first year as a manager' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Career' }))
+    expect(pressed('Career')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Add detail (optional)' }))
+    const detail = within(screen.getByTestId('label-detail'))
+    expect(detail.getAllByRole('button').map((b) => b.textContent)).toEqual(['Leadership', 'Interviews', 'Career growth', 'Tells a story', 'Teaches something'])
+    expect(detail.queryAllByRole('button', { pressed: true })).toEqual([])
+    fireEvent.click(detail.getByRole('button', { name: 'Leadership' }))
+    fireEvent.click(detail.getByRole('button', { name: 'Interviews' }))
+    // A third is not offered.
+    expect(detail.getByRole('button', { name: 'Career growth' }).getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(detail.getByRole('button', { name: 'Career growth' }))
+    fireEvent.click(detail.getByRole('button', { name: 'Teaches something' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.career', topics: ['top.leadership', 'top.interviews'], purpose: 'pur.teach' })
+    // No legacy topic for Career: posts.topic is left alone.
+    expect(fake.postTopics.size).toBe(0)
+  })
+
+  it('a subject with a legacy topic sets the topic first, then the label', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Sunday soup' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'More subjects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Food & cooking' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect([...fake.postTopics.values()]).toEqual(['food'])
+    expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.food', topics: [], purpose: null })
+  })
+
+  it('before the migration the picker offers the topics, with the creator\'s own first, and posts without labels', async () => {
+    const fake = fakeApi()
+    fake.onb.setup = { postingTopics: ['travel'], posts: 0, followers: 0, joinedThroughMyLink: 0 }
+    renderApp('/app/new', fake.api)
+    const picker = await screen.findByRole('group', { name: /Subject/ })
+    await waitFor(() => expect(within(picker).getAllByRole('button')[0].textContent).toBe('Travel'))
+    expect(within(picker).queryByRole('button', { pressed: true })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add detail (optional)' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Off to Lisbon' } })
+    fireEvent.click(within(picker).getByRole('button', { name: 'Travel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect([...fake.postTopics.values()]).toEqual(['travel']))
+    expect(fake.labels.calls).toEqual([])
+  })
+
+  it('the editor starts from the post\'s own labels and sends only a change', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    const id = fake.seedPost('me', 'Interview tips')
+    fake.labels.byPost.set(id, { subject: 'int.career', topics: ['top.interviews'], purpose: null })
+    renderApp(`/app/post/${id}`, fake.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const editor = within(screen.getByTestId('post-editor'))
+    await waitFor(() => expect(editor.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true'))
+    await waitFor(() => expect(editor.getByRole('button', { name: 'Interviews' }).getAttribute('aria-pressed')).toBe('true'))
+    fireEvent.click(editor.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
+    expect(fake.labels.calls).toEqual([])
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const again = within(screen.getByTestId('post-editor'))
+    await waitFor(() => expect(again.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true'))
+    fireEvent.click(again.getByRole('button', { name: 'Career' }))
+    fireEvent.click(again.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect(fake.labels.calls[0]).toEqual({ id, labels: { subject: null, topics: [], purpose: null } })
   })
 })
 
@@ -9436,6 +9582,134 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.queryByTestId('profile-boost-status')).toBeNull()
   })
 
+  // The rewards consolidation (founder, Dec 5): every change waits for app_features().rewards_consolidated.
+  const MY_PROGRESS = {
+    enabled: true as const,
+    goodStanding: true,
+    creator: { status: 'in_progress' as const, qualifiedAt: null, goalsSince: null, steps: [{ metric: 'original_posts', value: 4, target: 20 }] },
+    consumer: { status: 'in_progress' as const, qualifiedAt: null, goalsSince: null, steps: [{ metric: 'clique_creators', value: 3, target: 10 }] },
+    notices: [],
+    earnings: {
+      creator: { accumulatedCents: 500, lockedCents: 500, eligibleCents: 0, settledCents: 0, pausedCents: 0 },
+      consumer: { accumulatedCents: 1240, lockedCents: 1240, eligibleCents: 0, settledCents: 0, pausedCents: 0 },
+    },
+  }
+  const consolidatedSetup = (on: boolean | undefined) => {
+    const f = fakeApi()
+    live(f)
+    f.progression.my = MY_PROGRESS
+    f.gam.referrals = { registered: 4, emailVerified: 3, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 0 }
+    f.gam.members = { c2: { score: 640, level: 3, levelName: 'Contributor', nextThreshold: 2500, progressPct: 7 } }
+    if (on !== undefined) f.onb.features = { ...f.onb.features, rewardsConsolidated: on }
+    return f
+  }
+
+  it('rewards_consolidated absent or false (Production today): levels, supporter goals, Locked and the referral limit exactly as before', async () => {
+    for (const on of [undefined, false]) {
+      const f = consolidatedSetup(on)
+      renderApp('/app', f.api)
+      const chip = await screen.findByTestId('score-chip')
+      expect(within(chip).getByTestId('connection-level').textContent).toBe('Level 3, Contributor')
+      expect(within(chip).getByTestId('connection-figure-name').textContent).toBe('Connection Score')
+      expect(within(chip).getByTestId('connection-bar-label').textContent).toBe('1,266 to Influencer')
+      cleanup()
+      renderApp('/app/split', f.api)
+      const page = await screen.findByTestId('split-progression')
+      await within(page).findByTestId('referral-journey')
+      await settle()
+      expect(screen.getByTestId('split-subtitle').textContent).toBe("Your points, how close you are to qualifying, and what you've earned.")
+      expect(within(screen.getByTestId('split-qualify')).getByRole('heading', { level: 2 }).textContent).toBe('How close you are to qualifying')
+      expect(screen.getByTestId('split-eligibility-consumer')).toBeTruthy()
+      expect(screen.getByTestId('split-eligibility-creator')).toBeTruthy()
+      expect(screen.queryByTestId('split-supporter-retired')).toBeNull()
+      expect(within(screen.getByTestId('split-qualify')).getByTestId('split-level-line').textContent).toBe('Level 3 of 6, Contributor · 1,266 points to Influencer')
+      expect(screen.getByTestId('split-rewards-consumer').textContent).toMatch(/Supporter, locked\$12\.40/)
+      expect(screen.getByTestId('split-rewards-creator').textContent).toMatch(/Creator, locked\$5\.00/)
+      expect([...screen.getByTestId('split-more').querySelectorAll('summary')].map((x) => x.textContent)).toContain('Levels')
+      expect(within(screen.getByTestId('split-connection-journey')).getAllByTestId('journey-level')).toHaveLength(6)
+      expect(screen.getByTestId('referral-rule').textContent).toBe(
+        'Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps, and every qualified referral is reviewed by Splitpost before its points are awarded (+20 Connection Points).',
+      )
+      expect(screen.getByTestId('explain-locked')).toBeTruthy()
+      cleanup()
+      renderApp('/app/u/creator_2', f.api)
+      expect((await screen.findByTestId('profile-level-badge')).textContent).toBe('Level 3, Contributor')
+      cleanup()
+    }
+  })
+
+  it('rewards_consolidated on: no level anywhere, one cumulative figure, supporter qualification retired, creator qualification unchanged', async () => {
+    const f = consolidatedSetup(true)
+    renderApp('/app', f.api)
+    const chip = await screen.findByTestId('score-chip')
+    await waitFor(() => expect(within(chip).getByTestId('connection-figure-name').textContent).toBe('Connection Points'))
+    expect(within(chip).queryByTestId('connection-level')).toBeNull()
+    expect(chip.textContent).not.toMatch(/Level \d|Contributor|Influencer|qualify/)
+    expect(within(chip).getByTestId('connection-bar-label').textContent).toBe('Grows with every confirmed contribution')
+    fireEvent.click(chip)
+    const sheet = await screen.findByRole('dialog', { name: 'Connection Points' })
+    expect(sheet.textContent).not.toMatch(/Level \d|Levels are|Contributor|Influencer|Connection Score/)
+    expect(within(sheet).getByTestId('connection-next').textContent).toBe('Your total keeps growing with every confirmed contribution. It never resets.')
+    cleanup()
+    renderApp('/app/split', f.api)
+    const page = await screen.findByTestId('split-progression')
+    await within(page).findByTestId('referral-journey')
+    await waitFor(() => expect(screen.getByTestId('split-supporter-retired')).toBeTruthy())
+    expect(screen.getByTestId('split-subtitle').textContent).toBe("Your Connection Points, what's counting toward this month's simulated pool, and your simulated earnings.")
+    // One cumulative figure: the hero names Connection Points, never a competing Connection Score.
+    const hero = screen.getByTestId('split-points-hero')
+    expect(within(hero).getByRole('heading', { level: 2 }).textContent).toBe('Connection Points')
+    // Supporter: no goals, no target, no Locked, no qualify prompt.
+    const qualify = screen.getByTestId('split-qualify')
+    expect(within(qualify).getByRole('heading', { level: 2 }).textContent).toBe('Creator earnings qualification')
+    expect(within(qualify).queryByTestId('split-eligibility-consumer')).toBeNull()
+    expect(within(qualify).queryByTestId('split-qualification-progress')).toBeNull()
+    expect(within(qualify).queryByTestId('split-level-line')).toBeNull()
+    expect(screen.getByTestId('split-supporter-retired').textContent).toMatch(/Supporters don't need to qualify.*first qualifying contribution.*nothing is shown as Locked/)
+    // Creator: the status pill exactly as before.
+    expect(within(qualify).getByTestId('split-eligibility-creator').textContent).toBe('Creator earningsIn progress')
+    const consumer = screen.getByTestId('split-rewards-consumer')
+    expect(consumer.getAttribute('data-consolidated')).toBe('true')
+    expect(consumer.textContent).toBe('Supporter, simulated earnings$12.40')
+    expect(screen.getByTestId('split-rewards-creator').textContent).toMatch(/Creator, locked\$5\.00.*Creator, unlocked.*Creator, on hold/)
+    expect(screen.getByTestId('split-rewards-note').textContent).toMatch(/not money.*can’t be redeemed.*midnight on the 1st, Toronto time, count toward that month.*calculated a few days later/)
+    // No levels row, no ladder; the earnings detail shows the creator status only.
+    const folds = [...screen.getByTestId('split-more').querySelectorAll('summary')].map((x) => x.textContent)
+    expect(folds).not.toContain('Levels')
+    expect(screen.queryByTestId('split-connection-journey')).toBeNull()
+    expect(screen.queryByTestId('entitlement-consumer')).toBeNull()
+    expect(screen.getByTestId('entitlement-creator')).toBeTruthy()
+    expect(screen.getByTestId('entitlement-consumer-retired')).toBeTruthy()
+    // How it works: no supporter Locked or unlock explanation; the month cutoff apart from the close.
+    expect(screen.queryByTestId('explain-locked')).toBeNull()
+    expect(screen.queryByTestId('explain-unlock')).toBeNull()
+    expect(screen.getByTestId('explain-eligible').textContent).toMatch(/from your first qualifying contribution.*midnight on the 1st, Toronto time.*simulated settlement may be calculated a few days later/)
+    expect(screen.getByTestId('explain-qualification').textContent).toMatch(/Supporters no longer need to qualify.*Creator earnings still qualify/)
+    expect(screen.getByTestId('split-terms').textContent).toMatch(/Supporter earnings are never locked/)
+    // Referrals: 10 points each, no daily limit, own audience 10, recruiting never the main way.
+    const rule = screen.getByTestId('referral-rule').textContent ?? ''
+    // The server awards 10 once consolidated (sim.referral_award), whatever the legacy schedule row (20 here) says.
+    expect(rule).toMatch(/each qualified referral earns 10 Connection Points, with no daily limit/)
+    expect(rule).toMatch(/you earn 10 points per person, outside the simulated fan pool/)
+    expect(rule).toMatch(/Recruiting is never required: enjoying new posts from your Clique is the main way to earn\./)
+    expect(rule).not.toMatch(/a day|2 a day|limit of/)
+    expect(page.textContent).not.toMatch(/Level \d|Levels are|Contributor|Influencer/)
+    cleanup()
+    renderApp('/app/u/creator_2', f.api)
+    expect(await screen.findByTestId('profile-connection')).toBeTruthy()
+    expect(screen.getByTestId('profile-connection').textContent).toBe('Connection Points 640')
+    expect(screen.queryByTestId('profile-level-badge')).toBeNull()
+  })
+
+  it('rewards_consolidated on: the server-carried referral values, with no daily limit in the schedule', async () => {
+    const f = consolidatedSetup(true)
+    f.gam.schedule = SCHEDULE.map((x) => (x.action === 'qualified_referral' ? { ...x, general: 10 } : x))
+    renderApp('/app/split', f.api)
+    await screen.findByTestId('referral-journey')
+    await waitFor(() => expect(screen.getByTestId('referral-rule').textContent).toMatch(/earns 10 Connection Points, with no daily limit/))
+    expect(screen.getByTestId('referral-rule').textContent).toMatch(/you earn 10 points per person, outside the simulated fan pool\. Each person who joins counts once\./)
+  })
+
   it('degrades to today’s app when none of the new functions exist', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))
@@ -11431,7 +11705,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     ENTRY(2, { component: 'bonus', points: 10, explanationKey: 'weekly_points_boost', explanation: 'Points boost: you kept up with creator_1 last week' }),
     ENTRY(1, {}),
   ]
-  const BALANCE: PointsBalance = { balance: 1256, pending: 4, redeemable: false, sources: [] }
+  const BALANCE: PointsBalance = { balance: 1256, pending: 4, redeemable: false, sources: [], lifetime: null, periodEligible: null, simulatedEarningsCents: null, supporterQualificationRetired: false }
 
   /** Fakes the loyalty and reading functions: the post page's reading session qualifies at its first report. */
   function loyal(f: ReturnType<typeof fakeApi>, features: Partial<Features>, award: (post: string) => LoyaltyAward | null = (post) => AWARD({ post })) {
@@ -11463,6 +11737,55 @@ describe('the loyalty member experience (L1 to L7)', () => {
     return calls
   }
   const ON = { cliqueLoyalty: true, readingSessions: true, legacyContentRetired: true }
+
+  const CONSOLIDATED: PointsBalance = { ...BALANCE, lifetime: 2480, periodEligible: 312, simulatedEarningsCents: 1875, supporterQualificationRetired: true }
+
+  it('consolidated balance fields stay hidden until rewards_consolidated is on, then lifetime, this month and simulated earnings are told apart', async () => {
+    const f = fakeApi()
+    loyal(f, ON)
+    f.api.pointsBalance = async () => CONSOLIDATED
+    renderApp('/app/split', f.api)
+    const hero = await screen.findByTestId('split-points-hero')
+    await waitFor(() => expect(hero.getAttribute('data-loyalty')).toBe('true'))
+    await settle()
+    // Off: the server already sends the new fields, the member sees exactly today's balance.
+    expect(within(hero).getByRole('heading', { level: 2 }).textContent).toBe('Connection Points')
+    expect(hero.textContent).toMatch(/1,256/)
+    for (const id of ['split-hero-period', 'split-hero-simulated', 'split-loyalty-lifetime', 'split-loyalty-cutoff']) expect(within(hero).queryByTestId(id)).toBeNull()
+    cleanup()
+    f.onb.features = { ...f.onb.features, rewardsConsolidated: true }
+    renderApp('/app/split', f.api)
+    const on = await screen.findByTestId('split-points-hero')
+    await waitFor(() => expect(within(on).getByTestId('split-hero-period')).toBeTruthy())
+    expect(on.textContent).toMatch(/2,480/)
+    expect(within(on).getByTestId('split-loyalty-lifetime').textContent).toBe('Lifetime total. It never resets, and settlement never reduces it.')
+    expect(within(on).getByTestId('split-hero-period').textContent).toBe("counting toward this month's simulated pool312")
+    expect(within(on).getByTestId('split-hero-simulated').textContent).toBe('simulated earnings, not money, not redeemable$18.75')
+    expect(within(on).getByTestId('split-loyalty-cutoff').textContent).toMatch(/^Points confirmed by midnight on the 1st, Toronto time, count toward that month\. The month’s simulated settlement may be calculated a few days later/)
+    cleanup()
+    renderApp('/app', f.api)
+    const chip = await screen.findByTestId('score-chip')
+    await waitFor(() => expect(within(chip).getByTestId('loyalty-balance').getAttribute('data-value')).toBe('2480'))
+    fireEvent.click(chip)
+    const sheet = within(await screen.findByRole('dialog', { name: 'Connection Points' }))
+    expect(sheet.getByTestId('loyalty-sheet-balance').textContent).toBe('Lifetime total2,480')
+    expect(sheet.getByTestId('loyalty-sheet-period').textContent).toBe("Counting toward this month's simulated pool312")
+    expect(sheet.getByTestId('loyalty-sheet-simulated').textContent).toBe('Simulated earnings, not money$18.75')
+    expect(sheet.getByTestId('loyalty-sheet-simulated-note').textContent).toMatch(/not money.*can't be redeemed/)
+  })
+
+  it('consolidated with clique_loyalty: the 2,500 supporter route is retired too (its code stays inactive)', async () => {
+    const f = fakeApi()
+    loyal(f, { ...ON, rewardsConsolidated: true })
+    f.api.pointsBalance = async () => CONSOLIDATED
+    renderApp('/app/split', f.api)
+    await screen.findByTestId('split-points-hero')
+    await waitFor(() => expect(screen.getByTestId('split-supporter-retired')).toBeTruthy())
+    expect(screen.queryByTestId('unified-qualification')).toBeNull()
+    expect(screen.queryByTestId('split-unified')).toBeNull()
+    expect(screen.queryByTestId('unified-locked')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/of 2,500|to qualify as a supporter|Locked until you qualify/)
+  })
 
   it('on: the Home chip shows the one Connection Points balance, Simulated, today and the pending points apart (L3, L7)', async () => {
     const f = fakeApi()

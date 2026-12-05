@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Clapperboard, Image as ImageIcon, PenLine, RefreshCw, X } from 'lucide-react'
 import { buttonClass } from '../components/ui'
-import type { AppApi } from './api'
+import { NO_LABELS, type AppApi, type PostLabels } from './api'
 import { useAppApi } from './AppApiContext'
 import { categorize } from './content'
 import { usePublishedRecognition } from './recognition'
@@ -26,7 +26,7 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
     : post.photo
       ? api.createPhotoPost(post.text, post.requestId, post.photo.uploadId, post.photo.description)
       : api.createPost(post.text, post.requestId))
-  await categorize(api, id, post.topic)
+  await categorize(api, id, post.topic, post.labels)
   return id
 }
 
@@ -34,6 +34,7 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
 export type PublishDraft = {
   text: string
   topic: string
+  labels: PostLabels
   photo: { blob: Blob; width: number; height: number } | null
   video: VideoTask | null
 }
@@ -134,6 +135,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
       draft.current = {
         text: job.input.text,
         topic: job.input.topic ?? '',
+        labels: job.input.labels ?? NO_LABELS,
         photo: job.input.photo && e.photoSize ? { blob: job.input.photo.blob, ...e.photoSize } : null,
         video: job.input.video ?? null,
       }
