@@ -115,3 +115,11 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/reversal-deletion-journey.e2e.cjs
 # the balance, then released); then it turns both off, restores legacy awards
 # and puts the fallback config back.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/loyalty-reading-journey.e2e.cjs
+# Wave 2 integrated acceptance (20270117000000), after the loyalty journey put everything back: the switches as the
+# founder sets them for staging acceptance (tx-0.2 active; reading_sessions, clique_loyalty, focus_areas,
+# member_preferences, creator_profiles and goal_discover on; AI classification, paid AI, the unified economy and
+# advertising off). Registration with preferences, creator post labels in the composer, Discover For you, the Clique
+# read, a referral, the consolidated Connection Points and a simulated month close with its Toronto cutoff (a past
+# month it controls, backdated on this local database only); then it puts the switches, legacy awards and the
+# fallback back. It leaves tx-0.2 active if it loaded it.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/wave2-integrated-journey.e2e.cjs
