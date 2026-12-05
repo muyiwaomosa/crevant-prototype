@@ -31,6 +31,17 @@ select pg_catalog.jsonb_pretty(pg_catalog.jsonb_build_object(
   'loyalty_configs', (select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('version', c.version, 'approved', c.approved) order by c.version)
                  from sim.loyalty_configs c),
   'loyalty_emergency', (select pg_catalog.to_jsonb(e) from sim.loyalty_emergency e),
+  'referral_rule_legacy', (select coalesce(pg_catalog.jsonb_object_agg(r.action, pg_catalog.jsonb_build_object('points', r.points, 'daily_cap', r.daily_cap)), '{}'::jsonb)
+                 from sim.point_rules r join sim.reward_settings w on r.version = w.rule_version
+                 where r.action in ('qualified_referral', 'own_audience_referral', 'qualified_referral_recognition')),
+  'referral_awards_issued', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                 'after_handover', x.after_handover, 'action', x.action, 'points', x.points, 'status', x.status,
+                 'awards', x.n, 'last_at', x.last_at) order by x.after_handover, x.action, x.points), '[]'::jsonb)
+                 from (select l.created_at >= coalesce((select h.retired_at from sim.legacy_handover h), 'infinity') as after_handover,
+                              l.action, l.points, l.status, count(*) as n, max(l.created_at) as last_at
+                       from sim.points_ledger l
+                       where l.reverses is null and l.action in ('qualified_referral', 'own_audience_referral', 'qualified_referral_recognition')
+                       group by 1, 2, 3, 4) x),
   'reading_in_force', (select pg_catalog.to_jsonb(r) from sim.reading_rules_current() r),
   'reading_setting', (select pg_catalog.to_jsonb(s) from sim.reading_settings s),
   'reading_versions', (select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('version', r.version, 'approved', r.approved) order by r.created_at)
@@ -64,6 +75,8 @@ What I read from the answer:
 | `policy_required.privacy.version` = `1.1-interim` | D9: covers, Reposts and view counts are disclosed in 1.1 |
 | `switches.clique_loyalty`, `switches.reading_sessions` | UX-01 and UX-06: what is earning today |
 | `handover.rewards_consolidated`, `loyalty_in_force.version` | UX-06: the four step copy is accurate only with the handover recorded and `loyalty-eb2-a` in force |
+| `loyalty_in_force` (base 4, Boost +4, Boost Plus +10, base uncapped, the separate consistency bonus budget) | The approved economic rules, as the server holds them |
+| `referral_awards_issued` (10 points after the handover, both kinds) and `referral_rule_legacy` (used only before it) | The referral value actually issued, not assumed |
 | `reading_in_force.version` | UX-01: which rule `reading-v3` replaces |
 | `switches.creator_profiles`, `taxonomy_versions` (one `active`) | UX-03 and UX-08: the 22 topics |
 | `switches.goal_discover`, `discover_affinity` | UX-09: which For you path runs |
