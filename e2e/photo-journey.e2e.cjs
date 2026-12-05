@@ -138,38 +138,37 @@ const makePhoto = (page, w, h) =>
   const form = pageP.locator('form').filter({ has: pageP.getByRole('img', { name: "The photo you're adding" }) })
   check('choosing a photo shows a preview with Change photo and Remove photo, and one caption field (no description field)',
     await form.getByRole('button', { name: 'Change photo' }).isVisible() && await form.getByRole('button', { name: 'Remove photo' }).isVisible()
-    && (await form.getByRole('textbox').count()) === 1 && (await form.getByRole('textbox', { name: 'Write a post' }).getAttribute('placeholder')) === 'Add a caption (optional)')
-  // The layout, top to bottom, at phone widths: photo, its controls, the caption, Post; nothing off screen.
+    && (await form.getByRole('textbox').count()) === 1 && (await form.getByRole('textbox', { name: 'Write a post' }).getAttribute('placeholder')) === "What's on your mind?")
+  // The layout, top to bottom, at phone widths (SP-UX-003 UX-02): the text, the photo, its controls, then Publish; nothing off screen.
   const layout = async () => {
     const box = async (l) => (await l.boundingBox()) ?? { y: NaN, height: 0, x: 0, width: 0 }
     const [img, change, remove, caption, post] = await Promise.all([
       box(form.getByRole('img', { name: "The photo you're adding" })), box(form.getByRole('button', { name: 'Change photo' })),
       box(form.getByRole('button', { name: 'Remove photo' })), box(form.getByRole('textbox', { name: 'Write a post' })),
-      box(form.getByRole('button', { name: 'Post', exact: true })),
+      box(form.getByRole('button', { name: 'Publish', exact: true })),
     ])
     const vw = pageP.viewportSize().width
-    // Post sits at the top right of the full-screen composer (SP-DESIGN-002, SP-UAT-001), above the photo,
-    // and stays last in Tab order (checked below).
-    return img.y + img.height <= change.y && change.y + change.height <= caption.y && remove.y + remove.height <= caption.y
-      && post.y + post.height <= img.y && change.height >= 44 && remove.height >= 44
+    // Publish sits at the end of the composer, last in reading and Tab order (checked below).
+    return caption.y + caption.height <= img.y && img.y + img.height <= change.y && change.y + change.height <= post.y
+      && remove.y + remove.height <= post.y && change.height >= 44 && remove.height >= 44
       && [img, change, remove, caption, post].every((b) => b.x >= 0 && b.x + b.width <= vw)
   }
-  check('at 390px: Post at the top, then the photo, Change photo and Remove photo (44px targets), then the caption', await layout())
-  // Keyboard: from Change photo, Tab moves to Remove photo, then the caption,
-  // then the optional Subject chips (20270117000000), and from the last of them to Post.
+  check('at 390px: the text, then the photo, Change photo and Remove photo (44px targets), then Publish', await layout())
+  // Keyboard: from the text, Tab moves to Change photo, then Remove photo,
+  // then the topic section, and from its last control to Publish.
   {
     const focused = (l) => l.evaluate((el) => el === document.activeElement)
-    await form.getByRole('button', { name: 'Change photo' }).focus()
+    await form.getByRole('textbox', { name: 'Write a post' }).focus()
     await pageP.keyboard.press('Tab')
-    const a = await focused(form.getByRole('button', { name: 'Remove photo' }))
+    const a = await focused(form.getByRole('button', { name: 'Change photo' }))
     await pageP.keyboard.press('Tab')
-    const b = await focused(form.getByRole('textbox', { name: 'Write a post' }))
+    const b = await focused(form.getByRole('button', { name: 'Remove photo' }))
     await pageP.keyboard.press('Tab')
     const t = await form.getByTestId('subject-picker').evaluate((el) => el.contains(document.activeElement))
     await form.getByTestId('subject-picker').getByRole('button').last().focus()
     await pageP.keyboard.press('Tab')
-    const c = await focused(form.getByRole('button', { name: 'Post', exact: true }))
-    check('Tab order: Change photo, Remove photo, the caption, the subject, then Post', a && b && t && c, `${a} ${b} ${t} ${c}`)
+    const c = await focused(form.getByRole('button', { name: 'Publish', exact: true }))
+    check('Tab order: the text, Change photo, Remove photo, the topic, then Publish', a && b && t && c, `${a} ${b} ${t} ${c}`)
   }
   {
     const v = await axe(pageP, 'main')
@@ -180,7 +179,7 @@ const makePhoto = (page, w, h) =>
     await pageP.setViewportSize({ width: 390, height: 844 })
   }
   const uploadReq = pageP.waitForResponse((r) => r.url().includes('/functions/v1/post-media/photo'))
-  await pageP.getByRole('button', { name: 'Post', exact: true }).click()
+  await pageP.getByRole('button', { name: 'Publish', exact: true }).click()
   const uploadRes = await uploadReq
   const sent = Buffer.from((await uploadRes.request().postDataBuffer()) ?? [])
   const sentFrame = (() => {
@@ -223,7 +222,7 @@ const makePhoto = (page, w, h) =>
   await pageP.getByTestId('media-input').setInputFiles({ name: 'wide.jpg', mimeType: 'image/jpeg', buffer: await makePhoto(pageP, 2400, 1600) })
   await pageP.getByRole('img', { name: "The photo you're adding" }).waitFor()
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Wide one (${RUN})`)
-  await pageP.getByRole('button', { name: 'Post', exact: true }).click()
+  await pageP.getByRole('button', { name: 'Publish', exact: true }).click()
   await pageP.waitForURL(`${APP}/app`)
   await pageP.getByRole('button', { name: 'View post' }).click()
   await pageP.waitForURL(/\/app\/post\//)
@@ -232,7 +231,7 @@ const makePhoto = (page, w, h) =>
   // Text posting is unchanged.
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)
-  await pageP.getByRole('button', { name: 'Post', exact: true }).click()
+  await pageP.getByRole('button', { name: 'Publish', exact: true }).click()
   // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
   await pageP.waitForURL(`${APP}/app`)
   await pageP.getByRole('button', { name: 'View post' }).last().click()

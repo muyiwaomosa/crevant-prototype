@@ -10,7 +10,8 @@
 --     off; the one exception (founder, Dec 5, 2026, 20270117000000) is a
 --     creator's own labels: the author's own write, and Discover's creator
 --     subject reader, which reads only source creator labels and only while
---     goal_discover is on (check 083 holds both to that);
+--     goal_discover is on (since D7, 20270118100000: while creator_profiles
+--     is on; check 083 holds both to that);
 --   * nothing in the ads or sim (points, rewards, loyalty) schemas and no Home
 --     feed function reads labels, directly or through the Discover readers.
 -- Catalog reads only. Skipped until classification is applied.
@@ -53,10 +54,10 @@ begin
     and not (n.nspname = 'public' and p.proname ~ '^(svc_classify_|app_founder_|app_my_|app_remove_post_label$|app_propose_post_label$|app_withdraw_label_proposal$|app_observed_creator_profile$)')
     and not (p.prosrc ~ 'shadow_mode' and p.prosrc ~ 'content_classification')
     -- Creator labels (20270117000000): the author's own write, and Discover's creator subject reader, which must read
-    -- only source creator labels and only while goal_discover is on.
+    -- only source creator labels and only while goal_discover is on (creator_profiles since D7, 20270118100000).
     and not (n.nspname = 'public' and p.proname = 'app_set_post_labels')
     and not (n.nspname = 'discover' and p.proname = 'creator_subjects'
-             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''goal_discover''\)'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''(goal_discover|creator_profiles)''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1);
   if cardinality(unguarded) > 0 then
     raise exception 'FAIL: classification fail closed: labels are read outside the classification views without the switch and shadow mode: %', unguarded;

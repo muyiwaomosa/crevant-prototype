@@ -453,10 +453,12 @@ declare
   got text := pg_temp.feed();
   r record;
 begin
-  -- Tier 1 (3 posts, fewer than 6), then tier 2, labelled; a creator's third post never shows.
-  if got !~ '^1:[^|]+ \| 1:[^|]+ \| 1:[^|]+ \| 2:[^|]+ \| 2:[^|]+$'
+  -- Tier 1 (3 posts, fewer than 6), then tier 2, labelled; a creator's third post never shows. Since D7
+  -- (20270118100000) a recent post with no topic is eligible: outside the member's interests, so tier 2.
+  if got !~ '^1:[^|]+ \| 1:[^|]+ \| 1:[^|]+ \| 2:[^|]+ \| 2:[^|]+ \| 2:[^|]+$'
      or got !~ 'Uxd C1 food newest' or got !~ 'Uxd C1 food second' or got !~ '1:Uxd C2 food' or got !~ '2:Uxd C2 gaming' or got !~ '2:Uxd C3 travel'
-     or got ~ 'third|own|hidden|old food|no topic|muted|blocked|suspended|followed' then
+     or got !~ '2:Uxd C4 no topic'
+     or got ~ 'third|own|hidden|old food|muted|blocked|suspended|followed' then
     raise exception 'FAIL: discovery: tiers %', got;
   end if;
   -- Within tier 1, every creator's newest before anyone's second.
@@ -465,7 +467,7 @@ begin
   end if;
   for r in select f.tier, f.reason, f.topic_label from public.app_discover_feed(null, 50) f loop
     if (r.tier = 1 and r.reason <> 'Because you''re interested in ' || r.topic_label)
-       or (r.tier = 2 and r.reason <> 'New on Splitpost, outside your interests: ' || r.topic_label) then
+       or (r.tier = 2 and r.reason is distinct from 'New on Splitpost, outside your interests' || coalesce(': ' || r.topic_label, '')) then
       raise exception 'FAIL: discovery: reason % for tier %', r.reason, r.tier;
     end if;
   end loop;
@@ -480,7 +482,7 @@ begin
     raise exception 'FAIL: discovery: an unknown topic was not refused';
   end if;
   raise notice 'PASS: discovery: a member with interests sees tier 1 (in their interests) then, with fewer than 6, tier 2 (outside their interests), each labelled; at most two per creator, newest first round; a chosen topic shows only that topic';
-  raise notice 'PASS: discovery: own, followed, muted, blocked, suspended, hidden, older than 30 days and untopiced posts never appear';
+  raise notice 'PASS: discovery: own, followed, muted, blocked, suspended, hidden and older than 30 days posts never appear; an untopiced recent post appears outside the member''s interests (D7)';
 end $$;
 -- Ordering never reads engagement: many likes and comments on the last tier 1 post change nothing.
 create temp table uxd_before on commit drop as select pg_temp.feed() as f;
@@ -534,7 +536,7 @@ begin
   end if;
 end $$;
 rollback;
--- No interests: everything is tier 1, as in For you today.
+-- No interests: everything is tier 1, as in For you today, the untopiced post included (D7).
 begin;
 select pg_temp.isolate(pg_temp.fixture());
 delete from social.member_topics where user_id = pg_temp.d('0001');
@@ -542,7 +544,10 @@ select pg_temp.as_member(pg_temp.d('0001'));
 set local role authenticated;
 do $$
 begin
-  if exists (select 1 from public.app_discover_feed(null, 50) f where f.tier <> 1) or (select count(*) from public.app_discover_feed(null, 50)) <> 8
+  if exists (select 1 from public.app_discover_feed(null, 50) f where f.tier <> 1) or (select count(*) from public.app_discover_feed(null, 50)) <> 9
+     or not exists (select 1 from public.app_discover_feed(null, 50) f
+                    where f.body = 'Uxd C4 no topic' and f.topic is null and f.topic_label is null
+                      and f.reason = 'New on Splitpost. Choose interests to tailor this')
      or public.app_discover_empty_reason() is not null then
     raise exception 'FAIL: discovery: no interests: % / %', pg_temp.feed(), public.app_discover_empty_reason();
   end if;
@@ -572,17 +577,18 @@ begin
   end if;
 end $$;
 rollback;
--- Only an untopiced recent post (C4): no_topics.
+-- Only an untopiced recent post (C4): before D7 For you was empty (no_topics); since D7 (20270118100000) the post is
+-- shown, outside the member's interests, and the reason says so truthfully.
 begin;
 select pg_temp.isolate(array[pg_temp.d('0005')]);
 select pg_temp.as_member(pg_temp.d('0001'));
 set local role authenticated;
 do $$
 begin
-  if exists (select 1 from public.app_discover_feed(null, 50)) or public.app_discover_empty_reason() is distinct from 'no_topics' then
-    raise exception 'FAIL: discovery: no topics: % / %', pg_temp.feed(), public.app_discover_empty_reason();
+  if pg_temp.feed() <> '2:Uxd C4 no topic' or public.app_discover_empty_reason() is distinct from 'outside_interests_only' then
+    raise exception 'FAIL: discovery: only an untopiced post: % / %', pg_temp.feed(), public.app_discover_empty_reason();
   end if;
-  raise notice 'PASS: discovery: empty reasons from real counts: follows_everyone, no_recent_posts, no_topics, outside_interests_only (tier 2 only); null when tier 1 has posts or the member has no interests';
+  raise notice 'PASS: discovery: empty reasons from real counts: follows_everyone, no_recent_posts, outside_interests_only (tier 2 only, an untopiced post included); never no_topics since D7; null when tier 1 has posts or the member has no interests';
 end $$;
 rollback;
 

@@ -255,7 +255,7 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
   )
 }
 
-/** 10a "How points work": the lead, R11's three instructions and what counts (the chip's sheet links here). */
+/** 10a "How points work": D3's four steps and the Rewards Rules link (SP-UX-003 UX-06). */
 export function LoyaltyHowItWorks() {
   return (
     <section

@@ -121,7 +121,7 @@ export const TOUR_COPY = {
           c ? `${c.hours ? `after ${n(c.hours)} hours` : 'after a short wait'}, your contributions to them count ${times(c.m)}.` : 'after a short wait, your contributions to them count for more.'
         }`,
       /** L4: after the legacy handover no Clique multiplier is said; R11's first instruction instead. */
-      loyalty: 'Follow creators you enjoy. Choose your favourites: add the creators you love to your Clique. You can have up to 25.',
+      loyalty: 'Follow creators you enjoy. Build your Clique: add your favourite creators. You can have up to 25.',
     },
     engage: {
       title: 'Engage and repost',
@@ -133,7 +133,7 @@ export const TOUR_COPY = {
         `Saves, meaningful comments, reposts and watched videos earn Connection Points.${likesEarnPoints ? '' : ' Likes don’t.'} Your score and progress update as points are confirmed. Tap the chip to Boost your score.`,
       /** After the legacy handover (20270116000000). */
       loyalty:
-        'Earn points by keeping up with your Clique. Every new post you enjoy from them counts, and staying connected with a creator unlocks a Points boost. Tap the chip for how points work.',
+        'Stay connected. Earn points. Keep up with posts from your Clique and earn bonus points for regularly keeping up with a creator. No need to like or comment. Tap the chip for how points work.',
     },
     split: {
       title: 'My Split',

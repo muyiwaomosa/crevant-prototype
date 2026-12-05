@@ -12,16 +12,23 @@
 // server's answer arrived, so every interval is within the server's elapsed
 // time):
 //
-//   * the post is on screen (the component decides: at least the rule's share
-//     visible, or filling half the viewport when it is taller, or holding
-//     keyboard or screen reader focus, or the post's own page is open);
+//   * the post is on screen and the one most in view (the component decides:
+//     at least the rule's share of the post visible, or its visible part
+//     covering the rule's share of the viewport height, or holding keyboard
+//     or screen reader focus, or the post's own page is open; only one post
+//     counts at a time);
+//   * the feed is settled (counting pauses while it scrolls faster than the
+//     rule allows, and resumes once it settles);
 //   * the page is visible (a background tab or a locked phone never counts);
 //   * the member was active recently (a scroll, tap, key or focus change
 //     within the interaction window), so a page left open does not count.
 //
-// A post scrolled past in under a second never starts a session. Each report
-// carries a new request id; a report that fails is retried with the same id
-// and the same intervals, so the server applies it at most once.
+// A post scrolled past in under a second never starts a session, and an
+// on-screen stretch shorter than the rule's minimum (reading-v3: 1.5 s) is
+// never reported (the server drops one too). Each report carries a new
+// request id; a report that fails is retried with the same id and the same
+// intervals, so the server applies it at most once. The server also credits
+// each moment to at most one post per member, whatever the app reports.
 //
 // Visibility reports are not proof that anyone read anything. Never present
 // them as such: member text says "viewed", never "read".
@@ -42,13 +49,21 @@ export type ReadingSignals = {
   pageVisible: boolean
   /** The time (same clock as `now`) until which the member counts as active. */
   activeUntil: number
+  /** False while the feed scrolls faster than the rule allows (absent: settled). */
+  settled?: boolean
 }
 
 export type ReadingPhase = 'idle' | 'starting' | 'recording' | 'ending' | 'done' | 'inert'
 
-/** Intervals on a timeline: open while counting, closed when counting stops. */
-export function createIntervalClock() {
+/**
+ * Intervals on a timeline: open while counting, closed when counting stops.
+ * A stretch shorter than `minStretchMs` (a glimpse) is dropped: nothing of it
+ * is taken until it is long enough, and it is forgotten if it ends sooner.
+ */
+export function createIntervalClock(minStretchMs = 0) {
   let openAt: number | null = null
+  // The part of the open stretch already taken (it continues from here).
+  let takenTo = 0
   let closed: ReadingInterval[] = []
   const push = (s: number, e: number) => {
     if (e <= s) return
@@ -57,19 +72,25 @@ export function createIntervalClock() {
     else closed.push([s, e])
   }
   return {
+    /** The shortest stretch that counts (the server's rule, once known). */
+    minStretchMs,
     /** Counting (or not) from time t; `endAt` closes an open interval earlier than t (an activity window that lapsed). */
     set(counting: boolean, t: number, endAt = t) {
-      if (counting && openAt === null) openAt = t
-      else if (!counting && openAt !== null) {
-        push(openAt, Math.min(t, Math.max(openAt, endAt)))
+      if (counting && openAt === null) {
+        openAt = t
+        takenTo = t
+      } else if (!counting && openAt !== null) {
+        const end = Math.min(t, Math.max(openAt, endAt))
+        // A glimpse is dropped; nothing of it was taken.
+        if (end - openAt >= this.minStretchMs) push(takenTo, end)
         openAt = null
       }
     },
-    /** The intervals recorded up to t (an open one is split at t and continues), then forgets them. */
+    /** The intervals recorded up to t (an open one long enough is split at t and continues), then forgets them. */
     take(t: number, max = Infinity): ReadingInterval[] {
-      if (openAt !== null && t > openAt) {
-        push(openAt, t)
-        openAt = t
+      if (openAt !== null && t > takenTo && t - openAt >= this.minStretchMs) {
+        push(takenTo, t)
+        takenTo = t
       }
       const out = closed
         .map(([s, e]) => [Math.max(0, Math.floor(s)), Math.floor(e)] as ReadingInterval)
@@ -157,7 +178,7 @@ export function createReadingSession(o: ReadingSessionOptions): ReadingSession {
   function counting(t: number): { on: boolean; endAt: number } {
     const s = o.signals()
     const active = t < s.activeUntil
-    return { on: s.onScreen && s.pageVisible && active, endAt: active ? t : s.activeUntil }
+    return { on: s.onScreen && s.pageVisible && s.settled !== false && active, endAt: active ? t : s.activeUntil }
   }
 
   function send(final: boolean) {
@@ -213,6 +234,7 @@ export function createReadingSession(o: ReadingSessionOptions): ReadingSession {
         if (!r.eligible) return finish('done')
         session = r.state.session
         rules = r.rules
+        clock.minStretchMs = r.rules.minStretchMs
         o.onRules?.(r.rules)
         origin = now()
         lastReport = origin
