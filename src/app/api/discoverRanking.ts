@@ -1,7 +1,7 @@
 // SP-MVP-EXT-001 stream D (FR-01 foundations): the member app's calls to the
 // intentional Discover ranking (migration 20270111000000, switch
 // goal_discover, created off; docs/sp-mvp-ext-001/16-DISCOVER-RANKING.md).
-// No screen uses this yet: Discover keeps calling app_discover_feed.
+// discover.tsx calls it only while goal_discover is on; otherwise Discover keeps app_discover_feed.
 //
 // Absence: before the migration (member Production) every read answers null
 // and the setter throws discover_ranking_unavailable. While the switch is

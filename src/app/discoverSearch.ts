@@ -84,8 +84,11 @@ export const DISCOVER_ENOUGH = 6
 export const OUTSIDE_INTERESTS_LABEL = 'New on Splitpost, outside your interests'
 /** The server's reason for a post Discover chose from the member's own activity (SP-UX-002 M6), only ever sent to them. */
 export const ACTIVITY_REASON_PREFIX = "Because you've engaged with posts about "
+/** The ranked For you wording for the same source (discover.explanation, 20270111000000, behavioural). */
+export const RANKED_ACTIVITY_REASON_PREFIX = "Because you've enjoyed posts about "
+
 export function isActivityReason(reason: string | null | undefined): boolean {
-  return !!reason && reason.startsWith(ACTIVITY_REASON_PREFIX)
+  return !!reason && (reason.startsWith(ACTIVITY_REASON_PREFIX) || reason.startsWith(RANKED_ACTIVITY_REASON_PREFIX))
 }
 
 export function forYouTiers<T extends { tier: 1 | 2 }>(feed: T[]): { inInterests: T[]; outside: T[]; wantsPeople: boolean } {

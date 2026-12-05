@@ -11,6 +11,19 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES } from './db/members-held-guard.mjs'
 
+// Migrations written after the member Production release (newer than 20270116000000) were held in the repository's
+// list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
+// the newest). They are read from the hold as it stood before the Wave 2 member Production release
+// (scripts/fixtures/members-before-wave2-release, tied to the repository's lists below), so the proofs on that copy
+// keep describing the state they were written for.
+const BEFORE_WAVE2_RELEASE = 'scripts/fixtures/members-before-wave2-release'
+const laterHeld = (root) => readFileSync(join(root, BEFORE_WAVE2_RELEASE, 'members-held-migrations.txt'), 'utf8').split('\n')
+  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
+const LATER_HELD = laterHeld('.').split('\n').filter(Boolean).map((l) => l.slice(0, 14))
+// The Wave 2 member Production release (founder authorization of December 5, 2026, docs/sp-ux-002/STAGING-WAVE2-SESSION.md
+// section 4): Wave 2's creator post labels and D4 flag reconciliation, every switch off.
+const WAVE2_RELEASE = ['20270117000000']
+
 const DEPLOY = '.github/workflows/deploy-db-members-production.yml'
 const ACTIVATE = '.github/workflows/members-activate-member-access.yml'
 const OWNER_IF = "    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"
@@ -222,13 +235,17 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // Member Production release (doc 40, founder authorization of December 4, 2026): 20261225000000 out of order, then the fifteen
   // SP-MVP-EXT-001 migrations in one apply, every switch off. Four stay held. The hold as it stood before the release is
   // kept in scripts/fixtures/members-before-release, where the hold rule proofs below still run.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+  // Wave 2 member Production release (founder authorization of December 5, 2026): 20270117000000, every switch off. The
+  // same four stay held. The hold as it stood before it is kept in scripts/fixtures/members-before-wave2-release.
+  const heldNow = run('held').trim().split('\n')
+  assert.deepEqual(heldNow, ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
   // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
   // Round 3 release governance (20270115000000, follow source suppression in app_my_audience; no switch): held until an authorized release.
   // Round 3 legacy handover (20270116000000, legacy content issuance retired once clique_loyalty is enabled; replaces app_features): held with C2 and T.
   const unheld = run('unheld').trim().split('\n')
   assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
   assert.ok(unheld.includes('20261225000000'), 'the official account migration is released (out of order)')
+  for (const v of WAVE2_RELEASE) assert.ok(unheld.includes(v), `${v} is released (Wave 2)`)
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
   // SP-UX-001 baseline (work package M): independent of the held ones, and pushed.
   assert.ok(unheld.includes('20261231400000'))
@@ -266,8 +283,10 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(!/include-all/.test(noComments(mw)), 'member Production never pushes out of order without a reviewed change')
   assert.equal((noComments(mw).match(/db push --db-url "\$MEMBERS_PRODUCTION_DATABASE_URL"/g) ?? []).length, 3, 'plan, apply-foundation and apply: the same prepared folder')
   // Every migration from 20270104000000 on is in the release; a new one is held until its own reviewed release.
-  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000')
+  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000' && !LATER_HELD.includes(v))
   assert.deepEqual(ext, ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'], 'a migration newer than the release must be added to supabase/members-held-migrations.txt')
+  // After it, Wave 2 (20270117000000) is released on its own; any newer migration is held until its own reviewed release.
+  for (const v of readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000')) assert.ok(WAVE2_RELEASE.includes(v) || heldNow.includes(v), `${v} is newer than the release and must be held`)
   // Staging receives every approved migration.
   for (const f of ['deploy-db-staging.yml']) assert.ok(!/members-held-migrations|members-subset\.sh/.test(read(`.github/workflows/${f}`)), `${f} must not read the member Production hold`)
 })
@@ -287,7 +306,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The member Production release (doc 40) adds the official account (20261225000000, out of order) and SP-MVP-EXT-001.
   assert.deepEqual(independent, ['20261225000000', '20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000',
     '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000',
-    '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
+    '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000',
+    // The Wave 2 member Production release (founder authorization of December 5, 2026).
+    '20270117000000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -306,7 +327,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The sixteen migrations of the member Production release (doc 40) are one release unit, not independent
   // migrations pushed ahead of held ones: heldGuardProblems above (R1 to R4) and the release proof below check them.
   // The per-migration shape rules here keep applying to every other independent migration.
-  const releaseUnit = new Set(['20261225000000', ...readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((x) => x >= '20270104000000')])
+  // (Wave 2's 20270117000000, released on its own after that unit, is held to these rules as well.)
+  const releaseUnit = new Set(['20261225000000', ...readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((x) => x >= '20270104000000' && x <= '20270116000000')])
   for (const v of independent.filter((x) => !releaseUnit.has(x))) {
     const heldNames = heldNamesBefore(v)
     const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
@@ -457,6 +479,7 @@ function holdFixture() {
     cpSync(f, join(dir, f))
   }
   for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_RELEASE, f), join(dir, 'supabase', f))
+  appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), laterHeld('.'))
   const listed = (file, v) => appendFileSync(join(dir, 'supabase', file), `${v} synthetic fixture (test only)\n`)
   return {
     dir,
@@ -613,7 +636,7 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [])
   })
   withFixture((fx) => {
@@ -630,12 +653,12 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2, ...round3])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [], 'the thirteen with the official account are a release unit')
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
   // Integration 3: each round 3 migration released on top of the round 2 unit is itself a unit; T alone is refused.
@@ -684,7 +707,9 @@ test('a held migration released before a held one it needs is refused, older or 
   // section 4); the BL-009 and UX-004 ones are a separate unit. Computed on the hold before the release (the fixture).
   let deps
   withFixture((fx) => { deps = heldDependencies(fx.dir) })
-  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000')), {
+  // Migrations held after this release (LATER_HELD) are newer than every entry here and have their own release plan.
+  for (const v of LATER_HELD) assert.ok(Array.isArray(deps[v]), `${v} is analysed as held`)
+  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000' && !LATER_HELD.includes(v))), {
     20270104000000: ['20270104100000', '20270104200000'],
     20270104100000: ['20270104000000'],
     20270104200000: ['20270104000000'],
@@ -742,14 +767,16 @@ test('a held migration released before a held one it needs is refused, older or 
 const PRODUCTION_RELEASE_EXT = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000',
   '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000']
 test('the member Production release: 20261225000000 out of order, then the fifteen SP-MVP-EXT-001 migrations in one apply; the four others stay held', () => {
-  // Every SP-MVP-EXT-001 migration on this branch is in the release: a new one must be added to doc 40 and here, or held apart.
-  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000'), PRODUCTION_RELEASE_EXT)
-  const stayHeld = ['20261223000000', '20261224000000', '20261226000000', '20261227000000']
+  // Every SP-MVP-EXT-001 migration on this branch is in the release: a new one must be added to doc 40 and here, or held apart
+  // (those written after the release, such as Wave 2's 20270117000000, are held apart in supabase/members-held-migrations.txt).
+  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000' && !LATER_HELD.includes(v)), PRODUCTION_RELEASE_EXT)
+  assert.ok(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000').every((v) => LATER_HELD.includes(v)), 'a migration after the release is held')
+  const stayHeld = ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...LATER_HELD]
   withFixture((fx) => {
     fx.release(['20261225000000', ...PRODUCTION_RELEASE_EXT])
     assert.deepEqual(fx.subset('held').trim().split('\n'), stayHeld)
     assert.deepEqual(fx.problems(), [], 'the release is closed under its needs and passes R1 to R4')
-    assert.match(fx.subset('verify'), /held for member Production: 20261223000000 20261224000000 20261226000000 20261227000000\.$/m)
+    assert.match(fx.subset('verify'), new RegExp(`held for member Production: ${stayHeld.join(' ')}\.$`, 'm'))
     // What the normal apply pushes after the out of order release: exactly the fifteen, all newer than the newest
     // recorded today (20261231920000), so no --include-all. 20261225000000 is older: only the out of order workflow
     // applies it.
@@ -768,16 +795,50 @@ test('the member Production release: 20261225000000 out of order, then the fifte
     const p = fx.problems()
     assert.ok(p.length > 0 && p.every((x) => x.includes('20261225000000')), p.join('\n'))
   })
-  // The repository records the release (PR-B): only the four stay held; each released migration has its member check (041, 059 to 082).
+  // The repository records the release (PR-B) and then the Wave 2 release: only the four stay held; each released
+  // migration has its member check (041, 059 to 082).
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
-  assert.deepEqual(run('held').trim().split('\n'), stayHeld)
+  assert.deepEqual(run('held').trim().split('\n'), stayHeld.filter((v) => !WAVE2_RELEASE.includes(v)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // The fixture is the repository's hold before the release: the same lines, with the sixteen still held.
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const released = ['20261225000000', ...PRODUCTION_RELEASE_EXT]
-  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).map((l) => l.slice(0, 14)), [...stayHeld, ...released].sort())
-  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).filter((l) => stayHeld.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt'))
-  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !released.includes(l.slice(0, 14))))
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).map((l) => l.slice(0, 14)), [...stayHeld.filter((v) => !LATER_HELD.includes(v)), ...released].sort())
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).filter((l) => stayHeld.includes(l.slice(0, 14))),
+    lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) <= '20270116000000'))
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !released.includes(l.slice(0, 14)) && !WAVE2_RELEASE.includes(l.slice(0, 14))))
   const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
   for (const v of ['20261225000000', ...PRODUCTION_RELEASE_EXT]) assert.ok(checked.has(v), `${v} has a member check`)
+})
+
+// The Wave 2 member Production release (founder authorization of December 5, 2026): 20270117000000 alone, every switch
+// off, after the SP-MVP-EXT-001 release. The hold as it stood before it is kept in scripts/fixtures/members-before-wave2-release.
+test('the Wave 2 member Production release: 20270117000000 is released, the same four stay held, and the fixture is the hold before it', () => {
+  assert.deepEqual(LATER_HELD, WAVE2_RELEASE, 'before the Wave 2 release, exactly Wave 2 was held after the SP-MVP-EXT-001 release')
+  const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
+  // The fixture is the repository's hold before the Wave 2 release: the same lines, with 20270117000000 still held.
+  const wave2Held = lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`).filter((l) => WAVE2_RELEASE.includes(l.slice(0, 14)))
+  assert.deepEqual(wave2Held.map((l) => l.slice(0, 14)), WAVE2_RELEASE)
+  assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`), [...lines('supabase/members-held-migrations.txt'), ...wave2Held])
+  assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !WAVE2_RELEASE.includes(l.slice(0, 14))))
+  // Both states pass the hold rules (R1 to R4): before the release (a copy with the fixture's lists) and the repository's.
+  const dir = mkdtempSync(join(tmpdir(), 'wave2-release-'))
+  try {
+    cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
+    for (const f of ['supabase/approved-migrations.sha256', 'supabase/config.toml', 'scripts/db/members-subset.sh', 'scripts/db/members-activate-member-access.sql']) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true })
+      cpSync(f, join(dir, f))
+    }
+    for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_WAVE2_RELEASE, f), join(dir, 'supabase', f))
+    assert.deepEqual(heldGuardProblems(dir), [])
+    // Before the release, Wave 2 needed no held migration, and no held migration needed it.
+    const deps = heldDependencies(dir)
+    for (const v of WAVE2_RELEASE) assert.deepEqual(deps[v], [], `${v} needs no held migration`)
+    for (const [v, needs] of Object.entries(deps)) for (const w of WAVE2_RELEASE) assert.ok(!needs.includes(w), `${v} needs ${w}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  assert.deepEqual(heldGuardProblems('.'), [])
+  const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
+  for (const v of WAVE2_RELEASE) assert.ok(checked.has(v), `${v} has a member check`)
 })

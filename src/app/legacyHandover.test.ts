@@ -56,5 +56,7 @@ describe('the legacy handover in the app', () => {
     expect([r.zero, r.dailyLimit, r.dailyLeft, r.creatorDailyLimit, r.clique, r.video]).toEqual([[], null, null, null, null, null])
     expect([r.score, r.today, r.thisMonth, r.recent]).toEqual([1225, 12, 240, v.recent])
     expect(r.legacyRetired).toBe(true)
+    // Consolidated (20270117000000): the referral row shows the one award the server makes, 10.
+    expect(withoutLegacyRules(v, true).earn).toEqual([{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null, leftToday: null }])
   })
 })

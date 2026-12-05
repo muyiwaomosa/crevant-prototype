@@ -10,8 +10,9 @@ import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
-import { ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
+import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
+import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
@@ -50,6 +51,10 @@ export function MySplitPage() {
   const unified = p?.unifiedEconomy ? p : null
   const loyalty = connection?.loyalty ?? null
   const legacyRetired = connection?.legacyRetired === true
+  // Consolidated (Dec 5): one cumulative figure, supporter qualification retired (creators unchanged).
+  const consolidated = connection?.rewardsConsolidated === true
+  // The 2,500 point route is a supporter qualification: retired with it (its code stays, inactive).
+  const qualifyByScore = unified && !consolidated ? unified : null
   useEffect(() => {
     if (!ready || !target) return
     const el = document.getElementById(target)
@@ -65,7 +70,11 @@ export function MySplitPage() {
       {/* The preview's .view-head: the 26px title and a 14px line. */}
       <div className="grid gap-1 pb-1.5">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">My Split</h1>
-        <p className="text-sm text-ink-500">Your points, how close you are to qualifying, and what you've earned.</p>
+        <p className="text-sm text-ink-500" data-testid="split-subtitle">
+          {consolidated
+            ? "Your Connection Points, what's counting toward this month's simulated pool, and your simulated earnings."
+            : "Your points, how close you are to qualifying, and what you've earned."}
+        </p>
       </div>
       {!ready ? (
         <HeroSkeleton />
@@ -77,7 +86,7 @@ export function MySplitPage() {
             {loyalty ? (
               <LoyaltyHero account={loyalty} paused={connection?.paused === true} />
             ) : p ? (
-              <PointsHero p={p} paused={connection?.paused === true} />
+              <PointsHero p={p} paused={connection?.paused === true} consolidated={consolidated} />
             ) : points ? (
               <PointsHeroBasic points={points} />
             ) : null}
@@ -86,17 +95,27 @@ export function MySplitPage() {
           {!loyalty && <PendingNote />}
           {/* L4: after the handover (or with loyalty on), the lead, R11's three instructions and what counts, where 10a shows them. */}
           {(legacyRetired || loyalty !== null) && <LoyaltyHowItWorks />}
-          <div className="grid gap-3" data-testid={unified ? 'split-unified' : 'split-goals'}>
+          <div className="grid gap-3" data-testid={qualifyByScore ? 'split-unified' : 'split-goals'}>
             {/* 2. How close to qualifying (#split keeps the old links to the panels working). */}
             <div id="split" className="scroll-mt-20" data-testid="split-qualify">
-              {unified ? <EligibilityPanel p={unified} line={qualificationLine(unified)} /> : <GoalsEligibilityPanel p={p} progress={enabled} />}
+              {qualifyByScore ? (
+                <EligibilityPanel p={qualifyByScore} line={qualificationLine(qualifyByScore)} />
+              ) : (
+                <GoalsEligibilityPanel p={p} progress={enabled} consolidated={consolidated} />
+              )}
             </div>
             {/* 3. What you've earned. */}
             <div id="earned" className="scroll-mt-20" data-testid="split-earned">
-              {unified ? (
-                <UnifiedRewardsPanel p={unified} creatorCents={creatorCents} />
+              {qualifyByScore ? (
+                <UnifiedRewardsPanel p={qualifyByScore} creatorCents={creatorCents} />
               ) : (
-                <GoalsRewardsPanel progress={enabled} points={points} creatorCents={creatorCents} />
+                <GoalsRewardsPanel
+                  progress={enabled}
+                  points={points}
+                  creatorCents={creatorCents}
+                  consolidated={consolidated}
+                  supporterCents={loyalty?.simulatedEarningsCents ?? null}
+                />
               )}
               {/* Decision 5: non-binding support intentions, apart from income and earnings, collapsed. */}
               <div className="mt-2">
@@ -127,21 +146,28 @@ export function MySplitPage() {
                 <More id="journey-more" title="Boost status" testId="split-more-boost">
                   <ConnectionJourneySection />
                 </More>
-              ) : p && p.levels.length > 0 && (
-                <More id="journey-more" title="Levels" testId="split-more-journey">
-                  <ConnectionJourneySection />
-                </More>
+              ) : (
+                // Consolidated: the six levels are gone (founder, Dec 5); before that, exactly as today.
+                !consolidated &&
+                p &&
+                p.levels.length > 0 && (
+                  <More id="journey-more" title="Levels" testId="split-more-journey">
+                    <ConnectionJourneySection />
+                  </More>
+                )
               )}
-              {(!unified || (creator && creator.length > 0)) && (
+              {(!qualifyByScore || (creator && creator.length > 0)) && (
                 <More id="earnings-more" title="Your simulated earnings in detail" testId="split-more-earnings">
                   <section id="earnings" aria-labelledby="earnings-title" className="scroll-mt-20 space-y-4" data-testid="split-earnings-detail">
                     <SectionTitle id="earnings-title">Your simulated earnings</SectionTitle>
-                    {!unified && (
+                    {!qualifyByScore && (
                       <>
-                        <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
-                          <PointsSummary points={points} />
-                        </section>
-                        {enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} />}
+                        {!consolidated && (
+                          <section id="points" aria-label="Connection Points" className="scroll-mt-20" data-testid="split-points-section">
+                            <PointsSummary points={points} />
+                          </section>
+                        )}
+                        {enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} consolidated={consolidated} />}
                       </>
                     )}
                     <CreatorShare months={creator} />
@@ -158,7 +184,12 @@ export function MySplitPage() {
                 </section>
               </More>
               <More id="how-more" title="How My Split works" testId="split-more-how">
-                <HowMySplitWorks rulesFromSchedule={!!connection?.schedule} legacyRetired={connection?.legacyRetired === true} target={unified ? unified.qualificationTarget : null} />
+                <HowMySplitWorks
+                  rulesFromSchedule={!!connection?.schedule}
+                  legacyRetired={connection?.legacyRetired === true}
+                  target={qualifyByScore ? qualifyByScore.qualificationTarget : null}
+                  consolidated={consolidated}
+                />
               </More>
             </div>
           </section>
@@ -215,6 +246,34 @@ export const unifiedHow = (target: number): Record<string, string[]> => ({
   ],
 })
 
+/**
+ * The rules once consolidated (Dec 5; Rewards Rules 1.2 draft sections 1, 7 and 9), in plain words: one cumulative
+ * figure, the fan pool from the first contribution, referrals at 10 points with no volume limit, supporter
+ * qualification retired and creator qualification unchanged. Locked and Unlocked are explained in the terms only.
+ */
+export const CONSOLIDATED_HOW: Record<string, string[]> = {
+  recognized: [
+    'New posts from creators in your Clique that you read or watch on Splitpost earn Connection Points, once per post, with no daily limit, and showing up for a creator each week adds a Points boost. Enjoying your Clique is the main way to earn.',
+    'Each qualified referral earns 10 points, with no daily limit, and a creator whose own audience joins through their link earns 10 points per person. Each person who joins counts once. Recruiting is never required.',
+  ],
+  points: [
+    'Your Connection Points are your one running total: every confirmed point you have earned, added up once. It never resets, and settlement never reduces it. Points under review show apart until the review ends.',
+    'Points are not money and have no cash value.',
+  ],
+  eligible: [
+    'Supporter earnings: each month, the simulated fan pool is shared across the points counting toward it, from your first qualifying contribution: confirmed Clique points and qualified referral points. Own-audience referral points don’t take part. Each point takes part once only, and settlement never reduces your Connection Points.',
+    MONTH_CUTOFF_LINE,
+    'Creator earnings: your simulated share of the advertising shown with your own posts. Advertising elsewhere in the app isn’t shared with creators, and nobody earns anything for viewing ads.',
+  ],
+  qualification: [
+    'Supporters no longer need to qualify: there are no supporter goals and nothing is shown as Locked. Creator earnings still qualify through the creator goals, then an eligibility review, exactly as before.',
+    `${REVIEW_RULE} Qualifying is a one-time milestone: it isn’t taken away because your numbers fall later.`,
+  ],
+  simulated: [
+    'Splitpost is an early access platform. Every amount on this page is a simulated figure: nothing is collected, held, paid out or owed, nothing can be redeemed, and points have no cash value.',
+  ],
+}
+
 /** Where the member stands on qualification, in plain words (unified economy). */
 export function qualificationLine(p: ConnectionProgress): string {
   const target = fmt(p.qualificationTarget)
@@ -241,15 +300,22 @@ export function qualificationLine(p: ConnectionProgress): string {
  * before. No goal list (SP-GAM-002): the goals still decide qualification on
  * the server, unchanged.
  */
-function EligibilityStatus({ progress, estimatedCents }: { progress: Enabled; estimatedCents?: number }) {
-  const locked = progress.earnings.creator.lockedCents > 0 || progress.earnings.consumer.lockedCents > 0
+function EligibilityStatus({ progress, estimatedCents, consolidated = false }: { progress: Enabled; estimatedCents?: number; consolidated?: boolean }) {
+  // Consolidated (Dec 5): supporter qualification is retired; the creator's status and amounts stay as they are.
+  const audiences = consolidated ? (['creator'] as const) : (['consumer', 'creator'] as const)
+  const locked = progress.earnings.creator.lockedCents > 0 || (!consolidated && progress.earnings.consumer.lockedCents > 0)
   return (
     <div data-testid="split-eligibility">
       <Card className="p-5">
         <h2 className="font-display text-lg font-bold text-ink-900">Eligibility</h2>
         <p className="mt-0.5 text-meta text-ink-600">{INDEPENDENCE}</p>
         <div className="mt-3 space-y-3">
-          {(['consumer', 'creator'] as const).map((a) => {
+          {consolidated && (
+            <p className="text-meta leading-relaxed text-ink-700" data-testid="entitlement-consumer-retired">
+              {SUPPORTER_RETIRED_LINE}
+            </p>
+          )}
+          {audiences.map((a) => {
             const j = progress[a]
             return (
               <div key={a} className="rounded-2xl border border-ink-100 p-4" data-testid={`entitlement-${a}`}>
@@ -280,8 +346,10 @@ function EligibilityStatus({ progress, estimatedCents }: { progress: Enabled; es
         </p>
         <p className="mt-3 text-meta leading-relaxed text-ink-700" data-testid="earn-allocation">
           <strong className="text-ink-900">How contributions relate to rewards.</strong> Creator earnings are your simulated share of the advertising shown with
-          your own posts. Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible Connection
-          Points; in the pilot, only qualified referrals are reward eligible.
+          your own posts.{' '}
+          {consolidated
+            ? "Supporter earnings come from the simulated fan pool, which each month is shared across the points counting toward it: confirmed Clique points and qualified referral points."
+            : 'Supporter earnings come from the simulated fan rewards pool, which each month is shared across approved reward-eligible Connection Points; in the pilot, only qualified referrals are reward eligible.'}
         </p>
         {locked && (
           <p className="mt-2 text-caption text-ink-600" data-testid="split-attributed">
@@ -548,9 +616,21 @@ export const RECOGNIZED_AFTER_HANDOVER = [
   'Likes, comments, saves, reposts, shares, posting and posts from creators outside your Clique earn no new points. Only what Splitpost’s servers record counts, points for content that is deleted or removed are reversed, and the points you earned before keep counting.',
 ]
 
-function HowMySplitWorks({ rulesFromSchedule = false, legacyRetired = false, target = null }: { rulesFromSchedule?: boolean; legacyRetired?: boolean; target?: number | null }) {
+function HowMySplitWorks({
+  rulesFromSchedule = false,
+  legacyRetired = false,
+  target = null,
+  consolidated = false,
+}: {
+  rulesFromSchedule?: boolean
+  legacyRetired?: boolean
+  target?: number | null
+  consolidated?: boolean
+}) {
   const unified = target !== null
-  const how = unified ? unifiedHow(target) : null
+  const how = consolidated ? CONSOLIDATED_HOW : unified ? unifiedHow(target) : null
+  // Consolidated: Locked and Unlocked apply to creator earnings only, so their supporter explanations go.
+  const topics = consolidated ? HOW_IT_WORKS.filter((t) => t.key !== 'locked' && t.key !== 'unlock') : HOW_IT_WORKS
   return (
     <section id="how" aria-labelledby="how-title" className="scroll-mt-20" data-testid="split-explain">
       <Card className="p-5">
@@ -561,14 +641,16 @@ function HowMySplitWorks({ rulesFromSchedule = false, legacyRetired = false, tar
           <MySplitIntro heading={null} unified={unified} />
         </div>
         <div className="mt-4 divide-y divide-ink-100 border-t border-ink-100">
-          {HOW_IT_WORKS.map((t) => (
+          {topics.map((t) => (
             <details key={t.key} className="group py-1" data-testid={`explain-${t.key}`}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-body font-semibold text-ink-900">
                 <span>{t.title}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-2 pb-3 text-meta leading-relaxed text-ink-700">
-                {(legacyRetired && t.key === 'recognized'
+                {(consolidated && how?.[t.key]
+                  ? how[t.key]
+                  : legacyRetired && t.key === 'recognized'
                   ? RECOGNIZED_AFTER_HANDOVER
                   : rulesFromSchedule && t.key === 'recognized'
                     ? RECOGNIZED_WITH_SCHEDULE
@@ -591,9 +673,11 @@ function HowMySplitWorks({ rulesFromSchedule = false, legacyRetired = false, tar
           <div>
             <dt className="inline font-semibold text-ink-900">Locked </dt>
             <dd className="inline">
-              {unified
-                ? `is the label on settled simulated rewards until you reach ${fmt(target ?? 0)} Connection Points and Splitpost’s review approves your account.`
-                : 'is the label on accumulated simulated earnings until all the goals for those earnings are met and the eligibility review is approved.'}
+              {consolidated
+                ? 'is the label on accumulated simulated creator earnings until all the creator goals are met and the eligibility review is approved. Supporter earnings are never locked.'
+                : unified
+                  ? `is the label on settled simulated rewards until you reach ${fmt(target ?? 0)} Connection Points and Splitpost’s review approves your account.`
+                  : 'is the label on accumulated simulated earnings until all the goals for those earnings are met and the eligibility review is approved.'}
             </dd>
           </div>
           <div>
