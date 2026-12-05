@@ -143,6 +143,7 @@ import { BoostPage } from './boost'
 import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
 import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi, type TourFigures } from './tour'
+import { HOW_POINTS_WORK } from './loyaltyCopy'
 
 afterEach(() => {
   cleanup()
@@ -3532,7 +3533,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     fake.supportIntents.set(fake.key('c2', 'me'), 'usd_5')
     fake.supportIntents.set(fake.key('c3', 'me'), 'not_sure')
     renderApp('/app/insights', fake.api)
-    await screen.findByTestId('audience-insight')
+    await screen.findByTestId('hub-audience')
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
     })
@@ -3572,21 +3573,22 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(screen.queryByTestId('help-points')).toBeNull()
   })
 
-  it('Your Insights tells your audience story: What happened, What it means, What to do next', async () => {
+  it('UX-07: Insights Audience shows your followers and Clique as figures, without story paragraphs', async () => {
     const fake = fakeApi()
     fake.follows.add(fake.key('c1', 'me'))
     renderApp('/app/insights', fake.api)
-    const card = within(await screen.findByTestId('audience-insight'))
-    expect(card.getByText('What happened')).toBeTruthy()
-    expect(card.getByText('1 new follower this week, 1 more than last week.')).toBeTruthy()
-    expect(card.getByText('What it means')).toBeTruthy()
-    expect(card.getByText('What to do next')).toBeTruthy()
-    expect(card.getByText(/Share your first post this week/)).toBeTruthy()
+    const card = within(await screen.findByTestId('hub-audience'))
+    await waitFor(() => expect(card.getByTestId('hub-audience-followers').textContent).toBe('Followers1'))
+    expect(card.getByTestId('hub-clique').textContent).toBe('Clique members0')
+    // The dense "What happened / What it means / What to do next" blocks are gone.
+    expect(screen.queryByText('What happened')).toBeNull()
+    expect(screen.queryByText('What it means')).toBeNull()
+    expect(screen.queryByText('What to do next')).toBeNull()
     // It is no longer tucked inside Edit profile.
     cleanup()
     renderApp('/app/profile?edit=1', fake.api)
     await screen.findByRole('heading', { name: 'Edit your profile' })
-    expect(screen.queryByTestId('audience-insight')).toBeNull()
+    expect(screen.queryByTestId('hub-audience')).toBeNull()
   })
 
   it('a new member sees Take the tour on Home (not the checklist) above the quiet feed; Getting started, ticked off from the server, is under Help; following quiet people says something else', async () => {
@@ -6705,10 +6707,12 @@ describe('Boost your score (SP-UX-001 UX-22): every figure from the server', () 
     renderApp('/app/boost', f.api)
     await screen.findByTestId('boost-body')
     await waitFor(() => expect(screen.queryByTestId('boost-earn-loyalty')).toBeTruthy())
-    // L4: R11's three instructions replace the legacy schedule, under "How it works".
-    expect(within(screen.getByTestId('boost-earn-loyalty')).getAllByTestId('how-points-step').map((s) => s.getAttribute('data-step'))).toEqual(['choose', 'collect', 'unlock'])
-    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('Earn points by keeping up with your Clique.')
-    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('Every new post counts, however many you enjoy.')
+    // L4 and D3 (SP-UX-003 UX-06): the four steps replace the legacy schedule, with the Rewards Rules link.
+    const how = within(screen.getByTestId('boost-earn-loyalty'))
+    expect(how.getAllByTestId('how-points-step').map((s) => s.getAttribute('data-step'))).toEqual(['clique', 'posts', 'consistent', 'invite'])
+    expect(how.getByTestId('points-lead').textContent).toBe('Stay connected. Earn points.')
+    expect(how.getByTestId('points-rules-link').getAttribute('href')).toBe('/rewards-rules')
+    expect(how.getAllByTestId('how-points-value').map((v) => v.textContent)).toEqual(['+4points', 'Bonus', '+10points'])
     expect(within(screen.getByTestId('boost-earn')).getByRole('heading', { level: 2 }).textContent).toBe('How points work')
     expect(screen.queryByRole('heading', { name: 'Ways to earn' })).toBeNull()
     expect(screen.getAllByTestId('boost-earn-row').map((r) => r.getAttribute('data-action'))).toEqual(['qualified_referral'])
@@ -7893,6 +7897,10 @@ describe('advertising (20261208000000): labelled, explainable, controllable', ()
 })
 
 // ---------------------------------------------------------------------------
+/** A hub figure's value alone (without its label, definition or line). */
+function metricText(el: HTMLElement): string {
+  return [...el.querySelectorAll('[data-testid="metric-value"], [data-testid="not-measured"]')].map((n) => n.textContent).join('')
+}
 function creatorInsightsFixture(over: Partial<CreatorInsights> = {}): CreatorInsights {
   return {
     days: 7,
@@ -7967,7 +7975,7 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     ).toBe("Share Kofi's new post with someone who'd value it.")
   })
 
-  it('Insights is one hub, from the header on every page (Profile included), for every member; Reach keeps being in Home and being seen apart', async () => {
+  it('Insights is one hub, from the header on every page (Profile included), for every member; three swipeable views with tabs and page indicators', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
     renderApp('/app/profile', f.api)
@@ -7982,18 +7990,99 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     cleanup()
     // Old links to the faces land on the page.
     renderApp('/app/profile?face=attention', f.api)
-    const face = await screen.findByTestId('attention-face')
-    expect(screen.queryAllByRole('tab')).toHaveLength(0)
-    await within(screen.getByTestId('content-insights')).findByTestId('top-posts')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Reach', 'Top posts', 'Audience', 'Returning followers'])
-    expect(face.textContent).toMatch(/What happened.*What it means.*What to do next/)
-    expect(within(face).getByTestId('coverage-vs-reach').textContent).toBe('6 of 10 followers saw a post (60%).')
-    expect(screen.getByTestId('audience-insight').textContent).toMatch(/Where your 4 new followers came from.*Discover.*3.*Search.*1/)
-    // UX-29 I15: no "Actual" tag on the hub (every figure is measured).
+    const views = await screen.findByTestId('hub-views')
+    // SP-UX-003 UX-07: Overview, Audience and Content, the Post insights pattern (tabs, arrow keys, indicators).
+    const tabs = within(views).getAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Overview', 'Audience', 'Content'])
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('hub-track').className).toMatch(/snap-x/)
+    const dots = within(screen.getByTestId('hub-dots')).getAllByTestId('hub-dot')
+    expect(dots.map((d) => d.getAttribute('data-active'))).toEqual(['true', 'false', 'false'])
+    expect(screen.getByTestId('hub-view-audience').getAttribute('aria-hidden')).toBe('true')
+    fireEvent.click(tabs[1])
+    expect(screen.getByTestId('hub-view-audience').getAttribute('aria-hidden')).toBe('false')
+    expect(dots.map((d) => d.getAttribute('data-active'))).toEqual(['false', 'true', 'false'])
+    tabs[1].focus()
+    fireEvent.keyDown(tabs[1], { key: 'ArrowRight' })
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[2])
+    // Audience: followers who saw a post (6 of 10, at or above 5), returning audience below 5 says so, and follow
+    // sources below the minimum (Discover 3, Search 1) are never broken down.
+    const audience = within(screen.getByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(audience.getByTestId('hub-followers-reached'))).toBe('6'))
+    expect(audience.getByTestId('coverage-vs-reach').textContent).toBe('6 of 10 followers saw a post.')
+    expect(metricText(audience.getByTestId('hub-returning'))).toBe('Fewer than 5')
+    expect(audience.getByTestId('hub-returning').textContent).toMatch(/Viewed on 2 or more days$/)
+    expect(audience.getByTestId('follow-sources').textContent).toMatch(/Shown once at least 5 new followers come from one place/)
+    expect(audience.getByTestId('follow-sources').textContent).not.toMatch(/Discover|Search/)
+    // Content: the thresholded fallback list, its topic and the change over the period.
+    const content = within(screen.getByTestId('hub-view-content'))
+    expect(content.getByTestId('top-posts').textContent).toMatch(/Budget tips.*6 reached/)
+    expect(content.getByTestId('hub-topics').textContent).toMatch(/Money & business6/)
+    expect(content.getByTestId('change-followers').textContent).toBe('New followers+42 the period before')
+    expect(content.getByTestId('change-engaged').textContent).toBe('Engaged followers this week5Fewer than 5 last week')
+    // No dense story paragraphs, and no "Actual" tag (UX-29 I15: every figure is measured).
+    expect(screen.queryByText('What happened')).toBeNull()
+    expect(screen.queryByTestId('insight-steps')).toBeNull()
     expect(screen.queryByText('Actual')).toBeNull()
   })
 
-  it('Insights never hides a core section: with nothing yet it says "Not yet measured" and how to start', async () => {
+  it('UX-10: Overview says People reached and People engaged from the viewer summary, Fewer than 5 below the threshold, for the chosen period', async () => {
+    const f = fakeApi()
+    f.intel.creator = creatorInsightsFixture()
+    const asked: number[] = []
+    f.api.myAudienceSummary = async (days) => {
+      asked.push(days ?? 30)
+      return { suppressed: false, threshold: 5, uniqueViewers: 12, engagedViewers: 3, passiveViewers: 9, engagementRate: 0.25, followerViewers: 8, nonFollowerViewers: 4, cliqueViewers: 2, generalViewers: 10, days: days ?? 30, posts: 4 }
+    }
+    renderApp('/app/insights', f.api)
+    const o = within(await screen.findByTestId('hub-view-overview'))
+    await waitFor(() => expect(metricText(o.getByTestId('hub-reached'))).toBe('12'))
+    expect(o.getByTestId('hub-reached').textContent).toMatch(/^People reached.*Last 28 days$/)
+    expect(metricText(o.getByTestId('hub-engaged'))).toBe('3')
+    expect(o.getByTestId('hub-followers').textContent).toBe('Followers0+4 new · 2 the period before')
+    expect(o.getByTestId('hub-reached-split').textContent).toMatch(/Followers8.*Not following4/)
+    expect(o.getAllByTestId('metric-info').length).toBeGreaterThan(0)
+    expect(asked).toEqual([28])
+    fireEvent.click(screen.getByRole('button', { name: 'Last 7 days' }))
+    await waitFor(() => expect(asked).toEqual([28, 7]))
+    await waitFor(() => expect(o.getByTestId('hub-reached').textContent).toMatch(/12Last 7 days$/))
+    cleanup()
+    // Below 5 people: no figure, the words; no split either.
+    f.api.myAudienceSummary = async () => ({ suppressed: true, threshold: 5, uniqueViewers: null, engagedViewers: null, passiveViewers: null, engagementRate: null, followerViewers: null, nonFollowerViewers: null, cliqueViewers: null, generalViewers: null, days: 28, posts: 1 })
+    renderApp('/app/insights', f.api)
+    const q = within(await screen.findByTestId('hub-view-overview'))
+    await waitFor(() => expect(metricText(q.getByTestId('hub-reached'))).toBe('Fewer than 5'))
+    expect(metricText(q.getByTestId('hub-engaged'))).toBe('Fewer than 5')
+    expect(q.queryByTestId('hub-reached-split')).toBeNull()
+    cleanup()
+    // Before the migration: Not measured yet, never 0.
+    f.api.myAudienceSummary = async () => null
+    renderApp('/app/insights', f.api)
+    const n = within(await screen.findByTestId('hub-view-overview'))
+    await waitFor(() => expect(metricText(n.getByTestId('hub-reached'))).toBe('Not measured yet'))
+  })
+
+  it('UX-07: Reach figures from app_creator_insights are suppressed below 5 people (Fewer than 5, no ring, no share)', async () => {
+    const f = fakeApi()
+    const i = creatorInsightsFixture()
+    f.intel.creator = { ...i, attention: { ...i.attention, reached: 3 }, retention: { ...i.retention, returning: 2 } }
+    renderApp('/app/insights', f.api)
+    const a = within(await screen.findByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(a.getByTestId('hub-followers-reached'))).toBe('Fewer than 5'))
+    expect(metricText(a.getByTestId('hub-returning'))).toBe('Fewer than 5')
+    expect(a.queryByTestId('reach-ring')).toBeNull()
+    expect(a.queryByTestId('coverage-vs-reach')).toBeNull()
+    expect(screen.getByTestId('hub-views').textContent).not.toMatch(/\b3 of 10\b|30%/)
+    cleanup()
+    // Nobody yet is a plain 0 (no person behind it).
+    f.intel.creator = { ...i, attention: { ...i.attention, reached: 0 } }
+    renderApp('/app/insights', f.api)
+    const z = within(await screen.findByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(z.getByTestId('hub-followers-reached'))).toBe('0'))
+  })
+
+  it('Insights never hides a view: with nothing yet each says "Not measured yet" and how to start', async () => {
     const f = fakeApi()
     const empty = creatorInsightsFixture()
     f.intel.creator = {
@@ -8003,19 +8092,20 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
       money: { actual_income_cents: 0, simulated_by_month: [], ads_with_your_posts: [] },
     }
     renderApp('/app/insights', f.api)
-    for (const id of ['attention-face', 'content-insights', 'audience-insight', 'retention-face']) expect(await screen.findByTestId(id)).toBeTruthy()
-    expect(screen.getByTestId('attention-face').textContent).toMatch(/Reach is not yet measured\. It starts with your first followers\./)
-    expect(within(screen.getByTestId('attention-face')).getByRole('link', { name: 'Create a post' }).getAttribute('href')).toBe('/app/new')
-    expect((await within(screen.getByTestId('content-insights')).findByTestId('not-yet-measured')).textContent).toMatch(/once a post reaches 5 viewers/)
-    // Without the intelligence functions at all, the sections stay and say so.
+    for (const id of ['hub-overview', 'hub-audience', 'content-insights']) expect(await screen.findByTestId(id)).toBeTruthy()
+    expect(within(await screen.findByTestId('hub-first-post')).getByRole('link', { name: 'Create a post' }).getAttribute('href')).toBe('/app/new')
+    expect(within(screen.getByTestId('follow-sources')).getByTestId('not-yet-measured').textContent).toBe('Not measured yet. Appears once someone follows you.')
+    expect(within(screen.getByTestId('hub-top-posts')).getByTestId('not-yet-measured').textContent).toMatch(/once a post reaches 5 people/)
+    // Without the intelligence functions at all, the views stay and say so.
     cleanup()
     const g = fakeApi()
     renderApp('/app/insights', g.api)
-    expect((await screen.findByTestId('attention-face')).textContent).toMatch(/isn’t available yet in the pilot/)
-    expect((await within(screen.getByTestId('content-insights')).findByTestId('not-yet-measured')).textContent).toMatch(/isn’t available yet in the pilot/)
+    await waitFor(() => expect(within(screen.getByTestId('hub-top-posts')).getByTestId('not-yet-measured').textContent).toBe('Not measured yet.'))
+    expect(within(screen.getByTestId('hub-change')).getByTestId('not-yet-measured').textContent).toBe('Not measured yet.')
+    expect(within(screen.getByTestId('hub-followers-reached')).getByTestId('not-measured').textContent).toBe('Not measured yet')
   })
 
-  it('UX-20: nothing on Insights duplicates My Split: no contributions, referrals, qualification, earnings or simulated money, only a link', async () => {
+  it('UX-20: nothing on Insights duplicates My Split: no contributions, referrals, qualification or amounts, only a link-out labelled Simulated', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
     f.intel.contribution = {
@@ -8025,24 +8115,27 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
       opportunities: [{ post_id: 'p9', creator: 'Kofi', username: 'kofi', excerpt: 'Weekly budget' }],
     }
     renderApp('/app/insights', f.api)
-    await screen.findByTestId('retention-face')
-    await within(screen.getByTestId('content-insights')).findByTestId('top-posts')
+    await within(await screen.findByTestId('content-insights')).findByTestId('top-posts')
     expect(screen.queryByTestId('contribution-insight')).toBeNull()
     expect(screen.queryByTestId('money-face')).toBeNull()
-    // Everything but the one line that points to My Split.
-    const page = document.querySelector('main')!.textContent!.replace(screen.getByTestId('insights-split-link').textContent!, '')
+    // The Overview tile links out to My Split, labelled Simulated, with no amount.
+    const tile = screen.getByTestId('insights-split-link')
+    expect(tile.getAttribute('href')).toBe('/app/split')
+    expect(tile.textContent!.trim()).toBe('EarningsSimulatedIn My Split')
+    expect(within(screen.getByTestId('hub-view-overview')).getByTestId('insights-split-link')).toBe(tile)
+    // Everything but that tile.
+    const page = document.querySelector('main')!.textContent!.replace(tile.textContent!, '')
     expect(page).not.toMatch(/\$|Monetization|Your support|Referral|joined through your link|Connection Points|qualif|Simulated|earn/i)
-    expect(within(screen.getByTestId('insights-split-link')).getByRole('link', { name: 'My Split' }).getAttribute('href')).toBe('/app/split')
   })
 
-  it('UX-24: top posts come from the thresholded list, each opening its Post insights, with the posts below 5 viewers only counted', async () => {
+  it('UX-24: top posts come from the thresholded list, each opening its Post insights, with reached and engaged, and the posts below 5 people only counted', async () => {
     const f = fakeApi()
     f.intel.creator = creatorInsightsFixture()
     const asked: number[] = []
     f.api.myTopPosts = async (days) => {
       asked.push(days ?? 30)
       return {
-        days: 30,
+        days: 28,
         threshold: 5,
         belowThreshold: 2,
         posts: [
@@ -8053,19 +8146,22 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     }
     renderApp('/app/insights', f.api)
     const list = within(await screen.findByTestId('top-posts'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Content' }))
     const links = list.getAllByRole('link')
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/post/tp1/insights', '/app/post/tp2/insights'])
-    expect(links[0].textContent).toMatch(/Jollof for twelve.*40 viewers · 10 engaged · 25% engagement, see Post insights/)
-    expect(screen.getByTestId('top-posts-below').textContent).toBe('2 posts have fewer than 5 viewers, so they aren’t listed.')
+    expect(links[0].textContent).toMatch(/Jollof for twelve.*40 reached · 10 engaged, see Post insights/)
+    expect(screen.getByTestId('top-posts-below').textContent).toBe('2 more posts reached fewer than 5 people, so they aren’t listed.')
+    // Topics: only those of the listed posts, by people reached.
+    await waitFor(() => expect(screen.getByTestId('hub-topics').textContent).toMatch(/Food & cooking40/))
     // The fallback list (Budget tips, 6 views) isn't used when the thresholded list answers.
     expect(screen.queryByText('Budget tips')).toBeNull()
-    expect(asked).toEqual([30])
+    expect(asked).toEqual([28])
     cleanup()
     // Every post under the threshold: the real reason, no figures.
-    f.api.myTopPosts = async () => ({ days: 30, threshold: 5, belowThreshold: 3, posts: [] })
+    f.api.myTopPosts = async () => ({ days: 28, threshold: 5, belowThreshold: 3, posts: [] })
     renderApp('/app/insights', f.api)
-    expect((await within(await screen.findByTestId('content-insights')).findByTestId('not-yet-measured')).textContent).toBe(
-      'Not yet measured. Your top posts show here once a post reaches 5 viewers. This protects viewers’ privacy.',
+    expect((await within(await screen.findByTestId('hub-top-posts')).findByTestId('not-yet-measured')).textContent).toBe(
+      'Not measured yet. Your top posts show here once a post reaches 5 people. This protects their privacy.',
     )
   })
 
@@ -10644,8 +10740,8 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     // The detail read isn't deployed here: the original read answers, and what it can't say is "Not available yet", never 0.
     expect((await page.findByTestId('insight-views')).getAttribute('data-source')).toBe('basic')
     const overview = within(page.getByTestId('insight-view-overview'))
-    expect(overview.getByTestId('figure-unique').textContent).toBe('Viewers12')
-    expect(overview.getByTestId('figure-engaged').textContent).toBe('Engaged3')
+    expect(overview.getByTestId('figure-unique').textContent).toBe('People reached12')
+    expect(overview.getByTestId('figure-engaged').textContent).toBe('People engaged3')
     expect(overview.getByTestId('figure-passive').textContent).toBe('Viewed only9')
     expect(overview.getByTestId('figure-rate').textContent).toBe('Engagement rate25%')
     expect(overview.getByTestId('meter-saves').textContent).toBe('SavesNot available yet')
@@ -10733,98 +10829,42 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(pageEye.textContent).toBe('4848 viewers')
   })
 
-  it('UX-45: the post score chip shows only where the server sends a score, in the meta area, the same on every card of the post; the author gets an Insights section', async () => {
+  it('D2 (SP-UX-003 UX-13): no Post Connection Score anywhere a member looks, even where the server would send one; the data stays untouched', async () => {
     const f = fakeApi()
     const mine = f.seedPost('me', 'My scored post')
     f.follows.add(f.key('me', 'c1'))
     const theirs = f.seedPost('c1', 'Their scored post')
-    f.seedPost('c1', 'Their unscored post')
-    // Before the migration (or switched off, which returns nothing): no chip anywhere.
-    renderApp('/app', f.api)
-    await screen.findByText('Their unscored post')
-    await settle()
-    expect(screen.queryByTestId('post-score')).toBeNull()
-    cleanup()
+    // The switch on and figures on the server: still nothing on cards, nothing read.
     f.ux.postScores = { [mine]: 12, [theirs]: 1042 }
     f.ux.postScoreCalls.length = 0
     renderApp('/app', f.api)
-    await screen.findByText('Their unscored post')
-    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
-    const chip = await byText('Their scored post').findByTestId('post-score-chip')
-    // A plain label on someone else's post, named "Post Connection Score 1,042", outside the action row.
-    expect(chip.tagName).toBe('SPAN')
-    expect(chip.querySelector('.sr-only')!.textContent).toBe('Post Connection Score 1,042')
-    expect(chip.textContent).not.toMatch(/CP|points|\+/i)
-    expect(chip.closest('[data-testid="post-actions"]')).toBeNull()
-    // Never a 0 or a placeholder below the threshold.
-    expect(byText('Their unscored post').queryByTestId('post-score')).toBeNull()
-    // One batched read for every card on screen.
-    expect(f.ux.postScoreCalls.length).toBe(1)
-    // Your own posts are on your Profile (never on your own Home, UX-43): there, a link to Post insights.
-    expect(screen.queryByText('My scored post')).toBeNull()
+    await screen.findByText('Their scored post')
+    await settle()
+    expect(screen.queryByTestId('post-score')).toBeNull()
+    expect(screen.queryByTestId('post-score-chip')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Post Connection Score|Connection Score \d|meaningful (relationships|connections)/i)
+    expect(f.ux.postScoreCalls).toEqual([])
     cleanup()
-    f.ux.postScoreCalls.length = 0
     renderApp('/app/profile', f.api)
     await screen.findByText('My scored post')
-    const own = await byText('My scored post').findByRole('link', { name: 'Post Connection Score 12' })
-    expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
-    expect(f.ux.postScoreCalls.length).toBe(1)
+    await settle()
+    expect(screen.queryByTestId('post-score-chip')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Post Connection Score/ })).toBeNull()
     cleanup()
-    // Post insights: the section only where the server returns it; breakdown and unique contributors, no identities.
+    // Post insights: no score section, no weighted breakdown, no contributor figure.
     f.ux.postScoreDetail = {
       suppressed: false,
       threshold: 5,
       score: 12,
       contributors: 2,
       scorePerContributor: 6,
-      breakdown: [
-        { type: 'save', count: 2, weight: 2, points: 4 },
-        { type: 'meaningful_comment', count: 1, weight: 3, points: 3 },
-        { type: 'video_watch', count: 0, weight: 3, points: 0 },
-        { type: 'repost', count: 1, weight: 5, points: 5 },
-        { type: 'verified_share', count: 0, weight: 5, points: 0 },
-      ],
+      breakdown: [{ type: 'save', count: 2, weight: 2, points: 4 }],
     }
-    renderApp(`/app/post/${mine}/insights`, f.api)
-    const section = within(await screen.findByTestId('post-score-section'))
-    expect(section.getByRole('heading', { name: 'Post Connection Score' })).toBeTruthy()
-    expect(section.getByTestId('post-score-total').textContent).toBe('12')
-    expect(section.getByTestId('post-score-save').textContent).toBe('Saves24')
-    expect(section.getByTestId('post-score-video_watch').textContent).toBe('Qualified video watchesNot a video—')
-    expect(section.getByTestId('post-score-contributors').textContent).toBe('Unique meaningful contributors2')
-    cleanup()
-    f.ux.postScoreDetail = { suppressed: true, threshold: 5, score: null, contributors: null, scorePerContributor: null, breakdown: [] }
-    renderApp(`/app/post/${mine}/insights`, f.api)
-    expect((await screen.findByTestId('post-score-suppressed')).textContent).toBe('Shown once at least 5 people have seen this post.')
-    cleanup()
-    f.ux.postScoreDetail = null
     renderApp(`/app/post/${mine}/insights`, f.api)
     await screen.findByTestId('no-identities')
     await settle()
     expect(screen.queryByTestId('post-score-section')).toBeNull()
-  })
-
-  it('UX-06: Insights has "Viewers, last 30 days" with the same figures and threshold, and nothing before the migration', async () => {
-    const f = fakeApi()
-    f.intel.creator = creatorInsightsFixture()
-    f.api.myAudienceSummary = async () => ({ ...figures(), days: 30, posts: 4 })
-    renderApp('/app/insights', f.api)
-    const section = within(await screen.findByTestId('audience-summary-section'))
-    expect(section.getByRole('heading', { name: 'Viewers, last 30 days' })).toBeTruthy()
-    expect(section.getByText('Across your 4 posts from the last 30 days.')).toBeTruthy()
-    expect(section.getByTestId('figure-unique').textContent).toBe('Viewers12')
-    expect(section.getByTestId('figure-engaged').textContent).toBe('Engaged3')
-    expect(section.getByTestId('split-follow').textContent).toMatch(/Followers8.*Not following4/)
-    cleanup()
-    f.api.myAudienceSummary = async () => ({ ...figures({ suppressed: true, uniqueViewers: null }), days: 30, posts: 1 })
-    renderApp('/app/insights', f.api)
-    expect((await screen.findByTestId('insights-suppressed')).textContent).toBe("Insights show after 5 viewersThis protects viewers' privacy.")
-    cleanup()
-    f.api.myAudienceSummary = async () => null
-    renderApp('/app/insights', f.api)
-    await screen.findByTestId('attention-face')
-    await settle()
-    expect(screen.queryByTestId('audience-summary-section')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Post Connection Score|meaningful contributors|meaningful (relationships|connections)/i)
   })
 })
 
@@ -11805,6 +11845,37 @@ describe('publishing refinement: across every destination, and a second post mea
 // SP-MVP-EXT-001, the loyalty member experience (L1 to L7; 08 screens 09a to 09d and 10a; 06 R11). Every surface is
 // gated on app_features: clique_loyalty for the one balance and the award, reading_sessions for the reading tracker,
 // legacy_content_retired (or clique_loyalty) for the retired legacy items. Off: exactly as before (member Production).
+/**
+ * D3 (SP-UX-003 UX-06): "How points work" in the approved words, exactly, with the Rewards Rules link always
+ * visible, in either variant; no inline detail and no reading time.
+ */
+function expectHowPointsWork(el: HTMLElement, variant: 'full' | 'compact', v: { base: number; referral: number } = { base: 4, referral: 10 }) {
+  const how = within(el).getByTestId('how-points-work')
+  expect(how.getAttribute('data-variant')).toBe(variant)
+  const w = within(how)
+  if (variant === 'compact') expect(w.getByTestId('points-title').textContent).toBe('How points work')
+  else expect(w.queryByTestId('points-title')).toBeNull()
+  expect(w.getByTestId('points-lead').textContent).toBe('Stay connected. Earn points.')
+  expect(w.getAllByTestId('how-points-step').map((s) => s.getAttribute('data-step'))).toEqual(['clique', 'posts', 'consistent', 'invite'])
+  expect(w.getAllByTestId('how-points-step-title').map((s) => s.textContent)).toEqual(['1. Build your Clique', '2. Keep up with their posts', '3. Stay consistent', '4. Invite friends'])
+  expect(w.getAllByTestId('how-points-step-body').map((s) => s.textContent)).toEqual([
+    'Add your favourite creators.',
+    `Earn ${v.base} points for each qualifying post you read, watch or view.`,
+    'Earn bonus points for regularly keeping up with a creator.',
+    `Earn ${v.referral} points for each qualifying referral.`,
+  ])
+  expect(w.getAllByTestId('how-points-value').map((s) => s.textContent)).toEqual([`+${v.base}points`, 'Bonus', `+${v.referral}points`])
+  expect(w.getByTestId('points-no-engagement').textContent).toBe('No need to like or comment to earn.')
+  expect(w.getByTestId('points-simulated').textContent).toBe('During early access, earnings are simulated and points have no monetary value.')
+  const link = w.getByRole('link', { name: 'View full Rewards Rules' })
+  expect(link.getAttribute('href')).toBe('/rewards-rules')
+  expect(link).toBe(w.getByTestId('points-rules-link'))
+  // The detail is the Rewards Rules: nothing folded inline, no reading time in seconds.
+  expect(how.querySelector('details')).toBeNull()
+  expect(w.queryByTestId('points-details')).toBeNull()
+  expect(how.textContent).not.toMatch(/\bseconds?\b|\b\d+ ?s\b|within 7 days/i)
+}
+
 describe('the loyalty member experience (L1 to L7)', () => {
   const PROGRESS: ConnectionProgress = {
     score: 1234, today: 12, level: 3, levelName: 'Contributor', nextLevel: 4, nextName: 'Influencer', nextThreshold: 2500, remaining: 1266, progressPct: 36,
@@ -11817,6 +11888,8 @@ describe('the loyalty member experience (L1 to L7)', () => {
     { action: 'repost', label: 'Repost', general: 5, clique: 25, dailyLimit: 3 },
     { action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 },
   ]
+  /** The fake's schedule is the legacy one (not consolidated): How points work shows the server's referral value. */
+  const REFERRAL_IN_FAKE = 20
   const settle = (ms = 40) =>
     act(async () => {
       await new Promise((r) => setTimeout(r, ms))
@@ -11945,25 +12018,35 @@ describe('the loyalty member experience (L1 to L7)', () => {
     expect(chip.textContent).not.toMatch(/Connection Score|Level|a day|limit/)
     fireEvent.click(chip)
     const sheet = await screen.findByTestId('connection-card-body')
-    expect(within(sheet).getAllByTestId('how-points-step')).toHaveLength(3)
-    // The plain lead, and a plain link to the detail; no rule terms in the sheet.
-    expect(within(sheet).getByTestId('points-lead').textContent).toBe('Earn points by keeping up with your Clique.')
-    expect(within(sheet).getByTestId('how-points-link').getAttribute('href')).toBe('/app/split#how-points-work')
-    expect(within(sheet).queryByTestId('points-details')).toBeNull()
-    expect(sheet.textContent).not.toMatch(/eligib|qualif|canonical|config|emergency|cooldown/i)
+    // D3: the compact four steps with their own heading and the Rewards Rules link; no rule terms in the sheet.
+    expectHowPointsWork(sheet, 'compact', { base: 4, referral: REFERRAL_IN_FAKE })
+    expect(sheet.textContent).not.toMatch(/eligib|canonical|config|emergency|cooldown/i)
     expect(within(sheet).getByTestId('loyalty-sheet-pending').textContent).toContain("Pending points aren't in your balance yet")
     expect(within(sheet).queryByTestId('connection-clique-tip')).toBeNull()
     expect(within(sheet).queryByTestId('connection-daily-limit')).toBeNull()
   })
 
-  it('on: Help has How points work, the plain lead first and the detail folded under What counts', async () => {
+  it('on: Help has How points work, the four D3 steps and the Rewards Rules link (no folded detail)', async () => {
     const f = fakeApi()
     loyal(f, ON)
     renderApp('/app/help', f.api)
     const help = await screen.findByTestId('help-points')
     expect(within(help).getByRole('heading', { level: 2 }).textContent).toBe('How points work')
-    expect(within(help).getByTestId('points-lead').textContent).toBe('Earn points by keeping up with your Clique.')
-    expect(within(help).getAllByTestId('points-detail').map((d) => d.getAttribute('data-detail'))).toEqual(['new', 'read', 'once', 'boost', 'paused', 'pending', 'slots'])
+    await waitFor(() => expectHowPointsWork(help, 'full', { base: 4, referral: REFERRAL_IN_FAKE }))
+  })
+
+  it('D3: the two values are the server’s where it sends them (base points from the loyalty configuration, the referral from the consolidated schedule)', async () => {
+    const f = fakeApi()
+    loyal(f, { ...ON, rewardsConsolidated: true })
+    f.api.loyaltySummary = async () => SUMMARY({ basePoints: 5 })
+    renderApp('/app/help', f.api)
+    const help = await screen.findByTestId('help-points')
+    await waitFor(() => expectHowPointsWork(help, 'full', { base: 5, referral: 10 }))
+  })
+
+  it('D3: no member-facing points copy states a reading time in seconds', () => {
+    const lines = [...HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`), ...TOUR_STEPS.map((s) => s.body({ legacyRetired: true, progress: PROGRESS, schedule: SCHEDULE } as unknown as TourFigures))]
+    for (const l of lines) expect(l).not.toMatch(/\bseconds?\b|\b\d+ ?s\b/i)
   })
 
   it('L7: a paused earning status shows on the chip and in the My Split hero', async () => {
@@ -11997,17 +12080,8 @@ describe('the loyalty member experience (L1 to L7)', () => {
     const how = screen.getByTestId('split-how-points')
     expect(how.id).toBe('how-points-work')
     expect(within(how).getByRole('heading', { level: 2 }).textContent).toBe('How points work')
-    expect(within(how).getByTestId('points-lead').textContent).toBe('Earn points by keeping up with your Clique.')
-    // What counts: the detail, folded under the lead, with the Rewards Rules.
-    const details = within(how).getByTestId('points-details')
-    expect(within(details).getAllByTestId('points-detail')).toHaveLength(7)
-    expect(details.textContent).toContain('within 7 days')
-    expect(within(details).getByRole('link', { name: 'Rewards Rules' }).getAttribute('href')).toBe('/rewards-rules')
-    expect(within(how).getAllByTestId('how-points-step').map((s) => s.textContent)).toEqual([
-      expect.stringContaining('Choose your favourites.'),
-      expect.stringContaining('Collect points.'),
-      expect.stringContaining('Unlock more.'),
-    ])
+    // D3: the four steps in full, the Rewards Rules always visible; the detail is behind that link, not folded here.
+    await waitFor(() => expectHowPointsWork(how, 'full', { base: 4, referral: REFERRAL_IN_FAKE }))
     const entries = within(screen.getByTestId('split-activity-section')).getAllByTestId('loyalty-activity-entry')
     expect(entries.map((e) => e.getAttribute('data-kind'))).toEqual(['base', 'boost', 'base'])
     expect(entries[0].textContent).toContain('Pending a check · not in your balance yet')
@@ -12150,7 +12224,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     cleanup()
     renderApp('/app/split', f.api)
     await screen.findByTestId('split-points-hero')
-    // R11's instructions where 10a shows them, the legacy activity list (no loyalty balance to list).
+    // D3's four steps where 10a shows them, the legacy activity list (no loyalty balance to list).
     expect(await screen.findByTestId('split-how-points')).toBeTruthy()
     expect(screen.queryByTestId('loyalty-activity')).toBeNull()
     for (const d of screen.getByTestId('split-more').querySelectorAll('details')) d.open = true
@@ -12160,7 +12234,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await screen.findByTestId('boost-body')
     await settle()
     expect(screen.queryByRole('heading', { name: 'Ways to earn' })).toBeNull()
-    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('Choose your favourites.')
+    expect(screen.getByTestId('boost-earn-loyalty').textContent).toContain('1. Build your Clique')
     expect(screen.queryByTestId('boost-clique')).toBeNull()
     expect(screen.getByTestId('boost-body').textContent).not.toMatch(/Clique: \d+×|At most \d+|a day|daily/i)
   })

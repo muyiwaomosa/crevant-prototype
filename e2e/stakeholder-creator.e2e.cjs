@@ -164,12 +164,12 @@ J.run(async (browser) => {
 
   // ---------------------------------------------------------------------------
   step('7. Cleo strengthens the relationship: who joined, follow back, her own Clique')
-  // Nov 28: the audience is part of Your Insights.
+  // Nov 28: the audience is part of Your Insights (SP-UX-003 UX-07: its Audience view).
   await cleo.page.goto(`${APP}/app/insights`)
-  await cleo.page.getByTestId('audience-insight').getByText('Followers', { exact: true }).waitFor()
+  await cleo.page.getByTestId('hub-audience-followers').getByTestId('metric-value').waitFor()
   check('one person joined through her link', sql(`select count(*) from ops.registrations where referrer_id = '${c}'`) === '1')
-  const audience = flat(await cleo.page.getByTestId('audience-insight').innerText())
-  check('Your audience: 1 follower, 1 in her Clique, 1 Active Supporter', /^Audience 1 Followers .* 1 In your Clique 1 Active supporters/.test(audience), audience)
+  const audience = flat(await cleo.page.getByTestId('hub-view-audience').innerText())
+  check('Your audience: 1 follower, 1 in her Clique', /Followers 1 .*Clique members 1/.test(audience), audience)
   await cleo.page.goto(`${APP}/app/u/${userN}`)
   await cleo.page.getByRole('button', { name: 'Follow Nia New' }).click()
   await cleo.page.getByTestId('follow-confirmation').getByRole('button', { name: 'Join Clique (Nia New)' }).click()
@@ -203,28 +203,24 @@ J.run(async (browser) => {
       await shot(`${APP}${route}`, name, main)
     }
     // Your Insights: one page (Nov 28).
-    await shot(`${APP}/app/insights`, 'insights', cleo.page.getByTestId('retention-face'))
+    await shot(`${APP}/app/insights`, 'insights', cleo.page.getByTestId('hub-views'))
   }
   await cleo.page.goto(`${APP}/app/profile`)
   await screenChecks(cleo.page, 'Your profile (P1)')
   await cleo.page.goto(`${APP}/app/insights`)
-  const att = cleo.page.getByTestId('attention-face')
-  await att.waitFor()
-  const ta = flat(await att.innerText())
+  await cleo.page.getByTestId('hub-views').waitFor()
+  await cleo.page.getByTestId('hub-followers-reached').getByTestId('metric-value').waitFor()
   const followers = sql(`select count(*) from social.follows where creator_id = '${c}'`)
-  check('Attention: every post was available to her follower, who saw one', followers === '1' && ta.includes('Every post was available to your follower. They saw at least one.'), ta)
-  const aud = flat(await cleo.page.getByTestId('audience-insight').innerText())
-  check('Audience: where the new follower came from (the invitation card follows as Other)', /Where your new follower came from Other 1/.test(aud), aud)
+  const aud = flat(await cleo.page.getByTestId('hub-view-audience').innerText())
+  // One follower who saw a post, one new follower (Other): both below the privacy minimum, so neither is a figure.
+  check('Audience: her one follower who saw a post reads "Fewer than 5"; no follow source is broken down', followers === '1' && /Followers who saw a post .*Fewer than 5/.test(aud) && !/Other 1/.test(aud), aud)
   await screenChecks(cleo.page, 'Your Insights')
-  const ret = cleo.page.getByTestId('retention-face')
-  await ret.waitFor()
-  const tr = flat(await ret.innerText())
+  const tr = flat(await cleo.page.getByTestId('hub-view-content').innerText())
   const connections = sql(`select count(*) from ops.connections(ops.week_start(now()), now()) where creator = '${c}'`)
-  check('Retention: this week\'s connections match the database (1)', connections === '1' && tr.includes('1 follower connected with your posts this week'), `${connections}: ${tr.slice(0, 160)}`)
-  check('Retention: 1 Active Supporter and 1 in her Clique, as in the database',
-    /1 Active Supporter, 1 in your Clique/.test(tr) && sql(`select social.is_active_supporter('${n}', '${c}')`) === 't', tr.slice(0, 300))
-  // SP-UX-001 UX-20: earnings are in My Split only; Insights links there.
-  check('Insights has no money section before or after any revenue', (await cleo.page.getByTestId('money-face').count()) === 0 && !/Actual income|Simulated/.test(flat(await cleo.page.locator('main').innerText())))
+  check('Content: this week\'s engaged followers match the database (1, below 5)', connections === '1' && /Engaged followers this week Fewer than 5/.test(tr), `${connections}: ${tr.slice(0, 160)}`)
+  check('Audience: 1 in her Clique, as in the database', /Clique members 1/.test(aud) && sql(`select social.is_active_supporter('${n}', '${c}')`) === 't', aud.slice(0, 300))
+  // SP-UX-001 UX-20: earnings are in My Split only; Insights links there (a link-out labelled Simulated, no amount).
+  check('Insights has no money section before or after any revenue', (await cleo.page.getByTestId('money-face').count()) === 0 && !/Actual income|\$[0-9]/.test(flat(await cleo.page.locator('main').innerText())))
 
   // ---------------------------------------------------------------------------
   step('9. Simulated earnings: the founder records simulated revenue; Cleo understands her share')
@@ -251,13 +247,13 @@ J.run(async (browser) => {
   await earn.waitFor()
   const te = flat(await earn.innerText())
   await cleo.page.goto(`${APP}/app/insights`)
-  await cleo.page.getByTestId('retention-face').waitFor()
+  await cleo.page.getByTestId('hub-views').waitFor()
   const tm = flat(await cleo.page.locator('main').innerText())
   check('Money: her simulated share is $20.00, labelled Simulated', /Simulated/.test(te) && te.includes('$20.00') && te.includes('Your simulated creator share')
     // The total revenue is never shown beside her share, so the allocation can't be worked out (legal safeguard).
     && !te.includes('$50.00'), te)
   check('Money: a You, Fans and Splitpost bar, and "Nothing is paid during the pilot"', /You Fans Splitpost/.test(te) && te.includes('Nothing is paid during the pilot.'), te)
-  check('Money: the simulated share never reaches Insights', !tm.includes('$20.00') && !/Actual income|Simulated/.test(tm), tm.slice(-200))
+  check('Money: the simulated share never reaches Insights (a link-out labelled Simulated, no amount)', !tm.includes('$20.00') && !/Actual income|\$[0-9]/.test(tm), tm.slice(-200))
   // Insights has reach percentages of its own (viewers of followers); no split of money (You, Fans, Splitpost) is ever given as percentages.
   check('Money: no allocation percentages (no 40/20/40)', !/(You|Fans|Splitpost)\s*\d+\s*%/.test(tm) && !/40\s*\/\s*20/.test(tm))
   await screenChecks(cleo.page, 'the Money face with simulated earnings')

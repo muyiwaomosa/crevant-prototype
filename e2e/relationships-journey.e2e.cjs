@@ -256,10 +256,10 @@ async function signIn(page, email) {
     await signIn(pageA, emailA)
     // Nov 28: the audience insight is part of Your Insights (it was inside Edit profile).
     await pageA.goto(`${APP}/app/insights`)
-    const insight = pageA.getByTestId('audience-insight')
+    const insight = pageA.getByTestId('hub-view-audience')
     await insight.waitFor()
     const text = await insight.innerText()
-    check('the audience insight tells What happened, What it means and What to do next', /What happened/i.test(text) && /What it means/i.test(text) && /What to do next/i.test(text))
+    check('the Audience view shows figures, without story paragraphs (SP-UX-003 UX-07)', /Followers/.test(text) && /Clique members/.test(text) && !/What happened|What it means|What to do next/i.test(text))
     // Decision 5 (Dec 1): no monetary support intention on Insights; My Split shows it apart, collapsed.
     check('Insights shows no support intention or amount', !/a month|would support|Non-binding/.test(await pageA.locator('main').innerText()))
     await screenChecks(pageA, 'Insights with the audience insight')

@@ -19,7 +19,6 @@ import { PostVideo } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
 import { PostViewsButton } from './postInsights'
-import { PostScoreChip } from './postScore'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
@@ -263,8 +262,6 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         {post.media?.kind === 'photo' && <PostPhoto post={post} />}
         {post.media?.kind === 'video' && <PostVideo post={post} />}
-        {/* Post Connection Score (UX-45): in the meta area, never the action row; only where the server sends one. */}
-        <PostScoreChip post={post} />
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
         {confirming && (

@@ -74,8 +74,9 @@ const SCREENS = {
   'post-insights-quiet': { url: '/app/profile?quiet=1', ready: '[data-testid="post"]', act: openPostControl('Pepper soup', 'post-views'), after: '[data-testid="insights-suppressed"]' },
   audience: {
     url: '/app/insights',
-    ready: '[data-testid="audience-summary"]',
-    act: async (page) => page.locator('[data-testid="audience-summary-section"]').evaluate((el) => el.scrollIntoView({ block: 'start' })),
+    ready: '[data-testid="hub-views"]',
+    act: tab('Audience'),
+    after: '[data-testid="hub-view-audience"][aria-hidden="false"]',
   },
   profile: { url: '/app/profile', ready: '[data-testid="profile-header"]' },
   signin: { url: '/sign-in', ready: 'form' },
@@ -146,7 +147,7 @@ const SCREENS = {
   'split-legacy': { url: '/app/split?h=legacy', ready: '[data-testid="split-points-hero"]', full: true },
   // SP-UX-001 r2: the header's Insights hub and Settings, Boost (a stub), a card's action row, Repost, Post insights
   // as a page, the Reposts tab, and swipe-to-dismiss (a drag on the handle, with reduced motion as this run's context).
-  insights: { url: '/app/insights', ready: '[data-testid="audience-summary"]', full: true },
+  insights: { url: '/app/insights', ready: '[data-testid="hub-views"]', full: true },
   // UX-51: Help & getting started first in Settings, Sign out the last thing on the page.
   settings: {
     url: '/app/settings',
@@ -287,15 +288,6 @@ const SCREENS = {
   'pi-attention': { url: `/app/post/${PEPPER}/insights`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="insight-view-attention"][aria-hidden="false"]' },
   'pi-video': { url: `/app/post/${PEPPER}/insights?ih=video`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-retention"]', full: true },
   'pi-fewvideo': { url: `/app/post/${PEPPER}/insights?ih=fewvideo`, ready: '[data-testid="insight-views"]', act: tab('Attention'), after: '[data-testid="video-suppressed"]' },
-  // SP-UX-002 UX-45: the Post Connection Score chip on cards and its Post insights section (?ps=, harness insights.ts).
-  'post-score-cards': { url: '/app?ps=on', ready: '[data-testid="post-score-chip"]', full: true },
-  'pi-post-score': {
-    url: `/app/post/${PEPPER}/insights?ps=on`,
-    ready: '[data-testid="post-score-section"]',
-    prep: "document.querySelector('[data-testid=\"post-score-section\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)",
-    full: true,
-  },
-  'pi-post-score-quiet': { url: `/app/post/${PEPPER}/insights?ps=quiet`, ready: '[data-testid="post-score-suppressed"]' },
   'pi-quiet': { url: `/app/post/${PEPPER}/insights?quiet=1`, ready: '[data-testid="insights-suppressed"]' },
   'pi-basic': { url: `/app/post/${PEPPER}/insights?ih=basic`, ready: '[data-testid="insight-views"][data-source="basic"]' },
   'pi-swipe': {
@@ -319,8 +311,8 @@ const SCREENS = {
     after: '[data-testid="insight-view-audience"][aria-hidden="false"]',
   },
   hub: { url: '/app/insights', ready: '[data-testid="top-posts"]', full: true },
-  'hub-top': { url: '/app/insights', ready: '[data-testid="top-posts"]', prep: "document.querySelector('[data-testid=\"content-insights\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
-  'hub-notop': { url: '/app/insights?ih=notop', ready: '[data-testid="content-insights"] [data-testid="not-yet-measured"]', prep: "document.querySelector('[data-testid=\"content-insights\"]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -72)" },
+  'hub-top': { url: '/app/insights', ready: '[data-testid="top-posts"]', act: tab('Content'), after: '[data-testid="hub-view-content"][aria-hidden="false"]' },
+  'hub-notop': { url: '/app/insights?ih=notop', ready: '[data-testid="content-insights"] [data-testid="not-yet-measured"]', act: tab('Content'), after: '[data-testid="hub-view-content"][aria-hidden="false"]' },
   'cover-off': {
     url: '/app/profile',
     ready: '[data-testid="profile-header"]',

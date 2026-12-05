@@ -16,7 +16,7 @@ mkdirSync(OUT, { recursive: true })
 const SHOTS = [
   { name: 'discover', path: '/app/discover', ready: (p) => p.getByTestId('post').first().waitFor() },
   { name: 'connect', path: '/app', ready: (p) => p.getByTestId('post').first().waitFor() },
-  { name: 'create', path: '/app/insights', ready: (p) => p.getByTestId('attention-face').waitFor() },
+  { name: 'create', path: '/app/insights', ready: (p) => p.getByTestId('hub-views').waitFor() },
   { name: 'contribute', path: '/app/split#points', ready: (p) => p.getByTestId('split-points-section').waitFor(), scrollTo: '#points', scrollBy: 52 },
   { name: 'earn', path: '/app/split', ready: (p) => p.getByTestId('split-progression').waitFor() },
 ]

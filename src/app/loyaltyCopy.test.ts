@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { BUDGET_USED_LINE, HOW_POINTS_WORK, PENDING_DETAIL, POINTS_DETAILS, POINTS_LEAD, activityTitle, cardFeedback, dayMonth, earningStatusLabel, nextSlotLine, slotNotEarningLine, toastFeedback, todayFrom } from './loyaltyCopy'
+import { BUDGET_USED_LINE, HOW_POINTS_WORK, PENDING_DETAIL, POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, activityTitle, cardFeedback, dayMonth, earningStatusLabel, howPointsSteps, nextSlotLine, slotNotEarningLine, toastFeedback, todayFrom } from './loyaltyCopy'
 import { TOUR_STEPS, type TourFigures } from './tour'
 
 const award = (over: Partial<LoyaltyAward> = {}): LoyaltyAward => ({
@@ -10,22 +10,37 @@ const award = (over: Partial<LoyaltyAward> = {}): LoyaltyAward => ({
 })
 
 describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 06 R11)', () => {
-  it('the lead is the plain proposition, and no prominent line uses rule terms', () => {
-    expect(POINTS_LEAD).toBe('Earn points by keeping up with your Clique.')
-    const prominent = [POINTS_LEAD, BUDGET_USED_LINE, PENDING_DETAIL, ...HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)]
-    for (const line of prominent) expect(line).not.toMatch(/eligib|qualif|canonical|config|emergency|cooldown/i)
-    // The detail stays, in plain words, behind "How points work".
-    expect(POINTS_DETAILS.map((d) => d.key)).toEqual(['new', 'read', 'once', 'boost', 'paused', 'pending', 'slots'])
-    expect(POINTS_DETAILS.find((d) => d.key === 'new')!.text).toContain('within 7 days')
-    for (const d of POINTS_DETAILS) expect(d.text).not.toMatch(/eligib|qualif|canonical|config|emergency|cooldown/i)
+  it('D3: the title, the lead and the closing lines, exactly; no prominent line uses rule terms or reading times', () => {
+    expect(POINTS_TITLE).toBe('How points work')
+    expect(POINTS_LEAD).toBe('Stay connected. Earn points.')
+    expect(POINTS_NO_ENGAGEMENT_LINE).toBe('No need to like or comment to earn.')
+    expect(POINTS_SIMULATED_LINE).toBe('During early access, earnings are simulated and points have no monetary value.')
+    expect(REWARDS_RULES_LINK).toBe('View full Rewards Rules')
+    expect(REWARDS_RULES_HREF).toBe('/rewards-rules')
+    const prominent = [POINTS_LEAD, BUDGET_USED_LINE, PENDING_DETAIL, POINTS_NO_ENGAGEMENT_LINE, POINTS_SIMULATED_LINE, ...HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)]
+    for (const line of prominent) expect(line).not.toMatch(/eligib|canonical|config|emergency|cooldown|\bseconds?\b|\d+ ?s\b/i)
   })
 
-  it('R11: the three instructions, exactly', () => {
-    expect(HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)).toEqual([
-      'Choose your favourites. Add the creators you love to your Clique. You can have up to 25.',
-      'Collect points. Earn points when you enjoy new posts from your Clique. Every new post counts, however many you enjoy.',
-      'Unlock more. Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up with.',
+  it('D3: the four steps, exactly, with the approved values', () => {
+    expect(HOW_POINTS_WORK.map((s) => [s.key, s.title, s.body, s.value])).toEqual([
+      ['clique', 'Build your Clique', 'Add your favourite creators.', null],
+      ['posts', 'Keep up with their posts', 'Earn 4 points for each qualifying post you read, watch or view.', '+4'],
+      ['consistent', 'Stay consistent', 'Earn bonus points for regularly keeping up with a creator.', 'Bonus'],
+      ['invite', 'Invite friends', 'Earn 10 points for each qualifying referral.', '+10'],
     ])
+  })
+
+  it('D3: the two figures are the server’s where it sends them, the approved ones otherwise', () => {
+    const s = howPointsSteps({ base: 5, referral: 12 })
+    expect(s[1].body).toBe('Earn 5 points for each qualifying post you read, watch or view.')
+    expect(s[1].value).toBe('+5')
+    expect(s[3].body).toBe('Earn 12 points for each qualifying referral.')
+    expect(s[3].value).toBe('+12')
+    for (const bad of [null, undefined, 0, -3, 2.5, Number.NaN]) {
+      const f = howPointsSteps({ base: bad, referral: bad })
+      expect([f[1].value, f[3].value]).toEqual(['+4', '+10'])
+    }
+    expect(howPointsSteps({ base: 1 })[1].body).toBe('Earn 1 point for each qualifying post you read, watch or view.')
   })
 
   it('09a: a confirmed award on the card and in the toast', () => {
@@ -93,7 +108,8 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
     const points = TOUR_STEPS.find((s) => s.key === 'points')!.body(f)
     expect(connect).toContain('You can have up to 25.')
     expect(connect).not.toMatch(/times|count for more|after \d+ hours|short wait/)
-    expect(points).toContain('Earn points by keeping up with your Clique.')
+    expect(points).toContain('Stay connected. Earn points.')
+    expect(points).toContain('No need to like or comment.')
     expect(points).not.toMatch(/eligib/i)
     for (const s of TOUR_STEPS) expect(s.body(f)).not.toMatch(/daily limit|limits apply|a day|Saves, meaningful comments|×/i)
     // Before the handover (member Production today), the tour is unchanged.

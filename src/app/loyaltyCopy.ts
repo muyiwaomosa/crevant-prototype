@@ -7,37 +7,52 @@ import type { EarningStatus, LoyaltyAward, PointsActivityEntry } from './api/loy
  * server's: nothing here estimates, converts or adds up points beyond what the server returned.
  */
 
-/** The one-line proposition, the lead on every points surface (founder direction Dec 4: plain words, no rule terms). */
-export const POINTS_LEAD = 'Earn points by keeping up with your Clique.'
+const fmt = (n: number) => n.toLocaleString('en-US')
 
-/** R11: the whole earning experience in three instructions (founder approved, with "eligible" dropped on Dec 4). */
-export const HOW_POINTS_WORK: ReadonlyArray<{ key: 'choose' | 'collect' | 'unlock'; title: string; body: string }> = [
-  { key: 'choose', title: 'Choose your favourites.', body: 'Add the creators you love to your Clique. You can have up to 25.' },
-  {
-    key: 'collect',
-    title: 'Collect points.',
-    body: 'Earn points when you enjoy new posts from your Clique. Every new post counts, however many you enjoy.',
-  },
-  {
-    key: 'unlock',
-    title: 'Unlock more.',
-    body: 'Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up with.',
-  },
-]
+/** D3 "How points work" (SP-UX-003 UX-06, approved wording): the title and its one-line lead. */
+export const POINTS_TITLE = 'How points work'
+export const POINTS_LEAD = 'Stay connected. Earn points.'
+
+/** The approved values, used only where the server sends none (base points per post, points per referral). */
+export const APPROVED_BASE_POINTS = 4
+export const APPROVED_REFERRAL_POINTS = 10
+
+export type HowPointsStep = {
+  key: 'clique' | 'posts' | 'consistent' | 'invite'
+  title: string
+  body: string
+  /** The prominent value beside the step ("+4", "Bonus", "+10"); null for none. */
+  value: string | null
+}
+
+const pointsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'point' : 'points'}`
+/** A whole positive figure from the server, else the approved value. */
+const figure = (n: number | null | undefined, approved: number) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : approved)
 
 /**
- * The detail behind the proposition, kept out of the prominent lines and shown under "How points work" (My Split,
- * Boost your score, Help). Plain words for what the server already applies; no rule or value changes here.
+ * D3: the four steps, in the approved words. The two figures are the server's (the loyalty configuration's base
+ * points and the schedule's referral award) where it sends them, else the approved 4 and 10. Nothing here states a
+ * reading time: the Rewards Rules hold the detail.
  */
-export const POINTS_DETAILS: ReadonlyArray<{ key: string; text: string }> = [
-  { key: 'new', text: 'A post counts when a creator in your Clique shares it after you added them, and you read it within 7 days of it being posted.' },
-  { key: 'read', text: 'Give it a moment on your screen: a post counts once it has been in view long enough to read. Your own posts never earn.' },
-  { key: 'once', text: 'Each post earns once, however many times you open it.' },
-  { key: 'boost', text: "Points boosts are a weekly bonus for each creator you keep up with. Once this week's boosts are collected, you still earn on every new post." },
-  { key: 'paused', text: 'If earning or Points boosts are paused, your points say so. Points you already have stay safe.' },
-  { key: 'pending', text: "Some points are checked before they count. They show as pending and aren't in your balance until the check is done; we'll tell you the outcome." },
-  { key: 'slots', text: 'If you remove a creator, that Clique slot starts earning again after a wait. We show you the date.' },
-]
+export function howPointsSteps(values: { base?: number | null; referral?: number | null } = {}): HowPointsStep[] {
+  const base = figure(values.base, APPROVED_BASE_POINTS)
+  const referral = figure(values.referral, APPROVED_REFERRAL_POINTS)
+  return [
+    { key: 'clique', title: 'Build your Clique', body: 'Add your favourite creators.', value: null },
+    { key: 'posts', title: 'Keep up with their posts', body: `Earn ${pointsWord(base)} for each qualifying post you read, watch or view.`, value: `+${fmt(base)}` },
+    { key: 'consistent', title: 'Stay consistent', body: 'Earn bonus points for regularly keeping up with a creator.', value: 'Bonus' },
+    { key: 'invite', title: 'Invite friends', body: `Earn ${pointsWord(referral)} for each qualifying referral.`, value: `+${fmt(referral)}` },
+  ]
+}
+
+/** The four steps with the approved values. */
+export const HOW_POINTS_WORK: ReadonlyArray<HowPointsStep> = howPointsSteps()
+
+export const POINTS_NO_ENGAGEMENT_LINE = 'No need to like or comment to earn.'
+export const POINTS_SIMULATED_LINE = 'During early access, earnings are simulated and points have no monetary value.'
+/** The full rules, linked in every variant (the detail is no longer repeated inline). */
+export const REWARDS_RULES_LINK = 'View full Rewards Rules'
+export const REWARDS_RULES_HREF = '/rewards-rules'
 
 /** R11 "What points are for today", on the My Split hero (10a). */
 export const POINTS_PILOT_LINE = "Points are part of the Splitpost pilot. They are simulated, have no cash value and can't be redeemed yet."
@@ -54,8 +69,6 @@ export const BUDGET_USED_LINE = "You've collected this week's Points boost. You'
 
 /** 09d. */
 export const PENDING_DETAIL = "Not in your balance yet. We'll tell you the outcome."
-
-const fmt = (n: number) => n.toLocaleString('en-US')
 
 /** "18 December": the day and month, as R11 writes the next available Clique slot. Null for a date it can't read. */
 export function dayMonth(iso: string): string | null {

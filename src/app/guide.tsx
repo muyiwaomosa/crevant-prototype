@@ -310,7 +310,7 @@ export function HelpPage() {
   )
 }
 
-/** Help's "How points work" (loyalty on, or after the handover): the lead, R11's steps and what counts. Nothing otherwise. */
+/** Help's "How points work" (loyalty on, or after the handover): D3's four steps. Nothing otherwise. */
 function HelpPoints() {
   const ctx = useConnection()
   if (!ctx?.loyalty && ctx?.legacyRetired !== true) return null

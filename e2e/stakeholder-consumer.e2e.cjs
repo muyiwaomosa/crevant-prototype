@@ -232,7 +232,7 @@ J.run(async (browser) => {
   check('the disclosure: simulated, no cash value, nothing paid out', /simulated.*no cash value.*nothing is paid out/i.test(await kai.page.getByTestId('split-disclosure').innerText()))
   // SP-UX-001 UX-20: referrals and contributions stay in My Split; Insights doesn't repeat them.
   await kai.page.goto(`${APP}/app/insights`)
-  await kai.page.getByTestId('retention-face').waitFor()
+  await kai.page.getByTestId('hub-views').waitFor()
   const week = flat(await kai.page.locator('main').innerText())
   check('Insights repeats nothing from My Split (no referrals, no contribution panel)', (await kai.page.getByTestId('contribution-insight').count()) === 0 && !/Referrals?:/.test(week), week.slice(0, 200))
   // SP-UX-001 r2: How My Split works is folded under "More about My Split"; its link opens it.

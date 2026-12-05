@@ -8,9 +8,7 @@
 //   basic      the detail read isn't deployed (the fallback)
 //   notop      every top post is under the threshold
 // ?quiet=1 (main.tsx) keeps a post under the viewer threshold.
-// ?ps= SP-UX-002 UX-45 Post Connection Score: on (cards and the Insights section), quiet (section below
-// the viewer threshold); absent, the switch is off and nothing is returned (the default).
-import type { AppApi, CoverStatus, PostConnectionScoreDetail, PostInsightsDetail, TopPosts, VideoAttention } from '../../../src/app/api'
+import type { AppApi, CoverStatus, PostInsightsDetail, TopPosts, VideoAttention } from '../../../src/app/api'
 
 type Who = { id: string; username: string; displayName: string }
 
@@ -18,21 +16,6 @@ export function insightsOverrides({ me, priya, ago }: { me: Who; priya: Who; ago
   const q = new URLSearchParams(window.location.search)
   const IH = q.get('ih') ?? ''
   const QUIET = q.has('quiet')
-  const PS = q.get('ps') ?? ''
-  const postScore: PostConnectionScoreDetail = {
-    suppressed: false,
-    threshold: 5,
-    score: 44,
-    contributors: 9,
-    scorePerContributor: 4.9,
-    breakdown: [
-      { type: 'meaningful_comment', count: 5, weight: 3, points: 15 },
-      { type: 'save', count: 4, weight: 2, points: 8 },
-      { type: 'repost', count: 2, weight: 5, points: 10 },
-      { type: 'verified_share', count: 1, weight: 5, points: 5 },
-      { type: 'video_watch', count: 2, weight: 3, points: 6 },
-    ],
-  }
   const video: VideoAttention = {
     estimate: true,
     suppressed: IH === 'fewvideo',
@@ -108,9 +91,6 @@ export function insightsOverrides({ me, priya, ago }: { me: Who; priya: Who; ago
       supportByChoice: { usd_5: 3, usd_10: 1, not_sure: 1 },
       posts28d: 7,
     }),
-    postConnectionScores: async (ids: string[]) => (PS === 'on' ? Object.fromEntries(ids.map((id, i) => [id, [42, 18, 1042, 27][i % 4]])) : {}),
-    postConnectionScoreDetail: async () =>
-      PS === 'on' ? postScore : PS === 'quiet' ? { ...postScore, suppressed: true, score: null, contributors: null, scorePerContributor: null, breakdown: [] } : null,
     postViewerCounts: async (ids: string[]) => (IH === 'basic' ? null : QUIET ? {} : viewerCounts(ids)),
     postInsightsDetail: async () => (IH === 'basic' ? null : QUIET ? suppressed : detail),
     myTopPosts: async () => (IH === 'basic' ? null : top),
