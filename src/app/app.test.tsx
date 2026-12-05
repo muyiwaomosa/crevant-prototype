@@ -4468,12 +4468,17 @@ describe('photo posts (Build 5.3)', () => {
     expect(await screen.findByText("This photo couldn't load.")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     const img = await screen.findByRole('img', { name: 'Photo by Creator 1' })
-    // UX-35: a 9:16 photo keeps its shape up to 4:5 and is shown whole (contain, letterboxed), never cropped.
+    // SP-UX-003 UX-04: a 9:16 photo fills the card width in a 4:5 box, cropped from the centre in the feed only
+    // (marked with the expand hint); the original opens whole on tap.
     const box = screen.getByTestId('post-photo') as HTMLElement
     expect(box.style.aspectRatio).toBe(String(4 / 5))
-    expect(box.dataset.letterbox).toBe('true')
-    expect(img.className).toContain('object-contain')
-    expect(img.className).not.toContain('object-cover')
+    expect(box.style.width).toBe('')
+    expect(box.className).toContain('w-full')
+    expect(box.className).not.toContain('mx-auto')
+    expect(box.dataset.cropped).toBe('true')
+    expect(within(box).getByTestId('photo-expand-hint')).toBeTruthy()
+    expect(img.className).toContain('object-cover')
+    expect(img.className).not.toContain('object-contain')
     // An expired link: one fresh fetch.
     const before = f.photo.linkCalls.length
     fireEvent.error(img)
@@ -10775,9 +10780,11 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
       const box = within(card).getByTestId('post-photo')
       expect(Number(box.dataset.ratio)).toBeCloseTo(ratio, 2)
       expect(box.style.aspectRatio).toBe(String(ratio))
-      expect(box.dataset.letterbox).toBe(String(letterbox))
+      expect(box.dataset.cropped).toBe(String(letterbox))
+      expect(box.className).toContain('w-full')
       const img = await within(card).findByRole('img', { name: body })
-      expect(img.className).toContain('object-contain')
+      expect(img.className).toContain('object-cover')
+      expect(within(box).queryByTestId('photo-expand-hint') !== null).toBe(letterbox)
     }
     cleanup()
     // A reposted card is the same card: the same shape.
@@ -10792,7 +10799,7 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     renderApp(`/app/post/${ids['Landscape 16:9']}`, f.api)
     const page = await screen.findByTestId('post-photo')
     expect(page.dataset.ratio).toBe((1600 / 900).toFixed(3))
-    expect(page.dataset.letterbox).toBe('false')
+    expect(page.dataset.cropped).toBe('false')
   })
 
   it('UX-34: the Reposts tab is content only; Insights, Settings and Help stay reachable from the header and Settings', async () => {

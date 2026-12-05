@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Clapperboard, ImagePlus, ImageOff, RefreshCw, Users, X } from "lucide-react";
+import { Clapperboard, ImagePlus, ImageOff, Maximize2, RefreshCw, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -227,8 +227,8 @@ function usePhotoLinks(postId: string): {
 /** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1. */
 export const PHOTO_RATIO_MIN = 4 / 5;
 export const PHOTO_RATIO_MAX = 1.91;
-/** The tallest a photo card's box gets: 75% of the screen, and 560px on wide screens. */
-const PHOTO_MAX_HEIGHT = "min(75vh, 560px)";
+/** The tallest a photo card's box gets: 80% of the screen, and 680px on wide screens (SP-UX-003 UX-04). */
+const PHOTO_MAX_HEIGHT = "min(80vh, 680px)";
 export function photoFrame(
   width: number | null | undefined,
   height: number | null | undefined,
@@ -247,24 +247,22 @@ export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean
   const [open, setOpen] = useState(false);
   if (!media) return null;
   const alt = media.description ?? `Photo by ${post.author.displayName}`;
-  // UX-35: the photo keeps its proportions. The box is sized from the stored
-  // dimensions before anything loads (no layout shift); extreme shapes are held
-  // to 4:5..1.91:1 and shown whole on a soft ivory letterbox; never taller than
-  // 75vh (560px on wide screens), narrowing instead of cropping. The full photo
-  // still opens on tap.
+  // SP-UX-003 UX-04 (supersedes UX-35's letterbox): the photo always fills the
+  // card's width. The box is sized from the stored dimensions before anything
+  // loads (no layout shift), its shape held to 4:5..1.91:1 and its height to
+  // min(80vh, 680px). A photo outside those bounds (a tall phone portrait, a
+  // panorama) is cropped from the centre in the feed only, never stretched;
+  // the original is untouched and opens whole on tap, and a cropped photo
+  // shows a small expand mark saying so.
   const { ratio, clamped } = photoFrame(media.width, media.height);
   return (
     <div className={bleed ? undefined : "mt-3"}>
       <div
-        className={`relative mx-auto max-w-full overflow-hidden bg-ink-50 ${bleed ? "" : "rounded-media"}`}
-        style={{
-          aspectRatio: String(ratio),
-          maxHeight: PHOTO_MAX_HEIGHT,
-          width: `min(100%, calc(${PHOTO_MAX_HEIGHT} * ${ratio.toFixed(4)}))`,
-        }}
+        className={`relative w-full overflow-hidden bg-ink-50 ${bleed ? "" : "rounded-media"}`}
+        style={{ aspectRatio: String(ratio), maxHeight: PHOTO_MAX_HEIGHT }}
         data-testid="post-photo"
         data-ratio={ratio.toFixed(3)}
-        data-letterbox={clamped ? "true" : "false"}
+        data-cropped={clamped ? "true" : "false"}
       >
         {links === undefined && (
           <div
@@ -298,10 +296,19 @@ export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean
               loading="lazy"
               decoding="async"
               onError={failed}
-              className="h-full w-full object-contain"
+              className="h-full w-full object-cover object-center"
               width={media.width}
               height={media.height}
             />
+            {clamped && (
+              <span
+                className="absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-ink-900/55 text-paper"
+                aria-hidden="true"
+                data-testid="photo-expand-hint"
+              >
+                <Maximize2 className="size-3.5" />
+              </span>
+            )}
           </button>
         )}
       </div>
