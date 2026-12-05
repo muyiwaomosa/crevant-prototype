@@ -272,8 +272,9 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(!/include-all/.test(noComments(mw)), 'member Production never pushes out of order without a reviewed change')
   assert.equal((noComments(mw).match(/db push --db-url "\$MEMBERS_PRODUCTION_DATABASE_URL"/g) ?? []).length, 3, 'plan, apply-foundation and apply: the same prepared folder')
   // Every migration from 20270104000000 on is in the release; a new one is held until its own reviewed release.
-  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000')
+  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000' && !LATER_HELD.includes(v))
   assert.deepEqual(ext, ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'], 'a migration newer than the release must be added to supabase/members-held-migrations.txt')
+  for (const v of readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000')) assert.ok(LATER_HELD.includes(v), `${v} is newer than the release and must be held`)
   // Staging receives every approved migration.
   for (const f of ['deploy-db-staging.yml']) assert.ok(!/members-held-migrations|members-subset\.sh/.test(read(`.github/workflows/${f}`)), `${f} must not read the member Production hold`)
 })
@@ -637,12 +638,12 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2, ...round3])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [], 'the thirteen with the official account are a release unit')
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
   // Integration 3: each round 3 migration released on top of the round 2 unit is itself a unit; T alone is refused.
@@ -691,7 +692,9 @@ test('a held migration released before a held one it needs is refused, older or 
   // section 4); the BL-009 and UX-004 ones are a separate unit. Computed on the hold before the release (the fixture).
   let deps
   withFixture((fx) => { deps = heldDependencies(fx.dir) })
-  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000')), {
+  // Migrations held after this release (LATER_HELD) are newer than every entry here and have their own release plan.
+  for (const v of LATER_HELD) assert.ok(Array.isArray(deps[v]), `${v} is analysed as held`)
+  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000' && !LATER_HELD.includes(v))), {
     20270104000000: ['20270104100000', '20270104200000'],
     20270104100000: ['20270104000000'],
     20270104200000: ['20270104000000'],
@@ -784,7 +787,7 @@ test('the member Production release: 20261225000000 out of order, then the fifte
   // The fixture is the repository's hold before the release: the same lines, with the sixteen still held.
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const released = ['20261225000000', ...PRODUCTION_RELEASE_EXT]
-  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).map((l) => l.slice(0, 14)), [...stayHeld, ...released].sort())
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).map((l) => l.slice(0, 14)), [...stayHeld.filter((v) => !LATER_HELD.includes(v)), ...released].sort())
   assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).filter((l) => stayHeld.includes(l.slice(0, 14))),
     lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) <= '20270116000000'))
   assert.deepEqual(lines(`${BEFORE_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !released.includes(l.slice(0, 14))))
