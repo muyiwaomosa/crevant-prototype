@@ -42,9 +42,8 @@ Already live: your own follower and following lists (UX-11).
 **Done, December 5, 2026 (D9).** The founder confirmed Privacy Notice
 1.1-interim as required, turned on `profile_covers`, `profile_reposts` and
 `post_viewer_counts` in Control Center, and ran the Production acceptance: all
-four functional checks passed (Reposts tab with original creator credit; view
-count shown from 5 viewers and hidden below; cover upload and reposition;
-cover replace and remove). These checks are not repeated in the release
+four functional acceptance checks passed (the phone check in
+`PRODUCTION-VERIFICATION.md` section 2). These checks are not repeated in the release
 acceptance.
 
 ## 3. UX-01: consumption qualification
