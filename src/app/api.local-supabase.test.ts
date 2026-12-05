@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270117000000', name: 'creator_post_labels', file: 'supabase/migrations/20270117000000_creator_post_labels.sql', rollback: 'scripts/db/staging-rollback-creator-post-labels.sql', phrase: 'REMOVE STAGING CREATOR POST LABELS' },
   { version: '20270116000000', name: 'loyalty_legacy_handover', file: 'supabase/migrations/20270116000000_loyalty_legacy_handover.sql', rollback: 'scripts/db/staging-rollback-loyalty-legacy-handover.sql', phrase: 'REMOVE STAGING LOYALTY LEGACY HANDOVER' },
   { version: '20270115000000', name: 'audience_source_privacy', file: 'supabase/migrations/20270115000000_audience_source_privacy.sql', rollback: 'scripts/db/staging-rollback-audience-source-privacy.sql', phrase: 'REMOVE STAGING AUDIENCE SOURCE PRIVACY' },
   { version: '20270114000000', name: 'classification_fail_closed', file: 'supabase/migrations/20270114000000_classification_fail_closed.sql', rollback: 'scripts/db/staging-rollback-classification-fail-closed.sql', phrase: 'REMOVE STAGING CLASSIFICATION FAIL CLOSED' },
