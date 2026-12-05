@@ -246,9 +246,35 @@ begin
         where oid = 'sim.loyalty_safety_exempt(sim.loyalty_configs, uuid, uuid, timestamp with time zone, text, timestamp with time zone)'::regprocedure)) = 0 then
     bad := bad || 'the block-backed safety exemption is not gated on the handover'::text;
   end if;
+  -- Part 2: every behaviour gated on the handover; the helpers server only; the founder view founder only inside.
+  foreach f in array array['sim.referral_award(uuid, text, text, uuid)', 'sim.founder_points_mix()', 'sim.award_confirmed_at(bigint)',
+                           'sim.loyalty_confirmed_at(bigint)', 'sim.settlement_candidates(timestamp with time zone, uuid)',
+                           'sim.close_month_consolidated(date, text)', 'sim.consolidated_points(uuid)'] loop
+    if has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute') then
+      bad := bad || (f || ' is callable by members')::text;
+    end if;
+  end loop;
+  foreach f in array array['sim.capture()', 'sim.award_core(uuid, text, text, uuid, uuid)', 'public.app_founder_close_month(date)',
+                           'sim.outstanding()', 'sim.released(uuid, text)', 'sim.check_qualification(uuid, text)',
+                           'sim.check_connection_qualification(uuid)', 'public.app_founder_progression_queue()',
+                           'sim.founder_points_mix()', 'sim.consolidated_points(uuid)', 'sim.reading_rules_current()', 'public.app_features()'] loop
+    if position('sim.legacy_content_retired()' in (select prosrc from pg_proc where oid = f::regprocedure)) = 0 then
+      bad := bad || (f || ' is not gated on the handover')::text;
+    end if;
+  end loop;
+  if has_function_privilege('anon', 'public.app_founder_settlements()', 'execute')
+     or position('social.current_founder()' in (select prosrc from pg_proc where oid = 'public.app_founder_settlements()'::regprocedure)) = 0 then
+    bad := bad || 'the settlement view is not founder only'::text;
+  end if;
+  if not exists (select 1 from sim.reading_rules where version = 'reading-v2' and qualifications_per_minute >= 600 and sessions_per_hour >= 10000
+                 and max_active_sessions >= 20)
+     or (select rule_version from sim.reading_settings where id) = 'reading-v2' then
+    bad := bad || 'reading-v2 is missing or was put in force directly'::text;
+  end if;
   if cardinality(bad) > 0 then
     raise exception 'FAIL: rewards consolidation: %', bad;
   end if;
+  raise notice 'PASS: rewards consolidation (20270117000000): referrals, settlement, supporter retirement, the contract and reading-v2 act only after the handover; helpers are server only and the settlement view founder only';
   raise notice 'PASS: rewards consolidation (20270117000000): the Connection Score counts confirmed loyalty points, a hide keeps the fans'' points and block-backed safety removals stay exempt, each only after the handover; the helpers are server only';
 end $$;
 

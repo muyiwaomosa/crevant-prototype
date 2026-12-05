@@ -491,6 +491,10 @@ begin
     expected := expected || array['public.app_post_label_options()', 'public.app_post_creator_labels(uuid)',
                                   'public.app_set_post_labels(uuid,text,text[],text)'];
   end if;
+  -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
+  if to_regclass('sim.settlement_entries') is not null then
+    expected := expected || array['public.app_founder_settlements()'];
+  end if;
   -- Governance refinements (20261207000000): app_mod_enforce gains p_immediate.
   if to_regprocedure('ops.other_moderator_available(uuid, uuid)') is not null then
     expected := array_replace(expected, 'public.app_mod_enforce(uuid,text,text,uuid,integer,text)', 'public.app_mod_enforce(uuid,text,text,uuid,integer,text,boolean)');

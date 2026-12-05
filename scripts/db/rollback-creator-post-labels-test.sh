@@ -56,6 +56,19 @@ check_then_apply "select to_regclass('intel.creator_label_events') is null
                     and exists (select 1 from pg_trigger where tgname = 'reading_rules_append_only' and tgenabled = 'O')
                     and exists (select 1 from pg_trigger where tgname = 'loyalty_configs_append_only' and tgenabled = 'O')
                     and to_regprocedure('sim.loyalty_confirmed_points(uuid)') is null
+                    and to_regclass('sim.settlement_entries') is null and to_regclass('sim.settlement_periods') is null
+                    and to_regclass('sim.settlement_reversals') is null
+                    and to_regprocedure('public.app_founder_settlements()') is null
+                    and to_regprocedure('sim.close_month_consolidated(date, text)') is null
+                    and to_regprocedure('sim.referral_award(uuid, text, text, uuid)') is null
+                    and not exists (select 1 from sim.reading_rules where version = 'reading-v2')
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'sim.capture()'::regprocedure)) = 0
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'public.app_founder_close_month(date)'::regprocedure)) = 0
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'sim.released(uuid, text)'::regprocedure)) = 0
+                    and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'sim.reading_rules_current()'::regprocedure)) = 0
+                    and position('rewards_consolidated' in (select prosrc from pg_proc where oid = 'public.app_features()'::regprocedure)) = 0
+                    and position('consolidated_points' in (select prosrc from pg_proc where oid = 'public.app_points_balance()'::regprocedure)) = 0
+                    and position('referral_award' in (select prosrc from pg_proc where oid = 'sim.award_core(uuid, text, text, uuid, uuid)'::regprocedure)) = 0
                     and to_regprocedure('sim.loyalty_block_backed(uuid, uuid, timestamptz, text)') is null
                     and position('loyalty' in (select prosrc from pg_proc where oid = 'sim.connection_score(uuid)'::regprocedure)) = 0
                     and position('legacy_content_retired' in (select prosrc from pg_proc where oid = 'sim.loyalty_post_hidden()'::regprocedure)) = 0
