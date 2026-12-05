@@ -612,6 +612,24 @@ export type MetricKind = 'actual' | 'simulated' | 'test' | 'hypothesis'
 
 /** Unified onboarding (20261211000000). */
 export type CreatorSetup = { postingTopics: string[]; posts: number; followers: number; joinedThroughMyLink: number }
+/**
+ * Creator post labels (Wave 2, 20270117000000): a post's subject (one of the
+ * 22 taxonomy subjects), up to two more specific topics beneath it and what
+ * the post mainly does. Optional, set only by the author, never a guess.
+ */
+export type PostLabels = { subject: string | null; topics: string[]; purpose: string | null }
+export type LabelSubject = { id: string; label: string; legacySlug: string | null; sensitivity: string | null }
+export type LabelTopic = { id: string; label: string; subject: string; sensitivity: string | null }
+export type LabelPurpose = { id: string; label: string; description: string | null }
+/** What a creator can choose from; `suggested` comes only from their own registration choices and is never preselected. */
+export type PostLabelOptions = {
+  subjects: LabelSubject[]
+  topics: LabelTopic[]
+  purposes: LabelPurpose[]
+  suggested: { subjects: string[]; topics: string[]; purposes: string[] }
+}
+export const NO_LABELS: PostLabels = { subject: null, topics: [], purpose: null }
+export const MAX_POST_TOPICS = 2
 export type Inviter = { id: string; username: string; displayName: string; following: boolean; postingTopics: string[] }
 export type InvitationLink = {
   code: string
@@ -1194,6 +1212,12 @@ export interface AppApi {
   postMeta(postIds: string[]): Promise<Record<string, PostMeta> | null>
   /** Gives a just-published post its topic (once). */
   setPostTopic(postId: string, topic: string): Promise<void>
+  /** The subjects, topics and purposes a creator can label a post with; null before 20270117000000 or while unavailable. */
+  postLabelOptions(): Promise<PostLabelOptions | null>
+  /** The creator labels of the member's own post; null for anyone else's, or before 20270117000000. */
+  postCreatorLabels(postId: string): Promise<PostLabels | null>
+  /** Sets the creator labels of the member's own post (all of them: an empty choice clears them). Throws not_available before 20270117000000. */
+  setPostLabels(postId: string, labels: PostLabels): Promise<PostLabels>
   editPost(postId: string, body: string, topic: string | null): Promise<void>
   postEdits(postId: string): Promise<PostEdit[]>
   save(postId: string): Promise<void>
@@ -1601,6 +1625,13 @@ const MESSAGES: Record<string, string> = {
   observed_summary_unavailable: "This isn't available right now. Nothing was changed.",
   unknown_topic: "One of those interests isn't available any more. Please choose again.",
   not_available: "This isn't available yet. Please try again later.",
+  post_labels_unavailable: "Subjects aren't available right now. Nothing else was changed.",
+  post_labels_not_allowed: "Subjects can't be added to this post right now.",
+  too_many_post_topics: 'Choose up to 2 more specific topics.',
+  invalid_label: "One of those choices isn't available any more. Please choose again.",
+  topic_not_in_subject: 'Choose more specific topics from the same subject.',
+  label_rejected: "That subject was taken off this post during review, so it can't be added again.",
+  subject_mismatch: "That subject doesn't match the post's topic. Edit the post to change its topic first.",
   already_reported: "You've already reported this. We'll review it.",
   cannot_report_self: "You can't report yourself.",
   invalid_reason: 'Choose a reason from the list.',
@@ -2417,6 +2448,35 @@ const asSupportChoice = (v: unknown): SupportChoice | null => (SUPPORT_CHOICES.s
 const asIdentity = (v: unknown): Identity | null => ((IDENTITIES as unknown[]).includes(v) ? (v as Identity) : null)
 const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
 const asTopics = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : [])
+
+/** A creator label answer (20270117000000), read defensively. */
+export function toPostLabels(v: unknown): PostLabels {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return { subject: asText(r.subject), topics: asTopics(r.topics).slice(0, MAX_POST_TOPICS), purpose: asText(r.purpose) }
+}
+
+/** The label choices (20270117000000); null while the server says they are not available. */
+export function toLabelOptions(v: unknown): PostLabelOptions | null {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  if (r.available !== true) return null
+  const rows = (x: unknown) => (Array.isArray(x) ? (x.filter((y) => y && typeof y === 'object') as Array<Record<string, unknown>>) : [])
+  const sug = (r.suggested && typeof r.suggested === 'object' ? r.suggested : {}) as Record<string, unknown>
+  const subjects = rows(r.subjects)
+    .filter((x) => asText(x.id) && asText(x.label))
+    .map((x) => ({ id: String(x.id), label: String(x.label), legacySlug: asText(x.legacy_slug), sensitivity: asText(x.sensitivity) }))
+  if (subjects.length === 0) return null
+  return {
+    subjects,
+    topics: rows(r.topics)
+      .filter((x) => asText(x.id) && asText(x.label) && asText(x.subject))
+      .map((x) => ({ id: String(x.id), label: String(x.label), subject: String(x.subject), sensitivity: asText(x.sensitivity) })),
+    purposes: rows(r.purposes)
+      .filter((x) => asText(x.id) && asText(x.label))
+      .map((x) => ({ id: String(x.id), label: String(x.label), description: asText(x.description) })),
+    suggested: { subjects: asTopics(sug.subjects), topics: asTopics(sug.topics), purposes: asTopics(sug.purposes) },
+  }
+}
+
 
 /**
  * The app's copy of the server's link rules (BL-002): http or https, a host
@@ -3491,6 +3551,35 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return out
     },
     setPostTopic: (postId, topic) => rpc<void>('app_set_post_topic', { p_post: postId, p_topic: topic }),
+    async postLabelOptions() {
+      const { data, error } = await client.rpc('app_post_label_options')
+      if (error) {
+        if (isMissingFunction(error, 'app_post_label_options')) return null
+        throw toAppError(error)
+      }
+      return toLabelOptions(data)
+    },
+    async postCreatorLabels(postId) {
+      const { data, error } = await client.rpc('app_post_creator_labels', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_creator_labels')) return null
+        throw toAppError(error)
+      }
+      return data == null ? null : toPostLabels(data)
+    },
+    async setPostLabels(postId, labels) {
+      const { data, error } = await client.rpc('app_set_post_labels', {
+        p_post: postId,
+        p_subject: labels.subject,
+        p_topics: labels.topics.slice(0, MAX_POST_TOPICS),
+        p_purpose: labels.purpose,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_set_post_labels')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
+      return toPostLabels(data)
+    },
     editPost: (postId, body, topic) => rpc<void>('app_edit_post', { p_post: postId, p_body: body, p_topic: topic }),
     async postEdits(postId) {
       const rows = await rpc<Array<Record<string, unknown>>>('app_post_edits', { p_post: postId })

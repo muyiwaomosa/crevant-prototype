@@ -134,7 +134,11 @@ begin
   if (select config_version from sim.loyalty_settings) <> 'loyalty-v0'
      or (select version from sim.loyalty_config_roles where role = 'staging_candidate') <> 'loyalty-eb2'
      or (select version from sim.loyalty_config_roles where role = 'fallback') <> 'loyalty-v0'
-     or exists (select 1 from sim.loyalty_configs where approved)
+     -- The one exception: loyalty-eb2-a, the founder-approved copy of loyalty-eb2 that 20270117000000 adds (D4, founder,
+     -- Dec 5, 2026), never in force or designated by it; 650_creator_post_labels.sql proves its values and that it is not used.
+     or exists (select 1 from sim.loyalty_configs where approved
+                and not (version = 'loyalty-eb2-a' and to_regprocedure('public.app_set_post_labels(uuid, text, text[], text)') is not null))
+     or exists (select 1 from sim.loyalty_config_roles where version = 'loyalty-eb2-a')
      or (select enabled from ops.feature_switches where feature = 'clique_loyalty')
      or exists (select 1 from sim.loyalty_control_events)
      or (select c.replacement_cooldown_hours from sim.loyalty_configs c where c.version = 'loyalty-eb2') <> 336

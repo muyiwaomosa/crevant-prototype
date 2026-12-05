@@ -216,6 +216,8 @@ declare
   -- delegates and review records, and the member's access copy of the personalisation stores.
   taxonomy_review text[] := array['app_founder_taxonomy_delegates', 'app_founder_taxonomy_review_records', 'app_founder_taxonomy_set_delegate',
     'app_my_personalisation_copy', 'app_taxonomy_delegate_review_mapping'];
+  -- SP-MVP-EXT-001 Wave 2 (20270117000000): creator post labels (creator_profiles): the choices, the author's own labels, setting them.
+  creator_post_labels text[] := array['app_post_creator_labels', 'app_post_label_options', 'app_set_post_labels'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -352,6 +354,9 @@ begin
   end if;
   if to_regprocedure('public.app_my_personalisation_copy()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || taxonomy_review) x);
+  end if;
+  if to_regprocedure('public.app_set_post_labels(uuid, text, text[], text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || creator_post_labels) x);
   end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
