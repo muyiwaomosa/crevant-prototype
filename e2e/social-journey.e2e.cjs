@@ -373,24 +373,25 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageB.getByRole('button', { name: 'Search', exact: true }).click()
   {
     const card = pageB.getByRole('region', { name: 'People' }).getByRole('listitem').filter({ hasText: 'Aye Teacher' })
-    await card.getByText('Maths teacher making fractions fun.').waitFor()
-    // Compact rows (Nov 28): why they're suggested and the bio; why to follow is on their profile.
-    check("Discover shows A's bio and what A posts about, and never a stakeholder label", (await card.getByText('Maths teacher making fractions fun.').count()) === 1
-      && /Learning/.test(await card.getByTestId('person-reason').innerText())
-      && (await card.getByText(/Creator ·/).count()) === 0)
+    // SP-UX-003 UX-08 (D8): a card says why to follow (else the bio), what they post about, and why they're suggested.
+    await card.getByText('One five-minute maths trick every week').waitFor()
+    const topics = (await card.getByTestId('person-topics').count()) ? await card.getByTestId('person-topics').innerText() : ''
+    check("Discover shows why to follow A, A's posting topics and a reason, and never a stakeholder label", (await card.getByTestId('person-statement').innerText()) === 'One five-minute maths trick every week'
+      && (topics === '' || /Learning|Books/.test(topics)) && (await card.getByTestId('person-reason').innerText()).trim().length > 0
+      && (await card.getByText(/Creator ·/).count()) === 0, topics)
     // SP-GAM-002 section 10: People is people only (no topic chips); a search shows the open tab's results.
     check('the People search shows people only: no topics and no posts',
       (await pageB.getByRole('region', { name: 'Topics' }).count()) === 0 && (await pageB.getByRole('region', { name: 'Posts' }).count()) === 0)
     // A new member is found by a word of their public bio (20261231000000), never by an interest.
     await pageB.getByLabel('Search people, posts and topics').fill('fractions')
     await pageB.getByRole('button', { name: 'Search', exact: true }).click()
-    await pageB.getByRole('region', { name: 'People' }).getByRole('link', { name: `@${userA}`, exact: true }).waitFor()
+    await pageB.getByRole('region', { name: 'People' }).getByRole('link', { name: 'Aye Teacher', exact: true }).waitFor()
     check('People search finds A, who has no topic posts yet, by a word of their bio', true)
     await pageB.getByLabel('Search people, posts and topics').fill('Books')
     await pageB.getByRole('button', { name: 'Search', exact: true }).click()
     await pageB.getByTestId('search-creators').getByText('“Books”').waitFor()
     await pageB.getByTestId('discover-loading').waitFor({ state: 'detached' })
-    check('People search never finds A by an interest (interests are private personalization)', (await pageB.getByRole('link', { name: `@${userA}`, exact: true }).count()) === 0)
+    check('People search never finds A by an interest (interests are private personalization)', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 0)
     await pageB.getByRole('button', { name: 'Clear search' }).click()
     await pageB.getByRole('tab', { name: 'People' }).click()
     await pageB.getByTestId('people').waitFor()
@@ -398,23 +399,15 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
       && (await pageB.getByTestId('people').getByRole('button', { name: 'Learning', exact: true }).count()) === 0)
     // Interest-based discovery, without searching: from a topic on Topics, "People into" it.
     await pageB.getByRole('tab', { name: 'Topics' }).click()
-    await pageB.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Learning', exact: true }).click()
+    await pageB.getByTestId('topic-grid').getByRole('button', { name: 'Learning', exact: true }).click()
     await pageB.getByRole('link', { name: 'People into Learning' }).click()
     await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).waitFor()
     check('browsing Discover by "Learning" finds A', (await pageB.getByRole('link', { name: 'Aye Teacher', exact: true }).count()) === 1
       && (await pageB.getByTestId('people-narrowed').getByText('People into Learning').count()) === 1)
     {
-      // UX-004-03: the row's picture, name and username each link to A's profile, and nothing interactive is nested.
+      // SP-UX-003 UX-08: the whole card opens A's profile through one link (the name); nothing interactive is nested.
       const row = pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first()
-      // evaluateAll reads once, without waiting, and the row can redraw while the
-      // results settle. Read again until all three profile links are there (5 s at most).
-      const readLinks = () => row.locator(`a[href="/app/u/${userA}"]`).evaluateAll((els) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((h) => h.remove()); return c.textContent.trim() }))
-      let links = await readLinks()
-      for (let tries = 0; links.length < 3 && tries < 25; tries++) {
-        await pageB.waitForTimeout(200)
-        links = await readLinks()
-      }
-      check('a People row links the picture, name and username to the profile', JSON.stringify(links) === JSON.stringify(["Aye Teacher's profile", 'Aye Teacher', `@${userA}`]), links.join(' | '))
+      check('a People card opens the profile through one link', (await row.locator(`a[href="/app/u/${userA}"]`).count()) === 1)
       check('a People row nests no link or button inside another', (await row.locator('a a, a button, button a, button button').count()) === 0)
     }
     await pageB.goto(`${APP}/app/discover?face=creators&interest=travel`)
@@ -427,11 +420,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await noSidewaysScroll(pageB, 'Discover, people into an interest')
   }
   await pageB.getByRole('button', { name: 'Follow Aye Teacher' }).click()
-  // The compact row: after following, its one button offers the separate Clique choice.
-  await pageB.getByRole('button', { name: 'Join Clique (Aye Teacher)' }).waitFor()
-  check('after following, the row offers Join Clique, once', (await pageB.getByRole('button', { name: 'Join Clique (Aye Teacher)' }).count()) === 1)
-  await pageB.getByRole('button', { name: 'Join Clique (Aye Teacher)' }).click()
-  await pageB.getByRole('button', { name: 'In Clique (Aye Teacher, tap to remove)' }).waitFor()
+  // SP-UX-003 UX-08: the card only follows; the separate Clique choice is on the profile.
+  await pageB.getByRole('button', { name: 'Following Aye Teacher, tap to unfollow' }).waitFor()
+  check('after following, the card offers no Clique button', (await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).getByRole('button', { name: /Clique/ }).count()) === 0)
+  await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first().getByTestId('person-link').click()
+  await pageB.waitForURL(`${APP}/app/u/${userA}`)
+  await pageB.getByRole('button', { name: 'Join Clique (Aye Teacher)' }).first().click()
+  await pageB.getByRole('button', { name: 'In your Clique (Aye Teacher, tap to remove)' }).waitFor()
   check('adding to the Clique says "Added to your Clique!"', ((await pageB.getByTestId('relationship-notice').innerText()) || '').includes('Added to your Clique!'))
   check('following and joining the Clique are separate records', sql(`select (select count(*) from social.follows where follower_id = '${idB}' and creator_id = '${idA}') || '|' || (select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${idA}' and removed_at is null)`) === '1|1')
 

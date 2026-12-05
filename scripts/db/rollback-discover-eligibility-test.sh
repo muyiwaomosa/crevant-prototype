@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-discover-eligibility.sql
 PHRASE='REMOVE STAGING DISCOVER ELIGIBILITY'
 V=20270118100000
 PRESENT="to_regprocedure('public.app_discover_topics()') is not null and to_regprocedure('discover.post_subjects(uuid[])') is not null"
-NEXT_SQL=scripts/db/staging-rollback-creator-post-labels.sql
-NEXT_LABEL='the creator post labels'
+NEXT_SQL=scripts/db/staging-rollback-reading-v3.sql
+NEXT_LABEL='reading-v3'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "another function using it" "create function public.zz_uses_d7() returns bigint language sql as \$f\$ select count(*) from public.app_discover_topics() \$f\$;" "another function uses an object of 20270118100000"
