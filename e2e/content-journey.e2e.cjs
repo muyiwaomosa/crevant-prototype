@@ -356,13 +356,13 @@ async function signIn(page, email) {
     // One layout (Nov 28): compact tabs under the search box, For you first.
     await pageV.getByRole('tab', { name: 'For you' }).click()
     await pageV.getByTestId('for-you').waitFor()
-    // SP-UX-001 UX-11: people appear only in the labelled "Creators to discover" tier, after the posts.
+    // SP-UX-003 UX-08: For you is posts only; people are on the People tab (the old creators tier is gone).
     const forYouGroups = await pageV.locator('[data-testid="for-you"] [role="group"]:not([data-testid="for-you-creators"] *)').count()
     const peopleAmongPosts = await pageV.locator('[data-testid="person-row"]:not([data-testid="for-you-creators"] *)').count()
     check('For you shows posts, with people only in the labelled "Creators to discover" tier (UX-004-02, UX-11)', forYouGroups === 0 && peopleAmongPosts === 0, `${forYouGroups} groups, ${peopleAmongPosts} people rows among posts`)
     await screenChecks(pageV, 'Discover, For you')
     await pageV.getByRole('tab', { name: 'Topics' }).click()
-    await pageV.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Money & business' }).click()
+    await pageV.getByTestId('topic-grid').getByRole('button', { name: 'Money & business' }).click()  // SP-UX-003 UX-08: a searchable grid
     const focused = pageV.getByRole('listitem').filter({ hasText: `${text}, updated` }).filter({ hasText: 'In Money & business, the topic you chose' })
     await focused.first().waitFor()
     check('Topics shows the chosen topic\'s post from someone not followed, with its reason', (await focused.count()) === 1)

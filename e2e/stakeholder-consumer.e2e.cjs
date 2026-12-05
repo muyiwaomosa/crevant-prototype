@@ -109,12 +109,12 @@ J.run(async (browser) => {
     await kai.page.setViewportSize({ width: 1280, height: 900 })
   }
   await tabs.getByRole('tab', { name: 'For you' }).click()
-  // SP-UX-002 UX-38: For you is a grid of tiles; each tile carries the server's reason (and opens the full post).
-  const boPost = kai.page.getByTestId('discover-tile').filter({ hasText: bo.text[0] })
+  // SP-UX-003 UX-08: For you is a feed of post cards; each card carries the server's reason.
+  const boPost = kai.page.getByTestId('discover-post').filter({ hasText: bo.text[0] })
   await boPost.first().waitFor()
   const reason = flat((await boPost.first().getAttribute('data-reason')) || '')
   check('For you shows Bo\'s travel post, from someone he doesn\'t follow, with its reason', /Travel/.test(reason), reason)
-  check('For you leaves out the creator he already follows', (await kai.page.getByTestId('discover-tile').filter({ hasText: ola.text[0] }).count()) === 0)
+  check('For you leaves out the creator he already follows', (await kai.page.getByTestId('discover-post').filter({ hasText: ola.text[0] }).count()) === 0)
   await screenChecks(kai.page, 'Discover, For you')
   // SP-GAM-002 section 10: People has no topics; people by interest are reached from the topic, on Topics.
   await kai.page.getByRole('tab', { name: 'People' }).click()
