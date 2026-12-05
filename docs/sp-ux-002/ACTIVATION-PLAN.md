@@ -22,6 +22,18 @@ every step.
 | 9 | Official Splitpost account in parallel | section 8 |
 | 10 | Goal-based Discover stays a priority | Wave 2 |
 
+## 1a. Founder decisions, Dec 5 (second message)
+
+Founder approvals in the founder's own message (not delegated decisions):
+
+| # | Decision |
+|---|---|
+| D1 | EB2 approved in full for simulated rewards: 4 base points, +4 Boost, +10 Boost Plus, 100 point weekly bonus limit, no ordinary base cap, provisional 14 day replacement cooldown with safety exceptions |
+| D2 | Reading thresholds (section 3) approved provisionally for the simulated pilot. They are qualified consumption signals, not proof of meaningful impact, and will be refined from pilot evidence |
+| D3 | Simulated rewards resume in Wave 1, strictly after the legacy content handover; qualified referral rewards and historical balances preserved; no settlement or redemption |
+| D4 | Audited written approval for the informational flags; stored flags reconciled in the next necessary reviewed migration; no standalone migration |
+| | Taxonomy dependency reconciliation and post-media evidence (section 5) accepted |
+
 ## 2. Finding that changes Wave 1: the rewards pause
 
 The loyalty engine refuses every award while `sim.reward_settings.paused` is
@@ -46,7 +58,7 @@ Values from `sim.reading_rules` (20270106000000) and the eligibility checks of
 |---|---|
 | Text post | On screen for words ÷ 5 seconds, at least 3 s and at most 10 s |
 | Photo post | On screen 2 s (several photos in one post count as one post) |
-| Video post | 50% of the duration watched, capped at 30 s, at least 5 s |
+| Video post | 50% of the duration watched, capped at 30 s, at least 5 s. A video shorter than 5 s qualifies when watched in full: the requirement is never more than the video's own length (`least(duration, greatest(5 s, least(30 s, 50% of duration)))`, `sim.reading_required_ms`) |
 | On screen means | At least 50% of the post visible while the app is active; the app reports every 5 s and the server decides |
 | Repeat consumption | One qualification per member and post, ever; an exact duplicate of a post counts once |
 | Own content | Never qualifies |
@@ -114,10 +126,8 @@ reading, My Split). Switches: `reading_sessions`, `clique_loyalty`.
 
 | # | Blocker | Owner |
 |---|---|---|
-| D1 | Confirm EB2 in full, including Boost Plus +10 | Founder |
-| D2 | Approve reading rule v1 (section 3) | Founder |
-| D3 | Resume simulated rewards on member Production after the handover (section 2) | Founder |
-| D4 | Accept recording approvals here instead of a migration (section 4) | Founder |
+| D1 to D4 | Decided Dec 5 (section 1a) | done |
+| D5 | Rules 1.2 markers: whether Clique points count toward the Connection Score, levels and the 2,500 qualification, and whether they take part in the monthly simulated rewards. As built they do neither (the score reads only the legacy ledger; loyalty entries are `unfunded_simulated` and never settled), so after the handover supporters move toward qualification only through referrals. Confirming "as built" needs no development | Founder |
 | P1 | Rewards Rules 1.2 and Privacy Notice 1.1: founder and counsel clear the drafts | Founder, counsel |
 | P2 | Publication PR (the texts into `docs/policies/` and the registry, plus the final check evidence row in `docs/MEMBER-PRODUCTION.md`). Merging deploys the frontend, so it is a Production deployment | Claude prepares, founder authorizes and merges |
 | A1 | Written Wave 1 activation authorization | Founder |
@@ -188,7 +198,9 @@ Expected: `reading_sessions` and `clique_loyalty` true, the other ten false;
 ## 7. Wave 2: member preferences, creator profiles, personalised discovery
 
 Switches in order: `creator_profiles`, `focus_areas`, `member_preferences`,
-`observed_summary_consent`, `goal_discover`.
+`goal_discover`. `observed_summary_consent` moves to Wave 3: the observed
+summary is built from classification labels, which stay off until then, so the
+switch would offer members nothing.
 
 | # | Blocker | Owner | Notes |
 |---|---|---|---|
@@ -210,7 +222,7 @@ Commands, in order:
    Paste the printed statement. Then, acting as the founder as in W1.6:
    `select public.app_founder_taxonomy_activate(<version>, 'Wave 2: tx-0.2');`
    and `select * from public.app_founder_taxonomy_versions();`
-2. Control Center: `creator_profiles`, then `focus_areas`, then `member_preferences`, then `observed_summary_consent`, each with a reason.
+2. Control Center: `creator_profiles`, then `focus_areas`, then `member_preferences`, each with a reason.
 3. Discover values, acting as the founder: `app_founder_discover_ranking_propose(...)` with the approved values, then `select public.app_founder_discover_ranking_activate('<version>', true, 'Wave 2: dr values approved');`
 4. After the G1 screen is deployed: Control Center `goal_discover` on.
 
@@ -230,12 +242,42 @@ triggers). Setup is not reversible by rollback (fix forward only).
    shows `published` and `account_set_up`.
 
 Needs only the founder's go (it publishes the welcome post and new members
-will follow the account).
+will follow the account). Under Production's closed registration this reaches
+only members the founder admits.
+
+**Welcome post.** Setup publishes the founder-approved text stored in
+20261225000000:
+
+> Welcome to Splitpost. Here is how it works:
+>
+> Discover: Find valuable content and people who share your interests.
+> Connect: Build meaningful relationships through following and your Clique.
+> Create: Share your knowledge, creativity and experiences.
+> Contribute: Help others grow through meaningful engagement, sharing and genuine referrals.
+> Earn: Understand how eligible contributions, qualification, review and rewards allocation work together.
+>
+> You follow Splitpost for updates. You can unfollow any time.
+
+It is accurate today, so the account can be set up before Wave 1. Once Wave 1
+is on, the Connect and Earn lines describe the old model. Proposed text for
+your approval, applied in Control Center > Official announcements > Edit (the
+existing `app_founder_official_edit`, no migration) right after W1.6:
+
+> Welcome to Splitpost. Here is how it works:
+>
+> Discover: Find valuable content and people who share your interests.
+> Connect: Add the creators you value most to your Clique.
+> Create: Share your knowledge, creativity and experiences.
+> Contribute: Help others grow through meaningful engagement and genuine referrals.
+> Earn: Enjoy new posts from your Clique creators to earn simulated Connection Points. Points are not money and can't be redeemed.
+>
+> You follow Splitpost for updates. You can unfollow any time.
 
 ## 9. Wave 3: classification and intelligence (not planned now)
 
 `content_classification`, `label_proposals`, `classification_outcomes`,
-`taxonomy_delegated_review`, `classification_real_provider`. They need a
+`observed_summary_consent`, `taxonomy_delegated_review`,
+`classification_real_provider`. They need a
 reviewed classify-posts deploy guard change, a worker key, a schedule, the
 mappings, a named delegate and D03. `classification_real_provider` and paid AI
 stay off.
