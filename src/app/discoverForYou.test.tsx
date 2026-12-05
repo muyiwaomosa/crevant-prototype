@@ -149,14 +149,14 @@ describe('Discover For you, ranked (FR-01, goal_discover)', () => {
   it("switch off: today's For you, and no ranking function is called", async () => {
     const { api, calls } = makeApi({ goalDiscover: false, forYou: ranked([post('11', "Because you're into Leadership")]) })
     renderAt('/app/discover', api)
-    await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(2))
+    await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(2))
     expect(screen.getByTestId('for-you').dataset.version).toBe('tiers')
     await settle()
     expect(calls.filter((c) => RANKING_CALLS.includes(c))).toEqual([])
     expect(screen.queryByTestId('for-you-choices')).toBeNull()
   })
 
-  it("switch on: the server's order, each tile with its explanation, carried to the post", async () => {
+  it("switch on: the server's order, each post with its explanation, carried to the post", async () => {
     const list = [
       post('11', "Because you're into Leadership"),
       post('12', "Because you've enjoyed posts about Leadership", 'activity'),
@@ -164,25 +164,25 @@ describe('Discover For you, ranked (FR-01, goal_discover)', () => {
     ]
     const { api, calls } = makeApi({ goalDiscover: true, forYou: ranked(list) })
     renderAt('/app/discover', api)
-    await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(3))
+    await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(3))
     const root = screen.getByTestId('for-you')
     expect(root.dataset.version).toBe('ranked')
     expect(root.dataset.mode).toBe('ranked')
-    const tiles = screen.getAllByTestId('discover-tile')
+    const tiles = screen.getAllByTestId('discover-post')
     expect(tiles.map((t) => t.dataset.reason)).toEqual(list.map((p) => p.explanation.text))
-    expect(tiles[0].getAttribute('aria-label')).toContain("Because you're into Leadership")
+    expect(within(tiles[0]).getByTestId('discover-reason').textContent).toContain("Because you're into Leadership")
     const choices = screen.getByTestId('for-you-choices')
     expect(within(choices).getByRole('link', { name: 'Your Discover choices' }).getAttribute('href')).toBe('/app/settings/discover')
     expect(choices.textContent).toMatch(/never from likes, views or points/)
     expect(calls).not.toContain('discoverFeed')
-    fireEvent.click(tiles[2])
+    fireEvent.click(within(tiles[2]).getByTestId('post-permalink'))
     expect((await screen.findByTestId('post-discover-reason')).textContent).toContain('New creator in Money & business')
   })
 
   it('fallback mode: the posts with a prompt to choose interests', async () => {
     const { api } = makeApi({ goalDiscover: true, forYou: ranked([post('11', "Because you're interested in Travel", 'fallback')], 'fallback') })
     renderAt('/app/discover', api)
-    await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(1))
+    await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(1))
     expect(screen.getByTestId('for-you').dataset.mode).toBe('fallback')
     expect(within(screen.getByTestId('for-you-fallback')).getByRole('link', { name: 'Choose your interests' }).getAttribute('href')).toBe('/app/profile?edit=1')
     expect(screen.getByTestId('for-you-choices').textContent).not.toMatch(/never from likes/)
@@ -208,7 +208,7 @@ describe('Discover For you, ranked (FR-01, goal_discover)', () => {
     renderAt('/app/discover', api)
     const failed = await screen.findByTestId('discover-error')
     fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(1))
+    await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(1))
   })
 
   const unavailable: Array<[string, DiscoverForYou | null]> = [
@@ -219,7 +219,7 @@ describe('Discover For you, ranked (FR-01, goal_discover)', () => {
     it(`switch on but ${name}: today's For you`, async () => {
       const { api, calls } = makeApi({ goalDiscover: true, forYou: answer })
       renderAt('/app/discover', api)
-      await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(2))
+      await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(2))
       expect(screen.getByTestId('for-you').dataset.version).toBe('tiers')
       expect(calls).toContain('discoverFeed')
     })

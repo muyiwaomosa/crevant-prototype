@@ -2646,11 +2646,17 @@ describe('first-time setup and profile details (20261123000000)', () => {
     renderApp('/app/discover?face=creators', f.api)
     const rows = await screen.findAllByTestId('person-row')
     expect(within(rows[0]).getByRole('link', { name: 'Creator 1' })).toBeTruthy()
-    // A compact row: why they're suggested, from known data only, and the bio on one line. Why follow is on their profile.
-    expect(within(rows[0]).getByTestId('person-reason').textContent).toBe('Also into Food & cooking · No posts yet')
-    expect(within(rows[0]).getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
-    expect(within(rows[0]).getByText('Budget recipes.')).toBeTruthy()
-    expect(within(rows[0]).queryByText(/Why follow:/)).toBeNull()
+    // SP-UX-003 D7: a card. Why they're suggested (a server reason code, here the fallback's: an interest shared),
+    // what they say about themselves (why follow first, else the bio), and the whole card opens the profile.
+    expect(within(rows[0]).getByTestId('person-reason').textContent).toBe('Shares topics you’re interested in')
+    expect(within(rows[0]).getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(within(rows[0]).getByTestId('person-statement').textContent).toBe('A new recipe every week')
+    expect(within(rows[0]).queryByText('Budget recipes.')).toBeNull()
+    // Personal interests are never shown as what someone posts about; no follower counts.
+    expect(within(rows[0]).queryByTestId('person-topics')).toBeNull()
+    expect(within(rows[0]).queryByText(/follower/i)).toBeNull()
+    expect(within(rows[1]).getByTestId('person-reason').textContent).toBe('Something new to explore')
+    expect(within(rows[1]).queryByTestId('person-statement')).toBeNull()
     // The goal question is private personalization: never a public label (unified account).
     expect(within(rows[0]).queryByText(/Creator ·/)).toBeNull()
     // SP-GAM-002 section 10: People is people only. No topic chips or topic results (they are on Topics).
@@ -2984,8 +2990,8 @@ describe('Clique confirmation (the suggestion card fix)', () => {
     await screen.findByRole('heading', { name: 'Home' })
     cleanup()
     renderApp('/app/discover?face=creators', f.api)
-    // Discover's compact row shows the same state in one small button.
-    expect(await screen.findByRole('button', { name: 'In Clique (Creator 1, tap to remove)' })).toBeTruthy()
+    // Discover's People card (SP-UX-003) shows the follow; the Clique choice is on the profile.
+    expect(await screen.findByRole('button', { name: 'Following Creator 1, tap to unfollow' })).toBeTruthy()
   })
 
   it('a double tap sends one request; a failure shows a clear message and changes nothing', async () => {
@@ -3326,16 +3332,16 @@ describe('Following and My Clique', () => {
     renderApp('/app/discover?face=creators', api)
     const row = within((await screen.findAllByTestId('person-row')).find((r) => r.textContent?.includes('Creator 1'))!)
     fireEvent.click(row.getByRole('button', { name: 'Follow Creator 1' }))
-    // Following: the compact row now offers the separate Clique choice, and nobody was added to the Clique.
-    fireEvent.click(await row.findByRole('button', { name: 'Join Clique (Creator 1)' }))
+    // Following from a Discover card (SP-UX-003): followed, and nobody was added to the Clique.
+    expect(await row.findByRole('button', { name: 'Following Creator 1, tap to unfollow' })).toBeTruthy()
     expect(follows.has(key('me', 'c1'))).toBe(true)
-    expect(await row.findByRole('button', { name: 'In Clique (Creator 1, tap to remove)' })).toBeTruthy()
-    expect(clique.has(key('me', 'c1'))).toBe(true)
-    expect(row.getByTestId('relationship-notice').textContent).toBe('Added to your Clique!')
-    // The full controls on their profile agree.
+    expect(clique.has(key('me', 'c1'))).toBe(false)
+    // The separate Clique choice is on their profile.
     cleanup()
     renderApp('/app/u/creator_1', api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Join Clique (Creator 1)' }))
     expect(await screen.findByRole('button', { name: 'In your Clique (Creator 1, tap to remove)' })).toBeTruthy()
+    expect(clique.has(key('me', 'c1'))).toBe(true)
     expect(screen.getByRole('button', { name: 'Following (Creator 1, tap to unfollow)' })).toBeTruthy()
   })
 
@@ -3425,23 +3431,25 @@ describe('Following and My Clique', () => {
 })
 
 describe('Discover, follow, add to Clique, read their posts', () => {
-  it('Discover rows link to the profile and lead from a follow to the separate Clique choice', async () => {
+  it('Discover cards open the profile; Follow follows without opening it and never adds to the Clique', async () => {
     const { api, seedPost, clique, follows, key } = fakeApi()
     seedPost('c1', 'First post from Creator 1')
     renderApp('/app/discover?face=creators', api)
     const row = within((await screen.findByRole('link', { name: 'Creator 1' })).closest('li')!)
+    // The name's link covers the whole card (SP-UX-003).
     expect(row.getByRole('link', { name: 'Creator 1' }).getAttribute('href')).toBe('/app/u/creator_1')
-    expect(row.getByTestId('person-reason').textContent).toBe('1 post')
-    expect(row.getByRole('link', { name: '@creator_1' }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(row.getByTestId('person-reason').textContent).toBe('Something new to explore')
+    expect(row.getByTestId('member-cover')).toBeTruthy()
     fireEvent.click(row.getByRole('button', { name: 'Follow Creator 1' }))
-    expect((await row.findByTestId('relationship-notice')).textContent).toBe("You're following Creator 1.")
+    expect(await row.findByRole('button', { name: 'Following Creator 1, tap to unfollow' })).toBeTruthy()
     expect(follows.has(key('me', 'c1'))).toBe(true)
     expect(clique.has(key('me', 'c1'))).toBe(false)
-    // One small button at a time: after following, the Clique is the next choice.
-    fireEvent.click(row.getByRole('button', { name: 'Join Clique (Creator 1)' }))
-    expect((await row.findByTestId('relationship-notice')).textContent).toBe('Added to your Clique!')
-    expect(clique.has(key('me', 'c1'))).toBe(true)
-    expect(row.getByRole('button', { name: 'In Clique (Creator 1, tap to remove)' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Creator 1', level: 1 })).toBeNull()
+    expect(screen.getByTestId('people-grid')).toBeTruthy()
+    // Tapping again unfollows, in place.
+    fireEvent.click(row.getByRole('button', { name: 'Following Creator 1, tap to unfollow' }))
+    expect(await row.findByRole('button', { name: 'Follow Creator 1' })).toBeTruthy()
+    expect(follows.has(key('me', 'c1'))).toBe(false)
   })
 
   it('a Discover row opens the profile, where the posts are', async () => {
@@ -3454,13 +3462,13 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(await screen.findByText('Something worth reading')).toBeTruthy()
   })
 
-  it('without posts, the row says so, and the profile says what happens when they post', async () => {
+  it('without posts, the card has no topics, and the profile says what happens when they post', async () => {
     const { api } = fakeApi()
     renderApp('/app/discover?face=creators', api)
     const row = within((await screen.findByRole('link', { name: 'Creator 3' })).closest('li')!)
-    expect(row.getByTestId('person-reason').textContent).toBe('No posts yet')
+    expect(row.queryByTestId('person-topics')).toBeNull()
     fireEvent.click(row.getByRole('button', { name: 'Follow Creator 3' }))
-    await row.findByRole('button', { name: 'Join Clique (Creator 3)' })
+    await row.findByRole('button', { name: 'Following Creator 3, tap to unfollow' })
     cleanup()
     renderApp('/app/u/creator_3', api)
     expect((await screen.findByText(/hasn't posted yet/)).textContent).toBe("Creator 3 hasn't posted yet. When they do, it will appear on your Home feed.")
@@ -3488,7 +3496,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     cleanup()
     renderApp('/app/discover?face=creators', fake.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Follow Creator 2' }))
-    await screen.findByRole('button', { name: 'Join Clique (Creator 2)' })
+    await screen.findByRole('button', { name: 'Following Creator 2, tap to unfollow' })
     expect(fake.followSources.get(fake.key('me', 'c2'))).toBe('discover')
   })
 
@@ -4842,7 +4850,7 @@ describe('post-to-profile navigation (UX-004-03)', () => {
     expect(links(post, '/app/u/creator_1')).toEqual(["Creator 1's profile", 'Creator 1', '@creator_1'])
   })
 
-  it('in Discover results, posts and people rows link the picture, name and username', async () => {
+  it('in Discover results, posts link the picture, name and username; a People card is one link to the profile', async () => {
     const fake = fakeApi()
     fake.postTopics.set(fake.seedPost('c3', 'A tip worth sharing'), 'money')
     renderApp('/app/discover', fake.api)
@@ -4850,8 +4858,11 @@ describe('post-to-profile navigation (UX-004-03)', () => {
     expect(links(post, '/app/u/creator_3')).toEqual(["Creator 3's profile", 'Creator 3', '@creator_3'])
     fireEvent.click(screen.getByRole('tab', { name: 'People' }))
     const person = (await screen.findAllByTestId('person-row'))[0]
-    const href = within(person).getByRole('link', { name: /^@/ }).getAttribute('href')!
-    expect(links(person, href)).toHaveLength(3)
+    const href = within(person).getByTestId('person-link').getAttribute('href')!
+    expect(href).toMatch(/^\/app\/u\//)
+    // The name's link covers the card; Follow sits above it.
+    expect(links(person, href)).toHaveLength(1)
+    expect(within(person).getAllByRole('link')).toHaveLength(1)
     noNesting(person)
   })
 })
@@ -4884,7 +4895,12 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
       "Because you're interested in Money & business",
     ])
     // UX-004-02: For you is posts only. Topics and people have their own tabs.
-    expect(screen.getByTestId('discover-purpose').textContent).toBe('Discover content that matches your interests.')
+    // SP-UX-003: one line about Discover, shown once (For you only).
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('Discover what matters to you.')
+    expect(screen.getAllByText('Discover what matters to you.')).toHaveLength(1)
+    // Posts as Home shows them: no tiles, no creators rail.
+    expect(screen.queryByTestId('discover-grid')).toBeNull()
+    expect(screen.queryByTestId('for-you-creators')).toBeNull()
     expect(screen.queryByRole('group')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Food & cooking' })).toBeNull()
     expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
@@ -4949,27 +4965,34 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     expect(await screen.findByText("Suggested posts aren't available yet. Try People or Topics.")).toBeTruthy()
   })
 
-  it('People: members to follow, not yet followed first, each with picture, name, username, bio, a link to the profile and Follow', async () => {
+  it('People: a grid of cards to follow, not yet followed first, each with cover, picture, name, statement, reason, a link to the profile and Follow', async () => {
     const fake = fakeApi()
     fake.follows.add(fake.key('me', 'c1'))
     fake.setDetails('c2', { bio: 'Cooks on a budget.' })
     renderApp('/app/discover?face=creators', fake.api)
     const rows = await screen.findAllByTestId('person-row')
-    expect(screen.getByTestId('discover-purpose').textContent).toBe('People to follow. Those who share your interests come first.')
+    expect(screen.getByRole('heading', { name: 'Find people worth following.' })).toBeTruthy()
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('Connect with people who enrich your life.')
+    expect(screen.getByPlaceholderText('Find people.')).toBeTruthy()
+    expect(screen.queryByText('Discover what matters to you.')).toBeNull()
     // Someone already followed comes after everyone not followed yet.
-    const names = rows.map((r) => within(r).getAllByRole('link')[1].textContent)
+    const names = rows.map((r) => within(r).getByTestId('person-link').textContent)
     expect(names.indexOf('Creator 1')).toBe(names.length - 1)
     const row = within(rows.find((r) => r.textContent?.includes('Cooks on a budget.'))!)
-    expect(row.getByRole('link', { name: "Creator 2's profile" }).getAttribute('href')).toBe('/app/u/creator_2')
     expect(row.getByRole('link', { name: 'Creator 2' }).getAttribute('href')).toBe('/app/u/creator_2')
-    expect(row.getByRole('link', { name: '@creator_2' }).getAttribute('href')).toBe('/app/u/creator_2')
+    expect(row.getByTestId('member-cover')).toBeTruthy()
+    expect(row.getByTestId('person-statement').textContent).toBe('Cooks on a budget.')
+    expect(row.getByTestId('person-statement').className).toMatch(/line-clamp-4/)
     expect(row.getByRole('button', { name: 'Follow Creator 2' })).toBeTruthy()
+    // No follower counts and no View Profile button.
+    expect(screen.queryByText(/followers?/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /view profile/i })).toBeNull()
     // People shows people only: no posts, no topic content.
     expect(screen.queryAllByTestId('post')).toHaveLength(0)
     // Following keeps the row where it is.
     fireEvent.click(row.getByRole('button', { name: 'Follow Creator 2' }))
-    await row.findByRole('button', { name: 'Join Clique (Creator 2)' })
-    const after = screen.getAllByTestId('person-row').map((r) => within(r).getAllByRole('link')[1].textContent)
+    await row.findByRole('button', { name: 'Following Creator 2, tap to unfollow' })
+    const after = screen.getAllByTestId('person-row').map((r) => within(r).getByTestId('person-link').textContent)
     expect(after).toEqual(names)
   })
 
@@ -4999,12 +5022,15 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     fake.postTopics.set(fake.seedPost('c1', 'A budget tip'), 'money')
     fake.postTopics.set(fake.seedPost('c2', 'A recipe'), 'food')
     renderApp('/app/discover?face=content', fake.api)
-    expect(await screen.findByRole('heading', { name: 'Pick a topic' })).toBeTruthy()
+    // SP-UX-003: a grid of topics, each with its icon, under the Topics heading.
+    const grid = within(await screen.findByRole('list', { name: 'Topics' }))
+    expect(screen.getByRole('heading', { name: 'Explore what matters to you.' })).toBeTruthy()
+    expect(screen.getByTestId('discover-purpose').textContent).toBe('Find inspiration, knowledge and new possibilities.')
+    expect(screen.getByPlaceholderText('Find a topic.')).toBeTruthy()
     expect(screen.queryAllByTestId('post')).toHaveLength(0)
-    const group = within(screen.getByRole('group', { name: 'Choose a topic' }))
-    fireEvent.click(group.getByRole('button', { name: 'Food & cooking' }))
+    expect(grid.getAllByTestId('topic-card').every((c) => c.querySelector('svg'))).toBe(true)
+    fireEvent.click(grid.getByRole('button', { name: 'Food & cooking' }))
     expect(await screen.findByText('A recipe')).toBeTruthy()
-    expect(group.getByRole('button', { name: 'Food & cooking' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('heading', { name: 'Latest in Food & cooking' })).toBeTruthy()
     expect(screen.queryByText('A budget tip')).toBeNull()
     expect(screen.getAllByTestId('discover-reason').map((r) => r.textContent?.trim())).toEqual(['In Food & cooking, the topic you chose'])
@@ -5016,6 +5042,9 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     renderApp('/app/discover?face=content&topic=travel', fake.api)
     expect(await screen.findByRole('heading', { name: 'Nothing new in Travel' })).toBeTruthy()
     expect(screen.getByText(/Posts from people you follow are on Home/)).toBeTruthy()
+    // All topics goes back to the grid.
+    fireEvent.click(screen.getByRole('button', { name: 'All topics' }))
+    expect(await screen.findByRole('list', { name: 'Topics' })).toBeTruthy()
   })
 
   it('Topics has loading, error (with Try again) and not-available states', async () => {
@@ -5030,14 +5059,14 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     const error = within(await screen.findByTestId('discover-error'))
     fail = false
     fireEvent.click(error.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('group', { name: 'Choose a topic' })).toBeTruthy()
+    expect(await screen.findByRole('list', { name: 'Topics' })).toBeTruthy()
     cleanup()
     fake.api.topics = async () => null
     renderApp('/app/discover?face=content', fake.api)
     expect(await screen.findByText("Topics aren't available yet.")).toBeTruthy()
   })
 
-  it('a search shows the open tab only: posts on For you, people on People, topics and their posts on Topics; switching tabs keeps it', async () => {
+  it('a search shows the open tab only: posts on For you, people on People, matching topics on Topics; switching tabs keeps it', async () => {
     const fake = fakeApi('me', { creators: 4 })
     fake.postTopics.set(fake.seedPost('c2', 'Weekend travel on a budget'), 'travel')
     fake.postTopics.set(fake.seedPost('c3', 'Lisbon in three days'), 'travel')
@@ -5063,19 +5092,19 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     expect(screen.queryByRole('button', { name: 'Travel' })).toBeNull()
     expect(screen.queryAllByTestId('post')).toHaveLength(0)
     expect((screen.getByLabelText('Search people, posts and topics') as HTMLInputElement).value).toBe('travel')
-    // Topics: the topic and its posts only (not the Tech post that mentions travel).
+    // Topics: the words filter the topic grid (SP-UX-003).
     fireEvent.click(tabs.getByRole('tab', { name: 'Topics' }))
-    const topics = within(await screen.findByRole('region', { name: 'Topics' }))
+    const topics = within(await screen.findByRole('list', { name: 'Topics' }))
     expect(topics.getAllByRole('button').map((b) => b.textContent)).toEqual(['Travel'])
-    const topicPosts = within(await screen.findByRole('region', { name: 'Posts' }))
-    await topicPosts.findByText('Lisbon in three days')
-    expect(topicPosts.getByText('Weekend travel on a budget')).toBeTruthy()
-    expect(topicPosts.queryByText('A travel mug review')).toBeNull()
+    expect(screen.queryAllByTestId('post')).toHaveLength(0)
     expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
-    // Choosing the topic opens it, and the search ends.
+    // Choosing the topic opens it, with its posts only (not the Tech post that mentions travel), and the search ends.
     fireEvent.click(topics.getByRole('button', { name: 'Travel' }))
     expect(await screen.findByRole('heading', { name: 'Latest in Travel' })).toBeTruthy()
     expect((screen.getByLabelText('Search people, posts and topics') as HTMLInputElement).value).toBe('')
+    await screen.findByText('Lisbon in three days')
+    expect(screen.getByText('Weekend travel on a budget')).toBeTruthy()
+    expect(screen.queryByText('A travel mug review')).toBeNull()
     // Clearing a search returns to the same tab.
     fireEvent.change(screen.getByLabelText('Search people, posts and topics'), { target: { value: 'Creator 2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -5115,7 +5144,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     fireEvent.click(screen.getByRole('button', { name: 'Search people' }))
     expect(await screen.findByText('Nothing matches "zzz". Try a different name, username or word.')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Topics' }))
-    expect(await screen.findByText("No topic matches \"zzz\". Try a topic's name, or search posts in For you.")).toBeTruthy()
+    expect(await screen.findByText('No topic matches "zzz". Try another word.')).toBeTruthy()
   })
 
   it('switching Discover tabs keeps the header, search and tabs in place, changes only the results, and keeps the tab in the URL', async () => {
@@ -5131,7 +5160,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     // Arrow keys move between tabs.
     fireEvent.keyDown(tabs.getByRole('tab', { name: 'People' }), { key: 'ArrowRight' })
     expect(tabs.getByRole('tab', { name: 'Topics' }).getAttribute('aria-selected')).toBe('true')
-    expect(await screen.findByRole('heading', { name: 'Pick a topic' })).toBeTruthy()
+    expect(await screen.findByRole('list', { name: 'Topics' })).toBeTruthy()
     expect(screen.getByLabelText('Search people, posts and topics')).toBe(search)
   })
 
@@ -5170,7 +5199,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
       rows.push([`c${(i % 5) + 2}`, exploring ? `Exploration ${i}` : `Interest ${i}`, exploring ? 'food' : 'money', exploring ? 2 : 1, exploring ? 'New on Splitpost, outside your interests: Food & cooking' : 'Because you’re interested in Money & business'])
     }
     fake.ux.feed = await tiered(fake, rows)
-    const order = () => screen.getAllByTestId('discover-tile').map((tile) => (tile.textContent?.match(/(Exploration|Interest) \d+/) ?? [''])[0])
+    const order = () => screen.getAllByTestId('discover-post').map((item) => (item.textContent?.match(/(Exploration|Interest) \d+/) ?? [''])[0])
     const settings = { available: true, personalised: true, learningResetAt: null, learnedTopics: [] }
     fake.api.discoverSettings = async () => settings
     renderApp('/app/discover', fake.api)
@@ -5178,7 +5207,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     expect(order()).toEqual(rows.map((r) => r[1]))
     expect(order()[6]).toBe('Exploration 7')
     expect(order()[13]).toBe('Exploration 14')
-    expect(screen.getAllByTestId('discover-grid')).toHaveLength(1)
+    expect(screen.getAllByTestId('discover-posts')).toHaveLength(1)
     expect(screen.queryByTestId('for-you-outside')).toBeNull()
     cleanup()
     // Switched off (available false): tier 1 first, then tier 2 under its divider, as before.
@@ -5186,11 +5215,11 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/discover', fake.api)
     await screen.findByText('Interest 1')
     const outside = within(await screen.findByTestId('for-you-outside'))
-    expect(outside.getAllByTestId('discover-tile')).toHaveLength(2)
+    expect(outside.getAllByTestId('discover-post')).toHaveLength(2)
     expect(order()).toEqual([...rows.filter((r) => r[3] === 1), ...rows.filter((r) => r[3] === 2)].map((r) => r[1]))
   })
 
-  it('shows tier 1, then tier 2 under the labelled divider, the server’s reason with every tile, then creators to discover (interests first) with Follow', async () => {
+  it('shows tier 1, then tier 2 under the labelled divider, the server’s reason with every post, as post cards and nothing else', async () => {
     const fake = fakeApi()
     fake.setDetails('me', { topics: ['money'] })
     fake.setDetails('c5', { topics: ['money'] })
@@ -5203,36 +5232,30 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     const legacy = vi.spyOn(fake.api, 'discoverPosts')
     renderApp('/app/discover', fake.api)
     await screen.findByText('Budget basics')
-    // UX-38: For you is a grid of tiles; each carries the server's reason (in its name, and on the post it opens).
-    expect(screen.getAllByTestId('discover-tile').map((t) => t.dataset.reason)).toEqual([
+    // SP-UX-003: For you shows the post cards Home uses, each under the server's reason.
+    expect(screen.getAllByTestId('discover-post').map((t) => t.dataset.reason)).toEqual([
       'Because you’re interested in Money & business',
       'New on Splitpost, outside your interests: Food & cooking',
       'New on Splitpost, outside your interests: Travel',
     ])
-    expect(screen.getByRole('link', { name: 'Budget basics Creator 2. Because you’re interested in Money & business' })).toBeTruthy()
+    expect(screen.getAllByTestId('discover-post').every((item) => within(item).queryByTestId('post'))).toBe(true)
+    expect(screen.queryByTestId('discover-tile')).toBeNull()
     // Tier 2 sits under its labelled divider, after tier 1.
     const outside = within(screen.getByTestId('for-you-outside'))
     expect(outside.getByRole('heading', { name: 'New on Splitpost, outside your interests' })).toBeTruthy()
-    expect(outside.getAllByTestId('discover-tile').map((p) => (p.textContent?.includes('A quick dal') ? 'dal' : p.textContent?.includes('Trail notes') ? 'trail' : '?'))).toEqual(['dal', 'trail'])
+    expect(outside.getAllByTestId('discover-post').map((p) => (p.textContent?.includes('A quick dal') ? 'dal' : p.textContent?.includes('Trail notes') ? 'trail' : '?'))).toEqual(['dal', 'trail'])
     expect(outside.queryByText('Budget basics')).toBeNull()
-    // Fewer than 6 posts: creators to discover, not followed, shared interests first.
-    const creators = within(await screen.findByTestId('for-you-creators'))
-    expect(creators.getByRole('heading', { name: 'Creators to discover' })).toBeTruthy()
-    const rows = creators.getAllByTestId('person-row')
-    expect(rows.length).toBeLessThanOrEqual(6)
-    expect(within(rows[0]).getByRole('link', { name: 'Creator 5' })).toBeTruthy()
-    expect(within(rows[0]).getByTestId('person-reason').textContent).toBe('Posts about Money & business')
-    expect(creators.queryByRole('link', { name: 'Creator 1' })).toBeNull()
-    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Follow Creator 5' }))
-    await waitFor(() => expect(fake.follows.has(fake.key('me', 'c5'))).toBe(true))
-    // Follow morphs to Following, in place.
-    expect(within(creators.getAllByTestId('person-row')[0]).getByRole('button', { name: 'Following Creator 5, tap to unfollow' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(creators.getAllByTestId('person-row')[0]).getByRole('link', { name: 'Creator 5' })).toBeTruthy()
+    // Fewer than 6 posts: still no creators rail (SP-UX-003; people are on People).
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(screen.queryByTestId('for-you-creators')).toBeNull()
+    expect(screen.queryAllByTestId('person-row')).toHaveLength(0)
     // The progressive feed replaces the old one; nothing reads popularity.
     expect(legacy).not.toHaveBeenCalled()
   })
 
-  it('with 6 posts or more, no people section; a member with only tier 2 sees it under the label', async () => {
+  it('a member with only tier 2 sees it under the label, and no people section', async () => {
     const fake = fakeApi()
     fake.setDetails('me', { topics: ['money'] })
     fake.ux.feed = await tiered(
@@ -5243,7 +5266,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/discover', fake.api)
     await screen.findByText('Post 1')
     expect(screen.getByRole('heading', { name: 'New on Splitpost, outside your interests' })).toBeTruthy()
-    expect(screen.getAllByTestId('discover-tile')).toHaveLength(6)
+    expect(screen.getAllByTestId('discover-post')).toHaveLength(6)
     expect(screen.queryByTestId('for-you-empty')).toBeNull()
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
@@ -5254,6 +5277,7 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
   it.each([
     ['follows_everyone', 'You follow everyone on Splitpost so far. Their posts are in Home.'],
     ['no_recent_posts', 'Nobody you don’t follow has posted in the last 30 days.'],
+    // Only a database before D7 (20270118100000) answers no_topics; the words stay for it.
     ['no_topics', 'New posts haven’t been given a topic yet.'],
   ] as const)('an empty For you gives the server’s reason: %s', async (reason, text) => {
     const fake = fakeApi()
@@ -5264,14 +5288,12 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     const empty = await screen.findByTestId('for-you-empty')
     expect(empty.getAttribute('data-reason')).toBe(reason)
     expect(within(empty).getByText(text)).toBeTruthy()
-    if (reason === 'follows_everyone') {
-      expect(within(empty).getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/app')
-      // Nobody left to suggest: no empty people section.
-      await act(async () => {
-        await new Promise((r) => setTimeout(r, 30))
-      })
-      expect(screen.queryByTestId('for-you-creators')).toBeNull()
-    } else expect(await screen.findByTestId('for-you-creators')).toBeTruthy()
+    if (reason === 'follows_everyone') expect(within(empty).getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/app')
+    // No creators rail under an empty For you either (SP-UX-003).
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(screen.queryByTestId('for-you-creators')).toBeNull()
   })
 
   it('falls back to today’s For you when the progressive functions are not there yet', async () => {
@@ -11018,7 +11040,7 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     expect((await screen.findByTestId('help-reposts')).textContent).toBe('Reposts. Repost content you want others to discover. It appears on your profile and can reach people who follow you.')
   })
 
-  it('UX-38: For you is a 3-across grid of photo, video and text tiles; a tile opens the full post with its actions and why it was shown; Back returns to the same place without reloading', async () => {
+  it('SP-UX-003: For you shows the post cards Home uses (text, photo, video); a post opens with why it was shown; Back returns to the same place without reloading', async () => {
     const fake = fakeApi('me', { video: true })
     fake.setDetails('me', { topics: ['food'] })
     const make = async (author: string, body: string, media?: Post['media']) => {
@@ -11036,29 +11058,22 @@ describe('SP-UX-002 package A: photos, the Reposts view, repost copy and the Dis
     const scrollTo = vi.fn()
     window.scrollTo = scrollTo as unknown as typeof window.scrollTo
     renderApp('/app/discover', fake.api)
-    const grid = await screen.findByTestId('discover-grid')
-    expect(grid.className).toContain('grid-cols-3')
-    const tiles = within(grid).getAllByTestId('discover-tile')
-    expect(tiles.map((t) => t.dataset.kind)).toEqual(['text', 'photo', 'video'])
-    expect(tiles[0].getAttribute('aria-label')).toBe('Three cookbooks that taught me more than culinary school did Creator 2. Because you’re interested in Food & cooking')
-    expect(within(tiles[0]).getByTestId('tile-text').textContent).toBe('Three cookbooks that taught me more than culinary school did')
-    // The visible text reads as the name does: the words, a space, the creator (WCAG 2.5.3).
-    expect(tiles[0].textContent).toBe('Three cookbooks that taught me more than culinary school did Creator 2')
-    expect(within(tiles[2]).getByTestId('video-thumb-badge').textContent).toBe('0:42')
-    // The length shown on the tile is in its name too (WCAG 2.5.3).
-    expect(tiles[2].getAttribute('aria-label')).toBe('Video post, 0:42 by Creator 4: Knife skills in a minute. Because you’re interested in Food & cooking')
-    // No full cards in the grid; People, Topics and search keep their own views.
-    expect(screen.queryAllByTestId('post')).toHaveLength(0)
+    const list = await screen.findByTestId('discover-posts')
+    const items = within(list).getAllByTestId('discover-post')
+    expect(items).toHaveLength(3)
+    // Full post cards, as on Home: no tiles, no grid.
+    expect(screen.getAllByTestId('post').map((p) => p.getAttribute('aria-label'))).toEqual(['Post by Creator 2', 'Post by Creator 3', 'Post by Creator 4'])
+    expect(within(items[0]).getByTestId('like-action')).toBeTruthy()
+    expect(screen.queryByTestId('discover-grid')).toBeNull()
+    expect(screen.queryByTestId('discover-tile')).toBeNull()
+    expect(within(items[1]).getByTestId('discover-reason').textContent?.trim()).toBe('Because you’re interested in Food & cooking')
     Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
-    fireEvent.click(tiles[1])
-    const post = await screen.findByTestId('post')
-    expect(post.getAttribute('aria-label')).toBe('Post by Creator 3')
-    expect(within(post).getByTestId('like-action')).toBeTruthy()
-    expect(within(post).getByTestId('repost-action')).toBeTruthy()
+    fireEvent.click(within(items[1]).getByTestId('post-permalink'))
+    expect(await screen.findByTestId('post-discover-reason')).toBeTruthy()
     expect(screen.getByTestId('post-discover-reason').textContent).toBe('Because you’re interested in Food & cooking')
     fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
-    await screen.findByTestId('discover-grid')
-    expect(within(screen.getByTestId('discover-grid')).getAllByTestId('discover-tile')).toHaveLength(3)
+    await screen.findByTestId('discover-posts')
+    expect(screen.getAllByTestId('discover-post')).toHaveLength(3)
     expect(feed).toHaveBeenCalledTimes(1)
     expect(scrollTo).toHaveBeenCalledWith(0, 640)
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })

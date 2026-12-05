@@ -327,6 +327,41 @@ export interface DiscoverMember extends MemberSummary {
 }
 
 /**
+ * A topic Discover offers (SP-UX-003 D7, 20270118100000): a subject of the
+ * active taxonomy (source 'taxonomy', id like 'int.food') or, before it or
+ * while creator_profiles is off, one of the 17 legacy topics (source
+ * 'legacy', id = slug). legacySlug is null for a subject with no legacy topic.
+ */
+export interface DiscoverTopic {
+  id: string
+  label: string
+  legacySlug: string | null
+  source: 'taxonomy' | 'legacy'
+}
+
+/** Why a person is suggested, decided on the server (never a popularity signal). */
+export type PeopleReason = 'matches_interests' | 'shares_interests' | 'new_to_explore'
+export const PEOPLE_REASON_TEXT: Record<PeopleReason, string> = {
+  matches_interests: 'Matches your interests',
+  shares_interests: 'Shares topics you’re interested in',
+  new_to_explore: 'Something new to explore',
+}
+
+/**
+ * A People card (20270118100000): no follower count. postingTopics are what
+ * the person posts about (never their personal interests); statement is
+ * their "why follow me", else their bio, else nothing.
+ */
+export interface DiscoverPersonCard extends MemberSummary {
+  statement: string | null
+  statementSource: 'follow_reason' | 'bio' | null
+  postingTopics: Array<{ id: string; label: string; legacySlug: string | null }>
+  reason: PeopleReason
+  followedByMe: boolean
+  inMyClique: boolean
+}
+
+/**
  * How a member expects to use Splitpost. DESCRIPTIVE ONLY: it grants and
  * restricts nothing (membership comes only from ops.member_access, and every
  * member can post, follow and build a Clique whatever they choose).
@@ -1468,6 +1503,15 @@ export interface AppApi {
    * Discover stays as it is. Optional: a data layer without them keeps today's For you.
    */
   discoverForYou?(limit?: number): Promise<DiscoverForYou | null>
+  /**
+   * SP-UX-003 D7 (20270118100000). Optional: a data layer without them uses discoverTopicsOf, discoverTopicPostsOf
+   * and discoverPeopleCardsOf below. Each degrades on a database without the migration: the 17 legacy topics, the
+   * legacy topic's posts (null for a subject with no legacy topic), and People cards made from app_discover_people
+   * (no posting topics, as personal interests are never shown as such).
+   */
+  discoverTopics?(): Promise<DiscoverTopic[] | null>
+  discoverTopicPosts?(topic: DiscoverTopic): Promise<Post[] | null>
+  discoverPeopleCards?(query?: string, topic?: string): Promise<DiscoverPersonCard[]>
   discoverRankingSettings?(): Promise<DiscoverRankingSettings | null>
   setDiscoverRankingSettings?(choice: { behavioural: boolean; perspectives: string[] }): Promise<DiscoverRankingSettings>
   clearDiscoverRankingSettings?(): Promise<DiscoverRankingSettings | null>
@@ -2554,6 +2598,66 @@ function toDiscoverMember(r: Record<string, unknown>, withDetails: boolean): Dis
   }
 }
 
+// ---------------------------------------------------------------------------
+// SP-UX-003 D7 (20270118100000) and its fallbacks.
+
+/** The 17 legacy topics as Discover topics (before 20270118100000); null before app_topics. */
+export async function legacyDiscoverTopics(api: Pick<AppApi, 'topics'>): Promise<DiscoverTopic[] | null> {
+  const topics = await api.topics()
+  return topics ? topics.map((t) => ({ id: t.slug, label: t.label, legacySlug: t.slug, source: 'legacy' as const })) : null
+}
+
+/** A People card from app_discover_people: why follow, else bio; no posting topics (personal interests are never shown as such). */
+export function personCardFromMember(m: DiscoverMember): DiscoverPersonCard {
+  const why = m.details?.followReason?.trim() ? m.details.followReason : null
+  const bio = m.details?.bio?.trim() ? m.details.bio : null
+  return {
+    id: m.id,
+    username: m.username,
+    displayName: m.displayName,
+    statement: why ?? bio,
+    statementSource: why ? 'follow_reason' : bio ? 'bio' : null,
+    postingTopics: [],
+    reason: (m.sharedTopics ?? 0) > 0 ? 'shares_interests' : 'new_to_explore',
+    followedByMe: m.followedByMe,
+    inMyClique: m.inMyClique,
+  }
+}
+
+/** Discover's topics, from whichever the data layer has. */
+export function discoverTopicsOf(api: AppApi): Promise<DiscoverTopic[] | null> {
+  return api.discoverTopics ? api.discoverTopics() : legacyDiscoverTopics(api)
+}
+/** One topic's posts, whatever the member's interests; null when this database can't show them. */
+export function discoverTopicPostsOf(api: AppApi, topic: DiscoverTopic): Promise<Post[] | null> {
+  if (api.discoverTopicPosts) return api.discoverTopicPosts(topic)
+  return topic.legacySlug ? api.discoverPosts(topic.legacySlug) : Promise.resolve(null)
+}
+/** People cards, from whichever the data layer has. */
+export async function discoverPeopleCardsOf(api: AppApi, query?: string, topic?: string): Promise<DiscoverPersonCard[]> {
+  if (api.discoverPeopleCards) return api.discoverPeopleCards(query, topic)
+  return (await api.discover(query ?? '', topic)).map(personCardFromMember)
+}
+
+const PEOPLE_REASONS: PeopleReason[] = ['matches_interests', 'shares_interests', 'new_to_explore']
+function toPersonCard(r: Record<string, unknown>): DiscoverPersonCard {
+  const source = r.statement_source === 'follow_reason' || r.statement_source === 'bio' ? r.statement_source : null
+  const topics = Array.isArray(r.posting_topics) ? (r.posting_topics as Array<Record<string, unknown>>) : []
+  return {
+    id: String(r.id),
+    username: String(r.username),
+    displayName: String(r.display_name),
+    statement: typeof r.statement === 'string' && r.statement.trim() ? r.statement : null,
+    statementSource: source,
+    postingTopics: topics
+      .filter((t) => t && typeof t.id === 'string' && typeof t.label === 'string')
+      .map((t) => ({ id: String(t.id), label: String(t.label), legacySlug: typeof t.legacy_slug === 'string' ? t.legacy_slug : null })),
+    reason: PEOPLE_REASONS.includes(r.reason as PeopleReason) ? (r.reason as PeopleReason) : 'new_to_explore',
+    followedByMe: Boolean(r.followed_by_me),
+    inMyClique: Boolean(r.in_my_clique),
+  }
+}
+
 /**
  * A media function call that never got an answer. "Check your connection" only
  * when the device says it is offline; otherwise the media service itself did
@@ -2849,7 +2953,8 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     if (isMissingRequestIdVersion(error, fn)) return rpc<T>(fn, original)
     throw toAppError(error)
   }
-  return {
+  // The methods are assigned to `api` so the D7 fallbacks (20270118100000) can call the reads they fall back to.
+  const api: AppApi = {
     async accessState() {
       const { data, error } = await client.rpc('app_access_state')
       if (error) {
@@ -3810,6 +3915,38 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return ((data ?? []) as Array<PostRow & { tier: number }>).map((r) => ({ ...toPost(r), tier: (Number(r.tier) === 2 ? 2 : 1) as DiscoverTier }))
+    },
+    async discoverTopics() {
+      const { data, error } = await client.rpc('app_discover_topics')
+      if (error) {
+        // Before 20270118100000: the 17 legacy topics.
+        if (isMissingFunction(error, 'app_discover_topics')) return legacyDiscoverTopics(api)
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+        id: String(r.id),
+        label: String(r.label),
+        legacySlug: typeof r.legacy_slug === 'string' ? r.legacy_slug : null,
+        source: r.source === 'taxonomy' ? ('taxonomy' as const) : ('legacy' as const),
+      }))
+    },
+    async discoverTopicPosts(topic) {
+      const { data, error } = await client.rpc('app_discover_topic_posts', { p_topic: topic.id, p_limit: 30 })
+      if (error) {
+        // Before 20270118100000: the legacy topic's posts; nothing to show for a subject without one.
+        if (isMissingFunction(error, 'app_discover_topic_posts')) return topic.legacySlug ? api.discoverPosts(topic.legacySlug) : null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as PostRow[]).map(toPost)
+    },
+    async discoverPeopleCards(query, topic) {
+      const { data, error } = await client.rpc('app_discover_people_cards', { p_query: query?.trim() || null, p_topic: topic || null, p_limit: 30 })
+      if (error) {
+        // Before 20270118100000: People from app_discover_people, as cards.
+        if (isMissingFunction(error, 'app_discover_people_cards')) return (await api.discover(query ?? '', topic)).map(personCardFromMember)
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>).map(toPersonCard)
     },
     async discoverEmptyReason() {
       const { data, error } = await client.rpc('app_discover_empty_reason')
@@ -4929,6 +5066,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     },
     markViewed: (postIds, basis) => rpc<number>('app_mark_viewed', { p_posts: postIds, p_basis: basis }),
   }
+  return api
 }
 
 /** A steady colour for a member's initials, from their id. */
