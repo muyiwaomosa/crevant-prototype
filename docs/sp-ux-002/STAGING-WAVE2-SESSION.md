@@ -104,8 +104,8 @@ observed summary; it returns with automatic labelling in Wave 3.)
 
 ## 5. Evidence and links
 
-* Release head: `claude/wave2-release` 3fbca45 (3fbca45 records `staging` d4502a8 as merged with no file changes; the tree is fc8f78c's).
-* Staging PR: https://github.com/muyiwaomosa/crevant-prototype/pull/213
+* Release: `claude/wave2-staging` 608314e, one signed commit on `staging` d4502a8 with the tree of `claude/wave2-release` 27667e4 (CI fully green).
+* Staging PR: https://github.com/muyiwaomosa/crevant-prototype/pull/214 (replaces #213, which an unsigned commit inherited from main blocked)
 * Local results on the merged release: typecheck pass; unit tests 1698
   passed; script tests 510/510; RPC Production compatibility pass; DB suite
   1168 pass; rollback 17/17. `staging-wave2-activate.sql` on a local stack:
