@@ -8,9 +8,11 @@ reopens the release scope.
 
 **Seen:** in the staging smoke test, B opened Discover, For you, and saw no posts.
 
-**Gate:** investigate and resolve this before `goal_discover` (personalized
-Discover) is activated in member Production (WAVE2-RUNBOOK W2.3). It does not
-block the inactive deployment: in Production every Wave 2 switch stays off.
+**Founder decision (Dec 5):** accepted as a known pilot limitation. It does
+not delay activation. It is monitored during the pilot (PILOT-LAUNCH-PACKAGE
+section 4: weekly query and the onboarding mitigation) and investigated with
+real member usage and feedback. The original gate, resolve before
+`goal_discover` in Production, is replaced by this decision.
 
 **Likely cause (from the code, not yet confirmed on staging):** For you has two
 paths in `public.app_discover_for_you` (20270117000000):
@@ -60,6 +62,6 @@ with no declarations.
 **Ask:** the 22 subjects offered when publishing should also be offered on
 Discover, so members can explore content by category.
 
-**Timing:** a later update, not this release. Today Discover's topic filter uses
+**Timing:** deferred by the founder (Dec 5), a later update, not this release. Today Discover's topic filter uses
 the legacy topics (`app_discover_feed(p_topic)`), so it would need to filter by
 the subject, building on the PRB-1 fallback fix.
