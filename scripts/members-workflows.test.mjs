@@ -378,8 +378,10 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // touches app_feed_items_page.
   const m2 = definedObjects(read(`supabase/migrations/${file('20261231500000')}`))
   assert.deepEqual(m2.filter((o) => o.replace).map((o) => `${o.kind} ${o.name}`), ['function public.svc_media_drain_claim', 'function public.app_feed_resurfaced', 'function public.app_discover_feed'])
-  assert.ok(!heldNames.has('public.app_discover_feed'))
-  for (const o of m2) assert.ok(!heldNames.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
+  // (Only held migrations older than M2 constrain it: the held SP-UX-003 D7 20270118100000 replaces app_discover_feed after it.)
+  const heldBeforeM2 = heldNamesBefore('20261231500000')
+  assert.ok(!heldBeforeM2.has('public.app_discover_feed'))
+  for (const o of m2) assert.ok(!heldBeforeM2.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
   assert.ok(!heldNames.has('public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))
   // M3 (the viewer counts switch) replaces only M2's app_post_viewer_counts (same signature), creates nothing, and
@@ -458,7 +460,7 @@ test('an independent migration redefines nothing and uses nothing that only a he
     'function social.discover_inferable_topics', 'function social.discover_learned_topics', 'replace function public.app_discover_feed',
     'function public.app_discover_settings', 'function public.app_set_discover_personalised', 'function public.app_reset_discover_learning',
   ])
-  for (const o of definedObjects(m6sql)) assert.ok(!heldNames.has(o.name), `20261231900000 defines ${o.name}, which a held migration defines or replaces`)
+  for (const o of definedObjects(m6sql)) assert.ok(!heldNamesBefore('20261231900000').has(o.name), `20261231900000 defines ${o.name}, which a held migration defines or replaces`)
   assert.match(m6sql, /insert into ops\.feature_switches \(feature, enabled\) values \('discover_affinity', false\);/)
   assert.ok(!/check \(feature in \('ads'/.test(m6sql), 'M6 must not hard-code the switch list')
   const m2sql = read(`supabase/migrations/${file('20261231500000')}`)
@@ -845,7 +847,8 @@ test('the Wave 2 member Production release: 20270117000000 is released, the same
     // Before the release, Wave 2 needed no held migration, and no held migration needed it.
     const deps = heldDependencies(dir)
     for (const v of WAVE2_RELEASE) assert.deepEqual(deps[v], [], `${v} needs no held migration`)
-    for (const [v, needs] of Object.entries(deps)) for (const w of WAVE2_RELEASE) assert.ok(!needs.includes(w), `${v} needs ${w}`)
+    // (A migration written after the release, such as SP-UX-003 D7 20270118100000, may build on it.)
+    for (const [v, needs] of Object.entries(deps).filter(([v]) => v < WAVE2_RELEASE[0])) for (const w of WAVE2_RELEASE) assert.ok(!needs.includes(w), `${v} needs ${w}`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
