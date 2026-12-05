@@ -3,12 +3,22 @@ import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
+import {
+  clearDiscoverRankingSettings,
+  fetchDiscoverForYou,
+  fetchDiscoverRankingSettings,
+  setDiscoverRankingSettings,
+  type DiscoverForYou,
+  type DiscoverRankingSettings,
+} from './api/discoverRanking'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 export * from './api/foundations'
 // SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
 export * from './api/reading'
 // SP-MVP-EXT-001 B2: creator correction proposals live in their own module.
 export * from './api/labelProposals'
+// SP-MVP-EXT-001 FR-01: the intentional Discover ranking's types (For you while goal_discover is on).
+export type { DiscoverExplanation, DiscoverExplanationKind, DiscoverForYou, DiscoverPerspective, DiscoverRankingSettings, RankedDiscoverPost } from './api/discoverRanking'
 
 /**
  * The members area's data layer (Release 1: the social core).
@@ -756,7 +766,7 @@ export type Features = {
   /**
    * SP-MVP-EXT-001 round 2 switches (integration 2; each created off, absent means off): member preferences and the
    * P18 opt-in (20270108000000), creator label proposals and classified outcomes (20270109000000), and the intentional
-   * Discover ranking (20270111000000). No screen reads them yet.
+   * Discover ranking (20270111000000). goal_discover turns on For you ranked by app_discover_for_you (discover.tsx).
    */
   memberPreferences?: boolean
   observedSummaryConsent?: boolean
@@ -1408,6 +1418,16 @@ export interface AppApi {
    * keeps the BL-005 setup.
    */
   memberPreferences?: MemberPreferencesApi
+  /**
+   * SP-MVP-EXT-001 FR-01 (20270111000000, switch goal_discover): For you as the intentional ranking, with the server's
+   * explanation for each post, and the member's own ranking choices. Called only while goal_discover is on. The reads
+   * answer null when the functions are missing; For you answers available: false while the switch is off, so
+   * Discover stays as it is. Optional: a data layer without them keeps today's For you.
+   */
+  discoverForYou?(limit?: number): Promise<DiscoverForYou | null>
+  discoverRankingSettings?(): Promise<DiscoverRankingSettings | null>
+  setDiscoverRankingSettings?(choice: { behavioural: boolean; perspectives: string[] }): Promise<DiscoverRankingSettings>
+  clearDiscoverRankingSettings?(): Promise<DiscoverRankingSettings | null>
   founderSwitches(): Promise<FounderSwitches | null>
   founderSetSwitch(feature: SwitchFeature, enabled: boolean, reason: string): Promise<void>
   /** Progression (20261217000000); null where it is not applied. */
@@ -4403,6 +4423,10 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     readingSessionReport: (session, requestId, intervals) => createReadingApi(client).report(session, requestId, intervals),
     readingSessionEnd: (session, requestId, intervals) => createReadingApi(client).end(session, requestId, intervals),
     memberPreferences: createMemberPreferencesApi(client),
+    discoverForYou: (limit) => fetchDiscoverForYou(client, limit ?? 30),
+    discoverRankingSettings: () => fetchDiscoverRankingSettings(client),
+    setDiscoverRankingSettings: (choice) => setDiscoverRankingSettings(client, choice),
+    clearDiscoverRankingSettings: () => clearDiscoverRankingSettings(client),
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')
       if (error) {

@@ -212,13 +212,13 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   // measurement and background writes
   'markViewed', 'noteOpen', 'noteSearch', 'noteSearchSelection', 'adFor', 'adEvent', 'markNoticesRead', 'dismissOfficial',
   // profile, settings and requests
-  'saveProfile', 'saveDetails', 'setMyWebsite', 'setCreatorTopics', 'setPublicPreviews', 'setAdPreference', 'clearAdPreferences', 'removeAdExclusion',
+  'saveProfile', 'saveDetails', 'setMyWebsite', 'setCreatorTopics', 'setPublicPreviews', 'setAdPreference', 'clearAdPreferences', 'removeAdExclusion', 'clearDiscoverRankingSettings',
   'uploadAvatar', 'removeAvatar', 'uploadCover', 'setCoverFocus', 'removeCover', 'attestAdult', 'acceptCurrentPolicies',
   'report', 'appeal', 'sendFeedback', 'requestAdvertising', 'submitMemberRequest', 'withdrawMemberRequest', 'myReferralCode',
 ])
 
 /** The local answer of a sandboxed method: what "nothing happened" looks like to its caller. */
-const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null, openShared: null, videoSessionStart: null, videoSessionReport: null, readingSessionStart: null, readingSessionReport: null, readingSessionEnd: null, loyaltyAward: null, adFor: null, myReferralCode: null }
+const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null, openShared: null, videoSessionStart: null, videoSessionReport: null, readingSessionStart: null, readingSessionReport: null, readingSessionEnd: null, loyaltyAward: null, clearDiscoverRankingSettings: null, adFor: null, myReferralCode: null }
 
 /** Moderator, founder and other writes (never reached from the tour's screens, sandboxed all the same). */
 const OTHER_WRITES = new Set([
