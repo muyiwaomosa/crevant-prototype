@@ -752,6 +752,17 @@ function PhotoComposer({
             : "block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
         }
       />
+      {/* The optional Subject chips sit before the row with Post, so Post stays last in Tab order. */}
+      {topics && topics.length > 0 && (
+        <SubjectPicker
+          value={category}
+          onChange={setCategory}
+          topics={topics}
+          options={labelOptions}
+          describedBy={topic || category.labels.subject ? undefined : topicHint}
+        />
+      )}
+      {topics && topics.length > 0 && !topic && !category.labels.subject && <TopicPrompt id={topicHint} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {(photosEnabled || videoEnabled) && !photo && !withVideo && (
@@ -776,16 +787,6 @@ function PhotoComposer({
         </div>
         {full ? <span className="absolute right-0 top-0">{submitButton}</span> : submitButton}
       </div>
-      {topics && topics.length > 0 && (
-        <SubjectPicker
-          value={category}
-          onChange={setCategory}
-          topics={topics}
-          options={labelOptions}
-          describedBy={topic || category.labels.subject ? undefined : topicHint}
-        />
-      )}
-      {topics && topics.length > 0 && !topic && !category.labels.subject && <TopicPrompt id={topicHint} />}
       {reading && <Spinner label="Getting your photo ready…" />}
       {otherPublishing && !publishing && (
         <p role="status" className="text-meta leading-snug text-ink-600" data-testid="other-publishing">
