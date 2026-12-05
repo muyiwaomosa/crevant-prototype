@@ -6,7 +6,7 @@ import { Skeleton, buttonClass } from '../components/ui'
 import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
 import { HowPointsWork, OnHoldNote, fmt, qualifyingScore, useConnection, type LoyaltyAccount } from './connection'
-import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine } from './loyaltyCopy'
+import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine, MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PausedNote, useCountUp } from './points'
 import { ENTITLEMENT, StatusPill } from './progression'
 import type { Enabled } from './journey'
@@ -223,6 +223,11 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
             </div>
           )}
         </dl>
+      )}
+      {account.periodEligible !== null && (
+        <p className="relative m-0 text-caption opacity-90" data-testid="split-loyalty-cutoff">
+          {MONTH_CUTOFF_LINE}
+        </p>
       )}
       {(account.pending > 0 || status) && (
         <p className="relative m-0 flex flex-wrap gap-1.5 text-caption" data-testid="split-loyalty-meta">
@@ -472,6 +477,24 @@ function TargetLine({ p }: { p: ConnectionProgress }) {
 export const QUALIFY_TITLE = 'How close you are to qualifying'
 export const CREATOR_QUALIFY_TITLE = 'Creator earnings qualification'
 
+/** The member's level, from the server's progression: "Level 3 of 6, Contributor · 1,260 points to Influencer". */
+export function LevelLine({ p }: { p: ConnectionProgress }) {
+  // With clique_loyalty on, Boost statuses (per Clique creator) replace the levels; consolidated, the levels are gone.
+  const ctx = useConnection()
+  if (!p.levelName || ctx?.boost || ctx?.rewardsConsolidated) return null
+  const of = p.levels.length > 0 ? ` of ${p.levels.length}` : ''
+  const next = p.nextName && p.remaining !== null && p.remaining > 0 ? ` · ${fmt(p.remaining)} points to ${p.nextName}` : ''
+  return (
+    <p className="text-sm text-ink-900" data-testid="split-level-line">
+      <span className="font-semibold">
+        Level {p.level}
+        {of}, {p.levelName}
+      </span>
+      {next}
+    </p>
+  )
+}
+
 export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: string }) {
   const state = p.qualificationState ?? 'not_eligible'
   return (
@@ -487,6 +510,7 @@ export function EligibilityPanel({ p, line }: { p: ConnectionProgress; line: str
           <TargetLine p={p} /> Connection Points.
         </p>
       )}
+      <LevelLine p={p} />
       <p className="text-sm text-ink-900" data-testid="unified-qualification-line">
         {line}
       </p>
@@ -523,6 +547,7 @@ export function GoalsEligibilityPanel({ p, progress, consolidated = false }: { p
           </p>
         </>
       )}
+      {p && <LevelLine p={p} />}
       {progress ? (
         <ul className="grid gap-1.5">
           {audiences.map((a) => (
@@ -772,7 +797,7 @@ export function GoalsRewardsPanel({
       <p className={FINE} data-testid="split-rewards-note">
         {progress && total === 0 ? 'Nothing yet. Your split grows as you post and as you support the creators you value. ' : ''}
         {consolidated
-          ? 'Simulated earnings are a calculation, not money: nothing is paid, held or owed, and they can’t be redeemed. Supporter earnings count from your first qualifying contribution. '
+          ? `Simulated earnings are a calculation, not money: nothing is paid, held or owed, and they can’t be redeemed. Supporter earnings count from your first qualifying contribution. ${MONTH_CUTOFF_LINE} `
           : 'Simulated amounts accumulated so far; estimates are fixed when the month closes. '}
         {REWARDS_NOTE}
       </p>

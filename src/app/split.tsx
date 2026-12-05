@@ -12,6 +12,7 @@ import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, RE
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
+import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 
@@ -141,11 +142,19 @@ export function MySplitPage() {
               <More id="sources" title="Where your points came from" testId="split-more-sources">
                 <SourcesPanel rows={history.rows} />
               </More>
-              {/* The six levels are gone (Dec 5): only the Boost statuses, with clique_loyalty on. */}
-              {connection?.boost && (
+              {connection?.boost ? (
                 <More id="journey-more" title="Boost status" testId="split-more-boost">
                   <ConnectionJourneySection />
                 </More>
+              ) : (
+                // Consolidated: the six levels are gone (founder, Dec 5); before that, exactly as today.
+                !consolidated &&
+                p &&
+                p.levels.length > 0 && (
+                  <More id="journey-more" title="Levels" testId="split-more-journey">
+                    <ConnectionJourneySection />
+                  </More>
+                )
               )}
               {(!qualifyByScore || (creator && creator.length > 0)) && (
                 <More id="earnings-more" title="Your simulated earnings in detail" testId="split-more-earnings">
@@ -217,7 +226,7 @@ function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
 /** The rules in the one-currency economy (SP-GAM-003, founder decisions of Nov 29), in plain words. No percentages; the target is the server's. */
 export const unifiedHow = (target: number): Record<string, string[]> => ({
   points: [
-    'Connection Points recognize how you help creators grow. Your lifetime Connection Score adds up every contribution once and never resets.',
+    'Connection Points recognize how you help creators grow. Your lifetime Connection Score adds up every contribution once and never resets. Levels are recognition only.',
     'Points are not money and have no cash value.',
   ],
   eligible: [
@@ -252,7 +261,8 @@ export const CONSOLIDATED_HOW: Record<string, string[]> = {
     'Points are not money and have no cash value.',
   ],
   eligible: [
-    'Supporter earnings: each month (Toronto time), the simulated fan pool is shared across the points counting toward it, from your first qualifying contribution: confirmed Clique points and qualified referral points. Own-audience referral points don’t take part. Each point takes part once only.',
+    'Supporter earnings: each month, the simulated fan pool is shared across the points counting toward it, from your first qualifying contribution: confirmed Clique points and qualified referral points. Own-audience referral points don’t take part. Each point takes part once only, and settlement never reduces your Connection Points.',
+    MONTH_CUTOFF_LINE,
     'Creator earnings: your simulated share of the advertising shown with your own posts. Advertising elsewhere in the app isn’t shared with creators, and nobody earns anything for viewing ads.',
   ],
   qualification: [

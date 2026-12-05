@@ -36,5 +36,6 @@ export const POINTS_COPY = {
   delayedDefault: 'Points added',
   /** Brief recognition on the chip, never a modal. */
   levelUp: (name: string) => `${name} reached`,
+  levelUpDetail: (level: number, name: string) => `Level ${level}, ${name}. Levels are recognition only.`,
   qualificationReached: (target: string) => `${target} reached. Splitpost reviews your account next.`,
 } as const

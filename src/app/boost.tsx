@@ -383,9 +383,11 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
   const steps = nextSteps(v, me, unseen)
   const atLimit = v.dailyLeft === 0
   const shownScore = useCountUp(v.score)
+  // With clique_loyalty on the levels are not shown (Boost status is per Clique creator, in My Split); consolidated, they are gone.
+  const boostOn = useConnection()?.boost != null
   return (
     <div className="grid gap-3" data-testid="boost-body" data-source={v.source}>
-      {/* 1 and 4: the score and how close to qualifying (no levels, Dec 5). */}
+      {/* 1 and 4: the score, the level (not once consolidated), and how close to qualifying. */}
       <section aria-labelledby="boost-score-title" className="relative grid gap-2.5 overflow-hidden rounded-[20px] bg-brand-600 p-4 text-paper" data-testid="boost-hero">
         <h2 id="boost-score-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
           {consolidated ? 'Your Connection Points' : 'Your Connection Score'}
@@ -394,6 +396,12 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
           <span className="font-display text-display font-extrabold leading-none tabular-nums" data-testid="boost-score" data-value={v.score}>
             {fmt(shownScore)}
           </span>
+          {v.levelName && !boostOn && !consolidated && (
+            <span className="rounded-full bg-sp-accent/25 px-2 py-0.5 text-caption font-semibold" data-testid="boost-level">
+              {v.level !== null && <span className="sr-only">Level {v.level}, </span>}
+              {v.levelName}
+            </span>
+          )}
         </p>
         {qualifyByPoints && (
           <div className="grid gap-1" data-testid="boost-qualify">
@@ -443,7 +451,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       {/* 2: why it matters, in one line; the rule behind an expandable. */}
       <Fold title="Why your score matters" testId="boost-why">
         <p>
-          Your score adds up the points you keep for supporting creators, and it never resets.
+          Your score adds up the points you keep for supporting creators, and it never resets.{consolidated ? '' : ' Levels are recognition.'}
           {qualifyByPoints && (
             <span data-testid="boost-why-target">
               {' '}
