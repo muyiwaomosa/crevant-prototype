@@ -1,4 +1,4 @@
-> **DRAFT for founder review, December 1, 2026. Not published, not approved, not reviewed by legal counsel.** Proposed replacement for `docs/policies/interim-1.0/REWARDS-RULES.md` (1.1-interim). Clause-by-clause comparison: [REWARDS-RULES-1.2-CHANGES.md](REWARDS-RULES-1.2-CHANGES.md). Before it is dropped in, remove this box, fill every FOUNDER TO CONFIRM field and the effective date, resolve every "[To be confirmed]" note, and remove "(DRAFT)" from the version line (see the CHANGES file, "Dropping it in"). Until then the app's policy registry treats this text as not publishable.
+> **DRAFT for founder and counsel review, December 5, 2026 (consolidated; replaces the December 1 draft). Not published, not approved, not reviewed by legal counsel.** Proposed replacement for `docs/policies/interim-1.0/REWARDS-RULES.md` (1.1-interim). Clause-by-clause comparison: [REWARDS-RULES-1.2-CHANGES.md](REWARDS-RULES-1.2-CHANGES.md). Before it is dropped in, remove this box, fill the effective date, resolve every [FOUNDER CONFIRM] and [COUNSEL] marker, and remove "(DRAFT)" from the version line (see the CHANGES file, "Dropping it in"). Until then the app's policy registry treats this text as not publishable.
 
 > **Interim Early Access Policy v1.2. Not reviewed by legal counsel.**
 
@@ -17,116 +17,103 @@ Version: 1.2-interim (DRAFT) | Effective date: [Effective date] | Operator: 1000
 
 ## What changed in version 1.2
 
-* **During the 60-day pilot, the overall daily limit (200 points) and the daily count for each activity are not applied.** Legitimate activity keeps earning points. Splitpost still works out what those limits would have held back, only to evaluate the pilot.
-* **The limit of 100 points a day from one creator's content still applies.** So do the hourly action limits, the eligibility rules, referral review, holds and moderation.
-* **Undoing a repost made from [Effective date] removes its points if they haven't been settled yet.** Settled points, and points for reposts made before [Effective date], are never taken back, and reposting the same post again never earns twice.
-* **If limits come back or change,** you'll be told in advance. It applies going forward only and never removes points already confirmed.
-* The monthly simulated pool stays fixed, so when more points take part, each point is worth less in the simulation.
-* Point values, the 2,500-point qualification target, the Clique ×5 and its 24-hour rule don't change. Likes still earn nothing.
-* Points you earned before this version keep the values and states they were given. Nothing is converted.
+* **Points now come from enjoying new posts by the creators in your Clique.** You earn 4 points for each new post from a Clique creator that you actually view (section 2), with no daily limit on these points.
+* **Showing up for a creator each week builds Boost.** A weekly bonus of 4 points at Boost and 10 points at Boost Plus, per creator, up to 100 bonus points a week (section 3).
+* **Likes, saves, comments, video completions, reposts, shares and publishing no longer earn points** from [Effective date]. Qualified referrals still earn 20 points.
+* **Points you already have stay exactly as they are.** Nothing is converted, repriced or taken away because of this change.
+* Up to 25 creators in your Clique earn at a time. A slot you free up by removing a creator becomes available again after 14 days, unless you removed them for safety reasons (section 4).
+* Points are still simulated, have no monetary value and can't be redeemed.
 
 ## 1. Connection Points
 
-Connection Points ("points") are how Splitpost recognizes contributions to the community. There is one kind of point.
+Connection Points ("points") are how Splitpost recognizes contributions to the community. There is one kind of point and one balance.
 
-* Every point you earn legitimately adds to your **lifetime Connection Score**. The score never resets, and points never expire.
-* Every point you earn legitimately from version 1.1 on also takes part in the **monthly simulated rewards** (section 5), from the day you earn it.
-* Every entry in your history names the rule version it was given under. Points given under these rules (version 1.2) carry the rule version **gam2-v2**.
+* Your balance shows every point you've earned legitimately: points earned under earlier versions, Clique points (sections 2 and 3) and referral points (section 7). Points still under review are shown separately until the review ends.
+* Points never expire. Every entry in your history says where it came from and which rule version it was given under. Clique points carry the rule version of the configuration in force, shown in Points activity.
+* [FOUNDER CONFIRM] **Connection Score, levels and qualification.** As built, your lifetime Connection Score, level and progress toward qualification (section 9) count only points earned under earlier versions and referral points. Clique points are in your balance but not in the score. Choose: keep this and say so here, or count Clique points toward the score (that needs a reviewed change before this version takes effect).
 
-## 2. How you earn points
+## 2. How you earn points: new posts from your Clique
 
-| Activity | Points | In your Clique (×5) | Daily count (not applied during the pilot, except referrals) |
-|---|---|---|---|
-| Save a post | 2 | 10 | 5 |
-| Meaningful comment (at least 20 visible characters) | 3 | 15 | 5 |
-| Watch a video through (section 3) | 3 | 15 | 5 |
-| Repost | 5 | 25 | 3 |
-| Share a post outside Splitpost that someone opens and engages with | 5 | 25 | 3 |
-| Qualified referral (section 4) | 20 | | 2 |
-| Liking a post, publishing a post, following, joining a Clique, opening a post, viewing or clicking an ad | 0 | | |
+You earn **4 points** for each post that meets all of these:
 
-* **Your Clique: five times the points.** The higher amount applies when the creator has been in your Clique **continuously for at least 24 hours**. Removing a creator and adding them again starts the 24 hours again. It never applies to earlier activity.
-* **Daily limits.**
-  * **One creator:** you can earn at most **100 points a day** from one creator's content. This limit applies during the pilot too.
-  * **Overall and per activity:** outside the pilot, you can earn at most **200 points a day**, and each activity earns only up to its daily count in the table. **During the 60-day pilot** (from [Pilot start date: FOUNDER TO CONFIRM] to [Pilot end date: FOUNDER TO CONFIRM]), Splitpost doesn't apply the 200 points a day or the daily counts for saves, comments, videos, reposts and shares, so legitimate activity keeps earning. The daily count for referrals still applies.
-  * After a limit that applies, you can keep taking part; it just doesn't earn points that day. Limits reset each day (Toronto time).
-  * **Other safeguards don't change during the pilot:** limits on how many actions you can take in an hour, everything under "What never earns" below, referral review (section 4), and reviews, holds and moderation (section 8).
-  * **Bringing limits back or changing them** follows section 11: going forward only, announced in advance, and never removing points already confirmed.
-* **Shares.** Sharing earns nothing by itself. A share earns points once, when another signed-in member opens your shared link on Splitpost and then saves, comments on, watches through or reposts the post. A like isn't enough.
-* **What never earns.**
-  * Your own content never earns you points.
-  * Each post earns once per activity: undoing and redoing never earns again.
-  * The same comment text earns once in 7 days.
-* **Undoing a repost.** This applies to reposts whose points were given under these rules (rule version gam2-v2), from [Effective date]. If you undo such a repost before its points are settled (section 5), its points are removed as a reversal (section 8), including the Clique ×5 amount and points under review, whose review then ends. Your Connection Score, level and progress toward qualification go down by the same amount; a qualification already recorded stays. Once the points are settled, they stay, and undoing removes only the repost. A repost you undo still counts toward that day's limits. Reposting the same post again never earns a second time. Undoing a repost whose points were given before [Effective date] never removes them. Points for a share outside Splitpost (above) aren't affected. [To be confirmed: while the monthly rewards settle nothing, for example without a funded pool, every undo is before settlement.]
-* **Points under review.** Points that Splitpost holds for an integrity review stay in your lifetime score, but count toward neither qualification nor the monthly rewards until the review ends.
-* **Removed content.** Content you delete, or content removed under the Community Standards, loses its points. Points restored after a successful appeal come back.
+* It's by a creator who is in your Clique when you view it, and that creator holds one of your earning slots (section 4).
+* It's **new**: published in the 7 days before your qualified view, and published after that creator joined your Clique. Posts from before they joined don't earn.
+* You gave it a **qualified view** (section 5), checked by Splitpost's server.
+* It isn't your own post, and it isn't from the official Splitpost account or from someone you've blocked or who blocked you.
 
-## 3. Watching a video through
+Each post earns once, ever. Viewing it again, or seeing an exact copy of it posted again, earns nothing more. A repost earns for the original post only, once.
 
-A video counts when at least 90% of it actually plays while Splitpost is visible on your screen. Videos shorter than 10 seconds don't count.
+**No ordinary limit on these 4 points.** Splitpost doesn't cap how many new Clique posts you can earn from in a day or a week. Reviews (section 6) and emergency pauses (section 8) still apply.
 
-* Skipping to the end, replaying the same part and playing in a hidden tab don't count. Sound isn't required.
-* Each video counts once. Your own videos never count.
-* Splitpost checks playback reports for consistency. This is not a measurement of your attention.
+**What doesn't earn:** liking, saving, commenting on, reposting or sharing a post; opening a post without a qualified view; following; joining a Clique; publishing; viewing or clicking an ad; how many followers anyone has.
 
-## 4. Referrals
+## 3. Boost: the weekly consistency bonus
 
-A referral **qualifies** when a person joins through your personal link, confirms they are 18 or older, verifies their email, and their own first follow is a creator other than you, and Splitpost approves it after a review. A qualified referral earns **20 points**, once per person.
+Boost recognizes members who keep coming back to a creator, measured against that creator's own posting pace.
+
+* **Building, then Boost, then Boost Plus.** Each week (Monday to Sunday, Toronto time) in which you give qualified views to at least half of a creator's new posts that week credits one week with that creator. When a creator posts fewer than 3 times in a week, their latest 3 posts are counted, so one post never decides it. With 1 credited week you reach **Boost**; with 4 you reach **Boost Plus**.
+* **The bonus:** at Boost, **+4 points**, and at Boost Plus, **+10 points** [FOUNDER CONFIRM: +10 at Boost Plus; the December 5 approval names the Boost of 4], once a week per creator, paid with the first eligible post of that creator you view that week. The week that builds your Boost never pays its own bonus.
+* **Weekly bonus budget:** at most **100 bonus points a week** across all your creators. After that, base points (section 2) keep coming; only the bonus stops until next week.
+* **Quiet weeks are fair.** A week in which the creator posts nothing doesn't count against you. Up to 2 weeks in any 12 in which you don't use Splitpost at all are paused too.
+* **Missed weeks.** The first 2 missed weeks within any 6 cost nothing. A further miss in that window lowers your progress with that creator by 2 credited weeks. It never resets to zero in one step.
+
+## 4. Earning slots and the replacement cooldown
+
+* Up to **25 creators** in your Clique earn at a time: the first 25 you added and still have.
+* If you remove a creator, that earning slot cools down for **14 days** [FOUNDER CONFIRM: provisional value] before another creator can use it. You can still add anyone to your Clique; they start earning when a slot is free.
+* **Safety removals cost no slot.** No cooldown applies when the creator blocked you or was suspended, or when you blocked or reported the creator within 24 hours of removing them and haven't added them back. Up to 3 such member safety removals in 30 days are exempt; after that, a removal cools like any other. Blocking and reporting are never limited.
+
+## 5. Qualified views
+
+A qualified view means the post was on your screen, at least half of it visible, while you were using Splitpost, for at least:
+
+| Post | Time needed |
+|---|---|
+| Text | Your reading time at 5 words a second, at least 3 seconds and at most 10 seconds |
+| Photo (one or several in a post) | 2 seconds |
+| Video | Half of the video actually playing, at most 30 seconds and at least 5 seconds |
+
+* The app reports when the post was visible; Splitpost's server decides. Time can't be more than the time that actually passed, and reports sent twice count once.
+* This is not a measurement of your attention or whether you read the post. [COUNSEL]
+* These thresholds are rule version **reading-v0**. [FOUNDER CONFIRM: approved as tested] A change gets a new version and applies going forward only.
+
+## 6. Reviews, holds and reversals
+
+* Suspicious activity leads to a review, not an assumption of guilt. Splitpost holds points for review only on one strong signal (for example automation, artificial playback, coordinated farming or duplicated content) or signals of at least two independent kinds. Lots of activity on its own is never a reason for a hold.
+* Points on hold are shown as pending with a review date, for up to 7 days. A person at Splitpost releases or declines them with a reason; no automatic decision is made about you. Points that are released count from then on.
+* Some limits protect the service: how many viewing sessions you can open at once and in an hour, and how many posts can qualify in a minute. Activity beyond them simply doesn't qualify.
+* We may reverse points given in error, for activity found ineligible or fraudulent, or for content hidden under the Community Standards. Reversals are new entries in your history, with a reason, and you can appeal.
+* Content you delete, or content removed under the Community Standards, loses its points. Points restored after a successful appeal come back.
+* Qualification can be revoked only by a documented, appealable decision when confirmed fraud was essential to it.
+
+## 7. Referrals
+
+A referral **qualifies** when a person joins through your personal link, confirms they are 18 or older, verifies their email, and their own first follow is a creator other than you, and Splitpost approves it after a review. A qualified referral earns **20 points**, once per person, at most 2 a day.
 
 * **Direct only.** You're credited only for people you refer yourself. There are no rewards for referrals by the people you referred, and no downstream or recruitment commissions.
 * One reward per person who joins. No self-referrals, second accounts or people acting for you.
 * Share your link only with adults you know who would want it. No spam or bulk messages.
-* A link can stop working when registration is paused or the early access limit (25 registrations) is reached. No points are owed for anyone who couldn't join.
-* You see how many people joined through your link, not who.
-* Recruiting is never required.
+* A link can stop working when registration is paused or the early access limit is reached. No points are owed for anyone who couldn't join.
+* You see how many people joined through your link, not who. Recruiting is never required.
 
-## 5. Monthly simulated rewards
+## 8. Pauses
 
-* **Every month,** Splitpost's simulated fan rewards pool is shared across the points of every member that haven't been settled yet, in whole cents. Points have no fixed value: a point is worth the pool divided by the points taking part. Points under review are left out until the review ends.
-* **The pool is fixed.** It doesn't grow when members earn more points. When more points take part, for example during the pilot without daily limits, each point is worth less.
-* **During the pilot,** the monthly rewards are simulated fan rewards only. Settling is a calculation in the simulation: nothing is paid out, and it creates no obligation to pay, hold or transfer anything.
-* **A month without funds** settles nothing, and your points carry forward unchanged to the next month. Funds that can't be shared out (for example, rounding) carry forward too.
-* **Settled once.** Points are never settled twice. Settling never reduces your Connection Score or your level.
-* **Creators** see the simulated share of advertising shown with their own posts, by month, marked Simulated. Advertising elsewhere in the app isn't shared with creators, and nobody earns anything for viewing ads.
-* These figures are calculated by Splitpost's internal simulation. They can go up or down, can be corrected, and may be zero. Nothing is held for you and no money moves.
+* Splitpost can pause all earning, pause only the weekly bonus, or set a daily ceiling for the whole platform or for one creator's posts, for economic or operational reasons. Each pause has a review date and lapses unless renewed.
+* While a pause applies, the points it affects are **not earned**: nothing is pending and nothing is owed later. Points you already have are never touched by a pause.
+* You must have accepted the current version of these Rules and the other Splitpost documents to earn. Activity while an acceptance is outstanding earns nothing and isn't owed later.
 
-## 6. Connection Score, levels and qualification
+## 9. Monthly simulated rewards, levels and qualification
 
-| Level | Name | Lifetime score |
-|---|---|---|
-| 1 | Member | 0 |
-| 2 | Connector | 100 |
-| 3 | Contributor | 500 |
-| 4 | Influencer | 2,500 |
-| 5 | Ambassador | 10,000 |
-| 6 | Champion | 25,000 |
+* [FOUNDER CONFIRM] **Monthly simulated rewards.** Points earned under earlier versions and referral points keep taking part in the monthly simulated fan rewards as described in version 1.1. As built, Clique points (sections 2 and 3) don't take part. Settling is a calculation in the simulation: nothing is paid out, and nothing is held for you.
+* **Levels are recognition only** (Member 0, Connector 100, Contributor 500, Influencer 2,500, Ambassador 10,000, Champion 25,000 lifetime score). They give no privileges, and your score never decides what appears in anyone's feed or Discover. There are no leaderboards.
+* **Supporters qualify** when their lifetime score reaches **2,500 points**, not counting points under review, while in good standing, and Splitpost approves it after an integrity review. **Creators qualify** with the one-time goals in version 1.1, unchanged. Qualification is one-time, never automatic, and has a recorded reason.
+* **Locked and Unlocked** stay as in version 1.1: labels on simulated figures only. Nothing is held, released, owed or paid, and **Paid** is not available.
 
-* **Levels are recognition only.** They give no privileges and no different reward percentages. Only reversals under section 8, including an undone repost (section 2), change your score or level. [To be confirmed: counsel]
-* **Supporters qualify** when their lifetime score reaches **2,500 points**, not counting points under review, while they are in good standing, and Splitpost approves it after an integrity review (manual during early access). There are no content or referral quotas.
-* **Creators qualify** for their simulated creator earnings with a one-time set of goals: 20 original posts; posts in 3 different weeks within 28 days; 100 genuine followers; 5 members keeping you in their Clique; 5 returning active supporters. Meeting every goal while in good standing puts you **Under review**, and you become **Qualified** only after an integrity review and Splitpost's approval.
-* Qualification is one-time, is never automatic, and has a recorded reason. Falling below the target later doesn't remove it. Advertising revenue or minimum earnings are never a requirement.
-* Your score never decides what appears in anyone's feed or in discovery, and there are no leaderboards.
+## 10. Support Intent
 
-## 7. Locked and Unlocked
+The **Support** button lets you indicate, without commitment, that you might support a creator. It is **not a payment or a pledge**: nothing is charged, now or later, and no payment details are asked for. You can withdraw it at any time. Creators see totals only.
 
-Your settled simulated rewards are recorded every month but shown as **Locked** until you qualify. When your qualification is approved, all of them are shown as **Unlocked** at once, except anything under review or corrected; after that, each month's rewards are unlocked as they settle. These are labels on simulated figures only. Locked or Unlocked, nothing is held, released, owed or paid, and **Paid** is not available.
+## 11. When it ends, and changes
 
-## 8. Reviews, holds and reversals
-
-* Suspicious activity leads to a review, not an assumption of guilt. Unusually high activity, for example during the pilot, can also lead to a review by a person at Splitpost; it never leads to an automatic decision. A hold pauses only the affected points or simulated figures where possible; an account-wide hold needs a documented reason.
-* We may reverse points given in error, for activity found ineligible or fraudulent, for content hidden under the Community Standards, or for a repost made under these rules and undone before its points were settled (section 2). Reversals are new entries in your history, with a reason, and you can appeal.
-* Qualification can be revoked only by a documented, appealable decision when confirmed fraud was essential to it.
-
-## 9. Support Intent
-
-The **Support** button lets you indicate, without commitment, that you might support a creator (for example, $3, $5 or $10 a month, or not sure yet). It is **not a payment or a pledge**: nothing is charged, now or later, and no payment details are asked for. You can withdraw it at any time. Creators see totals only.
-
-## 10. When it ends
-
-If you delete your account, your points and simulated amounts are cancelled. If early access or a later pilot ends, simulated balances end too and don't carry over to anything else unless new terms that you accept say so.
-
-## 11. Changes
-
-Changes to the point table, limits, levels or calculations get a new rule version, apply going forward only, and are published before they take effect. Points earned under an earlier version keep the values and states they were given.
-
-* **Earning limits during and after the pilot.** Splitpost may bring back the daily limits in section 2, or adjust any earning limit, including the 100 points a day from one creator. Any such change is documented, announced to members in advance, applies going forward only, and never removes points already confirmed. Reviews and reversals under section 8 are not affected by this.
+* If you delete your account, your points, Clique progress and simulated amounts are cancelled. If early access or a pilot ends, simulated balances end too and don't carry over unless new terms that you accept say so.
+* Changes to point values, Boost, slots, the cooldown, qualified view thresholds, limits or calculations get a new rule version, are announced before they take effect, apply going forward only, and never remove points already confirmed. Reviews and reversals under section 6 are not affected by this. [COUNSEL: whether a change needs fresh acceptance or only notice]
