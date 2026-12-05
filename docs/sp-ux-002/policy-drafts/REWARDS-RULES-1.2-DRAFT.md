@@ -52,7 +52,7 @@ Each post earns once, ever. Viewing it again, or seeing an exact copy of it post
 Boost recognizes members who keep coming back to a creator, measured against that creator's own posting pace.
 
 * **Building, then Boost, then Boost Plus.** Each week (Monday to Sunday, Toronto time) in which you give qualified views to at least half of a creator's new posts that week credits one week with that creator. When a creator posts fewer than 3 times in a week, their latest 3 posts are counted, so one post never decides it. With 1 credited week you reach **Boost**; with 4 you reach **Boost Plus**.
-* **The bonus:** at Boost, **+4 points**, and at Boost Plus, **+10 points** [FOUNDER CONFIRM: +10 at Boost Plus; the December 5 approval names the Boost of 4], once a week per creator, paid with the first eligible post of that creator you view that week. The week that builds your Boost never pays its own bonus.
+* **The bonus:** at Boost, **+4 points**, and at Boost Plus, **+10 points**, once a week per creator, paid with the first eligible post of that creator you view that week. The week that builds your Boost never pays its own bonus.
 * **Weekly bonus budget:** at most **100 bonus points a week** across all your creators. After that, base points (section 2) keep coming; only the bonus stops until next week.
 * **Quiet weeks are fair.** A week in which the creator posts nothing doesn't count against you. Up to 2 weeks in any 12 in which you don't use Splitpost at all are paused too.
 * **Missed weeks.** The first 2 missed weeks within any 6 cost nothing. A further miss in that window lowers your progress with that creator by 2 credited weeks. It never resets to zero in one step.
@@ -60,7 +60,7 @@ Boost recognizes members who keep coming back to a creator, measured against tha
 ## 4. Earning slots and the replacement cooldown
 
 * Up to **25 creators** in your Clique earn at a time: the first 25 you added and still have.
-* If you remove a creator, that earning slot cools down for **14 days** [FOUNDER CONFIRM: provisional value] before another creator can use it. You can still add anyone to your Clique; they start earning when a slot is free.
+* If you remove a creator, that earning slot cools down for **14 days** (a provisional value that may change, going forward only) before another creator can use it. You can still add anyone to your Clique; they start earning when a slot is free.
 * **Safety removals cost no slot.** No cooldown applies when the creator blocked you or was suspended, or when you blocked or reported the creator within 24 hours of removing them and haven't added them back. Up to 3 such member safety removals in 30 days are exempt; after that, a removal cools like any other. Blocking and reporting are never limited.
 
 ## 5. Qualified views
@@ -71,11 +71,11 @@ A qualified view means the post was on your screen, at least half of it visible,
 |---|---|
 | Text | Your reading time at 5 words a second, at least 3 seconds and at most 10 seconds |
 | Photo (one or several in a post) | 2 seconds |
-| Video | Half of the video actually playing, at most 30 seconds and at least 5 seconds |
+| Video | Half of the video actually playing, at most 30 seconds and at least 5 seconds. A video shorter than 5 seconds qualifies when it plays all the way through |
 
 * The app reports when the post was visible; Splitpost's server decides. Time can't be more than the time that actually passed, and reports sent twice count once.
 * This is not a measurement of your attention or whether you read the post. [COUNSEL]
-* These thresholds are rule version **reading-v0**. [FOUNDER CONFIRM: approved as tested] A change gets a new version and applies going forward only.
+* These thresholds are provisional, for the early access pilot, and will be refined from what the pilot shows. They measure qualified viewing, not whether a post made a difference to you. A change gets a new rule version and applies going forward only.
 
 ## 6. Reviews, holds and reversals
 

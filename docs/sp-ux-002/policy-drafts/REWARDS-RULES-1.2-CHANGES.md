@@ -60,11 +60,9 @@ check 072).
 
 ## 3. For counsel and the founder
 
-1. **[FOUNDER CONFIRM]** Boost Plus +10 (R6).
-2. **[FOUNDER CONFIRM]** reading-v0 approved as tested (R8). The stored flag
-   `sim.reading_rules.approved` stays false; it is informational (no function
-   refuses on it) and is reconciled in the activation plan, not here.
-3. **[FOUNDER CONFIRM]** 14-day cooldown kept provisional (R7).
+1. Decided Dec 5 (D1): Boost Plus +10 (R6) and the 14-day cooldown, provisional (R7).
+2. Decided Dec 5 (D2): the thresholds, provisional for the pilot, signals of qualified viewing and not proof of impact; videos under 5 s qualify when played in full (R8). The stored flag is reconciled by the Wave 2 migration (D4).
+3. (merged into 1)
 4. **[FOUNDER CONFIRM]** Clique points and the Connection Score, levels and
    2,500 qualification (R4). As built they don't count, so after the handover
    supporters progress toward qualification only through referrals.
