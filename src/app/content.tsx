@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, ChevronDown, ExternalLink, Hash, Link as LinkIcon, Pencil, Repeat2, Share as ShareIcon } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Hash, Link as LinkIcon, Pencil, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
 import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import {
@@ -24,6 +24,7 @@ import { useRecognize } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
+import { topicIcon } from './topicIcons'
 
 /**
  * Content (IP-4a, 20261202000000): post topics, saves, reposts and editing.
@@ -267,15 +268,27 @@ function useCreatorTopicSuggestions(enabled: boolean): string[] {
   return topics
 }
 
-const FIRST_SUBJECTS = 6
+/** One topic in the sheet: its key, its label, the key its icon goes by and what choosing it means. */
+type TopicChoice = { key: string; label: string; icon: string; pick: () => PostCategory }
+
+const searchable = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+
+/** Whether a topic matches what was typed in the sheet's search: its name, or its key (the slug or interest id). */
+export function topicMatches(choice: { key: string; label: string; synonyms?: string[] }, query: string): boolean {
+  const q = searchable(query.trim())
+  if (!q) return true
+  return [choice.label, choice.key.replace(/^int\./, ''), ...(choice.synonyms ?? [])].some((s) => searchable(s).includes(q))
+}
 
 /**
- * The Subject picker (founder, Dec 5, 2026): one optional tap. The creator's
- * own registration choices come first as suggestions, never preselected;
- * "More subjects" shows all of them. "Add detail" opens up to two more
- * specific topics and what the post mainly does, both optional. Before
- * 20270117000000, or while labels are switched off, it offers the legacy
- * topics the same way.
+ * The topic section of the composer and the editor (SP-UX-003 UX-03,
+ * replacing the Subject chips). "What is your post about?": one topic, chosen
+ * in a sheet (the creator's own registration choices first under "Your
+ * topics", never preselected, then every topic in a grid); "Add tags": up to
+ * two of the more specific topics under the chosen one, from the taxonomy
+ * (never free text); "What are you sharing?": what the post mainly does. All
+ * optional. Before 20270117000000, or while labels are switched off, the sheet
+ * offers the legacy topics the same way, with no tags or purpose.
  */
 export function SubjectPicker({
   value,
@@ -292,123 +305,223 @@ export function SubjectPicker({
   describedBy?: string
 }) {
   const legacySuggestions = useCreatorTopicSuggestions(options === null)
-  const [more, setMore] = useState(false)
-  const [detail, setDetail] = useState(() => value.labels.topics.length > 0 || value.labels.purpose !== null)
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [adding, setAdding] = useState(false)
+  const fieldId = useId()
+  const searchId = useId()
+  const tagsId = useId()
+  const tagListId = useId()
+  const purposeId = useId()
   const { labels } = value
-  // A post that already has detail (the editor, once its labels arrive) shows it.
-  const hasDetail = labels.topics.length > 0 || labels.purpose !== null
-  useEffect(() => {
-    if (hasDetail) setDetail(true)
-  }, [hasDetail])
-  // Each chip: its key, its label and what choosing it means.
-  type Choice = { key: string; label: string; pick: () => PostCategory }
-  let choices: Choice[]
+  let choices: TopicChoice[]
   let chosen: string | null
   let suggested: string[]
   if (options) {
+    // A new topic keeps only the tags under it (none, in practice) and the purpose.
+    const under = (subject: string) => labels.topics.filter((t) => options.topics.some((o) => o.id === t && o.subject === subject))
     choices = options.subjects.map((x) => ({
       key: x.id,
       label: x.label,
-      pick: () => ({ topic: x.legacySlug ?? '', labels: { subject: x.id, topics: [], purpose: labels.purpose } }),
+      icon: x.legacySlug ?? x.id,
+      pick: () => ({ topic: x.legacySlug ?? '', labels: { subject: x.id, topics: under(x.id), purpose: labels.purpose } }),
     }))
     chosen = labels.subject ?? options.subjects.find((x) => x.legacySlug !== null && x.legacySlug === value.topic)?.id ?? null
     suggested = options.suggested.subjects
   } else {
-    choices = topics.map((t) => ({ key: t.slug, label: t.label, pick: () => ({ topic: t.slug, labels: NO_LABELS }) }))
+    choices = topics.map((t) => ({ key: t.slug, label: t.label, icon: t.slug, pick: () => ({ topic: t.slug, labels: NO_LABELS }) }))
     chosen = value.topic || null
     suggested = legacySuggestions
   }
-  const known = new Set(choices.map((c) => c.key))
-  const first = suggested.filter((k) => known.has(k))
-  const head = first.length > 0 ? first : choices.slice(0, FIRST_SUBJECTS).map((c) => c.key)
-  const rank = (k: string) => (head.includes(k) ? head.indexOf(k) : head.length)
-  const shown = more ? choices : choices.filter((c) => head.includes(c.key) || c.key === chosen).sort((a, b) => rank(a.key) - rank(b.key))
+  const current = choices.find((c) => c.key === chosen) ?? null
+  const byKey = new Map(choices.map((c) => [c.key, c]))
+  const yours = suggested.map((k) => byKey.get(k)).filter((c): c is TopicChoice => c !== undefined)
+  const found = choices.filter((c) => topicMatches(c, query))
   const clear = () => onChange({ topic: '', labels: { subject: null, topics: [], purpose: labels.purpose } })
   const subjectTopics = options && chosen ? options.topics.filter((t) => t.subject === chosen) : []
   const purposes = options?.purposes ?? []
-  const canDetail = options !== null && (subjectTopics.length > 0 || purposes.length > 0)
   const suggestedFirst = <T extends { id: string }>(rows: T[], first: string[]) =>
     [...rows].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)))
-  return (
-    <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy} data-testid="subject-picker">
-      <legend className="text-meta font-semibold text-ink-700">
-        Subject <span className="font-normal text-ink-500">(optional)</span>
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {shown.map((c) => (
-          <PickChip key={c.key} on={c.key === chosen} onClick={() => (c.key === chosen ? clear() : onChange(c.pick()))}>
-            {c.label}
-          </PickChip>
-        ))}
-        {(more || choices.length > shown.length) && (
-          <button
-            type="button"
-            aria-expanded={more}
-            onClick={() => setMore((m) => !m)}
-            className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
-          >
-            {more ? 'Fewer subjects' : 'More subjects'}
-            <ChevronDown className={clsx('h-4 w-4 transition-transform', more && 'rotate-180')} aria-hidden="true" />
-          </button>
+  const tags = labels.topics.map((id) => options?.topics.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => t !== undefined)
+  const offered = suggestedFirst(subjectTopics, options?.suggested.topics ?? []).filter((t) => !labels.topics.includes(t.id))
+  const full = labels.topics.length >= MAX_POST_TOPICS
+  const setTags = (next: string[]) => {
+    // The list folds away once the limit is reached; Add a tag opens it again after a removal.
+    if (next.length >= MAX_POST_TOPICS) setAdding(false)
+    onChange({ topic: value.topic, labels: { ...labels, subject: chosen, topics: next } })
+  }
+  const close = () => {
+    setOpen(false)
+    setQuery('')
+  }
+  const choose = (c: TopicChoice) => {
+    if (c.key === chosen) return clear()
+    onChange(c.pick())
+    setAdding(false)
+    close()
+  }
+  const CurrentIcon = current ? topicIcon(current.icon) : null
+  const tile = (c: TopicChoice) => {
+    const on = c.key === chosen
+    const Icon = topicIcon(c.icon)
+    return (
+      <button
+        key={c.key}
+        type="button"
+        aria-pressed={on}
+        onClick={() => choose(c)}
+        className={clsx(
+          'relative flex min-h-[92px] min-w-0 flex-col items-start justify-between gap-2 rounded-2xl border p-3 text-left text-sm font-semibold leading-snug text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300',
+          on ? 'border-brand-700 bg-brand-50 ring-1 ring-brand-700' : 'border-ink-200 bg-white hover:border-ink-300',
         )}
+      >
+        <span className="grid size-10 place-items-center rounded-full bg-ink-50 text-brand-700" aria-hidden="true">
+          <Icon className="size-5" />
+        </span>
+        <span className="min-w-0 break-words">{c.label}</span>
+        {on && (
+          <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-brand-700 text-white" aria-hidden="true">
+            <Check className="size-3.5" />
+          </span>
+        )}
+      </button>
+    )
+  }
+  return (
+    <fieldset className="min-w-0 space-y-4" aria-describedby={describedBy} data-testid="subject-picker">
+      <legend className="mb-3 text-body font-bold text-ink-900">What is your post about?</legend>
+      <div className="space-y-1.5">
+        <p id={fieldId} className="text-meta font-semibold text-ink-700">
+          Choose a topic
+        </p>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={current ? `Choose a topic, ${current.label} chosen` : 'Choose a topic'}
+          onClick={() => setOpen(true)}
+          className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-ink-200 bg-white px-3 py-2 text-left hover:border-ink-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          data-testid="topic-field"
+        >
+          {current && CurrentIcon ? (
+            <span className="inline-flex min-w-0 items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-800">
+              <CurrentIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 truncate">{current.label}</span>
+            </span>
+          ) : (
+            <span className="px-1 text-body text-ink-400">Choose a topic</span>
+          )}
+          <ChevronDown className="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+        </button>
       </div>
-      {canDetail && (
-        <div className="space-y-2">
-          <button
-            type="button"
-            aria-expanded={detail}
-            onClick={() => setDetail((d) => !d)}
-            className="inline-flex min-h-11 items-center gap-1 text-meta font-semibold text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
-          >
-            Add detail (optional)
-            <ChevronDown className={clsx('h-4 w-4 transition-transform', detail && 'rotate-180')} aria-hidden="true" />
-          </button>
-          {detail && (
-            <div className="space-y-3 rounded-2xl bg-ink-50 p-3" data-testid="label-detail">
-              {subjectTopics.length > 0 && (
-                <div role="group" aria-label={`More specific, up to ${MAX_POST_TOPICS}`} className="space-y-1.5">
-                  <p className="text-meta font-semibold text-ink-700">More specific (up to {MAX_POST_TOPICS})</p>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestedFirst(subjectTopics, options?.suggested.topics ?? []).map((t) => {
-                      const on = labels.topics.includes(t.id)
-                      return (
-                        <PickChip
-                          key={t.id}
-                          on={on}
-                          disabled={!on && labels.topics.length >= MAX_POST_TOPICS}
-                          onClick={() =>
-                            onChange({
-                              topic: value.topic,
-                              labels: { ...labels, subject: chosen, topics: on ? labels.topics.filter((x) => x !== t.id) : [...labels.topics, t.id] },
-                            })
-                          }
-                        >
-                          {t.label}
-                        </PickChip>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-              {purposes.length > 0 && (
-                <div role="group" aria-label="This post mainly" className="space-y-1.5">
-                  <p className="text-meta font-semibold text-ink-700">This post mainly…</p>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestedFirst(purposes, options?.suggested.purposes ?? []).map((x) => {
-                      const on = labels.purpose === x.id
-                      return (
-                        <PickChip key={x.id} on={on} onClick={() => onChange({ topic: value.topic, labels: { ...labels, subject: chosen, purpose: on ? null : x.id } })}>
-                          {x.label}
-                        </PickChip>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
+      {current && subjectTopics.length > 0 && (
+        <div role="group" aria-labelledby={tagsId} className="space-y-1.5" data-testid="post-tags">
+          <p id={tagsId} className="text-meta font-semibold text-ink-700">
+            Add tags <span className="font-normal text-ink-500">(optional)</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink-200 bg-white p-2">
+            {tags.map((t) => (
+              <span key={t.id} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-ink-100 pl-3 text-sm font-semibold text-ink-800" data-testid="tag-chip">
+                {t.label}
+                <button
+                  type="button"
+                  aria-label={`Remove tag ${t.label}`}
+                  onClick={() => setTags(labels.topics.filter((x) => x !== t.id))}
+                  className="grid size-9 place-items-center rounded-full text-ink-500 hover:bg-ink-200 hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            {full ? (
+              <span className="px-2 text-meta text-ink-500">Up to {MAX_POST_TOPICS} tags</span>
+            ) : (
+              <button
+                type="button"
+                aria-expanded={adding}
+                aria-controls={tagListId}
+                onClick={() => setAdding((a) => !a)}
+                className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-body text-ink-500 hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+              >
+                <Plus className="size-4" aria-hidden="true" /> Add a tag
+              </button>
+            )}
+          </div>
+          {adding && !full && offered.length > 0 && (
+            <div id={tagListId} role="group" aria-label={`Tags under ${current.label}`} className="flex flex-wrap gap-2 pt-1" data-testid="tag-options">
+              {offered.map((t) => (
+                <PickChip key={t.id} on={false} onClick={() => setTags([...labels.topics, t.id])}>
+                  {t.label}
+                </PickChip>
+              ))}
             </div>
           )}
         </div>
       )}
+      <p className="flex items-center gap-1.5 text-meta text-ink-600">
+        <Compass className="size-4 shrink-0 text-brand-600" aria-hidden="true" />
+        Help the right people discover your post.
+      </p>
+      {purposes.length > 0 && (
+        <div role="group" aria-labelledby={purposeId} className="space-y-2 border-t border-hairline pt-4">
+          <p id={purposeId} className="text-body font-bold text-ink-900">
+            What are you sharing?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {suggestedFirst(purposes, options?.suggested.purposes ?? []).map((x) => {
+              const on = labels.purpose === x.id
+              return (
+                <PickChip key={x.id} on={on} onClick={() => onChange({ topic: value.topic, labels: { ...labels, subject: chosen, purpose: on ? null : x.id } })}>
+                  {x.label}
+                </PickChip>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      <Sheet
+        open={open}
+        onClose={close}
+        title="Choose a topic"
+        footer={
+          <button type="button" onClick={close} className={clsx(buttonClass('primary'), 'w-full')}>
+            Done
+          </button>
+        }
+      >
+        <div className="space-y-4" data-testid="topic-sheet">
+          <div className="relative">
+            <label htmlFor={searchId} className="sr-only">
+              Search topics
+            </label>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+            <input
+              id={searchId}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search topics"
+              autoComplete="off"
+              // Inside the composer's form: Enter searches, it never posts.
+              onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+              className="block h-12 w-full rounded-full border border-transparent bg-ink-50 pl-11 pr-4 text-body text-ink-900 outline-none placeholder:text-ink-500 focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
+            />
+          </div>
+          {!query.trim() && yours.length > 0 && (
+            <section aria-label="Your topics" className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-600">Your topics</h3>
+              <div className="grid grid-cols-3 gap-2">{yours.map(tile)}</div>
+            </section>
+          )}
+          <section aria-label="All topics" className="space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-600">All topics</h3>
+            {found.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">{found.map(tile)}</div>
+            ) : (
+              <p className="text-sm text-ink-600">No topics match “{query.trim()}”.</p>
+            )}
+          </section>
+        </div>
+      </Sheet>
     </fieldset>
   )
 }

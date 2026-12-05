@@ -330,7 +330,7 @@ export function PreferencesSetup({ initial, flow, onDone }: { initial: MyDetails
     intro: ['What would you like to do on Splitpost?', 'Choose any that fit, or skip. Every account can do all three, whatever you pick.'],
     matters: ['What matters to you?', 'Everyday interests, big things in life, or both. Pick as many as you like.'],
     now: ['What are you interested in right now?', 'Pick up to three to see a little more of for now. Everything else you chose still shows.'],
-    share: ['What do you love to share?', 'Pick the subjects you expect to post about. You can still post about anything, any time.'],
+    share: ['What do you love to share?', 'Pick the topics you expect to post about. You can still post about anything, any time.'],
     purpose: ['What kind of posts do you like to make?', 'Choose any. Teaching, everyday moments and pure fun are all equally welcome.'],
     people: ['People you might like', `Follow a few to fill your Home.${flow.loyalty ? ' Add your favourites to your Clique later to start earning points.' : ''}`],
   }

@@ -25,12 +25,11 @@
 // violations. Run by scripts/e2e/auth-journey.sh.
 const { journey } = require('./lib/stakeholder.cjs')
 
-// The composer's Subject chips (20270117000000): open "More subjects" when shown, then choose the subject by name.
-async function pickSubject(page, name) {
+// The composer's topic (SP-UX-003 UX-03): "Choose a topic" opens the sheet; a tile under All topics chooses it.
+async function pickTopic(page, name) {
   const picker = page.getByTestId('subject-picker')
-  const more = picker.getByRole('button', { name: 'More subjects' })
-  if (await more.count()) await more.click()
-  await picker.getByRole('button', { name }).first().click()
+  await picker.getByRole('button', { name: /^Choose a topic/ }).click()
+  await picker.getByRole('dialog', { name: 'Choose a topic' }).getByRole('region', { name: 'All topics' }).getByRole('button', { name }).first().click()
 }
 
 const J = journey('Creator journey', 'Creator-Journey-42-pass')
@@ -98,8 +97,8 @@ J.run(async (browser) => {
   await screenChecks(cleo.page, 'Create with the first-post guide')
   const postText = `Tonight: a 20-minute lemon pasta ${RUN}`
   await cleo.page.getByLabel('Write a post').fill(postText)
-  await pickSubject(cleo.page, /^Food/)
-  await cleo.page.getByRole('button', { name: 'Post', exact: true }).click()
+  await pickTopic(cleo.page, /^Food/)
+  await cleo.page.getByRole('button', { name: 'Publish', exact: true }).click()
   // SP-UX-002 UX-46: Home, then View post in the confirmation.
   await cleo.page.waitForURL(`${APP}/app`)
   await cleo.page.getByRole('button', { name: 'View post' }).click()

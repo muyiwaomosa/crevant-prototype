@@ -93,7 +93,7 @@ import { AdsManagePage, campaignStory } from './ads'
 import { ControlCenterPage, InsightsPage, attentionStory, contributionStory, founderStory, moneyStory, overviewCsv, retentionStory } from './insights'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage, featureFor } from './feedback'
 import { fitWithin } from './photoPrep'
-import { addMediaLabel, mediaKindOf } from './media'
+import { mediaKindOf } from './media'
 import { VideoTestPage, clampRatio } from './video'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it.
@@ -3149,6 +3149,16 @@ describe('profile pictures (20261125000000)', () => {
   })
 })
 
+/**
+ * SP-UX-003 UX-03: chooses a topic the way a member does: the "Choose a topic"
+ * field opens the sheet, and a tile under "All topics" chooses it (and closes the sheet).
+ */
+async function pickTopic(name: string | RegExp, scope: ReturnType<typeof within> | typeof screen = screen) {
+  fireEvent.click(await scope.findByRole('button', { name: /^Choose a topic/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Choose a topic' }))
+  fireEvent.click(within(sheet.getByRole('region', { name: 'All topics' })).getByRole('button', { name }))
+}
+
 describe('feed and posting', () => {
   it('starts quiet, points to Discover, and shows your own post after posting', async () => {
     const { api } = fakeApi()
@@ -3163,7 +3173,7 @@ describe('feed and posting', () => {
     expect(screen.queryByLabelText('Write a post')).toBeNull()
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: '  My first post  ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('My first post')).toBeTruthy()
   })
 
@@ -3209,9 +3219,9 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Sent on a bad connection' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(ids).toHaveLength(2))
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/)
     expect(ids[1]).toBe(ids[0])
@@ -3236,15 +3246,15 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'First draft' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Second draft' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByText('Second draft')
     // Publishing returns to Home (UX-46); the next one starts again from Create.
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Another post' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByText('Another post')
     expect(ids).toHaveLength(3)
     expect(new Set(ids).size).toBe(3)
@@ -4307,7 +4317,7 @@ describe('photo posts (Build 5.3)', () => {
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'Add photo' })).toBeNull()
     fireEvent.change(screen.getByRole('textbox', { name: 'Write a post' }), { target: { value: 'Words only' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Words only')).toBeTruthy()
     expect(f.photo.calls).toEqual([])
   })
@@ -4318,8 +4328,8 @@ describe('photo posts (Build 5.3)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
     choose()
     expect(await screen.findByRole('img', { name: "The photo you're adding" })).toBeTruthy()
-    expect(screen.getByRole('textbox', { name: 'Write a post' }).getAttribute('placeholder')).toBe('Add a caption (optional)')
-    const post = screen.getByRole('button', { name: 'Post' })
+    expect(screen.getByRole('textbox', { name: 'Write a post' }).getAttribute('placeholder')).toBe("What's on your mind?")
+    const post = screen.getByRole('button', { name: 'Publish' })
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
@@ -4338,7 +4348,7 @@ describe('photo posts (Build 5.3)', () => {
     expect(within(card).queryByText((_, el) => el?.tagName === 'P' && el.textContent === '')).toBeNull()
   })
 
-  it('with a photo: the preview, then Change photo and Remove photo, then one caption field, then Post; no other inputs', async () => {
+  it('with a photo: the text field, then the preview, Change photo and Remove photo, then Publish; no other inputs', async () => {
     const f = fakeApi('me', { photos: true })
     renderApp('/app/new', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
@@ -4347,15 +4357,15 @@ describe('photo posts (Build 5.3)', () => {
     const change = screen.getByRole('button', { name: 'Change photo' })
     const remove = screen.getByRole('button', { name: 'Remove photo' })
     const caption = screen.getByRole('textbox', { name: 'Write a post' })
-    const post = screen.getByRole('button', { name: 'Post' })
+    const post = screen.getByRole('button', { name: 'Publish' })
     const form = caption.closest('form')!
     // One writing field only: no description, alt text or tags.
     expect(within(form).getAllByRole('textbox')).toEqual([caption])
     expect(within(form).queryByLabelText(/description|alt text|tag/i)).toBeNull()
     // Add photo becomes Change photo; it isn't shown twice.
     expect(within(form).queryByRole('button', { name: 'Add photo' })).toBeNull()
-    // Reading and keyboard (Tab) order: preview, Change photo, Remove photo, caption, Post.
-    const order = [preview, change, remove, caption, post]
+    // Reading and keyboard (Tab) order (SP-UX-003 UX-02): text, preview, Change photo, Remove photo, Publish.
+    const order = [caption, preview, change, remove, post]
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
@@ -4387,12 +4397,55 @@ describe('photo posts (Build 5.3)', () => {
     expect(after.value).toBe('Morning at the canal')
     // The same field throughout (nothing remounted), back to the text composer.
     expect(after).toBe(caption)
-    expect(after.getAttribute('placeholder')).not.toBe('Add a caption (optional)')
+    expect(after.getAttribute('placeholder')).toBe("What's on your mind?")
     expect(screen.getByRole('button', { name: 'Add photo' })).toBeTruthy()
     // It still posts as text only.
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Morning at the canal')).toBeTruthy()
     expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(0)
+  })
+
+  it('SP-UX-003 UX-02: Create reads identity, text, Add photo / Add video, media, topic, then Publish last', async () => {
+    const f = fakeApi('me', { photos: true, video: true })
+    renderApp('/app/new', f.api)
+    const publish = await screen.findByRole('button', { name: 'Publish' })
+    const form = publish.closest('form')!
+    await within(form).findByRole('button', { name: 'Add video' })
+    await within(form).findByRole('group', { name: 'What is your post about?' })
+    const text = within(form).getByRole('textbox', { name: 'Write a post' })
+    expect(text.getAttribute('placeholder')).toBe("What's on your mind?")
+    const sections = () => [...form.querySelectorAll('[data-composer-section]')].map((el) => el.getAttribute('data-composer-section'))
+    expect(sections()).toEqual(['identity', 'text', 'media-actions', 'topic', 'publish'])
+    // Publish is the last control in the form, so it is last in Tab order too.
+    const controls = [...form.querySelectorAll('button, textarea, input:not([tabindex="-1"]), a[href]')]
+    expect(controls[controls.length - 1]).toBe(publish)
+    expect(within(form).getByRole('button', { name: 'Add photo' })).toBeTruthy()
+    // With a photo: the preview sits between the actions' place and the topic.
+    fireEvent.click(within(form).getByRole('button', { name: 'Add photo' }))
+    choose()
+    await screen.findByRole('img', { name: "The photo you're adding" })
+    expect(sections()).toEqual(['identity', 'text', 'media', 'topic', 'publish'])
+  })
+
+  it('SP-UX-003 UX-02: with video posting off, only Add photo is offered', async () => {
+    const f = fakeApi('me', { photos: true })
+    renderApp('/app/new', f.api)
+    expect(await screen.findByRole('button', { name: 'Add photo' })).toBeTruthy()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Add video' })).toBeNull()
+  })
+
+  it('text typed first survives adding a photo: the same field, the same words', async () => {
+    const f = fakeApi('me', { photos: true })
+    renderApp('/app/new', f.api)
+    const field = (await screen.findByRole('textbox', { name: 'Write a post' })) as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: 'Sunday sourdough, attempt 14' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add photo' }))
+    choose()
+    await screen.findByRole('img', { name: "The photo you're adding" })
+    const after = screen.getByRole('textbox', { name: 'Write a post' }) as HTMLTextAreaElement
+    expect(after).toBe(field)
+    expect(after.value).toBe('Sunday sourdough, attempt 14')
   })
 
   it('a saved photo description is the image alt text only, never a visible second caption', async () => {
@@ -4420,10 +4473,10 @@ describe('photo posts (Build 5.3)', () => {
     choose()
     await screen.findByRole('img', { name: "The photo you're adding" })
     fireEvent.change(screen.getByRole('textbox', { name: 'Write a post' }), { target: { value: 'Sunset' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/couldn't reach Splitpost/)
     delete f.failures.createPhotoPost
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Sunset')).toBeTruthy()
     const publishes = f.photo.calls.filter((c) => c.startsWith('publish'))
     expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(1)
@@ -4439,10 +4492,10 @@ describe('photo posts (Build 5.3)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
     choose()
     await screen.findByRole('img', { name: "The photo you're adding" })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect((await screen.findByRole('alert')).textContent).toBe("We couldn't upload your photo right now. Please try again.")
     delete f.failures.uploadPhoto
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(f.posts.filter((p) => p.media)).toHaveLength(1))
     expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(2)
   })
@@ -4535,8 +4588,8 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const fake = fakeApi()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'My weekly budget, explained' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Money & business' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await pickTopic('Money & business')
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
     fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     expect(await screen.findByTestId('post-topic')).toBeTruthy()
@@ -4654,7 +4707,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const editor = within(screen.getByTestId('post-editor'))
     fireEvent.change(editor.getByLabelText('Edit your post'), { target: { value: 'Final version' } })
-    fireEvent.click(editor.getByRole('button', { name: 'Tech' }))
+    await pickTopic('Tech', editor)
     expect(editor.getByText(/People will see that this post was edited/)).toBeTruthy()
     fireEvent.click(editor.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Final version')).toBeTruthy()
@@ -5234,9 +5287,9 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/new', fake.api)
     const prompt = await screen.findByTestId('topic-prompt')
     expect(prompt.textContent).toBe('Add a topic so new people can find this')
-    const picker = screen.getByRole('group', { name: /Subject/ })
+    const picker = screen.getByRole('group', { name: 'What is your post about?' })
     expect(picker.getAttribute('aria-describedby')).toBe(prompt.id)
-    fireEvent.click(within(picker).getByRole('button', { name: 'Food & cooking' }))
+    await pickTopic('Food & cooking')
     expect(screen.queryByTestId('topic-prompt')).toBeNull()
   })
 })
@@ -5264,77 +5317,143 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     ],
     suggested: { subjects: ['int.career'], topics: ['top.leadership'], purposes: ['pur.story'] },
   })
-  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+  const sheet = async () => within(await screen.findByRole('dialog', { name: 'Choose a topic' }))
+  const openSheet = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Choose a topic/ }))
+    return sheet()
+  }
+  const tiles = (s: ReturnType<typeof within>, region: string) =>
+    within(s.getByRole('region', { name: region })).getAllByRole('button').map((b) => b.textContent)
 
-  it('suggestions come first and nothing is chosen for the creator; More subjects shows the rest', async () => {
+  it('the topic section uses Topic wording: the heading, the field, the helper line and What are you sharing?', async () => {
     const fake = fakeApi()
     fake.labels.options = options()
     renderApp('/app/new', fake.api)
-    const picker = await screen.findByRole('group', { name: /Subject/ })
-    await waitFor(() => expect(within(picker).getAllByRole('button', { pressed: false })[0].textContent).toBe('Career'))
-    // Only the suggestion shows until the creator asks for more; nothing is preselected.
-    expect(within(picker).queryByRole('button', { name: 'Relationships' })).toBeNull()
-    expect(within(picker).queryAllByRole('button', { pressed: true })).toEqual([])
-    fireEvent.click(within(picker).getByRole('button', { name: 'More subjects' }))
-    expect(within(picker).getByRole('button', { name: 'Relationships' })).toBeTruthy()
-    expect(within(picker).queryAllByRole('button', { pressed: true })).toEqual([])
-    // Detail stays folded away until asked for.
-    expect(screen.queryByTestId('label-detail')).toBeNull()
+    const picker = within(await screen.findByRole('group', { name: 'What is your post about?' }))
+    expect(picker.getByText('Choose a topic', { selector: 'p' })).toBeTruthy()
+    expect(picker.getByText('Help the right people discover your post.')).toBeTruthy()
+    expect(picker.getByRole('group', { name: 'What are you sharing?' })).toBeTruthy()
+    // Tags appear once a topic with specific topics under it is chosen.
+    expect(picker.queryByRole('group', { name: /Add tags/ })).toBeNull()
+    const text = document.body.textContent ?? ''
+    for (const old of ['Subject', 'More subjects', 'Add detail', 'This post mainly']) expect(text).not.toContain(old)
   })
 
-  it('a subject on its own (one without a legacy topic) is enough; topics up to two and a purpose are optional', async () => {
+  it('the sheet: Your topics first (never preselected), then every topic with its icon; search filters them', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    await screen.findByRole('group', { name: 'What is your post about?' })
+    const s = await openSheet()
+    await waitFor(() => expect(tiles(s, 'Your topics')).toEqual(['Career']))
+    expect(tiles(s, 'All topics')).toEqual(['Food & cooking', 'Money & business', 'Tech', 'Music', 'Travel', 'Books & writing', 'Career', 'Relationships'])
+    expect(s.queryAllByRole('button', { pressed: true })).toEqual([])
+    expect(within(s.getByRole('region', { name: 'All topics' })).getAllByRole('button')[0].querySelector('svg')).toBeTruthy()
+    fireEvent.change(s.getByRole('searchbox', { name: 'Search topics' }), { target: { value: 'boo' } })
+    expect(tiles(s, 'All topics')).toEqual(['Books & writing'])
+    // While searching, only the matches show.
+    expect(s.queryByRole('region', { name: 'Your topics' })).toBeNull()
+    fireEvent.change(s.getByRole('searchbox', { name: 'Search topics' }), { target: { value: 'TRAV' } })
+    expect(tiles(s, 'All topics')).toEqual(['Travel'])
+    fireEvent.change(s.getByRole('searchbox', { name: 'Search topics' }), { target: { value: 'zzz' } })
+    expect(s.getByText(/No topics match/)).toBeTruthy()
+    // Done closes it and nothing was chosen.
+    fireEvent.click(s.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog', { name: 'Choose a topic' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Choose a topic' })).toBeTruthy()
+  })
+
+  it('a topic on its own (one without a legacy topic) is enough; tags up to two and a purpose are optional', async () => {
     const fake = fakeApi()
     fake.labels.options = options()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'What I learned in my first year as a manager' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Career' }))
-    expect(pressed('Career')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Add detail (optional)' }))
-    const detail = within(screen.getByTestId('label-detail'))
-    expect(detail.getAllByRole('button').map((b) => b.textContent)).toEqual(['Leadership', 'Interviews', 'Career growth', 'Tells a story', 'Teaches something'])
-    expect(detail.queryAllByRole('button', { pressed: true })).toEqual([])
-    fireEvent.click(detail.getByRole('button', { name: 'Leadership' }))
-    fireEvent.click(detail.getByRole('button', { name: 'Interviews' }))
-    // A third is not offered.
-    expect(detail.getByRole('button', { name: 'Career growth' }).getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(detail.getByRole('button', { name: 'Career growth' }))
-    fireEvent.click(detail.getByRole('button', { name: 'Teaches something' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await pickTopic('Career')
+    // Choosing returns to the composer, with the topic in the field.
+    expect(screen.queryByRole('dialog', { name: 'Choose a topic' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Choose a topic, Career chosen' })).toBeTruthy()
+    const tags = within(screen.getByRole('group', { name: 'Add tags (optional)' }))
+    fireEvent.click(tags.getByRole('button', { name: 'Add a tag' }))
+    const offered = within(screen.getByTestId('tag-options'))
+    // Specific topics under Career only (the creator's own first): no free text.
+    expect(offered.getAllByRole('button').map((b) => b.textContent)).toEqual(['Leadership', 'Interviews', 'Career growth'])
+    expect(tags.queryByRole('textbox')).toBeNull()
+    fireEvent.click(offered.getByRole('button', { name: 'Leadership' }))
+    fireEvent.click(within(screen.getByTestId('tag-options')).getByRole('button', { name: 'Interviews' }))
+    // Two is the limit: no more are offered.
+    expect(screen.queryByTestId('tag-options')).toBeNull()
+    expect(tags.queryByRole('button', { name: 'Add a tag' })).toBeNull()
+    expect(tags.getAllByTestId('tag-chip').map((c) => c.textContent)).toEqual(['Leadership', 'Interviews'])
+    const purpose = within(screen.getByRole('group', { name: 'What are you sharing?' }))
+    expect(purpose.getAllByRole('button').map((b) => b.textContent)).toEqual(['Tells a story', 'Teaches something'])
+    fireEvent.click(purpose.getByRole('button', { name: 'Teaches something' }))
+    expect(purpose.getByRole('button', { name: 'Teaches something' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(fake.labels.calls.length).toBe(1))
     expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.career', topics: ['top.leadership', 'top.interviews'], purpose: 'pur.teach' })
     // No legacy topic for Career: posts.topic is left alone.
     expect(fake.postTopics.size).toBe(0)
   })
 
-  it('a subject with a legacy topic sets the topic first, then the label', async () => {
+  it('tags are removable chips, and choosing another topic drops tags that are not under it', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Interview day' } })
+    await pickTopic('Career')
+    const tags = within(screen.getByRole('group', { name: 'Add tags (optional)' }))
+    fireEvent.click(tags.getByRole('button', { name: 'Add a tag' }))
+    fireEvent.click(within(screen.getByTestId('tag-options')).getByRole('button', { name: 'Interviews' }))
+    fireEvent.click(within(screen.getByTestId('tag-options')).getByRole('button', { name: 'Career growth' }))
+    fireEvent.click(tags.getByRole('button', { name: 'Remove tag Interviews' }))
+    expect(tags.getAllByTestId('tag-chip').map((c) => c.textContent)).toEqual(['Career growth'])
+    // Removed tags are offered again.
+    fireEvent.click(tags.getByRole('button', { name: 'Add a tag' }))
+    expect(within(screen.getByTestId('tag-options')).getByRole('button', { name: 'Interviews' })).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('group', { name: 'What are you sharing?' })).getByRole('button', { name: 'Tells a story' }))
+    await pickTopic('Food & cooking')
+    // Food has no specific topics here: the tags go, the purpose stays.
+    expect(screen.queryByRole('group', { name: 'Add tags (optional)' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect([...fake.postTopics.values()]).toEqual(['food'])
+    expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.food', topics: [], purpose: 'pur.story' })
+  })
+
+  it('a topic with a legacy topic sets the topic first, then the label', async () => {
     const fake = fakeApi()
     fake.labels.options = options()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Sunday soup' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'More subjects' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Food & cooking' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await pickTopic('Food & cooking')
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(fake.labels.calls.length).toBe(1))
     expect([...fake.postTopics.values()]).toEqual(['food'])
     expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.food', topics: [], purpose: null })
   })
 
-  it('before the migration the picker offers the topics, with the creator\'s own first, and posts without labels', async () => {
+  it("before the migration the sheet offers the legacy topics, with the creator's own first, and posts without labels", async () => {
     const fake = fakeApi()
     fake.onb.setup = { postingTopics: ['travel'], posts: 0, followers: 0, joinedThroughMyLink: 0 }
     renderApp('/app/new', fake.api)
-    const picker = await screen.findByRole('group', { name: /Subject/ })
-    await waitFor(() => expect(within(picker).getAllByRole('button')[0].textContent).toBe('Travel'))
-    expect(within(picker).queryByRole('button', { pressed: true })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add detail (optional)' })).toBeNull()
+    const picker = within(await screen.findByRole('group', { name: 'What is your post about?' }))
+    // No tags or purpose without the labels.
+    expect(picker.queryByRole('group', { name: 'What are you sharing?' })).toBeNull()
+    const s = await openSheet()
+    await waitFor(() => expect(tiles(s, 'Your topics')).toEqual(['Travel']))
+    expect(tiles(s, 'All topics')[0]).toBe('Food & cooking')
+    expect(s.queryByRole('button', { pressed: true })).toBeNull()
+    fireEvent.click(s.getByRole('button', { name: 'Done' }))
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Off to Lisbon' } })
-    fireEvent.click(within(picker).getByRole('button', { name: 'Travel' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose a topic' }))
+    fireEvent.click(within((await sheet()).getByRole('region', { name: 'Your topics' })).getByRole('button', { name: 'Travel' }))
+    expect(screen.getByRole('button', { name: 'Choose a topic, Travel chosen' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect([...fake.postTopics.values()]).toEqual(['travel']))
     expect(fake.labels.calls).toEqual([])
   })
 
-  it('the editor starts from the post\'s own labels and sends only a change', async () => {
+  it("the editor starts from the post's own labels and sends only a change", async () => {
     const fake = fakeApi()
     fake.labels.options = options()
     const id = fake.seedPost('me', 'Interview tips')
@@ -5343,16 +5462,22 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const editor = within(screen.getByTestId('post-editor'))
-    await waitFor(() => expect(editor.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true'))
-    await waitFor(() => expect(editor.getByRole('button', { name: 'Interviews' }).getAttribute('aria-pressed')).toBe('true'))
+    await waitFor(() => expect(editor.getByRole('button', { name: 'Choose a topic, Career chosen' })).toBeTruthy())
+    await waitFor(() => expect(editor.getAllByTestId('tag-chip').map((c) => c.textContent)).toEqual(['Interviews']))
     fireEvent.click(editor.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
     expect(fake.labels.calls).toEqual([])
     fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const again = within(screen.getByTestId('post-editor'))
-    await waitFor(() => expect(again.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true'))
-    fireEvent.click(again.getByRole('button', { name: 'Career' }))
+    await waitFor(() => expect(again.getByRole('button', { name: 'Choose a topic, Career chosen' })).toBeTruthy())
+    // Tapping the chosen topic in the sheet clears it.
+    fireEvent.click(again.getByRole('button', { name: 'Choose a topic, Career chosen' }))
+    const s = await sheet()
+    const all = within(s.getByRole('region', { name: 'All topics' }))
+    expect(all.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(all.getByRole('button', { name: 'Career' }))
+    fireEvent.click(s.getByRole('button', { name: 'Done' }))
     fireEvent.click(again.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(fake.labels.calls.length).toBe(1))
     expect(fake.labels.calls[0]).toEqual({ id, labels: { subject: null, topics: [], purpose: null } })
@@ -8268,8 +8393,8 @@ describe('video posts (20261213000000)', () => {
     expect(f.video.calls.slice(0, 4)).toEqual(['begin:post', 'upload:v1', 'verify:v1', 'poster:v1'])
     // One video per post: no photo or second video while it is attached.
     expect(screen.queryByRole('button', { name: 'Add video' })).toBeNull()
-    expect(screen.getByRole('textbox', { name: 'Write a post' }).getAttribute('placeholder')).toBe('Add a caption (optional)')
-    const post = screen.getByRole('button', { name: 'Post' })
+    expect(screen.getByRole('textbox', { name: 'Write a post' }).getAttribute('placeholder')).toBe("What's on your mind?")
+    const post = screen.getByRole('button', { name: 'Publish' })
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
@@ -8296,7 +8421,7 @@ describe('video posts (20261213000000)', () => {
     chooseVideo('clip.hevc', 'video/mp4')
     expect(await screen.findByText(/Most Compatible/)).toBeTruthy()
     expect(f.video.calls).toEqual([])
-    expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Publish' }).hasAttribute('disabled')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove video' }))
     expect(screen.queryByTestId('video-attachment')).toBeNull()
     // The server's check refuses too.
@@ -8322,7 +8447,7 @@ describe('video posts (20261213000000)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     chooseVideo()
     expect(await screen.findByText(/Ready to post · 0:20/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
     let player = (await screen.findByTestId('post-video-player')) as HTMLVideoElement
     // Only the start of the file (metadata) loads, so the browser can draw the first frame; never autoplay.
@@ -8351,20 +8476,26 @@ describe('video posts (20261213000000)', () => {
     expect(mediaKindOf({ type: '', name: 'IMG_3.HEIC' })).toBe('photo')
     expect(mediaKindOf({ type: 'image/png', name: 'a.png' })).toBe('photo')
     expect(mediaKindOf({ type: 'application/pdf', name: 'notes.pdf' })).toBeNull()
-    expect(addMediaLabel(true, true)).toBe('Add photo or video')
-    expect(addMediaLabel(true, false)).toBe('Add photo')
-    expect(addMediaLabel(false, true)).toBe('Add video')
     const f = fakeApi('me', { video: true, photos: true })
     renderApp('/app/new', f.api)
-    const add = await screen.findByRole('button', { name: 'Add photo or video' })
-    expect(screen.queryByRole('button', { name: 'Add photo' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add video' })).toBeNull()
+    // SP-UX-003 UX-02: two clear actions on the one file input; each narrows what the device offers.
+    const add = await screen.findByRole('button', { name: 'Add video' })
+    const addPhoto = screen.getByRole('button', { name: 'Add photo' })
     const input = screen.getByTestId('media-input') as HTMLInputElement
     expect(input.accept).toMatch(/image\/\*/)
     expect(input.accept).toMatch(/video\/mp4/)
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined)
+    fireEvent.click(addPhoto)
+    expect(input.accept).toMatch(/image\/\*/)
+    expect(input.accept).not.toMatch(/video/)
+    fireEvent.click(add)
+    expect(input.accept).toMatch(/video\/mp4/)
+    expect(input.accept).not.toMatch(/image/)
+    expect(click).toHaveBeenCalledTimes(2)
+    click.mockRestore()
     // Text alone can still be posted, with no media chosen.
     fireEvent.change(screen.getByRole('textbox', { name: 'Write a post' }), { target: { value: 'Just words' } })
-    expect((screen.getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(false)
     // A video goes through the video pipeline.
     fireEvent.click(add)
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
@@ -10932,7 +11063,7 @@ describe('UX-46: after publishing from Create', () => {
     const { api } = fakeApi()
     renderCreate(api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Published from Create' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
     expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
     await screen.findByTestId('home-feed')
@@ -10960,12 +11091,12 @@ describe('UX-46: after publishing from Create', () => {
     }
     renderCreate(api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'First' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     await waitFor(() => expect(where()).toBe('/app/new'))
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
     // Home never lists your own post (UX-43): the newest confirmation's View post opens the second one.
     const actions = await screen.findAllByTestId('toast-action')
@@ -10984,7 +11115,7 @@ describe('UX-46: after publishing from Create', () => {
     }
     renderCreate(api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Keep me' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")).toBeTruthy()
     expect(where()).toBe('/app/new')
     expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Keep me')
@@ -11440,7 +11571,7 @@ describe('publishing refinement: Create publishes without holding the member', (
     f.api.createPost = async (b, r) => (await h.gate, create(b, r))
     renderApp('/app/new', f.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Hello there' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     const status = await screen.findByTestId('publishing-status')
     expect(within(status).getByRole('status').textContent).toBe('Publishing your post…')
     expect(within(status).getByRole('progressbar').getAttribute('data-indeterminate')).toBe('true')
@@ -11465,7 +11596,7 @@ describe('publishing refinement: Create publishes without holding the member', (
     chooseFile('IMG_0001.HEIC', 'image/heic')
     await screen.findByRole('img', { name: "The photo you're adding" })
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Canal' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     const status = await screen.findByTestId('publishing-status')
     expect(status.textContent).toMatch(/Publishing your post…/)
     expect(status.textContent).not.toMatch(/%|upload|storage|encod|compress/i)
@@ -11495,7 +11626,7 @@ describe('publishing refinement: Create publishes without holding the member', (
     expect(within(draft).getByRole('status').textContent).toBe('Getting your video ready…')
     expect(draft.textContent).not.toMatch(/upload|convert|encod|compress|%/i)
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'My clip' } })
-    const post = screen.getByRole('button', { name: 'Post' })
+    const post = screen.getByRole('button', { name: 'Publish' })
     expect(post.hasAttribute('disabled')).toBe(false)
     fireEvent.click(post)
     fireEvent.click(post)
@@ -11539,7 +11670,7 @@ describe('publishing refinement: Create publishes without holding the member', (
     chooseFile('IMG_0001.HEIC', 'image/heic')
     await screen.findByRole('img', { name: "The photo you're adding" })
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Keep this caption' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByTestId('publishing-status')
     await leaveFor('Discover')
     h.release()
@@ -11567,7 +11698,7 @@ describe('publishing refinement: Create publishes without holding the member', (
     chooseFile('IMG_0001.HEIC', 'image/heic')
     await screen.findByRole('img', { name: "The photo you're adding" })
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Tomorrow then' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByTestId('publishing-status')
     await leaveFor('Discover')
     h.release()
@@ -11593,7 +11724,7 @@ describe('publishing refinement: Create publishes without holding the member', (
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     chooseFile('IMG_0001.MOV', 'video/quicktime')
     await screen.findByTestId('video-attachment')
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     const status = await screen.findByTestId('publishing-status')
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     act(() => {
@@ -11635,7 +11766,7 @@ describe('publishing refinement: across every destination, and a second post mea
     fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
     await screen.findByTestId('video-attachment')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'First, a video' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByTestId('publishing-status')
     const stillPublishing = async () => {
       const row = await screen.findByTestId('publishing-row')
@@ -11654,17 +11785,17 @@ describe('publishing refinement: across every destination, and a second post mea
     // The first post's line is still there, on Create too.
     expect(screen.getByTestId('publishing-row')).toBeTruthy()
     fireEvent.change(box, { target: { value: 'Second, words' } })
-    const post = screen.getByRole('button', { name: 'Post' })
+    const post = screen.getByRole('button', { name: 'Publish' })
     expect(post.hasAttribute('disabled')).toBe(true)
     expect(screen.getByTestId('other-publishing').textContent).toBe("Your other post is still publishing. You can post this one as soon as it's live.")
     fireEvent.click(post)
     expect(sent).toEqual([])
     release()
     await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish' }).hasAttribute('disabled')).toBe(false))
     expect(screen.queryByTestId('other-publishing')).toBeNull()
     expect(box.value).toBe('Second, words')
-    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText(POSTED_TOAST)).toBeTruthy()
     expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(1)
     expect(sent).toHaveLength(1)

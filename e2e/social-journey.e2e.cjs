@@ -278,7 +278,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('Home has no composer', (await pageA.getByLabel('Write a post').count()) === 0)
   await pageA.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).first().click()
   await pageA.getByLabel('Write a post').fill(postText)
-  const postStatus = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).click())
+  const postStatus = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).click())
   check('the server accepted A\'s post', postStatus === 200, String(postStatus))
   // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
   await pageA.waitForURL(`${APP}/app`)
@@ -616,7 +616,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
 
     const twice = `Pressed twice (${RUN})`
     await pageA.getByLabel('Write a post').fill(twice)
-    await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).dblclick())
+    await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).dblclick())
     // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
     await pageA.waitForURL(`${APP}/app`)
     await pageA.getByRole('button', { name: 'View post' }).last().click()
@@ -637,10 +637,10 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     })
     await pageA.goto(`${APP}/app/new`)
     await pageA.getByLabel('Write a post').fill(lost)
-    await pageA.getByRole('button', { name: 'Post', exact: true }).click()
+    await pageA.getByRole('button', { name: 'Publish', exact: true }).click()
     await pageA.getByText("We couldn't reach Splitpost. Check your connection and try again.").waitFor()
     check('when the answer is lost, the server has already stored the post', countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`).n === 1)
-    const retried = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Post', exact: true }).click())
+    const retried = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).click())
     // Publishing returned to Home (UX-46); View post opens the post's own page, where comments are.
     await pageA.waitForURL(`${APP}/app`)
     await pageA.getByRole('button', { name: 'View post' }).last().click()

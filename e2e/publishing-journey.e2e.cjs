@@ -153,7 +153,7 @@ const shot = async (page, name) => {
 }
 const postsWith = (author, body) => sql(`select count(*) from social.posts where author_id = '${author}' and body = ${lit(body)} and deleted_at is null`)
 const liveToast = (page) => page.getByTestId('toast-region').getByText('Your post is live!')
-const postButton = (page) => page.getByRole('button', { name: 'Post', exact: true })
+const postButton = (page) => page.getByRole('button', { name: 'Publish', exact: true })
 
 ;(async () => {
   const VIDEO = videoFixture()

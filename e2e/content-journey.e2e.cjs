@@ -22,12 +22,11 @@ const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 
-// The composer's Subject chips (20270117000000): open "More subjects" when shown, then choose the subject by name.
-async function pickSubject(page, name) {
+// The composer's topic (SP-UX-003 UX-03): "Choose a topic" opens the sheet; a tile under All topics chooses it.
+async function pickTopic(page, name) {
   const picker = page.getByTestId('subject-picker')
-  const more = picker.getByRole('button', { name: 'More subjects' })
-  if (await more.count()) await more.click()
-  await picker.getByRole('button', { name }).first().click()
+  await picker.getByRole('button', { name: /^Choose a topic/ }).click()
+  await picker.getByRole('dialog', { name: 'Choose a topic' }).getByRole('region', { name: 'All topics' }).getByRole('button', { name }).first().click()
 }
 
 const env = (k) => {
@@ -175,9 +174,9 @@ async function signIn(page, email) {
     await signIn(pageC, emailC)
     await pageC.goto(`${APP}/app/new`)
     await pageC.getByLabel('Write a post').fill(text)
-    await pickSubject(pageC, /^Money/)
+    await pickTopic(pageC, /^Money/)
     await screenChecks(pageC, 'the composer with a topic')
-    await pageC.getByRole('button', { name: 'Post', exact: true }).click()
+    await pageC.getByRole('button', { name: 'Publish', exact: true }).click()
     // SP-UX-002 UX-46: Home, then View post in the confirmation.
     await pageC.waitForURL(`${APP}/app`)
     await pageC.getByRole('button', { name: 'View post' }).click()

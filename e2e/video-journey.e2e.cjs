@@ -266,7 +266,7 @@ const objects = (where) => sql(`select count(*) from storage.objects where bucke
       await page.getByText(/Ready to post · 0:03/).waitFor({ timeout: 60_000 })
       await screenChecks(page, 'the composer with a video')
       await page.getByRole('textbox', { name: 'Write a post' }).first().fill(`A walk in the park ${RUN}`)
-      await page.getByRole('button', { name: 'Post', exact: true }).first().click()
+      await page.getByRole('button', { name: 'Publish', exact: true }).first().click()
       // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
       await page.waitForURL(`${APP}/app`)
       await page.getByRole('button', { name: 'View post' }).last().click()
