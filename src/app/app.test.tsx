@@ -26,6 +26,8 @@ import {
   type PostCursor,
   type FeedFilter,
   type CreatorSetup,
+  type PostLabelOptions,
+  type PostLabels,
   type Inviter,
   type RegistrationSettings,
   type InvitationLink,
@@ -400,6 +402,12 @@ function fakeApi(
     pendingOutcomes: 0,
   }
   // Unified onboarding, privacy requests and switches (20261211000000, 20261212000000).
+  // Creator post labels (20270117000000): absent (null options) unless a test sets them.
+  const labels = {
+    options: null as PostLabelOptions | null,
+    byPost: new Map<string, PostLabels>(),
+    calls: [] as Array<{ id: string; labels: PostLabels }>,
+  }
   const onb = {
     setup: { postingTopics: [] as string[], posts: 0, followers: 0, joinedThroughMyLink: 0 } as CreatorSetup | null,
     inviter: null as Inviter | null,
@@ -1252,6 +1260,25 @@ function fakeApi(
       }
       return out
     },
+    async postLabelOptions() {
+      return labels.options
+    },
+    async postCreatorLabels(id) {
+      if (!labels.options) return null
+      const p = posts.find((x) => x.id === id && !x.deleted && x.author === meId)
+      return p ? (labels.byPost.get(id) ?? { subject: null, topics: [], purpose: null }) : null
+    },
+    async setPostLabels(id, l) {
+      if (!labels.options) throw new AppApiError('not_available')
+      const p = posts.find((x) => x.id === id && !x.deleted && x.author === meId)
+      if (!p) throw new AppApiError('not_found')
+      if (l.topics.length > 2) throw new AppApiError('too_many_post_topics')
+      const slug = labels.options.subjects.find((x) => x.id === l.subject)?.legacySlug ?? null
+      if (l.subject && postTopics.has(id) && postTopics.get(id) !== slug) throw new AppApiError('subject_mismatch')
+      labels.calls.push({ id, labels: l })
+      labels.byPost.set(id, l)
+      return l
+    },
     async setPostTopic(id, topic) {
       const p = posts.find((x) => x.id === id && !x.deleted && x.author === meId)
       if (!p || postTopics.has(id)) throw new AppApiError('not_found')
@@ -2051,6 +2078,7 @@ function fakeApi(
   }
   return {
     api,
+    labels,
     photo,
     video,
     posts,
@@ -4502,7 +4530,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     const fake = fakeApi()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'My weekly budget, explained' } })
-    fireEvent.change(await screen.findByLabelText('Topic (optional)'), { target: { value: 'money' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Money & business' }))
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
     fireEvent.click(await screen.findByRole('button', { name: 'View post' }))
@@ -4621,7 +4649,7 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const editor = within(screen.getByTestId('post-editor'))
     fireEvent.change(editor.getByLabelText('Edit your post'), { target: { value: 'Final version' } })
-    fireEvent.change(editor.getByLabelText('Topic'), { target: { value: 'tech' } })
+    fireEvent.click(editor.getByRole('button', { name: 'Tech' }))
     expect(editor.getByText(/People will see that this post was edited/)).toBeTruthy()
     fireEvent.click(editor.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Final version')).toBeTruthy()
@@ -5201,10 +5229,128 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     renderApp('/app/new', fake.api)
     const prompt = await screen.findByTestId('topic-prompt')
     expect(prompt.textContent).toBe('Add a topic so new people can find this')
-    const select = screen.getByLabelText('Topic (optional)')
-    expect(select.getAttribute('aria-describedby')).toBe(prompt.id)
-    fireEvent.change(select, { target: { value: 'food' } })
+    const picker = screen.getByRole('group', { name: /Subject/ })
+    expect(picker.getAttribute('aria-describedby')).toBe(prompt.id)
+    fireEvent.click(within(picker).getByRole('button', { name: 'Food & cooking' }))
     expect(screen.queryByTestId('topic-prompt')).toBeNull()
+  })
+})
+
+describe('creator post labels (Wave 2, 20270117000000)', () => {
+  const options = (): PostLabelOptions => ({
+    subjects: [
+      { id: 'int.food', label: 'Food & cooking', legacySlug: 'food', sensitivity: 'standard' },
+      { id: 'int.money', label: 'Money & business', legacySlug: 'money', sensitivity: 'standard' },
+      { id: 'int.tech', label: 'Tech', legacySlug: 'tech', sensitivity: 'standard' },
+      { id: 'int.music', label: 'Music', legacySlug: 'music', sensitivity: 'standard' },
+      { id: 'int.travel', label: 'Travel', legacySlug: 'travel', sensitivity: 'standard' },
+      { id: 'int.books', label: 'Books & writing', legacySlug: 'books', sensitivity: 'standard' },
+      { id: 'int.career', label: 'Career', legacySlug: null, sensitivity: 'standard' },
+      { id: 'int.relationships', label: 'Relationships', legacySlug: null, sensitivity: 'elevated' },
+    ],
+    topics: [
+      { id: 'top.interviews', label: 'Interviews', subject: 'int.career', sensitivity: 'standard' },
+      { id: 'top.leadership', label: 'Leadership', subject: 'int.career', sensitivity: 'standard' },
+      { id: 'top.career_growth', label: 'Career growth', subject: 'int.career', sensitivity: 'standard' },
+    ],
+    purposes: [
+      { id: 'pur.teach', label: 'Teaches something', description: null },
+      { id: 'pur.story', label: 'Tells a story', description: null },
+    ],
+    suggested: { subjects: ['int.career'], topics: ['top.leadership'], purposes: ['pur.story'] },
+  })
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+
+  it('suggestions come first and nothing is chosen for the creator; More subjects shows the rest', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    const picker = await screen.findByRole('group', { name: /Subject/ })
+    await waitFor(() => expect(within(picker).getAllByRole('button', { pressed: false })[0].textContent).toBe('Career'))
+    // Only the suggestion shows until the creator asks for more; nothing is preselected.
+    expect(within(picker).queryByRole('button', { name: 'Relationships' })).toBeNull()
+    expect(within(picker).queryAllByRole('button', { pressed: true })).toEqual([])
+    fireEvent.click(within(picker).getByRole('button', { name: 'More subjects' }))
+    expect(within(picker).getByRole('button', { name: 'Relationships' })).toBeTruthy()
+    expect(within(picker).queryAllByRole('button', { pressed: true })).toEqual([])
+    // Detail stays folded away until asked for.
+    expect(screen.queryByTestId('label-detail')).toBeNull()
+  })
+
+  it('a subject on its own (one without a legacy topic) is enough; topics up to two and a purpose are optional', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'What I learned in my first year as a manager' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Career' }))
+    expect(pressed('Career')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Add detail (optional)' }))
+    const detail = within(screen.getByTestId('label-detail'))
+    expect(detail.getAllByRole('button').map((b) => b.textContent)).toEqual(['Leadership', 'Interviews', 'Career growth', 'Tells a story', 'Teaches something'])
+    expect(detail.queryAllByRole('button', { pressed: true })).toEqual([])
+    fireEvent.click(detail.getByRole('button', { name: 'Leadership' }))
+    fireEvent.click(detail.getByRole('button', { name: 'Interviews' }))
+    // A third is not offered.
+    expect(detail.getByRole('button', { name: 'Career growth' }).getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(detail.getByRole('button', { name: 'Career growth' }))
+    fireEvent.click(detail.getByRole('button', { name: 'Teaches something' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.career', topics: ['top.leadership', 'top.interviews'], purpose: 'pur.teach' })
+    // No legacy topic for Career: posts.topic is left alone.
+    expect(fake.postTopics.size).toBe(0)
+  })
+
+  it('a subject with a legacy topic sets the topic first, then the label', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    renderApp('/app/new', fake.api)
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Sunday soup' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'More subjects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Food & cooking' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect([...fake.postTopics.values()]).toEqual(['food'])
+    expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.food', topics: [], purpose: null })
+  })
+
+  it('before the migration the picker offers the topics, with the creator\'s own first, and posts without labels', async () => {
+    const fake = fakeApi()
+    fake.onb.setup = { postingTopics: ['travel'], posts: 0, followers: 0, joinedThroughMyLink: 0 }
+    renderApp('/app/new', fake.api)
+    const picker = await screen.findByRole('group', { name: /Subject/ })
+    await waitFor(() => expect(within(picker).getAllByRole('button')[0].textContent).toBe('Travel'))
+    expect(within(picker).queryByRole('button', { pressed: true })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add detail (optional)' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Off to Lisbon' } })
+    fireEvent.click(within(picker).getByRole('button', { name: 'Travel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect([...fake.postTopics.values()]).toEqual(['travel']))
+    expect(fake.labels.calls).toEqual([])
+  })
+
+  it('the editor starts from the post\'s own labels and sends only a change', async () => {
+    const fake = fakeApi()
+    fake.labels.options = options()
+    const id = fake.seedPost('me', 'Interview tips')
+    fake.labels.byPost.set(id, { subject: 'int.career', topics: ['top.interviews'], purpose: null })
+    renderApp(`/app/post/${id}`, fake.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const editor = within(screen.getByTestId('post-editor'))
+    await waitFor(() => expect(editor.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true'))
+    await waitFor(() => expect(editor.getByRole('button', { name: 'Interviews' }).getAttribute('aria-pressed')).toBe('true'))
+    fireEvent.click(editor.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
+    expect(fake.labels.calls).toEqual([])
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const again = within(screen.getByTestId('post-editor'))
+    await waitFor(() => expect(again.getByRole('button', { name: 'Career' }).getAttribute('aria-pressed')).toBe('true'))
+    fireEvent.click(again.getByRole('button', { name: 'Career' }))
+    fireEvent.click(again.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(fake.labels.calls.length).toBe(1))
+    expect(fake.labels.calls[0]).toEqual({ id, labels: { subject: null, topics: [], purpose: null } })
   })
 })
 

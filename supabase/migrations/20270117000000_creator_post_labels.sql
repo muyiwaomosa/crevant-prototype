@@ -233,16 +233,16 @@ declare
   i integer := 0;
 begin
   if not ops.feature_on('creator_profiles') then
-    raise exception 'unavailable' using errcode = 'P0001';
+    raise exception 'post_labels_unavailable' using errcode = 'P0001';
   end if;
   v_version := taxonomy.active_version();
   if v_version is null then
-    raise exception 'unavailable' using errcode = 'P0001';
+    raise exception 'post_labels_unavailable' using errcode = 'P0001';
   end if;
   select x.release into v_release from taxonomy.versions x where x.id = v_version;
   -- The author in good standing, never the official account (its posts are the founder's announcements).
   if ops.member_standing(v_uid) is not null or social.is_official(v_uid) then
-    raise exception 'not_allowed' using errcode = 'P0001';
+    raise exception 'post_labels_not_allowed' using errcode = 'P0001';
   end if;
   select * into v_post from social.posts s
   where s.id = p_post and s.author_id = v_uid and s.deleted_at is null and s.hidden_at is null
@@ -257,7 +257,7 @@ begin
                                      where pg_catalog.btrim(coalesce(u.x, '')) <> '' order by pg_catalog.btrim(u.x), u.o) d
                     order by d.o);
   if pg_catalog.cardinality(v_topics) > 2 then
-    raise exception 'too_many_topics' using errcode = 'P0001';
+    raise exception 'too_many_post_topics' using errcode = 'P0001';
   end if;
   -- Topics: active, never commercial, beneath one selectable subject (the one given, or the first topic's).
   foreach t in array v_topics loop

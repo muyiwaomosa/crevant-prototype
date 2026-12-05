@@ -1,19 +1,29 @@
 // Tests for the static RPC Production compatibility guard. Run with: node --test scripts/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { ALLOWLIST, ROOT, accepts, appliedSet, callsInSource, check, definedFunctions, objectKeys, run } from './check-rpc-compat.mjs'
 
 const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rpcs
+// Migrations written after the member Production release (newer than 20270116000000) are held in the repository's
+// list; the copy of the hold before the release keeps them held too (held migrations must be the newest).
+const laterHeld = (root) => readFileSync(join(root, 'supabase/members-held-migrations.txt'), 'utf8').split('\n')
+  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
 const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
 // The allowlist as it stood between the release recording PR (PR-B) and the apply recording PR (PR-C): the
 // before-release allowlist without the official account's entries (20261225000000, released out of order).
 // Pinned so the pre-G3 scenarios below keep the functions that were still ahead of member Production then,
 // whatever the repository's allowlist holds after later applies are recorded.
 const BEFORE_RELEASE_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
-const preApplyAllowlist = Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000')))
+// Entries for migrations after the member Production release (20270116000000), such as Wave 2's creator post labels
+// (20270117000000): ahead of member Production in every scenario below, so each scenario's allowlist carries them.
+const LATER = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270116000000'))
+const preApplyAllowlist = {
+  ...Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000'))),
+  ...LATER,
+}
 
 // Member Production before G3 (Dec 2, 2026): applied through 20261231600000, with the entries
 // that apply resolved. Pinned here so these tests keep exercising a function that is ahead of
@@ -219,8 +229,11 @@ test('the member Production release: the recording PRs remove exactly the entrie
     // The lists and allowlist as they stood before the release (scripts/fixtures/members-before-release).
     const before = join(ROOT, 'scripts/fixtures/members-before-release')
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(before, f), join(dir, 'supabase', f))
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), laterHeld(ROOT))
     mkdirSync(dirname(join(dir, ALLOWLIST)), { recursive: true })
     cpSync(join(before, 'rpc-ahead-of-production.json'), join(dir, ALLOWLIST))
+    const fixture = JSON.parse(readFileSync(join(dir, ALLOWLIST), 'utf8'))
+    writeFileSync(join(dir, ALLOWLIST), JSON.stringify({ ...fixture, rpcs: { ...fixture.rpcs, ...LATER } }, null, 2) + '\n')
     const beforeAllowlist = JSON.parse(readFileSync(join(dir, ALLOWLIST), 'utf8')).rpcs
     symlinkSync(join(ROOT, 'src'), join(dir, 'src'))
     const heldFile = join(dir, 'supabase/members-held-migrations.txt')
@@ -247,8 +260,9 @@ test('the member Production release: the recording PRs remove exactly the entrie
     assert.deepEqual([...new Set(named(c.problems))].sort(), all, c.problems.join('\n'))
     const left = Object.fromEntries(Object.entries(beforeAllowlist).filter(([k]) => !all.includes(k)))
     assert.deepEqual(run(dir, { appliedThrough: '20270116000000', allowlist: left }).problems, [])
-    // What stays ahead of member Production after the release: only the held waitlist invitations (20261224000000).
-    assert.deepEqual([...new Set(Object.values(left).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+    // What stays ahead of member Production after the release: only the held waitlist invitations (20261224000000),
+    // besides the migrations written after the release (LATER).
+    assert.deepEqual([...new Set(Object.entries(left).filter(([k]) => !(k in LATER)).map(([, e]) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
     // The repository's allowlist is the one left after the apply recording PR.
     assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).sort())
   } finally {

@@ -27,7 +27,7 @@ import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
 import { preparePhoto } from "./photoPrep";
-import { TopicPrompt, TopicSelect, useTopicList } from "./content";
+import { NO_CATEGORY, SubjectPicker, TopicPrompt, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import {
   PublishJob,
@@ -455,7 +455,11 @@ function PhotoComposer({
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
   const topics = useTopicList();
-  const [topic, setTopic] = useState(() => restored?.topic ?? "");
+  const labelOptions = usePostLabelOptions();
+  const [category, setCategory] = useState<PostCategory>(() =>
+    restored ? { topic: restored.topic, labels: restored.labels } : NO_CATEGORY,
+  );
+  const topic = category.topic;
   const topicHint = useId();
   const [photo, setPhoto] = useState<PhotoDraft | null>(() => {
     const p = restored?.photo;
@@ -529,7 +533,7 @@ function PhotoComposer({
     request.current = null;
     uploaded.current = null;
     setText("");
-    setTopic("");
+    setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
     setJob(null);
@@ -607,6 +611,7 @@ function PhotoComposer({
     const input: PublishInput = {
       text,
       topic: topic || undefined,
+      labels: hasLabels(category.labels) ? category.labels : undefined,
       requestId: request.current.id,
       photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
       video: video ?? undefined,
@@ -759,9 +764,6 @@ function PhotoComposer({
               <ImagePlus className="h-4 w-4" aria-hidden="true" /> {addMediaLabel(photosEnabled, videoEnabled)}
             </button>
           )}
-          {topics && topics.length > 0 && (
-            <TopicSelect value={topic} onChange={setTopic} topics={topics} describedBy={topic ? undefined : topicHint} />
-          )}
           <span
             className={clsx(
               "text-meta tabular-nums",
@@ -774,7 +776,16 @@ function PhotoComposer({
         </div>
         {full ? <span className="absolute right-0 top-0">{submitButton}</span> : submitButton}
       </div>
-      {topics && topics.length > 0 && !topic && <TopicPrompt id={topicHint} />}
+      {topics && topics.length > 0 && (
+        <SubjectPicker
+          value={category}
+          onChange={setCategory}
+          topics={topics}
+          options={labelOptions}
+          describedBy={topic || category.labels.subject ? undefined : topicHint}
+        />
+      )}
+      {topics && topics.length > 0 && !topic && !category.labels.subject && <TopicPrompt id={topicHint} />}
       {reading && <Spinner label="Getting your photo ready…" />}
       {otherPublishing && !publishing && (
         <p role="status" className="text-meta leading-snug text-ink-600" data-testid="other-publishing">

@@ -202,7 +202,7 @@ const stepIndex = (key: string | null | undefined) => (key ? TOUR_STEPS.findInde
 /** Every AppApi method that changes something on the server, except the tour's own progress. */
 export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   // publishing and editing
-  'createPost', 'createPhotoPost', 'createVideoPost', 'deletePost', 'editPost', 'setPostTopic', 'addComment', 'deleteComment',
+  'createPost', 'createPhotoPost', 'createVideoPost', 'deletePost', 'editPost', 'setPostTopic', 'setPostLabels', 'addComment', 'deleteComment',
   'uploadPhoto', 'requestPhotoCleanup', 'beginVideoUpload', 'uploadVideoFile', 'verifyVideo', 'uploadVideoPoster',
   // engagement and points
   'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport',

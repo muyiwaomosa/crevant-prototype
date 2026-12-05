@@ -189,44 +189,6 @@ export function useTopicList(): Topic[] | null {
   return topics
 }
 
-export function TopicSelect({
-  value,
-  onChange,
-  topics,
-  label = 'Topic (optional)',
-  describedBy,
-}: {
-  value: string
-  onChange: (v: string) => void
-  topics: Topic[]
-  label?: string
-  /** The id of a hint about the topic (the composer's TopicPrompt). */
-  describedBy?: string
-}) {
-  const id = useId()
-  return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-meta font-semibold text-ink-700">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-describedby={describedBy}
-        className="h-10 rounded-full border border-ink-200 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-      >
-        <option value="">No topic</option>
-        {topics.map((t) => (
-          <option key={t.slug} value={t.slug}>
-            {t.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
-}
-
 /**
  * SP-UX-001 UX-11: a gentle prompt in the composer while a post has no topic.
  * Discover only shows posts with a topic, so this says why, once, quietly.
@@ -333,6 +295,11 @@ export function SubjectPicker({
   const [more, setMore] = useState(false)
   const [detail, setDetail] = useState(() => value.labels.topics.length > 0 || value.labels.purpose !== null)
   const { labels } = value
+  // A post that already has detail (the editor, once its labels arrive) shows it.
+  const hasDetail = labels.topics.length > 0 || labels.purpose !== null
+  useEffect(() => {
+    if (hasDetail) setDetail(true)
+  }, [hasDetail])
   // Each chip: its key, its label and what choosing it means.
   type Choice = { key: string; label: string; pick: () => PostCategory }
   let choices: Choice[]
@@ -462,6 +429,7 @@ export function EditPost({
   const api = useAppApi()
   const { meta, available, set } = usePostMeta(post.id)
   const topics = useTopicList()
+  const labelOptions = usePostLabelOptions()
   const [own, setOwn] = useState(false)
   const open = controlled ?? own
   const setOpen = (o: boolean) => {
@@ -469,19 +437,33 @@ export function EditPost({
     onOpenChange?.(o)
   }
   const [body, setBody] = useState(post.body)
-  const [topic, setTopic] = useState('')
+  const [category, setCategory] = useState<PostCategory>(NO_CATEGORY)
+  // The labels as they were when the editor opened (only a change is sent).
+  const [before, setBefore] = useState<PostLabels>(NO_LABELS)
+  const topic = category.topic
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const textId = useId()
   // Opened from the menu: start from the post as it is now.
   useEffect(() => {
-    if (controlled && meta) {
-      setBody(post.body)
-      setTopic(meta.topic ?? '')
-      setError(null)
-    }
+    if (controlled && meta) start()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlled])
+  function start() {
+    setBody(post.body)
+    setCategory({ topic: meta?.topic ?? '', labels: NO_LABELS })
+    setBefore(NO_LABELS)
+    setError(null)
+    // The post's own labels, where there are any (null before 20270117000000).
+    api.postCreatorLabels(post.id).then(
+      (l) => {
+        if (!l) return
+        setBefore(l)
+        setCategory((c) => ({ ...c, labels: l }))
+      },
+      () => undefined,
+    )
+  }
   if (!available || !meta || !post.isMine) return null
   const length = [...body.trim()].length
   const over = length > LIMITS.post
@@ -491,9 +473,7 @@ export function EditPost({
       <button
         type="button"
         onClick={() => {
-          setBody(post.body)
-          setTopic(meta.topic ?? '')
-          setError(null)
+          start()
           setOpen(true)
         }}
         aria-label="Edit post"
@@ -508,6 +488,13 @@ export function EditPost({
     try {
       const nextTopic = topic || null
       await api.editPost(post.id, body, nextTopic)
+      if (JSON.stringify(category.labels) !== JSON.stringify(before)) {
+        try {
+          await api.setPostLabels(post.id, category.labels)
+        } catch (e) {
+          if (!(e instanceof AppApiError && (e.code === 'not_available' || e.code === 'post_labels_unavailable'))) throw e
+        }
+      }
       const label = topics?.find((t) => t.slug === nextTopic)?.label ?? null
       const changed = body.trim() !== post.body || nextTopic !== meta?.topic
       set({ topic: nextTopic, topicLabel: label, ...(changed ? { editedAt: new Date().toISOString() } : {}) })
@@ -532,11 +519,11 @@ export function EditPost({
         className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {topics && <TopicSelect value={topic} onChange={setTopic} topics={topics} label="Topic" />}
         <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')}>
           {length}/{LIMITS.post}
         </span>
       </div>
+      {topics && <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />}
       <p className="text-meta text-ink-600">People will see that this post was edited. Photos can't be changed.</p>
       {error !== null && <ErrorNote error={error} />}
       <div className="flex gap-2">

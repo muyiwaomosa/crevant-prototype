@@ -97,7 +97,9 @@ where p.id::text like '00000000-0000-4000-8000-00000c50%' and p.id <> pg_temp.u(
 insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(n), 'adult-v1', 'test' from unnest(array['0001', '0002', '0003', '0004', '0005', '0006']) n
 on conflict do nothing;
-insert into social.official_account (user_id, set_up_by) values (pg_temp.u('0004'), 'test');
+-- The official account (a single row; an earlier test may have set it up): 0004 for this test, rolled back.
+insert into social.official_account (user_id, set_up_by) values (pg_temp.u('0004'), 'test')
+on conflict (id) do update set user_id = excluded.user_id, set_up_by = excluded.set_up_by;
 
 -- The fixture taxonomy mirrors tx-0.2's shape: subjects with and without a legacy slug, a proposed subject (as
 -- relationships, career, growth, community and stories are in tx-0.2), a deprecated and a commercial one.
@@ -170,7 +172,7 @@ begin
      or pg_temp.call_as('0002', format('select public.app_post_creator_labels(%L::uuid)', pg_temp.u('0a01'))) <> 'null'::jsonb then
     raise exception 'FAIL: creator post labels: choices offered while creator_profiles is off: %', o;
   end if;
-  if pg_temp.err(pg_temp.set('0002', '0a01', 'int.career', null, null)) !~ 'unavailable' or pg_temp.creator_labels('0a01') <> '' then
+  if pg_temp.err(pg_temp.set('0002', '0a01', 'int.career', null, null)) !~ '^ERROR: post_labels_unavailable$' or pg_temp.creator_labels('0a01') <> '' then
     raise exception 'FAIL: creator post labels: labels set while creator_profiles is off';
   end if;
   raise notice 'PASS: creator post labels: switched off: no choices, nothing set';
@@ -252,7 +254,7 @@ begin
     raise exception 'FAIL: creator post labels: the subject did not follow from the topic';
   end if;
   -- Refusals, each changing nothing.
-  if pg_temp.err(pg_temp.set('0002', '0a01', 'int.career', array['top.leadership', 'top.career_growth', 'top.interviews'], null)) !~ 'too_many_topics'
+  if pg_temp.err(pg_temp.set('0002', '0a01', 'int.career', array['top.leadership', 'top.career_growth', 'top.interviews'], null)) !~ '^ERROR: too_many_post_topics$'
      or pg_temp.err(pg_temp.set('0002', '0a01', 'int.career', array['top.recipes'], null)) !~ 'topic_not_in_subject'
      or pg_temp.err(pg_temp.set('0002', '0a01', 'int.career', array['top.retired'], null)) !~ 'invalid_label'
      or pg_temp.err(pg_temp.set('0002', '0a01', 'int.old', null, null)) !~ 'invalid_label'
@@ -278,8 +280,8 @@ end $$;
 do $$
 begin
   if pg_temp.err(pg_temp.set('0003', '0a01', 'int.food', null, null)) !~ 'not_found'
-     or pg_temp.err(pg_temp.set('0005', '0c01', 'int.career', null, null)) !~ 'not_allowed'
-     or pg_temp.err(pg_temp.set('0004', '0b01', 'int.career', null, null)) !~ 'not_allowed'
+     or pg_temp.err(pg_temp.set('0005', '0c01', 'int.career', null, null)) !~ '^ERROR: post_labels_not_allowed$'
+     or pg_temp.err(pg_temp.set('0004', '0b01', 'int.career', null, null)) !~ '^ERROR: post_labels_not_allowed$'
      or pg_temp.call_as('0000', format('select public.app_set_post_labels(%L::uuid, ''int.career'', null, null)', pg_temp.u('0a01')))::text !~ 'ERROR' then
     raise exception 'FAIL: creator post labels: another member, a restricted member, the official account or nobody set labels';
   end if;
