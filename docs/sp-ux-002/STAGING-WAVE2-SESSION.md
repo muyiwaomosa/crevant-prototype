@@ -33,7 +33,8 @@ environment when asked. Expected: 1 migration applied, every check passes.
 
 **S4. Turn it on (SQL editor, staging only).** Supabase, project
 `crevant-staging`, SQL editor: paste all of
-`scripts/db/staging-wave2-activate.sql` and run it. It refuses and changes
+[`sql/staging-wave2-activate-full.sql`](sql/staging-wave2-activate-full.sql) (it also loads and activates the approved tx-0.2
+taxonomy, turns AI classification off, and lists every unmet prerequisite in one message) and run it. It refuses and changes
 nothing unless the release is applied, AI classification is off and the
 unified economy is off. It resumes staging rewards, puts EB2 (the approved
 copy, `loyalty-eb2-a`) in force, turns on `reading_sessions`,
@@ -112,6 +113,8 @@ passes.
 
 **P5. Check (read only).** The same workflow, mode `check`, same SHA and
 reference. Send me the run link; I record the apply (PR-C) and confirm.
+
+**Activation afterwards (separate authorizations):** Wave 1 per `WAVE1-RUNBOOK.md` (W1.3 now puts `loyalty-eb2-a` in force); Wave 2 per `WAVE2-RUNBOOK.md`, which loads the taxonomy first (W2.1), then the ranking, then the switches.
 
 **P6. Phone check (2 minutes).** Open the Production app, sign in, open Home,
 Discover and My Split. Everything looks as it did yesterday (switches are

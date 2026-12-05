@@ -49,11 +49,11 @@ select ops.set_policy_requirements('founder', '1.0-interim', '1.1-interim', '1.0
 
 Then accept them yourself in the app (the update screen appears).
 
-**W1.3 EB2 in force (SQL):**
+**W1.3 EB2 in force (SQL).** The approved copy, `loyalty-eb2-a` (added by 20270117000000, D4):
 
 ```sql
-select ops.set_loyalty_candidate_in_force('founder',
-  'Wave 1: EB2 approved in full by the founder Dec 5 (D1)', 'PUT loyalty-eb2 IN FORCE');
+select ops.set_loyalty_config('loyalty-eb2-a', 'founder',
+  'Wave 1: EB2 approved in full by the founder Dec 5 (D1, D4)');
 ```
 
 **W1.4 Reading on (CC).** Feature switches > `reading_sessions` > reason
@@ -75,7 +75,7 @@ commit;
 
 **W1.7 Confirm (SQL).** Run the W1.0 query again. Expected:
 `reading_sessions=true`, `clique_loyalty=true`, the other ten false; handover
-set; rewards_paused false; unified_economy false; loyalty_config `loyalty-eb2`.
+set; rewards_paused false; unified_economy false; loyalty_config `loyalty-eb2-a`.
 
 **W1.8 Welcome post (CC), if the official account is set up.** Official
 announcements > the welcome post > Edit > the Wave 1 text in
