@@ -376,8 +376,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     // SP-UX-003 UX-08 (D8): a card says why to follow (else the bio), what they post about, and why they're suggested.
     await card.getByText('One five-minute maths trick every week').waitFor()
     const topics = (await card.getByTestId('person-topics').count()) ? await card.getByTestId('person-topics').innerText() : ''
-    check("Discover shows why to follow A, A's posting topics and a reason, and never a stakeholder label", (await card.getByTestId('person-statement').innerText()) === 'One five-minute maths trick every week'
-      && (topics === '' || /Learning|Books/.test(topics)) && (await card.getByTestId('person-reason').innerText()).trim().length > 0
+    // A's Books and Learning are personal interests: never shown. A has no posts or creator topics yet, so no topic chips.
+    check("Discover shows why to follow A and a reason, never A's private interests, and never a stakeholder label", (await card.getByTestId('person-statement').innerText()) === 'One five-minute maths trick every week'
+      && topics === '' && (await card.getByTestId('person-reason').innerText()).trim().length > 0
       && (await card.getByText(/Creator ·/).count()) === 0, topics)
     // SP-GAM-002 section 10: People is people only (no topic chips); a search shows the open tab's results.
     check('the People search shows people only: no topics and no posts',
