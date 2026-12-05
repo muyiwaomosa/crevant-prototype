@@ -1,8 +1,8 @@
-> **Interim Early Access Policy v1.2. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.3. Not reviewed by legal counsel.**
 
 # Splitpost Rewards Rules (Connection Points, simulated rewards and qualification)
 
-Version: 1.2-interim | Effective date: December 5, 2026 | Operator: 1000859123 ONTARIO INC.
+Version: 1.3-interim | Effective date: December 8, 2026 | Operator: 1000859123 ONTARIO INC.
 
 ## Read this first
 
@@ -13,16 +13,12 @@ Version: 1.2-interim | Effective date: December 5, 2026 | Operator: 1000859123 O
 * **Taking part creates no entitlement to future payments.** Simulated amounts, points, levels and qualification are not a promise, a debt, a balance owed to you, a prize or an investment.
 * Nobody pays to join, refer, or earn points.
 
-## What changed in version 1.2
+## What changed in version 1.3
 
-* **Points now come from enjoying new posts by the creators in your Clique.** You earn 4 points for each new post from a Clique creator that you actually view (section 2), with no daily limit on these points.
-* **Showing up for a creator each week builds Boost.** A weekly bonus of 4 points at Boost and 10 points at Boost Plus, per creator, up to 100 bonus points a week (section 3).
-* **Likes, saves, comments, video completions, reposts, shares and publishing no longer earn points** from December 5, 2026. Each qualified referral earns 10 points, with no daily limit.
-* **Your Connection Points are your one running total.** Clique points count toward it, and the six levels are gone.
-* **Simulated earnings start from your first qualifying contribution.** There is no longer a supporter qualification step, and nothing is shown as Locked.
-* **Points you already have stay exactly as they are.** Nothing is converted, repriced or taken away because of this change.
-* Up to 25 creators in your Clique earn at a time. A slot you free up by removing a creator becomes available again after 14 days, unless you removed them for safety reasons (section 4).
-* Points are still simulated, have no monetary value and can't be redeemed.
+* **A qualified view now needs real attention, not a passing glance.** At least 60% of the post must be on your screen (or, for a tall post, 60% of your screen), you can't be scrolling quickly past it, and only one post counts at a time. A photo needs 5 seconds, and text your reading time, at least 4 and at most 60 seconds (section 5).
+* **Nothing else changes.** Point values, Boost, referrals, slots, limits and simulated rewards are as in version 1.2. Points you already have stay exactly as they are.
+
+The changes of version 1.2 (December 5, 2026), which moved earning to new posts from your Clique, are kept in the archived text.
 
 ## 1. Connection Points
 
@@ -65,14 +61,15 @@ Boost recognizes members who keep coming back to a creator, measured against tha
 
 ## 5. Qualified views
 
-A qualified view means the post was on your screen, at least half of it visible, while you were using Splitpost, for at least:
+A qualified view means the post was on your screen while you were using Splitpost and not scrolling quickly past it, with at least 60% of it visible (or, for a post taller than your screen, filling at least 60% of the screen), for at least:
 
 | Post | Time needed |
 |---|---|
-| Text | Your reading time at 5 words a second, at least 3 seconds and at most 10 seconds |
-| Photo (one or several in a post) | 2 seconds |
+| Text | Your reading time at 5 words a second, at least 4 seconds and at most 60 seconds |
+| Photo (one or several in a post) | 5 seconds, or the caption's reading time if that is longer (at most 60 seconds) |
 | Video | Half of the video actually playing, at most 30 seconds and at least 5 seconds. A video shorter than 5 seconds qualifies when it plays all the way through |
 
+* Only one post counts at a time, and a glance of less than 1.5 seconds doesn't count. Coming back to finish a post still adds up.
 * The app reports when the post was visible; Splitpost's server decides. Time can't be more than the time that actually passed, and reports sent twice count once.
 * A qualified view is an eligibility signal only. It is not proof of your attention, of whether you understood the post, or of the difference it made to you.
 * These thresholds are provisional, for the early access pilot, and will be refined from what the pilot shows. A change gets a new rule version and applies going forward only.
