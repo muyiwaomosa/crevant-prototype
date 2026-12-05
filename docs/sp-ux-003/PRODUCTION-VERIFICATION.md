@@ -137,3 +137,29 @@ Once approved: publish 1.2-interim, run `ops.set_policy_requirements` with
 privacy `1.2-interim` (members accept it once), then turn on
 `follow_lists_public` in Control Center. The blocking, visibility and moderation
 rules are already enforced by the server (`app_member_follow_list`).
+
+## 4. Release order for reading-v3 and Rewards Rules 1.3-interim (D1)
+
+Sign-up and continued membership need the accepted versions to match
+`ops.policy_requirements` exactly, so the new rules text and the database
+requirement go out together. Awaiting founder approval: the 1.3-interim text
+(`docs/policies/interim-1.0/REWARDS-RULES.md`, section 5 and "What changed")
+and its effective date (December 8, 2026, a placeholder that moves with the
+release).
+
+1. Apply migration `20270118000000_reading_v3.sql` with the member Production
+   migration workflow. It adds `reading-v3` and the server-side one-post-at-a-time
+   rule; existing balances and awards are untouched.
+2. Merge the release into `main` so the 1.3-interim text and the new client
+   tracker deploy.
+3. Within a minute or two, in the SQL Editor (use the terms, privacy and
+   standards versions the query in section 1 shows):
+
+```sql
+select ops.set_policy_requirements('founder', '1.0-interim', '1.1-interim', '1.0-interim', '1.3-interim',
+  'SP-UX-003 D1: Rewards Rules 1.3-interim, qualified views need real attention (reading-v3)');
+```
+
+4. Run the section 1 query again: `reading_in_force.version` is `reading-v3` and
+   `policy_required.rewards.version` is `1.3-interim`. A day later its
+   `baseline_14_days` shows the slower, steadier qualification.
