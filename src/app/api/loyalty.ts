@@ -120,6 +120,17 @@ export type PointsBalance = {
   balance: number
   pending: number
   redeemable: false
+  /**
+   * The rewards consolidation (20270117000000), each null before it is applied (member Production today):
+   * lifetime: every confirmed point ever, never reduced by settlement (the one cumulative figure);
+   * periodEligible: points counting toward this month's simulated pool;
+   * simulatedEarningsCents: simulated earnings, not money and never redeemable;
+   * supporterQualificationRetired: the supporter qualification journey is retired (creators unchanged).
+   */
+  lifetime: number | null
+  periodEligible: number | null
+  simulatedEarningsCents: number | null
+  supporterQualificationRetired: boolean
   sources: Array<{
     source: PointsSource
     confirmed: number
@@ -272,6 +283,12 @@ export function toLoyaltySummary(raw: unknown): LoyaltySummary | null {
   }
 }
 
+/** A non-negative whole number from a bigint the server may send as a number or a numeric string; null otherwise. */
+function count(v: unknown): number | null {
+  const x = typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : NaN
+  return Number.isFinite(x) && x >= 0 ? Math.floor(x) : null
+}
+
 const SOURCES: ReadonlySet<string> = new Set(['gam2-v1', 'clique_loyalty'])
 
 export function toPointsBalance(raw: unknown): PointsBalance | null {
@@ -281,6 +298,10 @@ export function toPointsBalance(raw: unknown): PointsBalance | null {
   return {
     balance: n(r.balance),
     pending: n(r.pending),
+    lifetime: count(r.lifetime),
+    periodEligible: count(r.period_eligible),
+    simulatedEarningsCents: count(r.simulated_earnings_cents),
+    supporterQualificationRetired: r.supporter_qualification === 'retired',
     // Never redeemable, whatever the server says: the unified display never converts points into value.
     redeemable: false,
     sources: sources.flatMap((x) => {

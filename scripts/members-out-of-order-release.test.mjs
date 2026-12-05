@@ -19,14 +19,26 @@ const DOC = 'docs/sp-mvp-ext-001/26-OFFICIAL-ACCOUNT-RELEASE.md'
 const read = (p) => readFileSync(p, 'utf8')
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 const md5 = (s) => createHash('md5').update(s).digest('hex')
-const plan = staticPlan('.', V)
 
-// A temporary copy of what the procedure reads (migrations, lists, scripts, approved hashes).
+// A temporary copy of what the procedure reads (migrations, lists, scripts, approved hashes), with the hold as it
+// stood when the procedure runs: at the PR-A commit, before the release recording PR (PR-B) lists the SP-MVP-EXT-001
+// migrations as released (docs/sp-mvp-ext-001/40-PRODUCTION-RELEASE-PACKAGE.md, steps 6 and 7). Those lists are kept
+// in scripts/fixtures/members-before-release; scripts/members-workflows.test.mjs ties them to the repository's.
+const BEFORE_RELEASE = 'scripts/fixtures/members-before-release'
+// Migrations written after the member Production release (newer than 20270116000000) are held in the repository's
+// list; the copy of the hold before the release keeps them held too (held migrations must be the newest).
+const laterHeld = (root) => readFileSync(join(root, 'supabase/members-held-migrations.txt'), 'utf8').split('\n')
+  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
 function copy() {
   const t = mkdtempSync(join(tmpdir(), 'oor-test-'))
   for (const d of ['scripts', 'supabase', 'config']) cpSync(d, join(t, d), { recursive: true, filter: (s) => !s.includes('/functions/') })
+  for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_RELEASE, f), join(t, 'supabase', f))
+  appendFileSync(join(t, 'supabase/members-held-migrations.txt'), laterHeld('.'))
   return t
 }
+const atReleaseCommit = copy()
+process.on('exit', () => rmSync(atReleaseCommit, { recursive: true, force: true }))
+const plan = staticPlan(atReleaseCommit, V)
 // Adds a migration to the copy (approved), optionally listed as independent (released to member Production).
 function addMigration(t, name, sql, { independent = false } = {}) {
   writeFileSync(join(t, 'supabase/migrations', name), sql)
@@ -52,10 +64,10 @@ test('only 20261225000000 may be released this way', () => {
   assert.deepEqual(Object.keys(RELEASES), [V])
 })
 
-test('the repository plan: no refusal, and it names what it needs, creates, replaces and touches', () => {
+test('the plan at the release commit: no refusal, and it names what it needs, creates, replaces and touches', () => {
   assert.deepEqual(plan.problems, [])
   assert.equal(plan.sha256, plan.approved)
-  assert.ok(['held', 'released'].includes(plan.state)) // released once the recording PR (section 9, step 7) is merged
+  assert.equal(plan.state, 'held')
   assert.deepEqual(plan.heldNeeds, [])
   assert.ok(plan.needs.some((n) => n.migration === '20261122000000' && n.objects.includes('ops.member_access')))
   assert.ok(plan.needs.every((n) => n.migration < V))
@@ -153,8 +165,16 @@ test('refused: a URL naming staging or the waitlist project, or none', () => {
   assert.equal(refuseUrl('postgresql://postgres:x@db.membersref.supabase.co:5432/postgres'), null)
 })
 
+test('the order is enforced: once the release recording PR lists the SP-MVP-EXT-001 migrations as released, the procedure refuses', () => {
+  // This repository records the release (PR-B), so the procedure must already have run (doc 40 finding 1): run now, it
+  // would regress app_set_profile_details, which the newer released migrations define again.
+  const now = staticPlan('.', V)
+  refusedWith(now, /replaces public\.app_set_profile_details, which the newer 20270108000000 \(applied on member Production\) also defines/)
+  refusedWith(now, /replaces public\.app_set_profile_details, which the newer 20270116000000 \(applied on member Production\) also defines/)
+})
+
 test('the command line: usage, and a wrong phrase is refused before any connection', () => {
-  const cli = (args, env = {}) => spawnSync('node', ['scripts/db/members-out-of-order-release.mjs', ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
+  const cli = (args, env = {}) => spawnSync('node', ['scripts/db/members-out-of-order-release.mjs', ...args], { encoding: 'utf8', cwd: atReleaseCommit, env: { ...process.env, ...env } })
   assert.equal(cli(['push', '--version', V]).status, 2)
   assert.equal(cli(['apply']).status, 2)
   // An address nothing listens on: the phrase is checked before it is used.

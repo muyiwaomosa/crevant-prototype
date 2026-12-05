@@ -257,13 +257,13 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           <PostComposer
             label="Write a post"
             placeholder="Share something with the people who follow you…"
-            onPost={async ({ text, requestId, photo, video, topic }) => {
+            onPost={async ({ text, requestId, photo, video, topic, labels }) => {
               const id = await (video
                 ? api.createVideoPost(text, requestId, video.uploadId)
                 : photo
                   ? api.createPhotoPost(text, requestId, photo.uploadId, photo.description)
                   : api.createPost(text, requestId))
-              await categorize(api, id, topic)
+              await categorize(api, id, topic, labels)
               await feed.reload()
             }}
           />

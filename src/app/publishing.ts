@@ -1,4 +1,4 @@
-import { AppApiError, messageFor, type AppApi, type VideoPurpose } from './api'
+import { AppApiError, messageFor, type AppApi, type PostLabels, type VideoPurpose } from './api'
 import { formatDuration, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 
 /**
@@ -28,6 +28,8 @@ export type NewPost = {
   video?: { uploadId: string }
   /** Content (20261202000000): an optional topic from the approved list. */
   topic?: string
+  /** Creator post labels (20270117000000): an optional subject, up to two topics and a purpose. */
+  labels?: PostLabels
 }
 
 export type PublishKind = 'text' | 'photo' | 'video'
@@ -226,6 +228,7 @@ export class VideoTask extends Emitter {
 export type PublishInput = {
   text: string
   topic?: string
+  labels?: PostLabels
   /** The browser's id for this post: kept for every try, so the server stores it once. */
   requestId: string
   /** A prepared photo and, once sent, its stored upload (reused on a retry). */
@@ -341,7 +344,7 @@ export class PublishJob extends Emitter {
         if (!mine()) return
       }
       this.set({ phase: 'posting', progress: null })
-      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined })
+      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels })
       if (!mine()) return
       this.settle()
       this.set({ phase: 'live', progress: 1, postId: typeof id === 'string' ? id : null, slow: false, offline: false })

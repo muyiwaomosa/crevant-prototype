@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../components/ui'
-import { type DiscoverSettings, type Topic } from './api'
+import { type DiscoverRankingSettings, type DiscoverSettings, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote } from './components'
 import { useTopicList } from './content'
 import { MakeSplitpostYoursPage, usePreferencesFlow } from './makeYours'
+import { useFeaturesState } from './onboarding'
 
 /**
  * Settings, Discover and interests (/app/settings/discover; SP-UX-002 M6,
@@ -34,15 +35,202 @@ export function DiscoverSettingsPage() {
       live = false
     }
   }, [api])
+  // SP-MVP-EXT-001 FR-01: the member's For you choices, only while goal_discover is on.
+  const ranked = useFeaturesState()?.goalDiscover === true && !!api.discoverRankingSettings
   // SP-MVP-EXT-001 (08 revision 3, screen 03): while the preference switches are on, this page is Make Splitpost yours.
   const flow = usePreferencesFlow()
-  if (flow) return <MakeSplitpostYoursPage flow={flow} activity={settings?.available ? <ActivitySettings settings={settings} onChange={setSettings} /> : null} />
+  const activity = (
+    <>
+      {settings?.available && <ActivitySettings settings={settings} onChange={setSettings} />}
+      {ranked && <ForYouChoices />}
+    </>
+  )
+  if (flow) return <MakeSplitpostYoursPage flow={flow} activity={settings?.available || ranked ? activity : null} />
   return (
     <>
       <PageHeader title="Discover and interests" subtitle="What Discover starts from, and what it may use." />
       <YourInterests mine={mine} topics={topics} />
-      {settings?.available && <ActivitySettings settings={settings} onChange={setSettings} />}
+      {activity}
     </>
+  )
+}
+
+/**
+ * For you choices (SP-MVP-EXT-001 FR-01, 16-DISCOVER-RANKING.md section 8):
+ * whether For you may also use the member's own saves, comments and reposts
+ * (off unless they turn it on; only activity from then on), the perspectives
+ * they would like more of (up to five, from the active taxonomy), what For you
+ * learned, and clearing it all. The server enforces every rule; turning
+ * things off and clearing always work.
+ */
+const MAX_PERSPECTIVES = 5
+export function ForYouChoices() {
+  const api = useAppApi()
+  const id = useId()
+  const [settings, setSettings] = useState<DiscoverRankingSettings | null | undefined>(undefined)
+  const [options, setOptions] = useState<Array<{ id: string; label: string }>>([])
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [cleared, setCleared] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    let live = true
+    api.discoverRankingSettings?.().then(
+      (s) => live && setSettings(s),
+      (e) => {
+        if (!live) return
+        setSettings(null)
+        setError(e)
+      },
+    )
+    api.memberPreferences?.taxonomy().then(
+      (t) =>
+        live &&
+        setOptions(
+          (t?.available ? t.nodes : [])
+            .filter((n) => n.kind === 'perspective')
+            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+            .map((n) => ({ id: n.id, label: n.memberLabel ?? n.label })),
+        ),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  async function save(run: () => Promise<DiscoverRankingSettings | null>, after?: () => void) {
+    setBusy(true)
+    setError(null)
+    try {
+      const next = await run()
+      if (next) setSettings(next)
+      after?.()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (settings === undefined) return null
+  if (settings === null || !settings.available) return error !== null ? <ErrorNote error={error} /> : null
+  const chosen = settings.perspectives.map((p) => p.id)
+  // Chosen perspectives first keep their stored labels, even if the taxonomy has moved on.
+  const shown = [
+    ...settings.perspectives.filter((p) => !options.some((o) => o.id === p.id)).map((p) => ({ id: p.id, label: p.label ?? p.id })),
+    ...options,
+  ]
+  const set = (behavioural: boolean, perspectives: string[]) => api.setDiscoverRankingSettings!({ behavioural, perspectives })
+  function togglePerspective(pid: string) {
+    const next = chosen.includes(pid) ? chosen.filter((x) => x !== pid) : [...chosen, pid]
+    void save(() => set(settings!.behavioural, next), () => setCleared(false))
+  }
+  return (
+    <section aria-labelledby="for-you-choices-title" data-testid="for-you-choices-settings">
+      <Card className="mt-4 p-5">
+        <h2 id="for-you-choices-title" className="font-display text-lg font-bold text-ink-900">
+          Your For you choices
+        </h2>
+        <p className="mt-2 text-body leading-relaxed text-ink-700">
+          For you starts from your interests and what you chose to focus on. It never uses your likes, views, watch time, followers or points.
+        </p>
+
+        <label htmlFor={id} className="mt-4 flex items-start gap-3 text-body font-semibold text-ink-900">
+          <input
+            id={id}
+            type="checkbox"
+            role="switch"
+            checked={settings.behavioural}
+            disabled={busy}
+            onChange={(e) => void save(() => set(e.target.checked, chosen), () => setCleared(false))}
+            className="mt-1 h-4 w-4 accent-brand-600"
+            data-testid="for-you-behavioural"
+          />
+          <span>Use my activity in For you</span>
+        </label>
+        <p className="mt-1 pl-7 text-meta leading-relaxed text-ink-600">
+          Off unless you turn it on. For you would also use the topics of posts you save, comment on or repost from then on. Health, faith and family
+          topics are never learned from your activity.
+        </p>
+        {settings.behavioural && (
+          <>
+            <h3 className="mt-4 text-body font-semibold text-ink-900">What For you has learned</h3>
+            <p className="mt-1 text-body text-ink-700" data-testid="for-you-learned">
+              {settings.learned.length > 0 ? settings.learned.join(', ') : 'Nothing yet'}
+            </p>
+          </>
+        )}
+
+        {shown.length > 0 && (
+          <fieldset className="mt-5" data-testid="for-you-perspectives">
+            <legend className="text-body font-semibold text-ink-900">Perspectives you’d like more of</legend>
+            <p className="mt-1 text-meta text-ink-600">Optional. Choose up to {MAX_PERSPECTIVES}. They only lift posts that already match what you chose.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {shown.map((p) => {
+                const on = chosen.includes(p.id)
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={busy || (!on && chosen.length >= MAX_PERSPECTIVES)}
+                    onClick={() => togglePerspective(p.id)}
+                    className={
+                      on
+                        ? 'rounded-full bg-brand-600 px-3 py-1.5 text-meta font-semibold text-white disabled:opacity-60'
+                        : 'rounded-full bg-paper px-3 py-1.5 text-meta font-semibold text-ink-800 ring-1 ring-ink-200 disabled:opacity-50'
+                    }
+                    data-testid="for-you-perspective"
+                  >
+                    {p.label}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        <div className="mt-5">
+          {!confirming ? (
+            <button type="button" className={buttonClass('secondary', 'sm')} disabled={busy} onClick={() => setConfirming(true)} data-testid="for-you-clear">
+              Clear my For you choices
+            </button>
+          ) : (
+            <div role="group" aria-labelledby="for-you-clear-confirm" className="rounded-card bg-ink-50 p-4 ring-1 ring-ink-100" data-testid="for-you-clear-confirm">
+              <p id="for-you-clear-confirm" className="text-body text-ink-800">
+                This deletes your For you choices: activity turns off and your perspectives are removed. Your interests and focus areas don’t change.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={buttonClass('primary', 'sm')}
+                  disabled={busy}
+                  onClick={() =>
+                    void save(
+                      () => api.clearDiscoverRankingSettings?.() ?? Promise.resolve(null),
+                      () => {
+                        setConfirming(false)
+                        setCleared(true)
+                      },
+                    )
+                  }
+                >
+                  Clear
+                </button>
+                <button type="button" className={buttonClass('secondary', 'sm')} disabled={busy} onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+          {cleared && (
+            <p role="status" className="mt-2 text-meta text-ink-700" data-testid="for-you-cleared">
+              Cleared. For you now starts from your interests only.
+            </p>
+          )}
+        </div>
+        {error !== null && <ErrorNote error={error} />}
+      </Card>
+    </section>
   )
 }
 

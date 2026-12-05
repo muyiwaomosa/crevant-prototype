@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, ExternalLink, Rocket } from 'lucide-react'
 import { Sheet, buttonClass } from '../components/ui'
 import type { BoostOverview, ConnectionProgress, Me, PointsEntry, PointsScheduleItem, UnseenCreator } from './api'
 import { useAppApi } from './AppApiContext'
-import { HowPointsWork, REFERRAL_ACTIONS, fmt, qualifyingScore, useConnection } from './connection'
+import { CONSOLIDATED_REFERRAL_POINTS, HowPointsWork, REFERRAL_ACTIONS, fmt, qualifyingScore, useConnection } from './connection'
 import { actionLabel } from './pointsLabels'
 import { PausedNote, PausedTag, PendingNote, useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
@@ -145,10 +145,13 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
  * per-action way to earn, daily or per-creator limit, Clique multiplier or "left today" is shown; referral rows stay
  * (referral points are in the one balance). The score, today, this month and recent contributions stay the server's.
  */
-export function withoutLegacyRules(v: BoostView): BoostView {
+export function withoutLegacyRules(v: BoostView, consolidated = false): BoostView {
   return {
     ...v,
-    earn: v.earn.filter((r) => REFERRAL_ACTIONS.has(r.action)).map((r) => ({ ...r, clique: null, dailyLimit: null, leftToday: null })),
+    // Consolidated (20270117000000): a referral is the one award the server makes (10), whatever the legacy rule says.
+    earn: v.earn
+      .filter((r) => REFERRAL_ACTIONS.has(r.action))
+      .map((r) => ({ ...r, general: consolidated ? (CONSOLIDATED_REFERRAL_POINTS[r.action] ?? r.general) : r.general, clique: null, dailyLimit: null, leftToday: null })),
     zero: [],
     dailyLimit: null,
     dailyLeft: null,
@@ -331,15 +334,16 @@ function useBoostView(): { view: BoostView | null | undefined; me: Me | null; un
     }
   }, [api, needHistory])
   const retired = connection?.legacyRetired === true
+  const consolidated = connection?.rewardsConsolidated === true
   const view = useMemo<BoostView | null | undefined>(() => {
-    const shown = (v: BoostView) => (retired ? withoutLegacyRules(v) : v)
+    const shown = (v: BoostView) => (retired ? withoutLegacyRules(v, consolidated) : v)
     if (overview) return shown(withStore(fromOverview(overview), connection?.progress, connection?.paused === true))
     if (overview === undefined) return undefined
     if (failed) return null
     const p = connection?.progress
     if (p === undefined) return undefined
     return p ? shown(withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true)) : null
-  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history, retired])
+  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history, retired, consolidated])
   return { view, me, unseen }
 }
 
@@ -374,27 +378,29 @@ export function BoostPage() {
 }
 
 function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | null; unseen: UnseenCreator[] | null; onOpen: (r: EarnRow) => void }) {
+  // Consolidated (Dec 5): supporter qualification is retired, and the one cumulative figure is Connection Points.
+  const consolidated = useConnection()?.rewardsConsolidated === true
   // L5: the qualify bar and its sentences only under the one-currency economy (as toQualification), never from a bare target.
-  const qualifyByPoints = v.unified === true && v.target > 0
+  const qualifyByPoints = !consolidated && v.unified === true && v.target > 0
   const pct = v.target > 0 ? Math.max(0, Math.min(100, (v.qualifyingScore / v.target) * 100)) : 0
   const toGo = Math.max(0, v.target - v.qualifyingScore)
   const steps = nextSteps(v, me, unseen)
   const atLimit = v.dailyLeft === 0
   const shownScore = useCountUp(v.score)
-  // With clique_loyalty on the levels are not shown (Boost status is per Clique creator, in My Split).
+  // With clique_loyalty on the levels are not shown (Boost status is per Clique creator, in My Split); consolidated, they are gone.
   const boostOn = useConnection()?.boost != null
   return (
     <div className="grid gap-3" data-testid="boost-body" data-source={v.source}>
-      {/* 1 and 4: the score, the level, and how close to qualifying. */}
+      {/* 1 and 4: the score, the level (not once consolidated), and how close to qualifying. */}
       <section aria-labelledby="boost-score-title" className="relative grid gap-2.5 overflow-hidden rounded-[20px] bg-brand-600 p-4 text-paper" data-testid="boost-hero">
         <h2 id="boost-score-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
-          Your Connection Score
+          {consolidated ? 'Your Connection Points' : 'Your Connection Score'}
         </h2>
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-display text-display font-extrabold leading-none tabular-nums" data-testid="boost-score" data-value={v.score}>
             {fmt(shownScore)}
           </span>
-          {v.levelName && !boostOn && (
+          {v.levelName && !boostOn && !consolidated && (
             <span className="rounded-full bg-sp-accent/25 px-2 py-0.5 text-caption font-semibold" data-testid="boost-level">
               {v.level !== null && <span className="sr-only">Level {v.level}, </span>}
               {v.levelName}
@@ -449,7 +455,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       {/* 2: why it matters, in one line; the rule behind an expandable. */}
       <Fold title="Why your score matters" testId="boost-why">
         <p>
-          Your score adds up the points you keep for supporting creators, and it never resets. Levels are recognition.
+          Your score adds up the points you keep for supporting creators, and it never resets.{consolidated ? '' : ' Levels are recognition.'}
           {qualifyByPoints && (
             <span data-testid="boost-why-target">
               {' '}

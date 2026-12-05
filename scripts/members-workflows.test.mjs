@@ -11,6 +11,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES } from './db/members-held-guard.mjs'
 
+// Migrations written after the member Production release (newer than 20270116000000) are held in the repository's
+// list; the copy of the hold before the release keeps them held too (held migrations must be the newest).
+const laterHeld = (root) => readFileSync(join(root, 'supabase/members-held-migrations.txt'), 'utf8').split('\n')
+  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
+const LATER_HELD = laterHeld('.').split('\n').filter(Boolean).map((l) => l.slice(0, 14))
+
 const DEPLOY = '.github/workflows/deploy-db-members-production.yml'
 const ACTIVATE = '.github/workflows/members-activate-member-access.yml'
 const OWNER_IF = "    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"
@@ -219,12 +225,16 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // SP-MVP-EXT-001 stream D (20270111000000, Discover ranking, switch goal_discover off): held with them.
   // SP-MVP-EXT-001 round 3 stream T (20270112000000, taxonomy review and privacy, switch taxonomy_delegated_review off): held with them.
   // SP-MVP-EXT-001 round 3 stream L (20270113000000, loyalty structure and integrity governance on C2): held with C2.
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
+  // Member Production release (doc 40, founder authorization of December 4, 2026): 20261225000000 out of order, then the fifteen
+  // SP-MVP-EXT-001 migrations in one apply, every switch off. Four stay held. The hold as it stood before the release is
+  // kept in scripts/fixtures/members-before-release, where the hold rule proofs below still run.
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...LATER_HELD])
   // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
   // Round 3 release governance (20270115000000, follow source suppression in app_my_audience; no switch): held until an authorized release.
   // Round 3 legacy handover (20270116000000, legacy content issuance retired once clique_loyalty is enabled; replaces app_features): held with C2 and T.
   const unheld = run('unheld').trim().split('\n')
-  assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261225000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
+  assert.ok(!unheld.includes('20261223000000') && !unheld.includes('20261224000000') && !unheld.includes('20261226000000') && !unheld.includes('20261227000000') && unheld.includes('20261222000000'))
+  assert.ok(unheld.includes('20261225000000'), 'the official account migration is released (out of order)')
   assert.ok(unheld.includes('20261230000000') && unheld.includes('20261231000000') && unheld.includes('20261231100000') && unheld.includes('20261231200000') && unheld.includes('20261231300000'))
   // SP-UX-001 baseline (work package M): independent of the held ones, and pushed.
   assert.ok(unheld.includes('20261231400000'))
@@ -242,23 +252,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   assert.ok(unheld.includes('20261231920000'))
   // SP-UX-002 M6 (Discover affinity, built inactive behind its switch): independent of the held ones, and pushed (at the founder's gate).
   assert.ok(unheld.includes('20261231900000'))
-  // SP-MVP-EXT-001 integration (streams A, B and C: taxonomy, member focus store, creator profile store, classification queue,
-  // reading sessions; all switches off): held together until an authorized integrated release (post-media first, for 20270104100000).
-  assert.ok(!unheld.includes('20270104000000') && !unheld.includes('20270104100000') && !unheld.includes('20270104200000') && !unheld.includes('20270105000000') && !unheld.includes('20270106000000') && !unheld.includes('20270106500000'))
-  // SP-MVP-EXT-001 round 2, stream A2 (taxonomy v0.2 structure, member preferences, creator privacy, P18; switches off): held with them
-  // (post-media first: it must report creator_signals). B2 classification corrections: held with them.
-  assert.ok(!unheld.includes('20270108000000') && !unheld.includes('20270109000000'))
-  assert.ok(!unheld.includes('20270110000000'))
-  // SP-MVP-EXT-001 stream D (the intentional Discover ranking, switch goal_discover off): held with the stores it reads.
-  assert.ok(!unheld.includes('20270111000000'))
-  // SP-MVP-EXT-001 round 3, stream T (taxonomy review, consent trigger, Discover settings in the access copy;
-  // switch taxonomy_delegated_review off): held with them (post-media first, for the discover_settings kind).
-  assert.ok(!unheld.includes('20270112000000'))
-  // SP-MVP-EXT-001 round 3 stream L (loyalty structure and governance, redefines C2 functions): held with C2.
-  assert.ok(!unheld.includes('20270113000000'))
-  assert.ok(!unheld.includes('20270114000000'))
-  assert.ok(!unheld.includes('20270115000000'))
-  assert.ok(!unheld.includes('20270116000000'))
+  // SP-MVP-EXT-001 (streams A to D, round 2 and round 3, every switch off): released together in one apply.
+  for (const v of ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000']) assert.ok(unheld.includes(v), `${v} is released`)
   // Controlled early access: the early access cohort and pilot baseline is newer than the held ones, independent of them, and pushed.
   assert.ok(unheld.includes('20261228000000'))
   assert.ok(unheld.includes('20261229000000'))
@@ -276,10 +271,10 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md section 3).
   assert.ok(!/include-all/.test(noComments(mw)), 'member Production never pushes out of order without a reviewed change')
   assert.equal((noComments(mw).match(/db push --db-url "\$MEMBERS_PRODUCTION_DATABASE_URL"/g) ?? []).length, 3, 'plan, apply-foundation and apply: the same prepared folder')
-  // SP-MVP-EXT-001 (round 2): every migration from 20270104000000 on, the reserved streams 20270108000000 to
-  // 20270111000000 included, is held until an authorized integrated release.
-  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000')
-  for (const v of ext) assert.ok(!unheld.includes(v), `${v} is an SP-MVP-EXT-001 migration and must be held (supabase/members-held-migrations.txt)`)
+  // Every migration from 20270104000000 on is in the release; a new one is held until its own reviewed release.
+  const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000' && !LATER_HELD.includes(v))
+  assert.deepEqual(ext, ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'], 'a migration newer than the release must be added to supabase/members-held-migrations.txt')
+  for (const v of readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000')) assert.ok(LATER_HELD.includes(v), `${v} is newer than the release and must be held`)
   // Staging receives every approved migration.
   for (const f of ['deploy-db-staging.yml']) assert.ok(!/members-held-migrations|members-subset\.sh/.test(read(`.github/workflows/${f}`)), `${f} must not read the member Production hold`)
 })
@@ -296,8 +291,10 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The SP-GAM-003 release (20261230000000, 20261231000000, 20261231100000) joins them.
   // The SP-UX-001 baseline (20261231400000, work package M) joins them, then its refinement (20261231500000, M2)
   // and the viewer counts switch (20261231600000, M3), then SP-UX-002's Home reposts (20261231700000, M4), pilot cap configuration (20261231800000, M5), Discover affinity (20261231900000, M6, inactive), Post Connection Score (20261231910000, M6b) and ads lifecycle (20261231920000, UX-47).
-  // SP-MVP-EXT-001 (20270104000000 to 20270106000000) is held, not independent.
-  assert.deepEqual(independent, ['20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000'])
+  // The member Production release (doc 40) adds the official account (20261225000000, out of order) and SP-MVP-EXT-001.
+  assert.deepEqual(independent, ['20261225000000', '20261228000000', '20261229000000', '20261230000000', '20261231000000', '20261231100000', '20261231200000', '20261231300000', '20261231400000', '20261231500000', '20261231600000', '20261231700000', '20261231800000', '20261231900000', '20261231910000', '20261231920000',
+    '20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000',
+    '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -313,7 +310,11 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The full rules (R1 to R4, scripts/db/members-held-guard.mjs): held migrations of ANY age, names assembled from
   // pieces, columns, switches and constraint values, redefinitions in use, and static constraint rewrites.
   assert.deepEqual(heldGuardProblems('.'), [])
-  for (const v of independent) {
+  // The sixteen migrations of the member Production release (doc 40) are one release unit, not independent
+  // migrations pushed ahead of held ones: heldGuardProblems above (R1 to R4) and the release proof below check them.
+  // The per-migration shape rules here keep applying to every other independent migration.
+  const releaseUnit = new Set(['20261225000000', ...readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((x) => x >= '20270104000000')])
+  for (const v of independent.filter((x) => !releaseUnit.has(x))) {
     const heldNames = heldNamesBefore(v)
     const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
     const sql = read(`supabase/migrations/${file(v)}`)
@@ -334,7 +335,7 @@ test('an independent migration redefines nothing and uses nothing that only a he
     assert.ok(!/\bdrop\s+(function|view)\b/i.test(code) && !/\balter\s+view\b/i.test(code), `${v} drops a function or view, or alters a view`)
   }
   // The rule itself catches a break: a migration replacing a held migration's function would be refused.
-  assert.ok(definedObjects('create or replace function public.app_founder_overview() returns jsonb as $$ select 1 $$;').some((o) => o.replace && heldNames.has(o.name)))
+  assert.ok(definedObjects('create or replace function public.app_ad_for() returns jsonb as $$ select 1 $$;').some((o) => o.replace && heldNames.has(o.name)))
   // The release replaces only what it should: people search, and the two qualification functions from 20261218000000.
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231000000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function public.app_discover_people'])
   assert.deepEqual(definedObjects(read(`supabase/migrations/${file('20261231100000')}`)).map((o) => `${o.replace ? 'replace ' : ''}${o.kind} ${o.name}`), ['replace function sim.qualification_status', 'replace function sim.check_qualification'])
@@ -345,7 +346,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
     'function public.app_discover_feed', 'function public.app_discover_empty_reason', 'function social.audience_figures', 'function public.app_post_insights',
     'function public.app_my_audience_summary',
   ])
-  assert.ok(heldNames.has('public.app_feed_items_page') && !/app_feed_items_page/.test(read(`supabase/migrations/${file('20261231400000')}`).replace(/--.*$/gm, '')))
+  // (20261225000000, held when the baseline was pushed, is now released; the baseline still never touches its function.)
+  assert.ok(definedObjects(read(`supabase/migrations/${file('20261225000000')}`)).some((o) => o.name === 'public.app_feed_items_page') && !/app_feed_items_page/.test(read(`supabase/migrations/${file('20261231400000')}`).replace(/--.*$/gm, '')))
   assert.ok(!heldNames.has('public.app_feed_resurfaced'))
   // The SP-UX-001 refinement (M2) creates its own objects and replaces only three functions no held migration defines:
   // M's app_feed_resurfaced and app_discover_feed (same signatures) and the drain claim of 20261213000000. It never
@@ -450,14 +452,19 @@ test('an independent migration redefines nothing and uses nothing that only a he
 // works on a temporary copy of the migration folder, the two lists, the approved checksums and members-subset.sh,
 // never on the repository: a synthetic migration is approved there, listed as held or independent, and the rules
 // must refuse it (or, for the controls, accept it).
+// The two lists come from scripts/fixtures/members-before-release: the hold as it stood before the member
+// Production release (doc 40), with twenty held, so the rules keep being proved against held SP-MVP-EXT-001
+// migrations. The fixture test below ties that copy to the repository's lists.
+const BEFORE_RELEASE = 'scripts/fixtures/members-before-release'
 function holdFixture() {
   const dir = mkdtempSync(join(tmpdir(), 'held-guard-'))
   cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
-  for (const f of ['supabase/members-held-migrations.txt', 'supabase/members-independent-migrations.txt', 'supabase/approved-migrations.sha256',
-    'supabase/config.toml', 'scripts/db/members-subset.sh', 'scripts/db/members-activate-member-access.sql']) {
+  for (const f of ['supabase/approved-migrations.sha256', 'supabase/config.toml', 'scripts/db/members-subset.sh', 'scripts/db/members-activate-member-access.sql']) {
     mkdirSync(dirname(join(dir, f)), { recursive: true })
     cpSync(f, join(dir, f))
   }
+  for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_RELEASE, f), join(dir, 'supabase', f))
+  appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), laterHeld('.'))
   const listed = (file, v) => appendFileSync(join(dir, 'supabase', file), `${v} synthetic fixture (test only)\n`)
   return {
     dir,
@@ -614,7 +621,7 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(six)
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261225000000', '20261226000000', '20261227000000', ...round2, ...round3, '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [])
   })
   withFixture((fx) => {
@@ -631,12 +638,12 @@ test('a held migration released before a held one it needs is refused, older or 
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2, ...round3])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [], 'the thirteen with the official account are a release unit')
   })
   withFixture((fx) => {
     fx.release(['20261225000000', ...six, ...round2])
-    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'])
+    assert.deepEqual(fx.subset('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000', ...LATER_HELD])
     assert.deepEqual(fx.problems(), [], 'the ten with the official account are a release unit')
   })
   // Integration 3: each round 3 migration released on top of the round 2 unit is itself a unit; T alone is refused.
@@ -682,9 +689,12 @@ test('a held migration released before a held one it needs is refused, older or 
     assert.ok(p.some((x) => x.startsWith('R2 20270110000000')), p.join('\n'))
   })
   // What each held migration needs released before or with it, older or newer (docs/sp-mvp-ext-001/17-HELD-RELEASE-PLAN.md
-  // section 4); the BL-009 and UX-004 ones are a separate unit.
-  const deps = heldDependencies('.')
-  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000')), {
+  // section 4); the BL-009 and UX-004 ones are a separate unit. Computed on the hold before the release (the fixture).
+  let deps
+  withFixture((fx) => { deps = heldDependencies(fx.dir) })
+  // Migrations held after this release (LATER_HELD) are newer than every entry here and have their own release plan.
+  for (const v of LATER_HELD) assert.ok(Array.isArray(deps[v]), `${v} is analysed as held`)
+  assert.deepEqual(Object.fromEntries(Object.entries(deps).filter(([v]) => v >= '20270104000000' && !LATER_HELD.includes(v))), {
     20270104000000: ['20270104100000', '20270104200000'],
     20270104100000: ['20270104000000'],
     20270104200000: ['20270104000000'],
@@ -737,19 +747,21 @@ test('a held migration released before a held one it needs is refused, older or 
 
 // The member Production release (docs/sp-mvp-ext-001/40-PRODUCTION-RELEASE-PACKAGE.md): 20261225000000 out of order
 // (deploy-db-members-production-out-of-order.yml), then the release recording PR, then ONE member Production apply
-// of the fifteen SP-MVP-EXT-001 migrations. Proved here on a copy of the lists, never on the repository's own: the
-// repository keeps all twenty held until the out of order apply is recorded (doc 40 section 4).
+// of the fifteen SP-MVP-EXT-001 migrations. Proved on a copy of the hold before the release (the fixture); the
+// repository's own lists record the release (PR-B, merged after the out of order apply, doc 40 section 4).
 const PRODUCTION_RELEASE_EXT = ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000',
   '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000']
 test('the member Production release: 20261225000000 out of order, then the fifteen SP-MVP-EXT-001 migrations in one apply; the four others stay held', () => {
-  // Every SP-MVP-EXT-001 migration on this branch is in the release: a new one must be added to doc 40 and here, or held apart.
-  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000'), PRODUCTION_RELEASE_EXT)
-  const stayHeld = ['20261223000000', '20261224000000', '20261226000000', '20261227000000']
+  // Every SP-MVP-EXT-001 migration on this branch is in the release: a new one must be added to doc 40 and here, or held apart
+  // (those written after the release, such as Wave 2's 20270117000000, are held apart in supabase/members-held-migrations.txt).
+  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000' && !LATER_HELD.includes(v)), PRODUCTION_RELEASE_EXT)
+  assert.ok(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000').every((v) => LATER_HELD.includes(v)), 'a migration after the release is held')
+  const stayHeld = ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...LATER_HELD]
   withFixture((fx) => {
     fx.release(['20261225000000', ...PRODUCTION_RELEASE_EXT])
     assert.deepEqual(fx.subset('held').trim().split('\n'), stayHeld)
     assert.deepEqual(fx.problems(), [], 'the release is closed under its needs and passes R1 to R4')
-    assert.match(fx.subset('verify'), /held for member Production: 20261223000000 20261224000000 20261226000000 20261227000000\.$/m)
+    assert.match(fx.subset('verify'), new RegExp(`held for member Production: ${stayHeld.join(' ')}\.$`, 'm'))
     // What the normal apply pushes after the out of order release: exactly the fifteen, all newer than the newest
     // recorded today (20261231920000), so no --include-all. 20261225000000 is older: only the out of order workflow
     // applies it.
@@ -768,9 +780,17 @@ test('the member Production release: 20261225000000 out of order, then the fifte
     const p = fx.problems()
     assert.ok(p.length > 0 && p.every((x) => x.includes('20261225000000')), p.join('\n'))
   })
-  // Today the repository holds all twenty; each released migration has its member check (041, 059 to 082).
+  // The repository records the release (PR-B): only the four stay held; each released migration has its member check (041, 059 to 082).
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
-  assert.deepEqual(run('held').trim().split('\n'), [...stayHeld, '20261225000000', ...PRODUCTION_RELEASE_EXT].sort())
+  assert.deepEqual(run('held').trim().split('\n'), stayHeld)
+  assert.deepEqual(heldGuardProblems('.'), [])
+  // The fixture is the repository's hold before the release: the same lines, with the sixteen still held.
+  const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
+  const released = ['20261225000000', ...PRODUCTION_RELEASE_EXT]
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).map((l) => l.slice(0, 14)), [...stayHeld.filter((v) => !LATER_HELD.includes(v)), ...released].sort())
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).filter((l) => stayHeld.includes(l.slice(0, 14))),
+    lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) <= '20270116000000'))
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !released.includes(l.slice(0, 14))))
   const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
   for (const v of ['20261225000000', ...PRODUCTION_RELEASE_EXT]) assert.ok(checked.has(v), `${v} has a member check`)
 })

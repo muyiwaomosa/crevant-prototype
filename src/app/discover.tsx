@@ -3,12 +3,13 @@ import { Link, useLocation, useNavigationType, useSearchParams } from 'react-rou
 import { Compass, Hash, Search, Users } from 'lucide-react'
 import { EmptyState, SkeletonCard, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
-import { hueFor, type AppApi, type DiscoverEmptyReason, type DiscoverMember, type Post, type TieredPost, type Topic } from './api'
+import { hueFor, type AppApi, type DiscoverEmptyReason, type DiscoverForYou, type DiscoverMember, type Post, type RankedDiscoverPost, type TieredPost, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, PostItem } from './components'
 import { PersonSummary } from './profileDetails'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
+import { useFeaturesState } from './onboarding'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
 import { formatDuration } from './videoPrep'
@@ -254,13 +255,131 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
 }
 
 /**
+ * For you. While the goal_discover switch is on (SP-MVP-EXT-001 FR-01,
+ * 16-DISCOVER-RANKING.md), the intentional ranking with the server's
+ * explanation for each post; otherwise (also while the switches load, and
+ * whenever the ranking is unavailable) today's For you, unchanged.
+ */
+function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
+  const api = useAppApi()
+  const features = useFeaturesState()
+  // The switches load once per page load (usually already in): until then, today's first frame, fetching nothing.
+  if (features === undefined)
+    return (
+      <div data-testid="for-you">
+        <DiscoverGoalHint />
+        <PostsLoading label="Finding posts for you…" />
+      </div>
+    )
+  if (features?.goalDiscover === true && api.discoverForYou) return <RankedForYou onBrowseTopics={onBrowseTopics} />
+  return <TieredForYou onBrowseTopics={onBrowseTopics} />
+}
+
+/**
+ * For you as the intentional ranking (FR-01): the posts in the server's order,
+ * each carrying its explanation ("Because you're into Leadership") to the
+ * tile's name and the post page. No ranking happens here. Without
+ * declarations the server answers in fallback mode (today's Discover with
+ * today's reasons), said with a prompt to choose interests. Missing function
+ * or the switch turned off since: today's For you.
+ */
+function RankedForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
+  const api = useAppApi()
+  const location = useLocation()
+  const back = useNavigationType() === 'POP'
+  const scrollKey = `${SESSION_STORAGE_PREFIX}discover.scroll.${location.key}`
+  const [cached] = useState(() => (back ? cachedRanked(api) : undefined))
+  const feed = useAsync(
+    async () => {
+      const data = (await api.discoverForYou?.()) ?? null
+      rememberRanked(api, data)
+      return data
+    },
+    [api],
+    cached,
+  )
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    if (restored.current || cached === undefined) return
+    restored.current = true
+    const y = readScroll(scrollKey)
+    if (y !== null) {
+      try {
+        window.scrollTo(0, y)
+      } catch {
+        /* scrolling is a nicety */
+      }
+    }
+  }, [cached, scrollKey])
+  const keepPlace = () => writeScroll(scrollKey, window.scrollY)
+  if (feed.data === null || (feed.data && !feed.data.available)) return <TieredForYou onBrowseTopics={onBrowseTopics} />
+  const posts = feed.data ? feed.data.items.map(asTile) : null
+  const fallback = feed.data?.mode === 'fallback'
+  return (
+    <div data-testid="for-you" data-version="ranked" data-mode={feed.data?.mode ?? ''}>
+      <DiscoverGoalHint />
+      {feed.error !== null && <Failed error={feed.error} onRetry={feed.retry} />}
+      {feed.data === undefined && feed.error === null && <PostsLoading label="Finding posts for you…" />}
+      {posts && fallback && posts.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-brand-50 px-4 py-3 text-meta text-brand-800 ring-1 ring-brand-100" data-testid="for-you-fallback">
+          <span className="min-w-0 flex-1">These are recent posts from across Splitpost. Choose your interests and For you starts from what matters to you.</span>
+          <Link to="/app/profile?edit=1" className={buttonClass('secondary', 'sm')}>
+            Choose your interests
+          </Link>
+        </div>
+      )}
+      {posts && posts.length === 0 && (
+        <div data-testid="for-you-empty" data-reason="">
+          <EmptyState
+            icon={<Compass className="size-7" />}
+            title="Nothing new for you yet"
+            body="No recent posts from people you don’t follow match what you chose yet. Browse a topic, or add more interests."
+            action={
+              <button type="button" onClick={onBrowseTopics} className={buttonClass('primary')}>
+                Browse topics
+              </button>
+            }
+          />
+        </div>
+      )}
+      {posts && posts.length > 0 && <PostGrid posts={posts} onOpen={keepPlace} />}
+      {feed.data && (
+        <p className="mt-4 px-1 text-meta text-ink-600" data-testid="for-you-choices">
+          {!fallback && 'Picked from what you chose, never from likes, views or points. '}
+          <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2">
+            Your Discover choices
+          </Link>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** A ranked item as a grid tile: the server's explanation is the reason the tile and the post page show. */
+function asTile(p: RankedDiscoverPost): TieredPost {
+  return { ...p, reason: p.explanation.text || p.reason }
+}
+
+/** The last ranked For you this tab loaded: for this account (api) and this UTC day only; cleared on sign-out. */
+let rankedCache: { api: AppApi; day: string; data: DiscoverForYou | null } | null = null
+registerSessionCache(() => {
+  rankedCache = null
+})
+function rememberRanked(api: AppApi, data: DiscoverForYou | null) {
+  rankedCache = { api, day: new Date().toISOString().slice(0, 10), data }
+}
+function cachedRanked(api: AppApi): DiscoverForYou | null | undefined {
+  return rankedCache && rankedCache.api === api && rankedCache.day === new Date().toISOString().slice(0, 10) ? rankedCache.data : undefined
+}
+
+/**
  * For you (SP-UX-001 UX-11), progressive: posts in the member's interests,
  * then, while those are fewer than 6, new posts outside them under a labelled
  * divider, each with the server's reason; then, while both together are
  * fewer than 6, creators to discover. An empty For you says the server's real
  * reason. Before the migration (null), today's For you.
  */
-function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
+function TieredForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const api = useAppApi()
   // UX-38: Back from a post shows the same grid (no refetch, so nothing moves) at the same place.
   const location = useLocation()

@@ -128,6 +128,19 @@ describe('Clique loyalty calls (20270110000000, ahead of member Production)', ()
     expect(calls).toEqual([{ fn: 'app_points_balance', args: undefined }])
   })
 
+  it('app_points_balance: the consolidation fields, parsed defensively (absent on member Production today)', () => {
+    const before = toPointsBalance({ available: true, balance: 174, pending: 5, sources: [] })
+    expect(before).toMatchObject({ lifetime: null, periodEligible: null, simulatedEarningsCents: null, supporterQualificationRetired: false })
+    const after = toPointsBalance({
+      available: true, balance: 174, pending: 5, sources: [],
+      lifetime: '2480', period_eligible: 312, simulated_earnings_cents: '1875', supporter_qualification: 'retired',
+    })
+    expect(after).toMatchObject({ balance: 174, lifetime: 2480, periodEligible: 312, simulatedEarningsCents: 1875, supporterQualificationRetired: true, redeemable: false })
+    // Anything else is not a figure: never shown as one.
+    const odd = toPointsBalance({ available: true, balance: 1, lifetime: -4, period_eligible: 'x', simulated_earnings_cents: null, supporter_qualification: 'yes' })
+    expect(odd).toMatchObject({ lifetime: null, periodEligible: null, simulatedEarningsCents: null, supporterQualificationRetired: false })
+  })
+
   it("shows EB2's weekly Points boost as its own entry beside the base points of the post that triggered it", () => {
     const act = toPointsActivity([
       { source: 'clique_loyalty', id: 11, at: 't', award: 5, component: 'bonus', kind: 'recognized', points: 4, post: 'p9', creator: 'c',

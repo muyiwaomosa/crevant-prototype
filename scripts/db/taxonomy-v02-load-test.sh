@@ -74,6 +74,18 @@ begin
              where m.review_status not in ('proposed_active', 'active')) then
     raise exception 'FAIL: taxonomy v0.2 load: a mapping pending review or retired is served';
   end if;
+  -- Creator post subjects (20270117000000, founder Dec 5, 2026): all 22 subjects of tx-0.2 can be chosen for a post on
+  -- their own, the five proposed ones included, and nothing else can.
+  if to_regprocedure('taxonomy.selectable_subject(bigint, text)') is not null then
+    if (select count(*) from taxonomy.nodes where version_id = v and kind = 'interest') <> 22
+       or (select count(*) from taxonomy.nodes nn where nn.version_id = v and nn.kind = 'interest' and taxonomy.selectable_subject(v, nn.id)) <> 22
+       or exists (select 1 from unnest(array['int.relationships', 'int.career', 'int.growth', 'int.community', 'int.stories']) s(id)
+                  where not taxonomy.selectable_subject(v, s.id))
+       or exists (select 1 from taxonomy.nodes nn where nn.version_id = v and nn.kind <> 'interest' and taxonomy.selectable_subject(v, nn.id)) then
+      raise exception 'FAIL: taxonomy v0.2 load: not all 22 subjects (relationships, career, growth, community and stories included) are selectable for a post, or something else is';
+    end if;
+    raise notice 'PASS: taxonomy v0.2 load: all 22 subjects are selectable for a post on their own (20270117000000), the five proposed ones included';
+  end if;
   select count(*) into n from taxonomy.usable_mappings();
   raise notice 'PASS: taxonomy v0.2 load: tx-0.2 loads % listed mappings (% pending human review, stored and never served) with strength, context and status; % mappings in all (% pending, including structural relations touching high-sensitivity nodes, which wait for review by default); % served; aspirations are goal ids with intention types %',
     listed, pending, (select count(*) from taxonomy.mappings where version_id = v),

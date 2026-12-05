@@ -955,6 +955,49 @@ describe('functions ahead of member Production degrade when missing', () => {
     await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
   })
 
+  it('creator post labels (20270117000000) read as absent, and setting them says not available', async () => {
+    const { api } = fakeClient([
+      { error: missing('app_post_label_options') },
+      { error: missing('app_post_creator_labels', 'p_post') },
+      { error: missing('app_set_post_labels', 'p_post, p_purpose, p_subject, p_topics') },
+    ])
+    expect(await api.postLabelOptions()).toBeNull()
+    expect(await api.postCreatorLabels('p1')).toBeNull()
+    await expect(api.setPostLabels('p1', { subject: 'int.career', topics: [], purpose: null })).rejects.toMatchObject({ code: 'not_available' })
+  })
+
+  it('creator post labels: options switched off read as null; answers are read defensively and the refusals are known', async () => {
+    const { api, calls } = fakeClient([
+      { data: { available: false, release: null, subjects: [], topics: [], purposes: [], suggested: { subjects: [], topics: [], purposes: [] } } },
+      {
+        data: {
+          available: true,
+          release: 'tx-0.2',
+          subjects: [{ id: 'int.career', label: 'Career', legacy_slug: null, sensitivity: 'standard' }, { id: 7 }],
+          topics: [{ id: 'top.interviews', label: 'Interviews', subject: 'int.career', sensitivity: 'standard' }],
+          purposes: [{ id: 'pur.teach', label: 'Teaches something', description: 'How to' }],
+          suggested: { subjects: ['int.career'], topics: [], purposes: ['pur.teach', 3] },
+        },
+      },
+      { data: { subject: 'int.career', topics: ['top.interviews', 'top.a', 'top.b'], purpose: null } },
+      { error: { code: 'P0001', message: 'subject_mismatch', details: '', hint: '' } },
+    ])
+    expect(await api.postLabelOptions()).toBeNull()
+    expect(await api.postLabelOptions()).toEqual({
+      subjects: [{ id: 'int.career', label: 'Career', legacySlug: null, sensitivity: 'standard' }],
+      topics: [{ id: 'top.interviews', label: 'Interviews', subject: 'int.career', sensitivity: 'standard' }],
+      purposes: [{ id: 'pur.teach', label: 'Teaches something', description: 'How to' }],
+      suggested: { subjects: ['int.career'], topics: [], purposes: ['pur.teach'] },
+    })
+    expect(await api.setPostLabels('p1', { subject: 'int.career', topics: ['top.interviews', 'top.a', 'top.b'], purpose: null })).toEqual({
+      subject: 'int.career',
+      topics: ['top.interviews', 'top.a'],
+      purpose: null,
+    })
+    expect(calls[2]).toEqual({ fn: 'app_set_post_labels', args: { p_post: 'p1', p_subject: 'int.career', p_topics: ['top.interviews', 'top.a'], p_purpose: null } })
+    await expect(api.setPostLabels('p1', { subject: 'int.career', topics: [], purpose: null })).rejects.toMatchObject({ code: 'subject_mismatch' })
+  })
+
   it('a campaign status change with a reason falls back to the two-argument function before 20261231920000', async () => {
     const { api, calls } = fakeClient([
       { error: missing('app_founder_set_campaign_status', 'p_campaign, p_reason, p_status') },

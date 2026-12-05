@@ -1,0 +1,177 @@
+{
+  "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
+  "rpcs": {
+    "app_founder_waitlist_overview": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. founderWaitlist returns null and the Control Center waitlist panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_decide": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing (founderWaitlist null). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_forget": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_official_account": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. officialAccount returns null: no official badge, follow notice or From Splitpost space. Tests: src/app/official.test.tsx 'shows no badge before the official account is set up'; src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Home."
+    },
+    "app_official_feed": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. officialFeed returns an empty list and Home shows no From Splitpost space. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Home."
+    },
+    "app_official_dismiss": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. Called only from an official post's dismiss control, which never renders while app_official_feed is missing (empty list). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs Home."
+    },
+    "app_founder_official_status": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. founderOfficial returns null and the Control Center official panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_official_audience_count": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_official_publish": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_official_edit": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_official_withdraw": {
+      "migration": "20261225000000_official_account.sql",
+      "note": "Held migration. Called only from the official panel, which renders nothing while app_founder_official_status is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_taxonomy": {
+      "migration": "20270104000000_taxonomy_foundation.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. fetchTaxonomy (src/app/api/taxonomy.ts) returns null. Tests: src/app/api/foundations.test.ts 'is absent (null) before the migration, and empty while switched off'."
+    },
+    "app_my_focus": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. fetchMyFocus (src/app/api/focus.ts) returns null. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_set_focus_intents": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. setFocusIntents throws focus_unavailable, the same answer as while the switch is off. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_set_focus_areas": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. setFocusAreas throws focus_unavailable, the same answer as while the switch is off. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_grant_focus_consent": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. grantFocusConsent throws focus_unavailable, through the same handling as the setters. Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_remove_focus_area": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, no screen calls it yet. removeFocusArea returns null (nothing is stored to remove). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_withdraw_focus_consent": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. withdrawFocusConsent returns null (nothing is stored to withdraw). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_clear_my_focus": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. clearMyFocus returns null (nothing is stored to clear). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_set_focus_paused": {
+      "migration": "20270104100000_member_focus_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. setFocusPaused returns null (nothing to pause). Tests: src/app/api/foundations.test.ts 'before the migration: the read is null, removals do nothing, setters are unavailable'."
+    },
+    "app_my_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. fetchMyCreatorProfile (src/app/api/creatorProfile.ts) returns null. Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. fetchCreatorProfile returns null. Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_set_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. saveCreatorProfile throws creator_profile_unavailable, the same answer as while the switch is off. Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_clear_creator_profile": {
+      "migration": "20270104200000_creator_profile_store.sql",
+      "note": "SP-MVP-EXT-001 foundations, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. clearCreatorProfile returns null (nothing is stored to clear). Tests: src/app/api/foundations.test.ts 'before the migration: reads are null, clearing does nothing, saving is unavailable; server codes are kept'."
+    },
+    "app_set_member_introduction": {
+      "migration": "20270108000000_member_preferences.sql",
+      "note": "SP-MVP-EXT-001 round 2 stream A2, held, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. setMemberIntroduction (src/app/api/preferences.ts) throws focus_unavailable, the same answer as while its switches are off. Tests: src/app/api/preferences.test.ts 'is unavailable before the migration or while switched off, and the access copy has none before it'."
+    },
+    "app_my_observed_summary_consent": {
+      "migration": "20270108000000_member_preferences.sql",
+      "note": "SP-MVP-EXT-001 round 2 stream A2 (P18), held, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. fetchObservedSummaryConsent returns null. Tests: src/app/api/preferences.test.ts 'before the migration: the read is null, withdrawing does nothing, opting in is unavailable; switched off: opting in is unavailable'."
+    },
+    "app_set_observed_summary_consent": {
+      "migration": "20270108000000_member_preferences.sql",
+      "note": "SP-MVP-EXT-001 round 2 stream A2 (P18), held, called by the 08 onboarding and settings screens (src/app/memberSetup.tsx, src/app/makeYours.tsx) only while their switches are on. withdrawObservedSummary returns null (nothing can be stored to withdraw); optInObservedSummary throws observed_summary_unavailable, the same answer as while the switch is off. Tests: src/app/api/preferences.test.ts 'before the migration: the read is null, withdrawing does nothing, opting in is unavailable; switched off: opting in is unavailable'."
+    },
+    "app_reading_session_start": {
+      "migration": "20270106000000_reading_sessions.sql",
+      "note": "SP-MVP-EXT-001 LR-03 foundations, switch reading_sessions created off. createReadingApi().start returns null when the function is missing (PGRST202) or refuses (not_available), and the reading session goes inert. Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'; src/app/readingSession.test.ts 'stays inert when the functions are missing or the switch is off (null)'; src/app/ReadingTracker.test.tsx 'is inert while app_features does not name reading_sessions as on'."
+    },
+    "app_reading_session_report": {
+      "migration": "20270106000000_reading_sessions.sql",
+      "note": "SP-MVP-EXT-001 LR-03 foundations. Called only for a session app_reading_session_start issued, so never while that function is missing; createReadingApi().report also returns null when missing or refused (not_available). Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_reading_session_end": {
+      "migration": "20270106000000_reading_sessions.sql",
+      "note": "SP-MVP-EXT-001 LR-03 foundations. Called only for a session app_reading_session_start issued, so never while that function is missing; createReadingApi().end also returns null when missing or refused (not_available). Not mounted on any member screen; ReadingTrackerProvider is inert unless app_features names reading_sessions as on (absent on member Production: off) and a reading API is given. Tests: src/app/api/reading.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_propose_post_label": {
+      "migration": "20270109000000_classification_corrections.sql",
+      "note": "SP-MVP-EXT-001 B2 creator correction proposals, held migration, switches content_classification and label_proposals created off. createLabelProposalsApi().propose returns null when the function is missing (PGRST202) or refuses (unavailable). Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_withdraw_label_proposal": {
+      "migration": "20270109000000_classification_corrections.sql",
+      "note": "SP-MVP-EXT-001 B2. createLabelProposalsApi().withdraw returns null when the function is missing (PGRST202). Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_my_label_proposals": {
+      "migration": "20270109000000_classification_corrections.sql",
+      "note": "SP-MVP-EXT-001 B2. createLabelProposalsApi().mine returns null when the function is missing (PGRST202); the server answers [] while a switch is off. Not mounted on any member screen. Tests: src/app/api/labelProposals.test.ts 'functions ahead of member Production degrade when missing: every call answers null'."
+    },
+    "app_loyalty_award": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().award returns null when the function is missing (PGRST202) or refuses (not_available). Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+    },
+    "app_loyalty_summary": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().summary returns null when the function is missing (PGRST202) or answers {available: false} while the switch is off. Mounted (SP-MVP-EXT-001 round 3, stream L) through AppApi.loyaltySummary in ConnectionProvider, read only when app_features names clique_loyalty as on (absent on member Production: off, so never called there): the Boost statuses (Connected, Boost, Boost Plus) per Clique creator then replace the six levels on My Split, Home's chip and sheet, and profiles; null keeps the levels. Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'; src/app/app.test.tsx 'with clique_loyalty off (Production today) the levels stay exactly as they were and the summary is not read'; src/app/boostStatus.test.ts."
+    },
+    "app_points_balance": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().balance (My Split's one balance over the legacy and loyalty ledgers) returns null when the function is missing (PGRST202) or answers {available: false} while the switch is off; the existing app_my_points stays the balance until then. Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+    },
+    "app_points_activity": {
+      "migration": "20270110000000_clique_loyalty_engine.sql",
+      "note": "SP-MVP-EXT-001 C2 foundations, switch clique_loyalty created off; held from member Production. createLoyaltyApi().activity (one Points activity over both ledgers) returns null when the function is missing (PGRST202); the server answers an empty list while the switch is off, and the existing app_my_points_history stays in use until then. Not mounted on any member screen; nothing calls createLoyaltyApi unless app_features names clique_loyalty as on (absent on member Production: off). Tests: src/app/api/loyalty.test.ts 'functions ahead of member Production degrade when missing: every call answers null' and 'answers null while the clique_loyalty switch is off'."
+    },
+    "app_discover_for_you": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D (FR-01 foundations), held, switch goal_discover created off. No screen calls it yet; Discover keeps app_discover_feed. fetchDiscoverForYou (src/app/api/discoverRanking.ts) returns null when missing and available false while switched off, so a caller keeps today's Discover. Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'; 'while goal_discover is off: available false and no items, so the caller keeps today's Discover'."
+    },
+    "app_discover_ranking_settings": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. fetchDiscoverRankingSettings returns null when missing. Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
+    },
+    "app_set_discover_ranking_settings": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. setDiscoverRankingSettings throws discover_ranking_unavailable when missing, the same answer as turning something on while the switch is off. Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
+    },
+    "app_clear_discover_ranking_settings": {
+      "migration": "20270111000000_discover_ranking.sql",
+      "note": "SP-MVP-EXT-001 stream D foundations, no screen calls it yet. clearDiscoverRankingSettings returns null when missing (nothing is stored to clear). Tests: src/app/api/discoverRanking.test.ts 'functions ahead of member Production degrade when missing: reads answer null, the setter is unavailable'."
+    },
+    "app_my_personalisation_copy": {
+      "migration": "20270112000000_taxonomy_review_privacy.sql",
+      "note": "SP-MVP-EXT-001 round 3 stream T, the member's own personalisation access copy (focus, creator profile, observed summary permissions, Discover settings); no screen calls it yet. fetchMyPersonalisationCopy returns null when missing. Tests: src/app/api/personalisationCopy.test.ts 'answers null when the function is missing (member Production before the migration)'."
+    },
+    "app_observed_creator_profile": {
+      "migration": "20270106500000_intelligence_integration.sql",
+      "note": "SP-MVP-EXT-001 (08 revision 3, screen 13b): the creator's own summary in Settings › What you share, shown only while creator_profiles, focus_areas and member_preferences are on. fetchMyObservedSummary (src/app/api/memberPreferences.ts) returns null and the sheet says there is no summary yet. Tests: src/app/memberSetup.test.tsx 'reads the own observed summary, null before the migration'."
+    }
+  }
+}

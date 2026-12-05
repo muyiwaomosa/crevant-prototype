@@ -3,12 +3,22 @@ import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
+import {
+  clearDiscoverRankingSettings,
+  fetchDiscoverForYou,
+  fetchDiscoverRankingSettings,
+  setDiscoverRankingSettings,
+  type DiscoverForYou,
+  type DiscoverRankingSettings,
+} from './api/discoverRanking'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 export * from './api/foundations'
 // SP-MVP-EXT-001 stream C (LR-03 foundations): reading session calls live in their own module.
 export * from './api/reading'
 // SP-MVP-EXT-001 B2: creator correction proposals live in their own module.
 export * from './api/labelProposals'
+// SP-MVP-EXT-001 FR-01: the intentional Discover ranking's types (For you while goal_discover is on).
+export type { DiscoverExplanation, DiscoverExplanationKind, DiscoverForYou, DiscoverPerspective, DiscoverRankingSettings, RankedDiscoverPost } from './api/discoverRanking'
 
 /**
  * The members area's data layer (Release 1: the social core).
@@ -612,6 +622,24 @@ export type MetricKind = 'actual' | 'simulated' | 'test' | 'hypothesis'
 
 /** Unified onboarding (20261211000000). */
 export type CreatorSetup = { postingTopics: string[]; posts: number; followers: number; joinedThroughMyLink: number }
+/**
+ * Creator post labels (Wave 2, 20270117000000): a post's subject (one of the
+ * 22 taxonomy subjects), up to two more specific topics beneath it and what
+ * the post mainly does. Optional, set only by the author, never a guess.
+ */
+export type PostLabels = { subject: string | null; topics: string[]; purpose: string | null }
+export type LabelSubject = { id: string; label: string; legacySlug: string | null; sensitivity: string | null }
+export type LabelTopic = { id: string; label: string; subject: string; sensitivity: string | null }
+export type LabelPurpose = { id: string; label: string; description: string | null }
+/** What a creator can choose from; `suggested` comes only from their own registration choices and is never preselected. */
+export type PostLabelOptions = {
+  subjects: LabelSubject[]
+  topics: LabelTopic[]
+  purposes: LabelPurpose[]
+  suggested: { subjects: string[]; topics: string[]; purposes: string[] }
+}
+export const NO_LABELS: PostLabels = { subject: null, topics: [], purpose: null }
+export const MAX_POST_TOPICS = 2
 export type Inviter = { id: string; username: string; displayName: string; following: boolean; postingTopics: string[] }
 export type InvitationLink = {
   code: string
@@ -664,7 +692,11 @@ export type GoalAudience = 'creator' | 'consumer'
 export type GoalStep = { metric: string; value: number; target: number | null }
 /** Simulated amounts, each in exactly one state; accumulated is their sum. */
 export type EarningsByState = { accumulatedCents: number; lockedCents: number; pausedCents: number; eligibleCents: number; settledCents: number }
-export type QualificationStatus = 'in_progress' | 'under_review' | 'qualified' | 'eligibility_paused' | 'revoked'
+/**
+ * 'retired' is the device's own state, never the server's: with rewards_consolidated on, the supporter journey is
+ * retired prospectively (founder decision, Dec 5), so no supporter goal, Locked state or qualify prompt is shown.
+ */
+export type QualificationStatus = 'in_progress' | 'under_review' | 'qualified' | 'eligibility_paused' | 'revoked' | 'retired'
 export type ProgressJourney = { status: QualificationStatus; qualifiedAt: string | null; goalsSince: string | null; steps: GoalStep[] }
 export type ProgressNotice = { kind: 'hold' | 'revoked'; message: string; since: string; scope: string | null; audience: GoalAudience | null }
 export type MyProgress =
@@ -754,9 +786,15 @@ export type Features = {
    */
   legacyContentRetired?: boolean
   /**
+   * The rewards consolidation (migration 20270117000000): one cumulative Connection Points figure, the levels gone,
+   * supporter qualification retired (creators unchanged), referrals at 10 points with no volume limit. Absent means
+   * not applied (member Production today): the surfaces keep today's behaviour, without the levels.
+   */
+  rewardsConsolidated?: boolean
+  /**
    * SP-MVP-EXT-001 round 2 switches (integration 2; each created off, absent means off): member preferences and the
    * P18 opt-in (20270108000000), creator label proposals and classified outcomes (20270109000000), and the intentional
-   * Discover ranking (20270111000000). No screen reads them yet.
+   * Discover ranking (20270111000000). goal_discover turns on For you ranked by app_discover_for_you (discover.tsx).
    */
   memberPreferences?: boolean
   observedSummaryConsent?: boolean
@@ -1194,6 +1232,12 @@ export interface AppApi {
   postMeta(postIds: string[]): Promise<Record<string, PostMeta> | null>
   /** Gives a just-published post its topic (once). */
   setPostTopic(postId: string, topic: string): Promise<void>
+  /** The subjects, topics and purposes a creator can label a post with; null before 20270117000000 or while unavailable. */
+  postLabelOptions(): Promise<PostLabelOptions | null>
+  /** The creator labels of the member's own post; null for anyone else's, or before 20270117000000. */
+  postCreatorLabels(postId: string): Promise<PostLabels | null>
+  /** Sets the creator labels of the member's own post (all of them: an empty choice clears them). Throws not_available before 20270117000000. */
+  setPostLabels(postId: string, labels: PostLabels): Promise<PostLabels>
   editPost(postId: string, body: string, topic: string | null): Promise<void>
   postEdits(postId: string): Promise<PostEdit[]>
   save(postId: string): Promise<void>
@@ -1408,6 +1452,16 @@ export interface AppApi {
    * keeps the BL-005 setup.
    */
   memberPreferences?: MemberPreferencesApi
+  /**
+   * SP-MVP-EXT-001 FR-01 (20270111000000, switch goal_discover): For you as the intentional ranking, with the server's
+   * explanation for each post, and the member's own ranking choices. Called only while goal_discover is on. The reads
+   * answer null when the functions are missing; For you answers available: false while the switch is off, so
+   * Discover stays as it is. Optional: a data layer without them keeps today's For you.
+   */
+  discoverForYou?(limit?: number): Promise<DiscoverForYou | null>
+  discoverRankingSettings?(): Promise<DiscoverRankingSettings | null>
+  setDiscoverRankingSettings?(choice: { behavioural: boolean; perspectives: string[] }): Promise<DiscoverRankingSettings>
+  clearDiscoverRankingSettings?(): Promise<DiscoverRankingSettings | null>
   founderSwitches(): Promise<FounderSwitches | null>
   founderSetSwitch(feature: SwitchFeature, enabled: boolean, reason: string): Promise<void>
   /** Progression (20261217000000); null where it is not applied. */
@@ -1601,6 +1655,13 @@ const MESSAGES: Record<string, string> = {
   observed_summary_unavailable: "This isn't available right now. Nothing was changed.",
   unknown_topic: "One of those interests isn't available any more. Please choose again.",
   not_available: "This isn't available yet. Please try again later.",
+  post_labels_unavailable: "Subjects aren't available right now. Nothing else was changed.",
+  post_labels_not_allowed: "Subjects can't be added to this post right now.",
+  too_many_post_topics: 'Choose up to 2 more specific topics.',
+  invalid_label: "One of those choices isn't available any more. Please choose again.",
+  topic_not_in_subject: 'Choose more specific topics from the same subject.',
+  label_rejected: "That subject was taken off this post during review, so it can't be added again.",
+  subject_mismatch: "That subject doesn't match the post's topic. Edit the post to change its topic first.",
   already_reported: "You've already reported this. We'll review it.",
   cannot_report_self: "You can't report yourself.",
   invalid_reason: 'Choose a reason from the list.',
@@ -2289,7 +2350,7 @@ export function toMyProgress(r: Record<string, unknown>): MyProgress {
   const journey = (x: unknown): ProgressJourney => {
     const j = (x ?? {}) as Record<string, unknown>
     const st = String(j.status ?? '')
-    const status: QualificationStatus = (['in_progress', 'under_review', 'qualified', 'eligibility_paused', 'revoked'] as const).includes(st as QualificationStatus)
+    const status: QualificationStatus = (['in_progress', 'under_review', 'qualified', 'eligibility_paused', 'revoked'] as readonly string[]).includes(st)
       ? (st as QualificationStatus)
       : j.qualified_at
         ? 'qualified'
@@ -2417,6 +2478,35 @@ const asSupportChoice = (v: unknown): SupportChoice | null => (SUPPORT_CHOICES.s
 const asIdentity = (v: unknown): Identity | null => ((IDENTITIES as unknown[]).includes(v) ? (v as Identity) : null)
 const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
 const asTopics = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : [])
+
+/** A creator label answer (20270117000000), read defensively. */
+export function toPostLabels(v: unknown): PostLabels {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return { subject: asText(r.subject), topics: asTopics(r.topics).slice(0, MAX_POST_TOPICS), purpose: asText(r.purpose) }
+}
+
+/** The label choices (20270117000000); null while the server says they are not available. */
+export function toLabelOptions(v: unknown): PostLabelOptions | null {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  if (r.available !== true) return null
+  const rows = (x: unknown) => (Array.isArray(x) ? (x.filter((y) => y && typeof y === 'object') as Array<Record<string, unknown>>) : [])
+  const sug = (r.suggested && typeof r.suggested === 'object' ? r.suggested : {}) as Record<string, unknown>
+  const subjects = rows(r.subjects)
+    .filter((x) => asText(x.id) && asText(x.label))
+    .map((x) => ({ id: String(x.id), label: String(x.label), legacySlug: asText(x.legacy_slug), sensitivity: asText(x.sensitivity) }))
+  if (subjects.length === 0) return null
+  return {
+    subjects,
+    topics: rows(r.topics)
+      .filter((x) => asText(x.id) && asText(x.label) && asText(x.subject))
+      .map((x) => ({ id: String(x.id), label: String(x.label), subject: String(x.subject), sensitivity: asText(x.sensitivity) })),
+    purposes: rows(r.purposes)
+      .filter((x) => asText(x.id) && asText(x.label))
+      .map((x) => ({ id: String(x.id), label: String(x.label), description: asText(x.description) })),
+    suggested: { subjects: asTopics(sug.subjects), topics: asTopics(sug.topics), purposes: asTopics(sug.purposes) },
+  }
+}
+
 
 /**
  * The app's copy of the server's link rules (BL-002): http or https, a host
@@ -3491,6 +3581,35 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return out
     },
     setPostTopic: (postId, topic) => rpc<void>('app_set_post_topic', { p_post: postId, p_topic: topic }),
+    async postLabelOptions() {
+      const { data, error } = await client.rpc('app_post_label_options')
+      if (error) {
+        if (isMissingFunction(error, 'app_post_label_options')) return null
+        throw toAppError(error)
+      }
+      return toLabelOptions(data)
+    },
+    async postCreatorLabels(postId) {
+      const { data, error } = await client.rpc('app_post_creator_labels', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_creator_labels')) return null
+        throw toAppError(error)
+      }
+      return data == null ? null : toPostLabels(data)
+    },
+    async setPostLabels(postId, labels) {
+      const { data, error } = await client.rpc('app_set_post_labels', {
+        p_post: postId,
+        p_subject: labels.subject,
+        p_topics: labels.topics.slice(0, MAX_POST_TOPICS),
+        p_purpose: labels.purpose,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_set_post_labels')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
+      return toPostLabels(data)
+    },
     editPost: (postId, body, topic) => rpc<void>('app_edit_post', { p_post: postId, p_body: body, p_topic: topic }),
     async postEdits(postId) {
       const rows = await rpc<Array<Record<string, unknown>>>('app_post_edits', { p_post: postId })
@@ -4391,7 +4510,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
@@ -4403,6 +4522,10 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     readingSessionReport: (session, requestId, intervals) => createReadingApi(client).report(session, requestId, intervals),
     readingSessionEnd: (session, requestId, intervals) => createReadingApi(client).end(session, requestId, intervals),
     memberPreferences: createMemberPreferencesApi(client),
+    discoverForYou: (limit) => fetchDiscoverForYou(client, limit ?? 30),
+    discoverRankingSettings: () => fetchDiscoverRankingSettings(client),
+    setDiscoverRankingSettings: (choice) => setDiscoverRankingSettings(client, choice),
+    clearDiscoverRankingSettings: () => clearDiscoverRankingSettings(client),
     async myProgress() {
       const { data, error } = await client.rpc('app_my_progress')
       if (error) {
