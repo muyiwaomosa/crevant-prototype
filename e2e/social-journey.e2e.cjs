@@ -432,7 +432,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
 
   await pageB.getByRole('link', { name: 'Home' }).first().click()
   await pageB.getByTestId('post').filter({ hasText: postText }).waitFor()
-  check('A\'s post shows in B\'s feed after following, marked as in B\'s Clique', await pageB.getByTestId('post').filter({ hasText: postText }).getByText('Clique', { exact: true }).isVisible())
+  check('A\'s post shows in B\'s feed after following, marked as in B\'s Clique', await pageB.getByTestId('post').filter({ hasText: postText }).getByText('Clique', { exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false))
   const likeStatus = await answered(pageB, 'app_like', () => pageB.getByRole('button', { name: 'Like', exact: true }).click())
   check('the server accepted B\'s like', likeStatus === 204 || likeStatus === 200, String(likeStatus))
   await pageB.getByRole('button', { name: 'Unlike, 1 like' }).waitFor()
