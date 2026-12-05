@@ -69,6 +69,8 @@ begin
                               'app_founder_goals', 'app_founder_set_goals', 'app_founder_settle_eligible',
                               -- 20261218000000 adds review, holds, corrections and the scorecard; checked in 034.
                               'app_founder_correct_allocation', 'app_founder_correct_revenue', 'app_founder_decide_qualification', 'app_founder_place_hold', 'app_founder_progression_queue', 'app_founder_progression_report', 'app_founder_release_hold',
+                              -- 20270117000000 adds the simulated settlement view (cutoff and closed_at); checked in 083.
+                              'app_founder_settlements',
                               -- 20261219000000 adds activation by the SP-PRG-001 definitions; checked in 035.
                               'app_founder_activation',
                               -- 20261224000000 adds waitlist review and invitations; checked in 040.

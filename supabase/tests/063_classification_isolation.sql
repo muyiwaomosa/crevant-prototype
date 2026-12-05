@@ -27,7 +27,11 @@ declare
     'public.app_founder_set_classifier_rules',
     -- SP-MVP-EXT-001 stream D (20270111000000): Discover's two guarded label readers (accepted or confirmed only,
     -- switch on, shadow mode off; observed creator topics only after the P18 opt-in; checked in 073). Server only.
-    'discover.post_labels', 'discover.creator_observed_topics'];
+    'discover.post_labels', 'discover.creator_observed_topics',
+    -- SP-MVP-EXT-001 Wave 2 (20270117000000): creator post labels: the author sets and reads back their own post's
+    -- labels, and Discover's guarded creator subject reader (goal_discover on, visible posts; checked in 083). None
+    -- reads member data: the choices and suggestions (app_post_label_options) read no label at all.
+    'public.app_set_post_labels', 'public.app_post_creator_labels', 'discover.creator_subjects'];
   readers text[];
   views text[];
   nosy text[];

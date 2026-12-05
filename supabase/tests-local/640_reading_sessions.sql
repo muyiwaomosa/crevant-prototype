@@ -69,11 +69,21 @@ begin
      or exists (select 1 from ops.feature_switch_events where feature = 'reading_sessions') then
     raise exception 'FAIL: reading sessions: the switch was not created off by the migration';
   end if;
-  if (select r.approved from sim.reading_settings s join sim.reading_rules r on r.version = s.rule_version where s.id) then
+  if (select approved from sim.reading_rules where version = 'reading-v0') then
     raise exception 'FAIL: reading sessions: the seeded thresholds claim approval';
   end if;
-  raise notice 'PASS: reading sessions: reading_sessions exists, off, set by the migration; the seeded thresholds are marked not approved';
+  -- In force: the seeded reading-v0 (not approved), or, once 20270117000000 is applied (D4, founder, Dec 5, 2026), its
+  -- approved copy reading-v1, put in force by that migration with the same values (650_creator_post_labels.sql proves them).
+  if (select r.approved from sim.reading_settings s join sim.reading_rules r on r.version = s.rule_version where s.id)
+     and (select rule_version || '|' || updated_by from sim.reading_settings where id) is distinct from 'reading-v1|migration:20270117000000' then
+    raise exception 'FAIL: reading sessions: approved thresholds are in force without the founder-approved migration';
+  end if;
+  raise notice 'PASS: reading sessions: reading_sessions exists, off, set by the migration; the seeded thresholds are marked not approved, and approved ones are in force only through the founder-approved 20270117000000';
 end $$;
+-- The version in force when this test starts, which the rest of it expects (rolled back with everything else).
+create temp table rs_rule as
+select s.rule_version as v, r.approved as a from sim.reading_settings s join sim.reading_rules r on r.version = s.rule_version where s.id;
+grant select on rs_rule to authenticated, anon;
 
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
@@ -187,7 +197,7 @@ begin
   end if;
   if (select count(*) from sim.reading_qualifications where member_id = pg_temp.u('0002') and post_id = pg_temp.p(1)
         and author_id = pg_temp.u('0010') and format = 'text' and source = 'reading' and session_id = s
-        and rule_version = 'reading-v0' and required_ms = 6000 and visible_ms = 7000) <> 1 then
+        and rule_version = (select v from rs_rule) and required_ms = 6000 and visible_ms = 7000) <> 1 then
     raise exception 'FAIL: reading sessions: the qualification row is not as expected';
   end if;
   -- After qualifying: more reports change nothing; a new start is refused as already qualified.
@@ -372,7 +382,7 @@ begin
   end if;
   raise notice 'PASS: reading sessions: more qualifications a minute than the rule allows are refused, not qualified; consumption_velocity is flagged for review (observation only); the hourly start limit holds';
 end $$;
-update sim.reading_settings set rule_version = 'reading-v0' where id;
+update sim.reading_settings set rule_version = (select v from rs_rule) where id;
 
 -- ---------------------------------------------------------------------------
 -- The video loyalty hook: half the video (10 s of 20 s) qualifies for loyalty; the video answer is unchanged.
@@ -410,7 +420,7 @@ begin
     raise exception 'FAIL: reading sessions: a ledger row was written';
   end if;
   r := pg_temp.call('0001', 'select public.app_founder_reading_telemetry()');
-  if (r ->> 'switch_on')::boolean is not true or r ->> 'rule_version' <> 'reading-v0' or (r ->> 'rule_approved')::boolean
+  if (r ->> 'switch_on')::boolean is not true or r ->> 'rule_version' <> (select v from rs_rule) or (r ->> 'rule_approved')::boolean is distinct from (select a from rs_rule)
      or (r -> 'qualifications' ->> 'text')::int <> 2 or (r -> 'qualifications' ->> 'video')::int <> 1
      or (r -> 'rejections' ->> 'future_timestamp')::int <> 1 or (r -> 'rejections' ->> 'velocity')::int <> 1
      or (r -> 'sessions' ->> 'qualified')::int <> 2 or (r -> 'sessions' ->> 'artificial')::int <> 1

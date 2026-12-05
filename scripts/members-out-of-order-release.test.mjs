@@ -25,10 +25,15 @@ const md5 = (s) => createHash('md5').update(s).digest('hex')
 // migrations as released (docs/sp-mvp-ext-001/40-PRODUCTION-RELEASE-PACKAGE.md, steps 6 and 7). Those lists are kept
 // in scripts/fixtures/members-before-release; scripts/members-workflows.test.mjs ties them to the repository's.
 const BEFORE_RELEASE = 'scripts/fixtures/members-before-release'
+// Migrations written after the member Production release (newer than 20270116000000) are held in the repository's
+// list; the copy of the hold before the release keeps them held too (held migrations must be the newest).
+const laterHeld = (root) => readFileSync(join(root, 'supabase/members-held-migrations.txt'), 'utf8').split('\n')
+  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
 function copy() {
   const t = mkdtempSync(join(tmpdir(), 'oor-test-'))
   for (const d of ['scripts', 'supabase', 'config']) cpSync(d, join(t, d), { recursive: true, filter: (s) => !s.includes('/functions/') })
   for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_RELEASE, f), join(t, 'supabase', f))
+  appendFileSync(join(t, 'supabase/members-held-migrations.txt'), laterHeld('.'))
   return t
 }
 const atReleaseCommit = copy()

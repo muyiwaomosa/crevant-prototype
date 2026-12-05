@@ -12,6 +12,18 @@
     "app_founder_waitlist_forget": {
       "migration": "20261224000000_waitlist_invitations.sql",
       "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_post_label_options": {
+      "migration": "20270117000000_creator_post_labels.sql",
+      "note": "Held migration (Wave 2). postLabelOptions returns null and the composer and editor offer the legacy topics as chips, as before. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; src/app/app.test.tsx 'creator post labels' (before the migration)."
+    },
+    "app_post_creator_labels": {
+      "migration": "20270117000000_creator_post_labels.sql",
+      "note": "Held migration (Wave 2). postCreatorLabels returns null and the editor starts with no labels. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'."
+    },
+    "app_set_post_labels": {
+      "migration": "20270117000000_creator_post_labels.sql",
+      "note": "Held migration (Wave 2). Called only when label options are available (never while app_post_label_options is missing); setPostLabels throws not_available and categorize() and the editor ignore it, so the post keeps its topic. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'."
     }
   }
 }
