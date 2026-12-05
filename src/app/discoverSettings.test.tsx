@@ -168,6 +168,8 @@ describe('the Discover reason line (SP-UX-002 M6)', () => {
   it('recognises only the activity reason', () => {
     expect(isActivityReason("Because you've engaged with posts about Travel")).toBe(true)
     expect(isActivityReason("Because you're interested in Travel")).toBe(false)
+    expect(isActivityReason("Because you've enjoyed posts about Travel")).toBe(true)
+    expect(isActivityReason("Because you're into Travel")).toBe(false)
     expect(isActivityReason(null)).toBe(false)
   })
 

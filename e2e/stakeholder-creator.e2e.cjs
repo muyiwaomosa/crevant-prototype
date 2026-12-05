@@ -25,6 +25,14 @@
 // violations. Run by scripts/e2e/auth-journey.sh.
 const { journey } = require('./lib/stakeholder.cjs')
 
+// The composer's Subject chips (20270117000000): open "More subjects" when shown, then choose the subject by name.
+async function pickSubject(page, name) {
+  const picker = page.getByTestId('subject-picker')
+  const more = picker.getByRole('button', { name: 'More subjects' })
+  if (await more.count()) await more.click()
+  await picker.getByRole('button', { name }).first().click()
+}
+
 const J = journey('Creator journey', 'Creator-Journey-42-pass')
 const { APP, RUN, flat, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, topicButton, idOf, nav } = J
 
@@ -90,7 +98,7 @@ J.run(async (browser) => {
   await screenChecks(cleo.page, 'Create with the first-post guide')
   const postText = `Tonight: a 20-minute lemon pasta ${RUN}`
   await cleo.page.getByLabel('Write a post').fill(postText)
-  await cleo.page.getByLabel('Topic (optional)').selectOption('food')
+  await pickSubject(cleo.page, /^Food/)
   await cleo.page.getByRole('button', { name: 'Post', exact: true }).click()
   // SP-UX-002 UX-46: Home, then View post in the confirmation.
   await cleo.page.waitForURL(`${APP}/app`)

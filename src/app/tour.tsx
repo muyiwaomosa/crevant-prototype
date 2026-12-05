@@ -57,6 +57,8 @@ export type TourFigures = {
   boost: BoostOverview | null | undefined
   /** The legacy handover (20270116000000): no legacy per-action points or Clique multiplier is described. */
   legacyRetired?: boolean
+  /** The rewards consolidation (20270117000000): supporter qualification is retired, so My Split says no "qualifying". */
+  rewardsConsolidated?: boolean
 }
 
 export type DemoKind = 'engage'
@@ -136,6 +138,7 @@ export const TOUR_COPY = {
     split: {
       title: 'My Split',
       body: 'My Split shows your points, how close you are to qualifying, and your simulated rewards.',
+      consolidated: "My Split shows your Connection Points, what's counting toward this month's simulated pool, and your simulated earnings.",
     },
   },
   controls: { back: 'Back', next: 'Next', finish: 'Finish', exit: 'Exit tour', count: (i: number, of: number) => `Tour · ${i} of ${of}` },
@@ -165,7 +168,7 @@ export const TOUR_STEPS: TourStepDef[] = [
   { key: 'connect', title: S.connect.title, route: '/app', anchors: ['clique-row'], centredWithout: true, body: (f) => (f.legacyRetired ? S.connect.loyalty : S.connect.body(clique(f))) },
   { key: 'engage', title: S.engage.title, demo: 'engage', body: () => S.engage.body },
   { key: 'points', title: S.points.title, route: '/app', anchors: ['score', 'split'], body: (f) => (f.legacyRetired ? S.points.loyalty : S.points.body(likesEarn(f))) },
-  { key: 'split', title: S.split.title, route: '/app/split', anchors: ['split'], body: () => S.split.body },
+  { key: 'split', title: S.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.rewardsConsolidated ? S.split.consolidated : S.split.body) },
 ]
 
 /** Where a stop saved by an earlier version of the tour resumes now (SP-UX-002: 12 stops became 6). */
@@ -202,7 +205,7 @@ const stepIndex = (key: string | null | undefined) => (key ? TOUR_STEPS.findInde
 /** Every AppApi method that changes something on the server, except the tour's own progress. */
 export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   // publishing and editing
-  'createPost', 'createPhotoPost', 'createVideoPost', 'deletePost', 'editPost', 'setPostTopic', 'addComment', 'deleteComment',
+  'createPost', 'createPhotoPost', 'createVideoPost', 'deletePost', 'editPost', 'setPostTopic', 'setPostLabels', 'addComment', 'deleteComment',
   'uploadPhoto', 'requestPhotoCleanup', 'beginVideoUpload', 'uploadVideoFile', 'verifyVideo', 'uploadVideoPoster',
   // engagement and points
   'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport',
@@ -212,13 +215,13 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   // measurement and background writes
   'markViewed', 'noteOpen', 'noteSearch', 'noteSearchSelection', 'adFor', 'adEvent', 'markNoticesRead', 'dismissOfficial',
   // profile, settings and requests
-  'saveProfile', 'saveDetails', 'setMyWebsite', 'setCreatorTopics', 'setPublicPreviews', 'setAdPreference', 'clearAdPreferences', 'removeAdExclusion',
+  'saveProfile', 'saveDetails', 'setMyWebsite', 'setCreatorTopics', 'setPublicPreviews', 'setAdPreference', 'clearAdPreferences', 'removeAdExclusion', 'clearDiscoverRankingSettings',
   'uploadAvatar', 'removeAvatar', 'uploadCover', 'setCoverFocus', 'removeCover', 'attestAdult', 'acceptCurrentPolicies',
   'report', 'appeal', 'sendFeedback', 'requestAdvertising', 'submitMemberRequest', 'withdrawMemberRequest', 'myReferralCode',
 ])
 
 /** The local answer of a sandboxed method: what "nothing happened" looks like to its caller. */
-const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null, openShared: null, videoSessionStart: null, videoSessionReport: null, readingSessionStart: null, readingSessionReport: null, readingSessionEnd: null, loyaltyAward: null, adFor: null, myReferralCode: null }
+const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null, openShared: null, videoSessionStart: null, videoSessionReport: null, readingSessionStart: null, readingSessionReport: null, readingSessionEnd: null, loyaltyAward: null, clearDiscoverRankingSettings: null, adFor: null, myReferralCode: null }
 
 /** Moderator, founder and other writes (never reached from the tour's screens, sandboxed all the same). */
 const OTHER_WRITES = new Set([
@@ -554,7 +557,7 @@ function useTourFigures(): TourFigures {
       live = false
     }
   }, [api])
-  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true }
+  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true }
 }
 
 function TourOverlay({ step }: { step: number }) {

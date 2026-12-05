@@ -22,6 +22,14 @@ const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 
+// The composer's Subject chips (20270117000000): open "More subjects" when shown, then choose the subject by name.
+async function pickSubject(page, name) {
+  const picker = page.getByTestId('subject-picker')
+  const more = picker.getByRole('button', { name: 'More subjects' })
+  if (await more.count()) await more.click()
+  await picker.getByRole('button', { name }).first().click()
+}
+
 const env = (k) => {
   const v = process.env[k]
   if (!v) throw new Error(`Missing ${k}; run through scripts/e2e/auth-journey.sh`)
@@ -167,7 +175,7 @@ async function signIn(page, email) {
     await signIn(pageC, emailC)
     await pageC.goto(`${APP}/app/new`)
     await pageC.getByLabel('Write a post').fill(text)
-    await pageC.getByLabel('Topic (optional)').selectOption('money')
+    await pickSubject(pageC, /^Money/)
     await screenChecks(pageC, 'the composer with a topic')
     await pageC.getByRole('button', { name: 'Post', exact: true }).click()
     // SP-UX-002 UX-46: Home, then View post in the confirmation.
