@@ -21,7 +21,9 @@ const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter
 const BEFORE_RELEASE_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 // Entries for migrations after the member Production release (20270116000000), such as Wave 2's creator post labels
 // (20270117000000): ahead of member Production in every scenario below, so each scenario's allowlist carries them.
-const LATER = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270116000000'))
+// Read from the allowlist as it stood before the Wave 2 apply was recorded (scripts/fixtures/members-before-wave2-release).
+const BEFORE_WAVE2_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-wave2-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const LATER = Object.fromEntries(Object.entries(BEFORE_WAVE2_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270116000000'))
 const preApplyAllowlist = {
   ...Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000'))),
   ...LATER,
@@ -95,7 +97,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270116000000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270117000000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -257,17 +259,30 @@ test('the member Production release: the recording PRs remove exactly the entrie
     const all = ofRelease(released)
     const c = run(dir, { appliedThrough: '20270116000000' })
     assert.equal(c.applied.length, appliedSet(ROOT, '20261231920000').length + released.length - 1)
-    // The repository records the apply (PR-C): its applied set is the test copy's.
-    assert.deepEqual(c.applied, appliedSet())
+    // The repository recorded that apply (PR-C): its applied set was the test copy's.
+    assert.deepEqual(c.applied, appliedSet(ROOT, '20270116000000'))
     assert.deepEqual([...new Set(named(c.problems))].sort(), all, c.problems.join('\n'))
     const left = Object.fromEntries(Object.entries(beforeAllowlist).filter(([k]) => !all.includes(k)))
     assert.deepEqual(run(dir, { appliedThrough: '20270116000000', allowlist: left }).problems, [])
     // What stays ahead of member Production after the release: only the held waitlist invitations (20261224000000),
     // besides the migrations written after the release (LATER).
     assert.deepEqual([...new Set(Object.entries(left).filter(([k]) => !(k in LATER)).map(([, e]) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
-    // The repository's allowlist is the one left after the apply recording PR.
-    assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).sort())
+    // The allowlist left after that apply recording PR, until the Wave 2 apply was recorded.
+    assert.deepEqual(Object.keys(BEFORE_WAVE2_ALLOWLIST).sort(), Object.keys(left).sort())
+    // The repository's allowlist now: that one without the Wave 2 entries (20270117000000, applied Dec 5).
+    assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).filter((k) => !(k in LATER)).sort())
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+// The Wave 2 member Production apply (20270117000000, Dec 5, 2026; apply #49, check #50): recording it makes exactly
+// the creator post label entries stale, and nothing else is ahead of member Production but the held waitlist calls.
+test('recording the Wave 2 apply makes exactly its entries stale', () => {
+  assert.deepEqual(Object.keys(LATER).sort(), ['app_post_creator_labels', 'app_post_label_options', 'app_set_post_labels'])
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...LATER } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(LATER).sort())
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
 })
