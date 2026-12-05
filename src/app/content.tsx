@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Hash, Link as LinkIcon, Pencil, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
 import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import {
@@ -188,19 +188,6 @@ export function useTopicList(): Topic[] | null {
     }
   }, [api])
   return topics
-}
-
-/**
- * SP-UX-001 UX-11: a gentle prompt in the composer while a post has no topic.
- * Discover only shows posts with a topic, so this says why, once, quietly.
- */
-export function TopicPrompt({ id }: { id: string }) {
-  return (
-    <p id={id} className="flex items-center gap-1.5 text-meta text-sp-muted" data-testid="topic-prompt">
-      <Hash className="size-3.5 shrink-0 text-brand-600" aria-hidden="true" />
-      Add a topic so new people can find this
-    </p>
-  )
 }
 
 /**

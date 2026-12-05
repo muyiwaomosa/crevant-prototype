@@ -134,7 +134,7 @@ const SCREENS = {
   'discover-follows-everyone': { url: '/app/discover?sp=follows_everyone', ready: '[data-testid="for-you-empty"]' },
   'discover-no-recent-posts': { url: '/app/discover?sp=no_recent_posts', ready: '[data-testid="for-you-creators"]', full: true },
   'discover-no-topics': { url: '/app/discover?sp=no_topics', ready: '[data-testid="for-you-creators"]', full: true },
-  composer: { url: '/app/new', ready: '[data-testid="topic-prompt"]' },
+  composer: { url: '/app/new', ready: '[data-composer-section="topic"]' },
   // SP-UX-001 work package F: profile identity, the Shared tab and My Split (?h= picks the harness state).
   // UX-50/51: the Cobalt Signature header; no Insights, Help or Settings rows on the profile (they are in the header and Settings).
   'profile-own': { url: '/app/profile', ready: '[data-testid="profile-header"]', full: true, act: async (page) => profileChecks(page, true) },

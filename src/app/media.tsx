@@ -27,7 +27,7 @@ import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
 import { preparePhoto } from "./photoPrep";
-import { NO_CATEGORY, SubjectPicker, TopicPrompt, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
+import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import {
   PublishJob,
@@ -462,7 +462,6 @@ function PhotoComposer({
     restored ? { topic: restored.topic, labels: restored.labels } : NO_CATEGORY,
   );
   const topic = category.topic;
-  const topicHint = useId();
   const [photo, setPhoto] = useState<PhotoDraft | null>(() => {
     const p = restored?.photo;
     if (!p || typeof URL.createObjectURL !== "function") return null;
@@ -790,9 +789,7 @@ function PhotoComposer({
             onChange={setCategory}
             topics={topics!}
             options={labelOptions}
-            describedBy={topic || category.labels.subject ? undefined : topicHint}
           />
-          {!topic && !category.labels.subject && <TopicPrompt id={topicHint} />}
         </div>
       )}
       {/* Publishing, right beside the action that started it. */}

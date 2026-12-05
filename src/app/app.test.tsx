@@ -5282,13 +5282,12 @@ describe('progressive Discovery (SP-UX-001 UX-11): tiers, reasons and creators t
     expect(screen.queryByTestId('for-you-creators')).toBeNull()
   })
 
-  it('the composer gently asks for a topic until one is chosen', async () => {
+  it('the composer says once, quietly, why a topic helps (SP-UX-003: no second prompt)', async () => {
     const fake = fakeApi()
     renderApp('/app/new', fake.api)
-    const prompt = await screen.findByTestId('topic-prompt')
-    expect(prompt.textContent).toBe('Add a topic so new people can find this')
-    const picker = screen.getByRole('group', { name: 'What is your post about?' })
-    expect(picker.getAttribute('aria-describedby')).toBe(prompt.id)
+    const picker = await screen.findByRole('group', { name: 'What is your post about?' })
+    expect(within(picker).getAllByText('Help the right people discover your post.')).toHaveLength(1)
+    expect(screen.queryByTestId('topic-prompt')).toBeNull()
     await pickTopic('Food & cooking')
     expect(screen.queryByTestId('topic-prompt')).toBeNull()
   })
