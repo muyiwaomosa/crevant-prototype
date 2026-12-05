@@ -114,7 +114,10 @@ begin
       and not ((n.nspname = 'sim' and p.proname like 'loyalty\_%')
                or (n.nspname = 'public' and (p.proname like 'app\_loyalty\_%' or p.proname like 'app\_founder\_loyalty\_%'
                                              or p.proname in ('app_points_balance', 'app_points_activity')))
-               or (n.nspname = 'ops' and p.proname like 'set\_loyalty\_%'))
+               or (n.nspname = 'ops' and p.proname like 'set\_loyalty\_%')
+               -- Rewards consolidation (20270117000000, founder Dec 5): confirmed loyalty points settle (read only, never
+               -- written) and the founder sees the referral versus consumption mix.
+               or (n.nspname = 'sim' and p.proname in ('settlement_candidates', 'founder_points_mix')))
   loop
     bad := bad || (r.name || ' reads the loyalty records');
   end loop;

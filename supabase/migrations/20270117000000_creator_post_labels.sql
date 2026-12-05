@@ -1500,6 +1500,7 @@ begin
   if sim.legacy_content_stopped(p_action) then
     return;
   end if;
+  select * into v_conn from sim.connection_rules c where c.version = v_set.rule_version;
   -- Rewards consolidation (20270117000000): after the handover a referral is one award of its own rules, and a
   -- referral awarded under them has no separate recognition. A referral awarded before the handover keeps its
   -- original rules (its recognition follows its approval as before).
@@ -1514,7 +1515,6 @@ begin
       return;
     end if;
   end if;
-  select * into v_conn from sim.connection_rules c where c.version = v_set.rule_version;
   v_unified := v_set.unified_economy and v_conn.version is not null;
   -- One currency: the qualified referral is the one 20 CP award, and there is no separate recognition.
   if v_unified and p_action = 'qualified_referral_recognition' then
