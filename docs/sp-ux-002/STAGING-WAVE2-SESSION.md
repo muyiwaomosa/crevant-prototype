@@ -43,57 +43,79 @@ run twice. Expected at the end: those switches true, every classification
 switch false, `loyalty-eb2-a`, `reading-v1`, handover recorded, rewards not
 paused, unified economy false.
 
-## 2. The session (about 45 minutes, two phones or a phone and a laptop)
+## 2. Critical journey smoke test (10 to 15 minutes, founder decision Dec 5)
 
-You need two accounts: **A**, a creator (your founder account is fine), and
-**B**, a new member you register during the session. Use a third address for
-the referral step (C). Check each line; anything that does not match goes in
-Feedback, or straight to me.
+Settlement, referral eligibility, edge cases, security and regression are
+covered by the automated evidence in section 5; they are not repeated here.
+Use your founder account (A) and one second account (B) that is not in A's
+Clique yet.
 
-| # | Who | Do | Expect |
+| # | Who | Do | Pass if |
 |---|---|---|---|
-| 1 | B | Register through A's personal invite link, the way testers join staging today | Account created; the link is recorded |
-| 2 | B | Choose interests and a life area or two | The 17 active subjects offered (the 5 proposed ones are for publishing only); suggestions shown, nothing forced; you can skip |
-| 3 | A | Compose a post. Open the subject list | All 22 subjects offered; your declared ones first, none preselected. Your labels show again when you edit the post (they are not shown on cards) |
-| 4 | A | Publish three posts: one with a subject, a topic and a purpose; one lifestyle or entertainment post; one with no category | All three publish; categories are optional |
-| 5 | B | Discover, For you | A's labelled posts appear for matching interests, at most 2 per creator on a page; each card says why in plain words and never names a private aspiration. The uncategorised post is not in For you (matching needs a subject); it reaches B on Home once B follows A (step 7) |
-| 6 | B | Change an interest in settings, return to For you | The results change |
-| 7 | B | Follow A from Discover, then add A to your Clique | Follow and Clique confirmed |
-| 8 | A | Publish a new post | |
-| 9 | B | Open that post and stay on it for its reading time | "+4 Connection Points" appears; Connection shows A's earning slot |
-| 10 | B | Like and save the post | No points for engagement |
-| 11 | B | My Split | One Connection Points total, no levels, no Locked or Unlocked, no supporter goals; simulated earnings shown apart |
-| 12 | C | Register through B's invite link and follow A (a creator other than B) | |
-| 13 | A (founder) | My Split, Referrals and rewards (`/app/split/review`): approve C's referral | B gets one award of 10 points, shown in history |
-| 14 | B | Connection | The score includes the Clique and referral points |
-| 15 | A (founder) | `/app/split/review`: close **November** (only a finished month can close) | Closed once; closing November again is refused. B's points total is unchanged, and none of today's points are in November (they belong to December: the cutoff working). If November was already closed on staging, the close is refused as already closed, which is also correct |
-| 16 | Any | Every screen above | No error screens; the same words for the same things everywhere (Connection Points, Clique, My Split) |
+| 1 | A | Create a post, choose a subject from the chips, publish | It publishes; no error |
+| 2 | B | Discover, For you | Posts load, each with a plain reason; no error screen |
+| 3 | B | Open A's profile: Follow, then add A to your Clique | Both confirmed |
+| 4 | A | Publish one more post | |
+| 5 | B | Open that post and stay on it about 10 seconds | "+4 Connection Points" appears |
+| 6 | B | My Split | One Connection Points total, no levels, no Locked or Unlocked |
 
-Step 15 calculates a simulated settlement only. Nothing is paid. December's points take part when December closes (from January 1); the automated journey proves that part with points confirmed before a cutoff.
+Only a release blocker stops Production: a broken step above, a security or
+privacy problem, wrong points, data integrity, or a failed deployment. Anything
+else goes in the post-release backlog.
 
 ## 3. After the session
 
-* **Accepted:** tell me, and I open the Production release PR (section 4).
-* **Defects:** I fix them on the release branch; you merge a follow-up staging
-  PR and repeat only the affected rows.
+* **Passed:** tell me, with your written Production deployment authorization.
+* **Blocker:** send me a screenshot; I fix it and you repeat only that row.
+* **Anything else:** post-release backlog.
 * **Back out (staging only, if needed):** Control Center, turn the four Wave 2
   switches and `clique_loyalty` off with a reason. To remove the release
   itself: `scripts/db/staging-rollback-creator-post-labels.sql` and its typed
   phrase.
 
-## 4. Production, prepared in parallel (nothing runs without your written authorization)
+## 4. Production deployment (after the smoke test passes and you authorize it in writing)
 
-* **Deployment** (inactive): a PR of the same release into `main`, which takes
-  `20270117000000` off the held list. Merging deploys the frontend; with every
-  switch off and the handover not recorded, members see no change (all new UI
-  is gated on `goal_discover` and `rewards_consolidated`; the RPC
-  compatibility check passes, with the 6 new functions allowlisted with
-  fallbacks). Then the member Production database workflow, plan then apply.
-* **Activation** stays separate: Wave 1 (`WAVE1-RUNBOOK.md`, with W1.3 now
-  putting `loyalty-eb2-a` in force: `select ops.set_loyalty_config('loyalty-eb2-a', 'founder', '<reason>');`)
-  and Wave 2 switches, each after the policy texts are cleared and you
-  authorize it.
-* **External pilot access** is a third, separate step.
+Deployment only: the release goes to member Production **inactive**. Every
+switch stays off, so members see no change. Activation (Wave 1, Wave 2) and
+external pilot access are separate later steps, each after policy clearance and
+your authorization.
+
+**P1. Merge the Production PR** into `main` (link in section 5; squash, CI
+green). Merging deploys the frontend to member Production; it works on the
+current Production database (all new calls have fallbacks). Copy the full
+commit SHA of the merge commit on `main`.
+
+**P2. Plan.** Actions,
+[Deploy database to member Production](https://github.com/muyiwaomosa/crevant-prototype/actions/workflows/deploy-db-members-production.yml),
+Run workflow, branch `main`:
+* mode: `plan`
+* expected_commit: the full SHA from P1
+* confirm_project_ref: `brfdqkondnnzsguailcc`
+
+Approve `members-production` when asked. Expected: one migration to push,
+`20270117000000`; the four held ones (20261223000000, 20261224000000,
+20261226000000, 20261227000000) listed as held. Anything else: stop and send me
+the run link.
+
+**P3. Backup.** Supabase, project splitpost-members-production, Database,
+Backups: confirm a backup from today exists (or create a restore point).
+
+**P4. Apply.** The same workflow:
+* mode: `apply`
+* expected_commit: the same SHA
+* confirm_project_ref: `brfdqkondnnzsguailcc`
+* confirm_phrase: `APPLY TO MEMBER PRODUCTION`
+* backup_confirmed: ticked
+
+Approve `members-production`. Expected: 1 migration applied, every check
+passes.
+
+**P5. Check (read only).** The same workflow, mode `check`, same SHA and
+reference. Send me the run link; I record the apply (PR-C) and confirm.
+
+**P6. Phone check (2 minutes).** Open the Production app, sign in, open Home,
+Discover and My Split. Everything looks as it did yesterday (switches are
+off).
 
 Points to confirm at the handover (no action needed for staging):
 `reading-v2` values (20 open sessions, 600 qualifications a minute, 10,000
