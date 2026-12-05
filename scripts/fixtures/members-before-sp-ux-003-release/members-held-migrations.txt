@@ -1,0 +1,24 @@
+# Migrations held back from MEMBER PRODUCTION (reviewed changes only).
+#
+# A held migration is applied to staging as usual but is never pushed to
+# member Production: the plan and the apply both leave it out of the
+# migration folder and name it in their logs, the pending list and the
+# "every migration is recorded" check ignore it, and its shared check is
+# reported as held. Releasing one is a reviewed change that removes its line.
+#
+# Rules (scripts/db/members-subset.sh fails the workflow otherwise):
+#   * one line per migration: <version> <reason>
+#   * the version is an existing, approved migration after the launch gate
+#     (20261129000000)
+#   * held migrations are the newest ones: nothing that would be pushed may be
+#     newer than a held migration (it could depend on it), except the reviewed
+#     exceptions in supabase/members-independent-migrations.txt
+#   * a held migration must not already be recorded on member Production
+#
+# Format: <14-digit version> <reason>
+20261223000000 BL-009 waitlist handoff: held until the waitlist to member journey is approved for member Production (founder, Nov 28, 2026)
+20261224000000 BL-009 waitlist review and invitations: held until the waitlist to member journey is approved for member Production (founder, Nov 28, 2026)
+20261226000000 UX-004-05 sponsored distribution to several categories: held until UX-004 is approved for member Production (founder decision pending)
+20261227000000 SP-UX-004 official account safeguards, bio and link: held until the founder approves SP-UX-004 for member Production
+20270118000000 SP-UX-003 UX-01 reading-v3 (founder decision D1: settled, one-post-at-a-time consumption qualification; text 4 to 60 s, photo 5 s or its caption, 1.5 s stretches): held until its own reviewed release to member Production
+20270118100000 SP-UX-003 D7 Discover eligibility (posts without a topic, creator subjects in every Discover read, Topics and People reads): held until the founder authorizes it for member Production (founder decision D7, Dec 5, 2026)
