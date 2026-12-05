@@ -23,6 +23,8 @@ issued through the re-acceptance mechanism (`20261231200000`).
   founder approval of December 5 (EB2 structure, preserve balances and
   referrals, handover in principle); `FOUNDER-DECISIONS-DEC4.md` items 2 to 6.
 
+**Dec 5 update (founder decisions, REWARDS-CONSOLIDATION.md and the final referral rules):** early access wording; Clique points count toward Connection Points (one total, levels removed); referrals 10 points each with no volume limits, own-audience 10 points outside the fan pool, one award per joining person; Clique and qualified referral points take part in the simulated fan pool from the first contribution, monthly cutoff, once only, settlement no longer reduces points; supporter qualification and Locked/Unlocked retired (creators unchanged); someone else's deletion or moderation never costs fans points; block-backed safety removals exempt while the block stays. Sections 1, 6, 7 and 9 were rewritten; the clause table below describes the earlier pass. Remaining markers: [COUNSEL] in §5 and §11.
+
 Markers: **[NEW]**, **[CHANGED]**, **[UNCHANGED]**, **[REMOVED]**.
 **[COUNSEL]** legal review; **[FOUNDER CONFIRM]** founder choice.
 

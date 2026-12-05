@@ -8,7 +8,7 @@ Version: 1.2-interim (DRAFT) | Effective date: [Effective date] | Operator: 1000
 
 ## Read this first
 
-* **Splitpost is an experimental platform, and membership is free.**
+* **Splitpost is an early access platform, and membership is free.**
 * **Every earning and money amount you see is simulated.** Nobody is paid, and no real advertising money is involved: advertising is off during early access.
 * **Connection Points have no monetary value.** They can't be bought, sold, transferred, withdrawn, or exchanged for money, gift cards or anything else of value.
 * **There are no real payments, deposits, withdrawals or monetary redemption.**
@@ -19,7 +19,9 @@ Version: 1.2-interim (DRAFT) | Effective date: [Effective date] | Operator: 1000
 
 * **Points now come from enjoying new posts by the creators in your Clique.** You earn 4 points for each new post from a Clique creator that you actually view (section 2), with no daily limit on these points.
 * **Showing up for a creator each week builds Boost.** A weekly bonus of 4 points at Boost and 10 points at Boost Plus, per creator, up to 100 bonus points a week (section 3).
-* **Likes, saves, comments, video completions, reposts, shares and publishing no longer earn points** from [Effective date]. Qualified referrals still earn 20 points.
+* **Likes, saves, comments, video completions, reposts, shares and publishing no longer earn points** from [Effective date]. Each qualified referral earns 10 points, with no daily limit.
+* **Your Connection Points are your one running total.** Clique points count toward it, and the six levels are gone.
+* **Simulated earnings start from your first qualifying contribution.** There is no longer a supporter qualification step, and nothing is shown as Locked.
 * **Points you already have stay exactly as they are.** Nothing is converted, repriced or taken away because of this change.
 * Up to 25 creators in your Clique earn at a time. A slot you free up by removing a creator becomes available again after 14 days, unless you removed them for safety reasons (section 4).
 * Points are still simulated, have no monetary value and can't be redeemed.
@@ -28,9 +30,8 @@ Version: 1.2-interim (DRAFT) | Effective date: [Effective date] | Operator: 1000
 
 Connection Points ("points") are how Splitpost recognizes contributions to the community. There is one kind of point and one balance.
 
-* Your balance shows every point you've earned legitimately: points earned under earlier versions, Clique points (sections 2 and 3) and referral points (section 7). Points still under review are shown separately until the review ends.
-* Points never expire. Every entry in your history says where it came from and which rule version it was given under. Clique points carry the rule version of the configuration in force, shown in Points activity.
-* [FOUNDER CONFIRM] **Connection Score, levels and qualification.** As built, your lifetime Connection Score, level and progress toward qualification (section 9) count only points earned under earlier versions and referral points. Clique points are in your balance but not in the score. Choose: keep this and say so here, or count Clique points toward the score (that needs a reviewed change before this version takes effect).
+* Your Connection Points total is every point you've earned legitimately and that is confirmed: points earned under earlier versions, Clique points (sections 2 and 3) and referral points (section 7). Points still under review are shown separately until the review ends, and reversed points don't count. Each point counts once.
+* Points never expire, and simulated settlement (section 9) never reduces your total. Every entry in your history says where it came from and which rule version it was given under.
 
 ## 2. How you earn points: new posts from your Clique
 
@@ -40,6 +41,7 @@ You earn **4 points** for each post that meets all of these:
 * It's **new**: published in the 7 days before your qualified view, and published after that creator joined your Clique. Posts from before they joined don't earn.
 * You gave it a **qualified view** (section 5), checked by Splitpost's server.
 * It isn't your own post, and it isn't from the official Splitpost account or from someone you've blocked or who blocked you.
+* It is live: a post that has been deleted or hidden under the Community Standards can't earn new points.
 
 Each post earns once, ever. Viewing it again, or seeing an exact copy of it posted again, earns nothing more. A repost earns for the original post only, once.
 
@@ -61,7 +63,7 @@ Boost recognizes members who keep coming back to a creator, measured against tha
 
 * Up to **25 creators** in your Clique earn at a time: the first 25 you added and still have.
 * If you remove a creator, that earning slot cools down for **14 days** (a provisional value that may change, going forward only) before another creator can use it. You can still add anyone to your Clique; they start earning when a slot is free.
-* **Safety removals cost no slot.** No cooldown applies when the creator blocked you or was suspended, or when you blocked or reported the creator within 24 hours of removing them and haven't added them back. Up to 3 such member safety removals in 30 days are exempt; after that, a removal cools like any other. Blocking and reporting are never limited.
+* **Safety removals cost no slot.** No cooldown applies when the creator blocked you or was suspended, or when you removed a creator and blocked them, for as long as the block stays in place. If you unblock them, the slot cools from the day you removed them, and blocking the same creator again doesn't reset that. Removing a creator you reported within 24 hours (without blocking) is exempt up to 3 times in 30 days. Blocking and reporting are never limited.
 
 ## 5. Qualified views
 
@@ -74,27 +76,31 @@ A qualified view means the post was on your screen, at least half of it visible,
 | Video | Half of the video actually playing, at most 30 seconds and at least 5 seconds. A video shorter than 5 seconds qualifies when it plays all the way through |
 
 * The app reports when the post was visible; Splitpost's server decides. Time can't be more than the time that actually passed, and reports sent twice count once.
-* This is not a measurement of your attention or whether you read the post. [COUNSEL]
-* These thresholds are provisional, for the early access pilot, and will be refined from what the pilot shows. They measure qualified viewing, not whether a post made a difference to you. A change gets a new rule version and applies going forward only.
+* A qualified view is an eligibility signal only. It is not proof of your attention, of whether you understood the post, or of the difference it made to you. [COUNSEL]
+* These thresholds are provisional, for the early access pilot, and will be refined from what the pilot shows. A change gets a new rule version and applies going forward only.
 
 ## 6. Reviews, holds and reversals
 
-* Suspicious activity leads to a review, not an assumption of guilt. Splitpost holds points for review only on one strong signal (for example automation, artificial playback, coordinated farming or duplicated content) or signals of at least two independent kinds. Lots of activity on its own is never a reason for a hold.
+* Splitpost controls whether contributions are legitimate, not how many there are. Suspicious activity leads to a review, not an assumption of guilt. Splitpost holds points for review only on one strong signal (for example automation, artificial playback, coordinated farming, duplicated content or fake referrals) or signals of at least two independent kinds. Lots of activity on its own is never a reason for a hold.
 * Points on hold are shown as pending with a review date, for up to 7 days. A person at Splitpost releases or declines them with a reason; no automatic decision is made about you. Points that are released count from then on.
 * Some limits protect the service: how many viewing sessions you can open at once and in an hour, and how many posts can qualify in a minute. Activity beyond them simply doesn't qualify.
-* We may reverse points given in error, for activity found ineligible or fraudulent, or for content hidden under the Community Standards. Reversals are new entries in your history, with a reason, and you can appeal.
-* Content you delete, or content removed under the Community Standards, loses its points. Points restored after a successful appeal come back.
+* We may reverse points given in error, or for your own activity found ineligible, duplicated or fraudulent. Reversals are new entries in your history, with a reason, and you can appeal.
+* **Someone else's decision doesn't cost you points.** If a creator deletes a post or their account, or a post you viewed is later hidden under the Community Standards, points you already earned from it stay yours.
+* Points for your own content that you delete, or that is removed under the Community Standards, are reversed. Points restored after a successful appeal come back.
 * Qualification can be revoked only by a documented, appealable decision when confirmed fraud was essential to it.
 
 ## 7. Referrals
 
-A referral **qualifies** when a person joins through your personal link, confirms they are 18 or older, verifies their email, and their own first follow is a creator other than you, and Splitpost approves it after a review. A qualified referral earns **20 points**, once per person, at most 2 a day.
+A referral **qualifies** when a person joins through your personal link, confirms they are 18 or older, verifies their email, and their own first follow is a creator other than you, and Splitpost approves it after a review. A qualified referral earns **10 points**. There is no daily, weekly or monthly limit: every legitimate qualified referral earns.
+
+* **Own audience.** A creator whose own audience joins through the creator's link earns **10 points** per person, also without a limit. These count toward your Connection Points but not toward the simulated fan pool (section 9), because creators already share in their audience's value through the creator share.
+* **One award per person who joins.** Each new member counts once, under one kind of referral, never both.
 
 * **Direct only.** You're credited only for people you refer yourself. There are no rewards for referrals by the people you referred, and no downstream or recruitment commissions.
-* One reward per person who joins. No self-referrals, second accounts or people acting for you.
+* No self-referrals, second accounts or people acting for you.
 * Share your link only with adults you know who would want it. No spam or bulk messages.
 * A link can stop working when registration is paused or the early access limit is reached. No points are owed for anyone who couldn't join.
-* You see how many people joined through your link, not who. Recruiting is never required.
+* You see how many people joined through your link, not who. Recruiting is never required, and enjoying content from your Clique is the main way to earn. Splitpost watches how many points come from referrals during the pilot and may adjust these values going forward.
 
 ## 8. Pauses
 
@@ -102,12 +108,14 @@ A referral **qualifies** when a person joins through your personal link, confirm
 * While a pause applies, the points it affects are **not earned**: nothing is pending and nothing is owed later. Points you already have are never touched by a pause.
 * You must have accepted the current version of these Rules and the other Splitpost documents to earn. Activity while an acceptance is outstanding earns nothing and isn't owed later.
 
-## 9. Monthly simulated rewards, levels and qualification
+## 9. Monthly simulated rewards
 
-* [FOUNDER CONFIRM] **Monthly simulated rewards.** Points earned under earlier versions and referral points keep taking part in the monthly simulated fan rewards as described in version 1.1. As built, Clique points (sections 2 and 3) don't take part. Settling is a calculation in the simulation: nothing is paid out, and nothing is held for you.
-* **Levels are recognition only** (Member 0, Connector 100, Contributor 500, Influencer 2,500, Ambassador 10,000, Champion 25,000 lifetime score). They give no privileges, and your score never decides what appears in anyone's feed or Discover. There are no leaderboards.
-* **Supporters qualify** when their lifetime score reaches **2,500 points**, not counting points under review, while in good standing, and Splitpost approves it after an integrity review. **Creators qualify** with the one-time goals in version 1.1, unchanged. Qualification is one-time, never automatic, and has a recorded reason.
-* **Locked and Unlocked** stay as in version 1.1: labels on simulated figures only. Nothing is held, released, owed or paid, and **Paid** is not available.
+* **The split.** Simulated content advertising revenue is divided 40% to the creator, 20% to the fan pool and 40% to Splitpost. Feed advertising stays with Splitpost. Advertising is off during early access, so these amounts are simulated.
+* **What takes part in the fan pool:** confirmed Clique points (base, Boost and Boost Plus) and qualified referral points, from your first qualifying contribution. Own-audience referral points don't. Points from earlier versions keep the eligibility they had when they were given.
+* **Each month** (Toronto time) closes at midnight on the 1st. Points confirmed before then take part in that month; points confirmed later, or still under review then, take part in the month they are confirmed or released. Each point takes part once only.
+* **Simulated earnings** are your share of the fan pool, worked out from your eligible points. They are a calculation in the simulation: nothing is paid out, held for you or owed. Settlement doesn't use up your Connection Points.
+* If points are reversed after a month closed, a correction is recorded in a later month, with a reason.
+* **Supporters no longer qualify.** There are no supporter goals, no Locked or Unlocked state and no approval step for ordinary supporters. Earlier records are kept. **Creators qualify** with the one-time goals in version 1.1, unchanged. Whether anyone can ever redeem anything is a separate decision; nothing in these Rules promises it.
 
 ## 10. Support Intent
 
