@@ -53,10 +53,10 @@ Feedback, or straight to me.
 | # | Who | Do | Expect |
 |---|---|---|---|
 | 1 | B | Register through A's personal invite link, the way testers join staging today | Account created; the link is recorded |
-| 2 | B | Choose interests and a life area or two | Suggestions shown, nothing forced; you can skip |
-| 3 | A | Compose a post. Open the subject list | All 22 subjects offered; your declared ones first, none preselected |
+| 2 | B | Choose interests and a life area or two | The 17 active subjects offered (the 5 proposed ones are for publishing only); suggestions shown, nothing forced; you can skip |
+| 3 | A | Compose a post. Open the subject list | All 22 subjects offered; your declared ones first, none preselected. Your labels show again when you edit the post (they are not shown on cards) |
 | 4 | A | Publish three posts: one with a subject, a topic and a purpose; one lifestyle or entertainment post; one with no category | All three publish; categories are optional |
-| 5 | B | Discover, For you | A's labelled posts appear for matching interests; the uncategorised post can still appear; each card says why in plain words and never names a private aspiration |
+| 5 | B | Discover, For you | A's labelled posts appear for matching interests, at most 2 per creator on a page; each card says why in plain words and never names a private aspiration. The uncategorised post is not in For you (matching needs a subject); it reaches B on Home once B follows A (step 7) |
 | 6 | B | Change an interest in settings, return to For you | The results change |
 | 7 | B | Follow A from Discover, then add A to your Clique | Follow and Clique confirmed |
 | 8 | A | Publish a new post | |
@@ -104,10 +104,28 @@ observed summary; it returns with automatic labelling in Wave 3.)
 
 ## 5. Evidence and links
 
-* Release head: (filled in when the PR opens)
-* Staging PR: (filled in when it opens)
+* Release head: `claude/wave2-release` 3fbca45 (3fbca45 records `staging` d4502a8 as merged with no file changes; the tree is fc8f78c's).
+* Staging PR: https://github.com/muyiwaomosa/crevant-prototype/pull/213
 * Local results on the merged release: typecheck pass; unit tests 1698
-  passed; script tests pass (members workflows 71/71); RPC Production
-  compatibility pass; DB suite 1168 pass; rollback 17/17.
+  passed; script tests 510/510; RPC Production compatibility pass; DB suite
+  1168 pass; rollback 17/17. `staging-wave2-activate.sql` on a local stack:
+  refuses with no active taxonomy; first run turns everything on; second run
+  changes nothing.
 * Integrated real-backend journey (`e2e/wave2-integrated-journey.e2e.cjs`):
-  (filled in when it completes)
+  **112/112 pass**, no CSP violations or console errors, on a fresh local
+  database after `rewards-journey` (29/29) and `loyalty-reading-journey`
+  (44/44). It found one defect, now fixed (f879b57): once consolidated, the
+  referral copy said 20 points; it now says the 10 the server awards.
+* Settlement, substantive and independent of hosted staging's November: a past
+  month the journey controls (2001-01), cutoff 2001-02-01 05:00 UTC (00:00
+  Toronto), recorded apart from the close time. $100.00 content ad revenue gives
+  a 2000 cent pool (exactly 20%). Eligible points 22: member M 18 (two reads
+  before the cutoff, 4 + 4, and an approved 10 point referral), joiner R 4.
+  M 2000 × 18/22 = 1636 cents, R 2000 × 4/22 = 363 cents, 1 cent stays in the
+  pool. Out of the month: a read confirmed after the cutoff and an award held at
+  the cutoff and released later (8 points, next period). The own-audience 10
+  never takes part, though backdated before the cutoff. One settlement entry
+  per eligible award; the close writes neither points ledger; closing again is
+  refused ("That month is already closed."). M's balance, lifetime total and
+  Connection Score are unchanged; My Split shows $16.36 simulated earnings and
+  8 points this month.
