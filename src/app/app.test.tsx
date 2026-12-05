@@ -11431,7 +11431,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     ENTRY(2, { component: 'bonus', points: 10, explanationKey: 'weekly_points_boost', explanation: 'Points boost: you kept up with creator_1 last week' }),
     ENTRY(1, {}),
   ]
-  const BALANCE: PointsBalance = { balance: 1256, pending: 4, redeemable: false, sources: [] }
+  const BALANCE: PointsBalance = { balance: 1256, pending: 4, redeemable: false, sources: [], lifetime: null, periodEligible: null, simulatedEarningsCents: null, supporterQualificationRetired: false }
 
   /** Fakes the loyalty and reading functions: the post page's reading session qualifies at its first report. */
   function loyal(f: ReturnType<typeof fakeApi>, features: Partial<Features>, award: (post: string) => LoyaltyAward | null = (post) => AWARD({ post })) {

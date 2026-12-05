@@ -674,7 +674,11 @@ export type GoalAudience = 'creator' | 'consumer'
 export type GoalStep = { metric: string; value: number; target: number | null }
 /** Simulated amounts, each in exactly one state; accumulated is their sum. */
 export type EarningsByState = { accumulatedCents: number; lockedCents: number; pausedCents: number; eligibleCents: number; settledCents: number }
-export type QualificationStatus = 'in_progress' | 'under_review' | 'qualified' | 'eligibility_paused' | 'revoked'
+/**
+ * 'retired' is the device's own state, never the server's: with rewards_consolidated on, the supporter journey is
+ * retired prospectively (founder decision, Dec 5), so no supporter goal, Locked state or qualify prompt is shown.
+ */
+export type QualificationStatus = 'in_progress' | 'under_review' | 'qualified' | 'eligibility_paused' | 'revoked' | 'retired'
 export type ProgressJourney = { status: QualificationStatus; qualifiedAt: string | null; goalsSince: string | null; steps: GoalStep[] }
 export type ProgressNotice = { kind: 'hold' | 'revoked'; message: string; since: string; scope: string | null; audience: GoalAudience | null }
 export type MyProgress =
@@ -763,6 +767,12 @@ export type Features = {
    * enabled and stay retired with the switch off again. Absent means not retired (member Production today).
    */
   legacyContentRetired?: boolean
+  /**
+   * The rewards consolidation (migration 20270117000000): one cumulative Connection Points figure, the levels gone,
+   * supporter qualification retired (creators unchanged), referrals at 10 points with no volume limit. Absent means
+   * not applied (member Production today): the surfaces keep today's behaviour, without the levels.
+   */
+  rewardsConsolidated?: boolean
   /**
    * SP-MVP-EXT-001 round 2 switches (integration 2; each created off, absent means off): member preferences and the
    * P18 opt-in (20270108000000), creator label proposals and classified outcomes (20270109000000), and the intentional
@@ -2309,7 +2319,7 @@ export function toMyProgress(r: Record<string, unknown>): MyProgress {
   const journey = (x: unknown): ProgressJourney => {
     const j = (x ?? {}) as Record<string, unknown>
     const st = String(j.status ?? '')
-    const status: QualificationStatus = (['in_progress', 'under_review', 'qualified', 'eligibility_paused', 'revoked'] as const).includes(st as QualificationStatus)
+    const status: QualificationStatus = (['in_progress', 'under_review', 'qualified', 'eligibility_paused', 'revoked'] as readonly string[]).includes(st)
       ? (st as QualificationStatus)
       : j.qualified_at
         ? 'qualified'
@@ -4411,7 +4421,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

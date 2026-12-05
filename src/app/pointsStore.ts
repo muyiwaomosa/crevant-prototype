@@ -88,12 +88,11 @@ export function applyAward(p: ConnectionProgress, points: number): ConnectionPro
   return next
 }
 
-/** A new level, or the qualification target newly met (the server's flag), between two reads. */
+/** The qualification target newly met (the server's flag), between two reads. The six levels are gone (Dec 5): no level-up moment. */
 export function milestoneBetween(before: ConnectionProgress | null | undefined, after: ConnectionProgress | null | undefined): Omit<Milestone, 'id'> | null {
   if (!before || !after) return null
   if (after.meetsQualificationTarget && !before.meetsQualificationTarget && after.unifiedEconomy && !after.qualified)
     return { key: 'qualification', title: POINTS_COPY.levelUp(fmtCp(after.qualificationTarget)), detail: POINTS_COPY.qualificationReached(fmtCp(after.qualificationTarget)) }
-  if (after.level > before.level) return { key: `level:${after.level}`, title: POINTS_COPY.levelUp(after.levelName), detail: POINTS_COPY.levelUpDetail(after.level, after.levelName) }
   return null
 }
 

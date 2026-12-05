@@ -117,6 +117,7 @@ const STATUS_TEXT: Record<QualificationStatus, string> = {
   qualified: 'Qualified',
   eligibility_paused: 'Eligibility paused',
   revoked: 'Qualification revoked',
+  retired: 'No qualification needed',
 }
 
 function dollars(cents: number) {
@@ -223,6 +224,7 @@ export const STATUS_TONE: Record<QualificationStatus, string> = {
   qualified: 'bg-sp-secondary-tint text-sp-secondary-text',
   eligibility_paused: 'bg-ink-100 text-ink-800',
   revoked: 'bg-danger-tint text-danger',
+  retired: 'bg-ink-100 text-ink-800',
 }
 
 export function StatusPill({ status, testId }: { status: QualificationStatus; testId?: string }) {

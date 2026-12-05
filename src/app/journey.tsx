@@ -19,6 +19,27 @@ import { creatorJourneyShown, goalText, journeyProgress } from './progression'
  */
 
 export type Enabled = Extract<MyProgress, { enabled: true }>
+
+/**
+ * The rewards consolidation (rewards_consolidated, 20270117000000; founder decision, Dec 5): supporter qualification
+ * is retired prospectively. The supporter journey then reads as retired, with no goals, so no supporter goal, Locked
+ * or Unlocked state or qualify prompt shows anywhere. The creator journey is untouched. The server's records are kept
+ * as they are (the Founder Control Center reads them on its own).
+ */
+export function retireSupporter(p: MyProgress | null): MyProgress | null {
+  if (!p || !p.enabled) return p
+  return { ...p, consumer: { ...p.consumer, status: 'retired', steps: [] } }
+}
+
+async function readProgress(api: ReturnType<typeof useAppApi>): Promise<MyProgress | null> {
+  const [p, f] = await Promise.all([
+    api.myProgress(),
+    Promise.resolve()
+      .then(() => api.features())
+      .catch(() => null),
+  ])
+  return f?.rewardsConsolidated === true ? retireSupporter(p) : p
+}
 type Ctx = { progress: MyProgress | null | undefined; refresh: () => Promise<MyProgress | null> }
 const ProgressCtx = createContext<Ctx | null>(null)
 
@@ -30,7 +51,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     last.current = Date.now()
     try {
-      const p = await api.myProgress()
+      const p = await readProgress(api)
       setProgress(p)
       return p
     } catch {
@@ -77,7 +98,7 @@ export function useSharedProgress(): MyProgress | null | undefined {
       return
     }
     let live = true
-    api.myProgress().then(
+    readProgress(api).then(
       (p) => live && setLocal(p),
       () => live && setLocal(null),
     )
