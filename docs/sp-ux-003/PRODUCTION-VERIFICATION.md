@@ -153,26 +153,54 @@ on another day, change the date in the release PR into `main` (both headers, the
 privacy notice's section 11 line, `docs/policies/interim-1.0/README.md` and the
 two pinned tests in `src/public`).
 
-1. Apply migration `20270118000000_reading_v3.sql` (and the Discover migration
-   `20270118100000_discover_eligibility.sql`) with the member Production
-   migration workflow. `reading-v3` goes into `sim.reading_settings`, and
-   `sim.reading_rules_current()` maps only `reading-v1` to `reading-v2`, so v3 is
-   the rule in force whatever the handover state (tested both ways:
-   `supabase/tests-local/680_reading_v3.sql`, `supabase/tests/084_reading_v3.sql`).
-   Balances, awards and sessions already opened are untouched.
-2. Merge the release into `main`: the two texts and the new app deploy.
-3. Within a minute or two, in the SQL Editor:
+The transition (founder, about 20 minutes; members can read, post and browse
+throughout, only new Clique points stop while it runs):
+
+1. **Pause loyalty earning** (SQL Editor). The pause lapses by itself after 6
+   hours if step 6 is forgotten. Views during the pause earn nothing; nothing
+   already earned changes.
+
+```sql
+select ops.set_loyalty_emergency_until('founder', 'SP-UX-003 release: reading-v3 and Rewards Rules 1.3 go live together',
+  true, false, null, null, pg_catalog.now() + interval '6 hours');
+```
+
+2. **Apply the two migrations** with the member Production migration workflow:
+   `20270118000000_reading_v3.sql` and `20270118100000_discover_eligibility.sql`.
+   `reading-v3` goes into `sim.reading_settings`, and `sim.reading_rules_current()`
+   maps only `reading-v1` to `reading-v2`, so v3 is the rule in force whatever the
+   handover state (tested both ways: `supabase/tests-local/680_reading_v3.sql`,
+   `supabase/tests/084_reading_v3.sql`). Balances, awards and sessions already
+   opened are untouched.
+3. **Merge the release into `main`**: the new app and both texts deploy. Check
+   that `app.splitpost.ca/policies/rewards` shows 1.3-interim and
+   `/policies/privacy` shows 1.2-interim.
+4. **One policy requirements update**, straight after step 3 (SQL Editor):
 
 ```sql
 select ops.set_policy_requirements('founder', '1.0-interim', '1.2-interim', '1.0-interim', '1.3-interim',
   'SP-UX-003: Privacy Notice 1.2-interim (Followers and Following) and Rewards Rules 1.3-interim (reading-v3)');
 ```
 
-4. Control Center, Operational switches: turn on `follow_lists_public`. Reason:
-   "SP-UX-003 D6: others' Followers and Following lists (Privacy Notice 1.2 section 5)".
-5. Run the section 1 query again: `reading_in_force.version` is `reading-v3`,
-   `policy_required` shows privacy `1.2-interim` and rewards `1.3-interim`, and
-   `switches.follow_lists_public.enabled` is true.
+5. **Turn on `follow_lists_public`** in Control Center, Operational switches.
+   Reason: "SP-UX-003 D6: others' Followers and Following lists (Privacy Notice 1.2 section 5)".
+6. **Resume loyalty earning** (SQL Editor):
+
+```sql
+select ops.set_loyalty_emergency_until('founder', 'SP-UX-003 release complete: earning resumes under reading-v3',
+  false, false, null, null, null);
+```
+
+7. **Final verification**: run the section 1 query once. Expect
+   `reading_in_force.version` `reading-v3`; `policy_required` privacy
+   `1.2-interim` and rewards `1.3-interim`; `switches.follow_lists_public`
+   enabled; `loyalty_emergency.earning_paused` false; `migrations.latest`
+   `20270118100000`, count 75; `rewards_consolidated` true and `loyalty_in_force`
+   unchanged (`loyalty-eb2-a`).
+
+If a step fails, stop and leave the pause on: it costs members only new points
+while the problem is fixed, and nothing in these steps touches balances. Resume
+(step 6) once the app, the texts and the requirements agree again.
 
 Baseline to compare against afterwards (D4, December 5, 19:10 UTC, under
 `reading-v2`): 2 qualified photo sessions, median 4.4 s; 1 qualified text
