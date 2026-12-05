@@ -34,6 +34,25 @@ Founder approvals in the founder's own message (not delegated decisions):
 | D4 | Audited written approval for the informational flags; stored flags reconciled in the next necessary reviewed migration; no standalone migration |
 | | Taxonomy dependency reconciliation and post-media evidence (section 5) accepted |
 
+## 1b. Founder decisions, Dec 5 (content taxonomy alignment)
+
+Step A (composer subjects from tx-0.2, no migration) and Step B (creator post
+labels, one consolidated Wave 2 migration) approved as alignment with the
+existing content strategy (`CONTENT-TAXONOMY-ALIGNMENT.md`). Step A ships with
+the Discover screen in the Wave 2 frontend release. The Wave 2 migration also
+carries the D4 reconciliation (an approved reading rule version put in force by
+the migration; an approved EB2 copy that the founder puts in force with
+`ops.set_loyalty_config`). Creator topic and purpose labels are accepted
+without individual approval, under server validation, ownership, moderation
+and abuse controls. All 22 subjects are selectable on their own.
+Registration preferences suggest, never restrict or auto assign.
+Categorization stays optional. Manual labels feed goal Discover without
+classification or paid AI. Existing posts, metadata, ad categories and edit
+history are preserved; no backfill. Labels never expose member aspirations,
+infer sensitive member attributes or touch reward eligibility. Development and
+staging testing authorized; Production deployment and activation stay under
+the existing controls. Wave 1 is not affected.
+
 ## 2. Finding that changes Wave 1: the rewards pause
 
 The loyalty engine refuses every award while `sim.reward_settings.paused` is
