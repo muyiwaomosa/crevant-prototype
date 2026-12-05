@@ -4,7 +4,7 @@ Recorded Dec 5, 2026, at the founder's staging acceptance. The release was
 accepted for inactive Production deployment with these two observations. Neither
 reopens the release scope.
 
-## PRB-1. Discover showed no posts during acceptance (blocks Production activation of personalized Discover)
+## PRB-1. Discover showed no posts during acceptance (accepted pilot limitation, monitored)
 
 **Seen:** in the staging smoke test, B opened Discover, For you, and saw no posts.
 
