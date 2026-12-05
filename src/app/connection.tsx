@@ -309,8 +309,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const progress = useMemo(() => (legacyRetired && state.progress ? withoutLegacyLimits(state.progress) : state.progress), [legacyRetired, state.progress])
   const shownSchedule = useMemo(() => {
     const s = legacyRetired && schedule ? withoutLegacySchedule(schedule) : schedule
-    // Consolidated: referrals carry no daily, weekly or monthly limit (founder decision, Dec 5).
-    return rewardsConsolidated && s ? s.map((x) => (REFERRAL_ACTIONS.has(x.action) ? { ...x, dailyLimit: null } : x)) : s
+    // Consolidated: referrals carry no daily, weekly or monthly limit (founder decision, Dec 5), and each is the one
+    // award the server makes (sim.referral_award: 10), not the legacy rule's value that app_points_schedule still reads.
+    return rewardsConsolidated && s ? s.map((x) => (REFERRAL_ACTIONS.has(x.action) ? { ...x, general: CONSOLIDATED_REFERRAL_POINTS[x.action] ?? x.general, dailyLimit: null } : x)) : s
   }, [legacyRetired, rewardsConsolidated, schedule])
   const value: Ctx = {
     progress,
@@ -1098,6 +1099,12 @@ function useReferralPoints(action = 'qualified_referral'): number | null {
 /** The approved referral values (Dec 5): the server's schedule decides, these are what it carries once consolidated. */
 export const REFERRAL_POINTS = 10
 export const OWN_AUDIENCE_POINTS = 10
+/** Once consolidated, what each referral action awards (one award per person who joins). */
+export const CONSOLIDATED_REFERRAL_POINTS: Readonly<Record<string, number>> = {
+  qualified_referral: REFERRAL_POINTS,
+  qualified_referral_recognition: REFERRAL_POINTS,
+  own_audience_referral: OWN_AUDIENCE_POINTS,
+}
 
 /**
  * The referral rule once consolidated (Dec 5): 10 points per qualified referral and 10 per own-audience referral,

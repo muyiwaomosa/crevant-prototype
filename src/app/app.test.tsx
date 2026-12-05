@@ -9688,7 +9688,9 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.getByTestId('split-terms').textContent).toMatch(/Supporter earnings are never locked/)
     // Referrals: 10 points each, no daily limit, own audience 10, recruiting never the main way.
     const rule = screen.getByTestId('referral-rule').textContent ?? ''
-    expect(rule).toMatch(/each qualified referral earns 20 Connection Points, with no daily limit/)
+    // The server awards 10 once consolidated (sim.referral_award), whatever the legacy schedule row (20 here) says.
+    expect(rule).toMatch(/each qualified referral earns 10 Connection Points, with no daily limit/)
+    expect(rule).toMatch(/you earn 10 points per person, outside the simulated fan pool/)
     expect(rule).toMatch(/Recruiting is never required: enjoying new posts from your Clique is the main way to earn\./)
     expect(rule).not.toMatch(/a day|2 a day|limit of/)
     expect(page.textContent).not.toMatch(/Level \d|Levels are|Contributor|Influencer/)

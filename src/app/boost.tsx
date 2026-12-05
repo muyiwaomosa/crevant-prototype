@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, ExternalLink, Rocket } from 'lucide-react'
 import { Sheet, buttonClass } from '../components/ui'
 import type { BoostOverview, ConnectionProgress, Me, PointsEntry, PointsScheduleItem, UnseenCreator } from './api'
 import { useAppApi } from './AppApiContext'
-import { HowPointsWork, REFERRAL_ACTIONS, fmt, qualifyingScore, useConnection } from './connection'
+import { CONSOLIDATED_REFERRAL_POINTS, HowPointsWork, REFERRAL_ACTIONS, fmt, qualifyingScore, useConnection } from './connection'
 import { actionLabel } from './pointsLabels'
 import { PausedNote, PausedTag, PendingNote, useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
@@ -145,10 +145,13 @@ export function fromFallback(p: ConnectionProgress, schedule: PointsScheduleItem
  * per-action way to earn, daily or per-creator limit, Clique multiplier or "left today" is shown; referral rows stay
  * (referral points are in the one balance). The score, today, this month and recent contributions stay the server's.
  */
-export function withoutLegacyRules(v: BoostView): BoostView {
+export function withoutLegacyRules(v: BoostView, consolidated = false): BoostView {
   return {
     ...v,
-    earn: v.earn.filter((r) => REFERRAL_ACTIONS.has(r.action)).map((r) => ({ ...r, clique: null, dailyLimit: null, leftToday: null })),
+    // Consolidated (20270117000000): a referral is the one award the server makes (10), whatever the legacy rule says.
+    earn: v.earn
+      .filter((r) => REFERRAL_ACTIONS.has(r.action))
+      .map((r) => ({ ...r, general: consolidated ? (CONSOLIDATED_REFERRAL_POINTS[r.action] ?? r.general) : r.general, clique: null, dailyLimit: null, leftToday: null })),
     zero: [],
     dailyLimit: null,
     dailyLeft: null,
@@ -331,15 +334,16 @@ function useBoostView(): { view: BoostView | null | undefined; me: Me | null; un
     }
   }, [api, needHistory])
   const retired = connection?.legacyRetired === true
+  const consolidated = connection?.rewardsConsolidated === true
   const view = useMemo<BoostView | null | undefined>(() => {
-    const shown = (v: BoostView) => (retired ? withoutLegacyRules(v) : v)
+    const shown = (v: BoostView) => (retired ? withoutLegacyRules(v, consolidated) : v)
     if (overview) return shown(withStore(fromOverview(overview), connection?.progress, connection?.paused === true))
     if (overview === undefined) return undefined
     if (failed) return null
     const p = connection?.progress
     if (p === undefined) return undefined
     return p ? shown(withStore(fromFallback(p, connection?.schedule ?? null, history), null, connection?.paused === true)) : null
-  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history, retired])
+  }, [overview, failed, connection?.progress, connection?.schedule, connection?.paused, history, retired, consolidated])
   return { view, me, unseen }
 }
 
