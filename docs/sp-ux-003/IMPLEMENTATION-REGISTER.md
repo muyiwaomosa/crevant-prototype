@@ -18,14 +18,14 @@ belong to an earlier release that used the same name. This directive supersedes 
 | UX-02 | Reorder Create Post | **Refine** | `PostComposer` (media.tsx): media and status above the text, the topic picker before Add photo, placeholder "What do you want to share?" | Reorder to identity, text, Add photo / Add video, preview, topic, tags and purpose, Publish. Drafts, upload, retry and progress untouched | Yes (frontend), together with UX-03 |
 | UX-03 | Topic terminology and sheet | **Refine** (wording) + **Build** (sheet) | `SubjectPicker` (content.tsx): inline chips, "Subject (optional)", "More subjects", "Add detail (optional)", "This post mainly…" | Approved wording; a searchable bottom sheet on the existing `Sheet`, suggested topics first, all topics in a grid. The 22 topics appear only with `creator_profiles` on; until then the sheet lists the 17 legacy topics | Yes (frontend). The 22 depend on `creator_profiles` (UX-08 shares this) |
 | UX-04 | Full-width photos | **Correct** | `PostPhoto` narrowed the box to 75vh × ratio and letterboxed tall photos | **Done on the branch** (f63b98b): always full width, 4:5..1.91:1, height ≤ min(80vh, 680 px), centre crop in the feed only, expand mark, original opens on tap | Yes |
-| UX-05 | Profile covers | **Activate** + **Complete** | Everything built and on Production: upload, preview, reposition (focal point), replace, remove, moderation; private bucket; `avatar` v4 deployed and matching `main`. Switch `profile_covers` off | (1) confirm privacy 1.1-interim is required (`ops.set_policy_requirements`), (2) founder turns `profile_covers` on, (3) phone acceptance. Covers on Discover People cards are frontend work (`app_covers` already batches) | **Yes, now** (switch only) |
+| UX-05 | Profile covers | **Activate** + **Complete** | Everything built and on Production: upload, preview, reposition (focal point), replace, remove, moderation; private bucket; `avatar` v4 deployed and matching `main`. Switch `profile_covers` off | (1) confirm privacy 1.1-interim is required (`ops.set_policy_requirements`), (2) founder turns `profile_covers` on, (3) phone acceptance. Covers on Discover People cards are frontend work (`app_covers` already batches) | **Done on Production, Dec 5** (`profile_covers` on, acceptance passed) |
 | UX-06 | How Points Work | **Refine** + **Correct** | `HowPointsWork` (connection.tsx:606) with `loyaltyCopy.ts`: a lead, 3 steps and 7 detail paragraphs; five entry points; the Rewards Rules link only inside a folded section | Four step visual; the Rewards Rules link always visible; details behind the link. Step 3 wording needs a correction (section 6) | Yes (frontend), inside the existing loyalty gate |
 | UX-07 | Insights | **Complete** | Post insights already swipe (`InsightViews`, postInsights.tsx:416: Overview / Audience / Attention). The hub (insights.tsx) is one long vertical page | Reuse `InsightViews` as a full-screen hub: Overview, Audience, Content. No RPC change. Add the 5 person suppression to Reach, which the hub lacks today | Yes (frontend) |
 | UX-08 | Discover | **Refine** (nav, copy) + **Correct** (For you) + **Build** (People grid, Topics grid) + **Complete** (data) | Tabs already read For you · People · Topics. For you shows posts as a square tile grid with a creators rail mixed in. People is a list, with the reason "Posts about X". Topics lists 17 legacy chips with no search | For you: real post cards, no creators rail. People: 2/3/4 column grid card (cover, picture, name, posting topics, value statement, reason, Follow). Topics: searchable grid. A migration for the 22 topics in Discover and the People reason and posting topics | Frontend part yes; the 22 topics need the migration and an active taxonomy version |
 | UX-09 | Discover fallback | **Correct** | Root cause confirmed (section 5) | Eligibility fix in `app_discover_feed`, `app_discover_empty_reason`, `app_discover_content`; truthful empty state | Yes (migration plus frontend) |
-| UX-10 | Post views and metrics | **Refine** (3 of 4 exist) + **decision** (qualified viewers) | People reached and engaged (`app_post_insights_detail`), returning audience (two definitions), a card view count at 5+ viewers behind `post_viewer_counts` (off). No identifiable viewer list exists anywhere | Relabel, one definition of returning. Qualified viewers need a privacy decision (section 6) | Relabel yes. Card counts: founder switch, already covered by notice 1.1 |
+| UX-10 | Post views and metrics | **Refine** (3 of 4 exist) + **decision** (qualified viewers) | People reached and engaged (`app_post_insights_detail`), returning audience (two definitions), a card view count at 5+ viewers behind `post_viewer_counts` (off). No identifiable viewer list exists anywhere | Relabel, one definition of returning. Qualified viewers need a privacy decision (section 6) | Relabel yes. Card counts: **done on Production, Dec 5** (`post_viewer_counts` on, acceptance passed) |
 | UX-11 | Follower and following lists | **Activate** (own) / blocked (others) | `followLists.tsx` and `app_member_follow_list` on Production. Own lists work whatever the switch. Others' lists need `follow_lists_public`, off | Others' lists need one Privacy Notice line about who follows whom (DD-09; notice 1.1 has none). Then the switch | Own: already live. Others: **founder decision** on the notice line |
-| UX-12 | Profile Reposts | **Activate** | "Reposts" tab, attribution, visitor rules, idempotent repost awards, all on Production. Switch `profile_reposts` off; notice 1.1 covers it | Confirm 1.1 is required, founder turns `profile_reposts` on, visitor smoke test | **Yes, now** (switch only) |
+| UX-12 | Profile Reposts | **Activate** | "Reposts" tab, attribution, visitor rules, idempotent repost awards, all on Production. Switch `profile_reposts` off; notice 1.1 covers it | Confirm 1.1 is required, founder turns `profile_reposts` on, visitor smoke test | **Done on Production, Dec 5** (`profile_reposts` on, acceptance passed) |
 | UX-13 | Connection Score alignment | **Reconcile** + **Correct** (presentation) | Section 4 | Presentation only, no formula change; **founder decision** on the post-level figure | Yes (frontend) |
 
 ## 2. Activate now (switches only, no code)
@@ -38,6 +38,14 @@ the repository; the Control Center shows "published and required"):
 2. `profile_covers`: UX-05 (then the phone check: output ≤ 300 KB, no EXIF, a removed file gone within 15 minutes).
 
 Already live: your own follower and following lists (UX-11).
+
+**Done, December 5, 2026 (D9).** The founder confirmed Privacy Notice
+1.1-interim as required, turned on `profile_covers`, `profile_reposts` and
+`post_viewer_counts` in Control Center, and ran the Production acceptance: all
+four functional checks passed (Reposts tab with original creator credit; view
+count shown from 5 viewers and hidden below; cover upload and reposition;
+cover replace and remove). These checks are not repeated in the release
+acceptance.
 
 ## 3. UX-01: consumption qualification
 
@@ -272,7 +280,7 @@ server's schedule, not written into the copy.
 3. UX-06: approve the corrected step 3 wording; confirm `loyalty-eb2-a` is in force and the handover recorded.
 4. UX-11: a Privacy Notice line for others' follower and following lists, or keep them own-only.
 5. UX-10: confirm qualified viewers stay out of creator analytics (recommended).
-6. Switches (Production activation): `profile_reposts`, `profile_covers`, `post_viewer_counts`; and `creator_profiles`, which brings the 22 topics to publishing and Discover once its consent and notice conditions are met (release package, line 132).
+6. Switches (Production activation): `profile_reposts`, `profile_covers`, `post_viewer_counts` (**done Dec 5, accepted**); and `creator_profiles`, which brings the 22 topics to publishing and Discover once its consent and notice conditions are met (release package, line 132).
 7. Consolidated design approval (`previews/`).
 8. UX-09: admit uncategorized posts to For you for members without preferences (recommended).
 
@@ -284,7 +292,7 @@ member frontend) and, for a migration, the member Production apply workflow.
 
 | Step | Contents | Waits on |
 |---|---|---|
-| A. Now | Switches `profile_reposts`, `profile_covers` (and `post_viewer_counts` if wanted), after confirming notice 1.1 is required | Founder only |
+| A. Done Dec 5 | Switches `profile_reposts`, `profile_covers`, `post_viewer_counts` on; Production acceptance passed | Complete |
 | B. Frontend release 1 | UX-04 (done), UX-02 and UX-03 composer and topic sheet, UX-06 points, UX-07 Insights, UX-10 relabel, UX-08 For you post cards, People grid (bio or "why follow" as the value statement, covers once on), Topics grid, all Discover copy | Design approval |
 | C. Migration 1 | UX-01 `reading-v3` and the server real-time credit check; UX-09 eligibility; the 22 topics in Discover; People posting topics and reason | Decisions 1 and 8 |
 | D. Frontend release 2 | UX-01 client counting rules (ships with C) | C applied |
