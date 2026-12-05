@@ -4,9 +4,10 @@
 --
 -- What it does, in order (nothing else):
 --   0. Lists every unmet prerequisite at once and refuses, changing nothing, if there is any: 20270117000000
---      recorded, exactly one founder account with a complete profile and adult confirmation, unified economy
---      off, no loyalty emergency control.
---   1. Classification and AI switches off (each change recorded). The approved tx-0.2 taxonomy loaded and
+--      recorded, exactly one founder account with a complete profile and adult confirmation, no loyalty
+--      emergency control.
+--   1. Classification and AI switches off (each change recorded); the legacy unified economy off through
+--      ops.set_economy_setting (recorded; balances, ledgers and history untouched). The approved tx-0.2 taxonomy loaded and
 --      activated if no taxonomy is active (loaded only if not already loaded).
 --   2. Rewards resumed (sim.reward_settings.paused false), as the founder (app_founder_set_rewards).
 --   3. reading_sessions on; loyalty-eb2-a (EB2, values approved Dec 5, D4) in force; clique_loyalty on, whose
@@ -16,7 +17,8 @@
 --      the founder, unless already active.
 --   6. Proves the result inside the same transaction.
 -- Stays off and untouched: content_classification, classification_real_provider, label_proposals,
--- classification_outcomes, observed_summary_consent (Wave 3), unified economy, advertising, external registration.
+-- classification_outcomes, observed_summary_consent (Wave 3), advertising, external registration. The unified economy
+-- is turned off (step 1c) and stays off.
 -- Spends nothing and pays nothing. Undo: see the end of this file.
 
 begin;
@@ -39,9 +41,6 @@ begin
   elsif not exists (select 1 from ops.age_attestations a where a.user_id = f) then
     p := p || 'the founder account has not confirmed 18 or older: sign in to the app once and confirm'::text;
   end if;
-  if coalesce((select unified_economy from sim.reward_settings where id), false) then
-    p := p || 'the unified economy is on here'::text;
-  end if;
   if exists (select 1 from sim.loyalty_emergency where id and (earning_paused or bonus_paused
              or aggregate_daily_points is not null or creator_daily_points is not null)) then
     p := p || 'a loyalty emergency control is set (sim.loyalty_emergency)'::text;
@@ -63,6 +62,18 @@ with changed as (
   returning feature)
 insert into ops.feature_switch_events (feature, enabled, reason, changed_by)
 select feature, false, 'staging Wave 2 acceptance: AI classification off', 'founder:staging-sql-editor' from changed;
+
+-- 1c. STAGING ONLY: the legacy unified economy off, through the owner's audited switch (recorded with actor and
+--     reason in sim.economy_events). It changes one flag, going forward only: no balance, ledger entry, settlement,
+--     qualification or history is touched. Member Production never had it on and this file never runs there.
+do $$
+begin
+  if coalesce((select unified_economy from sim.reward_settings where id), false) then
+    perform ops.set_economy_setting('founder', 'unified_economy', false,
+      'staging Wave 2 acceptance: the legacy unified economy is retired by the rewards consolidation (founder, Dec 5)');
+  end if;
+end
+$$;
 
 -- 1b. The approved tx-0.2 taxonomy (scripts/taxonomy/load.mjs --sql), loaded if absent, activated if none is active.
 do $act$
@@ -154,6 +165,9 @@ begin
   end if;
   if (select paused from sim.reward_settings where id) then
     raise exception 'refused: rewards are still paused';
+  end if;
+  if coalesce((select unified_economy from sim.reward_settings where id), false) then
+    raise exception 'refused: the unified economy is still on';
   end if;
   if exists (select 1 from ops.feature_switches where enabled and feature in
              ('classification_real_provider', 'content_classification', 'label_proposals', 'classification_outcomes',

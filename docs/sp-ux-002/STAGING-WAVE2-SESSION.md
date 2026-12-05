@@ -34,9 +34,9 @@ environment when asked. Expected: 1 migration applied, every check passes.
 **S4. Turn it on (SQL editor, staging only).** Supabase, project
 `crevant-staging`, SQL editor: paste all of
 [`sql/staging-wave2-activate-full.sql`](sql/staging-wave2-activate-full.sql) (it also loads and activates the approved tx-0.2
-taxonomy, turns AI classification off, and lists every unmet prerequisite in one message) and run it. It refuses and changes
-nothing unless the release is applied, AI classification is off and the
-unified economy is off. It resumes staging rewards, puts EB2 (the approved
+taxonomy, turns AI classification off, turns the legacy unified economy off through the audited
+`ops.set_economy_setting`, and lists every unmet prerequisite in one message) and run it. It refuses and changes
+nothing unless the release is applied. It resumes staging rewards, puts EB2 (the approved
 copy, `loyalty-eb2-a`) in force, turns on `reading_sessions`,
 `clique_loyalty`, `creator_profiles`, `focus_areas`, `member_preferences` and
 `goal_discover`, and activates the Discover ranking `dr-0.1-approved`. Safe to
