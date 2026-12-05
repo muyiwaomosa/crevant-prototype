@@ -83,10 +83,10 @@ A qualified view means the post was on your screen, at least half of it visible,
 
 * Splitpost controls whether contributions are legitimate, not how many there are. Suspicious activity leads to a review, not an assumption of guilt. Splitpost holds points for review only on one strong signal (for example automation, artificial playback, coordinated farming, duplicated content or fake referrals) or signals of at least two independent kinds. Lots of activity on its own is never a reason for a hold.
 * Points on hold are shown as pending with a review date, for up to 7 days. A person at Splitpost releases or declines them with a reason; no automatic decision is made about you. Points that are released count from then on.
-* Some limits protect the service: how many viewing sessions you can open at once and in an hour, and how many posts can qualify in a minute. Activity beyond them simply doesn't qualify.
+* Some technical limits protect the service, such as how many viewing sessions can be open at once. They are set well above anything a person can do, they are not earning limits, and a post that couldn't qualify because of one can still qualify when you view it again.
 * We may reverse points given in error, or for your own activity found ineligible, duplicated or fraudulent. Reversals are new entries in your history, with a reason, and you can appeal.
 * **Someone else's decision doesn't cost you points.** If a creator deletes a post or their account, or a post you viewed is later hidden under the Community Standards, points you already earned from it stay yours.
-* Points for your own content that you delete, or that is removed under the Community Standards, are reversed. Points restored after a successful appeal come back.
+* Publishing no longer earns points. Points that were awarded under earlier versions for publishing a post are reversed if you delete that post or it is removed under the Community Standards. Points restored after a successful appeal come back.
 * Qualification can be revoked only by a documented, appealable decision when confirmed fraud was essential to it.
 
 ## 7. Referrals
@@ -112,7 +112,7 @@ A referral **qualifies** when a person joins through your personal link, confirm
 
 * **The split.** Simulated content advertising revenue is divided 40% to the creator, 20% to the fan pool and 40% to Splitpost. Feed advertising stays with Splitpost. Advertising is off during early access, so these amounts are simulated.
 * **What takes part in the fan pool:** confirmed Clique points (base, Boost and Boost Plus) and qualified referral points, from your first qualifying contribution. Own-audience referral points don't. Points from earlier versions keep the eligibility they had when they were given.
-* **Each month** (Toronto time) closes at midnight on the 1st. Points confirmed before then take part in that month; points confirmed later, or still under review then, take part in the month they are confirmed or released. Each point takes part once only.
+* **Each month's eligibility ends at midnight on the 1st** (Toronto time). Points confirmed before then take part in that month; points confirmed later, or still under review then, take part in the month they are confirmed or released. The simulated settlement for a month is calculated some days after it ends; calculating it later never changes which points belong to it. Each point takes part once only.
 * **Simulated earnings** are your share of the fan pool, worked out from your eligible points. They are a calculation in the simulation: nothing is paid out, held for you or owed. Settlement doesn't use up your Connection Points.
 * If points are reversed after a month closed, a correction is recorded in a later month, with a reason.
 * **Supporters no longer qualify.** There are no supporter goals, no Locked or Unlocked state and no approval step for ordinary supporters. Earlier records are kept. **Creators qualify** with the one-time goals in version 1.1, unchanged. Whether anyone can ever redeem anything is a separate decision; nothing in these Rules promises it.
