@@ -12,50 +12,21 @@ Where things stand:
 
 Claude never connects to Production. You run every step below.
 
-## 1. Your approvals, in one message
+## 1. Approvals: given Dec 5 and recorded
 
-Copy, edit if needed, and send. Every item is something only you can decide.
+The founder approved A1 to A6 on Dec 5, recorded in `docs/LEGAL-GOVERNANCE.md`
+section 7 (merged with PR #217):
 
-> **A1. Policies.** I approve Rewards Rules 1.2-interim and Member Privacy
-> Notice 1.1-interim as in PR #217, with the marker resolutions listed there,
-> effective December 6, 2026, under the proportionate interim approach (not
-> reviewed by counsel; residual risk accepted).
->
-> **A2. Pilot reassessment** (LEGAL-GOVERNANCE section 3, trigger "the formal
-> 60-day pilot"). I have reassessed the risks for the formal 60-day pilot. The
-> conditions are unchanged:
-> * at most 25 registrations, at most 10 a day and 2 a day per member's link;
-> * adults only (`adult-v2`) with a verified email;
-> * invitation and member referral only;
-> * free, with simulated points and earnings only;
-> * advertising, public previews, the public waitlist and real payments stay off.
->
-> The new processing (viewing signals, Clique points, what matters to you,
-> creator profiles, Discover For you) is disclosed in Privacy Notice 1.1, with
-> separate consent for sensitive areas. I find no material legal risk that
-> wording, a restriction or an existing control can't handle, so no
-> professional review is commissioned now. Jurisdiction points stay checked
-> per invitee: no Quebec, EU or UK residents in this cohort.
->
-> **A3. Activation.** I authorize the coordinated Wave 1 and Wave 2 activation on
-> member Production with `production-pilot-activate.sql`:
-> * the loyalty handover and simulated rewards resumed;
-> * EB2 (`loyalty-eb2-a`);
-> * the tx-0.2 taxonomy and Discover ranking `dr-0.1-approved`;
-> * progression on;
-> * advertising and AI classification off;
-> * the unified economy and real settlement stay off.
->
-> I accept the Discover limitation (PRB-1) for the pilot.
->
-> **A4. Official account.** Set it up, and use the updated welcome text in section 5.
->
-> **A5. Pilot start.** The formal 60-day pilot starts when the 25 places open
-> (step 7).
->
-> **A6. Recovery.** For a 25-member simulated pilot I accept daily backups
-> (checked at step 3) in place of a restore drill before launch. A hosted
-> restore drill is done in the pilot's first two weeks.
+* **A1.** Rules 1.2-interim and Privacy Notice 1.1-interim are published,
+  effective December 5, 2026.
+* **A2.** The pilot reassessment keeps the proportionate approach. There is no
+  new blanket geographical restriction, and jurisdiction points are assessed
+  per invitee as decided on Nov 29.
+* **A3.** The coordinated Wave 1 and Wave 2 activation.
+* **A4.** The official account and its welcome post.
+* **A5.** 25 places after the smoke test; the pilot starts then.
+* **A6.** The restore drill runs in parallel, without touching Production
+  (section 8).
 
 ## 2. Outstanding policy, privacy and legal requirements
 
@@ -63,9 +34,9 @@ These are all that remain for external pilot access.
 
 | # | Requirement | Status | Resolved by |
 |---|---|---|---|
-| L1 | Rewards Rules 1.2 and Privacy Notice 1.1 published and required before Wave 1 and Wave 2 go on | Ready: PR #217 (held), and the script requires them | A1, then steps 2 and 3 |
-| L2 | Documented reassessment for the formal 60-day pilot | Drafted above | A2 |
-| L3 | Jurisdiction check per invitee. Quebec: French text and Law 25 not handled. 19 is the age of majority in BC, NB, NS, NL, YT, NT and NU. EU and UK: GDPR not addressed | Practice, no code | Ask each invitee where they live before inviting; leave Quebec, EU and UK out of this cohort |
+| L1 | Rewards Rules 1.2 and Privacy Notice 1.1 published and required before Wave 1 and Wave 2 go on | Approved; PR #217, and the script requires them | Steps 2 and 3 |
+| L2 | Documented reassessment for the formal 60-day pilot | Recorded Dec 5 | Done |
+| L3 | Jurisdiction points per invitee (Nov 29 decision; no blanket restriction). Quebec: the text is English only and Law 25 isn't handled. 19 is the age of majority in BC, NB, NS, NL, YT, NT and NU. EU and UK: GDPR isn't addressed | Practice, no code | Before inviting, ask where the person lives and assess the point that applies (LEGAL-GOVERNANCE section 7) |
 | L4 | CASL: personal one-to-one invitations to people you know | Practice | Section 6 text |
 | L5 | Breach procedure and provider DPAs | Done (LEGAL-GOVERNANCE section 5) | None |
 | L6 | Interim Terms and Community Standards 1.0, acceptance recorded at sign-up, `adult-v2` | Done and published | None |
@@ -81,10 +52,10 @@ consolidation (F1), and Rules 1.2 states it.
 CI green). It changes the recorded applied set, the RPC allowlist, tests and
 docs only. The app bundle is unchanged.
 
-**Step 2. Publish the policies.** After sending A1, merge
+**Step 2. Publish the policies.** Merge
 [PR #217](https://github.com/muyiwaomosa/crevant-prototype/pull/217) (squash,
 CI green). When Vercel finishes, open app.splitpost.ca/rewards-rules and
-/member-privacy. The headers should read 1.2-interim and 1.1-interim, December 6, 2026.
+/member-privacy. The headers should read 1.2-interim and 1.1-interim, December 5, 2026.
 
 **Step 3. Activate (SQL).**
 1. Supabase, splitpost-members-production, Database, Backups: note the newest
@@ -221,3 +192,31 @@ POST-RELEASE-BACKLOG PRB-1 moves up. Category browsing (PRB-2) stays deferred.
 * Public previews.
 * The public waitlist.
 * The held migrations (20261223000000, 20261224000000, 20261226000000, 20261227000000).
+
+## 8. Backup restore drill (A6, in parallel, Production untouched)
+
+Restore a copy of member Production's backup into a separate, temporary
+project. Production keeps running and is never written. Member Production uses
+physical backups, so "Restore to a new project" is available.
+
+1. Supabase, splitpost-members-production, Database, Backups: on the newest
+   backup, choose **Restore to a new project**. Name it
+   `splitpost-restore-drill`, in the same region. Note the start time.
+2. When it's ready, note the finish time (the restore duration). In the
+   drill project's SQL editor, run:
+
+   ```sql
+   select (select max(version) from supabase_migrations.schema_migrations) as latest_migration,
+          (select count(*) from supabase_migrations.schema_migrations) as migrations,
+          (select count(*) from auth.users) as accounts,
+          (select count(*) from ops.member_access) as memberships,
+          (select count(*) from social.posts) as posts,
+          (select count(*) from ops.deletion_register) as deletions_registered;
+   ```
+
+   Run the same query in member Production. Every number should match, unless
+   something changed after the backup time (activity since then is expected).
+3. Delete the drill project: Settings, General, Delete project. Never point
+   the app or a workflow at it. It carries Production's identity marker.
+4. Send me the times and both result rows. I record the drill in
+   `docs/MEMBER-PRODUCTION.md` and `docs/RECOVERY.md`.
