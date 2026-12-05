@@ -9436,6 +9436,132 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.queryByTestId('profile-boost-status')).toBeNull()
   })
 
+  // The rewards consolidation (founder, Dec 5): every change waits for app_features().rewards_consolidated.
+  const MY_PROGRESS = {
+    enabled: true as const,
+    goodStanding: true,
+    creator: { status: 'in_progress' as const, qualifiedAt: null, goalsSince: null, steps: [{ metric: 'original_posts', value: 4, target: 20 }] },
+    consumer: { status: 'in_progress' as const, qualifiedAt: null, goalsSince: null, steps: [{ metric: 'clique_creators', value: 3, target: 10 }] },
+    notices: [],
+    earnings: {
+      creator: { accumulatedCents: 500, lockedCents: 500, eligibleCents: 0, settledCents: 0, pausedCents: 0 },
+      consumer: { accumulatedCents: 1240, lockedCents: 1240, eligibleCents: 0, settledCents: 0, pausedCents: 0 },
+    },
+  }
+  const consolidatedSetup = (on: boolean | undefined) => {
+    const f = fakeApi()
+    live(f)
+    f.progression.my = MY_PROGRESS
+    f.gam.referrals = { registered: 4, emailVerified: 3, pendingQualification: 2, qualifiedPendingReview: 1, pointsAwarded: 1, rejected: 0 }
+    f.gam.members = { c2: { score: 640, level: 3, levelName: 'Contributor', nextThreshold: 2500, progressPct: 7 } }
+    if (on !== undefined) f.onb.features = { ...f.onb.features, rewardsConsolidated: on }
+    return f
+  }
+
+  it('rewards_consolidated absent or false (Production today): levels, supporter goals, Locked and the referral limit exactly as before', async () => {
+    for (const on of [undefined, false]) {
+      const f = consolidatedSetup(on)
+      renderApp('/app', f.api)
+      const chip = await screen.findByTestId('score-chip')
+      expect(within(chip).getByTestId('connection-level').textContent).toBe('Level 3, Contributor')
+      expect(within(chip).getByTestId('connection-figure-name').textContent).toBe('Connection Score')
+      expect(within(chip).getByTestId('connection-bar-label').textContent).toBe('1,266 to Influencer')
+      cleanup()
+      renderApp('/app/split', f.api)
+      const page = await screen.findByTestId('split-progression')
+      await within(page).findByTestId('referral-journey')
+      await settle()
+      expect(screen.getByTestId('split-subtitle').textContent).toBe("Your points, how close you are to qualifying, and what you've earned.")
+      expect(within(screen.getByTestId('split-qualify')).getByRole('heading', { level: 2 }).textContent).toBe('How close you are to qualifying')
+      expect(screen.getByTestId('split-eligibility-consumer')).toBeTruthy()
+      expect(screen.getByTestId('split-eligibility-creator')).toBeTruthy()
+      expect(screen.queryByTestId('split-supporter-retired')).toBeNull()
+      expect(within(screen.getByTestId('split-qualify')).getByTestId('split-level-line').textContent).toBe('Level 3 of 6, Contributor · 1,266 points to Influencer')
+      expect(screen.getByTestId('split-rewards-consumer').textContent).toMatch(/Supporter, locked\$12\.40/)
+      expect(screen.getByTestId('split-rewards-creator').textContent).toMatch(/Creator, locked\$5\.00/)
+      expect([...screen.getByTestId('split-more').querySelectorAll('summary')].map((x) => x.textContent)).toContain('Levels')
+      expect(within(screen.getByTestId('split-connection-journey')).getAllByTestId('journey-level')).toHaveLength(6)
+      expect(screen.getByTestId('referral-rule').textContent).toBe(
+        'Registering or verifying an email alone earns nothing. A referral qualifies when the person you invited completes the qualification steps, and every qualified referral is reviewed by Splitpost before its points are awarded (+20 Connection Points).',
+      )
+      expect(screen.getByTestId('explain-locked')).toBeTruthy()
+      cleanup()
+      renderApp('/app/u/creator_2', f.api)
+      expect((await screen.findByTestId('profile-level-badge')).textContent).toBe('Level 3, Contributor')
+      cleanup()
+    }
+  })
+
+  it('rewards_consolidated on: no level anywhere, one cumulative figure, supporter qualification retired, creator qualification unchanged', async () => {
+    const f = consolidatedSetup(true)
+    renderApp('/app', f.api)
+    const chip = await screen.findByTestId('score-chip')
+    await waitFor(() => expect(within(chip).getByTestId('connection-figure-name').textContent).toBe('Connection Points'))
+    expect(within(chip).queryByTestId('connection-level')).toBeNull()
+    expect(chip.textContent).not.toMatch(/Level \d|Contributor|Influencer|qualify/)
+    expect(within(chip).getByTestId('connection-bar-label').textContent).toBe('Grows with every confirmed contribution')
+    fireEvent.click(chip)
+    const sheet = await screen.findByRole('dialog', { name: 'Connection Points' })
+    expect(sheet.textContent).not.toMatch(/Level \d|Levels are|Contributor|Influencer|Connection Score/)
+    expect(within(sheet).getByTestId('connection-next').textContent).toBe('Your total keeps growing with every confirmed contribution. It never resets.')
+    cleanup()
+    renderApp('/app/split', f.api)
+    const page = await screen.findByTestId('split-progression')
+    await within(page).findByTestId('referral-journey')
+    await waitFor(() => expect(screen.getByTestId('split-supporter-retired')).toBeTruthy())
+    expect(screen.getByTestId('split-subtitle').textContent).toBe("Your Connection Points, what's counting toward this month's simulated pool, and your simulated earnings.")
+    // One cumulative figure: the hero names Connection Points, never a competing Connection Score.
+    const hero = screen.getByTestId('split-points-hero')
+    expect(within(hero).getByRole('heading', { level: 2 }).textContent).toBe('Connection Points')
+    // Supporter: no goals, no target, no Locked, no qualify prompt.
+    const qualify = screen.getByTestId('split-qualify')
+    expect(within(qualify).getByRole('heading', { level: 2 }).textContent).toBe('Creator earnings qualification')
+    expect(within(qualify).queryByTestId('split-eligibility-consumer')).toBeNull()
+    expect(within(qualify).queryByTestId('split-qualification-progress')).toBeNull()
+    expect(within(qualify).queryByTestId('split-level-line')).toBeNull()
+    expect(screen.getByTestId('split-supporter-retired').textContent).toMatch(/Supporters don't need to qualify.*first qualifying contribution.*nothing is shown as Locked/)
+    // Creator: the status pill exactly as before.
+    expect(within(qualify).getByTestId('split-eligibility-creator').textContent).toBe('Creator earningsIn progress')
+    const consumer = screen.getByTestId('split-rewards-consumer')
+    expect(consumer.getAttribute('data-consolidated')).toBe('true')
+    expect(consumer.textContent).toBe('Supporter, simulated earnings$12.40')
+    expect(screen.getByTestId('split-rewards-creator').textContent).toMatch(/Creator, locked\$5\.00.*Creator, unlocked.*Creator, on hold/)
+    expect(screen.getByTestId('split-rewards-note').textContent).toMatch(/not money.*can’t be redeemed.*midnight on the 1st, Toronto time, count toward that month.*calculated a few days later/)
+    // No levels row, no ladder; the earnings detail shows the creator status only.
+    const folds = [...screen.getByTestId('split-more').querySelectorAll('summary')].map((x) => x.textContent)
+    expect(folds).not.toContain('Levels')
+    expect(screen.queryByTestId('split-connection-journey')).toBeNull()
+    expect(screen.queryByTestId('entitlement-consumer')).toBeNull()
+    expect(screen.getByTestId('entitlement-creator')).toBeTruthy()
+    expect(screen.getByTestId('entitlement-consumer-retired')).toBeTruthy()
+    // How it works: no supporter Locked or unlock explanation; the month cutoff apart from the close.
+    expect(screen.queryByTestId('explain-locked')).toBeNull()
+    expect(screen.queryByTestId('explain-unlock')).toBeNull()
+    expect(screen.getByTestId('explain-eligible').textContent).toMatch(/from your first qualifying contribution.*midnight on the 1st, Toronto time.*simulated settlement may be calculated a few days later/)
+    expect(screen.getByTestId('explain-qualification').textContent).toMatch(/Supporters no longer need to qualify.*Creator earnings still qualify/)
+    expect(screen.getByTestId('split-terms').textContent).toMatch(/Supporter earnings are never locked/)
+    // Referrals: 10 points each, no daily limit, own audience 10, recruiting never the main way.
+    const rule = screen.getByTestId('referral-rule').textContent ?? ''
+    expect(rule).toMatch(/each qualified referral earns 20 Connection Points, with no daily limit/)
+    expect(rule).toMatch(/Recruiting is never required: enjoying new posts from your Clique is the main way to earn\./)
+    expect(rule).not.toMatch(/a day|2 a day|limit of/)
+    expect(page.textContent).not.toMatch(/Level \d|Levels are|Contributor|Influencer/)
+    cleanup()
+    renderApp('/app/u/creator_2', f.api)
+    expect(await screen.findByTestId('profile-connection')).toBeTruthy()
+    expect(screen.getByTestId('profile-connection').textContent).toBe('Connection Points 640')
+    expect(screen.queryByTestId('profile-level-badge')).toBeNull()
+  })
+
+  it('rewards_consolidated on: the server-carried referral values, with no daily limit in the schedule', async () => {
+    const f = consolidatedSetup(true)
+    f.gam.schedule = SCHEDULE.map((x) => (x.action === 'qualified_referral' ? { ...x, general: 10 } : x))
+    renderApp('/app/split', f.api)
+    await screen.findByTestId('referral-journey')
+    await waitFor(() => expect(screen.getByTestId('referral-rule').textContent).toMatch(/earns 10 Connection Points, with no daily limit/))
+    expect(screen.getByTestId('referral-rule').textContent).toMatch(/you earn 10 points per person, outside the simulated fan pool\. Each person who joins counts once\./)
+  })
+
   it('degrades to today’s app when none of the new functions exist', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))
@@ -11463,6 +11589,55 @@ describe('the loyalty member experience (L1 to L7)', () => {
     return calls
   }
   const ON = { cliqueLoyalty: true, readingSessions: true, legacyContentRetired: true }
+
+  const CONSOLIDATED: PointsBalance = { ...BALANCE, lifetime: 2480, periodEligible: 312, simulatedEarningsCents: 1875, supporterQualificationRetired: true }
+
+  it('consolidated balance fields stay hidden until rewards_consolidated is on, then lifetime, this month and simulated earnings are told apart', async () => {
+    const f = fakeApi()
+    loyal(f, ON)
+    f.api.pointsBalance = async () => CONSOLIDATED
+    renderApp('/app/split', f.api)
+    const hero = await screen.findByTestId('split-points-hero')
+    await waitFor(() => expect(hero.getAttribute('data-loyalty')).toBe('true'))
+    await settle()
+    // Off: the server already sends the new fields, the member sees exactly today's balance.
+    expect(within(hero).getByRole('heading', { level: 2 }).textContent).toBe('Connection Points')
+    expect(hero.textContent).toMatch(/1,256/)
+    for (const id of ['split-hero-period', 'split-hero-simulated', 'split-loyalty-lifetime', 'split-loyalty-cutoff']) expect(within(hero).queryByTestId(id)).toBeNull()
+    cleanup()
+    f.onb.features = { ...f.onb.features, rewardsConsolidated: true }
+    renderApp('/app/split', f.api)
+    const on = await screen.findByTestId('split-points-hero')
+    await waitFor(() => expect(within(on).getByTestId('split-hero-period')).toBeTruthy())
+    expect(on.textContent).toMatch(/2,480/)
+    expect(within(on).getByTestId('split-loyalty-lifetime').textContent).toBe('Lifetime total. It never resets, and settlement never reduces it.')
+    expect(within(on).getByTestId('split-hero-period').textContent).toBe("counting toward this month's simulated pool312")
+    expect(within(on).getByTestId('split-hero-simulated').textContent).toBe('simulated earnings, not money, not redeemable$18.75')
+    expect(within(on).getByTestId('split-loyalty-cutoff').textContent).toMatch(/^Points confirmed by midnight on the 1st, Toronto time, count toward that month\. The month’s simulated settlement may be calculated a few days later/)
+    cleanup()
+    renderApp('/app', f.api)
+    const chip = await screen.findByTestId('score-chip')
+    await waitFor(() => expect(within(chip).getByTestId('loyalty-balance').getAttribute('data-value')).toBe('2480'))
+    fireEvent.click(chip)
+    const sheet = within(await screen.findByRole('dialog', { name: 'Connection Points' }))
+    expect(sheet.getByTestId('loyalty-sheet-balance').textContent).toBe('Lifetime total2,480')
+    expect(sheet.getByTestId('loyalty-sheet-period').textContent).toBe("Counting toward this month's simulated pool312")
+    expect(sheet.getByTestId('loyalty-sheet-simulated').textContent).toBe('Simulated earnings, not money$18.75')
+    expect(sheet.getByTestId('loyalty-sheet-simulated-note').textContent).toMatch(/not money.*can't be redeemed/)
+  })
+
+  it('consolidated with clique_loyalty: the 2,500 supporter route is retired too (its code stays inactive)', async () => {
+    const f = fakeApi()
+    loyal(f, { ...ON, rewardsConsolidated: true })
+    f.api.pointsBalance = async () => CONSOLIDATED
+    renderApp('/app/split', f.api)
+    await screen.findByTestId('split-points-hero')
+    await waitFor(() => expect(screen.getByTestId('split-supporter-retired')).toBeTruthy())
+    expect(screen.queryByTestId('unified-qualification')).toBeNull()
+    expect(screen.queryByTestId('split-unified')).toBeNull()
+    expect(screen.queryByTestId('unified-locked')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/of 2,500|to qualify as a supporter|Locked until you qualify/)
+  })
 
   it('on: the Home chip shows the one Connection Points balance, Simulated, today and the pending points apart (L3, L7)', async () => {
     const f = fakeApi()
