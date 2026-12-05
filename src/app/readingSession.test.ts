@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReadingApi, ReadingInterval, ReadingStart, ReadingState } from './api/reading'
 import { FINAL_RETRIES, START_AFTER_MS, TICK_MS, createIntervalClock, createReadingSession, type ReadingSignals } from './readingSession'
 
-const RULES = { maxSessionMs: 60000, reportEveryMs: 5000, visibleShare: 0.5, interactionWindowMs: 30000, maxIntervals: 50 }
+const RULES = { maxSessionMs: 60000, reportEveryMs: 5000, visibleShare: 0.6, viewportShare: 0.6, interactionWindowMs: 30000, maxIntervals: 50, minStretchMs: 1500, scrollSettleShare: 0.25 }
 
 function state(over: Partial<ReadingState> = {}): ReadingState {
   return { session: 's1', status: 'recording', qualified: false, visibleMs: 0, requiredMs: 6000, replayed: false, ...over }
@@ -70,6 +70,24 @@ describe('createIntervalClock', () => {
     c.set(false, 8000)
     expect(c.take(9000, 2)).toEqual([[0, 3000], [5000, 6000]])
     expect(c.take(9000, 2)).toEqual([[7000, 8000]])
+  })
+  it('drops a stretch shorter than the minimum (a 1.2 s glimpse), and takes a long one only once it is long enough', () => {
+    const c = createIntervalClock(1500)
+    c.set(true, 0)
+    c.set(false, 1200)
+    expect(c.take(2000)).toEqual([])
+    expect(c.pending).toBe(false)
+    c.set(true, 3000)
+    // Still a glimpse at 4 s: nothing taken yet, nothing lost.
+    expect(c.take(4000)).toEqual([])
+    expect(c.take(4500)).toEqual([[3000, 4500]])
+    // The continuation of a long stretch is kept however short its last piece is.
+    c.set(false, 4700)
+    expect(c.take(9000)).toEqual([[4500, 4700]])
+    // Exactly the minimum counts.
+    c.set(true, 10000)
+    c.set(false, 11500)
+    expect(c.take(12000)).toEqual([[10000, 11500]])
   })
 })
 
@@ -273,5 +291,60 @@ describe('createReadingSession', () => {
     expect(calls.map((c) => c.fn)).toEqual(['start', 'end'])
     expect(calls[1].intervals).toEqual([[0, 8000]])
     expect(s.phase).toBe('done')
+  })
+
+  it('never reports a 1.2 s glimpse (reading-v3 minimum stretch 1.5 s), and reports the next real stretch', async () => {
+    const { s, sig, calls } = setup()
+    sig.onScreen = true
+    s.poke()
+    await advance(START_AFTER_MS)
+    expect(calls.map((c) => c.fn)).toEqual(['start'])
+    await advance(1200)
+    sig.onScreen = false
+    s.poke()
+    await advance(10000)
+    expect(calls.map((c) => c.fn)).toEqual(['start'])
+    sig.onScreen = true
+    s.poke()
+    await advance(2000)
+    s.dispose()
+    await advance(0)
+    expect(calls.at(-1)).toMatchObject({ fn: 'end', intervals: [[11200, 13200]] })
+  })
+
+  it('counts nothing while the feed scrolls fast, and resumes once it settles', async () => {
+    const { s, sig, calls } = setup()
+    sig.onScreen = true
+    sig.settled = false
+    s.poke()
+    await advance(10000)
+    // Scrolling past never starts a session.
+    expect(calls).toEqual([])
+    sig.settled = true
+    s.poke()
+    await advance(START_AFTER_MS + 3000)
+    sig.settled = false
+    s.poke()
+    await advance(5000)
+    expect(calls.map((c) => c.fn)).toEqual(['start', 'report'])
+    expect(calls[1].intervals).toEqual([[0, 3000]])
+    sig.settled = true
+    s.poke()
+    await advance(2000)
+    s.dispose()
+    await advance(0)
+    expect(calls.at(-1)).toMatchObject({ fn: 'end', intervals: [[8000, 10000]] })
+  })
+
+  it('never starts while the page is hidden (a background tab or a locked phone)', async () => {
+    const { s, sig, calls } = setup()
+    sig.onScreen = true
+    sig.pageVisible = false
+    s.poke()
+    await advance(60000)
+    s.poke()
+    expect(calls).toEqual([])
+    s.dispose()
+    expect(calls).toEqual([])
   })
 })

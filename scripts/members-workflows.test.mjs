@@ -17,9 +17,17 @@ import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINIT
 // (scripts/fixtures/members-before-wave2-release, tied to the repository's lists below), so the proofs on that copy
 // keep describing the state they were written for.
 const BEFORE_WAVE2_RELEASE = 'scripts/fixtures/members-before-wave2-release'
-const laterHeld = (root) => readFileSync(join(root, BEFORE_WAVE2_RELEASE, 'members-held-migrations.txt'), 'utf8').split('\n')
-  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
+// Migrations written after the Wave 2 release (newer than 20270117000000) are held in the repository's own list until
+// their own release (NEW_HELD), so every older copy of the hold keeps them held as well.
+const newHeldLines = (root) => readFileSync(join(root, 'supabase/members-held-migrations.txt'), 'utf8').split('\n')
+  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000')
+const laterHeld = (root) => [
+  ...readFileSync(join(root, BEFORE_WAVE2_RELEASE, 'members-held-migrations.txt'), 'utf8').split('\n')
+    .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000'),
+  ...newHeldLines(root),
+].map((l) => `${l}\n`).join('')
 const LATER_HELD = laterHeld('.').split('\n').filter(Boolean).map((l) => l.slice(0, 14))
+const NEW_HELD = newHeldLines('.').map((l) => l.slice(0, 14))
 // The Wave 2 member Production release (founder authorization of December 5, 2026, docs/sp-ux-002/STAGING-WAVE2-SESSION.md
 // section 4): Wave 2's creator post labels and D4 flag reconciliation, every switch off.
 const WAVE2_RELEASE = ['20270117000000']
@@ -238,7 +246,8 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // Wave 2 member Production release (founder authorization of December 5, 2026): 20270117000000, every switch off. The
   // same four stay held. The hold as it stood before it is kept in scripts/fixtures/members-before-wave2-release.
   const heldNow = run('held').trim().split('\n')
-  assert.deepEqual(heldNow, ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+  // After Wave 2, each new migration is held until its own reviewed release (NEW_HELD: SP-UX-003's reading-v3 20270118000000).
+  assert.deepEqual(heldNow, ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...NEW_HELD])
   // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
   // Round 3 release governance (20270115000000, follow source suppression in app_my_audience; no switch): held until an authorized release.
   // Round 3 legacy handover (20270116000000, legacy content issuance retired once clique_loyalty is enabled; replaces app_features): held with C2 and T.
@@ -814,12 +823,12 @@ test('the member Production release: 20261225000000 out of order, then the fifte
 // The Wave 2 member Production release (founder authorization of December 5, 2026): 20270117000000 alone, every switch
 // off, after the SP-MVP-EXT-001 release. The hold as it stood before it is kept in scripts/fixtures/members-before-wave2-release.
 test('the Wave 2 member Production release: 20270117000000 is released, the same four stay held, and the fixture is the hold before it', () => {
-  assert.deepEqual(LATER_HELD, WAVE2_RELEASE, 'before the Wave 2 release, exactly Wave 2 was held after the SP-MVP-EXT-001 release')
+  assert.deepEqual(LATER_HELD.filter((v) => !NEW_HELD.includes(v)), WAVE2_RELEASE, 'before the Wave 2 release, exactly Wave 2 was held after the SP-MVP-EXT-001 release')
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   // The fixture is the repository's hold before the Wave 2 release: the same lines, with 20270117000000 still held.
   const wave2Held = lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`).filter((l) => WAVE2_RELEASE.includes(l.slice(0, 14)))
   assert.deepEqual(wave2Held.map((l) => l.slice(0, 14)), WAVE2_RELEASE)
-  assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`), [...lines('supabase/members-held-migrations.txt'), ...wave2Held])
+  assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`), [...lines('supabase/members-held-migrations.txt').filter((l) => !NEW_HELD.includes(l.slice(0, 14))), ...wave2Held])
   assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !WAVE2_RELEASE.includes(l.slice(0, 14))))
   // Both states pass the hold rules (R1 to R4): before the release (a copy with the fixture's lists) and the repository's.
   const dir = mkdtempSync(join(tmpdir(), 'wave2-release-'))
@@ -830,6 +839,8 @@ test('the Wave 2 member Production release: 20270117000000 is released, the same
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_WAVE2_RELEASE, f), join(dir, 'supabase', f))
+    // Migrations written after Wave 2 stay held in that copy as well.
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), newHeldLines('.').map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     // Before the release, Wave 2 needed no held migration, and no held migration needed it.
     const deps = heldDependencies(dir)

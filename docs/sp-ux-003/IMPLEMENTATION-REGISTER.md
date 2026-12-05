@@ -116,6 +116,37 @@ Implementation: one migration (rule `reading-v3` with the new values, a
 `sim.reading_session_apply`, and `reading_settings` moved to `reading-v3`),
 plus `readingSession.ts` and `ReadingTracker.tsx` for the client rules.
 
+**Approved as D1 and built** (migration `20270118000000_reading_v3.sql`, held
+from member Production until its own release). The rule is in force before
+and after the handover; sessions already open keep their own rule. Video
+sessions are unchanged and not part of the one-post-at-a-time credit (a video
+playing while a text post is on screen keeps its own threshold).
+
+**Rewards Rules: a new version is needed (1.3-interim).** Rewards Rules
+1.2-interim section 5 states the old numbers (half visible; text 3 to 10 s;
+photo 2 s), and its section 11 says a threshold change gets a new version,
+announced before it takes effect, accepted before continuing. Editing the
+published 1.2-interim text in place would change what members accepted, so it
+is left as it is until the founder approves 1.3-interim, published together
+with the member Production release of `20270118000000`. Proposed section 5
+(the only change; the video row and the notes stay):
+
+> A qualified view means the post was on your screen while you were using
+> Splitpost and not scrolling quickly past it, with at least 60 % of it
+> visible (or, for a post taller than your screen, filling at least 60 % of
+> the screen), for at least:
+>
+> | Post | Time needed |
+> |---|---|
+> | Text | Your reading time at 5 words a second, at least 4 seconds and at most 60 seconds |
+> | Photo (one or several in a post) | 5 seconds, or the caption's reading time if that is longer (at most 60 seconds) |
+>
+> * Only one post counts at a time, and a glance of less than 1.5 seconds
+>   doesn't count. Coming back to finish a post still adds up.
+
+No in-app copy states the thresholds (the post viewer count's "half the post
+for 2 seconds" is the separate, never-rewarded view count and is unchanged).
+
 ### Existing balances and containment
 
 * Awards issued so far were issued under the rules in force (D4) and stay.

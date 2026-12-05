@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-MVP-EXT-001 (Wave 2's creator post labels and D4 20270117000000,
+# Later migrations follow the waitlist: SP-UX-003's reading-v3 20270118000000, scripts/db/rollback-reading-v3-test.sh;
+# SP-MVP-EXT-001 (Wave 2's creator post labels and D4 20270117000000,
 # scripts/db/rollback-creator-post-labels-test.sh; round 3's legacy handover 20270116000000,
 # scripts/db/rollback-loyalty-legacy-handover-test.sh; round 3's audience source privacy fix 20270115000000,
 # scripts/db/rollback-audience-source-privacy-test.sh; round 3 stream A's classification
@@ -190,6 +191,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270118000000|scripts/db/staging-rollback-reading-v3.sql|scripts/db/rollback-reading-v3-test.sh|reading-v3|the rollback refuses while a later migration exists, the reading version in force was changed, reading-v3 was used or another function uses its objects, and otherwise restores the three reading session functions exactly as 20270106000000 wrote them, removes only reading-v3, its columns and helpers, and puts reading-v1 back in force, keeping every session, qualification and earlier rule version"
   "20270117000000|scripts/db/staging-rollback-creator-post-labels.sql|scripts/db/rollback-creator-post-labels-test.sh|the creator post labels|the rollback refuses while a later migration exists, a creator set labels through it, the reading version in force was changed or reading-v1 used, loyalty-eb2-a was put in force, recorded or designated, or another function uses its objects, and otherwise restores Discover, its label reader and the post deletion trigger exactly as they were, removes only its functions, record and the two approved copies, and puts reading-v0 back in force, keeping every post, topic and other label"
   "20270116000000|scripts/db/staging-rollback-loyalty-legacy-handover.sql|scripts/db/rollback-loyalty-legacy-handover-test.sh|the loyalty legacy handover|the rollback refuses while a later migration exists, once the handover has happened (clique_loyalty enabled, now or since, or a handover ever recorded) or another function uses its objects, and otherwise restores the ten functions exactly as they were and removes only the handover record, its functions, trigger and audit setting, keeping every ledger entry, refusal and audit record"
   "20270115000000|scripts/db/staging-rollback-audience-source-privacy.sql|scripts/db/rollback-audience-source-privacy-test.sh|the audience source privacy|the rollback refuses while a later migration exists, the thresholds were changed or another function uses them, and otherwise restores the 20261201000000 app_my_audience and removes only the thresholds, keeping every follow and follow event"

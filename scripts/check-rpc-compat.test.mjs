@@ -11,8 +11,13 @@ const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rp
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
 // the newest). Read from the hold as it stood before the Wave 2 member Production release (20270117000000), kept in
 // scripts/fixtures/members-before-wave2-release; scripts/members-workflows.test.mjs ties it to the repository's lists.
-const laterHeld = (root) => readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
-  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
+// Migrations written after the Wave 2 release (newer than 20270117000000) are held in the repository's own list until
+// their own release, so every older copy of the hold keeps them held as well.
+const laterHeld = (root) => [
+  ...readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
+    .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000'),
+  ...readFileSync(join(root, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'),
+].map((l) => `${l}\n`).join('')
 const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
 // The allowlist as it stood between the release recording PR (PR-B) and the apply recording PR (PR-C): the
 // before-release allowlist without the official account's entries (20261225000000, released out of order).

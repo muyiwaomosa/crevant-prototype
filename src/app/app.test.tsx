@@ -11939,7 +11939,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     f.api.readingSessionStart = async (post) => {
       calls.push(`start:${post}`)
       return reading()
-        ? { eligible: true, state: state(false), format: 'text', rules: { maxSessionMs: 1800000, reportEveryMs: 1000, visibleShare: 0.5, interactionWindowMs: 30000, maxIntervals: 50 } }
+        ? { eligible: true, state: state(false), format: 'text', rules: { maxSessionMs: 1800000, reportEveryMs: 1000, visibleShare: 0.6, viewportShare: 0.6, interactionWindowMs: 30000, maxIntervals: 50, minStretchMs: 0, scrollSettleShare: 0.25 } }
         : null
     }
     f.api.readingSessionReport = async () => (calls.push('report'), reading() ? state(true) : null)

@@ -194,7 +194,9 @@ begin
   end if;
 
   -- 7. D4.
+  -- (Or reading-v3, put in force by the later 20270118000000, founder D1; 084_reading_v3.sql checks it.)
   if (select s.rule_version from sim.reading_settings s where s.id) is distinct from 'reading-v1'
+     and (select s.rule_version || '|' || s.updated_by from sim.reading_settings s where s.id) is distinct from 'reading-v3|migration:20270118000000'
      and not exists (select 1 from sim.reading_settings s where s.id and s.updated_by not like 'migration%') then
     bad := bad || 'reading-v1 is not in force'::text;
   end if;

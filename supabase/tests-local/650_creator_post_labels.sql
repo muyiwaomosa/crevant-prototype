@@ -464,10 +464,11 @@ do $$
 declare
   roles text := (select string_agg(version || ':' || role, ',' order by role) from sim.loyalty_config_roles);
 begin
-  if (select rule_version || '|' || updated_by from sim.reading_settings where id) <> 'reading-v1|migration:20270117000000'
+  -- Once 20270118000000 is applied, reading-v3 (founder decision D1) is in force in its place (690_reading_v3.sql).
+  if (select rule_version || '|' || updated_by from sim.reading_settings where id) not in ('reading-v1|migration:20270117000000', 'reading-v3|migration:20270118000000')
      or not (select approved from sim.reading_rules where version = 'reading-v1')
      or (select approved from sim.reading_rules where version = 'reading-v0')
-     or (sim.reading_rules_current()).version <> 'reading-v1' then
+     or (sim.reading_rules_current()).version <> (select rule_version from sim.reading_settings where id) then
     raise exception 'FAIL: D4: reading-v1 is not the approved version in force';
   end if;
   if not (select approved from sim.loyalty_configs where version = 'loyalty-eb2-a')

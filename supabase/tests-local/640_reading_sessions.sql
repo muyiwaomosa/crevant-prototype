@@ -74,12 +74,16 @@ begin
   end if;
   -- In force: the seeded reading-v0 (not approved), or, once 20270117000000 is applied (D4, founder, Dec 5, 2026), its
   -- approved copy reading-v1, put in force by that migration with the same values (650_creator_post_labels.sql proves them).
+  -- Or reading-v3 (founder decision D1), put in force by 20270118000000 (690_reading_v3.sql proves its rules).
   if (select r.approved from sim.reading_settings s join sim.reading_rules r on r.version = s.rule_version where s.id)
-     and (select rule_version || '|' || updated_by from sim.reading_settings where id) is distinct from 'reading-v1|migration:20270117000000' then
+     and (select rule_version || '|' || updated_by from sim.reading_settings where id) not in ('reading-v1|migration:20270117000000', 'reading-v3|migration:20270118000000') then
     raise exception 'FAIL: reading sessions: approved thresholds are in force without the founder-approved migration';
   end if;
-  raise notice 'PASS: reading sessions: reading_sessions exists, off, set by the migration; the seeded thresholds are marked not approved, and approved ones are in force only through the founder-approved 20270117000000';
+  raise notice 'PASS: reading sessions: reading_sessions exists, off, set by the migration; the seeded thresholds are marked not approved, and approved ones are in force only through the founder-approved 20270117000000 or 20270118000000';
 end $$;
+-- This file proves the session mechanics with reading-v0's values (reading-v1 is the same values, approved); once
+-- 20270118000000 puts reading-v3 in force, reading-v1 is put back for the rest of this file (rolled back at the end).
+update sim.reading_settings set rule_version = 'reading-v1' where id and rule_version = 'reading-v3';
 -- The version in force when this test starts, which the rest of it expects (rolled back with everything else).
 create temp table rs_rule as
 select s.rule_version as v, r.approved as a from sim.reading_settings s join sim.reading_rules r on r.version = s.rule_version where s.id;
