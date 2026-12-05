@@ -256,7 +256,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         <Card className="mb-4 p-4 sm:p-5">
           <PostComposer
             label="Write a post"
-            placeholder="Share something with the people who follow you…"
+            placeholder="What's on your mind?"
             onPost={async ({ text, requestId, photo, video, topic, labels }) => {
               const id = await (video
                 ? api.createVideoPost(text, requestId, video.uploadId)
@@ -622,7 +622,7 @@ export function ComposePage() {
         <PostComposer
           variant="full"
           label="Write a post"
-          placeholder="What do you want to share?"
+          placeholder="What's on your mind?"
           rows={6}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server

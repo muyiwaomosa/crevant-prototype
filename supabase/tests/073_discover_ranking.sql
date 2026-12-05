@@ -163,7 +163,13 @@ begin
       and not (p.oid = any (array(select to_regprocedure(m)::oid from unnest(array['public.app_my_personalisation_copy()',
                                                                                      'ops.reapply_discover_settings_withdrawals(jsonb, timestamptz)']) m
                                   where to_regprocedure(m) is not null)))
-      and regexp_replace(regexp_replace(coalesce(p.prosrc, ''), '--[^\n]*', '', 'g'), '/\*.*?\*/', '', 'g') ~ '\m"?discover"?\.'
+      -- D7 (20270118100000): today's Discover reads a post's creator subject through discover.post_subjects, and
+      -- nothing else of the schema (these four functions only).
+      and (case when p.oid = any (array(select to_regprocedure(m)::oid from unnest(array['public.app_discover_feed(text, integer)',
+                                         'public.app_discover_content(text, integer)', 'public.app_discover_empty_reason()',
+                                         'public.app_discover_topic_posts(text, integer)']) m where to_regprocedure(m) is not null))
+                then replace(regexp_replace(regexp_replace(coalesce(p.prosrc, ''), '--[^\n]*', '', 'g'), '/\*.*?\*/', '', 'g'), 'discover.post_subjects(', '')
+                else regexp_replace(regexp_replace(coalesce(p.prosrc, ''), '--[^\n]*', '', 'g'), '/\*.*?\*/', '', 'g') end) ~ '\m"?discover"?\.'
     union all
     select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where c.relkind in ('v', 'm') and n.nspname not in ('pg_catalog', 'information_schema', 'discover')

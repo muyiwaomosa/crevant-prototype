@@ -29,8 +29,17 @@ const BEFORE_RELEASE = 'scripts/fixtures/members-before-release'
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
 // the newest). Read from the hold as it stood before the Wave 2 member Production release (20270117000000), kept in
 // scripts/fixtures/members-before-wave2-release; scripts/members-workflows.test.mjs ties it to the repository's lists.
-const laterHeld = (root) => readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
-  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
+// Migrations written after the Wave 2 release (newer than 20270117000000) are held in the repository's own list until
+// their own release, so every older copy of the hold keeps them held as well.
+const laterHeld = (root) => [
+  ...readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
+    .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000'),
+  // (Kept held in older copies after their own release too: read from the hold before the SP-UX-003 release,
+  // scripts/fixtures/members-before-sp-ux-003-release, and the repository's list for anything newer.)
+  ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
+    .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
+    .map((l) => [l.slice(0, 14), l])).values()],
+].map((l) => `${l}\n`).join('')
 function copy() {
   const t = mkdtempSync(join(tmpdir(), 'oor-test-'))
   for (const d of ['scripts', 'supabase', 'config']) cpSync(d, join(t, d), { recursive: true, filter: (s) => !s.includes('/functions/') })

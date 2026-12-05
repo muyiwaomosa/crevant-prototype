@@ -492,6 +492,33 @@ describe('UX-50: covers switched on, end to end in the members area', () => {
     expect(panel.getByText(/Keep it off until Member Privacy Notice 1\.1/)).toBeTruthy()
     expect(panel.getByRole('button', { name: 'Turn profile covers on' })).toBeTruthy()
   })
+
+  it('SP-UX-003 D9: Control Center names the Reposts, view count and follower list switches instead of raw keys', async () => {
+    const { api } = makeApi({
+      feedbackAccess: async () => ({ available: true, founder: true }),
+      founderSwitches: async () => ({
+        switches: [
+          { feature: 'profile_reposts', enabled: false, updatedAt: ago(5) },
+          { feature: 'post_viewer_counts', enabled: false, updatedAt: ago(5) },
+          { feature: 'follow_lists_public', enabled: false, updatedAt: ago(5) },
+        ],
+        registrationPaused: true,
+        externalAccessApproved: false,
+        rewardsPaused: false,
+        photosEnabled: true,
+        recent: [],
+      }),
+    })
+    renderAt('/app/control', api)
+    const panel = within(await screen.findByTestId('switches-panel'))
+    expect(panel.getByText('Reposts on profiles: Off')).toBeTruthy()
+    expect(panel.getByText('Post view counts: Off')).toBeTruthy()
+    expect(panel.getByText("Others' follower lists: Off")).toBeTruthy()
+    expect(panel.getByText(/once at least 5 have; never who/)).toBeTruthy()
+    expect(panel.getByText(/Keep it off until a Member Privacy Notice that discloses it/)).toBeTruthy()
+    expect(panel.getByRole('button', { name: 'Turn reposts on profiles on' })).toBeTruthy()
+    expect(panel.queryByText(/profile_reposts|post_viewer_counts|follow_lists_public/)).toBeNull()
+  })
 })
 
 describe('UX-24: Post insights in three views', () => {
@@ -502,8 +529,8 @@ describe('UX-24: Post insights in three views', () => {
     expect(views.getAttribute('data-source')).toBe('detail')
     expect(calls.detail).toEqual(['p-mine'])
     const o = within(screen.getByTestId('insight-view-overview'))
-    expect(o.getByTestId('figure-unique').textContent).toBe('Viewers20')
-    expect(o.getByTestId('figure-engaged').textContent).toBe('Engaged8')
+    expect(o.getByTestId('figure-unique').textContent).toBe('People reached20')
+    expect(o.getByTestId('figure-engaged').textContent).toBe('People engaged8')
     expect(o.getByTestId('figure-passive').textContent).toBe('Viewed only12')
     expect(o.getByTestId('figure-rate').textContent).toBe('Engagement rate40%')
     expect(o.getByTestId('meter-likes').textContent).toBe('Likes6')
@@ -551,7 +578,7 @@ describe('UX-24: Post insights in three views', () => {
     const a = within(screen.getByTestId('insight-view-audience'))
     expect(a.getByTestId('split-follow').textContent).toMatch(/Followers14.*Not following6/)
     expect(a.getByTestId('split-clique').textContent).toMatch(/In your Clique4.*Not in your Clique16/)
-    expect(a.getByTestId('split-new').textContent).toMatch(/New5.*Returning15/)
+    expect(a.getByTestId('split-new').textContent).toMatch(/New to your posts5.*Seen your posts before15/)
     expect(a.getByTestId('split-engaged').textContent).toMatch(/Engaged8.*Viewed only12/)
     expect(a.getByTestId('audience-surface').textContent).toMatch(/How they found itNot measured yet\./)
     expect(a.getByText('We never show who viewed. Seeing individual viewers would need a privacy review first.')).toBeTruthy()
@@ -639,7 +666,7 @@ describe('UX-24: Post insights in three views', () => {
     const o = within(screen.getByTestId('insight-view-overview'))
     expect(o.getByTestId('meter-likes').textContent).toBe('Likes7')
     expect(o.getByTestId('meter-share-taps').textContent).toBe('Taps on ShareNot available yet')
-    expect(within(screen.getByTestId('insight-view-audience')).getByTestId('split-new').textContent).toBe('New or returningNot available yet')
+    expect(within(screen.getByTestId('insight-view-audience')).getByTestId('split-new').textContent).toBe('New to your posts or returningNot available yet')
     cleanup()
     // Neither read deployed: a plain reason.
     const none = makeApi({ postInsightsDetail: async () => null, postInsights: async () => null })

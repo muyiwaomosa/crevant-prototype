@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Clapperboard, ImagePlus, ImageOff, RefreshCw, Users, X } from "lucide-react";
+import { Clapperboard, ImagePlus, ImageOff, Maximize2, RefreshCw, Users, Video, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -27,7 +27,7 @@ import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
 import { preparePhoto } from "./photoPrep";
-import { NO_CATEGORY, SubjectPicker, TopicPrompt, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
+import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import {
   PublishJob,
@@ -227,8 +227,8 @@ function usePhotoLinks(postId: string): {
 /** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1. */
 export const PHOTO_RATIO_MIN = 4 / 5;
 export const PHOTO_RATIO_MAX = 1.91;
-/** The tallest a photo card's box gets: 75% of the screen, and 560px on wide screens. */
-const PHOTO_MAX_HEIGHT = "min(75vh, 560px)";
+/** The tallest a photo card's box gets: 80% of the screen, and 680px on wide screens (SP-UX-003 UX-04). */
+const PHOTO_MAX_HEIGHT = "min(80vh, 680px)";
 export function photoFrame(
   width: number | null | undefined,
   height: number | null | undefined,
@@ -247,24 +247,22 @@ export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean
   const [open, setOpen] = useState(false);
   if (!media) return null;
   const alt = media.description ?? `Photo by ${post.author.displayName}`;
-  // UX-35: the photo keeps its proportions. The box is sized from the stored
-  // dimensions before anything loads (no layout shift); extreme shapes are held
-  // to 4:5..1.91:1 and shown whole on a soft ivory letterbox; never taller than
-  // 75vh (560px on wide screens), narrowing instead of cropping. The full photo
-  // still opens on tap.
+  // SP-UX-003 UX-04 (supersedes UX-35's letterbox): the photo always fills the
+  // card's width. The box is sized from the stored dimensions before anything
+  // loads (no layout shift), its shape held to 4:5..1.91:1 and its height to
+  // min(80vh, 680px). A photo outside those bounds (a tall phone portrait, a
+  // panorama) is cropped from the centre in the feed only, never stretched;
+  // the original is untouched and opens whole on tap, and a cropped photo
+  // shows a small expand mark saying so.
   const { ratio, clamped } = photoFrame(media.width, media.height);
   return (
     <div className={bleed ? undefined : "mt-3"}>
       <div
-        className={`relative mx-auto max-w-full overflow-hidden bg-ink-50 ${bleed ? "" : "rounded-media"}`}
-        style={{
-          aspectRatio: String(ratio),
-          maxHeight: PHOTO_MAX_HEIGHT,
-          width: `min(100%, calc(${PHOTO_MAX_HEIGHT} * ${ratio.toFixed(4)}))`,
-        }}
+        className={`relative w-full overflow-hidden bg-ink-50 ${bleed ? "" : "rounded-media"}`}
+        style={{ aspectRatio: String(ratio), maxHeight: PHOTO_MAX_HEIGHT }}
         data-testid="post-photo"
         data-ratio={ratio.toFixed(3)}
-        data-letterbox={clamped ? "true" : "false"}
+        data-cropped={clamped ? "true" : "false"}
       >
         {links === undefined && (
           <div
@@ -298,10 +296,19 @@ export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean
               loading="lazy"
               decoding="async"
               onError={failed}
-              className="h-full w-full object-contain"
+              className="h-full w-full object-cover object-center"
               width={media.width}
               height={media.height}
             />
+            {clamped && (
+              <span
+                className="absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-ink-900/55 text-paper"
+                aria-hidden="true"
+                data-testid="photo-expand-hint"
+              >
+                <Maximize2 className="size-3.5" />
+              </span>
+            )}
           </button>
         )}
       </div>
@@ -355,11 +362,6 @@ export function mediaKindOf(file: { type: string; name: string }): "photo" | "vi
   if (/\.(mp4|m4v|mov|qt|webm|mkv|3gp|3g2|avi)$/.test(name)) return "video";
   if (/\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/.test(name)) return "photo";
   return null;
-}
-
-/** One button for media; its name says what can be added right now. */
-export function addMediaLabel(photos: boolean, videos: boolean): string {
-  return photos && videos ? "Add photo or video" : videos ? "Add video" : "Add photo";
 }
 
 export function PostComposer({
@@ -460,7 +462,6 @@ function PhotoComposer({
     restored ? { topic: restored.topic, labels: restored.labels } : NO_CATEGORY,
   );
   const topic = category.topic;
-  const topicHint = useId();
   const [photo, setPhoto] = useState<PhotoDraft | null>(() => {
     const p = restored?.photo;
     if (!p || typeof URL.createObjectURL !== "function") return null;
@@ -629,30 +630,31 @@ function PhotoComposer({
     void next.start();
   }
 
-  const submitButton = (
-    <button
-      type="submit"
-      disabled={cannotPost}
-      className={full ? clsx(buttonClass("primary", "sm"), "h-11 px-5 text-body") : buttonClass("primary", "sm")}
-    >
-      {publishing ? "Publishing…" : "Post"}
-    </button>
-  );
+  // One file input for both (BL-001); each button narrows what the device offers,
+  // and the chosen file is still told apart from the file itself (pick).
+  const mediaAccept = [photosEnabled ? PHOTO_ACCEPT : "", videoEnabled ? VIDEO_ACCEPT : ""].filter(Boolean).join(",");
+  function openPicker(kind: "photo" | "video" | "any") {
+    const input = fileRef.current;
+    if (!input) return;
+    input.accept = kind === "photo" ? PHOTO_ACCEPT : kind === "video" ? VIDEO_ACCEPT : mediaAccept;
+    input.click();
+  }
 
   const failed = snap?.phase === "failed" ? snap : null;
+  const hasTopics = Boolean(topics && topics.length > 0);
+  // SP-UX-003 UX-02: identity, text, Add photo / Add video, the media, the topic
+  // section, then Publish, last in reading and Tab order with its progress beside it.
   return (
-    <form onSubmit={submit} className={clsx("space-y-3", full && "relative")} noValidate aria-busy={publishing || undefined}>
+    <form onSubmit={submit} className="space-y-4" noValidate aria-busy={publishing || undefined} data-testid="post-composer">
       {full && (
         <>
-          <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
+          <div className="-mx-1 flex items-center gap-3" data-testid="composer-bar">
             <Link to="/app" aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
               <X className="h-5 w-5" aria-hidden="true" />
             </Link>
             <h1 className="font-display text-title font-extrabold text-ink-900">New post</h1>
-            {/* Room for Post, which sits here visually but comes last in reading and Tab order. */}
-            <span className="h-11 w-[84px]" aria-hidden="true" />
           </div>
-          <div className="flex items-center gap-3 pt-1">
+          <div className="flex items-center gap-3 pt-1" data-composer-section="identity">
             <PictureAvatar id={profile.id} name={profile.displayName} size={44} />
             <div className="min-w-0 leading-tight">
               <p className="truncate font-semibold text-ink-900">{profile.displayName}</p>
@@ -663,11 +665,44 @@ function PhotoComposer({
           </div>
         </>
       )}
+      {/* The text field is always this one element, so nothing typed is lost when a photo or video is added. */}
+      <div className="space-y-1" data-composer-section="text">
+        <label htmlFor={textId} className="sr-only">
+          {label}
+        </label>
+        <textarea
+          id={textId}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (failed) dropJob();
+          }}
+          readOnly={publishing}
+          rows={rows}
+          placeholder={placeholder}
+          className={
+            full
+              ? "block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-subhead leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
+              : "block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+          }
+        />
+        <p className="text-right">
+          <span
+            className={clsx(
+              "text-meta tabular-nums",
+              over ? "font-semibold text-danger" : "text-ink-500",
+            )}
+            aria-live="polite"
+          >
+            {length}/{LIMITS.post}
+          </span>
+        </p>
+      </div>
       {(photosEnabled || videoEnabled) && (
         <input
           ref={fileRef}
           type="file"
-          accept={[photosEnabled ? PHOTO_ACCEPT : "", videoEnabled ? VIDEO_ACCEPT : ""].filter(Boolean).join(",")}
+          accept={mediaAccept}
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"
@@ -675,22 +710,45 @@ function PhotoComposer({
           data-testid="media-input"
         />
       )}
-      {video && videoState && (
-        <VideoDraft
-          task={video}
-          state={videoState}
-          // Once Post is pressed, the publishing status below speaks for the video.
-          quiet={publishing}
-          onCancel={() => video.abort()}
-          onRetry={() => void video.start().catch(() => undefined)}
-          onRemove={removeVideo}
-        />
+      {(photosEnabled || videoEnabled) && !photo && !withVideo && (
+        <div className="grid grid-cols-2 gap-2" data-composer-section="media-actions">
+          {photosEnabled && (
+            <button
+              type="button"
+              onClick={() => openPicker("photo")}
+              disabled={busy}
+              className={clsx(buttonClass("secondary", "sm"), "h-12 justify-center", !videoEnabled && "col-span-2")}
+            >
+              <ImagePlus className="h-5 w-5" aria-hidden="true" /> Add photo
+            </button>
+          )}
+          {videoEnabled && (
+            <button
+              type="button"
+              onClick={() => openPicker("video")}
+              disabled={busy}
+              className={clsx(buttonClass("secondary", "sm"), "h-12 justify-center", !photosEnabled && "col-span-2")}
+            >
+              <Video className="h-5 w-5" aria-hidden="true" /> Add video
+            </button>
+          )}
+        </div>
       )}
-      {/* With a photo: the preview first, then its controls, then the one
-          caption field. The caption field below stays the same element
-          either way, so nothing typed is lost when a photo is added. */}
+      {video && videoState && (
+        <div data-composer-section="media">
+          <VideoDraft
+            task={video}
+            state={videoState}
+            // Once Publish is pressed, the publishing status below speaks for the video.
+            quiet={publishing}
+            onCancel={() => video.abort()}
+            onRetry={() => void video.start().catch(() => undefined)}
+            onRemove={removeVideo}
+          />
+        </div>
+      )}
       {photo && (
-        <div className="space-y-2" data-testid="photo-attachment">
+        <div className="space-y-2" data-testid="photo-attachment" data-composer-section="media">
           <div className={clsx("overflow-hidden rounded-2xl bg-ink-100 motion-safe:transition-opacity motion-safe:duration-200", publishing && "opacity-80")}>
             <img
               src={photo.preview}
@@ -701,7 +759,7 @@ function PhotoComposer({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => fileRef.current?.click()}
+              onClick={() => openPicker("any")}
               disabled={busy}
               className={clsx(buttonClass("secondary", "sm"), "h-11")}
             >
@@ -718,7 +776,23 @@ function PhotoComposer({
           </div>
         </div>
       )}
-      {/* Publishing, right under what is being published (and above the fold on phones). */}
+      {(photo || withVideo) && (
+        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
+          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
+        </p>
+      )}
+      {reading && <Spinner label="Getting your photo ready…" />}
+      {hasTopics && (
+        <div className={clsx("space-y-2", full && "border-t border-hairline pt-4")} data-composer-section="topic">
+          <SubjectPicker
+            value={category}
+            onChange={setCategory}
+            topics={topics!}
+            options={labelOptions}
+          />
+        </div>
+      )}
+      {/* Publishing, right beside the action that started it. */}
       {snap && snap.phase !== "live" && (
         <PublishingStatus
           snap={snap}
@@ -726,74 +800,21 @@ function PhotoComposer({
           canRetry={!cannotPost}
         />
       )}
-      {(photo || withVideo) && (
-        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
-          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
-        </p>
-      )}
-      <label htmlFor={textId} className="sr-only">
-        {label}
-      </label>
-      <textarea
-        id={textId}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (failed) dropJob();
-        }}
-        readOnly={publishing}
-        rows={rows}
-        placeholder={
-          photo || withVideo ? "Add a caption (optional)" : placeholder
-        }
-        className={
-          full
-            ? "block w-full resize-y rounded-2xl border border-transparent bg-white px-4 py-3 text-subhead leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
-            : "block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
-        }
-      />
-      {/* The optional Subject chips sit before the row with Post, so Post stays last in Tab order. */}
-      {topics && topics.length > 0 && (
-        <SubjectPicker
-          value={category}
-          onChange={setCategory}
-          topics={topics}
-          options={labelOptions}
-          describedBy={topic || category.labels.subject ? undefined : topicHint}
-        />
-      )}
-      {topics && topics.length > 0 && !topic && !category.labels.subject && <TopicPrompt id={topicHint} />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {(photosEnabled || videoEnabled) && !photo && !withVideo && (
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={busy}
-              className={buttonClass("secondary", "sm")}
-            >
-              <ImagePlus className="h-4 w-4" aria-hidden="true" /> {addMediaLabel(photosEnabled, videoEnabled)}
-            </button>
-          )}
-          <span
-            className={clsx(
-              "text-meta tabular-nums",
-              over ? "font-semibold text-danger" : "text-ink-500",
-            )}
-            aria-live="polite"
-          >
-            {length}/{LIMITS.post}
-          </span>
-        </div>
-        {full ? <span className="absolute right-0 top-0">{submitButton}</span> : submitButton}
-      </div>
-      {reading && <Spinner label="Getting your photo ready…" />}
       {otherPublishing && !publishing && (
         <p role="status" className="text-meta leading-snug text-ink-600" data-testid="other-publishing">
           Your other post is still publishing. You can post this one as soon as it's live.
         </p>
       )}
       {error !== null && <ErrorNote error={error} />}
+      <div className={clsx(!full && "flex justify-end")} data-composer-section="publish">
+        <button
+          type="submit"
+          disabled={cannotPost}
+          className={full ? clsx(buttonClass("primary"), "h-12 w-full justify-center text-body") : buttonClass("primary", "sm")}
+        >
+          {publishing ? "Publishing…" : "Publish"}
+        </button>
+      </div>
     </form>
   );
 }

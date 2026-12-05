@@ -218,38 +218,47 @@ async function body(browser) {
     comedy: `${tag('comedy')}: my cat reviewed every kitchen gadget I own, one star each, no notes.`,
     plain: `${tag('plain')}: just saying hello to everyone here this morning.`,
   }
+  // SP-UX-003 UX-03: the topic is chosen in the "Choose a topic" sheet; a tile chooses it and closes the sheet.
+  const openTopics = async (picker) => {
+    await picker.getByRole('button', { name: /^Choose a topic/ }).click()
+    return picker.getByRole('dialog', { name: 'Choose a topic' })
+  }
+  const chooseTopic = async (picker, name) =>
+    (await openTopics(picker)).getByRole('region', { name: 'All topics' }).getByRole('button', { name, exact: true }).click()
+  const addTag = async (picker, name) => {
+    const tags = picker.getByRole('group', { name: 'Add tags (optional)' })
+    if ((await tags.getByRole('button', { name: 'Add a tag' }).getAttribute('aria-expanded')) !== 'true') await tags.getByRole('button', { name: 'Add a tag' }).click()
+    await picker.getByTestId('tag-options').getByRole('button', { name, exact: true }).click()
+  }
   async function compose(body, pick, who = C, author = c) {
     await who.page.goto(`${APP}/app/new`)
     await who.page.getByLabel('Write a post').fill(body)
     const picker = who.page.getByTestId('subject-picker')
     if (pick) await pick(picker)
-    await who.page.getByRole('button', { name: 'Post', exact: true }).click()
+    await who.page.getByRole('button', { name: 'Publish', exact: true }).click()
     await who.page.waitForURL(`${APP}/app`)
     return until(async () => sql(`select coalesce((select id::text from social.posts where author_id = '${author}' and body = '${body.replace(/'/g, "''")}'), '')`) || null, 15000)
   }
   // The career post: a subject she did not declare (suggestions never restrict), two topics and a purpose.
   const pCareer = await compose(bodies.career, async (picker) => {
-    const chips = picker.locator('> div').first().locator('button[aria-pressed]')
-    const before = await chips.count()
-    const first = flat(await chips.first().innerText())
-    check('composer: her own subject is suggested first, never preselected', first === 'Food & cooking' && (await chips.first().getAttribute('aria-pressed')) === 'false', `${first}, ${before} shown`)
-    await picker.getByRole('button', { name: 'More subjects' }).click()
-    const all = await chips.allInnerTexts()
-    check('composer: More subjects offers all 22 subjects', all.length === 22, String(all.length))
+    const sheet = await openTopics(picker)
+    const yours = sheet.getByRole('region', { name: 'Your topics' }).getByRole('button')
+    const first = flat(await yours.first().innerText())
+    check('composer: her own topic is suggested first, never preselected', first === 'Food & cooking' && (await yours.first().getAttribute('aria-pressed')) === 'false', first)
+    const all = await sheet.getByRole('region', { name: 'All topics' }).getByRole('button').allInnerTexts()
+    check('composer: the topic sheet offers all 22 topics', all.length === 22, String(all.length))
     for (const s of ['Relationships & dating', 'Career & work', 'Personal growth', 'Community & giving back', 'Life moments & stories'])
-      check(`composer: the subject ${s} can be chosen`, all.map(flat).includes(s))
-    await picker.getByRole('button', { name: 'Career & work', exact: true }).click()
-    await picker.getByRole('button', { name: 'Add detail (optional)' }).click()
-    const topics = picker.getByRole('group', { name: 'More specific, up to 2' })
-    await topics.getByRole('button', { name: 'Career growth', exact: true }).click()
-    await topics.getByRole('button', { name: 'Leadership', exact: true }).click()
-    check('composer: a third topic cannot be added', (await topics.getByRole('button', { name: 'Negotiation', exact: true }).getAttribute('aria-disabled')) === 'true')
-    await picker.getByRole('group', { name: 'This post mainly' }).getByRole('button', { name: 'Equip', exact: true }).click()
+      check(`composer: the topic ${s} can be chosen`, all.map(flat).includes(s))
+    await sheet.getByRole('searchbox', { name: 'Search topics' }).fill('career')
+    await sheet.getByRole('region', { name: 'All topics' }).getByRole('button', { name: 'Career & work', exact: true }).click()
+    await addTag(picker, 'Career growth')
+    await addTag(picker, 'Leadership')
+    check('composer: a third tag cannot be added', (await picker.getByRole('group', { name: 'Add tags (optional)' }).getByRole('button', { name: 'Add a tag' }).count()) === 0)
+    await picker.getByRole('group', { name: 'What are you sharing?' }).getByRole('button', { name: 'Equip', exact: true }).click()
   })
   const pFood = await compose(bodies.food, async (picker) => {
-    await picker.getByRole('button', { name: 'Food & cooking', exact: true }).click()
-    await picker.getByRole('button', { name: 'Add detail (optional)' }).click()
-    await picker.getByRole('group', { name: 'This post mainly' }).getByRole('button', { name: 'Educate', exact: true }).click()
+    await chooseTopic(picker, 'Food & cooking')
+    await picker.getByRole('group', { name: 'What are you sharing?' }).getByRole('button', { name: 'Educate', exact: true }).click()
   })
   const pPlain = await compose(bodies.plain, null)
   // The entertainment post, by a second creator D (another creator, so For you's fair exposure of two posts per
@@ -261,10 +270,8 @@ async function body(browser) {
   cur = D.page
   await signIn(D.page, emailD)
   const pComedy = await compose(bodies.comedy, async (picker) => {
-    await picker.getByRole('button', { name: 'More subjects' }).click()
-    await picker.getByRole('button', { name: 'Comedy', exact: true }).click()
-    await picker.getByRole('button', { name: 'Add detail (optional)' }).click()
-    await picker.getByRole('group', { name: 'This post mainly' }).getByRole('button', { name: 'Entertain', exact: true }).click()
+    await chooseTopic(picker, 'Comedy')
+    await picker.getByRole('group', { name: 'What are you sharing?' }).getByRole('button', { name: 'Entertain', exact: true }).click()
   }, D, d)
   await D.ctx.close()
   cur = C.page
@@ -290,9 +297,10 @@ async function body(browser) {
   const editor = C.page.getByTestId('post-editor').getByTestId('subject-picker')
   await editor.waitFor()
   const pressed = async (name) => (await editor.getByRole('button', { name, exact: true }).getAttribute('aria-pressed').catch(() => null)) === 'true'
-  await until(async () => (await pressed('Leadership')) || null, 10000)
+  const tagged = async (name) => (await editor.getByTestId('tag-chip').filter({ hasText: name }).count()) === 1
+  await until(async () => (await tagged('Leadership')) || null, 10000)
   check('the author sees her labels back in the editor: Career & work, Career growth, Leadership, Equip',
-    (await pressed('Career & work')) && (await pressed('Career growth')) && (await pressed('Leadership')) && (await pressed('Equip')))
+    (await editor.getByRole('button', { name: 'Choose a topic, Career & work chosen' }).count()) === 1 && (await tagged('Career growth')) && (await tagged('Leadership')) && (await pressed('Equip')))
 
   // ---------------------------------------------------------------------------------------------------------------
   step('3. Discover For you ranks by M\'s interests, explains accurately and privately; M follows C')
@@ -325,20 +333,21 @@ async function body(browser) {
   check('each explanation names one of the post\'s own labels', present(f1).every((p) => accurate(itemOf(f1, p), p)), present(f1).map((p) => itemOf(f1, p)?.explanation?.text).join(' / '))
   const leaks = (f) => (f?.items || []).filter((x) => privateLabels.some((l) => String(x.explanation?.text || '').includes(l) || String(x.reason || '').includes(l)))
   check('no explanation exposes M\'s private life area', leaks(f1).length === 0, leaks(f1).map((x) => x.explanation.text).join(' / '))
-  check('the uncategorised post is not in For you (interest-matched discovery needs a subject)', !itemOf(f1, pPlain))
+  check('the uncategorised post is eligible, but only as exploration, never as an interest match (SP-UX-003 D7)', !itemOf(f1, pPlain) || itemOf(f1, pPlain).tier === 2, JSON.stringify(itemOf(f1, pPlain) && { t: itemOf(f1, pPlain).tier, e: itemOf(f1, pPlain).explanation }))
   check('no score is sent to the app', (f1.items || []).every((x) => !('score' in x)))
   await M.page.goto(`${APP}/app/discover`)
   const fy = M.page.locator('[data-testid="for-you"][data-version="ranked"]')
   await fy.waitFor({ timeout: 15000 })
   check('Discover shows the ranked For you', (await fy.getAttribute('data-mode')) === 'ranked')
-  const tile = (p) => M.page.locator(`[data-testid="discover-tile"][href="/app/post/${p}"]`)
+  // SP-UX-003 UX-08: For you is a feed of post cards; each card carries the server's reason.
+  const tile = (p) => M.page.locator('[data-testid="discover-post"]').filter({ has: M.page.locator(`a[href="/app/post/${p}"]`) })
   await tile(pFood).waitFor({ timeout: 15000 })
   for (const [p, name] of [[pFood, 'food'], [pCareer, 'career'], [pComedy, 'comedy']].filter(([p]) => itemOf(f1, p))) {
     const reason = await tile(p).getAttribute('data-reason').catch(() => null)
     check(`on screen: the ${name} tile carries the server's explanation`, reason === itemOf(f1, p)?.explanation?.text, String(reason))
   }
-  check('on screen: the uncategorised post is not a For you tile', (await tile(pPlain).count()) === 0)
-  const shownReasons = await M.page.locator('[data-testid="discover-tile"]').evaluateAll((ts) => ts.map((t) => t.getAttribute('aria-label') || ''))
+  check('on screen: the uncategorised post is a card only when the server sent it (exploration)', ((await tile(pPlain).count()) > 0) === !!itemOf(f1, pPlain))
+  const shownReasons = await M.page.locator('[data-testid="discover-post"]').evaluateAll((ts) => ts.map((t) => t.getAttribute('data-reason') || ''))
   check('on screen: no tile names M\'s private life area', !shownReasons.some((r) => privateLabels.some((l) => r.includes(l))))
   check('on screen: For you says it never uses likes, views or points', /never from likes, views or points/.test(await M.page.getByTestId('for-you-choices').innerText()))
 
@@ -360,7 +369,7 @@ async function body(browser) {
   check('on screen: the comedy tile now says why, from her new interest', (await tile(pComedy).getAttribute('data-reason')) === itemOf(f2, pComedy)?.explanation?.text, await tile(pComedy).getAttribute('data-reason'))
 
   // M discovers C through the career post and follows her.
-  await tile(pCareer).click()
+  await tile(pCareer).locator(`a[href="/app/post/${pCareer}"]`).first().click()
   await M.page.waitForURL(`${APP}/app/post/${pCareer}`)
   await M.page.locator(`a[href="/app/u/${userC}"]`).first().click()
   await M.page.waitForURL(`${APP}/app/u/${userC}`)

@@ -178,6 +178,19 @@ declare
   m2 text := (select prosrc from pg_proc where proname = 'm2_discover_feed' and pronamespace = pg_my_temp_schema());
   q text := substring(m2 from 'v_has_interests := exists.*limit least\(greatest\(coalesce\(p_limit, 30\), 1\), 50\);');
 begin
+  -- D7 (20270118100000) admits posts without a topic (and reads a post's creator subject), so the branch is no longer
+  -- 20261231500000's text; it keeps its order exactly, and the row-for-row comparisons below (this file's posts all
+  -- have a topic) prove the answer for categorized posts is unchanged. Check 520 covers posts without a topic.
+  if to_regprocedure('discover.post_subjects(uuid[])') is not null then
+    if position('if p_topic is not null or not ops.feature_on(''discover_affinity'') then' in src) = 0
+       or position('order by e.t, e.nth, e.band_pos - e.lift, e.lift desc, e.band_pos' in src) = 0
+       or position('order by pg_catalog.md5(s.author_id::text || v_day), s.created_at desc, s.id) as band_pos' in src) = 0
+       or position('where r.t = 2 and (select count(*) from tier_one) < 6' in src) = 0 then
+      raise exception 'FAIL: discover affinity: the switch-off branch lost 20261231500000''s tiers or order';
+    end if;
+    raise notice 'PASS: discover affinity: with the switch off (or a chosen topic) the function keeps 20261231500000''s tiers and order, with the D7 eligibility';
+    return;
+  end if;
   if q is null or length(q) < 3000 or position(q in src) = 0
      or position('if p_topic is not null or not ops.feature_on(''discover_affinity'') then' || chr(10) || '  ' || q || chr(10) || '    return;' in src) = 0 then
     raise exception 'FAIL: discover affinity: the switch-off branch is not 20261231500000''s query word for word';

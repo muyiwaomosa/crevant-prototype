@@ -85,7 +85,8 @@ begin
   loop
     bad := bad || (r.name || ' (ads or rewards) reads classification, focus, taxonomy or declared creator data');
   end loop;
-  -- Home, Discover ranking, ad matching and creator insights read none of it.
+  -- Home, Discover ranking, ad matching and creator insights read none of it. (D7, 20270118100000: today's Discover
+  -- reads a post's creator subject through discover.post_subjects only; checks 073 and 074 hold it to that.)
   for r in
     select n.nspname || '.' || p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where (n.nspname = 'ads' or (n.nspname = 'public' and (p.proname in ('app_discover_feed', 'app_discover', 'app_home_feed_page', 'app_feed',

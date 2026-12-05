@@ -194,9 +194,10 @@ async function signIn(page, email) {
       check('opening the post is recorded once', sql(`select count(*) from social.post_opens where viewer_id = '${a}'`) === '1')
       // SP-UX-001 UX-20: Insights is content, audience, connections and performance; contributions stay with My Split.
       await page.goto(`${APP}/app/insights`)
-      await page.getByTestId('retention-face').waitFor()
+      await page.getByTestId('hub-views').waitFor()
       const t = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
-      check('Insights shows no contribution panel and no money (My Split keeps them)', (await page.getByTestId('contribution-insight').count()) === 0 && !/Actual income|Simulated \$|\$[0-9]+\.[0-9]{2}/.test(t.replace('Points and simulated rewards are in My Split.', '')) && /Points and simulated rewards are in My Split\./.test(t), t.slice(0, 200))
+      const tile = page.getByTestId('insights-split-link')
+      check('Insights shows no contribution panel and no money (My Split keeps them; a Simulated link-out only)', (await page.getByTestId('contribution-insight').count()) === 0 && !/Actual income|\$[0-9]/.test(t) && (await tile.getAttribute('href')) === '/app/split' && /Simulated/.test(await tile.innerText()), t.slice(0, 200))
       await screenChecks(page, 'Insights for a fan')
       await ctx.close()
     }
@@ -212,26 +213,22 @@ async function signIn(page, email) {
       check('the header links to the Insights hub from the profile, and the profile has no Insights row', (await page.getByTestId('header-insights').getAttribute('href')) === '/app/insights' && (await page.getByTestId('insights-entry').count()) === 0)
       await page.getByTestId('member-header').getByRole('link', { name: 'Insights' }).click()
       await page.getByRole('heading', { name: 'Insights', level: 1 }).waitFor()
-      // SP-UX-001 UX-06: the audience summary arrives with the server's answer (the migration is applied locally).
-      await page.getByTestId('audience-summary-section').waitFor()
-      const sections = await page.getByRole('heading', { level: 2 }).allInnerTexts()
-      check('Insights has the approved sections on one page', JSON.stringify(sections) === JSON.stringify(['Reach', 'Viewers, last 30 days', 'Top posts', 'Audience', 'Returning followers']), JSON.stringify(sections))
-      const att = page.getByTestId('attention-face')
-      await att.waitFor()
-      const ta = (await att.innerText()).replace(/\s+/g, ' ')
-      check('Attention: available to every follower, and how many saw a post', ta.includes('Every post was available to your follower. They saw at least one.'), ta)
-      const aud = (await page.getByTestId('audience-insight').innerText()).replace(/\s+/g, ' ')
-      check('Audience: where new followers came from (search)', /Where your new follower came from Search 1/.test(aud), aud)
+      // SP-UX-003 UX-07: three swipeable views (Overview, Audience, Content) with tabs; the viewer summary arrives with the server's answer.
+      const tabs = await page.getByTestId('hub-tabs').getByRole('tab').allInnerTexts()
+      check('Insights has the three approved views', JSON.stringify(tabs) === JSON.stringify(['Overview', 'Audience', 'Content']), JSON.stringify(tabs))
+      await page.getByTestId('hub-reached').getByTestId('not-measured').or(page.getByTestId('hub-reached').getByTestId('metric-value')).first().waitFor()
+      await page.getByRole('tab', { name: 'Audience' }).click()
+      const aud = (await page.getByTestId('hub-view-audience').innerText()).replace(/\s+/g, ' ')
+      // One follower saw a post and one new follower came from search: both below the privacy minimum of 5.
+      check('Audience: followers who saw a post and follow sources stay below the privacy minimum', /Followers who saw a post .*Fewer than 5/.test(aud) && !/Search 1/.test(aud), aud)
       await screenChecks(page, 'Insights')
-      const ret = page.getByTestId('retention-face')
-      await ret.waitFor()
-      const tr = (await ret.innerText()).replace(/\s+/g, ' ')
+      await page.getByRole('tab', { name: 'Content' }).click()
+      const content = (await page.getByTestId('hub-view-content').innerText()).replace(/\s+/g, ' ')
       const expected = sql(`select count(*) from ops.connections(ops.week_start(now()), now()) where creator = '${c}'`)
-      check('Retention: this week\'s connections match the database', tr.includes(`${expected} follower connected`) && expected === '1', `${expected}: ${tr.slice(0, 120)}`)
-      // UX-20: no earnings on Insights; a link to My Split instead.
-      check('Insights has no money section, only the link to My Split', (await page.getByTestId('money-face').count()) === 0 && (await page.getByTestId('insights-split-link').getByRole('link', { name: 'My Split' }).getAttribute('href')) === '/app/split')
-      const top = (await page.getByTestId('content-insights').innerText()).replace(/\s+/g, ' ')
-      check('Top posts: under 5 viewers nothing is listed, with the reason', (await page.getByTestId('top-post').count()) === 0 && /once a post reaches 5 viewers/.test(top), top)
+      check('Content: this week\'s engaged followers match the database, below 5 as "Fewer than 5"', expected === '1' && /Engaged followers this week Fewer than 5/.test(content), `${expected}: ${content.slice(0, 160)}`)
+      // UX-20: no earnings on Insights; a link-out to My Split instead.
+      check('Insights has no money section, only the link to My Split', (await page.getByTestId('money-face').count()) === 0 && (await page.getByTestId('insights-split-link').getAttribute('href')) === '/app/split')
+      check('Top posts: under 5 people nothing is listed, with the reason', (await page.getByTestId('top-post').count()) === 0 && /once a post reaches 5 people/.test(content), content)
       await ctx.close()
     }
 

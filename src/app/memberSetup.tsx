@@ -9,6 +9,7 @@ import type { IntroductionChoice, MyFocus } from './api/focus'
 import type { MemberPreferencesApi } from './api/memberPreferences'
 import type { TaxonomyNode } from './api/taxonomy'
 import { useAppApi } from './AppApiContext'
+import { HowPointsWork } from './connection'
 import { SetupProgress, SuggestedPeople, useTopics } from './profileDetails'
 import { InviterCard } from './onboarding'
 import { OfficialFollowCard, OfficialFollowNotice } from './official'
@@ -330,7 +331,7 @@ export function PreferencesSetup({ initial, flow, onDone }: { initial: MyDetails
     intro: ['What would you like to do on Splitpost?', 'Choose any that fit, or skip. Every account can do all three, whatever you pick.'],
     matters: ['What matters to you?', 'Everyday interests, big things in life, or both. Pick as many as you like.'],
     now: ['What are you interested in right now?', 'Pick up to three to see a little more of for now. Everything else you chose still shows.'],
-    share: ['What do you love to share?', 'Pick the subjects you expect to post about. You can still post about anything, any time.'],
+    share: ['What do you love to share?', 'Pick the topics you expect to post about. You can still post about anything, any time.'],
     purpose: ['What kind of posts do you like to make?', 'Choose any. Teaching, everyday moments and pure fun are all equally welcome.'],
     people: ['People you might like', `Follow a few to fill your Home.${flow.loyalty ? ' Add your favourites to your Clique later to start earning points.' : ''}`],
   }
@@ -680,21 +681,8 @@ function SetupDone({
           )}
           {flow.loyalty && (
             <div className="mt-4 border-t border-hairline pt-3" data-testid="setup-points">
-              <p className="text-body font-semibold text-ink-900">Earn points by keeping up with your Clique.</p>
-              <ol className="mt-2 space-y-1.5 text-sm text-ink-700">
-                <li>
-                  <strong className="text-ink-900">Choose your favourites.</strong> Add the creators you love to your Clique.
-                </li>
-                <li>
-                  <strong className="text-ink-900">Collect points.</strong> Earn points when you enjoy new posts from your Clique. Every new post counts, however
-                  many you enjoy.
-                </li>
-                <li>
-                  <strong className="text-ink-900">Unlock more.</strong> Stay connected with a creator to unlock a Points boost: a weekly bonus for each creator you keep up
-                  with.
-                </li>
-              </ol>
-              <p className="mt-2 text-meta text-ink-600">Pilot points are simulated. They have no current monetary value and can't be redeemed.</p>
+              {/* D3 (SP-UX-003 UX-06): the same four steps as everywhere else, with the Rewards Rules link. */}
+              <HowPointsWork compact />
             </div>
           )}
           <button type="button" onClick={onDone} className={`${buttonClass('primary')} mt-4 w-full`}>

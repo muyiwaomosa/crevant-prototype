@@ -228,6 +228,18 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Profile covers',
     body: 'Members add, reposition, replace and remove their own cover image. Keep it off until Member Privacy Notice 1.1 (cover images) is published and required. Removing a cover always stays possible.',
   },
+  profile_reposts: {
+    title: 'Reposts on profiles',
+    body: "Visitors see a member's Reposts tab, each post credited to its creator. Disclosed in Member Privacy Notice 1.1 (section 5).",
+  },
+  post_viewer_counts: {
+    title: 'Post view counts',
+    body: 'Members see how many different people viewed a post, once at least 5 have; never who. Disclosed in Member Privacy Notice 1.1 (section 5).',
+  },
+  follow_lists_public: {
+    title: "Others' follower lists",
+    body: "Members see who another member follows and who follows them. Keep it off until a Member Privacy Notice that discloses it is published and required.",
+  },
 }
 
 export function SwitchesPanel() {

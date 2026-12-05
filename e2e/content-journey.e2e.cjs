@@ -22,12 +22,11 @@ const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 
-// The composer's Subject chips (20270117000000): open "More subjects" when shown, then choose the subject by name.
-async function pickSubject(page, name) {
+// The composer's topic (SP-UX-003 UX-03): "Choose a topic" opens the sheet; a tile under All topics chooses it.
+async function pickTopic(page, name) {
   const picker = page.getByTestId('subject-picker')
-  const more = picker.getByRole('button', { name: 'More subjects' })
-  if (await more.count()) await more.click()
-  await picker.getByRole('button', { name }).first().click()
+  await picker.getByRole('button', { name: /^Choose a topic/ }).click()
+  await picker.getByRole('dialog', { name: 'Choose a topic' }).getByRole('region', { name: 'All topics' }).getByRole('button', { name }).first().click()
 }
 
 const env = (k) => {
@@ -175,9 +174,9 @@ async function signIn(page, email) {
     await signIn(pageC, emailC)
     await pageC.goto(`${APP}/app/new`)
     await pageC.getByLabel('Write a post').fill(text)
-    await pickSubject(pageC, /^Money/)
+    await pickTopic(pageC, /^Money/)
     await screenChecks(pageC, 'the composer with a topic')
-    await pageC.getByRole('button', { name: 'Post', exact: true }).click()
+    await pageC.getByRole('button', { name: 'Publish', exact: true }).click()
     // SP-UX-002 UX-46: Home, then View post in the confirmation.
     await pageC.waitForURL(`${APP}/app`)
     await pageC.getByRole('button', { name: 'View post' }).click()
@@ -357,13 +356,13 @@ async function signIn(page, email) {
     // One layout (Nov 28): compact tabs under the search box, For you first.
     await pageV.getByRole('tab', { name: 'For you' }).click()
     await pageV.getByTestId('for-you').waitFor()
-    // SP-UX-001 UX-11: people appear only in the labelled "Creators to discover" tier, after the posts.
+    // SP-UX-003 UX-08: For you is posts only; people are on the People tab (the old creators tier is gone).
     const forYouGroups = await pageV.locator('[data-testid="for-you"] [role="group"]:not([data-testid="for-you-creators"] *)').count()
     const peopleAmongPosts = await pageV.locator('[data-testid="person-row"]:not([data-testid="for-you-creators"] *)').count()
     check('For you shows posts, with people only in the labelled "Creators to discover" tier (UX-004-02, UX-11)', forYouGroups === 0 && peopleAmongPosts === 0, `${forYouGroups} groups, ${peopleAmongPosts} people rows among posts`)
     await screenChecks(pageV, 'Discover, For you')
     await pageV.getByRole('tab', { name: 'Topics' }).click()
-    await pageV.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Money & business' }).click()
+    await pageV.getByTestId('topic-grid').getByRole('button', { name: 'Money & business' }).click()  // SP-UX-003 UX-08: a searchable grid
     const focused = pageV.getByRole('listitem').filter({ hasText: `${text}, updated` }).filter({ hasText: 'In Money & business, the topic you chose' })
     await focused.first().waitFor()
     check('Topics shows the chosen topic\'s post from someone not followed, with its reason', (await focused.count()) === 1)

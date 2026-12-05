@@ -19,7 +19,6 @@ import { PostVideo } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
 import { PostViewsButton } from './postInsights'
-import { PostScoreChip } from './postScore'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
@@ -120,7 +119,18 @@ export function ErrorNote({ error }: { error: unknown }) {
  * photo, video, resurfaced shares) and on the post's own page. Likes update
  * straight away and roll back on failure.
  */
-export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; onDeleted?: (id: string) => void; linkToPost?: boolean }) {
+export function PostItem({
+  post,
+  onDeleted,
+  linkToPost = true,
+  linkState,
+}: {
+  post: Post
+  onDeleted?: (id: string) => void
+  linkToPost?: boolean
+  /** Carried to the post's own page (Discover: why it was shown). */
+  linkState?: unknown
+}) {
   const api = useAppApi()
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
   const trackView = useTrackView(post.id, !post.isMine)
@@ -225,7 +235,7 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
               )}
               {/* The time opens the post's own page (its link, full comments), as it did before the cards were redrawn. */}
               {linkToPost ? (
-                <Link to={`/app/post/${post.id}`} className="hover:underline" data-testid="post-permalink">
+                <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                   <When iso={post.createdAt} />
                 </Link>
               ) : (
@@ -263,8 +273,6 @@ export function PostItem({ post, onDeleted, linkToPost = true }: { post: Post; o
         {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         {post.media?.kind === 'photo' && <PostPhoto post={post} />}
         {post.media?.kind === 'video' && <PostVideo post={post} />}
-        {/* Post Connection Score (UX-45): in the meta area, never the action row; only where the server sends one. */}
-        <PostScoreChip post={post} />
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
         {confirming && (

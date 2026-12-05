@@ -487,12 +487,12 @@ export function WhatYouSharePage() {
       {error !== null && <ErrorNote error={error} />}
       {!p?.available && <Message tone="info">This isn't available right now.</Message>}
 
-      <Section id="share-subjects" title="Subjects" testId="share-subjects">
+      <Section id="share-subjects" title="Topics" testId="share-subjects">
         {editSubjects ? (
           <SubjectsEditor nodes={n} value={subjectIds} busy={busy} onCancel={() => setEditSubjects(false)} onSave={(ids) => void save({ subjects: ids }).then((ok) => ok && setEditSubjects(false))} />
         ) : (
           <>
-            {mainSubjects.length > 0 ? <ChipList items={mainSubjects.map((s) => s.label ?? lab(s.id))} label="Subjects" /> : <p className="mt-2 text-meta text-ink-600">None chosen yet.</p>}
+            {mainSubjects.length > 0 ? <ChipList items={mainSubjects.map((s) => s.label ?? lab(s.id))} label="Topics" /> : <p className="mt-2 text-meta text-ink-600">None chosen yet.</p>}
             {specialtyLabels.length > 0 && <p className="mt-2 text-meta text-ink-600">Specialties: {specialtyLabels.join(', ')}</p>}
             <button type="button" className={`${buttonClass('secondary', 'sm')} mt-3`} onClick={() => setEditSubjects(true)} data-testid="share-subjects-edit">
               <Pencil className="h-4 w-4" aria-hidden="true" /> Edit
@@ -620,7 +620,7 @@ function SubjectsEditor({ nodes, value, busy, onSave, onCancel }: { nodes: Taxon
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
   return (
     <div className="mt-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Subjects">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Topics">
         {all.map((s) => (
           <PickChip key={s.id} on={chosen.includes(s.id)} onClick={() => toggle(s.id)}>
             {s.label}

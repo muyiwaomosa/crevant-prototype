@@ -8,7 +8,7 @@
 //      fallback to the original calls.
 //   2. The new schema (the migration reapplied): the same request id sent
 //      twice is one post, through the server's request id.
-// The later migrations (every one in LATER, through the loyalty legacy handover 20270116000000; among them member launch gate 20261129000000, photo audience 20261128000000, photo posts 20261127000000, feedback 20261126000000, profile pictures 20261125000000, moderation 20261124000000, profile details 20261123000000, pilot membership 20261122000000, viewed state
+// The later migrations (every one in LATER, through SP-UX-003's Discover eligibility 20270118100000; among them member launch gate 20261129000000, photo audience 20261128000000, photo posts 20261127000000, feedback 20261126000000, profile pictures 20261125000000, moderation 20261124000000, profile details 20261123000000, pilot membership 20261122000000, viewed state
 // 20261121000000, then the Inner Clique 20261120000000) are rolled back
 // first, newest first, and reapplied last,
 // oldest first, because each staging rollback refuses while a later migration
@@ -26,6 +26,8 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270118100000', name: 'discover_eligibility', file: 'supabase/migrations/20270118100000_discover_eligibility.sql', rollback: 'scripts/db/staging-rollback-discover-eligibility.sql', phrase: 'REMOVE STAGING DISCOVER ELIGIBILITY' },
+  { version: '20270118000000', name: 'reading_v3', file: 'supabase/migrations/20270118000000_reading_v3.sql', rollback: 'scripts/db/staging-rollback-reading-v3.sql', phrase: 'REMOVE STAGING READING V3' },
   { version: '20270117000000', name: 'creator_post_labels', file: 'supabase/migrations/20270117000000_creator_post_labels.sql', rollback: 'scripts/db/staging-rollback-creator-post-labels.sql', phrase: 'REMOVE STAGING CREATOR POST LABELS' },
   { version: '20270116000000', name: 'loyalty_legacy_handover', file: 'supabase/migrations/20270116000000_loyalty_legacy_handover.sql', rollback: 'scripts/db/staging-rollback-loyalty-legacy-handover.sql', phrase: 'REMOVE STAGING LOYALTY LEGACY HANDOVER' },
   { version: '20270115000000', name: 'audience_source_privacy', file: 'supabase/migrations/20270115000000_audience_source_privacy.sql', rollback: 'scripts/db/staging-rollback-audience-source-privacy.sql', phrase: 'REMOVE STAGING AUDIENCE SOURCE PRIVACY' },

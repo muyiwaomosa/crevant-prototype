@@ -176,18 +176,18 @@ describe('the Discover reason line (SP-UX-002 M6)', () => {
   it('a post chosen from your activity says why and links to the settings; others keep their reason only', async () => {
     const feed = [tiered('11', "Because you're interested in Food & cooking"), tiered('12', "Because you've engaged with posts about Travel")]
     const api = makeApi(ON, { discoverFeed: async () => feed, discoverEmptyReason: async () => null, post: async (id: string) => feed.find((p) => p.id === id) ?? null }).api
-    // UX-38: For you is a grid of tiles; each tile carries the server's reason to the post it opens.
+    // For you shows the post cards (SP-UX-003); each carries the server's reason to the post it opens.
     renderAt('/app/discover', api)
-    await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(2))
-    expect(screen.getAllByTestId('discover-tile').map((tile) => tile.dataset.reason)).toEqual(feed.map((p) => p.reason))
-    fireEvent.click(screen.getAllByTestId('discover-tile')[0])
+    await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(2))
+    expect(screen.getAllByTestId('discover-post').map((tile) => tile.dataset.reason)).toEqual(feed.map((p) => p.reason))
+    fireEvent.click(within(screen.getAllByTestId('discover-post')[0]).getByTestId('post-permalink'))
     const declared = await screen.findByTestId('post-discover-reason')
     expect(declared.textContent).toBe("Because you're interested in Food & cooking")
     expect(within(declared).queryByTestId('discover-reason-why')).toBeNull()
     cleanup()
     renderAt('/app/discover', api)
-    await waitFor(() => expect(screen.getAllByTestId('discover-tile').length).toBe(2))
-    fireEvent.click(screen.getAllByTestId('discover-tile')[1])
+    await waitFor(() => expect(screen.getAllByTestId('discover-post').length).toBe(2))
+    fireEvent.click(within(screen.getAllByTestId('discover-post')[1]).getByTestId('post-permalink'))
     const activity = await screen.findByTestId('post-discover-reason')
     expect(activity.textContent).toContain("Because you've engaged with posts about Travel")
     expect(within(activity).getByRole('link', { name: 'Why am I seeing this?' }).getAttribute('href')).toBe('/app/settings/discover')

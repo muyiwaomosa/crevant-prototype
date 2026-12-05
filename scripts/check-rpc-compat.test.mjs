@@ -11,8 +11,17 @@ const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rp
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
 // the newest). Read from the hold as it stood before the Wave 2 member Production release (20270117000000), kept in
 // scripts/fixtures/members-before-wave2-release; scripts/members-workflows.test.mjs ties it to the repository's lists.
-const laterHeld = (root) => readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
-  .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000').map((l) => `${l}\n`).join('')
+// Migrations written after the Wave 2 release (newer than 20270117000000) are held in the repository's own list until
+// their own release, so every older copy of the hold keeps them held as well.
+const laterHeld = (root) => [
+  ...readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
+    .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000'),
+  // (Kept held in older copies after their own release too: read from the hold before the SP-UX-003 release,
+  // scripts/fixtures/members-before-sp-ux-003-release, and the repository's list for anything newer.)
+  ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
+    .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
+    .map((l) => [l.slice(0, 14), l])).values()],
+].map((l) => `${l}\n`).join('')
 const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
 // The allowlist as it stood between the release recording PR (PR-B) and the apply recording PR (PR-C): the
 // before-release allowlist without the official account's entries (20261225000000, released out of order).
@@ -24,9 +33,13 @@ const BEFORE_RELEASE_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fix
 // Read from the allowlist as it stood before the Wave 2 apply was recorded (scripts/fixtures/members-before-wave2-release).
 const BEFORE_WAVE2_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-wave2-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 const LATER = Object.fromEntries(Object.entries(BEFORE_WAVE2_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270116000000'))
+// Entries for migrations written after the Wave 2 release (SP-UX-003 D7, 20270118100000, onwards): ahead of member
+// Production in every scenario below too, read from the repository's allowlist.
+const AFTER_WAVE2 = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270117000000'))
 const preApplyAllowlist = {
   ...Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000'))),
   ...LATER,
+  ...AFTER_WAVE2,
 }
 
 // Member Production before G3 (Dec 2, 2026): applied through 20261231600000, with the entries
@@ -237,7 +250,7 @@ test('the member Production release: the recording PRs remove exactly the entrie
     mkdirSync(dirname(join(dir, ALLOWLIST)), { recursive: true })
     cpSync(join(before, 'rpc-ahead-of-production.json'), join(dir, ALLOWLIST))
     const fixture = JSON.parse(readFileSync(join(dir, ALLOWLIST), 'utf8'))
-    writeFileSync(join(dir, ALLOWLIST), JSON.stringify({ ...fixture, rpcs: { ...fixture.rpcs, ...LATER } }, null, 2) + '\n')
+    writeFileSync(join(dir, ALLOWLIST), JSON.stringify({ ...fixture, rpcs: { ...fixture.rpcs, ...LATER, ...AFTER_WAVE2 } }, null, 2) + '\n')
     const beforeAllowlist = JSON.parse(readFileSync(join(dir, ALLOWLIST), 'utf8')).rpcs
     symlinkSync(join(ROOT, 'src'), join(dir, 'src'))
     const heldFile = join(dir, 'supabase/members-held-migrations.txt')
@@ -265,10 +278,10 @@ test('the member Production release: the recording PRs remove exactly the entrie
     const left = Object.fromEntries(Object.entries(beforeAllowlist).filter(([k]) => !all.includes(k)))
     assert.deepEqual(run(dir, { appliedThrough: '20270116000000', allowlist: left }).problems, [])
     // What stays ahead of member Production after the release: only the held waitlist invitations (20261224000000),
-    // besides the migrations written after the release (LATER).
-    assert.deepEqual([...new Set(Object.entries(left).filter(([k]) => !(k in LATER)).map(([, e]) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+    // besides the migrations written after the release (LATER, AFTER_WAVE2).
+    assert.deepEqual([...new Set(Object.entries(left).filter(([k]) => !(k in LATER) && !(k in AFTER_WAVE2)).map(([, e]) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
     // The allowlist left after that apply recording PR, until the Wave 2 apply was recorded.
-    assert.deepEqual(Object.keys(BEFORE_WAVE2_ALLOWLIST).sort(), Object.keys(left).sort())
+    assert.deepEqual(Object.keys(BEFORE_WAVE2_ALLOWLIST).sort(), Object.keys(left).filter((k) => !(k in AFTER_WAVE2)).sort())
     // The repository's allowlist now: that one without the Wave 2 entries (20270117000000, applied Dec 5).
     assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).filter((k) => !(k in LATER)).sort())
   } finally {
@@ -284,5 +297,5 @@ test('recording the Wave 2 apply makes exactly its entries stale', () => {
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(LATER).sort())
   assert.equal(r.problems.length, stale.length)
-  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).filter((e) => !Object.values(AFTER_WAVE2).includes(e)).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
 })

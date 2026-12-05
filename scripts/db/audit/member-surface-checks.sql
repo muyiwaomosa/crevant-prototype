@@ -491,6 +491,11 @@ begin
     expected := expected || array['public.app_post_label_options()', 'public.app_post_creator_labels(uuid)',
                                   'public.app_set_post_labels(uuid,text,text[],text)'];
   end if;
+  -- SP-UX-003 D7 (20270118100000): the Discover Topics list, a topic's posts and the People cards (members only, read only).
+  if to_regprocedure('public.app_discover_topics()') is not null then
+    expected := expected || array['public.app_discover_topics()', 'public.app_discover_topic_posts(text,integer)',
+                                  'public.app_discover_people_cards(text,text,integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

@@ -24,10 +24,12 @@ begin
     if not exists (select 1 from pg_trigger where tgrelid = 'social.shares'::regclass and tgname = 'shares_append_only' and tgenabled <> 'D') then bad := bad || 'shares editable'::text; end if;
     if not exists (select 1 from pg_trigger where tgrelid = 'social.shares'::regclass and tgname = 'events_shares') then bad := bad || 'share events missing'::text; end if;
   end if;
-  -- Discovery leaves out own, followed, muted and uncategorized posts, caps each creator, and gives reasons.
+  -- Discovery leaves out own, followed and muted posts, caps each creator, and gives reasons; it left out uncategorized
+  -- posts until D7 (20270118100000), which admits them and reads a post's creator subject (discover.post_subjects).
   foreach disc_src in array array[coalesce(disc_src, '')] loop
     if position('s.author_id <> v_uid' in disc_src) = 0 or position('social.follows' in disc_src) = 0 or position('social.mutes' in disc_src) = 0
-       or position('s.topic is not null' in disc_src) = 0 or position('e.nth <= 2' in disc_src) = 0 or position('Because you''''re interested in' in disc_src) = 0 then
+       or (position('s.topic is not null' in disc_src) = 0 and position('discover.post_subjects(' in disc_src) = 0)
+       or position('e.nth <= 2' in disc_src) = 0 or position('Because you''''re interested in' in disc_src) = 0 then
       bad := bad || 'discovery eligibility, fairness or reasons changed'::text;
     end if;
   end loop;

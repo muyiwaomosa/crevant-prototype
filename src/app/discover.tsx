@@ -1,50 +1,70 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
-import { Compass, Hash, Search, Users } from 'lucide-react'
+import { ArrowLeft, Compass, Hash, Search, Users } from 'lucide-react'
 import { EmptyState, SkeletonCard, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
-import { hueFor, type AppApi, type DiscoverEmptyReason, type DiscoverForYou, type DiscoverMember, type Post, type RankedDiscoverPost, type TieredPost, type Topic } from './api'
+import {
+  PEOPLE_REASON_TEXT,
+  discoverPeopleCardsOf,
+  discoverTopicPostsOf,
+  discoverTopicsOf,
+  type AppApi,
+  type DiscoverEmptyReason,
+  type DiscoverForYou,
+  type DiscoverPersonCard,
+  type DiscoverTopic,
+  type Post,
+  type RankedDiscoverPost,
+  type TieredPost,
+  type Topic,
+} from './api'
 import { useAppApi } from './AppApiContext'
-import { ErrorNote, MemberAvatarLink, PostItem } from './components'
-import { PersonSummary } from './profileDetails'
+import { ErrorNote, MemberAvatar, PostItem, profilePath } from './components'
+import { MemberCover } from './covers'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
 import { useFeaturesState } from './onboarding'
-import { PhotoThumb } from './media'
-import { VideoThumb } from './video'
-import { formatDuration } from './videoPrep'
-import { excerpt } from './tiles'
 import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
-import { OUTSIDE_INTERESTS_LABEL, creatorsToDiscover, forYouTiers, isActivityReason, matchingTopics, searchPostsWithTopics } from './discoverSearch'
+import { topicIcon } from './topicIcons'
+import { OUTSIDE_INTERESTS_LABEL, forYouTiers, isActivityReason, matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
 
 /**
- * Discover (SP-DESIGN-001: "find new value"), value and intent based
- * (20261203000000). One layout (SP-UX-003): the header, the search box and
- * three compact tabs, always in the same place; switching tabs or searching
- * changes only the results below. The tab is kept in the URL (?face=) so Back
- * and links work. Nothing about a search or a topic choice is stored.
- *
- * A search shows the open tab's kind of result only (SP-GAM-002 section 10),
- * and switching tabs keeps it: For you finds posts (by their words or their
- * topic, every eligible post of a topic the words name), People finds
- * members, Topics finds topics and their posts.
+ * Discover (SP-DESIGN-001: "find new value"), value and intent based. One
+ * layout (SP-UX-003): the header, the search box and three compact tabs,
+ * always in the same place; switching tabs or searching changes only the
+ * results below. The tab is kept in the URL (?face=) so Back and links work.
+ * Nothing about a search or a topic choice is stored.
  *
  * Each tab has one purpose and nothing from the others (UX-004-02):
- *  * For you: posts only, recommended by the server from the member's
- *    interests (relevance, recency and fair creator rotation; no popularity),
- *    each with why it is shown. Without interests: recent posts from across
- *    Splitpost, with a prompt to choose interests.
- *  * People: members to follow, those not followed yet first. No topics:
- *    a link from a topic (?interest=) narrows the list, said in one line.
- *  * Topics: the topics, and the chosen topic's posts (?topic=).
+ *  * For you: posts only, as Home shows them (the same post cards), each with
+ *    why it is shown. Eligible posts with or without a topic (founder decision
+ *    D7, 20270118100000); without interests, recent posts from across Splitpost.
+ *  * People: a grid of people to follow, each with their cover, what they post
+ *    about, what they say about themselves and why they are suggested (decided
+ *    on the server). No follower counts. A link from a topic (?interest=)
+ *    narrows the list, said in one line.
+ *  * Topics: a searchable grid of the topics, and the chosen topic's posts
+ *    (?topic=), whatever the member's own interests.
  *
  * Home stays relationship driven (people you follow); Discover stays
  * interest driven (people you don't follow yet).
  */
 const TABS = [
-  { key: 'for-you', label: 'For you', purpose: 'Discover content that matches your interests.' },
-  { key: 'creators', label: 'People', purpose: 'People to follow. Those who share your interests come first.' },
-  { key: 'content', label: 'Topics', purpose: 'Choose a topic to see its latest posts.' },
+  { key: 'for-you', label: 'For you', heading: null, purpose: 'Discover what matters to you.', placeholder: 'Find posts.' },
+  {
+    key: 'creators',
+    label: 'People',
+    heading: 'Find people worth following.',
+    purpose: 'Connect with people who enrich your life.',
+    placeholder: 'Find people.',
+  },
+  {
+    key: 'content',
+    label: 'Topics',
+    heading: 'Explore what matters to you.',
+    purpose: 'Find inspiration, knowledge and new possibilities.',
+    placeholder: 'Find a topic.',
+  },
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
@@ -56,6 +76,7 @@ export function DiscoverPage() {
   const [submitted, setSubmitted] = useState('')
   const requested = params.get('face')
   const tab: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : 'for-you'
+  const current = TABS.find((t) => t.key === tab) ?? TABS[0]
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   /** Opens a tab. A tab chosen by the member keeps the search (its results, for that tab); a link into a topic starts afresh. */
   function choose(key: TabKey, focus = false, extra?: Record<string, string>, keepSearch = false) {
@@ -86,14 +107,19 @@ export function DiscoverPage() {
     setQuery('')
     setSubmitted('')
   }
-  const openTopic = (slug: string) => choose('content', false, { topic: slug })
+  const openTopic = (id: string) => choose('content', false, { topic: id })
   return (
     <>
       {/* The approved preview's .view-head: the title, and what the open tab is for, 16px from the edge (the column gives 12). */}
       <div className="mb-2 grid gap-1 px-1">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Discover</h1>
+        {current.heading && (
+          <h2 className="font-display text-subhead font-extrabold tracking-[-0.01em] text-ink-900" data-testid="discover-heading">
+            {current.heading}
+          </h2>
+        )}
         <p className="text-body text-sp-muted" data-testid="discover-purpose">
-          {TABS.find((t) => t.key === tab)?.purpose}
+          {current.purpose}
         </p>
       </div>
       {/* The preview's .tabs: pills, the open one filled with ink; scrolls to the column's edge, the first pill 16px in. */}
@@ -119,7 +145,7 @@ export function DiscoverPage() {
           </button>
         ))}
       </div>
-      {/* Search (an approved feature the preview shows only as a pill): the same pill language, kept open so it is always one step away. */}
+      {/* Search, kept open so it is always one step away. Topics filters its grid as you type. */}
       <form onSubmit={search} role="search" className="mb-3 mt-1 flex gap-2">
         <label htmlFor="discover-search" className="sr-only">
           Search people, posts and topics
@@ -131,7 +157,7 @@ export function DiscoverPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="People, posts or topics"
+            placeholder={current.placeholder}
             className="block h-10 w-full rounded-full border border-ink-200 bg-card pl-10 pr-4 text-base text-ink-900 outline-none placeholder:text-sp-muted focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
           />
         </div>
@@ -140,27 +166,14 @@ export function DiscoverPage() {
         </button>
       </form>
       <div id="discover-panel" role="tabpanel" aria-labelledby={`discover-tab-${tab}`}>
-        {submitted ? (
-          <SearchResults
-            key={tab}
-            tab={tab}
-            query={submitted}
-            topics={topics}
-            onClear={clear}
-            onTopic={openTopic}
-            onTab={(key) => choose(key, false, undefined, true)}
-            api={api}
-          />
+        {tab === 'content' ? (
+          <ByTopic filter={query} onTopic={openTopic} onAll={() => choose('content', false, undefined, true)} />
+        ) : submitted ? (
+          <SearchResults key={tab} tab={tab} query={submitted} topics={topics} onClear={clear} onTab={(key) => choose(key, false, undefined, true)} api={api} />
+        ) : tab === 'creators' ? (
+          <Creators topics={topics} />
         ) : (
-          <>
-            {tab === 'creators' ? (
-              <Creators topics={topics} />
-            ) : tab === 'content' ? (
-              <ByTopic onTopic={openTopic} />
-            ) : (
-              <ForYou onBrowseTopics={() => choose('content')} />
-            )}
-          </>
+          <ForYou onBrowseTopics={() => choose('content')} />
         )}
       </div>
     </>
@@ -194,8 +207,6 @@ function useAsync<T>(load: () => Promise<T>, deps: unknown[], initial?: T) {
     data,
     error,
     setData,
-    /** Refreshes in place (after a follow): what is shown stays until the new data is in. */
-    reload: () => load().then(setData, setError),
     /** Starts again after an error, showing the loading state. */
     retry: () => setAttempt((n) => n + 1),
   }
@@ -229,12 +240,13 @@ function ReasonSpark() {
   )
 }
 
+/** Posts as Home shows them (the same post cards), each under the server's reason. */
 function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode; onOpen?: () => void }) {
   if (posts.length === 0) return <>{empty}</>
   return (
-    <ul className="space-y-3" onClickCapture={(e) => onOpen && (e.target as HTMLElement).closest('a') && onOpen()}>
+    <ul className="space-y-3" data-testid="discover-posts" onClickCapture={(e) => onOpen && (e.target as HTMLElement).closest('a') && onOpen()}>
       {posts.map((p) => (
-        <li key={p.id}>
+        <li key={p.id} data-testid="discover-post" data-reason={p.reason ?? ''}>
           {/* Why you're seeing this, from the server's own rule (no invented signal). */}
           {p.reason && (
             <p className="mb-2 flex items-center gap-1.5 px-1 text-caption text-sp-muted" data-testid="discover-reason">
@@ -247,7 +259,7 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
               )}
             </p>
           )}
-          <PostItem post={p} />
+          <PostItem post={p} linkState={{ from: 'discover', reason: p.reason ?? null }} />
         </li>
       ))}
     </ul>
@@ -258,12 +270,12 @@ function PostResults({ posts, empty, onOpen }: { posts: Post[]; empty: ReactNode
  * For you. While the goal_discover switch is on (SP-MVP-EXT-001 FR-01,
  * 16-DISCOVER-RANKING.md), the intentional ranking with the server's
  * explanation for each post; otherwise (also while the switches load, and
- * whenever the ranking is unavailable) today's For you, unchanged.
+ * whenever the ranking is unavailable) the progressive For you.
  */
 function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const api = useAppApi()
   const features = useFeaturesState()
-  // The switches load once per page load (usually already in): until then, today's first frame, fetching nothing.
+  // The switches load once per page load (usually already in): until then, the first frame, fetching nothing.
   if (features === undefined)
     return (
       <div data-testid="for-you">
@@ -275,29 +287,10 @@ function ForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   return <TieredForYou onBrowseTopics={onBrowseTopics} />
 }
 
-/**
- * For you as the intentional ranking (FR-01): the posts in the server's order,
- * each carrying its explanation ("Because you're into Leadership") to the
- * tile's name and the post page. No ranking happens here. Without
- * declarations the server answers in fallback mode (today's Discover with
- * today's reasons), said with a prompt to choose interests. Missing function
- * or the switch turned off since: today's For you.
- */
-function RankedForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
-  const api = useAppApi()
+/** UX-38: Back from a post shows the same feed (no refetch, so nothing moves) at the same place. */
+function useKeepPlace(cached: unknown) {
   const location = useLocation()
-  const back = useNavigationType() === 'POP'
   const scrollKey = `${SESSION_STORAGE_PREFIX}discover.scroll.${location.key}`
-  const [cached] = useState(() => (back ? cachedRanked(api) : undefined))
-  const feed = useAsync(
-    async () => {
-      const data = (await api.discoverForYou?.()) ?? null
-      rememberRanked(api, data)
-      return data
-    },
-    [api],
-    cached,
-  )
   const restored = useRef(false)
   useLayoutEffect(() => {
     if (restored.current || cached === undefined) return
@@ -311,9 +304,32 @@ function RankedForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
       }
     }
   }, [cached, scrollKey])
-  const keepPlace = () => writeScroll(scrollKey, window.scrollY)
+  return () => writeScroll(scrollKey, window.scrollY)
+}
+
+/**
+ * For you as the intentional ranking (FR-01): the posts in the server's order,
+ * each with its explanation ("Because you're into Leadership"). No ranking
+ * happens here. Without declarations the server answers in fallback mode,
+ * said with a prompt to choose interests. Missing function or the switch
+ * turned off since: the progressive For you.
+ */
+function RankedForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
+  const api = useAppApi()
+  const back = useNavigationType() === 'POP'
+  const [cached] = useState(() => (back ? cachedRanked(api) : undefined))
+  const feed = useAsync(
+    async () => {
+      const data = (await api.discoverForYou?.()) ?? null
+      rememberRanked(api, data)
+      return data
+    },
+    [api],
+    cached,
+  )
+  const keepPlace = useKeepPlace(cached)
   if (feed.data === null || (feed.data && !feed.data.available)) return <TieredForYou onBrowseTopics={onBrowseTopics} />
-  const posts = feed.data ? feed.data.items.map(asTile) : null
+  const posts = feed.data ? feed.data.items.map(withExplanation) : null
   const fallback = feed.data?.mode === 'fallback'
   return (
     <div data-testid="for-you" data-version="ranked" data-mode={feed.data?.mode ?? ''}>
@@ -328,21 +344,26 @@ function RankedForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
           </Link>
         </div>
       )}
-      {posts && posts.length === 0 && (
-        <div data-testid="for-you-empty" data-reason="">
-          <EmptyState
-            icon={<Compass className="size-7" />}
-            title="Nothing new for you yet"
-            body="No recent posts from people you don’t follow match what you chose yet. Browse a topic, or add more interests."
-            action={
-              <button type="button" onClick={onBrowseTopics} className={buttonClass('primary')}>
-                Browse topics
-              </button>
-            }
-          />
-        </div>
+      {posts && (
+        <PostResults
+          posts={posts}
+          onOpen={keepPlace}
+          empty={
+            <div data-testid="for-you-empty" data-reason="">
+              <EmptyState
+                icon={<Compass className="size-7" />}
+                title="Nothing new for you yet"
+                body="No recent posts from people you don’t follow match what you chose yet. Browse a topic, or add more interests."
+                action={
+                  <button type="button" onClick={onBrowseTopics} className={buttonClass('primary')}>
+                    Browse topics
+                  </button>
+                }
+              />
+            </div>
+          }
+        />
       )}
-      {posts && posts.length > 0 && <PostGrid posts={posts} onOpen={keepPlace} />}
       {feed.data && (
         <p className="mt-4 px-1 text-meta text-ink-600" data-testid="for-you-choices">
           {!fallback && 'Picked from what you chose, never from likes, views or points. '}
@@ -355,8 +376,8 @@ function RankedForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   )
 }
 
-/** A ranked item as a grid tile: the server's explanation is the reason the tile and the post page show. */
-function asTile(p: RankedDiscoverPost): TieredPost {
+/** A ranked item as a post: the server's explanation is the reason shown above it. */
+function withExplanation(p: RankedDiscoverPost): TieredPost {
   return { ...p, reason: p.explanation.text || p.reason }
 }
 
@@ -366,31 +387,29 @@ registerSessionCache(() => {
   rankedCache = null
 })
 function rememberRanked(api: AppApi, data: DiscoverForYou | null) {
-  rankedCache = { api, day: new Date().toISOString().slice(0, 10), data }
+  rankedCache = { api, day: utcDay(), data }
 }
 function cachedRanked(api: AppApi): DiscoverForYou | null | undefined {
-  return rankedCache && rankedCache.api === api && rankedCache.day === new Date().toISOString().slice(0, 10) ? rankedCache.data : undefined
+  return rankedCache && rankedCache.api === api && rankedCache.day === utcDay() ? rankedCache.data : undefined
 }
 
 /**
  * For you (SP-UX-001 UX-11), progressive: posts in the member's interests,
- * then, while those are fewer than 6, new posts outside them under a labelled
- * divider, each with the server's reason; then, while both together are
- * fewer than 6, creators to discover. An empty For you says the server's real
- * reason. Before the migration (null), today's For you.
+ * then new posts outside them under a labelled divider, each with the
+ * server's reason. Since D7 (20270118100000) posts without a topic are
+ * eligible too, so a member without interests sees every eligible post. An
+ * empty For you says the server's real reason. Before 20261231400000 (null),
+ * the first For you.
  */
 function TieredForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const api = useAppApi()
-  // UX-38: Back from a post shows the same grid (no refetch, so nothing moves) at the same place.
-  const location = useLocation()
   const back = useNavigationType() === 'POP'
-  const scrollKey = `${SESSION_STORAGE_PREFIX}discover.scroll.${location.key}`
   const [cached] = useState(() => (back ? cachedForYou(api) : undefined))
   const feed = useAsync(
     async () => {
       const [posts, reason, settings] = await Promise.all([api.discoverFeed(), api.discoverEmptyReason().catch(() => null), api.discoverSettings().catch(() => null)])
       // SP-UX-002 M6: while discover_affinity is on, the server mixes exploration posts in at fixed places (7, 14, 21, 28),
-      // so its order is shown as returned; while it is off (or before 20261231900000), the tiers as before.
+      // so its order is shown as returned; while it is off (or before 20261231900000), the tiers.
       const data = posts === null ? null : { posts, reason, serverOrder: settings?.available === true }
       rememberForYou(api, data)
       return data
@@ -398,24 +417,11 @@ function TieredForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
     [api],
     cached,
   )
-  const restored = useRef(false)
-  useLayoutEffect(() => {
-    if (restored.current || cached === undefined) return
-    restored.current = true
-    const y = readScroll(scrollKey)
-    if (y !== null) {
-      try {
-        window.scrollTo(0, y)
-      } catch {
-        /* scrolling is a nicety */
-      }
-    }
-  }, [cached, scrollKey])
-  const keepPlace = () => writeScroll(scrollKey, window.scrollY)
+  const keepPlace = useKeepPlace(cached)
   const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? null, [api])
   if (feed.data === null) return <LegacyForYou onBrowseTopics={onBrowseTopics} />
-  const noInterests = Array.isArray(mine.data) && mine.data.length === 0
   const tiers = feed.data ? forYouTiers(feed.data.posts) : null
+  const noInterests = Array.isArray(mine.data) && mine.data.length === 0
   const reason = feed.data?.reason ?? null
   const empty = !!tiers && tiers.inInterests.length + tiers.outside.length === 0
   return (
@@ -425,21 +431,18 @@ function TieredForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
       {feed.data === undefined && feed.error === null && <PostsLoading label="Finding posts for you…" />}
       {tiers && noInterests && !empty && <ChooseInterests />}
       {tiers && empty && <ForYouEmpty reason={reason} noInterests={noInterests} onBrowseTopics={onBrowseTopics} />}
-      {tiers && feed.data?.serverOrder && !empty && <PostGrid posts={feed.data.posts} onOpen={keepPlace} />}
-      {tiers && !feed.data?.serverOrder && tiers.inInterests.length > 0 && <PostGrid posts={tiers.inInterests} onOpen={keepPlace} />}
+      {tiers && feed.data?.serverOrder && !empty && <PostResults posts={feed.data.posts} onOpen={keepPlace} empty={null} />}
+      {tiers && !feed.data?.serverOrder && tiers.inInterests.length > 0 && <PostResults posts={tiers.inInterests} onOpen={keepPlace} empty={null} />}
       {tiers && !feed.data?.serverOrder && tiers.outside.length > 0 && (
         <section aria-labelledby="for-you-outside" className={tiers.inInterests.length > 0 ? 'mt-6' : undefined} data-testid="for-you-outside">
-          <TierDivider id="for-you-outside">{OUTSIDE_INTERESTS_LABEL}</TierDivider>
-          <PostGrid posts={tiers.outside} onOpen={keepPlace} />
+          {/* Without interests every post is outside them: no divider then, the prompt above says why. */}
+          {!(noInterests && tiers.inInterests.length === 0) && <TierDivider id="for-you-outside">{OUTSIDE_INTERESTS_LABEL}</TierDivider>}
+          <PostResults posts={tiers.outside} onOpen={keepPlace} empty={null} />
         </section>
       )}
-      {tiers && tiers.wantsPeople && <CreatorsToDiscover spaced={!empty} />}
     </div>
   )
 }
-
-// ---------------------------------------------------------------------------
-// UX-38: For you as a grid.
 
 type ForYouData = { posts: TieredPost[]; reason: DiscoverEmptyReason | null; serverOrder?: boolean } | null
 /** The last For you this tab loaded: for this account (api) and this UTC day only; cleared on sign-out. */
@@ -468,70 +471,6 @@ function writeScroll(key: string, y: number) {
   } catch {
     /* storage blocked: Back starts at the top */
   }
-}
-
-/** Text tiles in the brand's three grounds, each with the ink that reads on it (WCAG AA and better). */
-export const TEXT_TILE_TONES = [
-  { name: 'cobalt', bg: '#2447a6', fg: '#faf7f1', edge: undefined },
-  { name: 'ivory', bg: '#faf7f1', fg: '#1b2430', edge: '#e4ddcf' },
-  { name: 'seafoam', bg: '#e7f4f1', fg: '#1f5c50', edge: undefined },
-] as const
-export const textTileTone = (id: string) => TEXT_TILE_TONES[hueFor(id) % TEXT_TILE_TONES.length]
-
-/**
- * The For you grid (UX-38): square tiles, 2px apart, three across on a phone
- * and more as the column widens. Photos show their feed copy, videos their
- * poster (or first frame) with the play mark and length, text posts their
- * first lines and the creator on a branded ground. Each tile opens the full
- * post with its actions; the server's reason travels with it.
- */
-function PostGrid({ posts, onOpen }: { posts: TieredPost[]; onOpen: () => void }) {
-  return (
-    <div className="@container -mx-3 desk:mx-0">
-      <ul className="grid grid-cols-3 gap-0.5 overflow-hidden @[36rem]:grid-cols-4 @[44rem]:grid-cols-5 desk:rounded-card" data-testid="discover-grid" onClickCapture={(e) => (e.target as HTMLElement).closest('a') && onOpen()}>
-        {posts.map((p) => (
-          <li key={p.id}>
-            <DiscoverTile post={p} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function DiscoverTile({ post }: { post: TieredPost }) {
-  const kind = post.media?.kind
-  const tone = textTileTone(post.id)
-  const name = post.author.displayName
-  const text = kind ? '' : excerpt(post.body, 160)
-  // The tile's name holds what it shows (WCAG 2.5.3), then why it is here.
-  const length = post.media?.kind === 'video' ? `, ${formatDuration(post.media.durationMs)}` : ''
-  const shown = kind ? `${kind === 'photo' ? 'Photo post' : 'Video post'}${length} by ${name}${post.body ? `: ${excerpt(post.body, 80)}` : ''}` : `${text} ${name}`
-  const label = post.reason ? `${shown}. ${post.reason}` : shown
-  return (
-    <Link
-      to={`/app/post/${post.id}`}
-      state={{ from: 'discover', reason: post.reason ?? null }}
-      aria-label={label}
-      data-testid="discover-tile"
-      data-kind={kind ?? 'text'}
-      data-reason={post.reason ?? ''}
-      className="@container relative block aspect-square overflow-hidden bg-ink-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-spark-400"
-      style={kind ? undefined : { background: tone.bg, color: tone.fg, boxShadow: tone.edge ? `inset 0 0 0 1px ${tone.edge}` : undefined }}
-    >
-      {kind === 'photo' && <PhotoThumb post={post} />}
-      {kind === 'video' && <VideoThumb post={post} />}
-      {!kind && (
-        <span aria-hidden="true" className="absolute inset-0 flex flex-col justify-between gap-1 overflow-hidden p-2.5 @[10rem]:p-3.5" data-tone={tone.name}>
-          <span data-testid="tile-text" className="line-clamp-4 font-display text-meta font-bold leading-[1.28] break-words @[8.5rem]:line-clamp-5 @[8.5rem]:text-sm @[11rem]:line-clamp-6 @[11rem]:text-body">
-            {text}
-          </span>
-          {/* A space between the text and the name, so the visible text reads as the tile's name does (WCAG 2.5.3); flex drops it from the layout. */}{' '}
-          <span className="truncate text-caption font-semibold opacity-90 @[11rem]:text-meta">{name}</span>
-        </span>
-      )}
-    </Link>
-  )
 }
 
 /** A labelled divider between the tiers: the label is the section's heading. */
@@ -571,7 +510,11 @@ function ChooseInterests() {
   )
 }
 
-/** The server's reason For you is empty (app_discover_empty_reason), in the approved words. */
+/**
+ * The server's reason For you is empty (app_discover_empty_reason), in the
+ * approved words. no_topics is answered only by a database before D7
+ * (20270118100000), which left posts without a topic out.
+ */
 export const EMPTY_REASON_TEXT: Record<Exclude<DiscoverEmptyReason, 'outside_interests_only'>, { title: string; body: string }> = {
   follows_everyone: { title: 'You’re all caught up', body: 'You follow everyone on Splitpost so far. Their posts are in Home.' },
   no_recent_posts: { title: 'Quiet for now', body: 'Nobody you don’t follow has posted in the last 30 days.' },
@@ -621,99 +564,6 @@ function ForYouEmpty({ reason, noInterests, onBrowseTopics }: { reason: Discover
   )
 }
 
-/**
- * Creators to discover (UX-11 tier 3): people the member doesn't follow
- * (app_discover_people), those who share their interests first, each with the
- * reason and Follow. The list is fixed once loaded, so a follow doesn't move
- * the row away; it shows "Following" in place.
- */
-function CreatorsToDiscover({ spaced }: { spaced: boolean }) {
-  const api = useAppApi()
-  const topics = useTopicList()
-  const list = useAsync(async () => creatorsToDiscover(await api.discover('')), [api])
-  const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? [], [api])
-  if (list.error !== null || !list.data || list.data.length === 0) return null
-  return (
-    <section aria-labelledby="for-you-creators" className={spaced ? 'mt-6' : 'mt-4'} data-testid="for-you-creators">
-      <h2 id="for-you-creators" className="pt-2 font-display text-subhead font-extrabold tracking-[-0.01em] text-ink-900">
-        Creators to discover
-      </h2>
-      {/* The preview's .creator-row: 150px cards that scroll sideways and snap. */}
-      <ul className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-2.5 relative overflow-x-auto px-3 pb-3 pt-1.5 desk:mx-0 desk:px-0">
-        {list.data.map((m) => (
-          <li key={m.id} className="w-[150px] flex-none snap-start">
-            <CreatorCard member={m} reason={creatorReason(m, topics, mine.data)} onChange={(next) => list.setData((xs) => xs?.map((x) => (x.id === m.id ? { ...x, ...next } : x)))} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/** Why this creator: an interest you share, else what they post about, else that they are new. */
-export function creatorReason(m: DiscoverMember, topics: Topic[] | null | undefined, mine: string[] | undefined): string {
-  const label = (slug: string) => topics?.find((t) => t.slug === slug)?.label
-  const theirs = m.details?.topics ?? []
-  const shared = theirs.find((t) => mine?.includes(t))
-  const pick = (shared && label(shared)) || (theirs[0] && label(theirs[0]))
-  if (pick) return `Posts about ${pick}`
-  return m.postCount === 0 ? 'New to Splitpost' : `${m.postCount} ${m.postCount === 1 ? 'post' : 'posts'}`
-}
-
-/** The preview's .creator card: picture, name, the reason and Follow, which turns to Following. */
-function CreatorCard({ member, reason, onChange }: { member: DiscoverMember; reason: string; onChange: (next: { followedByMe: boolean; inMyClique: boolean }) => void }) {
-  const api = useAppApi()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
-  const following = member.followedByMe
-  async function toggle() {
-    if (busy) return
-    setBusy(true)
-    setError(false)
-    try {
-      if (following) await api.unfollow(member.id)
-      else await api.follow(member.id, 'discover')
-      onChange({ followedByMe: !following, inMyClique: following ? false : member.inMyClique })
-    } catch {
-      setError(true)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="grid h-full justify-items-center gap-1.5 rounded-[18px] border border-hairline bg-card px-3 py-3.5 text-center" data-testid="person-row">
-      <MemberAvatarLink member={member} size={56} />
-      <div className="min-w-0 max-w-full">
-        <p className="truncate text-sm font-semibold text-ink-900">
-          <Link to={`/app/u/${member.username}`} className="hover:underline">
-            {member.displayName}
-          </Link>
-        </p>
-        <p className="line-clamp-2 text-caption text-sp-muted" data-testid="person-reason">
-          {reason}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => void toggle()}
-        disabled={busy}
-        aria-pressed={following}
-        aria-label={following ? `Following ${member.displayName}, tap to unfollow` : `Follow ${member.displayName}`}
-        className={`relative min-h-[34px] rounded-full px-3.5 py-1.5 text-meta font-semibold transition-colors duration-200 ease-out before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] disabled:opacity-60 ${
-          following ? 'bg-brand-600 text-paper' : 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40'
-        }`}
-      >
-        {following ? 'Following' : 'Follow'}
-      </button>
-      {error && (
-        <p role="alert" className="text-caption text-danger">
-          Try again
-        </p>
-      )}
-    </div>
-  )
-}
-
 /** For you before the progressive feed (20261231400000): recommended posts only. */
 function LegacyForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   const api = useAppApi()
@@ -724,14 +574,7 @@ function LegacyForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   return (
     <div data-testid="for-you">
       <DiscoverGoalHint />
-      {noInterests && posts.data && posts.data.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-50 px-4 py-3 text-meta text-brand-900 ring-1 ring-brand-100" data-testid="for-you-no-interests">
-          <span className="min-w-0 flex-1">You haven’t chosen any interests yet, so these are recent posts from across Splitpost.</span>
-          <Link to="/app/profile?edit=1" className={buttonClass('secondary', 'sm')}>
-            Choose your interests
-          </Link>
-        </div>
-      )}
+      {noInterests && posts.data && posts.data.length > 0 && <ChooseInterests />}
       {posts.error !== null && <Failed error={posts.error} onRetry={posts.retry} />}
       {posts.data === undefined && posts.error === null && <Loading>Finding posts for you…</Loading>}
       {posts.data === null && <Message tone="info">Suggested posts aren't available yet. Try People or Topics.</Message>}
@@ -765,19 +608,16 @@ function LegacyForYou({ onBrowseTopics }: { onBrowseTopics: () => void }) {
   )
 }
 
-function chip(on: boolean) {
-  // No colour transition: a chip just chosen is measured (and read) in its final colours at once.
-  return `inline-flex h-9 items-center rounded-full px-3.5 text-sm font-semibold ring-1 ${
-    on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink-800 ring-ink-200 hover:bg-ink-50'
-  }`
-}
+// ---------------------------------------------------------------------------
+// People (SP-UX-003 D7, 20270118100000).
 
 /**
- * People not followed yet first, in the server's order (shared interests,
- * then recent posting); people already followed after them. The order is
- * fixed when the list first loads, so a follow doesn't move the row away.
+ * People not followed yet first, in the server's order (why they are
+ * suggested, then shared interests and recent posting); people already
+ * followed after them. The order is fixed when the list first loads, so a
+ * follow doesn't move the card away.
  */
-function useNotFollowedFirst(people: DiscoverMember[] | null | undefined, key: string) {
+function useNotFollowedFirst<T extends { id: string; followedByMe: boolean }>(people: T[] | null | undefined, key: string) {
   const order = useRef<{ key: string; ids: string[] } | null>(null)
   if (!people) {
     // Loading (a new interest): the next list sets the order afresh.
@@ -788,7 +628,7 @@ function useNotFollowedFirst(people: DiscoverMember[] | null | undefined, key: s
     order.current = { key, ids: [...people.filter((m) => !m.followedByMe), ...people.filter((m) => m.followedByMe)].map((m) => m.id) }
   }
   const ids = order.current.ids
-  const rank = (m: DiscoverMember) => {
+  const rank = (m: T) => {
     const i = ids.indexOf(m.id)
     return i === -1 ? ids.length : i
   }
@@ -796,17 +636,16 @@ function useNotFollowedFirst(people: DiscoverMember[] | null | undefined, key: s
 }
 
 /**
- * People: members to follow, those who share your interests first. People
- * only: topics are on Topics (SP-GAM-002 section 10). Getting started on Home
- * and a topic's "People into" link open it narrowed to that interest
- * (?interest=), said in one line with a way back to everyone.
+ * People: a grid of people to follow, those who match your interests first.
+ * People only: topics are on Topics. A topic's "People into" link opens it
+ * narrowed to that interest (?interest=), said in one line with a way back
+ * to everyone.
  */
 function Creators({ topics }: { topics: Topic[] | null }) {
   const api = useAppApi()
   const [params, setParams] = useSearchParams()
   const topic = params.get('interest') ?? ''
-  const list = useAsync(() => api.discover('', topic || undefined), [api, topic])
-  const mine = useAsync(async () => (await api.myDetails().catch(() => null))?.topics ?? [], [api])
+  const list = useAsync(() => discoverPeopleCardsOf(api, '', topic || undefined), [api, topic])
   const people = useNotFollowedFirst(list.data, topic)
   const topicLabel = topics?.find((t) => t.slug === topic)?.label
   function everyone() {
@@ -841,31 +680,32 @@ function Creators({ topics }: { topics: Topic[] | null }) {
           }
         />
       )}
-      {people && people.length > 0 && <People people={people} topics={topics} myTopics={mine.data} onChange={list.reload} />}
+      {people && people.length > 0 && <PeopleGrid people={people} onChange={(id, next) => list.setData((xs) => xs?.map((x) => (x.id === id ? { ...x, ...next } : x)))} />}
     </div>
   )
 }
 
-function People({
+/** The People grid: 2 across on a phone, 3 on a tablet, up to 4 on a wide screen. */
+function PeopleGrid({
   people,
-  topics,
-  myTopics,
   onChange,
-  fromSearch = false,
+  source = 'discover',
   onOpen,
 }: {
-  people: DiscoverMember[]
-  topics: Topic[] | null
-  myTopics?: string[]
-  onChange: () => void
-  fromSearch?: boolean
+  people: DiscoverPersonCard[]
+  onChange: (id: string, next: { followedByMe: boolean; inMyClique: boolean }) => void
+  source?: 'discover' | 'search'
   onOpen?: () => void
 }) {
   return (
-    <ul className="divide-y divide-ink-100" onClickCapture={(e) => onOpen && (e.target as HTMLElement).closest('a') && onOpen()}>
+    <ul
+      className="grid grid-cols-2 gap-3 md:grid-cols-3 wide:grid-cols-4"
+      data-testid="people-grid"
+      onClickCapture={(e) => onOpen && (e.target as HTMLElement).closest('a') && onOpen()}
+    >
       {people.map((m) => (
         <li key={m.id}>
-          <PersonSummary member={m} topics={topics} myTopics={myTopics} onChange={onChange} source={fromSearch ? 'search' : 'discover'} variant="row" />
+          <PersonCard person={m} source={source} onChange={(next) => onChange(m.id, next)} />
         </li>
       ))}
     </ul>
@@ -873,119 +713,242 @@ function People({
 }
 
 /**
- * Topics: every topic, and the chosen topic's posts (?topic=), from people you
- * don't follow yet (Home has the people you follow), with the same fair
- * rotation as For you. Choosing a topic is counted (no member, no words).
+ * A person: their cover (or the branded default) with the picture over its
+ * lower edge, their name, up to two topics they post about, what they say
+ * about themselves (why follow, else bio) and why they are suggested; Follow.
+ * The whole card opens the profile; Follow only follows.
  */
-function ByTopic({ onTopic }: { onTopic: (slug: string) => void }) {
+function PersonCard({ person, source, onChange }: { person: DiscoverPersonCard; source: 'discover' | 'search'; onChange: (next: { followedByMe: boolean; inMyClique: boolean }) => void }) {
+  const api = useAppApi()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const following = person.followedByMe
+  const to = profilePath(person)
+  const shown = person.postingTopics.slice(0, 2)
+  const more = person.postingTopics.length - shown.length
+  async function toggle(e: MouseEvent<HTMLButtonElement>) {
+    // Following never opens the profile.
+    e.preventDefault()
+    e.stopPropagation()
+    if (busy) return
+    setBusy(true)
+    setError(false)
+    try {
+      if (following) await api.unfollow(person.id)
+      else await api.follow(person.id, source)
+      onChange({ followedByMe: !following, inMyClique: following ? false : person.inMyClique })
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <article
+      className="relative flex h-full flex-col overflow-hidden rounded-[18px] border border-hairline bg-card text-center transition-shadow duration-150 ease-out focus-within:ring-2 focus-within:ring-brand-300 hover:shadow-sm"
+      data-testid="person-row"
+      data-reason={person.reason}
+    >
+      {/* A short strip of the cover, so the words below have room. */}
+      <div className="h-14 w-full overflow-hidden" aria-hidden="true">
+        <MemberCover id={person.id} name={person.displayName} />
+      </div>
+      <div className="-mt-7 flex justify-center">
+        <span className="rounded-full bg-card p-[3px]">
+          <MemberAvatar member={person} size={52} />
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col items-center gap-1.5 px-3 pb-3 pt-1">
+        <h3 className="max-w-full truncate text-sm font-semibold text-ink-900">
+          {to ? (
+            <Link to={to} className="after:absolute after:inset-0 after:content-[''] focus:outline-none" data-testid="person-link">
+              {person.displayName}
+            </Link>
+          ) : (
+            person.displayName
+          )}
+        </h3>
+        {shown.length > 0 && (
+          <ul className="flex max-w-full flex-wrap justify-center gap-1" aria-label="Posts about" data-testid="person-topics">
+            {shown.map((t) => {
+              const Icon = topicIcon(t.id)
+              return (
+                <li key={t.id} className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-semibold text-brand-700">
+                  <Icon className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t.label}</span>
+                </li>
+              )
+            })}
+            {more > 0 && (
+              <li className="rounded-full bg-ink-100 px-2 py-0.5 text-caption font-semibold text-ink-700" aria-label={`and ${more} more`}>
+                +{more}
+              </li>
+            )}
+          </ul>
+        )}
+        {person.statement && (
+          <p className="line-clamp-4 text-caption text-ink-700 break-words" data-testid="person-statement" data-source={person.statementSource ?? ''}>
+            {person.statement}
+          </p>
+        )}
+        <p className="mt-auto flex items-center justify-center gap-1 pt-1 text-caption text-sp-muted" data-testid="person-reason">
+          <ReasonSpark />
+          <span>{PEOPLE_REASON_TEXT[person.reason]}</span>
+        </p>
+        <button
+          type="button"
+          onClick={(e) => void toggle(e)}
+          disabled={busy}
+          aria-pressed={following}
+          aria-label={following ? `Following ${person.displayName}, tap to unfollow` : `Follow ${person.displayName}`}
+          className={`relative z-10 min-h-[38px] w-full rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200 ease-out disabled:opacity-60 ${
+            following ? 'bg-sp-secondary-tint text-brand-700 hover:bg-sp-secondary/40' : 'bg-brand-600 text-paper hover:bg-brand-700'
+          }`}
+          data-testid="person-follow"
+        >
+          {following ? 'Following' : 'Follow'}
+        </button>
+        {error && (
+          <p role="alert" className="relative z-10 text-caption text-danger">
+            Try again
+          </p>
+        )}
+      </div>
+    </article>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Topics (SP-UX-003 D7, 20270118100000).
+
+/** The topic a link names: by its id, or by its legacy slug (links from before the taxonomy). */
+function findTopic(topics: DiscoverTopic[] | null | undefined, wanted: string): DiscoverTopic | undefined {
+  if (!wanted || !topics) return undefined
+  return topics.find((t) => t.id === wanted) ?? topics.find((t) => t.legacySlug === wanted)
+}
+
+/**
+ * Topics: a searchable grid of the topics (the taxonomy's subjects, or the
+ * 17 legacy topics before it), and the chosen topic's posts (?topic=) from
+ * people you don't follow yet, whatever your own interests. Choosing a topic
+ * is counted (no member, no words).
+ */
+function ByTopic({ filter, onTopic, onAll }: { filter: string; onTopic: (id: string) => void; onAll: () => void }) {
   const api = useAppApi()
   const [params] = useSearchParams()
-  const list = useAsync(() => api.topics(), [api])
+  const list = useAsync(() => discoverTopicsOf(api), [api])
   const topics = list.data
-  const requested = params.get('topic') ?? ''
-  const current = topics?.find((t) => t.slug === requested)
-  const topic = current?.slug ?? ''
-  const posts = useAsync(async () => (topic ? api.discoverPosts(topic) : undefined), [api, topic])
-  // Measurement (20261204000000): one count per topic chosen, with whether it found anything.
+  const current = findTopic(topics, params.get('topic') ?? '')
+  const posts = useAsync(async () => (current ? discoverTopicPostsOf(api, current) : undefined), [api, current?.id])
+  const words = normalizeSearch(filter)
+  // Measurement (20261204000000): one count per topic chosen, with whether it found anything (legacy topics only).
   useEffect(() => {
-    if (topic && posts.data) void api.noteSearch('focus', posts.data.length > 0, topic).catch(() => undefined)
-  }, [api, topic, posts.data])
+    if (current && posts.data) void api.noteSearch('focus', posts.data.length > 0, current.legacySlug ?? undefined).catch(() => undefined)
+  }, [api, current, posts.data])
   if (list.error !== null) return <Failed error={list.error} onRetry={list.retry} />
   if (topics === undefined) return <Loading>Loading topics…</Loading>
   if (!topics || topics.length === 0) return <Message tone="info">Topics aren't available yet.</Message>
-  return (
-    <div data-testid="topics">
-      <fieldset className="mb-4">
-        <legend className="mb-2 text-sm font-semibold text-ink-800">Choose a topic</legend>
-        <div className="flex flex-wrap gap-2">
-          {topics.map((t) => (
-            <button key={t.slug} type="button" aria-pressed={topic === t.slug} onClick={() => onTopic(t.slug)} className={chip(topic === t.slug)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      {!current && (
-        <EmptyState
-          icon={<Hash className="h-7 w-7" />}
-          title="Pick a topic"
-          body="Pick a topic to see its latest posts from people you don’t follow yet."
-        />
-      )}
-      {current && (
-        <section aria-labelledby="topic-posts-title">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="topic-posts-title" className="text-body font-bold text-ink-900">
-              Latest in {current.label}
-            </h2>
-            <Link to={`/app/discover?face=creators&interest=${current.slug}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 underline">
+  if (current && !words)
+    return (
+      <section aria-labelledby="topic-posts-title" data-testid="topic-posts">
+        <button type="button" onClick={onAll} className={`${buttonClass('ghost', 'sm')} mb-2 -ml-2`}>
+          <ArrowLeft className="size-4" aria-hidden="true" /> All topics
+        </button>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="topic-posts-title" className="flex items-center gap-2 text-body font-bold text-ink-900">
+            <TopicGlyph id={current.id} /> Latest in {current.label}
+          </h2>
+          {current.legacySlug && (
+            <Link to={`/app/discover?face=creators&interest=${current.legacySlug}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 underline">
               <Users className="h-4 w-4" aria-hidden="true" /> People into {current.label}
             </Link>
-          </div>
-          {posts.error !== null && <Failed error={posts.error} onRetry={posts.retry} />}
-          {posts.data === undefined && posts.error === null && <Loading>Finding posts in {current.label}…</Loading>}
-          {posts.data === null && <Message tone="info">Browsing posts by topic isn't available yet.</Message>}
-          {posts.data && (
-            <PostResults
-              posts={posts.data}
-              onOpen={() => void api.noteSearchSelection('focus', topic).catch(() => undefined)}
-              empty={
-                <EmptyState
-                  icon={<Compass className="h-7 w-7" />}
-                  title={`Nothing new in ${current.label}`}
-                  body={`No recent posts in ${current.label} from people you don’t follow yet. Posts from people you follow are on Home. Try another topic.`}
-                />
-              }
-            />
           )}
-        </section>
+        </div>
+        {posts.error !== null && <Failed error={posts.error} onRetry={posts.retry} />}
+        {posts.data === undefined && posts.error === null && <Loading>Finding posts in {current.label}…</Loading>}
+        {posts.data === null && <Message tone="info">Browsing posts by topic isn't available yet.</Message>}
+        {posts.data && (
+          <PostResults
+            posts={posts.data}
+            onOpen={() => void api.noteSearchSelection('focus', current.legacySlug ?? undefined).catch(() => undefined)}
+            empty={
+              <EmptyState
+                icon={<Compass className="h-7 w-7" />}
+                title={`Nothing new in ${current.label}`}
+                body={`No recent posts in ${current.label} from people you don’t follow yet. Posts from people you follow are on Home. Try another topic.`}
+              />
+            }
+          />
+        )}
+      </section>
+    )
+  const shown = words ? topics.filter((t) => normalizeSearch(t.label).includes(words)) : topics
+  return (
+    <div data-testid="topics">
+      {shown.length === 0 ? (
+        <EmptyState icon={<Search className="h-7 w-7" />} title="No topic found" body={`No topic matches "${filter.trim()}". Try another word.`} />
+      ) : (
+        <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-3" aria-label="Topics" data-testid="topic-grid">
+          {shown.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                aria-pressed={current?.id === t.id}
+                onClick={() => onTopic(t.id)}
+                className="flex min-h-[56px] w-full items-center gap-2.5 rounded-[14px] border border-hairline bg-card px-3 py-2.5 text-left text-sm font-semibold text-ink-900 transition-colors duration-150 ease-out hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                data-testid="topic-card"
+              >
+                <TopicGlyph id={t.id} />
+                <span className="min-w-0 flex-1 break-words">{t.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
+  )
+}
+
+function TopicGlyph({ id }: { id: string }) {
+  const Icon = topicIcon(id)
+  return (
+    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-sp-secondary-tint text-brand-700" aria-hidden="true">
+      <Icon className="size-4" />
+    </span>
   )
 }
 
 /**
  * Search results for the open tab only (SP-GAM-002 section 10): For you,
  * posts (by their words, or every eligible post of a topic the words name);
- * People, members; Topics, the topics the words name and their posts.
- * Switching tabs keeps the search. One count per search and tab (no words,
- * no member), with the approved topic it matched.
+ * People, people as cards. Topics filters its own grid. Switching tabs keeps
+ * the search. One count per search and tab (no words, no member), with the
+ * approved topic it matched.
  */
 function SearchResults({
   tab,
   query,
   topics,
   onClear,
-  onTopic,
   onTab,
   api,
 }: {
-  tab: TabKey
+  tab: Exclude<TabKey, 'content'>
   query: string
   topics: Topic[] | null
   onClear: () => void
-  onTopic: (slug: string) => void
   onTab: (key: TabKey) => void
-  api: ReturnType<typeof useAppApi>
+  api: AppApi
 }) {
   const matched = matchingTopics(topics, query)
   const topicKey = matched.map((t) => t.slug).join(',')
   const wantsPeople = tab === 'creators'
-  const people = useAsync(async () => (wantsPeople ? api.discover(query) : []), [api, query, wantsPeople])
-  const posts = useAsync(async () => {
-    if (wantsPeople) return []
-    const found = await searchPostsWithTopics(api, query, matched)
-    // Topics: the named topics' posts only.
-    return tab === 'content' && found ? found.filter((p) => !!p.topic && matched.some((t) => t.slug === p.topic)) : found
-  }, [api, query, tab, topicKey])
-  const mine = useAsync(async () => (wantsPeople ? ((await api.myDetails().catch(() => null))?.topics ?? []) : []), [api, wantsPeople])
+  const people = useAsync(async () => (wantsPeople ? discoverPeopleCardsOf(api, query) : []), [api, query, wantsPeople])
+  const posts = useAsync(async () => (wantsPeople ? [] : searchPostsWithTopics(api, query, matched)), [api, query, tab, topicKey])
   const done = people.data !== undefined && posts.data !== undefined
   // Measurement (20261204000000): the approved topic it matched, when exactly one.
   const topicSlug = matched.length === 1 ? matched[0].slug : undefined
-  const shownTopics = tab === 'content' ? matched : []
-  const peopleFound = people.data?.length ?? 0
-  const postsFound = posts.data?.length ?? 0
-  const found = peopleFound + postsFound + shownTopics.length > 0
+  const found = (people.data?.length ?? 0) + (posts.data?.length ?? 0) > 0
   const counted = useRef('')
   useEffect(() => {
     // Once per search and tab, when its results are in.
@@ -1001,7 +964,7 @@ function SearchResults({
     <div className="space-y-6" data-testid={`search-${tab}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-ink-700" aria-live="polite">
-          {tab === 'creators' ? 'People' : tab === 'content' ? 'Topics' : 'Posts'} for <strong>“{query}”</strong>
+          {wantsPeople ? 'People' : 'Posts'} for <strong>“{query}”</strong>
         </p>
         <button type="button" onClick={onClear} className={buttonClass('ghost', 'sm')}>
           Clear search
@@ -1011,7 +974,7 @@ function SearchResults({
       {people.error !== null && <ErrorNote error={people.error} />}
       {posts.error !== null && <ErrorNote error={posts.error} />}
       {posts.data === null && <Message tone="info">Searching posts isn't available yet. Try People.</Message>}
-      {nothing && tab === 'creators' && (
+      {nothing && wantsPeople && (
         <EmptyState
           icon={<Search className="h-7 w-7" />}
           title="Nothing found"
@@ -1023,58 +986,38 @@ function SearchResults({
           }
         />
       )}
-      {nothing && tab !== 'creators' && (
+      {nothing && !wantsPeople && (
         <EmptyState
           icon={<Search className="h-7 w-7" />}
           title="Nothing found"
-          body={
-            tab === 'content'
-              ? `No topic matches "${query}". Try a topic's name, or search posts in For you.`
-              : `No posts match "${query}". Try another word, or search People.`
-          }
+          body={`No posts match "${query}". Try another word, or search People.`}
           action={
-            <button type="button" onClick={() => onTab(tab === 'content' ? 'for-you' : 'creators')} className={buttonClass('secondary')}>
-              {tab === 'content' ? 'Search posts' : 'Search people'}
+            <button type="button" onClick={() => onTab('creators')} className={buttonClass('secondary')}>
+              Search people
             </button>
           }
         />
       )}
-      {shownTopics.length > 0 && (
-        <section aria-labelledby="results-topics">
-          <h2 id="results-topics" className="mb-2 font-display text-body font-bold text-ink-900">
-            Topics
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {shownTopics.map((t) => (
-              <li key={t.slug}>
-                <button type="button" onClick={() => onTopic(t.slug)} className={chip(false)}>
-                  {t.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {tab === 'creators' && people.data && people.data.length > 0 && (
+      {wantsPeople && people.data && people.data.length > 0 && (
         <section aria-labelledby="results-people">
-          <h2 id="results-people" className="mb-2 font-display text-body font-bold text-ink-900">
+          <h2 id="results-people" className="sr-only">
             People
           </h2>
-          <People people={people.data} topics={topics} myTopics={mine.data} onChange={people.reload} fromSearch onOpen={opened} />
+          <PeopleGrid
+            people={people.data}
+            source="search"
+            onOpen={opened}
+            onChange={(id, next) => people.setData((xs) => xs?.map((x) => (x.id === id ? { ...x, ...next } : x)))}
+          />
         </section>
       )}
-      {tab !== 'creators' && posts.data && posts.data.length > 0 && (
+      {!wantsPeople && posts.data && posts.data.length > 0 && (
         <section aria-labelledby="results-posts">
-          <h2 id="results-posts" className="mb-2 font-display text-body font-bold text-ink-900">
+          <h2 id="results-posts" className="sr-only">
             Posts
           </h2>
           <PostResults posts={posts.data} empty={null} onOpen={opened} />
         </section>
-      )}
-      {tab === 'content' && done && shownTopics.length > 0 && postsFound === 0 && posts.data !== null && (
-        <p className="text-sm text-ink-600" data-testid="search-topics-no-posts">
-          No posts in {shownTopics.length === 1 ? shownTopics[0].label : 'these topics'} yet.
-        </p>
       )}
     </div>
   )

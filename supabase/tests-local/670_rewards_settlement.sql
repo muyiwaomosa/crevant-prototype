@@ -24,6 +24,9 @@ select to_regprocedure('sim.close_month_consolidated(date, text)') is not null a
 \endif
 \o /dev/null
 begin;
+-- L is about reading-v1 as 20270117000000 left it in force; once 20270118000000 puts reading-v3 in force (in force
+-- before and after the handover, 690_reading_v3.sql), reading-v1 is put back for this file (rolled back at the end).
+update sim.reading_settings set rule_version = 'reading-v1' where id and rule_version = 'reading-v3';
 
 create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-00000c67' || n)::uuid $$;
 create function pg_temp.p(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-0000067a' || n)::uuid $$;
