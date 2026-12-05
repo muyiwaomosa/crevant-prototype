@@ -99,8 +99,8 @@ Points to confirm at the handover (no action needed for staging):
 `reading-v2` values (20 open sessions, 600 qualifications a minute, 10,000
 sessions an hour: technical limits, not earning limits); supporter allocations
 locked before the handover unlock at the next close; the [COUNSEL] markers in
-Rules 1.2 sections 5 and 11; Privacy Notice 1.1 still lists the observed
-summary under Wave 2 (it moved to Wave 3).
+Rules 1.2 sections 5 and 11. (Privacy Notice 1.1 no longer describes the
+observed summary; it returns with automatic labelling in Wave 3.)
 
 ## 5. Evidence and links
 

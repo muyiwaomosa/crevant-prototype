@@ -44,8 +44,6 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Discover settings:** whether Discover may use your activity, any perspectives you chose, and when you last reset.
 
-**Observed summary decisions (creators):** if you allow it, whether a summary of your public posts may be used to suggest you to others or shown on your profile, with the wording and time of each decision.
-
 **Connection Points and simulated earnings:** a ledger of points, reversals, simulated amounts, goals, qualification decisions and any holds.
 
 **Optional:** Support Intent (no payment details), commercial preferences (not used while advertising is off), and feedback you choose to send.
@@ -81,7 +79,6 @@ We never collect payment details. We don't sell personal information.
 * **Your viewing signals, Clique points, Boost and slots** are visible to you and to authorized Splitpost staff, not to other members. Creators don't see who gave them Boost.
 * **What matters to you** is private to you. Nobody else sees it, including creators.
 * **Creator profile:** what you post about and why you share are private until you choose to show them. Your background, description and how your posts help people stay private. Anything shown is labelled as self-described.
-* **Observed summary:** only you and authorized staff see it unless you choose to show it on your profile.
 * **The official Splitpost account** is run by Splitpost. New members who finish setup follow it automatically (we tell you on screen) and see its welcome post and announcements. You can unfollow it at any time; announcements then stop. It never earns or gives points.
 * **Public previews are off.** People without an account can't see your posts, even through a shared link.
 * Photos, videos, profile pictures and cover images are stored privately and shown only through short-lived links.
@@ -106,10 +103,9 @@ If a breach of security safeguards involving your information creates a real ris
 
 ## 8. Your choices and rights
 
-* **A copy of your data, or a correction:** Profile, privacy requests, or email privacy@splitpost.ca. We reply within 30 days. Your copy includes what matters to you, your consents, your creator profile, your observed summary decisions and your Discover settings. [FOUNDER CONFIRM: `app_my_personalisation_copy` is included in the privacy request copy]
+* **A copy of your data, or a correction:** Profile, privacy requests, or email privacy@splitpost.ca. We reply within 30 days. Your copy includes what matters to you, your consents, your creator profile and your Discover settings. [FOUNDER CONFIRM: `app_my_personalisation_copy` is included in the privacy request copy]
 * **What matters to you:** change, remove or clear your choices, or pause personalisation, at any time. **Consent for a sensitive area** is asked for separately and is off until you tick it. [COUNSEL: wording for relationships and family, money, health, faith and purpose, and cultural community] Withdrawing it in Settings deletes every choice in that area at once.
 * **Creator profile:** change, hide or clear it at any time.
-* **Observed summary** [COUNSEL: P18 line]: off unless you allow it. Withdraw permission in your profile settings at any time; use stops straight away and nothing is kept.
 * **Discover:** turn your activity off, reset what Discover has learned, or clear your Discover settings.
 * **Official account:** unfollow it.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
@@ -134,7 +130,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
 | What matters to you, your consents, your introduction | Until you remove or clear them, withdraw the consent for that area, or delete your account. Consent history is kept until your account is deleted |
 | Creator profile | Until you clear it or delete your account |
-| Discover settings; observed summary decisions and their history | Until you change them (settings) or delete your account |
+| Discover settings | Until you change them (settings) or delete your account |
 | Activity records | Kept to measure early access; on account deletion the link to your account is removed |
 | Connection Points ledger (earlier versions and referrals) and simulated settlements | Kept so totals still add up; on account deletion the link to your account is removed |
 | Reports you send, with the copy of the reported content | While open, then 90 days after resolution (longer only under a recorded legal or safety hold) |
