@@ -121,14 +121,14 @@ J.run(async (browser) => {
   await kai.page.getByTestId('people').waitFor()
   check('the People tab has no topics', (await kai.page.getByTestId('people').getByRole('group').count()) === 0)
   await kai.page.getByRole('tab', { name: 'Topics' }).click()
-  await kai.page.getByRole('group', { name: 'Choose a topic' }).getByRole('button', { name: 'Travel' }).click()
+  await kai.page.getByTestId('topic-grid').getByRole('button', { name: 'Travel' }).click()
   await kai.page.getByRole('link', { name: 'People into Travel' }).click()
-  const boCard = kai.page.getByRole('listitem').filter({ hasText: 'Bo Travels' }).first()
+  const boCard = kai.page.getByTestId('person-row').filter({ hasText: 'Bo Travels' }).first()
   await boCard.waitFor()
   check('Creators by interest shows Bo with what he posts about', (await boCard.innerText()).includes('Travel'))
   await screenChecks(kai.page, 'Discover, People')
   await boCard.getByRole('button', { name: 'Follow Bo Travels' }).click()
-  await boCard.getByRole('button', { name: 'Join Clique (Bo Travels)' }).waitFor()
+  await boCard.getByRole('button', { name: 'Following Bo Travels, tap to unfollow' }).waitFor()  // SP-UX-003: the card only follows
   check('he follows Bo intentionally, from Discover', sql(`select source from social.follow_events where follower_id = '${k}' and creator_id = '${bo.id}' and action = 'followed'`) === 'discover')
 
   // ---------------------------------------------------------------------------

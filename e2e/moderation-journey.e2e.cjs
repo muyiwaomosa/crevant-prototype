@@ -273,9 +273,10 @@ async function signIn(page, email) {
     await pageC.goto(`${APP}/app/discover?face=creators`)
     await pageC.getByLabel('Search people, posts and topics').fill(A.username)
     await pageC.getByRole('button', { name: 'Search', exact: true }).click()
-    // Discover's compact row (Nov 28) shows the same state in one small button.
-    await pageC.getByRole('button', { name: `In Clique (${A.displayName}, tap to remove)` }).waitFor()
-    check('after a reload and navigating to Discover, the person is still in the Clique', true)
+    // SP-UX-003 UX-08: the Discover card shows the follow; the Clique choice lives on the profile.
+    await pageC.getByRole('button', { name: `Following ${A.displayName}, tap to unfollow` }).waitFor()
+    check('after a reload and navigating to Discover, the person is still followed and still in the Clique',
+      sql(`select count(*) from social.clique_members where fan_id = '${C.id}' and creator_id = '${A.id}' and removed_at is null`) === '1')
     await ctxC.close()
   }
 
