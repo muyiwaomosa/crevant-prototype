@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-ACT-001's creator insights thresholds 20270124100000,
+# Later migrations follow the waitlist: SP-ACT-001's rehearsal acceptance order 20270124200000,
+# scripts/db/rollback-rehearsal-acceptance-order-test.sh; its creator insights thresholds 20270124100000,
 # scripts/db/rollback-creator-insights-thresholds-test.sh; its founder reporting identity 20270124000000,
 # scripts/db/rollback-founder-reporting-identity-test.sh; its referral visibility 20270123000000,
 # scripts/db/rollback-referral-visibility-test.sh; its sample economics 20270122000000,
@@ -199,6 +200,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270124200000|scripts/db/staging-rollback-rehearsal-acceptance-order.sql|scripts/db/rollback-rehearsal-acceptance-order-test.sh|the rehearsal acceptance order|the rollback refuses while a later migration exists, and otherwise restores ops.synthetic_settlement_rehearsal exactly as 20270122000000 wrote it (membership before documents), with its comment and grants, keeping every member, acceptance, required document, rehearsal report, sample account and switch"
   "20270124100000|scripts/db/staging-rollback-creator-insights-thresholds.sql|scripts/db/rollback-creator-insights-thresholds-test.sh|the creator insights thresholds|the rollback refuses while a later migration exists, and otherwise restores app_creator_insights exactly as 20270122000000 wrote it (raw counts; the app still hides small ones), with its grants, and removes only ops.creator_insights_thresholded, keeping every member, post, follow, view and switch"
   "20270124000000|scripts/db/staging-rollback-founder-reporting-identity.sql|scripts/db/rollback-founder-reporting-identity-test.sh|the founder reporting identity|the rollback refuses while a later migration exists, and otherwise restores the reporting classes and activation measures reports and the founder descriptions exactly as 20270122000000 wrote them (no founder_activity), keeping every member, post, follow, point, settlement, qualification and switch"
   "20270123000000|scripts/db/staging-rollback-referral-visibility.sql|scripts/db/rollback-referral-visibility-test.sh|the referral visibility|the rollback refuses while a later migration exists or another function uses it, and otherwise removes only public.app_my_referral_visibility, keeping every referral link, registration, member, block and registration setting"
