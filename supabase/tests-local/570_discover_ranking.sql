@@ -285,8 +285,12 @@ begin
     raise exception 'FAIL: discover ranking: leadership is not relevant to a career aspiration: %', i5;
   end if;
   -- The context rule: communication (shared capability) on a marriage post, or alone, is never relevant to a career aspiration.
+  -- Both stay exploration (tier 2, never a relevance route). Their creators are both new, so the daily creator rotation
+  -- (md5 of the author and the UTC day) decides which of the two equal posts takes the cold-start exploration slot:
+  -- 'cold_start' or 'explore', never a relevance source.
   if (pg_temp.item(f, '0d01') ->> 'tier')::integer <> 2 or (pg_temp.item(f, '0e01') ->> 'tier')::integer <> 2
-     or pg_temp.item(f, '0d01') ->> 'source' <> 'explore' then
+     or pg_temp.item(f, '0d01') ->> 'source' not in ('explore', 'cold_start')
+     or pg_temp.item(f, '0e01') ->> 'source' not in ('explore', 'cold_start') then
     raise exception 'FAIL: discover ranking: a shared capability alone made content relevant: % %', pg_temp.item(f, '0d01'), pg_temp.item(f, '0e01');
   end if;
   if exists (select 1 from jsonb_array_elements(f -> 'items') e(x) where e.x ->> 'tier' = '1' and e.x -> 'signals' ? 'capability'
