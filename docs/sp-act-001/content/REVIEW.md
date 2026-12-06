@@ -10,6 +10,8 @@ How sample creator content is reviewed, approved and loaded, and a self-review o
 | [batches/days-01-02.json](batches/days-01-02.json) | Days 1 and 2 of the simulation, 2 posts per creator per day, following the plans | 88 |
 | [batches/days-03-07.json](batches/days-03-07.json) | Days 3 to 7, 2 posts per creator per day, following the plans | 220 |
 | [batches/days-08-14.json](batches/days-08-14.json) | Days 8 to 14, 2 posts per creator per day, following the plans | 308 |
+| [batches/days-15-21.json](batches/days-15-21.json) | Days 15 to 21, 2 posts per creator per day, following the plans | 308 |
+| [batches/days-22-28.json](batches/days-22-28.json) | Days 22 to 28, 2 posts per creator per day, following the plans | 308 |
 | [plans/](plans/) | One 45-day editorial plan per creator, 90 rows each (day, slot, series or format, working title, angle) | 22 × 90 |
 | [schedules.json](schedules.json) | Weekday and weekend posting windows per creator | 22 |
 
@@ -71,8 +73,8 @@ By hand, per creator per batch: read the creator's 14 posts in a row and look fo
 | days-01-02 (drafted) | 1–2 | 88 | pilot start |
 | days-03-07 (drafted) | 3–7 | 220 | pilot start |
 | days-08-14 (drafted) | 8–14 | 308 | pilot start |
-| days-15-21 | 15–21 | 308 | day 8 |
-| days-22-28 | 22–28 | 308 | day 15 |
+| days-15-21 (drafted) | 15–21 | 308 | day 8 |
+| days-22-28 (drafted) | 22–28 | 308 | day 15 |
 | days-29-35 | 29–35 | 308 | day 22 |
 | days-36-42 | 36–42 | 308 | day 29 |
 | days-43-45 | 43–45 | 132 | day 36 |
@@ -156,6 +158,52 @@ Drafted for founder review: `approved_by` and `start_date` are `null` in both fi
 
 **For the reviewer to look at:** factual lines worth a second pair of eyes, in addition to the earlier list: the tennis score, yellow and red cards, knockout extra time and penalties, the 24-second shot clock, pencil grades (H and B), Portuguese noun gender and 'saudade', the pay slip, interest and credit score descriptions, overnight charging, travel insurance, the fish tray temperature (200°C, 400°F) and the one-pot pasta water ratio.
 
+## Days 15 to 28: days-15-21 and days-22-28
+
+Drafted for founder review with the same method and rules as days 3 to 14: `approved_by` and `start_date` are `null` in both files, so the loader refuses them until the founder approves. Same schema, key pattern (`<creator>-dNN-<slot>`) and ordering (creator, then day, then slot). The batch names follow the cadence table above.
+
+**Counts.** 616 posts: 308 in days-15-21 and 308 in days-22-28. Every one of the 22 creators has 28 posts (14 and 14), exactly slot 1 and slot 2 on each of days 15 to 28, one post per plan row. Purposes across the 616: equip 196, express 147, educate 97, ask 94, entertain 47, inspire 26, connect 9.
+
+**Series continued**, each on its plan rows:
+
+| Creator | Series instalments in days 15–28 |
+|---|---|
+| food (Rosa) | The One-Pan Plan (big-batch chili, chicken legs on onions, coconut lentil curry, sausage and white bean stew, her own fridge challenge part one); Leftover Rescue (chili three ways, mashed potato, odds-and-ends frittata, roasted vegetables into soup); Pantry Roll Call (oats, cabbage, tinned fish, flour tortillas) |
+| money (Kwame) | Payday Reset (bills calendar, sinking-fund line, a month in); Small Leaks (subscription audit, unused storage and plans, checkout impulse buys, paying for speed); Money Words, Plainly (pre-authorised debit versus scheduled payment, fixed versus variable rate, rental deposit, net worth) |
+| tech (Lin) | Settings Worth Changing (two-step sign-in, app permissions, location history, ad personalisation); Scam Spotter ('Hi Mom' message, fake shops, QR stickers, romance and friendship scams); Ask Lin (quick round-up, public networks, known password, friend's account sending links) |
+| learning (Hannah) | Learning Log (plateau begins, listening without subtitles, small breakthrough, month one); Method Test (mixing topics, rubber duck, shadowing, labelling the house); Curious Corner (memory palaces, sleep as she has noticed it, borrowed words, beginning and end of a list) |
+| music (Jules) | Track Diary (stuck on section two, the bridge on a walk, first rough mix, a hummable melody, the part he cut); Ten-Minute Practice (rhythm of your name, a second part, copying a rhythm, playing badly on purpose, melody from speech); Listening Homework (the change, left and right, the quietest moment, endings) |
+| film (Sam) | Watch Like a Nerd (the listener, colour, opening credits, unnoticed sound, first and last shot); Couch Verdict (dubbed or subtitled, book versus screen, chatty viewers, sad endings); Genre Starter Kit (documentaries, slow films, musicals, films in other languages) |
+| comedy (Benny) | Small Injustices (cases eight to eleven: clay, instructions, 'five minutes', the changing-room mirror, plus the court's findings); Benny vs. the Appliances (kiln special, drill, smart speaker, coffee machine; standings now appliances 5, Benny 2, one draw); The Group Chat (pottery advice, DIY advice, fitness challenge, the choir) |
+| gaming (Ayo) | Couch Co-op Night (non-gamers, family evening, long distance, a month of nights); Short Games for Busy Weeks (games for two, party games, rhythm games, weekend-length adventures); Cozy Mechanics (shared goals, helping hands, soft failure) |
+| art (Noor) | Ten-Minute Sketch (window view, egg under a lamp, paper ball, glass of water, fruit in three colours, textures, tree, café corner, steam); Sketchbook Confessions (dirty shadows, muddy colour); Materials on a Budget (eraser, coffee and tea, three colours, water brush alternative) |
+| style (Camille) | Ten Pieces, Thirty Outfits (two weeks, swapping one piece, long weekend, outfits 16 to 24, a month's summary); Care and Repair (faded darks, darning, stains, zip pull); Closet Questions (clothes that don't fit, worth repairing, patterns, finding your style) |
+| books (Elena) | Shelf Talk (funny books, translation, memoir, science fiction, historical fiction, graphic novels, nature writing); Reading Habits (reading nook, a page with breakfast, rereading); Writing Prompt (a room in sound, unsent letter, polite disagreement, street at three hours, a remembered meal) |
+| fitness (Marcus) | Ten-Minute Floor Session (two-week favourites, sessions seven to eleven, a month's list); Form Check (calf raise, lunge, plank, shoulder taps); Rest Day Notes (active rest, soreness versus pain, rest days that feel lazy) |
+| sports (Diego) | Rec League Diaries (matches four to six, the team meeting, the new player; the losing streak ends in a draw); Rules, Explained (cricket, icing, baseball innings, rugby forward pass); Watching With Friends (when your team loses, a rival fan, mixed fans, the radio) |
+| wellness (Grace) | Walk Notes (morning light, the bench, with a friend, the walk she didn't want, in the dark); Small Reset (one song, jaw, a cup of tea, one minute outside, five good things); Wind-Down (paper before bed, screen curfew, warm shower, bedtime stretch, bedside table) |
+| faith (Daniel) | Gratitude Notes (clean water, two weeks, colleagues, strangers, community, forgiveness received); Morning Stillness (cup in both hands, the commute, holding questions, holding others in mind, a month of mornings); Questions Worth Sitting With (an unhurried hour, meaning in work, being welcomed, who showed up) |
+| travel (Aiko) | Cheap Weekend Playbook (two weeks of trips, two nights, places to stay, markets, picnics, walking routes); Pack Light (sink laundry, daypack, changeable weather, snacks); Tourist in My Own City (a no-spend day, end of the bus line, a month's list) |
+| family (Tom) | Small Wins (teeth, homework, table set, asleep before eight, dinner conversation); Morning Routine Lab (a song per step, evenings shape mornings, calmer bedtime); Dad Questions (school run talk, screen time, sibling arguments, weeknight dinners, 'I'm bored') |
+| relationships (Imani) | Say It Kindly (sorry, disagreeing, asking for needs, accepting an apology, criticism, appreciation); Friendship Files (drift, work friendships, long distance); Boundaries, Gently (family, favours, money and friends, after-hours work messages) |
+| career (Arjun) | Interview Rehearsal (video, internal); Manager Decoder (stinging feedback, asking for feedback, disagreeing, a new manager, bigger picture, recognising a good manager, unwritten expectations); First Job Field Notes (highlights, meetings, relationships, lunch breaks, difficult colleagues) |
+| growth (Sofia) | Habit Starter (stretch, compliment, saying no once, tidy desk, phone-free walk); Page a Day (most like yourself, self-talk, energy, letting go, a small fear, surprises, annoyance); The Look Back (three weeks, a month) |
+| community (Kofi) | Neighbourhood Notebook (two weeks, the garden, sorting tins, the long-time volunteer, the tea urn, a month); Easy Ways to Help (sharing produce, donating, listening, forms and tech, a prescription with consent); Volunteer Basics (a regular role, food sharing, boundaries, online) |
+| stories (Ruth) | Firsts (the office, the family vacation, speaking up at work, a first loss); Small Kindnesses (the colleague, the night nurse, the snowstorm, the returned purse, a card in the mail); Kitchen Table Stories (the year with no money, one candle, no arguing at the table, baking, handwritten recipes, a favourite of the month) |
+
+**Checks run** (all pass on the full 1,364-post inventory):
+
+* `node scripts/sample-content-check.mjs` and its tests (`node --test scripts/sample-content-check.test.mjs`, 6 pass): JSON parses; batch fields present; keys unique across all six files and in the key pattern; topics `int.<creator>`, purposes valid `pur.*` ids; exactly slot 1 and slot 2 per creator per day, each day in one file; no banned pattern; no exact duplicates; no four-word opening shared by two creators or used more than twice by one (series labels excepted); every day post has a plan row; no plan repeats a title. The highest word-trigram Jaccard similarity in the inventory is still 0.147 (the days 1 and 11 pair noted above); the highest involving a new post is 0.130 (Sofia's two values prompts, days 12 and 15), well under the 0.2 threshold. The first full run flagged a dozen or so banned-pattern hits (ordinary words such as 'points the way', 'earned', 'cure', 'guarantee', 'changed my life overnight') and 6 shared openings; all were rewritten before commit.
+* The loader on staging (`scripts/db/sample-content-load.mjs`), run in a scratch copy with `approved_by` and `start_date` filled in and the other five batches as `--prior`: both batches planned (308 and 308 posts), with no refusal, for three trial start dates: a Monday (2027-01-11), a Saturday whose days 22 to 28 cross the change to daylight time (2027-02-20), and a Wednesday whose days 15 to 21 cross the change back (2027-10-20). For each, every planned time falls inside the creator's weekday or weekend window in `schedules.json` on the right date, every creator has exactly two posts a day, and a creator's two posts are never less than 5 h 20 min apart. The committed files, with `null` approval, are refused as expected.
+* By hand: no weekdays, holidays or seasons in the present tense (a few mild cold-weather rows, such as Camille's layering and Noor's drawing outside in the cold, and Ruth's past snowstorm); Canadian usage (sidewalk, cart, elevator, stroller, dish soap, vacation, thrift store, mom); no member is quoted, named or counted, and no post refers to replies or suggestions that don't exist; every fitness post that describes an activity carries a 'check with a health professional, stop if it hurts' line, worded differently each time so the line doesn't dominate the similarity check; wellness posts on mood, sleep, stress or tiredness signpost to a health professional, and Grace's 'when the habits slip' and 'stress in everyday language', Imani's 'warning sign' question and 'when things feel unsafe' carry the 988 line; dating-adjacent posts carry the safety basics; money posts explain terms and point to a qualified, independent adviser or official sources; Arjun's contract post points to official sources or a qualified adviser; no titles, brands, teams or named places.
+* Length: 221 to 730 characters, median 566. This is longer than days 3 to 14 (median about 480): 173 of the 616 run over 600 characters, mostly list posts and posts with a safety line, none over 730. The eight longest were trimmed; the reviewer may want to trim further if review time per post matters more than detail.
+
+**Continuity.** Running threads are kept consistent with the earlier batches: Benny's appliance score, Diego's losing streak (matches four to six, ending in a draw), Camille's outfit count (24 of 30 by day 28, with one swap), Jules's track (bridge, mix, melody, cut), Hannah's plateau and month-one summary, Marcus's session numbering (eleven by day 28).
+
+**Plan changes.** Four plan rows depended on member input that does not exist yet, so the posts use the creator's own material and the rows now say so: Rosa's day 27 slot 2 (her own fridge, inviting members to describe theirs for a later round), Marcus's day 28 slot 1 (his own pick, the evening unwind, with the day 27 question left open), Camille's day 26 slot 1 (her own untried combinations) and Lin's day 16 slot 1 (questions from family and neighbours). Three titles use Canadian words now (Diego's 'my mom', Ruth's 'family vacation' in a rented trailer, Ruth's 'card in the mail'). Every plan's header links the new batches.
+
+**For the reviewer to look at:** factual lines worth a second pair of eyes: cricket overs, wickets and boundaries; hockey icing and its penalty-kill exception; baseball innings; rugby's forward pass and the scrum restart; the referee's diagonal; the 'futebol' and 'pão' borrowings; pre-authorised debit versus scheduled payment, fixed versus variable rate, the rental deposit and net worth descriptions; two-step sign-in, password managers, public networks, encryption and cookies; motion smoothing; the chicken legs timing (190°C, 375°F, about 70 minutes) and the food-storage habits post; the five values of light and shadow and three-colour mixing.
+
 ## Progress
 
 | Stage | Posts | Status |
@@ -164,5 +212,7 @@ Drafted for founder review: `approved_by` and `start_date` are `null` in both fi
 | Days 1–2 (days-01-02) | 88 | drafted, awaiting founder approval |
 | Days 3–7 (days-03-07) | 220 | drafted, awaiting founder approval |
 | Days 8–14 (days-08-14) | 308 | drafted, awaiting founder approval |
-| **Drafted so far** | **748 of 2,112** | opening 132 + days 1–14 (616) |
-| Days 15–45 | 1,364 | not drafted |
+| Days 15–21 (days-15-21) | 308 | drafted, awaiting founder approval |
+| Days 22–28 (days-22-28) | 308 | drafted, awaiting founder approval |
+| **Drafted so far** | **1,364 of 2,112** | opening 132 + days 1–28 (1,232) |
+| Days 29–45 | 748 | not drafted |

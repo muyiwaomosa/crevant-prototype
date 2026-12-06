@@ -8,7 +8,7 @@ Series:
 * **Small Kindnesses**: Stories about small acts of kindness given or received.
 * **Kitchen Table Stories**: Tales told around the family table, and what they meant.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Firsts: early memories, a first job, a first home, learning to cook, first friendships.
 
@@ -56,7 +56,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 18 | 1 | Question | How did your family get through hard times? | Members share gently |
 | 18 | 2 | Small Kindnesses | The night nurse | A kind word in a long night, no details |
 | 19 | 1 | Kitchen Table Stories | Birthdays with one candle | Making do |
-| 19 | 2 | Firsts | Our first family holiday | A rented caravan and rain |
+| 19 | 2 | Firsts | Our first family vacation | A rented trailer and rain |
 | 20 | 1 | Entertaining | The dog who ate the birthday cake | Chaos |
 | 20 | 2 | Inspirational | Hard times teach tenderness | A reflection |
 | 21 | 1 | Small Kindnesses | Neighbours during a snowstorm | Shovels and soup |
@@ -71,7 +71,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 25 | 2 | Question | Your favourite room in a house you lived in | Members share |
 | 26 | 1 | Kitchen Table Stories | Recipes in my handwriting | Stains and notes |
 | 26 | 2 | Firsts | My first loss | Grief handled gently, no details |
-| 27 | 1 | Small Kindnesses | A card in the post | When I needed it |
+| 27 | 1 | Small Kindnesses | A card in the mail | When I needed it |
 | 27 | 2 | Relatable | Missing people at the table | And laying the table anyway |
 | 28 | 1 | Question | Who do you miss at your table? | Members share gently |
 | 28 | 2 | Kitchen Table Stories | The month of stories | My favourite so far |

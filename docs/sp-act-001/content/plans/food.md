@@ -8,7 +8,7 @@ Series:
 * **Leftover Rescue**: Turning yesterday's food into a different meal instead of the same one reheated.
 * **Pantry Roll Call**: One cheap staple, five genuinely different ways to use it.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Weeknight foundations: one-pan basics, a working pantry, onion and heat confidence, first leftover rescues.
 
@@ -72,7 +72,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 26 | 1 | Relatable | The bag-of-spinach countdown | Racing wilting greens with four fast uses |
 | 26 | 2 | Practical | A cheap flavour shelf | Five pantry flavour boosters that rescue plain food |
 | 27 | 1 | Pantry Roll Call | Flour tortillas beyond tacos | Wraps, quick pizza, baked crisps, a breakfast roll, a layered bake |
-| 27 | 2 | The One-Pan Plan | Member fridge challenge, part one | Cooking a dinner from a fridge list a member described |
+| 27 | 2 | The One-Pan Plan | Fridge challenge, part one | Rosa cooks from her own fridge list (no member fridge lists exist yet); invites members to describe theirs for a later round |
 | 28 | 1 | Leftover Rescue | Roasted vegetables into soup | Blend with stock, finish with something sharp and something crunchy |
 | 28 | 2 | Story | Cooking for one after cooking for many | The adjustment, and why I still make a full pot |
 | 29 | 1 | Question | Batch cooking: love it or dread it? | Members' dealbreakers and small wins |
