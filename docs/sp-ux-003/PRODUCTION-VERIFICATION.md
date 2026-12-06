@@ -147,7 +147,7 @@ in one call, so members go through one acceptance screen. Sign-up and continued
 membership need the accepted versions to match `ops.policy_requirements`
 exactly, so the text and the requirement go out minutes apart.
 
-**Effective date.** Both texts say December 6, 2026, the day expected for step 4.
+**Effective date.** Both texts say December 5, 2026, the day step 4 ran (brought forward from December 6 because the published texts and the required versions did not match, which held members and new sign-ups at the policy screen).
 The effective date is the day both are required on Production: if step 4 happens
 on another day, change the date in the release PR into `main` (both headers, the
 privacy notice's section 11 line, `docs/policies/interim-1.0/README.md` and the
