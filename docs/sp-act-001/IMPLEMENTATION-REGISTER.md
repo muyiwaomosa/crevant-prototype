@@ -18,24 +18,24 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | R1.8 | Registration funnel events, no personal data, 90-day retention then aggregate, founder-only access | Claude | | Database tests for RLS and retention; events visible in a founder view | On staging (#229) |
 | R1.9 | Permanent policy safeguard: offer whichever version is required; CI and runtime checks | Claude | | Deploy before or after the requirement both work in tests | On staging (#230) |
 | R1.10 | Progressive onboarding: no welcome cards or tour on first run, optional interests, land on Discover; intent, expertise and consents asked in context | Claude | R1.1 | Compat sweep and onboarding journey pass; new member reaches Discover in 4 steps | On staging (#232) |
-| R1.F1 | Hosted Auth email rate limits and Resend limits confirmed against the 60 s cooldown | Founder | | Values recorded | Open |
+| R1.F1 | Hosted Auth email rate limits and Resend limits confirmed against the 60 s cooldown | Founder | | Values recorded | Open: exact settings to read in ACCEPTANCE-PACKAGE.md section 7 (F7) |
 | R1.F2 | Staging database apply and acceptance of Release 1; then Production approval | Founder | R1.1 to R1.10 | Recorded runs | Open; ready to run (STAGING-APPLY.md) |
 
 ## Release 2: content and member activation (target day 4 on staging)
 
 | ID | Item | Owner | Depends on | Acceptance | Status |
 |---|---|---|---|---|---|
-| R2.1 | Official account set up on member Production (existing audited script) | Founder | | `social.official_account` present; welcome post live | Open |
+| R2.1 | Official account set up on member Production (existing audited script) | Founder | | `social.official_account` present; welcome post live | Open: existing audited procedure confirmed (F9); after the Production release |
 | R2.2 | Managed account registry, `sample` class, guards (no referral, no engagement by sample accounts, never counted as a genuine member, outside registration capacity) | Claude | | Database tests | On staging (#231) |
 | R2.3 | Audited sample creator provisioning (owner only, verified Splitpost mailbox, sign-in disabled, operator acceptance record) | Claude | R2.2 | Database tests; provisioning script dry run on local | On staging (#231) |
 | R2.4 | Publishing queue and pg_cron worker: approved rows only, idempotent, retries, pause and resume, cancel and replace, logs, buffer alert | Claude | R2.2 | Database acceptance script in CI (publish, retry, duplicate refusal, pause, cancel) | On staging (#231) |
 | R2.5 | Badge and disclosure on posts, cards and profiles; About sample creators page | Claude | R2.2 | Browser journey; compat sweep with and without the migration | On staging (#235) |
-| R2.6 | Persona matrix, schedule profiles, 45-day editorial plans, initial content samples for founder review | Claude, then Founder review | | Founder approves personas and samples (D10) | Drafted for founder review (#228) |
-| R2.7 | Initial 132 posts and first 14 days (616) drafted, checked and reviewed; rolling 7-day batches after | Claude drafts, Founder approves | R2.6 | Loader accepts the batches; duplicate and claim checks pass | All 2,112 drafted, checked and awaiting founder approval (#228, #236, #239, #241) |
+| R2.6 | Persona matrix, schedule profiles, 45-day editorial plans, initial content samples for founder review | Claude, then Founder review | | Founder approves personas and samples (D10) | Approved: 22 personas and the Arjun Bhatt rename (F2) |
+| R2.7 | Initial 132 posts and first 14 days (616) drafted, checked and reviewed; rolling 7-day batches after | Claude drafts, Founder approves | R2.6 | Loader accepts the batches; duplicate and claim checks pass | Approved under founder delegation (F2, #243): 19 posts corrected, evidence in content/REVIEW.md; text only, media choice in ACCEPTANCE-PACKAGE.md section 11; start date open (F5) |
 | R2.8 | Contextual education: first follow sheet, first points moment, simple Home return line | Claude | | Browser journey | On staging (#238) |
 | R2.9 | Improved referral visibility (who joined through my link, places left today) | Claude | | Browser journey | On staging (#238) |
-| R2.10 | Policy drafts (Terms, Privacy Notice, Rewards Rules) for approval | Claude drafts, Founder approves | | Founder approval; published under rule 6 | Drafted for founder approval (#226) |
-| R2.F1 | Hosted actions: sample account addresses (recommended: plus-addressed aliases of one Splitpost mailbox, Auto confirm; no individual mailboxes), pg_cron job install, provisioning runs, simulation start date | Founder | R2.2 to R2.4 | Recorded runs | Open; steps in FOUNDER-REVIEW-PACKAGE.md section 3 |
+| R2.10 | Policy drafts (Terms, Privacy Notice, Rewards Rules) for approval | Claude drafts, Founder approves | | Founder approval; published under rule 6 | Approved in principle (F1); no carry over rule added; final texts for the publication sitting (ACCEPTANCE-PACKAGE.md section 10) |
+| R2.F1 | Hosted actions: sample account addresses (recommended: plus-addressed aliases of one Splitpost mailbox, Auto confirm; no individual mailboxes), pg_cron job install, provisioning runs, simulation start date | Founder | R2.2 to R2.4 | Recorded runs | Open: one mailbox, plus-addressed aliases, Auto confirm approved (F3); verify alias delivery first (ACCEPTANCE-PACKAGE.md section 6) |
 
 ## Release 3: economic and business validation (target day 6 on staging)
 
@@ -45,7 +45,10 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | R3.2 | Controlled synthetic fan rewards and settlement tests, isolated from genuine members' settlements and traction metrics | Claude | R2.2 | Acceptance script proves genuine settlement lines unchanged with and without synthetic activity | On staging (#240) |
 | R3.3 | Three reporting classes across founder metrics and creator insights | Claude | R2.2 | Database tests; class 3 proven isolated | On staging (#240) |
 | R3.4 | Activation funnel and retention views (SQL views, not dashboards) | Claude | R1.8 | Views return the section 11 measures on a seeded local database | On staging (#240) |
-| R3.5 | Integrated acceptance of all three releases against a real backend | Claude, then Founder on hosted staging | All | Evidence recorded per RELEASE-GOVERNANCE | Next: after the staging apply (STAGING-APPLY.md) |
+| R3.5 | Integrated acceptance of all three releases against a real backend | Claude, then Founder on hosted staging | All | Evidence recorded per RELEASE-GOVERNANCE | Next: consolidated package ready (ACCEPTANCE-PACKAGE.md); Claude runs group A, founder runs the staging apply and group B |
+| R3.6 | F13: founder activity separately identifiable in both founder reports (`20270124000000`) | Claude | R3.3 | Database tests 092 and 750; rollback test | Built; into staging with the staging reconciliation |
+| R3.7 | Viewed-state safeguard: confirm the two exceptions; server-side insights minimums (`20270124100000`) | Claude | R3.3 | Database test 093; rollback test; app behaviour unchanged | Built; approval takes effect with it |
+| R3.8 | F4: staging carries member Production's SP-UX-003 release record (held list, allowlist, `appliedThrough`) | Claude | | Release list guards pass | Into staging (ACCEPTANCE-PACKAGE.md section 4) |
 
 ## Dependencies and blockers
 
@@ -53,4 +56,5 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 
 * No genuine blocker for building. Hosted applies, Production deployment, policy publication and the simulation start wait on the founder, as reserved.
 * `pg_cron` is already used on the hosted projects; the new job uses the same audited install pattern.
-* The registration count verification for D2 is still pending.
+* The registration count verification for D2 is still pending: the query is ready (F8, ACCEPTANCE-PACKAGE.md section 8).
+* Decisions of December 6 (F1 to F13): [DECISIONS.md](DECISIONS.md). The consolidated path to member Production: [ACCEPTANCE-PACKAGE.md](ACCEPTANCE-PACKAGE.md).

@@ -12,14 +12,14 @@ Version: 1.4-interim | Effective date: [to be set on publication] | Operator: 10
 * **There are no real payments, deposits, withdrawals or monetary redemption.**
 * **Taking part creates no entitlement to future payments.** Simulated amounts, points, levels and qualification are not a promise, a debt, a balance owed to you, a prize or an investment.
 * Nobody pays to join, refer, or earn points.
-* **Points and earnings during early access are simulated, have no monetary value and cannot be redeemed. Any future redemption would be subject to separate eligibility requirements and the terms that apply at launch.**
+* **Points and earnings during early access are simulated, have no monetary value and cannot be redeemed. They don't carry over automatically into any balance that can be redeemed at launch. Any future redemption would be subject to separate eligibility requirements and the terms that apply at launch.**
 
 ## What changed in version 1.4
 
 * **Sample creators:** points you earn by reading the posts of Splitpost's sample creators are ordinary points, under the same rules as any creator's posts (section 2).
 * **Sample creators' simulated earnings:** sample creators are run by Splitpost and may show simulated creator earnings like any creator (section 9).
 * **Splitpost's own test activity** is kept separate from members' simulated settlements and never changes your share (section 9).
-* **Early access balances:** points and earnings during early access are simulated, have no monetary value and cannot be redeemed (Read this first).
+* **Early access balances:** points and earnings during early access are simulated, have no monetary value and cannot be redeemed, and they don't carry over automatically into a redeemable balance at launch (Read this first, section 11).
 * **Nothing else changes.** Point values, Boost, referrals, slots, the cooldown, qualified views, limits and calculations are as in version 1.3. Points you already have stay exactly as they are.
 
 The changes of versions 1.2 and 1.3 (December 5, 2026), which moved earning to new posts from your Clique and made qualified views need real attention, are kept in the archived texts.
@@ -116,7 +116,7 @@ A referral **qualifies** when a person joins through your personal link, confirm
 * **Each month's eligibility ends at midnight on the 1st** (Toronto time). Points confirmed before then take part in that month; points confirmed later, or still under review then, take part in the month they are confirmed or released. The simulated settlement for a month is calculated some days after it ends; calculating it later never changes which points belong to it. Each point takes part once only.
 * **Simulated earnings** are your share of the fan pool, worked out from your eligible points. They are a calculation in the simulation: nothing is paid out, held for you or owed. Settlement doesn't use up your Connection Points.
 * If points are reversed after a month closed, a correction is recorded in a later month, with a reason.
-* **Sample creators** are run by Splitpost and may show simulated creator earnings (the creator's 40%) like any creator. Like every amount here, they are simulated and nobody is paid. They come from the creator's share, never from the fan pool.
+* **Sample creators** are run by Splitpost and may show simulated creator earnings (the creator's 40%) like any creator. They reach creator qualification only through the same creator goals as any creator, with no special treatment. Like every amount here, they are simulated and nobody is paid. They come from the creator's share, never from the fan pool.
 * **Splitpost's own test activity.** To check that rewards and settlement work, Splitpost may run controlled, synthetic test activity using accounts it controls. That activity is kept separate from members' simulated settlements: it never enters the fan pool members share in, it isn't counted in the measures of genuine activity, and it never changes any member's share.
 * **Supporters no longer qualify.** There are no supporter goals, no Locked or Unlocked state and no approval step for ordinary supporters. Earlier records are kept. **Creators qualify** with the one-time goals in version 1.1, unchanged. Whether anyone can ever redeem anything is a separate decision; nothing in these Rules promises it.
 
@@ -126,5 +126,5 @@ The **Support** button lets you indicate, without commitment, that you might sup
 
 ## 11. When it ends, and changes
 
-* If you delete your account, your points, Clique progress and simulated amounts are cancelled. If early access or a pilot ends, simulated balances end too and don't carry over unless new terms that you accept say so.
+* If you delete your account, your points, Clique progress and simulated amounts are cancelled. If early access or a pilot ends, simulated balances end too. Points and simulated earnings from early access or a pilot don't carry over automatically into any balance that can be redeemed at launch.
 * Changes to point values, Boost, slots, the cooldown, qualified view thresholds, limits or calculations get a new rule version, are announced before they take effect, apply going forward only, and never remove points already confirmed. Reviews and reversals under section 6 are not affected by this. When the Rewards Rules change, you are asked to accept the new version before you continue using Splitpost.

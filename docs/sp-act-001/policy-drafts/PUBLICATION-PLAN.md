@@ -61,6 +61,16 @@ Once R1.9 is live and verified on Production, the app offers whichever version t
 
 ## Founder decisions needed
 
+**Resolved December 6** ([DECISIONS.md](../DECISIONS.md)):
+1. Texts approved in principle; the final texts come back for one consolidated approval at the sitting.
+2. The registration funnel switch turns on in the publication sitting (F6).
+3. Already resolved.
+4. Sample creators take part in creator qualification like anyone else (F10); Rewards section 9 says so.
+5. Section 11 replaced with the no carry over rule (F1).
+6. The same rule is added to Terms section 4.
+
+The questions as first asked:
+
 1. **Approve the texts**, including the exact D12 sentence in Rewards "Read this first".
 2. **Timing against Release 1:** publish the Privacy Notice before funnel events record anything in Production, or hold funnel recording until publication.
 3. **Funnel events and account deletion:** resolved, no decision needed. Funnel events hold no account id, email, device or IP, so a deletion has nothing to unlink; the random id is kept in per-tab session storage and cleared after sign-up (R1.8, tested in `src/public/auth/auth-pages.test.tsx`).
