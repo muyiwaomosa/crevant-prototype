@@ -415,3 +415,7 @@ Recommended order: P1 first and on its own, because it protects every invite fro
 | D12 | Exact disclosure wording on badges, profile and first points | As in previews 07 to 09 |
 | D13 | Approve the policy updates in section 8 and the re-acceptance they trigger | Yes, released under rule 6 |
 | D14 | Delivery order | P1 first, on its own |
+
+---
+
+**Status update (2026-12-06).** Adopted as **SP-ACT-001**. The founder's decisions, including changes to sections 6, 7 and 9 (45-day simulation at two posts a day per creator, 2,112 posts, automated publishing for managed accounts, simulated creator earnings for sample creators, retirement criteria), are in [docs/sp-act-001/DECISIONS.md](../sp-act-001/DECISIONS.md). Where this assessment and that record differ, the record wins.
