@@ -27,6 +27,7 @@ import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
+import { EducationMoments, EducationProvider } from './education'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
 import { REGISTRATION_MESSAGES } from './registrationMessages'
@@ -114,6 +115,8 @@ function Gate() {
   if (status.kind === 'incomplete') return <SetupProfile onSaved={reload} />
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      {/* SP-ACT-001 R2.8: notes real follows for the first-follow moment (outside the tour's sandbox, so tour follows never count). */}
+      <EducationProvider>
       {/* SP-UX-001 UX-21: while the tour is open, nothing below writes to the server (tour.tsx). */}
       <TourSandboxProvider>
       {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
@@ -150,6 +153,7 @@ function Gate() {
       </OfficialProvider>
       </PolicyGate>
       </TourSandboxProvider>
+      </EducationProvider>
     </ProfileProvider>
   )
 }
@@ -764,6 +768,8 @@ function MemberLayout() {
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
                 <Outlet />
+                {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
+                <EducationMoments />
               </div>
             </main>
 

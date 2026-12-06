@@ -12,6 +12,7 @@ import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
+import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
 import { PostTile } from './tiles'
 import { MemberCover, OwnCoverButton } from './covers'
@@ -201,6 +202,8 @@ export function FeedPage() {
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
       <h1 className="sr-only">Home</h1>
+      {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
+      <WelcomeBackLine />
       <GovernanceBanner />
       <JoinedForPrompt />
       {/* Official items (20261225000000): their own labelled space, never mixed into the feed below. */}

@@ -165,6 +165,39 @@ export type ReferralJourney = {
   rejected: number
 }
 
+/**
+ * SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link (display names of members the
+ * member may see, newest first) and the places left on it today. Overall limits only as the state and one boolean.
+ */
+export type ReferralVisibility = {
+  hasLink: boolean
+  state: 'open' | 'paused' | 'closed' | 'full' | 'referrer_limit' | 'no_link'
+  /** 0 unless open; null without a link. */
+  placesLeftToday: number | null
+  perLinkDaily: number
+  /** Fewer places are left across Splitpost today than on the link. */
+  sharedLimit: boolean
+  joined: string[]
+  joinedCount: number
+}
+const REFERRAL_VISIBILITY_STATES: ReadonlyArray<ReferralVisibility['state']> = ['open', 'paused', 'closed', 'full', 'referrer_limit', 'no_link']
+export function toReferralVisibility(data: unknown): ReferralVisibility | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const state = REFERRAL_VISIBILITY_STATES.find((s) => s === r.state)
+  if (!state) return null
+  const left = r.places_left_today
+  return {
+    hasLink: r.has_link === true,
+    state,
+    placesLeftToday: left === null || left === undefined ? null : Math.max(0, Number(left) || 0),
+    perLinkDaily: Math.max(0, Number(r.per_link_daily ?? 0) || 0),
+    sharedLimit: r.shared_limit === true,
+    joined: Array.isArray(r.joined) ? r.joined.filter((n): n is string => typeof n === 'string' && n.trim() !== '') : [],
+    joinedCount: Math.max(0, Number(r.joined_count ?? 0) || 0),
+  }
+}
+
 export type ReferralReview = { awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string }
 export type RewardsOverview = {
   recognized: number
@@ -1328,6 +1361,8 @@ export interface AppApi {
   /** Null when profile scores are switched off, for anyone not authorized, or before the function exists. */
   memberConnection(memberId: string): Promise<MemberConnection | null>
   myReferralJourney(): Promise<ReferralJourney | null>
+  /** SP-ACT-001 R2.9 (20270123000000): who joined through my link and places left today; null before the migration. */
+  myReferralVisibility?(): Promise<ReferralVisibility | null>
   /** 20261231200000: the member document versions required now, and which the member hasn't accepted (null before the migration). */
   myPolicyStatus(): Promise<PolicyStatus | null>
   /** 20261231200000: accepts exactly the required versions the member was shown. */
@@ -4198,6 +4233,14 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         pointsAwarded: num(r.points_awarded as number),
         rejected: num(r.rejected as number),
       }
+    },
+    async myReferralVisibility() {
+      const { data, error } = await client.rpc('app_my_referral_visibility')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_referral_visibility')) return null
+        throw toAppError(error)
+      }
+      return toReferralVisibility(data)
     },
     async myPointsHistory(before) {
       const rows = await rpc<Array<Record<string, unknown>>>('app_my_points_history', { p_before: before ?? null, p_limit: 30 })
