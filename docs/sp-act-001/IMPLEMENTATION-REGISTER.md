@@ -32,8 +32,8 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | R2.5 | Badge and disclosure on posts, cards and profiles; About sample creators page | Claude | R2.2 | Browser journey; compat sweep with and without the migration | On staging (#235) |
 | R2.6 | Persona matrix, schedule profiles, 45-day editorial plans, initial content samples for founder review | Claude, then Founder review | | Founder approves personas and samples (D10) | Drafted for founder review (#228) |
 | R2.7 | Initial 132 posts and first 14 days (616) drafted, checked and reviewed; rolling 7-day batches after | Claude drafts, Founder approves | R2.6 | Loader accepts the batches; duplicate and claim checks pass | All 2,112 drafted, checked and awaiting founder approval (#228, #236, #239, #241) |
-| R2.8 | Contextual education: first follow sheet, first points moment, simple Home return line | Claude | | Browser journey | STATUS_238 |
-| R2.9 | Improved referral visibility (who joined through my link, places left today) | Claude | | Browser journey | STATUS_238 |
+| R2.8 | Contextual education: first follow sheet, first points moment, simple Home return line | Claude | | Browser journey | On staging (#238) |
+| R2.9 | Improved referral visibility (who joined through my link, places left today) | Claude | | Browser journey | On staging (#238) |
 | R2.10 | Policy drafts (Terms, Privacy Notice, Rewards Rules) for approval | Claude drafts, Founder approves | | Founder approval; published under rule 6 | Drafted for founder approval (#226) |
 | R2.F1 | Hosted actions: sample account addresses (recommended: plus-addressed aliases of one Splitpost mailbox, Auto confirm; no individual mailboxes), pg_cron job install, provisioning runs, simulation start date | Founder | R2.2 to R2.4 | Recorded runs | Open; steps in FOUNDER-REVIEW-PACKAGE.md section 3 |
 

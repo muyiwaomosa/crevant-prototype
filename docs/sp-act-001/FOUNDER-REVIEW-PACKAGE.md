@@ -265,7 +265,7 @@ One apply covers everything merged so far: Release 1, the Release 2 database, re
 |---|---|---|
 | Staging apply and acceptance of everything merged (one apply) | Founder | Ready to run ([STAGING-APPLY.md](STAGING-APPLY.md)) |
 | R2.5 badge and disclosure | Claude | On staging (#235) |
-| R2.8 education, R2.9 referral visibility | Claude | STATUS_238 |
+| R2.8 education, R2.9 referral visibility | Claude | On staging (#238) |
 | R3.1 to R3.4 earnings, isolation, reporting classes, activation views | Claude | On staging (#240); see [SAMPLE-ECONOMICS.md](SAMPLE-ECONOMICS.md) on `staging` |
 | Content approval (all 2,112 drafted) | Founder approves | Awaiting F2 and the later batches |
 | Integrated acceptance on a real backend (R3.5) | Claude, then founder on staging | After the above merge |
