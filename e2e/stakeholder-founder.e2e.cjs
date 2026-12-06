@@ -157,14 +157,10 @@ J.run(async (browser) => {
   {
     const late = await person(browser)
     await late.page.goto(giLink)
-    await late.page.getByTestId('register-form').waitFor()
-    await late.page.getByLabel('Email address', { exact: true }).fill(email('late'))
-    await late.page.getByLabel('Password', { exact: true }).fill(J.PASSWORD)
-    await late.page.getByLabel('Your name', { exact: true }).fill('New Member')
-    await late.page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
-    await late.page.getByLabel(/I have read and agree to the Terms of Service/).check()
-    await late.page.getByRole('button', { name: 'Create account' }).click()
-    await late.page.getByText("This invitation or referral link isn't valid. Ask the person who shared it for a new one.").waitFor()
+    // SP-ACT-001 R1.7 (20270119000000): a stopped link says so when it opens, before any form.
+    const stopped = late.page.getByTestId('register-unavailable')
+    await stopped.getByText("The invitation or referral link you used isn't valid any more. Ask for a new link, or join the waitlist.").waitFor()
+    check('a stopped link says so when it opens, with no form', (await stopped.getAttribute('data-status')) === 'invalid' && (await late.page.getByTestId('register-form').count()) === 0)
     check('a stopped link no longer registers anyone', sql(`select count(*) from auth.users where email = '${email('late')}'`) === '0')
     await late.ctx.close()
   }
