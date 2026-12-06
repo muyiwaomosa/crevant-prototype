@@ -1,0 +1,12 @@
+# The staging acceptance scripts scripts/db/staging-acceptance.sh runs, in order (paths relative to the repository root).
+# Each must be one transaction that always ends ROLLBACK and prints a line ending "ACCEPTANCE: PASS"; the runner
+# refuses (before running anything) a script that could keep a change: see the header of staging-acceptance.sh.
+# One path per line; blank lines and lines starting with # are ignored.
+#
+# Not listed, on purpose:
+#   scripts/db/staging-sample-economics-acceptance.sql  needs an active sample creator, which staging may not have; sp-act-001.sql
+#                                            provisions one inside its own transaction and includes it there (row 23).
+#   scripts/db/staging-loyalty-acceptance.sql           needs the review fixture's 15 loyalty accounts seeded, and refuses once
+#                                            they hold loyalty records (a fixture journey must be reseeded before each
+#                                            run): it is a founder-run check, not an unattended one.
+scripts/db/staging-acceptance/sp-act-001.sql

@@ -1,0 +1,526 @@
+'use strict'
+/**
+ * SP-ACT-001 hosted browser acceptance (docs/sp-act-001/STAGING-APPLY.md section 3), against the hosted staging app
+ * only, at 1280x800 (desktop) and as an iPhone 13 (mobile). Run by the workflow "Staging acceptance" (suite browser)
+ * after scripts/db/staging-acceptance-accounts.sql has seeded the test accounts, which it removes afterwards:
+ *
+ *   STAGING_VERCEL_BYPASS_SECRET=... STAGING_ACCEPTANCE_PASSWORD=... REGISTER_CODE=... node e2e/hosted/sp-act-001.hosted.cjs
+ *
+ * Optional: REQUIRED_POLICIES (ops.required_policies() as JSON, or null), SAMPLE_CREATOR_USERNAME and SAMPLE_POST_ID
+ * (an active sample creator and one of its published posts), RESULTS_DIR (default e2e-hosted-results: screenshots,
+ * results.json and results.md, nothing else).
+ *
+ * The Vercel protection bypass secret is project-wide, so it goes to the approved staging host only:
+ *   - the app's address is the constant STAGING_HOST below (https); STAGING_URL, if set, must name exactly it;
+ *   - the header is added per request by context.route, and only when the request's host is exactly STAGING_HOST; the
+ *     request is fetched without following redirects (maxRedirects 0), so the header never follows a redirect, and the
+ *     answer must come from STAGING_HOST; the Supabase API, fonts and every other host get the request untouched;
+ *   - no context-wide headers, no bypass cookie, no service workers (every request passes the route);
+ *   - a main-frame navigation to any other host fails the run;
+ *   - nothing is recorded but screenshots: no recording of the session (no HAR file and no video), and no request headers, bodies or console output
+ *     are printed or saved.
+ * A first check (before any browser) proves the bypass works: the staging root with the header is 200 and the app's
+ * page; without it, Vercel's protection answers. Only the two status codes are reported.
+ *
+ * Changes on staging: none from the visitor rows (the funnel recording call is answered locally, so no funnel row is
+ * written; row 3's sign-up request is answered locally, so no account or email is made). The signed-in rows act as
+ * the seeded test accounts only (follows, a Clique, interests, a post by the test creator, a read and its award);
+ * all of it goes with the accounts when the workflow removes them.
+ *
+ * Rows: 1, 2, 3, 5, 8, 9, 10, 12, 13, 19, 20, 21, 22, 26 and About sample creators, each pass, fail or skip (with the
+ * reason), per viewport. Rows 4, 6, 7 and 11 need a real email (a confirmation link, an existing address's sign-in
+ * email, a confirmed account that never finished joining, a registration from a shared post): founder, by hand.
+ * Exit 1 if any row fails.
+ */
+const { chromium, devices } = require('playwright')
+const fs = require('node:fs')
+const path = require('node:path')
+const crypto = require('node:crypto')
+
+const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
+const APP = `https://${STAGING_HOST}`
+const BYPASS_HEADER = 'x-vercel-protection-bypass'
+
+if (process.env.STAGING_URL && new URL(process.env.STAGING_URL).host !== STAGING_HOST) {
+  console.error(`Refusing: STAGING_URL is not https://${STAGING_HOST}`)
+  process.exit(1)
+}
+if (process.env.STAGING_URL && new URL(process.env.STAGING_URL).protocol !== 'https:') {
+  console.error('Refusing: STAGING_URL is not https')
+  process.exit(1)
+}
+const need = (k) => {
+  const v = process.env[k]
+  if (!v) {
+    console.error(`Missing ${k}`)
+    process.exit(1)
+  }
+  return v
+}
+const SECRET = need('STAGING_VERCEL_BYPASS_SECRET')
+const PASSWORD = need('STAGING_ACCEPTANCE_PASSWORD')
+// Not passed on to anything this script starts.
+delete process.env.STAGING_VERCEL_BYPASS_SECRET
+delete process.env.STAGING_ACCEPTANCE_PASSWORD
+const REGISTER_CODE = (process.env.REGISTER_CODE || '').trim()
+const REQUIRED = (() => {
+  try {
+    return JSON.parse(process.env.REQUIRED_POLICIES || 'null')
+  } catch {
+    return null
+  }
+})()
+const SAMPLE_USER = (process.env.SAMPLE_CREATOR_USERNAME || '').trim()
+const SAMPLE_POST = (process.env.SAMPLE_POST_ID || '').trim()
+const OUT = path.resolve(process.env.RESULTS_DIR || 'e2e-hosted-results')
+fs.mkdirSync(OUT, { recursive: true })
+
+const CREATOR = { email: 'acceptance-creator@staging-acceptance.invalid', username: 'acceptance_creator', name: 'Acceptance Creator' }
+const FRESH = {
+  desktop: { email: 'acceptance-fresh-desktop@staging-acceptance.invalid', name: 'Acceptance Desktop' },
+  mobile: { email: 'acceptance-fresh-mobile@staging-acceptance.invalid', name: 'Acceptance Mobile' },
+}
+const UNCONFIRMED = 'acceptance-unconfirmed@staging-acceptance.invalid'
+const VIEWPORTS = {
+  desktop: { viewport: { width: 1280, height: 800 } },
+  mobile: { ...devices['iPhone 13'] },
+}
+const RUN = crypto.randomBytes(3).toString('hex')
+const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// ---------------------------------------------------------------------------
+// Results: one entry per row and viewport.
+const results = []
+const offHost = []
+function record(row, viewport, outcome, detail) {
+  results.push({ row: String(row), viewport, outcome, detail: flat(detail).slice(0, 300) })
+  console.log(`${outcome.toUpperCase().padEnd(4)}  row ${row} (${viewport})${detail ? `: ${flat(detail).slice(0, 300)}` : ''}`)
+}
+async function shot(page, viewport, row, what) {
+  const file = path.join(OUT, `${viewport}-row${row}-${what}.png`.replace(/[^a-z0-9.-]+/gi, '-'))
+  await page.screenshot({ path: file, fullPage: false }).catch(() => {})
+}
+// A row: its own checks; an exception is a fail with its message (never headers or bodies).
+async function row(n, viewport, page, what, fn) {
+  try {
+    const r = await fn()
+    const [outcome, detail] = Array.isArray(r) ? r : [r ? 'pass' : 'fail', '']
+    if (page) await shot(page, viewport, n, what)
+    record(n, viewport, outcome, detail)
+  } catch (e) {
+    if (page) await shot(page, viewport, n, `${what}-error`)
+    record(n, viewport, 'fail', `${what}: ${String(e && e.message ? e.message : e).split('\n')[0]}`)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The bypass, to the approved host only.
+async function guardedContext(browser, viewport) {
+  const ctx = await browser.newContext({ ...VIEWPORTS[viewport], serviceWorkers: 'block', locale: 'en-CA' })
+  await ctx.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    // R1.8: the funnel recording call is answered here, so the acceptance writes no funnel row.
+    if (url.pathname.endsWith('/rest/v1/rpc/app_record_funnel_event')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'false' })
+    }
+    if (url.protocol === 'https:' && url.host === STAGING_HOST) {
+      const response = await route.fetch({ headers: { ...request.headers(), [BYPASS_HEADER]: SECRET }, maxRedirects: 0 })
+      if (new URL(response.url()).host !== STAGING_HOST) {
+        offHost.push('a response with the bypass header came from another host')
+        return route.abort()
+      }
+      return route.fulfill({ response })
+    }
+    return route.continue()
+  })
+  ctx.on('page', (p) => watchPage(p))
+  return ctx
+}
+function watchPage(page) {
+  page.on('framenavigated', (frame) => {
+    if (frame !== page.mainFrame()) return
+    const u = frame.url()
+    if (u === 'about:blank') return
+    const url = new URL(u)
+    if (url.host !== STAGING_HOST || url.protocol !== 'https:') offHost.push(`the page went to another host (${url.host})`)
+  })
+}
+async function newPage(ctx) {
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(20000)
+  return page
+}
+
+async function bypassWorks() {
+  const withHeader = await fetch(`${APP}/`, { headers: { [BYPASS_HEADER]: SECRET }, redirect: 'manual' })
+  const html = withHeader.status === 200 ? await withHeader.text() : ''
+  const appPage = /<!doctype html>/i.test(html) && html.includes('<div id="root"></div>')
+  const without = await fetch(`${APP}/`, { redirect: 'manual' })
+  await without.arrayBuffer().catch(() => {})
+  const loc = without.headers.get('location') || ''
+  const protectedAnswer = [401, 403].includes(without.status) ||
+    (without.status >= 300 && without.status < 400 && /^https:\/\/vercel\.com\//.test(loc))
+  const detail = `with the header ${withHeader.status}${appPage ? ' (the app)' : ''}; without it ${without.status}`
+  return [withHeader.status === 200 && appPage && protectedAnswer ? 'pass' : 'fail', detail]
+}
+
+// ---------------------------------------------------------------------------
+// Signing in as a seeded account, through the sign-in page (as a member does).
+async function signIn(page, email) {
+  await page.goto(`${APP}/sign-in?next=%2Fapp`)
+  await page.getByLabel('Email address', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL(new RegExp(`^${APP.replace(/\./g, '\\.')}/app`), { timeout: 30000 })
+}
+async function closeMoments(page) {
+  for (const id of ['education-first-follow', 'education-first-points']) {
+    const m = page.getByTestId(id)
+    if (await m.isVisible().catch(() => false)) await m.getByRole('button', { name: /^Close: / }).click().catch(() => {})
+  }
+}
+// Active use of the page: small scrolls and pointer moves, as a member reading does.
+async function beActive(page, seconds) {
+  for (let i = 0; i < seconds * 2; i++) {
+    await page.mouse.move(120 + (i % 5), 400).catch(() => {})
+    await page.mouse.wheel(0, i % 2 ? 1 : -1).catch(() => {})
+    await sleep(500)
+  }
+}
+const visible = (loc, timeout = 10000) => loc.first().waitFor({ timeout }).then(() => true, () => false)
+
+// ---------------------------------------------------------------------------
+// Phase A: visitor rows, the unconfirmed account, and the creator's own pages (before anyone new reads its post, so
+// its insights still show 4 viewers).
+async function phaseA(browser, vp) {
+  const ctx = await guardedContext(browser, vp)
+  const page = await newPage(ctx)
+  try {
+    // Rows 1, 2, 3, 8: the register page of the creator's referral link.
+    let state = 'none'
+    if (!REGISTER_CODE) {
+      for (const n of ['1', '2', '3', '8']) record(n, vp, 'skip', 'no registration code given (REGISTER_CODE)')
+    } else {
+      await page.goto(`${APP}/register/${encodeURIComponent(REGISTER_CODE)}`)
+      const form = page.getByTestId('register-form')
+      const unavailable = page.getByTestId('register-unavailable')
+      const closed = page.getByTestId('register-closed')
+      await Promise.race([form.waitFor(), unavailable.waitFor(), closed.waitFor()]).catch(() => {})
+      state = (await form.isVisible()) ? 'form' : (await unavailable.isVisible()) ? `unavailable:${await unavailable.getAttribute('data-status')}` : (await closed.isVisible()) ? 'closed' : 'none'
+      const notShown = `the registration form is not shown on staging (${state}); needs an open link`
+      await row('2', vp, page, 'link-status', async () => {
+        if (state === 'form') return ['skip', 'the link is open on staging; no full or paused link to open']
+        if (state === 'none') return ['fail', 'the register page showed neither the form nor a status']
+        const passwords = await page.getByLabel('Password', { exact: true }).count()
+        return [passwords === 0 ? 'pass' : 'fail', `${state}: told before any password field (${passwords} password fields)`]
+      })
+      await row('1', vp, page, 'register-form', async () => {
+        if (state !== 'form') return ['skip', notShown]
+        const f = page.getByTestId('register-form')
+        const show = await f.getByRole('button', { name: 'Show password' }).count()
+        const confirm = await f.getByLabel(/confirm password/i).count()
+        const name = await f.getByLabel('Your name', { exact: true }).count()
+        const hint = /suggest a username/i.test(flat(await f.innerText()))
+        const boxes = await f.getByRole('checkbox').count()
+        const adult = await f.getByLabel(/at least 18 years old/).count()
+        const policy = await f.getByLabel(/I have read and agree to the Terms of Service/).count()
+        const email = await f.getByLabel('Email address', { exact: true }).count()
+        const ok = email === 1 && show === 1 && confirm === 0 && name === 1 && hint && adult === 1 && (policy === 1 || boxes === 1)
+        return [ok ? 'pass' : 'fail', `email ${email}, Show ${show}, confirm password ${confirm}, name ${name}, username suggested ${hint}, 18+ ${adult}, policies ${policy}`]
+      })
+      await row('8', vp, page, 'policy-versions', async () => {
+        if (state !== 'form') return ['skip', notShown]
+        if (!REQUIRED) return ['skip', 'no member document versions are required on staging (ops.required_policies() is null)']
+        const text = flat(await page.getByTestId('policies').innerText().catch(() => ''))
+        const shown = [...text.matchAll(/\(version ([^)]+)\)/g)].map((m) => m[1]).sort()
+        const required = Object.values(REQUIRED).map(String).sort()
+        return [JSON.stringify(shown) === JSON.stringify(required) ? 'pass' : 'fail', `shown ${shown.join(', ') || 'none'}; required ${required.join(', ')}`]
+      })
+      await row('3', vp, page, 'check-your-email', async () => {
+        if (state !== 'form') return ['skip', notShown]
+        if (await page.locator('iframe[src*="hcaptcha"], iframe[src*="turnstile"], [data-testid="captcha"]').count()) {
+          return ['skip', 'the security check is on: a hosted sign-up would need a person (manual)']
+        }
+        // The sign-up request is answered here: no account and no email are made on staging.
+        await page.route('**/auth/v1/signup**', (route) => route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: crypto.randomUUID(), aud: 'authenticated', role: '', email: `nobody-${RUN}@staging-acceptance.invalid`,
+            identities: [{ id: crypto.randomUUID(), provider: 'email', identity_data: {} }], user_metadata: {}, app_metadata: {}, created_at: new Date().toISOString() }),
+        }))
+        const f = page.getByTestId('register-form')
+        await f.getByLabel('Email address', { exact: true }).fill(`nobody-${RUN}@staging-acceptance.invalid`)
+        await f.getByLabel('Password', { exact: true }).fill(`Acceptance-${RUN}-not-used`)
+        await f.getByLabel('Your name', { exact: true }).fill('Acceptance Visitor')
+        await f.getByLabel(/at least 18 years old/).check()
+        const policy = f.getByLabel(/I have read and agree to the Terms of Service/)
+        if (await policy.count()) await policy.check()
+        await f.getByRole('button', { name: 'Create account' }).click()
+        const sent = page.getByTestId('register-sent')
+        await sent.waitFor()
+        const resend = sent.getByRole('button', { name: /Resend link/ })
+        const cooling = (await resend.isDisabled()) && /\d/.test(flat(await resend.innerText()))
+        const change = await sent.getByRole('button', { name: 'Use a different email' }).count()
+        const signInLink = await sent.getByRole('link', { name: 'Sign in' }).count()
+        return [cooling && change === 1 && signInLink === 1 ? 'pass' : 'fail', `Resend cooling down ${cooling}; Use a different email ${change}; Sign in ${signInLink}`]
+      })
+    }
+
+    // Row 5: the unconfirmed account signs in.
+    await row('5', vp, page, 'unconfirmed-sign-in', async () => {
+      await page.goto(`${APP}/sign-in?next=%2Fapp`)
+      await page.getByLabel('Email address', { exact: true }).fill(UNCONFIRMED)
+      await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      const box = page.getByTestId('signin-unconfirmed')
+      const shown = await visible(box, 15000)
+      const text = shown ? flat(await box.innerText()) : ''
+      const resend = shown ? await box.getByRole('button', { name: /Resend/ }).count() : 0
+      const wrong = /wrong password|invalid login/i.test(flat(await page.locator('main').innerText().catch(() => '')))
+      return [shown && /Confirm your email/.test(text) && resend >= 1 && !wrong ? 'pass' : 'fail', `confirm message ${shown}, Resend ${resend}, wrong password shown ${wrong}`]
+    })
+  } finally {
+    await ctx.close()
+  }
+
+  // The creator's own pages.
+  const cctx = await guardedContext(browser, vp)
+  const cpage = await newPage(cctx)
+  try {
+    await signIn(cpage, CREATOR.email)
+    await row('26', vp, cpage, 'insights-audience', async () => {
+      await cpage.goto(`${APP}/app/insights`)
+      await cpage.getByTestId('hub-tabs').getByRole('tab', { name: 'Audience' }).click()
+      const aud = flat(await cpage.getByTestId('hub-view-audience').innerText())
+      return [/Followers who saw a post .*Fewer than 5/.test(aud) ? 'pass' : 'fail', /Fewer than 5/.test(aud) ? '4 followers who saw a post read "Fewer than 5"' : 'no "Fewer than 5" for 4 viewers']
+    })
+    await row('22', vp, cpage, 'my-split-referrals', async () => {
+      await cpage.goto(`${APP}/app/split`)
+      await cpage.getByTestId('split-more-referrals').locator('summary').click()
+      const joined = flat(await cpage.getByTestId('referral-joined').innerText().catch(() => ''))
+      const places = cpage.getByTestId('referral-places')
+      const placesText = flat(await places.innerText().catch(() => ''))
+      return [joined.includes('Acceptance Follower 1') && placesText.length > 0 ? 'pass' : 'fail',
+        `joined: ${joined.includes('Acceptance Follower 1') ? 'Acceptance Follower 1' : 'not shown'}; places (${await places.getAttribute('data-state').catch(() => '-')}): ${placesText.slice(0, 120)}`]
+    })
+    await row('19', vp, cpage, 'sample-creator', async () => {
+      if (!SAMPLE_USER) return ['skip', 'no active sample creator with a published post on staging']
+      await cpage.goto(`${APP}/app/u/${encodeURIComponent(SAMPLE_USER)}`)
+      const identity = cpage.getByTestId('profile-identity')
+      const badge = await visible(identity.getByTestId('sample-creator-badge'))
+      const disclosure = cpage.getByTestId('sample-creator-disclosure')
+      const link = await disclosure.getByRole('link', { name: 'About sample creators' }).count()
+      let postBadge = 'no post given'
+      if (SAMPLE_POST) {
+        await cpage.goto(`${APP}/app/post/${encodeURIComponent(SAMPLE_POST)}`)
+        const post = cpage.getByTestId('post').first()
+        await post.waitFor()
+        postBadge = String((await post.getByTestId('sample-creator-badge').count()) === 1)
+      }
+      await cpage.goto(`${APP}/app/help`)
+      const help = await visible(cpage.getByTestId('help-sample-creators'))
+      const ok = badge && link === 1 && help && postBadge !== 'false'
+      return [ok ? 'pass' : 'fail', `profile badge ${badge}, About link ${link}, post badge ${postBadge}, Help entry ${help}; the card in a feed is checked by hand`]
+    })
+    await row('about', vp, cpage, 'about-sample-creators', async () => {
+      await cpage.goto(`${APP}/app/help`)
+      await cpage.getByTestId('help-sample-creators').click()
+      await cpage.waitForURL(`${APP}/app/about/sample-creators`)
+      const about = flat(await cpage.getByTestId('about-sample-creators').innerText())
+      const ok = /fictional accounts created and run by Splitpost/.test(about) && /no monetary value and cannot be redeemed/.test(about) && !/convert|cash out|withdraw/i.test(about)
+      return [ok ? 'pass' : 'fail', ok ? 'fictional, run by Splitpost; simulated points with no monetary value' : about.slice(0, 200)]
+    })
+  } finally {
+    await cctx.close()
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase B: a fresh account per viewport, from first run on.
+async function phaseB(browser, vp) {
+  const me = FRESH[vp]
+  const ctx = await guardedContext(browser, vp)
+  const page = await newPage(ctx)
+  let picked = []
+  let onDiscover = false
+  try {
+    await row('9', vp, page, 'first-run', async () => {
+      await signIn(page, me.email)
+      const steps = []
+      await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 20000 })
+      steps.push('name')
+      const welcome = await page.getByTestId('welcome').count()
+      const prefilled = (await page.getByLabel('Display name').inputValue()) === me.name && (await page.getByLabel('Username').inputValue()).length > 0
+      await page.getByLabel('Username').fill(`acceptance_${vp}_${RUN}`)
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
+      steps.push('interests')
+      const skips = await page.getByRole('button', { name: 'Skip for now' }).count()
+      const chips = page.getByTestId('first-run-interests').locator('button[aria-pressed="false"]')
+      await chips.first().waitFor()
+      for (let i = 0; i < 2; i++) {
+        const c = chips.first()
+        picked.push(flat(await c.innerText()))
+        await c.click()
+      }
+      await page.getByRole('button', { name: 'Skip for now' }).first().click()
+      await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+      steps.push('discover')
+      onDiscover = true
+      const tour = (await page.getByTestId('app-tour').count()) + welcome
+      return [prefilled && skips === 2 && tour === 0 && page.url() === `${APP}/app/discover` ? 'pass' : 'fail',
+        `sign-in, ${steps.join(', ')}; name prefilled and username suggested ${prefilled}; Skip for now x${skips}; welcome cards or tour ${tour}. The confirmation link step is by hand (row 4)`]
+    })
+    if (!onDiscover) {
+      for (const n of ['10', '12', '13', '20', '21']) record(n, vp, 'skip', 'first run did not reach Discover (row 9)')
+      return
+    }
+    await row('10', vp, page, 'interests-kept', async () => {
+      await page.goto(`${APP}/app/settings/discover`)
+      const list = flat(await page.getByTestId('discover-settings-interests').innerText())
+      return [picked.length === 2 && picked.every((p) => list.includes(p)) ? 'pass' : 'fail', `picked ${picked.join(' and ')}; Settings shows them: ${picked.every((p) => list.includes(p))}`]
+    })
+    await row('13', vp, page, 'tune-for-you', async () => {
+      // Discover visits are counted on this device; first run's landing on Discover was the first.
+      const seen = []
+      let shownAt = null
+      for (let i = 0; i < 4 && shownAt === null; i++) {
+        await page.goto(`${APP}/app/discover`)
+        await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+        const tune = await visible(page.getByTestId('tune-discover'), 6000)
+        const n = Number(await page.evaluate(() => {
+          const k = Object.keys(localStorage).find((x) => x.startsWith('splitpost.tip.discover-visits.'))
+          return k ? localStorage.getItem(k) : '0'
+        }))
+        seen.push(`visit ${n}: ${tune ? 'Tune For you' : 'none'}`)
+        if (tune) shownAt = n
+      }
+      if (shownAt === null) return ['fail', `${seen.join('; ')}`]
+      await page.getByTestId('tune-discover').getByRole('button', { name: 'Not now' }).click()
+      await page.reload()
+      await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+      const again = await visible(page.getByTestId('tune-discover'), 5000)
+      return [shownAt >= 3 && !again ? 'pass' : 'fail', `${seen.join('; ')}; after Not now and a reload: ${again ? 'shown again' : 'not shown'}`]
+    })
+    await row('12', vp, page, 'create-prompts', async () => {
+      await page.goto(`${APP}/app/new`)
+      const box = page.getByLabel('Write a post')
+      await box.waitFor()
+      const intent = await visible(page.getByTestId('intent-prompt'), 8000)
+      await box.fill(`Acceptance draft ${RUN}`)
+      const publish = await page.getByRole('button', { name: 'Publish', exact: true }).isEnabled()
+      await box.fill('')
+      if (intent) await page.getByTestId('intent-prompt').getByRole('button', { name: 'Not now' }).last().click()
+      await page.reload()
+      await page.getByLabel('Write a post').waitFor()
+      const intentAgain = await visible(page.getByTestId('intent-prompt'), 4000)
+      const sharing = await page.getByTestId('sharing-prompt').count()
+      return [intent && publish && !intentAgain ? 'pass' : 'fail', `intent question ${intent}, posting not blocked ${publish}; after Not now and a reload intent ${intentAgain ? 'shown again' : 'not shown'}, sharing question ${sharing ? 'shown' : 'not shown'}`]
+    })
+    let followed = false
+    await row('20', vp, page, 'first-follow', async () => {
+      await page.goto(`${APP}/app/u/${CREATOR.username}`)
+      await page.getByTestId('profile-identity').getByRole('heading', { name: CREATOR.name }).waitFor()
+      await page.getByTestId('profile-actions').getByRole('button', { name: /^Follow/ }).first().click()
+      followed = true
+      const moment = page.getByTestId('education-first-follow')
+      const shown = await visible(moment, 10000)
+      const dialogs = await page.getByRole('dialog').count()
+      if (shown) {
+        // Desktop: Got it; mobile: the Close button.
+        if (vp === 'desktop') await moment.getByRole('button', { name: 'Got it' }).click()
+        else await moment.getByRole('button', { name: /^Close: / }).click()
+        await moment.waitFor({ state: 'detached' })
+      }
+      await page.reload()
+      await page.getByTestId('profile-identity').waitFor()
+      const again = await visible(moment, 4000)
+      return [shown && dialogs === 0 && !again ? 'pass' : 'fail', `shown ${shown} (non-modal ${dialogs === 0}), closed with ${vp === 'desktop' ? 'Got it' : 'Close'}; after a reload ${again ? 'shown again' : 'not shown'}`]
+    })
+    await row('21', vp, page, 'first-points', async () => {
+      if (!followed) return ['skip', 'the follow (row 20) did not happen']
+      await closeMoments(page)
+      // Join the creator's Clique, then the creator publishes a new post (an eligible new Clique post).
+      await page.getByTestId('profile-actions').getByRole('button', { name: /^Join Clique/ }).first().click()
+      await sleep(1500)
+      const text = `Acceptance new Clique post ${vp} ${RUN}`
+      const cctx = await guardedContext(browser, vp)
+      let postUrl = ''
+      try {
+        const cpage = await newPage(cctx)
+        await signIn(cpage, CREATOR.email)
+        await cpage.goto(`${APP}/app/new`)
+        await cpage.getByLabel('Write a post').fill(text)
+        await cpage.getByRole('button', { name: 'Publish', exact: true }).click()
+        await cpage.waitForURL(`${APP}/app`)
+        await cpage.getByRole('button', { name: 'View post' }).click()
+        await cpage.waitForURL(/\/app\/post\//)
+        postUrl = cpage.url()
+      } finally {
+        await cctx.close()
+      }
+      await page.goto(postUrl)
+      await page.getByTestId('post').filter({ hasText: text }).first().waitFor()
+      const moment = page.getByTestId('education-first-points')
+      let shown = false
+      for (let i = 0; i < 4 && !shown; i++) {
+        await beActive(page, 5)
+        shown = await moment.isVisible().catch(() => false)
+      }
+      shown = shown || (await visible(moment, 8000))
+      const words = shown ? flat(await moment.innerText()) : ''
+      const honest = /simulated, have no monetary value and cannot be redeemed/.test(words)
+      if (shown) {
+        await page.keyboard.press('Escape')
+        await moment.waitFor({ state: 'detached' })
+      }
+      await page.reload()
+      await page.getByTestId('post').first().waitFor()
+      const again = await visible(moment, 4000)
+      return [shown && honest && !again ? 'pass' : 'fail',
+        `after reading the creator's new Clique post: panel ${shown}, simulated and not redeemable ${honest}, closed with Escape; after a reload ${again ? 'shown again' : 'not shown'}. Welcome back on a later day: by hand`]
+    })
+  } finally {
+    await ctx.close()
+  }
+}
+
+// ---------------------------------------------------------------------------
+;(async () => {
+  let browser
+  try {
+    const [b, detail] = await bypassWorks()
+    record('bypass', 'both', b, detail)
+    if (b !== 'pass') throw new Error('the protection bypass does not work as expected; nothing else was run')
+    browser = await chromium.launch()
+    for (const vp of ['desktop', 'mobile']) await phaseA(browser, vp)
+    for (const vp of ['desktop', 'mobile']) await phaseB(browser, vp)
+  } catch (e) {
+    record('run', 'both', 'fail', String(e && e.message ? e.message : e).split('\n')[0])
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+  }
+  for (const n of ['4', '6', '7', '11']) {
+    record(n, 'both', 'skip', {
+      4: 'founder, by hand: needs an old or used confirmation link from a real email',
+      6: 'founder, by hand: needs the sign-in email sent to an existing address',
+      7: 'founder, by hand: needs a confirmed account that never finished joining, through its email',
+      11: 'founder, by hand: needs a registration from a shared post link and its confirmation email',
+    }[n])
+  }
+  if (offHost.length) record('host', 'both', 'fail', [...new Set(offHost)].join('; '))
+  else record('host', 'both', 'pass', `every page stayed on ${STAGING_HOST}; the bypass header went to it only`)
+
+  const order = (r) => (/^\d+$/.test(r) ? Number(r) : r === 'about' ? 19.5 : r === 'bypass' ? -1 : 99)
+  results.sort((a, b) => order(a.row) - order(b.row) || a.viewport.localeCompare(b.viewport))
+  const failed = results.filter((r) => r.outcome === 'fail').length
+  const md = ['| Row | Viewport | Result | Detail |', '|---|---|---|---|',
+    ...results.map((r) => `| ${r.row} | ${r.viewport} | ${r.outcome.toUpperCase()} | ${r.detail.replace(/\|/g, '\\|')} |`)].join('\n')
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2))
+  fs.writeFileSync(path.join(OUT, 'results.md'), `${md}\n`)
+  console.log(`\n${md}\n`)
+  console.log(failed ? `SP-ACT-001 HOSTED ACCEPTANCE: FAIL (${failed} failed)` : 'SP-ACT-001 HOSTED ACCEPTANCE: PASS')
+  process.exit(failed ? 1 : 0)
+})()
