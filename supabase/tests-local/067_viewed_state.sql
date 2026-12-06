@@ -419,7 +419,12 @@ begin
     raise exception 'FAIL: viewed state carries points, money or reward data';
   end if;
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where p.prosrc ~ 'post_views' and n.nspname not in ('public', 'social')) then
+             where p.prosrc ~ 'post_views' and n.nspname not in ('public', 'social')
+               -- SP-ACT-001 (20270122000000): creator insights, computed once for the member's own view
+               -- (app_creator_insights) and the founder's view of a sample creator, and the founder's activation
+               -- measure "first view" (owner only, counts and times, no points or money).
+               and not (n.nspname = 'ops' and p.proname = 'creator_insights')
+               and not (n.nspname = 'analytics' and p.proname = 'activation_member_rows')) then
     raise exception 'FAIL: something outside the social core reads viewed state';
   end if;
   raise notice 'PASS: viewed state carries no points, money or reward data, and nothing outside the social core reads it';

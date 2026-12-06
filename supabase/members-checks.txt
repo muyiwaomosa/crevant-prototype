@@ -92,3 +92,4 @@
 087_registration_journey.sql 20270119000000
 088_required_policy_versions.sql 20270120000000
 089_sample_creators.sql 20270121000000
+090_sample_economics_isolation.sql 20270122000000
