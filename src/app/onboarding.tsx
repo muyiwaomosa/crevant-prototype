@@ -6,6 +6,8 @@
  * becomes relevant and can be skipped.
  *
  *   * InviterCard: who invited you, with Follow and Not now. Never automatic.
+ *     Since SP-ACT-001 R1.10 it is on Discover, where first run lands, until
+ *     the member follows them or says Not now (remembered on this device).
  *   * MySplitIntro: what Connection Points are, in plain words, with the
  *     Splitpost symbol. Simulated during the pilot, never money.
  *   * FirstPostGuide: a short guide on Create before the first post.
@@ -21,9 +23,31 @@ import { TopicTags, useTopics } from './profileDetails'
 
 export const POSTING_TOPICS_MAX = 3
 
-/** Who invited the new member, shown once in setup. Following is their choice. */
-export function InviterCard() {
+const inviterKey = (memberId: string) => `splitpost.tip.inviter.${memberId}`
+function inviterAnswered(memberId: string) {
+  try {
+    return window.localStorage.getItem(inviterKey(memberId)) !== null
+  } catch {
+    return false
+  }
+}
+function rememberInviterAnswered(memberId: string) {
+  try {
+    window.localStorage.setItem(inviterKey(memberId), 'answered')
+  } catch {
+    // Without storage the card can show again on a later visit.
+  }
+}
+
+/**
+ * Who invited the new member. Following is their choice. On Discover (with
+ * `memberId`) it shows until answered: not at all once they follow the
+ * inviter or said Not now on this device; the answer stays in view until they
+ * leave.
+ */
+export function InviterCard({ memberId }: { memberId?: string } = {}) {
   const api = useAppApi()
+  const [hidden] = useState(() => (memberId ? inviterAnswered(memberId) : false))
   const { topics } = useTopics()
   const [inviter, setInviter] = useState<Inviter | null | undefined>(undefined)
   const [state, setState] = useState<'ask' | 'following' | 'later'>('ask')
@@ -31,22 +55,33 @@ export function InviterCard() {
   const [error, setError] = useState<unknown>(null)
   useEffect(() => {
     let live = true
+    if (hidden) return setInviter(null)
     api.myInviter().then(
-      (i) => live && (setInviter(i), i?.following && setState('following')),
+      (i) => {
+        if (!live) return
+        // On Discover, an inviter already followed needs no card.
+        if (memberId && i?.following) return setInviter(null)
+        setInviter(i)
+        if (i?.following) setState('following')
+      },
       () => live && setInviter(null),
     )
     return () => {
       live = false
     }
-  }, [api])
+  }, [api, hidden, memberId])
   if (!inviter) return null
+  const answer = (next: 'following' | 'later') => {
+    if (memberId) rememberInviterAnswered(memberId)
+    setState(next)
+  }
   async function follow() {
     if (!inviter) return
     setBusy(true)
     setError(null)
     try {
       await api.follow(inviter.id, 'other')
-      setState('following')
+      answer('following')
     } catch (e) {
       setError(e)
     } finally {
@@ -74,7 +109,7 @@ export function InviterCard() {
               <button type="button" onClick={() => void follow()} disabled={busy} className={buttonClass('primary')}>
                 <UserPlus className="h-4 w-4" aria-hidden="true" /> Follow {inviter.displayName}
               </button>
-              <button type="button" onClick={() => setState('later')} className={buttonClass('secondary')}>
+              <button type="button" onClick={() => answer('later')} className={buttonClass('secondary')}>
                 Not now
               </button>
             </div>

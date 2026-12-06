@@ -148,26 +148,61 @@ async function answered(page, fn, action) {
   return res.status()
 }
 
-// Sign in and choose a name, then the optional first-time setup
-// (20261123000000): `setup` gives the answers to enter, or null to use
-// "Skip the rest".
+// Sign in and choose a name, then first run's optional interests step
+// (SP-ACT-001 R1.10): `setup` gives the interests to choose (and the bio and
+// follow reason, entered afterwards in Edit profile, where they moved), or
+// null to use "Skip for now". First run lands on Discover; this ends on Home.
+// `walkWelcome` walks the five welcome cards, now in Help (/app/welcome).
 async function signInAndSetUp(page, email, username, displayName, setup = null, walkWelcome = false) {
   await page.goto(`${APP}/sign-in?next=%2Fapp`)
   await page.getByLabel('Email address', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${APP}/app`)
-  // SP-UX-002: the value-first welcome comes first for a brand-new account.
-  const welcome = page.getByTestId('welcome')
-  await welcome.waitFor()
+  // SP-ACT-001 R1.10: no welcome cards on first run; straight to the name.
+  await page.getByText('Your profile is ready').waitFor()
+  check(`a brand-new account sees no welcome cards before setup (${username})`, (await page.getByTestId('welcome').count()) === 0)
+  await page.getByText('Step 1 of 2: Your name').waitFor()
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Display name').fill(displayName)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  // No creator or consumer question (BL-005): interests come straight after the name.
+  await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
+  check('setup asks nobody whether they create or consume', (await page.getByRole('heading', { name: 'What brings you to Splitpost?' }).count()) === 0)
+  if (setup) {
+    for (const t of setup.topics) await page.getByRole('button', { name: t, exact: true }).click()
+    const v3 = await axe(page)
+    check('setup step 2 (interests) has no WCAG 2.2 AA violations', v3.length === 0, v3.join(', '))
+    await noSidewaysScroll(page, 'setup step 2')
+    const saved = await answered(page, 'app_set_profile_details', () => page.getByRole('button', { name: 'Continue' }).click())
+    check('the server accepted the interests', saved === 200 || saved === 204, String(saved))
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    // Bio and follow reason are no longer asked in first run: Edit profile has them.
+    await page.goto(`${APP}/app/profile?edit=1`)
+    await page.getByLabel('Short bio').fill(setup.bio)
+    await page.getByLabel('Why should people follow you?').fill(setup.followReason)
+    const v4 = await axe(page)
+    check('Edit profile (about you) has no WCAG 2.2 AA violations', v4.length === 0, v4.join(', '))
+    await noSidewaysScroll(page, 'Edit profile')
+    const savedAbout = await answered(page, 'app_set_profile_details', () => page.getByRole('button', { name: 'Save details' }).click())
+    check('the server accepted the profile details', savedAbout === 200 || savedAbout === 204, String(savedAbout))
+  } else {
+    const saved = await answered(page, 'app_set_profile_details', () => page.getByRole('button', { name: 'Skip for now' }).first().click())
+    check('"Skip for now" saves empty details, so setup is not shown again', saved === 200 || saved === 204, String(saved))
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    check('first run lands on Discover', page.url() === `${APP}/app/discover`, page.url())
+  }
   if (walkWelcome) {
+    // The founder's five cards, now in Help: Next and Back, arrow keys, a live "Card N of 5", and Done on the last.
+    await page.goto(`${APP}/app/welcome`)
+    const welcome = page.getByTestId('welcome')
+    await welcome.waitFor()
     const titles = [await welcome.getByRole('heading', { level: 1 }).innerText()]
     let said = await welcome.innerText()
     {
       const v = await axe(page)
       check('the first welcome face has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     }
-    // SP-UX-001 UX-02: the founder's five cards; Next and Back, arrow keys, a live "Card N of 5", and "Welcome to Splitpost" on the last.
     for (let i = 0; i < 4; i++) {
       await welcome.getByRole('button', { name: 'Next' }).click()
       titles.push(await welcome.getByRole('heading', { level: 1 }).innerText())
@@ -186,39 +221,10 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('Back returns to card 4', (await welcome.getByRole('heading', { level: 1 }).innerText()) === 'Make every connection count.')
     await page.keyboard.press('ArrowRight')
     check('the arrow keys move between cards', (await welcome.getByRole('heading', { level: 1 }).innerText()) === 'When we grow, we grow together.')
-    await welcome.getByRole('button', { name: 'Welcome to Splitpost' }).click()
-  } else {
-    await welcome.getByRole('button', { name: 'Skip' }).click()
+    await welcome.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('heading', { name: 'Help & getting started' }).waitFor()
   }
-  await page.getByText('Your profile is ready').waitFor()
-  await page.getByText('Step 1 of 4: Your name').waitFor()
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Display name').fill(displayName)
-  await page.getByRole('button', { name: 'Continue' }).click()
-  // No creator or consumer question (BL-005): interests come straight after the name.
-  await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
-  check('setup asks nobody whether they create or consume', (await page.getByRole('heading', { name: 'What brings you to Splitpost?' }).count()) === 0)
-  if (setup) {
-    for (const t of setup.topics) await page.getByRole('button', { name: t, exact: true }).click()
-    const v3 = await axe(page)
-    check('setup step 2 (interests) has no WCAG 2.2 AA violations', v3.length === 0, v3.join(', '))
-    await noSidewaysScroll(page, 'setup step 2')
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('heading', { name: 'Tell people about you' }).waitFor()
-    await page.getByLabel('Short bio').fill(setup.bio)
-    await page.getByLabel('Why should people follow you?').fill(setup.followReason)
-    const v4 = await axe(page)
-    check('setup step 3 (about you) has no WCAG 2.2 AA violations', v4.length === 0, v4.join(', '))
-    await noSidewaysScroll(page, 'setup step 3')
-    const saved = await answered(page, 'app_set_profile_details', () => page.getByRole('button', { name: 'Save and continue' }).click())
-    check('the server accepted the profile details', saved === 200 || saved === 204, String(saved))
-  } else {
-    const saved = await answered(page, 'app_set_profile_details', () => page.getByRole('button', { name: 'Skip the rest' }).click())
-    check('"Skip the rest" saves empty details, so setup is not shown again', saved === 200 || saved === 204, String(saved))
-  }
-  await page.getByRole('heading', { name: 'People you might like' }).waitFor()
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-  await page.getByRole('button', { name: 'Go to my feed' }).click()
+  await page.goto(`${APP}/app`)
   await page.getByRole('heading', { name: 'Home' }).waitFor()
 }
 
@@ -306,23 +312,26 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   const pageB = await ctxB.newPage()
   await signInAndSetUp(pageB, emailB, userB, 'Bee Fan', null, true)
   check("B skipped setup: B's details are empty, and setup is marked done", sql(`select coalesce(identity, '-') || '|' || coalesce(bio, '-') || '|' || (onboarded_at is not null) from social.profile_details where user_id = '${idB}'`) === '-|-|true')
-  // SP-UX-001 UX-01 and UX-03: the welcome and the tour offer, once per account (social.member_milestones), on any device.
-  check('finishing the welcome is recorded for the account, once', sql(`select count(*) from social.member_milestones where user_id = '${idB}' and welcome_completed_at is not null`) === '1')
+  // SP-ACT-001 R1.10: no welcome cards and no tour on first run; both stay in Help (social.member_milestones unchanged by a replay).
+  check('the welcome is not recorded as part of first run (Help replays never record it)', sql(`select count(*) from social.member_milestones where user_id = '${idB}' and welcome_completed_at is not null`) === '0')
   {
-    const offer = pageB.getByTestId('home-tour-entry')
-    await offer.waitFor()
-    check('a new member is offered the tour once on Home, as one compact "Take the tour" card', (await offer.getByRole('button', { name: 'Start', exact: true }).count()) === 1 && (await offer.getByRole('heading', { name: 'Take the tour' }).count()) === 1)
-    await pageB.waitForTimeout(800) // let the offer's fade-in finish before measuring contrast
+    await pageB.waitForTimeout(1000)
+    check('Home offers a new member no tour card and starts no tour', (await pageB.getByTestId('home-tour-entry').count()) === 0 && (await pageB.getByTestId('app-tour').count()) === 0)
     const v = await axe(pageB)
-    check('Home with the tour offer has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
-    await offer.getByRole('button', { name: 'Not now' }).click()
-    await offer.waitFor({ state: 'detached' })
+    check('Home for a new member has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+    // The tour is in Help: Exit tour records one dismissal for the account.
+    await pageB.goto(`${APP}/app/help`)
+    await pageB.getByTestId('help-tour').click()
+    const tour = pageB.getByTestId('app-tour')
+    await tour.waitFor()
+    await tour.getByRole('button', { name: 'Exit tour' }).click()
+    await tour.waitFor({ state: 'detached' })
     await pageB.waitForTimeout(500)
-    check('"Not now" is recorded for the account', sql(`select count(*) from social.member_milestones where user_id = '${idB}' and tour_dismissed_at is not null`) === '1')
-    await pageB.reload()
+    check('leaving the tour started from Help is recorded for the account', sql(`select count(*) from social.member_milestones where user_id = '${idB}' and tour_dismissed_at is not null`) === '1')
+    await pageB.goto(`${APP}/app`)
     await pageB.getByRole('heading', { name: 'Home' }).waitFor()
     await pageB.waitForTimeout(1000)
-    check('after "Not now", Home shows no tour UI, even after a reload', (await pageB.getByTestId('home-tour-entry').count()) === 0 && (await pageB.getByTestId('app-tour').count()) === 0)
+    check('after leaving the tour, Home shows no tour UI, even after a reload', (await pageB.getByTestId('home-tour-entry').count()) === 0 && (await pageB.getByTestId('app-tour').count()) === 0)
     // A second device (a fresh browser context, no shared storage): no welcome, no tour offer.
     const ctxB2 = await newContext(browser)
     const pageB2 = await ctxB2.newPage()
@@ -332,12 +341,12 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageB2.getByRole('button', { name: 'Sign in' }).click()
     await pageB2.getByRole('heading', { name: 'Home' }).waitFor()
     await pageB2.waitForTimeout(1500)
-    check('on a second device the welcome is not shown again', (await pageB2.getByTestId('welcome').count()) === 0)
-    check('on a second device the tour is not offered again', (await pageB2.getByTestId('home-tour-entry').count()) === 0)
+    check('on a second device no welcome is shown', (await pageB2.getByTestId('welcome').count()) === 0)
+    check('on a second device no tour is offered', (await pageB2.getByTestId('home-tour-entry').count()) === 0)
     await ctxB2.close()
   }
   {
-    // An abandoned setup: the welcome was skipped, setup left at step 1; on a second device, setup resumes without the welcome.
+    // An abandoned setup: left at the name step; on a second device, setup resumes at the name, with no welcome.
     const emailW = `wel-${RUN}@example.test`
     const idW = await createMember(emailW)
     const ctxW = await newContext(browser)
@@ -346,9 +355,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageW.getByLabel('Email address', { exact: true }).fill(emailW)
     await pageW.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageW.getByRole('button', { name: 'Sign in' }).click()
-    await pageW.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
-    await pageW.getByText('Step 1 of 4: Your name').waitFor()
-    check('skipping the welcome records it before setup starts', sql(`select count(*) from social.member_milestones where user_id = '${idW}' and welcome_completed_at is not null`) === '1')
+    await pageW.getByText('Step 1 of 2: Your name').waitFor()
+    check('a brand-new account goes straight to its name, with no welcome cards', (await pageW.getByTestId('welcome').count()) === 0)
     await ctxW.close()
     const ctxW2 = await newContext(browser)
     const pageW2 = await ctxW2.newPage()
@@ -356,9 +364,10 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageW2.getByLabel('Email address', { exact: true }).fill(emailW)
     await pageW2.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageW2.getByRole('button', { name: 'Sign in' }).click()
-    await pageW2.getByText('Step 1 of 4: Your name').waitFor()
+    await pageW2.getByText('Step 1 of 2: Your name').waitFor()
     await pageW2.waitForTimeout(800)
-    check('after an abandoned setup, a second device goes straight back to setup without the welcome', (await pageW2.getByTestId('welcome').count()) === 0)
+    check('after an abandoned setup, a second device goes straight back to the name step without the welcome', (await pageW2.getByTestId('welcome').count()) === 0)
+    check('nothing about the welcome is recorded for an abandoned setup', sql(`select count(*) from social.member_milestones where user_id = '${idW}' and welcome_completed_at is not null`) === '0')
     await ctxW2.close()
   }
   await pageB.getByText('Your feed is quiet').waitFor()

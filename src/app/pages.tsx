@@ -24,6 +24,7 @@ import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profil
 import { BackgroundPrompt, CreatorShowsOnProfile, usePreferencesFlow } from './makeYours'
 import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide, useFeatures } from './onboarding'
+import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { POST_LIVE } from './publishing'
 import { PictureAvatar, ProfilePictureField } from './avatars'
@@ -641,6 +642,8 @@ export function ComposePage() {
         people who care about it can find it in Discover.
       </p>
       <div className="mt-4">
+        {/* SP-ACT-001 R1.10: intent and what you share, asked here rather than in first run (switches on only). */}
+        <CreatePrompts />
         <FirstPostGuide />
       </div>
     </>

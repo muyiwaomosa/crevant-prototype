@@ -154,13 +154,14 @@ async function signIn(page, email) {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${APP}/app`)
   // Profile details are not set for these accounts: skip the optional steps once.
-  const skip = page.getByRole('button', { name: 'Skip the rest' })
+  // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+  const skip = page.getByRole('button', { name: 'Skip for now' }).first()
   const home = page.getByRole('heading', { name: 'Home' })
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-    await page.getByRole('button', { name: 'Go to my feed' }).click()
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await page.goto(`${APP}/app`)
   }
   await home.waitFor()
 }
@@ -253,15 +254,13 @@ async function signIn(page, email) {
       await page.goto(await emailLink(emailN, 'email'))
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.waitForURL(`${APP}/app`)
-      await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click({ timeout: 15000 })
-      await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
+      // SP-ACT-001 R1.10: no welcome cards; the name, the optional interests (one tap to skip), then Discover.
+      await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
       await page.getByLabel('Username').fill(`rwn${RUN}`)
       await page.getByLabel('Display name').fill('Nia New')
       await page.getByRole('button', { name: 'Continue' }).click()
-      await page.getByRole('button', { name: 'Skip the rest' }).click()
-      // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-      await page.getByRole('button', { name: 'Go to my feed' }).click()
-      await page.getByRole('heading', { name: 'Home' }).waitFor()
+      await page.getByRole('button', { name: 'Skip for now' }).first().click()
+      await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
       const n = sql(`select id from auth.users where email = '${emailN}'`)
       check('Nia is attributed to Remi', sql(`select kind || '|' || referrer_id from ops.registrations where user_id = '${n}'`) === `referral|${r}`)
       check('joining alone earns Remi nothing yet', pts(r) === 0, String(pts(r)))

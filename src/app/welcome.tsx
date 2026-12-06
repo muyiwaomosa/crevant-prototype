@@ -5,15 +5,13 @@ import { SplitpostLogo } from '../logo/SplitpostLogo'
 
 /**
  * The welcome (SP-UX-001 UX-01, UX-02): five full-screen cobalt cards in the
- * founder's words, shown once per account, right after registration and
- * before setup. Swipe, Back and Next, the arrow keys, a progress bar, Skip and
- * a live region ("Card 2 of 5"); no motion when the member prefers reduced
+ * founder's words. Swipe, Back and Next, the arrow keys, a progress bar, Skip
+ * and a live region ("Card 2 of 5"); no motion when the member prefers reduced
  * motion. The art is the split geometry drawn in SVG (no image files).
  *
- * Completion is recorded on the account (app_mark_milestone
- * 'welcome_completed', see MemberArea's Gate); this device's record below is
- * only the fallback where the server has no milestones yet. Replaying it from
- * Help (/app/welcome) never touches either record.
+ * SP-ACT-001 R1.10 (progressive onboarding): no longer part of first run. It
+ * is in Help & getting started and Your account (/app/welcome), and viewing it
+ * there never changes the account's milestones.
  *
  * Nothing here promises income, payouts, reach or ownership.
  */
@@ -230,23 +228,4 @@ function CardArt({ index }: { index: number }) {
       {art}
     </svg>
   )
-}
-
-const seenKey = (id: string) => `splitpost.welcome.${id}`
-
-/** This device's record of the welcome (the fallback where the account has no milestones yet). */
-export function welcomeSeen(id: string) {
-  try {
-    return window.localStorage.getItem(seenKey(id)) === 'seen'
-  } catch {
-    // No storage and no account record: not shown at every visit.
-    return true
-  }
-}
-export function markWelcomeSeen(id: string) {
-  try {
-    window.localStorage.setItem(seenKey(id), 'seen')
-  } catch {
-    // Without storage the account's record still holds.
-  }
 }

@@ -107,25 +107,41 @@ async function register(page, url, email) {
   await page.getByRole('button', { name: 'Create account' }).click()
 }
 
+// SP-ACT-001 R1.10 (progressive onboarding): from the confirmation email, a new member reaches Discover in 4 steps:
+// (1) the link's Continue, (2) the name, prefilled from registration, (3) the optional interests, one tap to skip,
+// (4) Discover. No welcome cards, tour, intent, expertise or consent screens on the way.
 async function confirmAndSetUp(page, email, username, displayName) {
   const { href, subject } = await emailLink(email, 'email')
   check(`the confirmation email is from Splitpost (${username})`, /Splitpost/.test(subject) && !/Crevant/.test(subject), subject)
   check('the confirmation code travels in the fragment, never to the web server', href.startsWith(`${APP}/auth/confirm#token_hash=`))
+  const screens = []
   await page.goto(href)
+  // Step 1: the confirmation link.
   await page.getByRole('heading', { name: 'Confirm your email' }).waitFor()
+  screens.push('confirm')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.waitForURL(`${APP}/app`)
-  await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click({ timeout: 15000 })
-  await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
+  // Step 2: the name, prefilled from the name given at registration.
+  await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+  screens.push('name')
+  check(`no welcome cards before the name step (${username})`, (await page.getByTestId('welcome').count()) === 0)
+  check(`the name step is prefilled from registration (${username})`,
+    (await page.getByLabel('Display name').inputValue()) === 'New Member' && (await page.getByLabel('Username').inputValue()) === 'new_member')
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Step 3: interests, optional; "Skip for now" at the top and the bottom.
   await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
-  await page.getByRole('button', { name: 'Skip the rest' }).click()
-  await page.getByRole('heading', { name: 'People you might like' }).waitFor()
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-  await page.getByRole('button', { name: 'Go to my feed' }).click()
-  await page.getByRole('heading', { name: 'Home' }).waitFor()
+  screens.push('interests')
+  check(`the interests step offers "Skip for now" twice (${username})`, (await page.getByRole('button', { name: 'Skip for now' }).count()) === 2)
+  check(`first run asks no intent, expertise or consent (${username})`,
+    (await page.getByRole('checkbox').count()) === 0 && (await page.getByText('What would you like to do on Splitpost?').count()) === 0)
+  await page.getByRole('button', { name: 'Skip for now' }).first().click()
+  // Step 4: Discover.
+  await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+  screens.push('discover')
+  check(`a new member reaches Discover in 4 steps (${username})`, screens.length === 4 && page.url() === `${APP}/app/discover`, `${screens.join(' > ')} at ${page.url()}`)
+  check(`no tour starts or is offered on arrival (${username})`, (await page.getByTestId('app-tour').count()) === 0 && (await page.getByTestId('home-tour-entry').count()) === 0)
 }
 
 ;(async () => {
@@ -179,6 +195,8 @@ async function confirmAndSetUp(page, email, username, displayName) {
       const a = idOf(emailA)
       check('the account exists but has no membership before confirmation', a !== '' && sql(`select count(*) from ops.member_access where user_id = '${a}'`) === '0')
       await confirmAndSetUp(page, emailA, `rega${String(RUN).slice(-6)}`, 'Reg A')
+      const vd = await axe(page)
+      check('Discover, where first run lands, has no WCAG 2.2 AA violations', vd.length === 0, vd.join(', '))
       check('membership was claimed through the invitation, with the link\'s cohort', sql(`select cohort || '|' || status || '|' || updated_by from ops.member_access where user_id = '${a}'`) === 'creator|active|self-service')
       check('the 18+ confirmation was recorded from registration', sql(`select source from ops.age_attestations where user_id = '${a}'`) === 'registration')
       check('the registration is recorded (invitation, no referrer)', sql(`select kind || '|' || coalesce(referrer_id::text, 'none') from ops.registrations where user_id = '${a}'`) === 'invitation|none')
@@ -186,15 +204,16 @@ async function confirmAndSetUp(page, email, username, displayName) {
       check('the invitation link counted one use', sql(`select uses from ops.registration_links where code = '${invite}'`) === '1')
 
       const nav = page.getByRole('navigation', { name: 'Main' }).first()
+      await nav.getByTitle('Home').click()
+      await page.getByRole('heading', { name: 'Home' }).waitFor()
       for (const label of ['Home', 'Discover', 'Create', 'My Split', 'Profile']) check(`navigation has ${label}`, (await nav.getByTitle(label).count()) === 1)
       check('Clique is no longer a primary destination', (await nav.getByTitle('Clique').count()) === 0)
       const tabs = await page.getByRole('tab').count()
       check('Home has no tabs to choose between', tabs === 0, String(tabs))
       // UX-49: Home is one default feed, with no All / Following / My Clique strip.
       check('Home has no filter strip', (await page.getByRole('radiogroup').count()) === 0)
-      // SP-UX-001 r2: Home's Getting started checklist became one "Take the tour" card (the tour shows the Clique); the checklist is under Help.
-      await page.getByTestId('home-tour-entry').getByRole('heading', { name: 'Take the tour' }).waitFor()
-      check('a new member is offered the tour on Home', true)
+      // SP-ACT-001 R1.10: Home stays simple: no tour card; the tour and the checklist are under Help.
+      check('Home offers no tour to a new member', (await page.getByTestId('home-tour-entry').count()) === 0 && (await page.getByTestId('app-tour').count()) === 0)
       const vh = await axe(page)
       check('Home has no WCAG 2.2 AA violations', vh.length === 0, vh.join(', '))
       await noSidewaysScroll(page, 'Home')
@@ -252,9 +271,8 @@ async function confirmAndSetUp(page, email, username, displayName) {
       check('the confirmation screen has no WCAG 2.2 AA violations', vc.length === 0, vc.join(', '))
       await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
       await page.getByRole('button', { name: 'Continue' }).click()
-      // Then the value-first welcome (SP-UX-002), then the name step.
-      await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
-      await page.getByText('Step 1 of 4: Your name').waitFor()
+      // Then the name step (SP-ACT-001 R1.10: no welcome cards).
+      await page.getByText('Step 1 of 2: Your name').waitFor()
       check('after confirming, the member continues to setup', sql(`select source from ops.age_attestations where user_id = '${created.id}'`) === 'in_app')
       await ctx.close()
     }

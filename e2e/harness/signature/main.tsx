@@ -46,8 +46,8 @@ const PICTURES: Record<string, string> = {
   // Jordan has no picture: initials.
 }
 // SP-UX-001 work packages B and D: ?sp= picks a scenario.
-//   welcome          a brand-new account: the five welcome cards, then setup
-//   tour             the tour offered on Home (once per account)
+//   welcome          a brand-new account: setup (SP-ACT-001 R1.10: no welcome cards on first run)
+//   tour             a member who has not taken the tour (started from Help; Home offers none)
 //   tiers            Discover: tier 1, tier 2 under its label, creators to discover
 //   tier2            Discover: only posts outside the member's interests
 //   follows_everyone | no_recent_posts | no_topics   Discover's empty reasons

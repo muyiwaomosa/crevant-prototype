@@ -252,9 +252,10 @@ export function WelcomePostSlot() {
 }
 
 /**
- * Home's onboarding: the welcome post slot and the app tour (offered once per
- * account as a compact "Take the tour" card, then nothing on Home after
- * Start, Not now or Done; SP-UX-001 UX-03). Since SP-UX-001 r2 the
+ * Home's onboarding: the welcome post slot and, only when a tour started
+ * from Help or Settings was left part way, "Resume the tour". SP-ACT-001
+ * R1.10: Home no longer invites a new member to take the tour (it is in
+ * Help, Settings and Your account). Since SP-UX-001 r2 the
  * getting-started checklist is no longer on Home: it lives under Help &
  * getting started (HelpPage), and HomeGuide is kept for reuse.
  */

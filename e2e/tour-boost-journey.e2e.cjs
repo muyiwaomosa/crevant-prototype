@@ -122,12 +122,14 @@ async function signIn(page, email) {
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${APP}/app`)
-  const skip = page.getByRole('button', { name: 'Skip the rest' })
+  // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+  const skip = page.getByRole('button', { name: 'Skip for now' }).first()
   const home = page.getByRole('heading', { name: 'Home' })
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Go to my feed' }).click()
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await page.goto(`${APP}/app`)
   }
   await home.waitFor()
 }
@@ -166,16 +168,20 @@ async function settled(page) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await signIn(page, `tour-t-${RUN}@example.test`)
-      const offer = page.getByTestId('home-tour-entry')
+      // SP-ACT-001 R1.10: no tour on first run; Home offers none. The tour starts from Help (or Settings).
+      await page.getByRole('heading', { name: 'Home' }).waitFor()
+      await page.waitForTimeout(1500)
+      check('Home offers no tour to a new member', (await page.getByTestId('home-tour-entry').count()) === 0 && (await page.getByTestId('app-tour').count()) === 0)
+      await page.goto(`${APP}/app/help`)
+      const offer = page.getByTestId('help-tour')
       await offer.waitFor()
-      check('a new member is offered the tour on Home once', (await offer.getAttribute('data-state')) === 'offer')
       const milestonesBefore = sql(`select count(*) from social.member_milestones where user_id = '${t}'`)
       // Let Home's own reads and view timers settle before the snapshot.
       await page.waitForTimeout(3000)
       const before = counts()
       const token = await tokenOf(page)
       const startedAt = Date.now()
-      await offer.getByRole('button', { name: 'Start', exact: true }).click()
+      await offer.click()
       const dialog = page.getByRole('dialog', { name: 'Home' })
       await dialog.waitFor()
       check('the step is a labelled modal dialog', (await dialog.getAttribute('aria-modal')) === 'true')
@@ -263,7 +269,7 @@ async function settled(page) {
       await page.goto(`${APP}/app`)
       await page.getByRole('heading', { name: 'Home' }).waitFor()
       await page.waitForTimeout(1500)
-      check('a completed tour is not offered again', (await page.getByTestId('home-tour-entry').count()) === 0)
+      check('Home shows no tour entry after completion', (await page.getByTestId('home-tour-entry').count()) === 0)
       // Replay from Settings, skipped at once: the record keeps its completion and gains no dismissal.
       await page.goto(`${APP}/app/settings`)
       await page.getByTestId('settings-tour').click()
