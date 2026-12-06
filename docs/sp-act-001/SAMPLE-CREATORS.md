@@ -241,6 +241,5 @@ It is tested by `scripts/db/rollback-sample-creators-test.sh`, which runs from `
 
 ## 9. Known follow-ups
 
-- Reporting classes (R3.3): `analytics.class_for` does not yet tell sample authors apart. No `sample` cohort was added.
-- Simulated creator earnings (R3.1) may need sample creators to be accepted where creator rules check for a member.
+- Reporting classes (R3.3) and simulated creator earnings (R3.1): done in 20270122000000, see [SAMPLE-ECONOMICS.md](SAMPLE-ECONOMICS.md). `analytics.class_for` answers `simulated` for sample accounts; no `sample` cohort was added. Creator qualification needed no membership, so sample creators qualify through the existing check, run by `ops.sample_creator_earnings_refresh`.
 - People cards and creator subjects are not set at provisioning. The worker writes topic labels only while `creator_profiles` is on.

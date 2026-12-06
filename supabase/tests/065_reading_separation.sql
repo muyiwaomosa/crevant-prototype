@@ -49,6 +49,12 @@ begin
                or (n.nspname = 'sim' and (p.proname like 'reading\_%' or p.proname = 'video_loyalty_hook'))
                -- The loyalty engine (20270110000000, check 072; 20270113000000's strict and inclusive progress) consumes qualifications only, never sessions, reports or refusals.
                or (n.nspname = 'sim' and p.proname in ('loyalty_award', 'loyalty_progress', 'loyalty_progress_at')
+                   and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') !~ '\msim\.reading_(sessions|reports|rejections)\M')
+               -- SP-ACT-001 (20270122000000, check 090): the owner-only engagement facts and the founder's class 2 counts
+               -- count qualified views, and the rolled-back settlement rehearsal writes synthetic fans' qualifications
+               -- for the award engine; qualifications only, never sessions, reports or refusals, and nothing members read.
+               or (((n.nspname = 'analytics' and p.proname = 'engagement_fact_rows')
+                    or (n.nspname = 'ops' and p.proname in ('sample_overview_figures', 'synthetic_settlement_rehearsal')))
                    and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') !~ '\msim\.reading_(sessions|reports|rejections)\M'))
   loop
     bad := bad || (r.name || ' reads the reading records');
