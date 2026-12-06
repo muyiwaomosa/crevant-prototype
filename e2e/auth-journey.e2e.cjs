@@ -218,9 +218,11 @@ async function shows(locator, timeout = 5000) {
       await pageA.getByRole('button', { name: 'Save password' }).click()
       await pageA.waitForURL(`${APP}/app`)
       // Pilot membership (20261122000000): accepting an invitation creates the
-      // account, but access is granted separately by server code.
-      await pageA.getByRole('heading', { name: "Your pilot access isn't active" }).waitFor()
-      check('signed in without pilot membership, home says access is not active (no profile setup, no member data)',
+      // account, but access is granted separately by server code. SP-ACT-001 R1.6
+      // (20270119000000): an account without membership is offered "Finish joining"
+      // with an invitation or referral code, and nothing more.
+      await pageA.getByRole('heading', { name: 'Finish joining Splitpost' }).waitFor()
+      check('signed in without pilot membership, home offers to finish joining (no profile setup, no member data)',
         !(await pageA.locator('main').innerText()).includes('Your profile is ready'))
       const idA = userBy(emailA).split('|')[0]
       sql(`select ops.grant_member_access('${idA}', 'tester', 'auth-journey')`)

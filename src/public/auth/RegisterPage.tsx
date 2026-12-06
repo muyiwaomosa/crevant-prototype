@@ -10,6 +10,9 @@ import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, st
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
 import { POLICIES_PUBLISHED } from '../policies/published'
+import { REGISTRATION_MESSAGES } from '../../app/registrationMessages'
+import { recordFunnelEvent, type FunnelReason } from '../../app/registrationFunnel'
+import { registrationLinkStatus, type LinkStatus } from './linkStatus'
 import { ResendConfirmation, noteConfirmationSent, pendingSignUp, rememberPendingSignUp } from './emailRecovery'
 
 /**
@@ -125,6 +128,29 @@ export function registrationProblem(message: string | undefined): string | null 
   return null
 }
 
+/** The funnel reason code for a refused sign-up (R1.8): the same cases as registrationProblem and the Auth error codes. */
+export function refusalReason(message: string | undefined, code: string | undefined, status: number | undefined): FunnelReason {
+  const m = (message ?? '').toLowerCase()
+  if (m.includes('paused')) return 'paused'
+  if (m.includes('not open to new members')) return 'closed'
+  if (m.includes('is full')) return 'full'
+  if (m.includes('used a lot today')) return 'referrer_limit'
+  if (m.includes('not valid')) return 'invalid'
+  if (m.includes('permanent email') || code === 'email_address_invalid') return 'email_invalid'
+  if (m.includes('18 or older')) return 'adult_required'
+  if (m.includes('terms and policies')) return 'policies_required'
+  if (status === 429 || code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') return 'rate_limited'
+  if (code === 'signup_disabled') return 'signup_disabled'
+  if (code === 'weak_password') return 'weak_password'
+  if (code === 'captcha_failed') return 'captcha_failed'
+  return 'error'
+}
+
+/** A link status that stops registration before the password (R1.7), with the members area's wording. */
+export function linkRefusal(status: LinkStatus | null): Exclude<LinkStatus, 'ok'> | null {
+  return status && status !== 'ok' ? status : null
+}
+
 export function confirmRedirect(): string {
   return `${window.location.origin}/auth/confirm`
 }
@@ -154,10 +180,45 @@ export function RegisterPage({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
+  // R1.7 (20270119000000): the link's coarse status, asked when it opens; null while unknown (or before the migration).
+  const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
 
   useEffect(() => {
     if (fromLink) setCode(rememberRegistrationCode(fromLink) ?? (REGISTRATION_CODE.test(fromLink.toLowerCase()) ? fromLink.toLowerCase() : null))
   }, [fromLink])
+
+  // R1.8: the link was opened (recorded only while the founder's switch is on).
+  useEffect(() => {
+    if (open && fromLink) void recordFunnelEvent(client, 'link_opened')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!open || !client || !code) return
+    let live = true
+    void (async () => {
+      const s = await registrationLinkStatus(client, code)
+      // First-touch recovery, as at sign-up: a stored code that isn't valid gives way to a valid link opened now.
+      const linkCode = (fromLink ?? '').trim().toLowerCase()
+      if (s === 'invalid' && REGISTRATION_CODE.test(linkCode) && linkCode !== code) {
+        const other = await registrationLinkStatus(client, linkCode)
+        if (!live) return
+        if (other !== null && other !== 'invalid') {
+          forgetRegistrationCode()
+          rememberRegistrationCode(linkCode)
+          setCode(linkCode)
+          return
+        }
+      }
+      if (!live) return
+      setLinkStatus(s)
+      const refusal = linkRefusal(s)
+      if (refusal) void recordFunnelEvent(client, 'refused', refusal)
+    })()
+    return () => {
+      live = false
+    }
+  }, [open, client, code, fromLink])
 
   if (status === 'unavailable' || !client) return <Unavailable />
   if (status === 'signed-in') return <Navigate to="/app" replace />
@@ -194,6 +255,25 @@ export function RegisterPage({
       </AuthCard>
     )
   }
+  const refusedEarly = linkRefusal(linkStatus)
+  if (code && refusedEarly && !sent) {
+    return (
+      <AuthCard
+        title={refusedEarly === 'invalid' ? "This link can't be used" : "You can't join just now"}
+        intro={<p>Splitpost is a controlled pilot for adults. You can join through an invitation or a member's referral link.</p>}
+      >
+        <div className="space-y-4" data-testid="register-unavailable" data-status={refusedEarly}>
+          <Message tone="info">{REGISTRATION_MESSAGES[refusedEarly]}</Message>
+          <p className="text-center text-sm">
+            Already have an account?{' '}
+            <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </AuthCard>
+    )
+  }
   if (!code) {
     return (
       <AuthCard title="You need an invitation link" intro={<p>Splitpost is a controlled pilot for adults. You can join through an invitation or a member's referral link.</p>}>
@@ -220,6 +300,16 @@ export function RegisterPage({
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
     setBusy(true)
     setError(null)
+    void recordFunnelEvent(client, 'form_submitted')
+    // R1.7: the link is checked again just before the sign-up (the hook checks again too). An invalid stored
+    // code with a different link in the address bar goes on, so first-touch recovery below can use that link.
+    const early = linkRefusal(await registrationLinkStatus(client, code))
+    const linkCode = (fromLink ?? '').trim().toLowerCase()
+    if (early && !(early === 'invalid' && REGISTRATION_CODE.test(linkCode) && linkCode !== code)) {
+      setBusy(false)
+      void recordFunnelEvent(client, 'refused', early)
+      return setError(REGISTRATION_MESSAGES[early])
+    }
     const signUpWith = (registrationCode: string) =>
       client.auth.signUp({
         email: email.trim(),
@@ -259,10 +349,15 @@ export function RegisterPage({
       }
       setSent(true)
     }
-    if (!err) return done()
+    if (!err) {
+      void recordFunnelEvent(client, 'signup_sent')
+      return done()
+    }
     if (replacement && captcha.enabled) return setError('We updated your invitation to the link you opened. Complete the check and choose Create account again.')
     const errCode = (err as { code?: string }).code
     const refusal = registrationProblem(err.message)
+    const reason = refusalReason(err.message, errCode, err.status)
+    void recordFunnelEvent(client, 'refused', reason)
     if (refusal) setError(refusal)
     else if (err.status === 429 || errCode === 'over_request_rate_limit' || errCode === 'over_email_send_rate_limit') setError('Too many attempts. Please wait a few minutes and try again.')
     else if (errCode === 'signup_disabled') setError("Registration isn't open yet. Please check back soon.")

@@ -8,6 +8,8 @@ import { PublicRoutes } from '../PublicApp'
 import { RESET_SENT_MESSAGE } from './ForgotPasswordPage'
 import { readEmailLink } from './ConfirmPage'
 import { passwordProblem } from './SetPasswordPage'
+import { refusalReason } from './RegisterPage'
+import { resetFunnelForTests } from '../../app/registrationFunnel'
 
 const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c'
 const SESSION = { access_token: 't', refresh_token: 'r', user: { id: 'user-1', email: 'me@example.test' } }
@@ -804,5 +806,202 @@ describe('SP-ACT-001 Release 1: registration that can be recovered (R1.1 to R1.5
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText("That email and password don't match an account. Check them and try again.")).toBeTruthy()
     expect(screen.queryByTestId('signin-unconfirmed')).toBeNull()
+  })
+})
+
+describe('SP-ACT-001 R1.7 and R1.8: the early link check and registration funnel steps (20270119000000)', () => {
+  const CODE = '0123456789abcdef'
+  const NEW = 'fedcba9876543210'
+  const MISSING = (fn: string) => ({ data: null, error: { code: 'PGRST202', message: `Could not find the function public.${fn}(p_code) in the schema cache` } })
+  type Answer = { data: unknown; error: unknown }
+  /** A client whose link status and funnel recording answer as the test says. */
+  function clientWith({ status = (() => ({ data: 'ok', error: null })) as (code: string) => Answer, record = (() => ({ data: false, error: null })) as () => Answer } = {}) {
+    const client = makeClient()
+    client.rpc.mockImplementation((async (fn: string, args?: Record<string, unknown>) => {
+      if (fn === 'app_registration_link_status') return status(String(args?.p_code))
+      if (fn === 'app_record_funnel_event') return record()
+      return { data: null, error: null }
+    }) as never)
+    return client
+  }
+  const rpcCalls = (client: Fake, fn: string) => client.rpc.mock.calls.filter((c) => c[0] === fn).map((c) => (c as unknown[])[1] as Record<string, unknown>)
+  function fill() {
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'New Member' } })
+    fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+  }
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    resetFunnelForTests()
+  })
+
+  it.each([
+    ['full', 'The pilot is full for now. Please try again later, or join the waitlist.'],
+    ['paused', 'Registration is paused right now. Please try again later, or join the waitlist.'],
+    ['referrer_limit', 'This link has been used a lot today. Please try again tomorrow.'],
+    ['invalid', "The invitation or referral link you used isn't valid any more. Ask for a new link, or join the waitlist."],
+  ])('a link that answers %s says so when it opens, before any password, and signs nobody up', async (status, shown) => {
+    const client = clientWith({ status: () => ({ data: status, error: null }) })
+    renderAt(`/register/${CODE}`, client)
+    const box = await screen.findByTestId('register-unavailable')
+    expect(box.getAttribute('data-status')).toBe(status)
+    expect(within(box).getByText(shown)).toBeTruthy()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(screen.queryByTestId('register-form')).toBeNull()
+    expect(rpcCalls(client, 'app_registration_link_status')).toEqual([{ p_code: CODE }])
+    expect(client.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  it('an ok link shows the form as before', async () => {
+    const client = clientWith()
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    await waitFor(() => expect(rpcCalls(client, 'app_registration_link_status')).toEqual([{ p_code: CODE }]))
+    expect(screen.queryByTestId('register-unavailable')).toBeNull()
+  })
+
+  it.each([
+    ['the function is missing (member Production before the migration)', () => MISSING('app_registration_link_status')],
+    ['the check fails', () => ({ data: null, error: { code: '500', message: 'boom' } })],
+    ['the answer is unexpected', () => ({ data: 'something', error: null })],
+  ])('when %s, registration proceeds exactly as before', async (_label, answer) => {
+    const client = clientWith({ status: answer })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    await waitFor(() => expect(rpcCalls(client, 'app_registration_link_status').length).toBe(1))
+    fill()
+    await screen.findByTestId('register-sent')
+    expect(client.auth.signUp).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks again just before the sign-up: a link that filled up meanwhile is refused before anything is sent', async () => {
+    let answer = 'ok'
+    const client = clientWith({ status: () => ({ data: answer, error: null }) })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    await waitFor(() => expect(rpcCalls(client, 'app_registration_link_status').length).toBe(1))
+    answer = 'full'
+    fill()
+    expect(await screen.findByText('The pilot is full for now. Please try again later, or join the waitlist.')).toBeTruthy()
+    expect(rpcCalls(client, 'app_registration_link_status').length).toBe(2)
+    expect(client.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  it('first touch: a stored link that is no longer valid gives way to a valid link opened now', async () => {
+    const client = clientWith({ status: (code) => ({ data: code === NEW ? 'ok' : 'invalid', error: null }) })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    window.localStorage.setItem('splitpost.registration', JSON.stringify({ code: '0000000000000000', at: Date.now() }))
+    renderAt(`/register/${NEW}`, client)
+    await screen.findByTestId('register-form')
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('splitpost.registration') ?? 'null')?.code).toBe(NEW))
+    await waitFor(() => expect(rpcCalls(client, 'app_registration_link_status').some((a) => a.p_code === NEW)).toBe(true))
+    fill()
+    await screen.findByTestId('register-sent')
+    expect((client.auth.signUp as ReturnType<typeof vi.fn>).mock.calls[0][0].options.data.registration_code).toBe(NEW)
+  })
+
+  it('while recording is off (the switch, created off), one step is sent, nothing is kept in the tab, and the page stops sending', async () => {
+    const client = clientWith({ record: () => ({ data: false, error: null }) })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').length).toBe(1))
+    fill()
+    await screen.findByTestId('register-sent')
+    expect(rpcCalls(client, 'app_record_funnel_event').map((a) => a.p_event)).toEqual(['link_opened'])
+    expect(window.sessionStorage.getItem('splitpost.funnel')).toBeNull()
+  })
+
+  it('without the recording function (member Production before the migration), the page stops sending after one try', async () => {
+    const client = clientWith({ record: () => MISSING('app_record_funnel_event') })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    fill()
+    await screen.findByTestId('register-sent')
+    expect(rpcCalls(client, 'app_record_funnel_event')).toHaveLength(1)
+    expect(window.sessionStorage.getItem('splitpost.funnel')).toBeNull()
+  })
+
+  it('while recording is on, each step carries one random tab id and nothing else, kept only in this tab', async () => {
+    const client = clientWith({ record: () => ({ data: true, error: null }) })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').length).toBe(1))
+    fill()
+    await screen.findByTestId('register-sent')
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').length).toBe(3))
+    const calls = rpcCalls(client, 'app_record_funnel_event')
+    expect(calls.map((a) => a.p_event)).toEqual(['link_opened', 'form_submitted', 'signup_sent'])
+    const id = window.sessionStorage.getItem('splitpost.funnel')
+    expect(id).toMatch(/^[0-9a-f]{32}$/)
+    for (const a of calls) expect(Object.keys(a).sort()).toEqual(['p_event', 'p_reason', 'p_session'])
+    for (const a of calls) expect(a.p_session).toBe(id)
+    expect(JSON.stringify(calls)).not.toContain('example.test')
+  })
+
+  it('a new confirmation link sent from the check email screen is recorded as resend_requested, with the same tab id', async () => {
+    const client = clientWith({ record: () => ({ data: true, error: null }) })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    fill()
+    const sent = await screen.findByTestId('register-sent')
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').length).toBe(3))
+    window.localStorage.removeItem('splitpost.confirmation-sent-at')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(Date.now() + 61_000)
+    await waitFor(() => expect((within(sent).getByTestId('resend-button') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(within(sent).getByTestId('resend-button'))
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').at(-1)).toMatchObject({ p_event: 'resend_requested', p_reason: null }))
+    expect(rpcCalls(client, 'app_record_funnel_event').at(-1)?.p_session).toBe(window.sessionStorage.getItem('splitpost.funnel'))
+    vi.useRealTimers()
+  })
+
+  it('a refused sign-up is recorded with its reason code only', async () => {
+    const client = clientWith({ record: () => ({ data: true, error: null }) })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: { status: 403, message: 'The pilot is full for now. Please join the waitlist.' } })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    fill()
+    await screen.findByText('The pilot is full for now. Please try again later, or join the waitlist.')
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').at(-1)).toMatchObject({ p_event: 'refused', p_reason: 'full' }))
+  })
+
+  it('maps refusals to reason codes', () => {
+    expect(refusalReason('Registration is paused right now.', undefined, 403)).toBe('paused')
+    expect(refusalReason('This invitation or referral link is not valid.', undefined, 403)).toBe('invalid')
+    expect(refusalReason('x', 'weak_password', 422)).toBe('weak_password')
+    expect(refusalReason('x', undefined, 429)).toBe('rate_limited')
+    expect(refusalReason('x', 'captcha_failed', 400)).toBe('captcha_failed')
+    expect(refusalReason('x', 'user_already_exists', 422)).toBe('error')
+  })
+
+  it.each([
+    ['confirmed', null, 'confirmed', null],
+    ['expired', { code: 'otp_expired', status: 403, message: 'expired' }, 'link_expired', 'expired'],
+  ])('a sign-up confirmation link records %s; a confirmed one forgets the tab id', async (_label, error, event, reason) => {
+    const client = clientWith({ record: () => ({ data: true, error: null }) })
+    client.auth.verifyOtp.mockResolvedValue({ data: { session: error ? null : SESSION }, error } as never)
+    window.sessionStorage.setItem('splitpost.funnel', 'ab'.repeat(16))
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=email`, client)
+    fireEvent.click(await screen.findByRole('button', { name: /continue|confirm/i }))
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event')).toEqual([{ p_session: 'ab'.repeat(16), p_event: event, p_reason: reason }]))
+    if (error) expect(window.sessionStorage.getItem('splitpost.funnel')).toBe('ab'.repeat(16))
+    else await waitFor(() => expect(window.sessionStorage.getItem('splitpost.funnel')).toBeNull())
+  })
+
+  it('invitation and password reset links record nothing', async () => {
+    const client = clientWith({ record: () => ({ data: true, error: null }) })
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=recovery`, client)
+    fireEvent.click(await screen.findByRole('button', { name: /continue/i }))
+    await waitFor(() => expect(client.auth.verifyOtp).toHaveBeenCalled())
+    expect(rpcCalls(client, 'app_record_funnel_event')).toEqual([])
   })
 })

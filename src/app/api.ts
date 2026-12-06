@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
+import { isMissingFunction } from './missingFunction'
+// Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
+export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
@@ -433,7 +436,17 @@ export type AccessStatus = 'active' | 'none' | 'revoked' | 'expired' | 'attestat
  * the automatic claim through a registration link: why the account has no
  * membership yet. 'retry' means the claim itself failed; the next load tries again.
  */
-export type RegistrationOutcome = 'link_required' | 'not_confirmed' | 'invalid' | 'paused' | 'closed' | 'full' | 'referrer_limit' | 'retry'
+export type RegistrationOutcome =
+  | 'link_required'
+  | 'not_confirmed'
+  | 'invalid'
+  | 'paused'
+  | 'closed'
+  | 'full'
+  | 'referrer_limit'
+  /** The claim was refused because documents became required after sign-up (policies_not_accepted): finish joining accepts them (20270119000000). */
+  | 'policies_required'
+  | 'retry'
 export type AccessState = { status: AccessStatus; expiresAt: string | null; preGate?: true; registration?: RegistrationOutcome }
 
 /** The wording version of the 18+ confirmation shown in the app and at registration. */
@@ -857,6 +870,8 @@ export type SwitchFeature =
   | 'profile_reposts'
   | 'post_viewer_counts'
   | 'follow_lists_public'
+  /** SP-ACT-001 R1.8 (20270119000000): registration funnel steps are kept (created off). */
+  | 'registration_funnel'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1317,6 +1332,10 @@ export interface AppApi {
   myPolicyStatus(): Promise<PolicyStatus | null>
   /** 20261231200000: accepts exactly the required versions the member was shown. */
   acceptCurrentPolicies(wording: string, versions: Record<string, string>): Promise<PolicyStatus>
+  /** SP-ACT-001 R1.6 (20270119000000): what finishing joining asks; null before the migration (the no-access screen stays as it was). */
+  joiningStatus(): Promise<JoiningStatus | null>
+  /** R1.6: records the 18+ confirmation and the current documents as given now, and claims membership through the link. */
+  finishJoining(input: FinishJoiningInput): Promise<FinishJoiningOutcome>
   /** SP-UX-001 (20261231400000). Works before setup (profile may be incomplete). Null before the migration. */
   myMilestones(): Promise<MemberMilestones | null>
   /** Records a milestone the first time only (a replay never moves it); returns all of them. */
@@ -1943,6 +1962,18 @@ export function isMissingRequestIdVersion(error: { code?: string; message?: stri
 /** Reads app_my_progress (20261217000000). Amounts are SIMULATED cents. */
 /** The member documents (20261231200000): the required versions, and the ones this member still has to accept. */
 export type PolicyStatus = { required: Record<string, string> | null; outstanding: string[] }
+/** SP-ACT-001 R1.6 (20270119000000): an account without membership finishing an interrupted registration. */
+export type JoiningStatus = { required: Record<string, string> | null; adultAttested: boolean; member: boolean }
+export type FinishJoiningInput = { code: string | null; adult: boolean; policyWording: string; versions: Record<string, string> | null }
+/** The claim's answers (RegistrationOutcome), 'active', the end of an earlier membership, or no 18+ confirmation. */
+export type FinishJoiningOutcome = RegistrationOutcome | 'active' | 'revoked' | 'expired' | 'adult_required'
+const FINISH_JOINING_OUTCOMES: FinishJoiningOutcome[] = ['active', 'revoked', 'expired', 'adult_required', 'link_required', 'not_confirmed', 'invalid', 'paused', 'closed', 'full', 'referrer_limit']
+export function toJoiningStatus(x: unknown): JoiningStatus {
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+  const req = r.required && typeof r.required === 'object' && !Array.isArray(r.required) ? (r.required as Record<string, unknown>) : null
+  const required = req ? Object.fromEntries(Object.entries(req).filter((e): e is [string, string] => typeof e[1] === 'string')) : null
+  return { required, adultAttested: r.adult_attested === true, member: r.member === true }
+}
 
 export function toPolicyStatus(x: unknown): PolicyStatus {
   const r = (x ?? {}) as Record<string, unknown>
@@ -2521,12 +2552,6 @@ export function toMemberConnection(data: unknown): MemberConnection | null {
   }
 }
 
-export function isMissingFunction(error: { code?: string; message?: string } | null | undefined, fn: string): boolean {
-  if (!error || error.code !== 'PGRST202') return false
-  const m = /^Could not find the function public\.([a-z_]+)(?:\(| without parameters)/.exec(error.message ?? '')
-  return !!m && m[1] === fn
-}
-
 const asSupportChoice = (v: unknown): SupportChoice | null => (SUPPORT_CHOICES.some((c) => c.value === v) ? (v as SupportChoice) : null)
 const asIdentity = (v: unknown): Identity | null => ((IDENTITIES as unknown[]).includes(v) ? (v as Identity) : null)
 const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
@@ -2991,6 +3016,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (claim.error) {
         // Before that migration there is nothing to claim: as before.
         if (isMissingFunction(claim.error, 'app_claim_access')) return { status, expiresAt }
+        // Documents became required after this account signed up (20261229000000's membership trigger):
+        // finishing joining accepts them (20270119000000).
+        if (claim.error.message === 'policies_not_accepted') return { status, expiresAt, registration: 'policies_required' }
         return { status, expiresAt, registration: 'retry' }
       }
       if (claim.data === 'active') {
@@ -3872,6 +3900,27 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     },
     async acceptCurrentPolicies(wording, versions) {
       return toPolicyStatus(await rpc<unknown>('app_accept_current_policies', { p_wording: wording, p_versions: versions }))
+    },
+    async joiningStatus() {
+      const { data, error } = await client.rpc('app_joining_status')
+      if (error) {
+        if (isMissingFunction(error, 'app_joining_status')) return null
+        throw toAppError(error)
+      }
+      // An answer that isn't the status object (never from the function) reads as "not offered": the screen stays as it was.
+      return data && typeof data === 'object' && !Array.isArray(data) ? toJoiningStatus(data) : null
+    },
+    async finishJoining({ code, adult, policyWording, versions }) {
+      const data = await rpc<unknown>('app_finish_joining', {
+        p_code: code && code.trim() ? code.trim().toLowerCase() : null,
+        p_adult_attested: adult,
+        p_adult_wording: ADULT_WORDING_VERSION,
+        p_policy_wording: policyWording,
+        p_policy_versions: versions,
+      })
+      const outcome = FINISH_JOINING_OUTCOMES.find((o) => o === data) ?? 'retry'
+      if (outcome === 'active') forgetRegistrationCode()
+      return outcome
     },
     async myMilestones() {
       const { data, error } = await client.rpc('app_my_milestones')

@@ -11,7 +11,7 @@ import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
-import { displayNameProblem, messageFor, usernameProblem, type AppApi, type MyDetails, type RegistrationOutcome } from './api'
+import { displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
 import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
 import { PreferencesSetup } from './memberSetup'
 import { preferencesFlowFor } from './preferencesModel'
@@ -31,6 +31,10 @@ import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
+import { REGISTRATION_MESSAGES } from './registrationMessages'
+import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
+import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
+import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
 
 /**
@@ -73,6 +77,10 @@ function Gate() {
   if (status.kind === 'no_access' && status.access.status === 'attestation_required') return <ConfirmAdult onConfirmed={reload} />
   if (status.kind === 'no_access') {
     const s = status.access.status
+    const r = status.access.registration
+    // SP-ACT-001 R1.6: an account that never finished joining (no link, a link no longer valid, or documents
+    // required since it signed up) finishes here, when the database offers it.
+    if (s === 'none' && (r === 'link_required' || r === 'invalid' || r === 'policies_required')) return <FinishJoining registration={r} onJoined={reload} />
     return <NoPilotAccess status={s === 'attestation_required' ? 'none' : s} registration={status.access.registration} onRetry={reload} />
   }
   if (status.kind === 'access_error') {
@@ -243,16 +251,7 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
  * expired). The database refuses every member function for this account, so
  * nothing else is loaded; this only explains it.
  */
-export const REGISTRATION_MESSAGES: Record<RegistrationOutcome, string> = {
-  link_required: "Your account hasn't been approved for the Splitpost pilot yet. You can join with an invitation or referral link, or join the waitlist.",
-  not_confirmed: 'Confirm your email address first, using the link we sent you.',
-  invalid: "The invitation or referral link you used isn't valid any more. Ask for a new link, or join the waitlist.",
-  paused: 'Registration is paused right now. Please try again later, or join the waitlist.',
-  closed: "The Splitpost pilot isn't open to new members yet. Please check back soon.",
-  full: 'The pilot is full for now. Please try again later, or join the waitlist.',
-  referrer_limit: 'This link has been used a lot today. Please try again tomorrow.',
-  retry: "We couldn't set up your access just now. Please try again.",
-}
+export { REGISTRATION_MESSAGES }
 
 export function NoPilotAccess({
   status,
@@ -306,6 +305,176 @@ export function NoPilotAccess({
           )}
           <button type="button" onClick={signOut} disabled={signingOut} className={`${buttonClass('primary')} w-full`}>
             {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
+        </div>
+      </AuthCard>
+    </main>
+  )
+}
+
+/** The wording a member agrees to when finishing joining (recorded with each acceptance; new wording needs a new version). */
+export const JOINING_WORDING = 'joining-v1'
+
+/** A registration code typed or pasted: the code itself, or the last part of a /register/<code> link. */
+export function joiningCode(input: string): string | null {
+  const t = input.trim().toLowerCase()
+  if (!t) return null
+  const m = /([0-9a-f]{16})\/?$/.exec(t)
+  return m ? m[1] : t
+}
+
+const JOINING_REFUSALS: Partial<Record<FinishJoiningOutcome, string>> = {
+  adult_required: 'Please confirm that you are at least 18 years old and have reached the age of majority where you live.',
+  revoked: 'Your pilot access has ended.',
+  expired: 'Your pilot access has ended.',
+  // An empty code: the account has no link to join through yet.
+  link_required: 'Enter the invitation or referral code from your link, or open the link again.',
+}
+
+/**
+ * SP-ACT-001 R1.6 (20270119000000): a signed-in account with no membership
+ * (it signed up without a link that still works, or documents became
+ * required after it signed up) finishes joining here: a registration code,
+ * the 18+ confirmation if it has none, and the current documents when the
+ * founder requires them. The database records them as given now, keeps the
+ * link's attribution and claims membership through the same claim as
+ * registration (app_finish_joining calls app_claim_access); a refusal keeps
+ * nothing. On a database without it this is the no-access screen, as before.
+ */
+export function FinishJoining({
+  registration,
+  onJoined,
+  policies = completePolicySet(),
+}: {
+  registration: 'link_required' | 'invalid' | 'policies_required'
+  onJoined: () => Promise<void>
+  policies?: ApprovedPolicy[] | null
+}) {
+  const api = useAppApi()
+  const { session, client } = useAuth()
+  const navigate = useNavigate()
+  const [joining, setJoining] = useState<JoiningStatus | null | undefined>(undefined)
+  const [code, setCode] = useState(() => {
+    const meta = session?.user.user_metadata?.registration_code
+    const fromMeta = typeof meta === 'string' && REGISTRATION_CODE.test(meta.toLowerCase()) ? meta.toLowerCase() : null
+    // A link that is no longer valid isn't offered again.
+    return registration === 'invalid' ? (storedRegistrationCode() ?? '') : (fromMeta ?? storedRegistrationCode() ?? '')
+  })
+  const [adult, setAdult] = useState(false)
+  const [accepted, setAccepted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    api.joiningStatus().then(
+      (j) => live && setJoining(j),
+      () => live && setJoining(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  if (joining === undefined)
+    return (
+      <Frame>
+        <Spinner label="Checking your account…" />
+      </Frame>
+    )
+  // Before the migration, or unreadable: the screen as it was (documents required read as "try again").
+  if (!joining || joining.member)
+    return <NoPilotAccess status="none" registration={registration === 'policies_required' ? 'retry' : registration} onRetry={onJoined} />
+  const required = joining.required
+  // The app can only ask for acceptance of the versions it publishes, and only when they are the ones required.
+  const versions = policies ? Object.fromEntries(policies.map((p) => [p.key, p.version])) : null
+  const matches = !required || (!!versions && Object.entries(required).every(([k, v]) => versions[k] === v))
+  const docs = required ? (policies ?? []).filter((p) => p.key in required) : []
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (busy || !joining || !matches) return
+    const c = joiningCode(code)
+    if (!c) return setError(JOINING_REFUSALS.link_required ?? null)
+    if (!joining.adultAttested && !adult) return setError(JOINING_REFUSALS.adult_required ?? null)
+    if (required && !accepted) return setError('Please confirm that you have read and agree to the documents.')
+    setBusy(true)
+    setError(null)
+    try {
+      const outcome = await api.finishJoining({ code: c, adult: true, policyWording: JOINING_WORDING, versions: required ? versions : null })
+      if (outcome === 'active') {
+        await onJoined()
+        return
+      }
+      void recordFunnelEvent(client, 'refused', outcome === 'retry' || outcome === 'revoked' || outcome === 'expired' || outcome === 'link_required' || outcome === 'not_confirmed' ? 'error' : outcome)
+      setError(JOINING_REFUSALS[outcome] ?? REGISTRATION_MESSAGES[outcome as RegistrationOutcome])
+    } catch (err) {
+      // Includes versions_changed (the documents changed while this page was open: reload).
+      setError(messageFor(err))
+    }
+    setBusy(false)
+  }
+  async function signOut() {
+    if (!client) return
+    await client.auth.signOut({ scope: 'local' })
+    navigate('/sign-in', { replace: true })
+  }
+  return (
+    <main id="main">
+      <AuthCard
+        title="Finish joining Splitpost"
+        intro={
+          <p>
+            Signed in as <strong className="font-semibold text-ink-900">{session?.user.email}</strong>.
+          </p>
+        }
+      >
+        <div className="space-y-5" data-testid="finish-joining" data-registration={registration}>
+          <Message tone="info">
+            {registration === 'policies_required'
+              ? REGISTRATION_MESSAGES.policies_required
+              : 'Your account was created, but joining the pilot wasn\'t finished. Enter the code from your invitation or referral link to finish.'}
+          </Message>
+          {!matches ? (
+            <Message tone="info">Splitpost's documents are being updated. Please reload this page in a few minutes.</Message>
+          ) : (
+            <form onSubmit={onSubmit} className="space-y-4" noValidate>
+              {error && <Message tone="error">{error}</Message>}
+              <Field
+                label="Invitation or referral code"
+                id="registration-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="off"
+                hint="The last part of your link, after /register/."
+              />
+              {!joining.adultAttested && (
+                <label className="flex items-start gap-3 text-sm text-ink-800">
+                  <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" data-testid="finish-joining-adult" />
+                  <span>I am at least 18 years old and have reached the age of majority where I live.</span>
+                </label>
+              )}
+              {required && (
+                <label className="flex items-start gap-3 text-sm text-ink-800">
+                  <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 h-4 w-4" data-testid="finish-joining-accept" />
+                  <span>
+                    I have read and agree to the{' '}
+                    {docs.map((d, i) => (
+                      <span key={d.key}>
+                        {i > 0 && (i === docs.length - 1 ? ' and ' : ', ')}
+                        <a href={d.path} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">
+                          {d.title}
+                        </a>
+                      </span>
+                    ))}
+                    .
+                  </span>
+                </label>
+              )}
+              <button type="submit" disabled={busy} className={`${buttonClass('primary')} w-full`}>
+                {busy ? 'Joining…' : 'Finish joining'}
+              </button>
+            </form>
+          )}
+          <button type="button" onClick={signOut} className={`${buttonClass('secondary')} w-full`}>
+            Sign out
           </button>
         </div>
       </AuthCard>
@@ -373,7 +542,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 /** First visit: the profile exists (created on confirmation); the member chooses how they appear. */
 export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
-  const { session } = useAuth()
+  const { session, client } = useAuth()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (
     <main id="main">
@@ -395,7 +564,16 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
               <p className="text-sm">Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
             </div>
           </div>
-          <ProfileForm onSaved={onSaved} submitLabel="Continue" suggested={suggestedProfile(session?.user.user_metadata)} />
+          <ProfileForm
+            onSaved={async () => {
+              // SP-ACT-001 R1.8: the last registration step (kept only while the founder's switch is on), then this tab's id is forgotten.
+              await recordFunnelEvent(client, 'setup_completed')
+              clearFunnelSession()
+              await onSaved()
+            }}
+            submitLabel="Continue"
+            suggested={suggestedProfile(session?.user.user_metadata)}
+          />
           <p className="text-sm">
             <Link to="/app/account" className="font-semibold text-brand-700 underline underline-offset-2">
               Your account

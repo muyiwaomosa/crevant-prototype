@@ -24,6 +24,22 @@
     "app_discover_people_cards": {
       "migration": "20270118100000_discover_eligibility.sql",
       "note": "Held migration (SP-UX-003 D7). discoverPeopleCards falls back to app_discover_people mapped to cards (why follow, else bio; shares_interests when an interest is shared, else new_to_explore; no posting topics). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (Discover D7 reads)."
+    },
+    "app_registration_link_status": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.7). registrationLinkStatus (src/public/auth/linkStatus.ts) returns null on any error, so the register page shows the form and registration proceeds as before; the account creation hook and the claim still check. Tests: src/public/auth/auth-pages.test.tsx 'when the function is missing (member Production before the migration), registration proceeds exactly as before'."
+    },
+    "app_record_funnel_event": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.8). recordFunnelEvent (src/app/registrationFunnel.ts) is best effort: on PGRST202 it stops sending for the page and never affects registration. Tests: src/public/auth/auth-pages.test.tsx 'without the recording function (member Production before the migration), the page stops sending after one try'."
+    },
+    "app_joining_status": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.6). joiningStatus returns null and the members area shows the no-access screen as before (documents required since sign-up read as try again). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (registration journey); src/app/app.test.tsx 'without the function (member Production before the migration), the no-access screen is as before'."
+    },
+    "app_finish_joining": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.6). Called only from the finish joining step, which is shown only when app_joining_status answers (joiningStatus null otherwise). Tests: src/app/app.test.tsx 'without the function (member Production before the migration), the no-access screen is as before'."
     }
   }
 }

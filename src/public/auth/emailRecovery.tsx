@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buttonClass } from '../../components/ui'
 import { CaptchaBox, useCaptcha } from '../../auth/captcha'
 import { Field, Message } from './AuthUi'
+import { recordFunnelEvent } from '../../app/registrationFunnel'
 
 /**
  * SP-ACT-001 Release 1 (R1.2 to R1.4): getting a new confirmation link.
@@ -161,6 +162,8 @@ export function ResendConfirmation({
     setBusy(false)
     captcha.reset()
     if (result === 'limited') return setNote({ tone: 'error', text: RESEND_LIMITED_MESSAGE })
+    // SP-ACT-001 R1.8: kept only while the founder's switch is on; never delays the reply.
+    void recordFunnelEvent(client, 'resend_requested')
     start()
     setNote({ tone: 'success', text: RESEND_DONE_MESSAGE })
   }
