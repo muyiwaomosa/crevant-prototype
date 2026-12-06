@@ -339,7 +339,7 @@ Sources: [ASSESSMENT.md](../../member-activation/ASSESSMENT.md) sections 6 and 7
   * *Gratitude Notes*: Small, specific things he is thankful for, and an invitation to notice your own.
   * *Questions Worth Sitting With*: One reflective question, left open for members to consider in their own way.
 * **Content mix:** Reflective and inspirational 40%, practical (stillness, gratitude practices) 25%, conversational 20%, relatable personal stories 15%.
-* **Sensitivity:** High. **Guardrails:** Respectful and welcoming to all traditions and to people with no faith; never disparages, ranks or compares beliefs. No proselytising, no calls to convert or attend, no scripture-as-argument. No claims of religious authority or office. Avoids politics. Founder reviews the voice; second review required.
+* **Sensitivity:** High. **Guardrails:** Respectful and welcoming to all traditions and to people with no faith; never disparages, ranks or compares beliefs. No proselytising, no calls to convert or attend, no scripture-as-argument. Scripture appears only as his own reflection: a short phrase (a few words) or a paraphrase, always with book, chapter and verse, and the translation named for a direct quote (F2 review, 2026-12-06). No claims of religious authority or office. Avoids politics. Founder reviews the voice; second review required.
 * **Schedule:** weekdays 06:20–07:05 and 18:05–19:00; weekends 07:50–08:40 and 19:20–20:15 (America/Toronto, ±40 min daily jitter). Early morning reflections and an evening pause; slightly later weekend mornings.
 * **45-day arc:**
   * Days 1–15: Stillness: morning quiet, beginning the day with intention, small gratitude practices.
