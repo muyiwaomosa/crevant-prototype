@@ -16,9 +16,11 @@ const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rp
 const laterHeld = (root) => [
   ...readFileSync(join(root, 'scripts/fixtures/members-before-wave2-release/members-held-migrations.txt'), 'utf8').split('\n')
     .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270116000000'),
-  // (Kept held in older copies after their own release too: read from the hold before the SP-UX-003 release,
-  // scripts/fixtures/members-before-sp-ux-003-release, and the repository's list for anything newer.)
-  ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
+  // (Kept held in older copies after their own release too: read from the holds before the SP-UX-003 and SP-ACT-001
+  // releases, scripts/fixtures/members-before-sp-ux-003-release and scripts/fixtures/members-before-sp-act-001-release,
+  // and the repository's list for anything newer.)
+  ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp-act-001-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
