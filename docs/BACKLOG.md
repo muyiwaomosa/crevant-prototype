@@ -23,6 +23,7 @@ deployments and acceptance gates.
 
 | Item | Found in | Notes |
 |---|---|---|
+| Serve the required policy version | SP-UX-003 incident, Dec 5, 2026 | The app offers only the policy versions it publishes, so between a deploy with new texts and `ops.set_policy_requirements` members owing an acceptance are stuck and sign-ups are refused (`docs/sp-ux-003/PRODUCTION-ACCEPTANCE.md`, section 4). Keep the previous texts (already in `docs/policies/interim-1.0/archive/`) and offer whichever version `app_my_policy_status` reports as required, at sign-in and at registration, so deploy and requirement can happen in either order. Until then, `docs/RELEASE-GOVERNANCE.md` rule 6 applies |
 | Scheduled 90-day report purge (pg_cron) | 5.2a | proposal in `docs/MODERATION.md`; needs the extension enabled |
 | Report comments | 5.2a | only posts and profiles can be reported today |
 | Tell authors when a moderator hides their post | 5.2a | the founder contacts them by hand for now |
