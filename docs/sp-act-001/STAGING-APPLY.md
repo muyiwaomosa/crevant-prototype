@@ -1,6 +1,6 @@
 # SP-ACT-001 staging database apply and acceptance (Releases 1 to 3)
 
-Founder action. One apply and one acceptance pass for everything merged into `staging` so far: Release 1 (R1.1 to R1.10), Release 2 (R2.2 to R2.5, R2.8, R2.9) Release 3's sample economics and isolation (R3.1 to R3.4), F13 founder identifiability and the viewed-state safeguard fix. Touches the staging project only (`crevant-staging`, `kpudeppgokpjhvaqrprn`). Member Production is not involved.
+Claude runs the apply under the standing staging authorization ([RELEASE-GOVERNANCE.md](../RELEASE-GOVERNANCE.md)); the founder does the user experience acceptance. One apply and one acceptance pass for everything merged into `staging` so far: Release 1 (R1.1 to R1.10), Release 2 (R2.2 to R2.5, R2.8, R2.9) Release 3's sample economics and isolation (R3.1 to R3.4), F13 founder identifiability and the viewed-state safeguard fix. Touches the staging project only (`crevant-staging`, `kpudeppgokpjhvaqrprn`). Member Production is not involved.
 
 The staging frontend already runs the merged code. Until the apply, the new screens fall back safely (for example, the register page skips the early capacity check), so nothing is broken in the meantime.
 

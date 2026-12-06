@@ -73,10 +73,58 @@ Still reserved to the founder: unapproved Production deployments or
 migrations, Production feature activation, policy publication, material
 changes to economic rules, material security and privacy changes, new
 expenditure, destructive or irreversible operations, and material deviations
-from approved requirements. Hosted database applies (staging and member
-Production) stay owner-run workflows. If GitHub permissions or branch
-protection prevent an authorized merge, Claude names the exact restriction and
-proposes the smallest configuration change; it never works around a safeguard.
+from approved requirements. Member Production database applies stay founder-run
+workflows; staging runs are covered by the next section. If GitHub permissions
+or branch protection prevent an authorized merge, Claude names the exact
+restriction and proposes the smallest configuration change; it never works
+around a safeguard.
+
+## Standing authorization: autonomous staging deployments
+
+Founder authorization of December 6, 2026. Staging is an autonomous
+engineering and acceptance environment. For approved work, Claude implements,
+tests, merges into `staging`, deploys and verifies there without asking each
+time:
+
+* staging database `plan`, `apply` and `check` runs (`deploy-db-staging.yml`);
+* staging verification checks and the staging review fixture
+  (`staging-review-fixture.yml`);
+* staging frontend deployments (Vercel builds the `staging` branch on every
+  merge);
+* routine, already approved staging configuration, through the existing
+  staging workflows only.
+
+**How it runs.** Claude starts these workflows by `workflow_dispatch` from this
+session's GitHub access, which acts as the repository owner, so the workflows'
+owner-only checks apply unchanged. Every safeguard still runs on every run:
+`staging` must be a protected branch and the run's commit its current tip,
+signed by GitHub (`scripts/staging-release.mjs`); only approved migrations
+with matching checksums (`supabase/approved-migrations.sha256`); the full
+migration and security suite on a throwaway database before staging is
+touched; the staging project reference checked four ways, and both Production
+references refused (`scripts/db/verify-staging-target.sh`); the
+`STAGING_DATABASE_URL` secret only in the `staging` environment; Production
+workflows only from `main`, in their own environments. CI must be green before
+any merge into `staging`.
+
+**Evidence.** Each run's summary records the commit, its pull request and the
+project. Claude links the run in the pull request or acceptance record it
+belongs to, with its result. Because runs Claude starts show the owner's
+account as actor, that record is what tells them apart from the founder's own
+runs.
+
+**Stop conditions.** Claude stops and reports, without retrying around it,
+when a run fails a safeguard, when a plan lists any migration other than the
+ones expected, or when a run would need a configuration change.
+
+**Not covered, still the founder's:** member Production deployments and
+database applies, Production feature activation, policy publication, material
+economic changes, the pilot membership activation on staging
+(`staging-activate-member-access.yml`, which grants the founder's own
+membership), destructive staging operations (`waitlist-rollback-staging.yml`,
+`staging-remove-pg-net.yml`, waitlist deletions in `waitlist-admin.yml`), and
+user experience acceptance on hosted staging. Claude involves the founder
+only for a material decision or genuine user experience acceptance.
 
 ## Where member Production stands: `config/member-production-schema.json`
 
