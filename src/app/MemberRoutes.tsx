@@ -16,6 +16,7 @@ import { DiscoverSettingsPage } from './discoverSettings'
 import { WhatYouSharePage } from './makeYours'
 import { BoostPage } from './boost'
 import { FollowListPage } from './followLists'
+import { AboutSampleCreatorsPage } from './sampleCreators'
 import type { AppApi } from './api'
 import { AccountPage } from '../public/auth/AccountPage'
 
@@ -45,6 +46,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="profile" element={<ProfilePage />} />
           <Route path="insights" element={<InsightsPage />} />
           <Route path="help" element={<HelpPage />} />
+          {/* SP-ACT-001 R2.5: static, so it renders on every database. */}
+          <Route path="about/sample-creators" element={<AboutSampleCreatorsPage />} />
           <Route path="moderation" element={<ModerationQueuePage />} />
           <Route path="moderation/appeals" element={<ModerationAppealsPage />} />
           <Route path="moderation/:id" element={<ModerationReportPage />} />

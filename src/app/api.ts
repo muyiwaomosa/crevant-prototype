@@ -1073,6 +1073,16 @@ export interface WaitlistOverview {
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
 
+/**
+ * An active Splitpost-managed sample creator (SP-ACT-001 R2.2, 20270121000000):
+ * a fictional account run by Splitpost, badged wherever it appears (R2.5).
+ */
+export interface SampleCreator {
+  id: string
+  /** Its primary topic (an int.* subject id). */
+  topic: string
+}
+
 /** The official Splitpost account (20261225000000). */
 export interface OfficialAccount {
   id: string
@@ -1473,6 +1483,11 @@ export interface AppApi {
   founderWaitlistReplace(invitationId: string): Promise<WaitlistBridgeResult>
   /** The official account (20261225000000): null before it is set up or before the migration. */
   officialAccount(): Promise<OfficialAccount | null>
+  /**
+   * The active Splitpost-managed sample creators (app_sample_creators, 20270121000000), for their badge.
+   * Null on a database without the function (member Production before the migration): no badge.
+   */
+  sampleCreators(): Promise<SampleCreator[] | null>
   /** The member's own official items (welcome first, then newest delivery); [] before the migration. */
   officialFeed(): Promise<OfficialItem[]>
   dismissOfficial(postId: string): Promise<void>
@@ -4567,6 +4582,16 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       const r = ((data ?? []) as Array<Record<string, unknown>>)[0]
       return r ? { id: String(r.id), username: String(r.username), displayName: String(r.display_name) } : null
+    },
+    async sampleCreators() {
+      const { data, error } = await client.rpc('app_sample_creators')
+      if (error) {
+        if (isMissingFunction(error, 'app_sample_creators')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>)
+        .filter((r) => typeof r.user_id === 'string' && r.user_id !== '')
+        .map((r) => ({ id: String(r.user_id), topic: typeof r.topic === 'string' ? r.topic : '' }))
     },
     async officialFeed() {
       const { data, error } = await client.rpc('app_official_feed')

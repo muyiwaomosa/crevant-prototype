@@ -20,6 +20,7 @@ import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionCl
 import { InlineComments, useInlineComments } from './inlineComments'
 import { PostViewsButton } from './postInsights'
 import { OfficialBadge, useIsOfficial } from './officialContext'
+import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
@@ -63,8 +64,11 @@ export function MemberAvatarLink({ member, size = 40, ring, className }: { membe
  * The official account's name always carries its "Official" badge, outside the link, so the
  * badge sits beside the name wherever a name appears (posts, comments, reposts, Discover,
  * Clique and following lists). The badge comes only from the server's designation.
+ * A Splitpost-managed sample creator's name carries "Sample creator, run by Splitpost"
+ * the same way (SP-ACT-001 R2.5); `short` shows "Sample creator" on a narrow row, with
+ * the full wording kept as its accessible name.
  */
-export function MemberLink({ member, className }: { member: MemberSummary; className?: string }) {
+export function MemberLink({ member, className, short = false }: { member: MemberSummary; className?: string; short?: boolean }) {
   const to = profilePath(member)
   const name = !to ? (
     <span className={clsx('font-semibold text-ink-900', className)}>{member.displayName}</span>
@@ -77,6 +81,8 @@ export function MemberLink({ member, className }: { member: MemberSummary; class
     <>
       {name}
       <OfficialBadge memberId={member.id} className="ml-1.5" />
+      {/* SP-ACT-001 R2.5 (D12): a Splitpost-managed sample creator, from the server's list only. */}
+      <SampleCreatorBadge memberId={member.id} short={short} className="ml-1.5" />
     </>
   )
 }
