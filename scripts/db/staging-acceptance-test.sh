@@ -10,8 +10,9 @@
 # activation and with member documents required, and leaves every table's row count and the controls in force exactly
 # as they were; it refuses member Production and a database whose founder is not STAGING_FOUNDER_ACCOUNT_ID, changing
 # nothing; its static guard refuses a script that could persist anything, before anything connects. The accounts seed
-# makes sign-in-capable accounts with the run's password (never printed), and remove leaves every count as it was,
-# apart from the records an account deletion always keeps (named below).
+# makes sign-in-capable accounts with the run's password (never printed) and its own sample creator with one published
+# post (the paused queue and the other sample creator untouched), and remove leaves every count as it was, apart from
+# the records an account deletion and the sample records always keep (named below).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${DATABASE_URL:?Set DATABASE_URL to the throwaway test database server}"
@@ -196,7 +197,7 @@ grep -q "refused: give the run's password" <<<"$out" || fail "seed did not refus
 ! grep -q short <<<"$out" || fail "seed printed the password"
 [ "$(state)" = "$before" ] || fail "a refused seed changed something"
 out=$(acc seed "$PW") || fail "seed: $(tail -3 <<<"$out")"
-grep -q "STAGING ACCEPTANCE ACCOUNTS: SEEDED 8 accounts" <<<"$out" || fail "seed did not report its accounts: $out"
+grep -q "STAGING ACCEPTANCE ACCOUNTS: SEEDED 9 accounts" <<<"$out" || fail "seed did not report its accounts: $out"
 ! grep -qF "$PW" <<<"$out" || fail "seed printed the password"
 [ "$(q "select external_access_approved from ops.member_launch_settings where id")" = f ] || fail "the gate is not closed after seed"
 [ "$(q "select count(*) from auth.users u where u.email like 'acceptance-%@staging-acceptance.invalid'
@@ -207,7 +208,7 @@ grep -q "STAGING ACCEPTANCE ACCOUNTS: SEEDED 8 accounts" <<<"$out" || fail "seed
                          || ':' || (u.banned_until is not null)::text, ' ' order by u.email)
         from auth.users u left join ops.member_access a on a.user_id = u.id left join public.profiles p on p.id = u.id
         where u.email like '%@staging-acceptance.invalid' and u.email not like 'acceptance-follower-%'")" \
-  = "acceptance-creator@staging-acceptance.invalid:tester:acceptance_creator:true:false acceptance-fresh-desktop@staging-acceptance.invalid:tester:-:true:false acceptance-fresh-mobile@staging-acceptance.invalid:tester:-:true:false acceptance-unconfirmed@staging-acceptance.invalid:-:-:false:false" ] \
+  = "acceptance-creator@staging-acceptance.invalid:tester:acceptance_creator:true:false acceptance-fresh-desktop@staging-acceptance.invalid:tester:-:true:false acceptance-fresh-mobile@staging-acceptance.invalid:tester:-:true:false acceptance-sample@staging-acceptance.invalid:-:acceptance_sample:true:true acceptance-unconfirmed@staging-acceptance.invalid:-:-:false:false" ] \
   || fail "the accounts are not as described"
 [ "$(q "select count(*) from social.follows f join auth.users u on u.id = f.follower_id
         where u.email like 'acceptance-follower-%' and u.banned_until is not null
@@ -218,6 +219,25 @@ as_e() { q "select set_config('request.jwt.claims', '{\"sub\":\"$E\",\"role\":\"
 [ "$(as_e "public.app_creator_insights(7) #>> '{attention,reached}' is null and (public.app_creator_insights(7) #>> '{attention,followers}')::int = 4")" = t ] \
   || fail "the creator's insights do not hide 4 viewers"
 [ "$(as_e "public.app_my_referral_visibility() -> 'joined'")" = '["Acceptance Follower 1"]' ] || fail "the creator's referrals do not show follower 1"
+# The sample creator: active for a subject no other sample creator holds, its one post published and visible, and the
+# sample queue (paused) and the other creator's queued post untouched; the workflow's input query picks it first.
+SA=$(q "select id from auth.users where email = 'acceptance-sample@staging-acceptance.invalid'")
+[ "$(q "select m.kind || ':' || (m.retired_at is null)::text || ':' || (m.topic <> '$TOPIC')::text || ':' || m.created_by
+        from ops.managed_accounts m where m.user_id = '$SA'")" = "sample_creator:true:true:staging-acceptance" ] \
+  || fail "the acceptance sample creator is not an active sample creator of its own subject"
+[ "$(q "select count(*) from ops.sample_post_queue x join social.posts s on s.id = x.post_id
+        where x.user_id = '$SA' and x.status = 'published' and s.author_id = '$SA' and s.deleted_at is null and s.hidden_at is null")" = 1 ] \
+  || fail "the acceptance sample creator has no published post"
+[ "$(q "select (select paused::text from ops.sample_publishing where id) || ':' || string_agg(x.status, ',')
+        from ops.sample_post_queue x where x.user_id = '$SC'")" = "true:approved" ] \
+  || fail "seeding the sample creator touched the sample queue's switch or another creator's queued post"
+[ "$(as_e "count(*) from public.app_sample_creators() where user_id = '$SA'")" = 1 ] || fail "members do not see the acceptance sample creator"
+[ "$(q "select p.username || ' ' || x.id from ops.managed_accounts m join public.profiles p on p.id = m.user_id
+        join lateral (select s.id from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
+                      order by s.created_at desc limit 1) x on true
+        where m.kind = 'sample_creator' and m.retired_at is null
+        order by p.username = 'acceptance_sample' desc, m.topic limit 1" | cut -d' ' -f1)" = acceptance_sample ] \
+  || fail "the workflow's input query does not pick the acceptance sample creator first"
 out=$(acc seed "$PW" || true)
 grep -q "refused: acceptance accounts are already here" <<<"$out" || fail "a second seed did not refuse"
 out=$(acc remove "" 00000000-0000-4000-8000-0000000000aa || true)
@@ -227,19 +247,28 @@ grep -q "STAGING ACCEPTANCE ACCOUNTS: REMOVED; acceptance accounts left: 0" <<<"
 out=$(acc remove "") || fail "remove is not repeatable"
 # What an account deletion always keeps, by design: the deletion register (one row per account, no address), the
 # membership audit trail (granted, then removed, for each of the 7 members), the launch gate's recorded switch (one open
-# and close pair for the seed) and the product events (6, marked test data, their actor cleared). Everything else is
-# exactly as it was.
+# and close pair for the seed), the product events (6 marked test data and the sample post's 1 marked simulated, their
+# actor cleared) and the append-only sample records (provisioned and batch_loaded; one published attempt). Everything
+# else is exactly as it was: the sample creator's registry row, queue row and post are gone with its account.
 expected=$(echo "$before" | awk -F= -v OFS== '
-  $1 == "ops.deletion_register" { $2 += 8 } $1 == "ops.member_access_events" { $2 += 14 }
-  $1 == "ops.member_launch_events" { $2 += 2 } $1 == "analytics.events" { $2 += 6 } { print }' | sed '$d')
+  $1 == "ops.deletion_register" { $2 += 9 } $1 == "ops.member_access_events" { $2 += 14 }
+  $1 == "ops.member_launch_events" { $2 += 2 } $1 == "analytics.events" { $2 += 7 }
+  $1 == "ops.sample_actions" { $2 += 2 } $1 == "ops.sample_publish_log" { $2 += 1 } { print }' | sed '$d')
 after=$(state)
 [ "$(sed '$d' <<<"$after")" = "$expected" ] || { diff <(echo "$expected") <(sed '$d' <<<"$after") >&2 || true; fail "seed then remove left something behind"; }
 [ "$(tail -1 <<<"$after")" = "$(tail -1 <<<"$before")" ] || fail "seed then remove changed a control in force"
 [ "$(q "select count(*) from ops.member_launch_events where actor = 'staging-acceptance'")" = 2 ] \
   || fail "the seed's gate switch is not one recorded open and close pair"
-[ "$(q "select count(*) from (select * from analytics.events order by id desc limit 6) e where e.data_class = 'test' and e.actor_id is null")" = 6 ] \
-  || fail "the kept product events are not test data with their actor cleared"
-echo "PASS: the accounts seed signs in with the run's password (never printed) and remove leaves every count as it was"
+[ "$(q "select string_agg(e.data_class, ',' order by e.data_class) from (select * from analytics.events order by id desc limit 7) e
+        where e.actor_id is null")" = "simulated,test,test,test,test,test,test" ] \
+  || fail "the kept product events are not test (or, for the sample post, simulated) data with their actor cleared"
+[ "$(q "select (select count(*) from ops.managed_accounts where user_id = '$SA') + (select count(*) from public.profiles where username = 'acceptance_sample')
+        + (select count(*) from ops.sample_post_queue where user_id = '$SA' or content_key = 'staging-acceptance-sample')
+        + (select count(*) from social.posts where author_id = '$SA')")" = 0 ] \
+  || fail "the acceptance sample creator, its queue row or its post is still there after remove"
+[ "$(q "select count(*) from ops.managed_accounts m where m.user_id = '$SC' and m.retired_at is null")" = 1 ] \
+  || fail "remove touched the other sample creator"
+echo "PASS: the accounts seed signs in with the run's password (never printed), seeds a sample creator with a published post, and remove leaves every count as it was"
 
 # 6. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null
