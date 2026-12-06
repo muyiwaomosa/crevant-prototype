@@ -808,6 +808,9 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     renderAt('/app/settings', api)
     const list = await screen.findByTestId('settings-list')
     const href = (name: string) => within(list).getByRole('link', { name: new RegExp(name) }).getAttribute('href')
+    // The list renders before the feature switches load (the row reads "Discover and interests" until then), so wait
+    // for the switched-on label before reading any row.
+    await within(list).findByRole('link', { name: /Make Splitpost yours/ })
     // Intent, what matters and its consents: Make Splitpost yours.
     expect(href('Make Splitpost yours')).toBe('/app/settings/discover')
     // What you share: its own row (creator_profiles on).
