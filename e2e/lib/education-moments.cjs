@@ -3,7 +3,7 @@
  * SP-ACT-001 R2.8: the first-follow and first-points moments are a non-modal panel that floats above the page until
  * the member closes it. A member reads it and closes it; the journeys written before it existed do not know it is there,
  * so this preload (scripts/e2e/auth-journey.sh, `node --require`) registers a Playwright locator handler on every page:
- * when a moment covers something a journey is about to act on, it is closed with Escape, as a member could.
+ * when a moment covers something a journey is about to act on, its Close button is pressed, as a member could.
  *
  * Playwright also gives the handler a turn while a journey waits on a locator, so a journey that checks a moment itself
  * (social, relationships, loyalty reading) calls `globalThis.educationMoments?.pause(page)` before the step that makes the moment
@@ -19,8 +19,10 @@ const handlers = new WeakMap() // page -> the locator registered (removing needs
 async function handle(page) {
   const moment = page.locator(MOMENT)
   handlers.set(page, moment)
+  // The moment's own Close button, clicked by event: Escape would also close an open sheet or dialog, and a pointer
+  // click could land on whatever is on top. Nothing else on the page is touched.
   await page.addLocatorHandler(moment, async () => {
-    await page.keyboard.press('Escape')
+    await moment.getByRole('button', { name: /^Close: / }).dispatchEvent('click')
   })
 }
 
