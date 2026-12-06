@@ -68,7 +68,12 @@ function journey(name, password) {
     await page.evaluate(AXE)
     return page.evaluate(async () =>
       (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map(
-        (v) => `${v.id} x${v.nodes.length} [${v.nodes.map((n) => n.target.join(' ')).join('; ').slice(0, 160)}]`,
+        // The element and axe's own reason (for contrast: the colours and ratio), so a failure names what to fix.
+        (v) =>
+          `${v.id} x${v.nodes.length} [${v.nodes
+            .map((n) => `${n.target.join(' ')} ${n.html.replace(/\s+/g, ' ').slice(0, 160)} (${((n.any[0] || n.all[0] || n.none[0] || {}).message || '').slice(0, 200)})`)
+            .join('; ')
+            .slice(0, 900)}]`,
       ),
     )
   }
