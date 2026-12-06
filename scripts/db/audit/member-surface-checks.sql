@@ -496,6 +496,10 @@ begin
     expected := expected || array['public.app_discover_topics()', 'public.app_discover_topic_posts(text,integer)',
                                   'public.app_discover_people_cards(text,text,integer)'];
   end if;
+  -- SP-ACT-001 R2.2 (20270121000000): which authors are Splitpost-managed sample creators (members only, read only).
+  if to_regprocedure('public.app_sample_creators()') is not null then
+    expected := expected || array['public.app_sample_creators()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
