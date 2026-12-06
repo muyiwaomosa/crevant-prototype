@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { safeNext } from '../../auth/safeNext'
+import { forgetJoiningDestination, rememberJoiningDestination } from '../../auth/joiningDestination'
 import { preloadMemberArea } from '../memberAreaChunk'
 import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable, chosenSignOutPending, noteChosenSignOut } from './AuthUi'
 import { ResendConfirmation } from './emailRecovery'
@@ -25,6 +26,12 @@ export function SignInPage() {
   // UX-39: arriving from Sign out, a short confirmation (until the form is used).
   const signedOut = (useLocation().state as { signedOut?: boolean } | null)?.signedOut === true
   const next = safeNext(params.get('next'))
+  // A visitor sent here from a members-area page (a shared creator profile or post) may not have an account yet:
+  // the page is kept on this device, so if they join here instead, first run ends on it (joiningDestination.ts).
+  const rawNext = params.get('next')
+  useEffect(() => {
+    if (status === 'signed-out') rememberJoiningDestination(rawNext)
+  }, [status, rawNext])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -50,6 +57,8 @@ export function SignInPage() {
     const { error: err } = await client.auth.signInWithPassword({ email: email.trim(), password })
     setBusy(false)
     if (!err) {
+      // A member: nothing to keep for joining.
+      forgetJoiningDestination()
       navigate(next, { replace: true })
       return
     }

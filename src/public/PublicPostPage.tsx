@@ -38,6 +38,8 @@ export function PublicPostPage() {
   // in the members area, which tells the server the shared link was opened.
   const shareToken = UUID.test(params.get('s') ?? '') ? (params.get('s') as string) : null
   const memberPath = shareToken && UUID.test(id) ? `/app/post/${id}?s=${shareToken}` : null
+  // Joining from here lands on this post once first run is done (with the share token, so the open still counts).
+  const postPath = memberPath ?? (UUID.test(id) ? `/app/post/${id}` : undefined)
   const { status } = useAuth()
   const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ok'; post: Preview } | { kind: 'gone' } | { kind: 'busy' }>({ kind: 'loading' })
 
@@ -97,7 +99,7 @@ export function PublicPostPage() {
           <div className="rounded-3xl bg-white p-6 shadow-sm">
             <h1 className="font-display text-xl font-extrabold text-ink-900">This post isn't available</h1>
             <p className="mt-2 text-ink-700">It may have been removed, or its creator keeps their posts for members only.</p>
-            <JoinActions ref_={ref} next={memberPath ?? undefined} />
+            <JoinActions ref_={ref} next={memberPath ?? undefined} joinTo={postPath} />
           </div>
         )}
         {state.kind === 'ok' && (
@@ -117,7 +119,7 @@ export function PublicPostPage() {
             <div className="mt-6 border-t border-ink-100 pt-5">
               <h2 className="font-display text-[17px] font-bold text-ink-900">Follow {state.post.displayName} on Splitpost</h2>
               <p className="mt-1 text-[14px] text-ink-700">Splitpost is a creator-first community, in a closed pilot for adults.</p>
-              <JoinActions ref_={ref} username={state.post.username} next={memberPath ?? undefined} />
+              <JoinActions ref_={ref} username={state.post.username} next={memberPath ?? undefined} joinTo={postPath} />
             </div>
           </article>
         )}
@@ -136,12 +138,15 @@ export function JoinActions({
   ref_,
   username,
   next: given,
+  joinTo,
   registrationOpen = registrationOpenHere(),
 }: {
   ref_: string | null
   username?: string
   /** Where signing in leads instead of the profile (a shared post). */
   next?: string
+  /** Where a new member lands after confirming and first run (the shared post); kept by the register page. */
+  joinTo?: string
   registrationOpen?: boolean
 }) {
   const next = given ?? (username ? `/app/u/${username}` : '/app')
@@ -175,7 +180,7 @@ export function JoinActions({
   return (
     <div className="mt-4 flex flex-wrap gap-2">
       {ref_ ? (
-        <Link to={`/register/${ref_}`} className="inline-flex h-11 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
+        <Link to={`/register/${ref_}${joinTo ? `?next=${encodeURIComponent(joinTo)}` : ''}`} className="inline-flex h-11 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
           Join with this invitation
         </Link>
       ) : (

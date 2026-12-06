@@ -66,4 +66,16 @@ describe("a shared post's next step (BL-008)", () => {
     )
     expect(screen.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')).toBe('https://www.splitpost.ca/join')
   })
+
+  it('joining from a shared post carries the post to the register page, so the new member lands on it after first run', () => {
+    const post = '/app/post/1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d'
+    render(
+      <MemoryRouter>
+        <JoinActions ref_="0123456789abcdef" username="mia" joinTo={post} registrationOpen />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(post)}`)
+    // Signing in still offers to follow the creator, as before.
+    expect(screen.getByRole('link', { name: "I'm a member: sign in and follow" }).getAttribute('href')).toBe('/sign-in?next=%2Fapp%2Fu%2Fmia')
+  })
 })

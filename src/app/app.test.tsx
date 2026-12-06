@@ -2513,10 +2513,11 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
   })
 
-  it('Skip is one tap: it saves empty details, lands on Discover, and setup is not shown again', async () => {
+  it('Skip is one tap: with nothing picked it saves empty details, lands on Discover, and setup is not shown again', async () => {
     const f = fakeApi('me', { details: 'new' })
     const view = renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    await screen.findByRole('button', { name: 'Tech' })
     fireEvent.click(screen.getByTestId('interests-skip-bottom'))
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: [] }])
@@ -2524,6 +2525,20 @@ describe('first-time setup and profile details (20261123000000)', () => {
     renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('Skip keeps the interests already picked (founder decision): they are saved, setup is finished, and they stay on the profile', async () => {
+    const f = fakeApi('me', { details: 'new' })
+    const view = renderApp('/app', f.api)
+    expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    for (const t of ['Tech', 'Music']) fireEvent.click(await screen.findByRole('button', { name: t }))
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech', 'music'] }])
+    view.unmount()
+    renderApp('/app', f.api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'What are you into?' })).toBeNull()
   })
 
   it('a member who arrived on another page (a shared link) finishes the interests step there, not on Discover', async () => {
@@ -10434,6 +10449,36 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     )
     const signIn = await screen.findByRole('link', { name: "I'm a member: sign in" })
     expect(signIn.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
+    // R1.10 follow-up: a visitor with an invitation joins from here and lands on this post (with the share token).
+    cleanup()
+    render(
+      <AuthProvider client={null}>
+        <MemoryRouter initialEntries={[`/p/${post}?s=${TOKEN}&r=0123456789abcdef`]}>
+          <Routes>
+            <Route path="p/:id" element={<PublicPostPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    const join = await screen.findByRole('link', { name: 'Join with this invitation' })
+    expect(join.getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
+    window.localStorage.clear()
+  })
+
+  it('a new member whose confirmation link opened a shared post does first run there and lands on the post, not Discover', async () => {
+    const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'new' })
+    const id = f.seedPost('c1', 'The post they joined for')
+    renderApp(`/app/post/${id}`, f.api)
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'mia' } })
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
+    expect(screen.getByText(/pick a few interests if you like, then on to the page you opened/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tech' }))
+    fireEvent.click(screen.getByTestId('interests-skip-bottom'))
+    expect(await screen.findByText('The post they joined for')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Discover', level: 1 })).toBeNull()
+    expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech'] }])
   })
 
   it('My Split in the one-currency economy: one currency, locked until you qualify, then unlocked; no separate reward-eligible figure', async () => {
