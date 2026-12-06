@@ -115,22 +115,33 @@ grep -q "loyalty engine: sample post 4 points" <<<"$out" || fail "row 16 did not
 [ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (loyalty engine)"; }
 echo "PASS: the runner passes after the loyalty activation; every table and control unchanged"
 
-# With member documents required, every row passes but 23: the synthetic settlement rehearsal (20270122000000) grants
-# its synthetic fans membership before it records their document acceptances, so it refuses (policies_not_accepted).
-# Row 23 then fails with that reason, the rest still runs, and nothing is kept. When a reviewed migration fixes the
-# rehearsal, this check fails: expect PASS here instead.
+# With member documents required (as staging may be), every row passes, row 23 included: 20270124200000 has the
+# rehearsal record each synthetic fan's document acceptances before its membership.
 q "insert into ops.policy_requirements (document, version, set_at, set_by) values ('terms', '1.0', now(), 'test'), ('rewards', '1.0', now(), 'test')" >/dev/null
 q "insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source)
    select '$F', d, '1.0', 'test', now(), 'in_app' from unnest(array['terms', 'rewards']) d" >/dev/null
 before=$(state)
-out=$(run) && fail "the runner passed with member documents required: if the rehearsal was fixed, expect PASS here"
-grep -q "SP-ACT-001 ACCEPTANCE: FAIL (rows 23; nothing kept)" <<<"$out" || { grep -E "FAIL|ERROR" <<<"$out" >&2; fail "with member documents required, more than row 23 failed"; }
-grep -q "the rehearsal refused: policies_not_accepted" <<<"$out" || fail "row 23 does not give the rehearsal's reason"
-grep -q "^FAIL  scripts/db/staging-acceptance/sp-act-001.sql" <<<"$out" || fail "no FAIL summary line"
+out=$(run) || { grep -E "FAIL|ERROR" <<<"$out" >&2; fail "the runner did not pass with member documents required"; }
+grep -q "SAMPLE ECONOMICS ACCEPTANCE: PASS" <<<"$out" || fail "row 23 did not run the sample economics acceptance with member documents required"
 [ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (documents required)"; }
-echo "PASS: with member documents required, only row 23 fails (the rehearsal refuses: policies_not_accepted); nothing kept"
+echo "PASS: the runner passes with member documents required (row 23 included, 20270124200000); every table and control unchanged"
+
+# Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
+# runs, and nothing is kept; then the migration is applied again, as on staging.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REHEARSAL ACCEPTANCE ORDER' \
+  -f scripts/db/staging-rollback-rehearsal-acceptance-order.sql >/dev/null 2>&1 || fail "the rehearsal order rollback"
+before=$(state)
+out=$(run) && fail "the runner passed without 20270124200000 while member documents are required"
+grep -q "SP-ACT-001 ACCEPTANCE: FAIL (rows 23; nothing kept)" <<<"$out" || { grep -E "FAIL|ERROR" <<<"$out" >&2; fail "without the fix, more than row 23 failed"; }
+grep -q "the rehearsal refused: policies_not_accepted .*apply 20270124200000_rehearsal_acceptance_order" <<<"$out" || fail "row 23 does not name the fix"
+grep -q "^FAIL  scripts/db/staging-acceptance/sp-act-001.sql" <<<"$out" || fail "no FAIL summary line"
+[ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (without the fix)"; }
+"${P[@]}" -f supabase/migrations/20270124200000_rehearsal_acceptance_order.sql >/dev/null || fail "20270124200000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270124200000') on conflict do nothing" >/dev/null
+echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
+before=$(state)
 out=$(run 00000000-0000-4000-8000-0000000000aa || true)
 grep -q "refused: this database's launch founder is not the staging founder account" <<<"$out" || fail "it did not refuse another founder"
 grep -q "^FAIL  scripts/db/staging-acceptance/sp-act-001.sql" <<<"$out" || fail "a refusal is not a FAIL in the summary"
