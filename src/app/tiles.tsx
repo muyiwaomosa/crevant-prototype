@@ -6,6 +6,7 @@ import { hueFor } from './api'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
 import { useIsOfficial } from './officialContext'
+import { useSampleLabelSuffix } from './sampleCreators'
 import { isWelcomeText } from './officialWelcome'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
 
@@ -51,12 +52,14 @@ export function PostTile({ post, className }: { post: Post; className?: string }
   // The official welcome post: the first face of "How Splitpost works" (welcome.tsx), not its raw text.
   const welcome = useIsOfficial(post.author.id) && !kind && isWelcomeText(post.body)
   const text = !kind && !welcome ? excerpt(post.body) : ''
+  // SP-ACT-001 R2.5: the tile shows no name, so its label says when the author is a sample creator.
+  const by = `${post.author.displayName}${useSampleLabelSuffix(post.author.id)}`
   // A text tile's name holds exactly the words it shows (WCAG 2.5.3).
   const label = welcome
-    ? `How Splitpost works, the welcome post by ${post.author.displayName}`
+    ? `How Splitpost works, the welcome post by ${by}`
     : text
-      ? `Post by ${post.author.displayName}: ${text}`
-      : `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${post.author.displayName}${post.body ? `: ${excerpt(post.body, 80)}` : ''}`
+      ? `Post by ${by}: ${text}`
+      : `${kind === 'photo' ? 'Photo post' : kind === 'video' ? 'Video post' : 'Post'} by ${by}${post.body ? `: ${excerpt(post.body, 80)}` : ''}`
   return (
     <Link
       to={`/app/post/${post.id}`}

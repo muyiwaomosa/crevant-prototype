@@ -20,6 +20,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
 import { OfficialFollowNotice } from './official'
+import { SampleCreatorBadge } from './sampleCreators'
 import { useFeaturesState } from './onboarding'
 import { LIFTED_TOPIC_LIMIT, topicLimit, topicLimitProblem } from './preferencesModel'
 
@@ -525,7 +526,7 @@ export function PersonSummary({
         <div className="min-w-0 flex-1 leading-tight">
           {/* Name and username together, so the username is never cut off by a long reason (UX-004-02). */}
           <p className="flex min-w-0 items-baseline gap-1.5">
-            <MemberLink member={member} className="min-w-0 truncate" />
+            <MemberLink member={member} className="min-w-0 truncate" short />
             <MemberUsername member={member} className="min-w-0 max-w-[50%] truncate text-meta text-ink-500" />
           </p>
           <p className="mt-0.5 truncate text-meta text-ink-600" data-testid="person-reason">
@@ -551,6 +552,8 @@ export function PersonSummary({
               {member.displayName}
             </Link>
           </p>
+          {/* SP-ACT-001 R2.5: its own fill keeps the badge's contrast on the cobalt card. */}
+          <SampleCreatorBadge memberId={member.id} className="mt-1" />
           <p className="text-meta text-sp-muted-on-dark">
             <MemberUsername member={member} /> · {member.postCount} {member.postCount === 1 ? 'post' : 'posts'} · {member.followerCount}{' '}
             {member.followerCount === 1 ? 'follower' : 'followers'}

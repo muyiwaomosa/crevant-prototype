@@ -4,7 +4,7 @@ SP-ACT-001 Release 2, items R2.2 to R2.4 ([IMPLEMENTATION-REGISTER.md](IMPLEMENT
 
 Database: migration `supabase/migrations/20270121000000_sample_creators.sql`. It is held from member Production (`supabase/members-held-migrations.txt`) until the founder authorizes its release.
 
-Sample creators are fictional accounts, clearly labelled and managed by Splitpost, one for each approved primary topic. They publish reviewed posts on a schedule. The badge and disclosure (R2.5) are a separate frontend change. `public.app_sample_creators()` is the database half of that work: it tells a signed-in member which authors are sample creators.
+Sample creators are fictional accounts, clearly labelled and managed by Splitpost, one for each approved primary topic. They publish reviewed posts on a schedule. `public.app_sample_creators()` tells a signed-in member which authors are sample creators; the app badges them from it (R2.5, section 9).
 
 Every function named below runs only as the database owner (psql with the owner connection, or the Supabase SQL Editor). They are revoked from `anon`, `authenticated` and `service_role`. Each takes an `actor` (a short name, never an email) and a `reason`, and records what it did in `ops.sample_actions`, which is append-only.
 
@@ -239,7 +239,18 @@ It is tested by `scripts/db/rollback-sample-creators-test.sh`, which runs from `
 - `scripts/db/sample-content-load.test.mjs` tests the loader (run by `npm test`).
 - `scripts/db/rollback-sample-creators-test.sh` tests the rollback.
 
-## 9. Known follow-ups
+## 9. In the app (R2.5)
+
+`src/app/sampleCreators.tsx` reads `app_sample_creators` once per signed-in session and shows:
+
+- the badge "Sample creator, run by Splitpost" beside the name wherever an author appears: post headers (Home, Discover, the post page), Clique and follow lists, suggested people and the profile header. Narrow cards (Discover people, the compact suggestion row) show "Sample creator" with the full wording as the accessible name and tooltip. Screen readers also hear "a Splitpost-managed fictional account". Post tiles and the Clique strip on Home, which show no name, say it in their labels;
+- a short disclosure on the sample creator's profile, linking to About sample creators (`/app/about/sample-creators`), which Help also links to.
+
+Colours: spark-700 on spark-50 (7.93:1) with a spark-500 outline (4.77:1 on white, 4.46:1 on paper), so the badge reads the same on every surface, the cobalt hero card included.
+
+On a database without the function (member Production while 20270121000000 is held) nobody is badged, the disclosure and the Help entry are hidden, and nothing errors; the About page is static and still renders (`config/rpc-ahead-of-production.json`). Browser journey: `e2e/sample-creators-journey.e2e.cjs`.
+
+## 10. Known follow-ups
 
 - Reporting classes (R3.3): `analytics.class_for` does not yet tell sample authors apart. No `sample` cohort was added.
 - Simulated creator earnings (R3.1) may need sample creators to be accepted where creator rules check for a member.

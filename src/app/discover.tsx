@@ -25,6 +25,7 @@ import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
 import { InviterCard, useFeaturesState } from './onboarding'
 import { TuneDiscoverPrompt } from './progressive'
+import { SampleCreatorBadge } from './sampleCreators'
 import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
 import { topicIcon } from './topicIcons'
 import { OUTSIDE_INTERESTS_LABEL, forYouTiers, isActivityReason, matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
@@ -779,6 +780,8 @@ function PersonCard({ person, source, onChange }: { person: DiscoverPersonCard; 
             person.displayName
           )}
         </h3>
+        {/* SP-ACT-001 R2.5: short on the narrow card; the accessible name keeps "run by Splitpost". */}
+        <SampleCreatorBadge memberId={person.id} short />
         {shown.length > 0 && (
           <ul className="flex max-w-full flex-wrap justify-center gap-1" aria-label="Posts about" data-testid="person-topics">
             {shown.map((t) => {
