@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-sample-creators.sql
 PHRASE='REMOVE STAGING SAMPLE CREATORS'
 V=20270121000000
 PRESENT="to_regclass('ops.managed_accounts') is not null and to_regprocedure('public.app_sample_creators()') is not null"
-NEXT_SQL=scripts/db/staging-rollback-discover-eligibility.sql
-NEXT_LABEL='the Discover eligibility'
+NEXT_SQL=scripts/db/staging-rollback-required-policy-versions.sql
+NEXT_LABEL='the required policy versions'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "a recorded action" "insert into ops.sample_actions (action, actor, reason) values ('queue_paused', 'test', 'rollback test');" "recorded actions"
