@@ -5645,8 +5645,9 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     renderApp('/app/help', fake.api)
     const guide = within(await screen.findByTestId('help-getting-started'))
     expect(guide.getByRole('heading', { name: 'Getting started' })).toBeTruthy()
-    // Each step's link is a full 44px target (WCAG 2.5.8), not a 20px line of text.
-    for (const link of within(guide.getByTestId('getting-started-steps')).getAllByRole('link')) expect(link.className).toMatch(/\binline-flex\b.*\bmin-h-11\b/)
+    // Each step's link is a full 44px target (WCAG 2.5.8), not a 20px line of text. The section shows a loading line
+    // before the steps arrive, so wait for the list itself rather than racing it.
+    for (const link of within(await guide.findByTestId('getting-started-steps')).getAllByRole('link')) expect(link.className).toMatch(/\binline-flex\b.*\bmin-h-11\b/)
     expect(guide.queryByTestId('guide-journey-consumer')).toBeNull()
     expect(guide.queryByTestId('guide-journey-creator')).toBeNull()
   })
