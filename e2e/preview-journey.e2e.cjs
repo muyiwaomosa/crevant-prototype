@@ -182,7 +182,7 @@ async function signIn(page, email) {
     await page.getByTestId('public-post').waitFor()
     const text = await page.getByTestId('public-post').innerText()
     check('the preview shows the text, topic and creator', text.includes(`A preview worth sharing ${RUN}`) && text.includes('Cora Preview') && text.includes('Money & business'))
-    check('the join link carries the sharer\'s referral link', (await page.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')) === `/register/${ref}`)
+    check('the join link carries the sharer\'s referral link and this post', (await page.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')) === `/register/${ref}?next=${encodeURIComponent(`/app/post/${postId}`)}`)
     check('members can sign in and go straight to the creator', (await page.getByRole('link', { name: /sign in and follow/ }).getAttribute('href')) === `/sign-in?next=${encodeURIComponent(`/app/u/pvc${RUN}`)}`)
     await screenChecks(page, 'the public preview')
 
