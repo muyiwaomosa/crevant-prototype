@@ -508,6 +508,11 @@ begin
                                   'public.app_record_funnel_event(text,text,text)'];
     anon_allowed := anon_allowed || array['public.app_registration_link_status(text)', 'public.app_record_funnel_event(text, text, text)'];
   end if;
+  -- SP-ACT-001 R1.9 (20270120000000): the required member document versions, for visitors too (the register page).
+  if to_regprocedure('public.app_required_policies()') is not null then
+    expected := expected || array['public.app_required_policies()'];
+    anon_allowed := anon_allowed || array['public.app_required_policies()'];
+  end if;
   -- Governance refinements (20261207000000): app_mod_enforce gains p_immediate.
   if to_regprocedure('ops.other_moderator_available(uuid, uuid)') is not null then
     expected := array_replace(expected, 'public.app_mod_enforce(uuid,text,text,uuid,integer,text)', 'public.app_mod_enforce(uuid,text,text,uuid,integer,text,boolean)');
@@ -598,6 +603,11 @@ begin
       -- R1.7: visitors, one coarse word from the registration check; no counts, reads nothing else.
       if position('ops.registration_check(v_code)' in r.prosrc) = 0 or r.prosrc ~* '\mcount\(|\mfrom\M' then
         bad := bad || (r.proname || ': answers more than the registration check''s coarse status');
+      end if;
+    elsif r.proname = 'app_required_policies' then
+      -- R1.9: visitors and members, exactly ops.required_policies() (the versions the hook and the claim check), nothing else.
+      if pg_catalog.btrim(regexp_replace(r.prosrc, '\s+', ' ', 'g')) <> 'select ops.required_policies();' then
+        bad := bad || (r.proname || ': answers more than the required versions');
       end if;
     elsif r.proname = 'app_record_funnel_event' then
       -- R1.8: visitors and members, one allow-listed step through the switch and limits of ops.registration_funnel_record.

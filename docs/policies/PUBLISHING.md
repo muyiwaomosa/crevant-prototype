@@ -73,6 +73,26 @@ Each is named in `src/public/policies/registry.ts` and `approved.ts`. A later se
 
 **To stop requiring them** (for example, to roll back the publication), run `select ops.set_policy_requirements('founder', null, null, null, null, '<reason>');`. The change is recorded, and every acceptance is kept.
 
+## The permanent safeguard: the app offers the required version (SP-ACT-001 R1.9)
+
+The incident of December 5, 2026 (`docs/sp-ux-003/PRODUCTION-ACCEPTANCE.md`, section 4): the app was deployed with new texts while the database still required the earlier ones. The app offered only the versions it published, so members owing an acceptance saw the reload message with no way on, and sign-ups were refused, until the requirement followed.
+
+What the app does now (`src/public/policies/served.ts`):
+
+* It reads the versions the database requires: `app_my_policy_status` (the update step), `app_joining_status` (finishing joining) and, for visitors, `app_required_policies` (registration, 20270120000000).
+* For each document it offers exactly the required version: the current text, or an earlier published one kept in `docs/policies/interim-1.0/archive/<current file name>-<version>.md`. Earlier texts are loaded only when needed, and each version has its own address (`/rewards-rules/1.3-interim`), which registration and the update step link to.
+* **Deploy before the requirement** (the safe order): the new app keeps offering the earlier version while it is required, then the new one as soon as step 4 runs. No window.
+* **Requirement before the deploy:** an app without the required text offers nothing and asks for a reload ("documents are being updated"); nothing is sent that the database would refuse. Once the new app is live, reloading shows the required version.
+* If the requirement changes while a page is open, the database refuses the earlier versions (`versions_changed`, or the hook), and the page shows the new versions, unaccepted, to be read and accepted. Nothing is ever accepted on a member's behalf: the versions sent are always the ones shown.
+* Before 20270120000000 is applied, registration offers the published versions, as before.
+
+What a later version's PR must do (CI enforces it: `node scripts/check-policy-versions.mjs`, also in `npm test`):
+
+* **Keep the text still required.** Copy the current file, unchanged, to `archive/<current file name>-<version>.md` before replacing it. The check fails if any version member Production requires (`config/member-production-policies.json`) or any migration can require (a literal `ops.set_policy_requirements` call or `ops.policy_requirements` row) has no text in the bundle, if an archived file's header doesn't state the version its name says, or if it isn't publishable.
+* **After step 4,** record the new versions in `config/member-production-policies.json`, in the PR that records the run (like `appliedThrough`). Until then the earlier text must stay in the archive; it can stay after, too.
+
+With this in place the deploy can safely come first, and step 4 can follow later without members or sign-ups being blocked; until step 4 runs, members keep accepting the earlier texts. Keep doing step 4 in the same sitting regardless, so the new texts take effect when published. Until 20270120000000 is applied on member Production and this is verified live there, the same-sitting rule applies exactly as written above.
+
 ## Known limits (for the founder and counsel)
 
 * **Email invitations.** Founder email invitations (`ops.invitations`, and BL-009 when it is released) skip the hook's link checks. While versions are required, such an invitee gets an account but is refused membership. On member Production that path has no invitations, and BL-009 is held. Releasing BL-009 needs an acceptance step for invitees.

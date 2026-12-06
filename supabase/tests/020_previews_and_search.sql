@@ -31,14 +31,16 @@ begin
     bad := bad || 'search counts or preview visits store something personal'::text;
   end if;
   -- Visitors can call exactly one function here: the read-only preview. (20270119000000 adds two more for
-  -- registration, the coarse link status and the funnel step recorder, checked in 087.)
+  -- registration, the coarse link status and the funnel step recorder, checked in 087, and 20270120000000 one,
+  -- the required member document versions, checked in 088.)
   select string_agg(p.oid::regprocedure::text, ', ') into anon_fns
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'ops', 'social', 'waitlist_api', 'intent', 'sim', 'analytics')
     and has_schema_privilege('anon', n.oid, 'USAGE') and has_function_privilege('anon', p.oid, 'EXECUTE')
     and p.oid <> coalesce(pub, 0::oid)
     and p.oid not in (coalesce(to_regprocedure('public.app_registration_link_status(text)'), 0::oid),
-                      coalesce(to_regprocedure('public.app_record_funnel_event(text, text, text)'), 0::oid))
+                      coalesce(to_regprocedure('public.app_record_funnel_event(text, text, text)'), 0::oid),
+                      coalesce(to_regprocedure('public.app_required_policies()'), 0::oid))
     and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e');
   if anon_fns is not null then bad := bad || ('visitors can call ' || anon_fns); end if;
   if pub is null or not has_function_privilege('anon', pub, 'EXECUTE') then bad := bad || 'public preview missing'::text; end if;

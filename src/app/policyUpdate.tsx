@@ -4,8 +4,10 @@ import { buttonClass } from '../components/ui'
 import { useAuth } from '../auth/AuthProvider'
 import { AuthCard, Message, Spinner } from '../public/auth/AuthUi'
 import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
+import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
+import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { useAppApi } from './AppApiContext'
-import { messageFor, type PolicyStatus } from './api'
+import { AppApiError, messageFor, type PolicyStatus } from './api'
 
 /** The wording a member accepts here (recorded with each acceptance; new wording needs a new version). */
 export const POLICY_REACCEPTANCE_WORDING = 'reaccept-v1'
@@ -31,9 +33,19 @@ export function whatChanged(text: string): string[] {
  * outstanding, on a database without the step, or if the status can't be
  * read (the app stays usable; the step comes back on the next visit).
  */
-export function PolicyGate({ children, policies = completePolicySet() }: { children: ReactNode; policies?: ApprovedPolicy[] | null }) {
+export function PolicyGate({
+  children,
+  policies = completePolicySet(),
+  archived = ARCHIVED_POLICY_TEXTS,
+}: {
+  children: ReactNode
+  policies?: ApprovedPolicy[] | null
+  archived?: Record<string, () => Promise<string>>
+}) {
   const api = useAppApi()
   const [status, setStatus] = useState<PolicyStatus | null | undefined>(undefined)
+  // Set when the required versions changed while the update was open, and the new ones are shown.
+  const [notice, setNotice] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     api.myPolicyStatus().then(
@@ -44,7 +56,11 @@ export function PolicyGate({ children, policies = completePolicySet() }: { child
       live = false
     }
   }, [api])
-  if (status === undefined)
+  // SP-ACT-001 R1.9: each document at exactly the version required, the current text or an earlier one kept in the
+  // app (served.ts); if this build doesn't carry a required version, nothing is offered and the member is asked to reload.
+  const outstanding = !!status && status.outstanding.length > 0
+  const offer = usePolicyOffer(outstanding ? (status?.required ?? null) : undefined, policies, archived)
+  if (status === undefined || (outstanding && offer === undefined))
     return (
       <main id="main" className="px-4 py-16">
         <div className="mx-auto max-w-md">
@@ -53,20 +69,46 @@ export function PolicyGate({ children, policies = completePolicySet() }: { child
       </main>
     )
   if (!status || status.outstanding.length === 0) return <>{children}</>
-  return <PolicyUpdate status={status} policies={policies} onAccepted={setStatus} />
+  const shown = offer?.state === 'offer' && status.required ? offer.policies : null
+  return (
+    <PolicyUpdate
+      key={requiredKey(status.required)}
+      status={status}
+      shown={shown}
+      notice={notice}
+      onAccepted={setStatus}
+      onChanged={(s) => {
+        setNotice(POLICY_UPDATED_MESSAGE)
+        setStatus(s)
+      }}
+    />
+  )
 }
 
-function PolicyUpdate({ status, policies, onAccepted }: { status: PolicyStatus; policies: ApprovedPolicy[] | null; onAccepted: (s: PolicyStatus) => void }) {
+function PolicyUpdate({
+  status,
+  shown,
+  notice,
+  onAccepted,
+  onChanged,
+}: {
+  status: PolicyStatus
+  /** The documents offered at exactly the required versions, or null when this build doesn't carry them. */
+  shown: ApprovedPolicy[] | null
+  notice: string | null
+  onAccepted: (s: PolicyStatus) => void
+  onChanged: (s: PolicyStatus) => void
+}) {
   const api = useAppApi()
   const { client } = useAuth()
   const navigate = useNavigate()
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const docs = (policies ?? []).filter((p) => status.outstanding.includes(p.key))
-  // The app can only ask for acceptance of the versions it publishes, and only when they are the ones required.
-  const versions = policies ? Object.fromEntries(policies.map((p) => [p.key, p.version])) : null
-  const matches = !!versions && !!status.required && Object.entries(status.required).every(([k, v]) => versions[k] === v)
+  const [error, setError] = useState<string | null>(notice)
+  const docs = (shown ?? []).filter((p) => status.outstanding.includes(p.key))
+  // Exactly the versions shown, which are exactly the ones required.
+  const versions = shown ? offeredVersions(shown) : null
+  const matches = !!versions
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (busy || !versions) return
@@ -76,6 +118,12 @@ function PolicyUpdate({ status, policies, onAccepted }: { status: PolicyStatus; 
     try {
       onAccepted(await api.acceptCurrentPolicies(POLICY_REACCEPTANCE_WORDING, versions))
     } catch (err) {
+      // The required versions changed while the page was open: show the new ones, unaccepted, to be read and accepted.
+      if (err instanceof AppApiError && err.code === 'versions_changed') {
+        const now = await api.myPolicyStatus().catch(() => null)
+        if (now && now.outstanding.length === 0) return onAccepted(now)
+        if (now && requiredKey(now.required) !== requiredKey(status.required)) return onChanged(now)
+      }
       setError(messageFor(err))
       setBusy(false)
     }
@@ -92,9 +140,7 @@ function PolicyUpdate({ status, policies, onAccepted }: { status: PolicyStatus; 
         intro={<p>We've updated {docs.length === 1 ? 'a document' : 'documents'} you agreed to. Please read what changed and accept to continue using Splitpost.</p>}
       >
         <div className="space-y-5" data-testid="policy-update">
-          {!matches && (
-            <Message tone="info">Splitpost's documents are being updated. Please reload this page in a few minutes.</Message>
-          )}
+          {!matches && <Message tone="info">{POLICY_RELOAD_MESSAGE}</Message>}
           {matches && (
             <ul className="space-y-4">
               {docs.map((d) => {
