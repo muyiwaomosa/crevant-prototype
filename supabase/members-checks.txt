@@ -90,3 +90,4 @@
 084_reading_v3.sql 20270118000000
 086_discover_eligibility.sql 20270118100000
 087_registration_journey.sql 20270119000000
+088_required_policy_versions.sql 20270120000000

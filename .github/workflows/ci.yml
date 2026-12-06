@@ -29,6 +29,12 @@ jobs:
       # (docs/RELEASE-GOVERNANCE.md).
       - name: Every RPC the app calls exists on member Production or degrades (static guard)
         run: node scripts/check-rpc-compat.mjs
+      # The app offers whichever member document version the database requires
+      # (SP-ACT-001 R1.9): every version a migration can require, and the ones
+      # member Production requires (config/member-production-policies.json),
+      # must have their text in the bundle (docs/policies/PUBLISHING.md).
+      - name: Every policy version that can be required is in the app's bundle
+        run: node scripts/check-policy-versions.mjs
       - run: npm test
       - run: npm run build
       - run: npm run check:secrets

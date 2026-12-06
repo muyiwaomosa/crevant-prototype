@@ -40,6 +40,10 @@
     "app_finish_joining": {
       "migration": "20270119000000_registration_journey.sql",
       "note": "Held migration (SP-ACT-001 R1.6). Called only from the finish joining step, which is shown only when app_joining_status answers (joiningStatus null otherwise). Tests: src/app/app.test.tsx 'without the function (member Production before the migration), the no-access screen is as before'."
+    },
+    "app_required_policies": {
+      "migration": "20270120000000_required_policy_versions.sql",
+      "note": "Held migration (SP-ACT-001 R1.9). requiredPolicyVersions (src/public/policies/required.ts) answers 'unknown' on PGRST202 or any error, and the register page offers the versions it publishes, exactly as before; the account creation hook still checks them. Tests: src/public/policies/served.test.tsx 'before the migration (function not found): the published versions, exactly as before'."
     }
   }
 }

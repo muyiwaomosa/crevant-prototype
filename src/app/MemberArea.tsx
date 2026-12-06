@@ -11,7 +11,7 @@ import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
-import { displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
+import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
 import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
 import { PreferencesSetup } from './memberSetup'
 import { preferencesFlowFor } from './preferencesModel'
@@ -35,6 +35,8 @@ import { REGISTRATION_MESSAGES } from './registrationMessages'
 import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
 import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
 import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
+import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
+import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
 
 /**
@@ -345,10 +347,12 @@ export function FinishJoining({
   registration,
   onJoined,
   policies = completePolicySet(),
+  archived = ARCHIVED_POLICY_TEXTS,
 }: {
   registration: 'link_required' | 'invalid' | 'policies_required'
   onJoined: () => Promise<void>
   policies?: ApprovedPolicy[] | null
+  archived?: Record<string, () => Promise<string>>
 }) {
   const api = useAppApi()
   const { session, client } = useAuth()
@@ -374,7 +378,11 @@ export function FinishJoining({
       live = false
     }
   }, [api])
-  if (joining === undefined)
+  // SP-ACT-001 R1.9: each document at exactly the version required, the current text or an earlier one kept in the
+  // app (served.ts); if this build doesn't carry a required version, nothing is offered and the member is asked to reload.
+  const required = joining && !joining.member ? joining.required : undefined
+  const offer = usePolicyOffer(required, policies, archived)
+  if (joining === undefined || (joining && !joining.member && offer === undefined))
     return (
       <Frame>
         <Spinner label="Checking your account…" />
@@ -383,11 +391,11 @@ export function FinishJoining({
   // Before the migration, or unreadable: the screen as it was (documents required read as "try again").
   if (!joining || joining.member)
     return <NoPilotAccess status="none" registration={registration === 'policies_required' ? 'retry' : registration} onRetry={onJoined} />
-  const required = joining.required
-  // The app can only ask for acceptance of the versions it publishes, and only when they are the ones required.
-  const versions = policies ? Object.fromEntries(policies.map((p) => [p.key, p.version])) : null
-  const matches = !required || (!!versions && Object.entries(required).every(([k, v]) => versions[k] === v))
-  const docs = required ? (policies ?? []).filter((p) => p.key in required) : []
+  const shown = required && offer?.state === 'offer' ? offer.policies : null
+  // Exactly the versions shown, which are exactly the ones required.
+  const versions = shown ? offeredVersions(shown) : null
+  const matches = !required || !!versions
+  const docs = shown ?? []
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (busy || !joining || !matches) return
@@ -406,7 +414,17 @@ export function FinishJoining({
       void recordFunnelEvent(client, 'refused', outcome === 'retry' || outcome === 'revoked' || outcome === 'expired' || outcome === 'link_required' || outcome === 'not_confirmed' ? 'error' : outcome)
       setError(JOINING_REFUSALS[outcome] ?? REGISTRATION_MESSAGES[outcome as RegistrationOutcome])
     } catch (err) {
-      // Includes versions_changed (the documents changed while this page was open: reload).
+      // versions_changed: the documents changed while this page was open. Show the new ones here, unaccepted.
+      if (err instanceof AppApiError && err.code === 'versions_changed') {
+        const now = await api.joiningStatus().catch(() => null)
+        if (now && !now.member && requiredKey(now.required) !== requiredKey(required ?? null)) {
+          setJoining(now)
+          setAccepted(false)
+          setError(POLICY_UPDATED_MESSAGE)
+          setBusy(false)
+          return
+        }
+      }
       setError(messageFor(err))
     }
     setBusy(false)
@@ -433,7 +451,7 @@ export function FinishJoining({
               : 'Your account was created, but joining the pilot wasn\'t finished. Enter the code from your invitation or referral link to finish.'}
           </Message>
           {!matches ? (
-            <Message tone="info">Splitpost's documents are being updated. Please reload this page in a few minutes.</Message>
+            <Message tone="info">{POLICY_RELOAD_MESSAGE}</Message>
           ) : (
             <form onSubmit={onSubmit} className="space-y-4" noValidate>
               {error && <Message tone="error">{error}</Message>}

@@ -131,6 +131,9 @@ begin
          or position('ops.feature_on(''registration_funnel'')' in coalesce((select prosrc from pg_proc where oid = to_regprocedure('ops.registration_funnel_record(text, text, text)')), '')) = 0 then
         bad := bad || r.proname;
       end if;
+    elsif r.proname = 'app_required_policies' then
+      -- R1.9 (20270120000000): visitors and members, exactly the required document versions (ops.required_policies()), nothing else.
+      if btrim(regexp_replace(r.prosrc, '\s+', ' ', 'g')) <> 'select ops.required_policies();' then bad := bad || r.proname; end if;
     elsif r.proname like 'app\_mod\_%' then
       -- Moderation (20261124000000): membership AND moderator, through social.current_moderator().
       if position('social.current_moderator()' in r.prosrc) = 0 then bad := bad || r.proname; end if;

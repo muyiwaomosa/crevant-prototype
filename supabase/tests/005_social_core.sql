@@ -224,6 +224,8 @@ declare
   -- (signed-in accounts without membership) and the founder's funnel view (checked in 087).
   registration_journey text[] := array['app_finish_joining', 'app_founder_registration_funnel', 'app_joining_status',
                                        'app_record_funnel_event', 'app_registration_link_status'];
+  -- SP-ACT-001 R1.9 (20270120000000): the required member document versions (visitors too; checked in 088).
+  required_policy_versions text[] := array['app_required_policies'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -374,6 +376,9 @@ begin
   if to_regprocedure('public.app_finish_joining(text, boolean, text, text, jsonb)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || registration_journey) x);
   end if;
+  if to_regprocedure('public.app_required_policies()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || required_policy_versions) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -391,12 +396,14 @@ begin
     if not ('search_path=""' = any (coalesce(f.proconfig, '{}')) or 'search_path=' = any (coalesce(f.proconfig, '{}'))) then
       raise exception 'FAIL: public.% does not pin an empty search_path (%)', f.proname, f.proconfig;
     end if;
-    -- The exceptions: the read-only public preview (20261204000000), and (20270119000000) the coarse
-    -- registration link status and the funnel step recorder, both checked in 087.
+    -- The exceptions: the read-only public preview (20261204000000), (20270119000000) the coarse
+    -- registration link status and the funnel step recorder, both checked in 087, and (20270120000000)
+    -- the required member document versions, checked in 088.
     if has_function_privilege('anon', f.oid, 'EXECUTE')
        and f.oid not in (coalesce(to_regprocedure('public.app_public_post(uuid, text)'), 0::oid),
                          coalesce(to_regprocedure('public.app_registration_link_status(text)'), 0::oid),
-                         coalesce(to_regprocedure('public.app_record_funnel_event(text, text, text)'), 0::oid)) then
+                         coalesce(to_regprocedure('public.app_record_funnel_event(text, text, text)'), 0::oid),
+                         coalesce(to_regprocedure('public.app_required_policies()'), 0::oid)) then
       raise exception 'FAIL: anonymous visitors can call public.%', f.proname;
     end if;
     if not has_function_privilege('authenticated', f.oid, 'EXECUTE') then
