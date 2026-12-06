@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-UX-003's Discover eligibility 20270118100000,
+# Later migrations follow the waitlist: SP-ACT-001's sample creators 20270120000000,
+# scripts/db/rollback-sample-creators-test.sh; SP-UX-003's Discover eligibility 20270118100000,
 # scripts/db/rollback-discover-eligibility-test.sh; its reading-v3 20270118000000, scripts/db/rollback-reading-v3-test.sh;
 # SP-MVP-EXT-001 (Wave 2's creator post labels and D4 20270117000000,
 # scripts/db/rollback-creator-post-labels-test.sh; round 3's legacy handover 20270116000000,
@@ -192,6 +193,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270120000000|scripts/db/staging-rollback-sample-creators.sql|scripts/db/rollback-sample-creators-test.sh|the sample creators|the rollback refuses while a later migration exists, anything was recorded under it (a sample account, an action, a queued post, an attempt, the switch changed), a pg_cron job calls the worker or another function uses its objects, and otherwise restores the member views exactly as 20261225000000 wrote them and removes only its guards, functions, tables and record, keeping every member, post, follow, Clique membership and point"
   "20270118100000|scripts/db/staging-rollback-discover-eligibility.sql|scripts/db/rollback-discover-eligibility-test.sh|the Discover eligibility|the rollback refuses while a later migration exists or another function uses its new reads, and otherwise restores Discover exactly as it was (a legacy topic required, creator subjects behind goal_discover), removes only its three reads, its helper and its record, keeping every post, topic and label"
   "20270118000000|scripts/db/staging-rollback-reading-v3.sql|scripts/db/rollback-reading-v3-test.sh|reading-v3|the rollback refuses while a later migration exists, the reading version in force was changed, reading-v3 was used or another function uses its objects, and otherwise restores the three reading session functions exactly as 20270106000000 wrote them, removes only reading-v3, its columns and helpers, and puts reading-v1 back in force, keeping every session, qualification and earlier rule version"
   "20270117000000|scripts/db/staging-rollback-creator-post-labels.sql|scripts/db/rollback-creator-post-labels-test.sh|the creator post labels|the rollback refuses while a later migration exists, a creator set labels through it, the reading version in force was changed or reading-v1 used, loyalty-eb2-a was put in force, recorded or designated, or another function uses its objects, and otherwise restores Discover, its label reader and the post deletion trigger exactly as they were, removes only its functions, record and the two approved copies, and puts reading-v0 back in force, keeping every post, topic and other label"

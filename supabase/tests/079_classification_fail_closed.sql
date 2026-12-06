@@ -56,6 +56,10 @@ begin
     -- Creator labels (20270117000000): the author's own write, and Discover's creator subject reader, which must read
     -- only source creator labels and only while goal_discover is on (creator_profiles since D7, 20270118100000).
     and not (n.nspname = 'public' and p.proname = 'app_set_post_labels')
+    -- SP-ACT-001 (20270120000000): the sample publishing worker writes its own new post's creator labels as
+    -- app_set_post_labels does, only while creator_profiles is on (check 087); it reads no label.
+    and not (n.nspname = 'ops' and p.proname = 'sample_publish_one'
+             and p.prosrc ~ 'ops\.feature_on\(''creator_profiles''\)' and p.prosrc !~ 'from intel\.post_labels')
     and not (n.nspname = 'discover' and p.proname = 'creator_subjects'
              and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''(goal_discover|creator_profiles)''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1);

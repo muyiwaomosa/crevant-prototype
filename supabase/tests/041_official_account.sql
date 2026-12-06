@@ -57,11 +57,13 @@ begin
   if exists (select 1 from social.official_account o join public.profiles p on p.id = o.user_id where p.username is distinct from 'splitpost') then
     bad := bad || 'the official account is not @splitpost'::text;
   end if;
-  -- Members see the official account through one separate branch of the member views, nothing else added.
+  -- Members see the official account through one separate branch of the member views, nothing else added
+  -- (SP-ACT-001, 20270120000000, adds one more separate branch for active sample creators, check 087).
   foreach t in array array['social.visible_members', 'social.listed_members'] loop
-    if (select count(*) from regexp_matches(pg_get_viewdef(t::regclass), 'UNION ALL', 'g')) <> 1
-       or position('social.official_account o ON' in pg_get_viewdef(t::regclass)) = 0 then
-      bad := bad || (t || ': not the member branch plus one official account branch');
+    if (select count(*) from regexp_matches(pg_get_viewdef(t::regclass), 'UNION ALL', 'g')) <> (case when to_regclass('ops.managed_accounts') is null then 1 else 2 end)
+       or position('social.official_account o ON' in pg_get_viewdef(t::regclass)) = 0
+       or (to_regclass('ops.managed_accounts') is not null and position('ops.managed_accounts m ON' in pg_get_viewdef(t::regclass)) = 0) then
+      bad := bad || (t || ': not the member branch plus one official account branch (and the sample creator branch once 20270120000000 is applied)');
     end if;
   end loop;
   -- The guards are in place and enabled.
