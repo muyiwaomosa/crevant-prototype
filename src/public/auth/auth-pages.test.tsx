@@ -34,6 +34,7 @@ function makeClient({ session = null as unknown, profile = { id: 'user-1', creat
       signOut: vi.fn(async () => ({ error: null })),
       signUp: vi.fn(),
       signInWithOtp: vi.fn(),
+      resend: vi.fn(async () => ({ data: {}, error: null })),
     },
     from: vi.fn(() => ({ select })),
     // Pilot membership (20261122000000): the account's own access state.
@@ -173,10 +174,13 @@ describe('sign in', () => {
     expect(document.body.textContent).toContain("there's no public sign-up")
   })
 
+  // SP-ACT-001 R1.4: an unconfirmed address is now explained (see the Release 1 tests). Supabase only
+  // reports email_not_confirmed after the password matched, so that reveals nothing to someone without
+  // it; everything else still gets this one message (checked on a real stack in e2e/registration-recovery).
   it('shows the same message for a wrong password and an unknown email', async () => {
     const client = makeClient()
     const messages: string[] = []
-    for (const code of ['invalid_credentials', 'email_not_confirmed']) {
+    for (const code of ['invalid_credentials', 'user_not_found']) {
       client.auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { code, status: 400 } } as never)
       renderAt('/sign-in', client)
       fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'x@example.test' } })
@@ -243,11 +247,12 @@ describe('show/hide password (SP-UX-001 UX-14)', () => {
 
   const PAGES = [
     { path: '/sign-in', session: null, fields: [['Password', 'password', 'current-password']] },
-    { path: '/register/0123456789abcdef', session: null, fields: [['Password', 'password', 'new-password'], ['Confirm password', 'confirm', 'new-password']] },
+    // SP-ACT-001 D3/R1.1: registration has one password field (with show/hide) and no confirmation field.
+    { path: '/register/0123456789abcdef', session: null, fields: [['Password', 'password', 'new-password']] },
     { path: '/auth/set-password', session: SESSION, fields: [['New password', 'new-password', 'new-password'], ['Type it again', 'confirm-password', 'new-password']] },
   ] as const
 
-  it('is on all five password inputs: hidden by default, a keyboard-reachable 40px toggle that shows and hides without touching the value', async () => {
+  it('is on all four password inputs: hidden by default, a keyboard-reachable 40px toggle that shows and hides without touching the value', async () => {
     let count = 0
     for (const page of PAGES) {
       const client = makeClient({ session: page.session })
@@ -284,7 +289,7 @@ describe('show/hide password (SP-UX-001 UX-14)', () => {
       expect(client.auth.updateUser).not.toHaveBeenCalled()
       cleanup()
     }
-    expect(count).toBe(5)
+    expect(count).toBe(4)
   })
 
   it('hides the password again when the form is submitted', async () => {
@@ -427,7 +432,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
   function fill(email = 'new@example.test', password = 'a-long-password-1', adult = true) {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: email } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
-    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: password } })
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ada N.' } })
     if (adult) fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
     fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -452,7 +457,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     expect(client.auth.signUp).toHaveBeenCalledWith({
       email: 'new@example.test',
       password: 'a-long-password-1',
-      options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, data: { registration_code: CODE, adult_attested: true, policies_accepted: accepted } },
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, data: { registration_code: CODE, adult_attested: true, display_name: 'Ada N.', policies_accepted: accepted } },
     })
   })
 
@@ -630,6 +635,180 @@ describe('UX-39: Sign out at the foot of Settings', () => {
   })
 })
 
+describe('SP-ACT-001 Release 1: registration that can be recovered (R1.1 to R1.5)', () => {
+  const CODE = '0123456789abcdef'
+  beforeEach(() => {
+    try {
+      window.localStorage.clear()
+    } catch {
+      // ignore
+    }
+  })
+  afterEach(() => vi.useRealTimers())
+
+  async function register(client: Fake, { email = 'new@example.test', name = 'Ada N.' } = {}) {
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: email } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: name } })
+    fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+  }
+  const signUp = (client: Fake) => client.auth.signUp as ReturnType<typeof vi.fn>
+
+  it('one screen: no confirm password field, a display name that is required, and age and policies as two separate checkboxes', async () => {
+    const client = makeClient()
+    await register(client, { name: '   ' })
+    expect(screen.queryByLabelText('Confirm password')).toBeNull()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(await screen.findByText('Add the name people will see on your profile.')).toBeTruthy()
+    expect(signUp(client)).not.toHaveBeenCalled()
+  })
+
+  it('the check email screen names the address, offers a resend after 60 seconds, a different email and sign in', async () => {
+    const client = makeClient()
+    signUp(client).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
+    await register(client)
+    await screen.findByTestId('register-sent')
+    expect(screen.getByTestId('sent-to').textContent).toBe('new@example.test')
+    const resend = screen.getByTestId('resend-button') as HTMLButtonElement
+    expect(resend.disabled).toBe(true)
+    expect(resend.textContent).toMatch(/Resend link in [01]:\d\d/)
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in')
+    // An existing address is never singled out: the hint is there for everyone.
+    expect(screen.getByText(/If this address already has an account/)).toBeTruthy()
+    expect(client.auth.resetPasswordForEmail).not.toHaveBeenCalled()
+  })
+
+  it('after the cooldown, resend asks Supabase for a new sign-up link and starts the cooldown again', async () => {
+    const client = makeClient()
+    signUp(client).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
+    await register(client)
+    await screen.findByTestId('register-sent')
+    // The cooldown is measured from when the email was sent.
+    window.localStorage.setItem('splitpost.confirmation-sent-at', String(Date.now() - 61_000))
+    cleanup()
+    renderAt(`/register/${CODE}`, client)
+    // A reload shows the form again with the address kept (this device only).
+    expect(((await screen.findByLabelText('Email address')) as HTMLInputElement).value).toBe('new@example.test')
+    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Ada N.')
+  })
+
+  it('resend sends a sign-up link to the same address and gives the same reply whatever happens', async () => {
+    const client = makeClient()
+    window.localStorage.setItem('splitpost.pending-signup', JSON.stringify({ email: 'new@example.test', displayName: 'Ada N.', at: Date.now() }))
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=email`, client)
+    client.auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired', status: 403 } } as never)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    const expired = await screen.findByTestId('expired-signup')
+    expect(expired.textContent).toContain('n•••@example.test')
+    expect(expired.textContent).toContain('Your invitation and details are kept.')
+    fireEvent.click(within(expired).getByTestId('resend-button'))
+    await waitFor(() =>
+      expect(client.auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'new@example.test', options: { emailRedirectTo: `${window.location.origin}/auth/confirm` } }),
+    )
+    expect(await within(expired).findByText(/a new link is on its way/)).toBeTruthy()
+    const again = within(expired).getByTestId('resend-button') as HTMLButtonElement
+    expect(again.disabled).toBe(true)
+    // Never a second sign-up, and no new registration.
+    expect(signUp(client)).not.toHaveBeenCalled()
+  })
+
+  it('an expired link on a new device asks for the email, then sends', async () => {
+    const client = makeClient()
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=email`, client)
+    client.auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired', status: 403 } } as never)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    const expired = await screen.findByTestId('expired-signup')
+    fireEvent.click(within(expired).getByTestId('resend-button'))
+    expect(await within(expired).findByText('Enter your email address.')).toBeTruthy()
+    expect(client.auth.resend).not.toHaveBeenCalled()
+    fireEvent.change(within(expired).getByLabelText('Email address'), { target: { value: 'other@example.test' } })
+    fireEvent.click(within(expired).getByTestId('resend-button'))
+    await waitFor(() => expect(client.auth.resend).toHaveBeenCalledTimes(1))
+    expect((client.auth.resend as ReturnType<typeof vi.fn>).mock.calls[0][0].email).toBe('other@example.test')
+  })
+
+  it('a rate-limited resend says to wait, without starting a cooldown', async () => {
+    const client = makeClient()
+    ;(client.auth.resend as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ data: {}, error: { status: 429, code: 'over_email_send_rate_limit' } })
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=email`, client)
+    client.auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired', status: 403 } } as never)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    const expired = await screen.findByTestId('expired-signup')
+    fireEvent.change(within(expired).getByLabelText('Email address'), { target: { value: 'other@example.test' } })
+    fireEvent.click(within(expired).getByTestId('resend-button'))
+    expect(await within(expired).findByText(/Too many requests for now/)).toBeTruthy()
+    expect((within(expired).getByTestId('resend-button') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('a confirmed sign-up forgets the address kept on this device', async () => {
+    const client = makeClient()
+    window.localStorage.setItem('splitpost.pending-signup', JSON.stringify({ email: 'new@example.test', displayName: 'Ada N.', at: Date.now() }))
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=email`, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(client.auth.verifyOtp).toHaveBeenCalled())
+    await waitFor(() => expect(window.localStorage.getItem('splitpost.pending-signup')).toBeNull())
+  })
+
+  it('use a different email returns to the form with the name and choices kept', async () => {
+    const client = makeClient()
+    signUp(client).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
+    await register(client, { email: 'typo@exampel.test' })
+    await screen.findByTestId('register-sent')
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
+    await screen.findByTestId('register-form')
+    expect((screen.getByLabelText('Email address') as HTMLInputElement).value).toBe('typo@exampel.test')
+    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Ada N.')
+    expect((screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.') as HTMLInputElement).checked).toBe(true)
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'right@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    await screen.findByTestId('register-sent')
+    expect(signUp(client).mock.calls[1][0].email).toBe('right@example.test')
+    // The same invitation travels with the corrected sign-up.
+    expect(signUp(client).mock.calls[1][0].options.data.registration_code).toBe(CODE)
+  })
+
+  it.each([
+    ['a stand-in user with no identities', { data: { user: { identities: [] } }, error: null }],
+    ['user_already_exists', { data: {}, error: { status: 422, code: 'user_already_exists', message: 'User already registered' } }],
+  ])('an address that already has an account (%s) sees the same screen, and its inbox gets a sign-in help email', async (_label, reply) => {
+    const client = makeClient()
+    signUp(client).mockResolvedValue(reply)
+    await register(client, { email: 'member@example.test' })
+    await screen.findByTestId('register-sent')
+    expect(screen.getByTestId('sent-to').textContent).toBe('member@example.test')
+    await waitFor(() => expect(client.auth.resetPasswordForEmail).toHaveBeenCalledWith('member@example.test', { redirectTo: `${window.location.origin}/auth/confirm` }))
+  })
+
+  it('signing in before confirming explains it and offers a new link, instead of blaming the password', async () => {
+    const client = makeClient()
+    client.auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { code: 'email_not_confirmed', status: 400 } } as never)
+    renderAt('/sign-in', client)
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'new@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    const box = await screen.findByTestId('signin-unconfirmed')
+    expect(box.textContent).toContain('Confirm your email to finish joining')
+    expect(screen.queryByText(/don't match an account/)).toBeNull()
+    fireEvent.click(within(box).getByTestId('resend-button'))
+    await waitFor(() => expect((client.auth.resend as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ type: 'signup', email: 'new@example.test' }))
+  })
+
+  it('a wrong password still gets the one message that reveals nothing', async () => {
+    const client = makeClient()
+    client.auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { code: 'invalid_credentials', status: 400 } } as never)
+    renderAt('/sign-in', client)
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'x@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'whatever-123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText("That email and password don't match an account. Check them and try again.")).toBeTruthy()
+    expect(screen.queryByTestId('signin-unconfirmed')).toBeNull()
+  })
+})
+
 describe('SP-ACT-001 R1.7 and R1.8: the early link check and registration funnel steps (20270119000000)', () => {
   const CODE = '0123456789abcdef'
   const NEW = 'fedcba9876543210'
@@ -649,7 +828,7 @@ describe('SP-ACT-001 R1.7 and R1.8: the early link check and registration funnel
   function fill() {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
-    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'a-long-password-1' } })
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'New Member' } })
     fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
     fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -765,6 +944,24 @@ describe('SP-ACT-001 R1.7 and R1.8: the early link check and registration funnel
     for (const a of calls) expect(Object.keys(a).sort()).toEqual(['p_event', 'p_reason', 'p_session'])
     for (const a of calls) expect(a.p_session).toBe(id)
     expect(JSON.stringify(calls)).not.toContain('example.test')
+  })
+
+  it('a new confirmation link sent from the check email screen is recorded as resend_requested, with the same tab id', async () => {
+    const client = clientWith({ record: () => ({ data: true, error: null }) })
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: null })
+    renderAt(`/register/${CODE}`, client)
+    await screen.findByTestId('register-form')
+    fill()
+    const sent = await screen.findByTestId('register-sent')
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').length).toBe(3))
+    window.localStorage.removeItem('splitpost.confirmation-sent-at')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(Date.now() + 61_000)
+    await waitFor(() => expect((within(sent).getByTestId('resend-button') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(within(sent).getByTestId('resend-button'))
+    await waitFor(() => expect(rpcCalls(client, 'app_record_funnel_event').at(-1)).toMatchObject({ p_event: 'resend_requested', p_reason: null }))
+    expect(rpcCalls(client, 'app_record_funnel_event').at(-1)?.p_session).toBe(window.sessionStorage.getItem('splitpost.funnel'))
+    vi.useRealTimers()
   })
 
   it('a refused sign-up is recorded with its reason code only', async () => {

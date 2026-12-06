@@ -68,7 +68,7 @@ describe('browser code never registers users or holds secrets', () => {
   it('signs up in exactly one place, always with a registration code and the adult confirmation', () => {
     const files = Object.entries(sources).filter(([, code]) => /\.signUp\s*\(/.test(code))
     expect(files.map(([f]) => f.split('/').pop())).toEqual(['RegisterPage.tsx'])
-    expect(files[0][1]).toMatch(/registration_code: registrationCode, adult_attested: true/)
+    expect(files[0][1]).toMatch(/registration_code: registrationCode,\s*adult_attested: true,/)
   })
 
   it('scans the app source', () => {

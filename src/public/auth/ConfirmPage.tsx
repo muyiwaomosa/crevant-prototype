@@ -4,6 +4,7 @@ import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { AuthCard, Message, Unavailable } from './AuthUi'
 import { clearFunnelSession, recordFunnelEvent } from '../../app/registrationFunnel'
+import { ResendConfirmation, forgetPendingSignUp, maskEmail, pendingSignUp } from './emailRecovery'
 
 export type EmailLinkType = 'invite' | 'recovery' | 'email'
 export type EmailLink = { tokenHash: string; type: EmailLinkType }
@@ -95,6 +96,7 @@ export function ConfirmPage() {
       })
     }
     if (!error) {
+      if (link.type === 'email') forgetPendingSignUp()
       setState('verified')
       return
     }
@@ -115,12 +117,11 @@ export function ConfirmPage() {
       }
     >
       <div className="space-y-4">
-        {state === 'expired' && (
+        {state === 'expired' && isSignUp && <ExpiredSignUp />}
+        {state === 'expired' && !isSignUp && (
           <Message tone="error">
             This link has expired or was already used. Links work once and last one hour.{' '}
-            {isSignUp ? (
-              <Link to="/sign-in" className="font-semibold underline">Sign in to get a new confirmation email.</Link>
-            ) : isInvite ? (
+            {isInvite ? (
               'Ask the person who invited you to send a new invitation.'
             ) : (
               <Link to="/forgot-password" className="font-semibold underline">Request a new reset link.</Link>
@@ -135,5 +136,40 @@ export function ConfirmPage() {
         )}
       </div>
     </AuthCard>
+  )
+}
+
+/**
+ * SP-ACT-001 R1.3: an expired or used sign-up link recovers here, without
+ * starting registration again. The invitation stays with the account created
+ * at sign-up, so a new link keeps it. The address comes from this device when
+ * it was used to register; otherwise the member types it.
+ */
+function ExpiredSignUp() {
+  const { client } = useAuth()
+  const [pending] = useState(() => pendingSignUp())
+  if (!client) return null
+  return (
+    <div className="space-y-4" data-testid="expired-signup">
+      <Message tone="info">
+        This link has expired or was already used. Links work once and last one hour.{' '}
+        {pending ? (
+          <>
+            We can send a new one to <strong className="font-semibold">{maskEmail(pending.email)}</strong>. Your invitation and details are kept.
+          </>
+        ) : (
+          'Enter the email you joined with and we\'ll send a new one. Your invitation and details are kept.'
+        )}
+      </Message>
+      <ResendConfirmation client={client} email={pending?.email ?? null} />
+      <div className="flex flex-col gap-3 text-center text-sm">
+        <p>
+          Already confirmed on another device?{' '}
+          <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </div>
   )
 }

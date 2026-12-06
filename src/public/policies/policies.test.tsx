@@ -69,7 +69,7 @@ function renderRegister(client: Fake, props: Parameters<typeof RegisterPage>[0])
 function fill(accept: boolean | null) {
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'a-long-password-1' } })
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'New Member' } })
   fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
   if (accept) fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -171,6 +171,7 @@ describe('what publishing changes', () => {
     expect(data).toEqual({
       registration_code: CODE,
       adult_attested: true,
+      display_name: 'New Member',
       policies_accepted: { wording: 'policies-v1', terms: '1.0-interim', privacy: '1.2-interim', standards: '1.0-interim', rewards: '1.3-interim' },
     })
   })
@@ -221,6 +222,7 @@ describe('once published (with approved texts supplied in the test)', () => {
     expect(data).toEqual({
       registration_code: CODE,
       adult_attested: true,
+      display_name: 'New Member',
       policies_accepted: { wording: POLICY_ACCEPTANCE_WORDING, terms: '1.0-interim', privacy: '1.0-interim', standards: '1.0-interim', rewards: '1.0-interim' },
     })
     expect(policyAcceptance(fixturePolicies())).toEqual(data.policies_accepted)

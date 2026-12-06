@@ -572,6 +572,7 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
               await onSaved()
             }}
             submitLabel="Continue"
+            suggested={suggestedProfile(session?.user.user_metadata)}
           />
           <p className="text-sm">
             <Link to="/app/account" className="font-semibold text-brand-700 underline underline-offset-2">
@@ -584,19 +585,46 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   )
 }
 
+/**
+ * SP-ACT-001 R1.6: the name given at registration (user metadata) fills the
+ * first profile step, with a username suggested from it. Both stay editable;
+ * a taken username is reported on save as before.
+ */
+export function suggestedProfile(meta: Record<string, unknown> | undefined | null): { username: string; displayName: string } | undefined {
+  const raw = typeof meta?.display_name === 'string' ? meta.display_name.trim() : ''
+  if (!raw || displayNameProblem(raw)) return undefined
+  return { displayName: raw, username: suggestUsername(raw) }
+}
+
+export function suggestUsername(name: string): string {
+  const base = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 30)
+    .replace(/_+$/g, '')
+  if (base.length >= 3 && !usernameProblem(base)) return base
+  return ''
+}
+
 /** Username and display name. Used for setup and for editing later. */
 export function ProfileForm({
   onSaved,
   submitLabel,
   initial,
+  suggested,
 }: {
   onSaved: () => void | Promise<void>
   submitLabel: string
   initial?: { username: string; displayName: string }
+  /** Prefill for a new profile; unlike `initial`, not treated as saved values. */
+  suggested?: { username: string; displayName: string }
 }) {
   const api = useAppApi()
-  const [username, setUsername] = useState(initial?.username ?? '')
-  const [displayName, setDisplayName] = useState(initial?.displayName ?? '')
+  const [username, setUsername] = useState(initial?.username ?? suggested?.username ?? '')
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? suggested?.displayName ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
