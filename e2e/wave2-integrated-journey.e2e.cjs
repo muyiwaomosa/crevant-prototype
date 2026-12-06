@@ -70,7 +70,7 @@ async function register(page, url, email, username, displayName) {
   await page.getByTestId('register-form').waitFor()
   await page.getByLabel('Email address', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(J.PASSWORD)
-  await page.getByLabel('Confirm password').fill(J.PASSWORD)
+  await page.getByLabel('Your name', { exact: true }).fill('New Member')
   await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
   await page.getByLabel(/I have read and agree to the Terms of Service/).check()
   await page.getByRole('button', { name: 'Create account' }).click()
