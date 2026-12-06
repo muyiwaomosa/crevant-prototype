@@ -500,6 +500,10 @@ begin
   if to_regprocedure('public.app_sample_creators()') is not null then
     expected := expected || array['public.app_sample_creators()'];
   end if;
+  -- SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link and places left on it today (members only, read only).
+  if to_regprocedure('public.app_my_referral_visibility()') is not null then
+    expected := expected || array['public.app_my_referral_visibility()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

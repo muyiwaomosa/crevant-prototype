@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-ACT-001's sample creators 20270121000000,
+# Later migrations follow the waitlist: SP-ACT-001's referral visibility 20270123000000,
+# scripts/db/rollback-referral-visibility-test.sh; its sample creators 20270121000000,
 # scripts/db/rollback-sample-creators-test.sh; SP-ACT-001 Release 1's required policy versions 20270120000000,
 # scripts/db/rollback-required-policy-versions-test.sh; its registration journey 20270119000000,
 # scripts/db/rollback-registration-journey-test.sh; SP-UX-003's Discover eligibility 20270118100000,
@@ -195,6 +196,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270123000000|scripts/db/staging-rollback-referral-visibility.sql|scripts/db/rollback-referral-visibility-test.sh|the referral visibility|the rollback refuses while a later migration exists or another function uses it, and otherwise removes only public.app_my_referral_visibility, keeping every referral link, registration, member, block and registration setting"
   "20270121000000|scripts/db/staging-rollback-sample-creators.sql|scripts/db/rollback-sample-creators-test.sh|the sample creators|the rollback refuses while a later migration exists, anything was recorded under it (a sample account, an action, a queued post, an attempt, the switch changed), a pg_cron job calls the worker or another function uses its objects, and otherwise restores the member views exactly as 20261225000000 wrote them and removes only its guards, functions, tables and record, keeping every member, post, follow, Clique membership and point"
   "20270120000000|scripts/db/staging-rollback-required-policy-versions.sql|scripts/db/rollback-required-policy-versions-test.sh|the required policy versions|the rollback refuses while a later migration exists or another function uses it, and otherwise removes only public.app_required_policies, keeping the required versions, every acceptance, member, registration and switch"
   "20270119000000|scripts/db/staging-rollback-registration-journey.sql|scripts/db/rollback-registration-journey-test.sh|the registration journey|the rollback refuses while a later migration exists, the funnel switch was changed, funnel events or counts are recorded, an account accepted documents when finishing joining or another function uses its objects, and otherwise removes only its seven functions, two funnel tables and the switch and restores the acceptance source check, keeping every member, registration, link, confirmation and acceptance"

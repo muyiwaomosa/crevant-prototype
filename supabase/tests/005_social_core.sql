@@ -228,6 +228,8 @@ declare
   required_policy_versions text[] := array['app_required_policies'];
   -- SP-ACT-001 R2.2 (20270121000000): which authors are Splitpost-managed sample creators (members only, read only).
   sample_creators text[] := array['app_sample_creators'];
+  -- SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link and places left today (members only, read only).
+  referral_visibility text[] := array['app_my_referral_visibility'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -373,6 +375,9 @@ begin
   end if;
   if to_regprocedure('public.app_sample_creators()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sample_creators) x);
+  end if;
+  if to_regprocedure('public.app_my_referral_visibility()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only, checked in 083).
   if to_regprocedure('public.app_founder_settlements()') is not null then
