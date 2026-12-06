@@ -101,7 +101,10 @@ J.run(async (browser) => {
     check('the member follows the sample creator, as anyone else', (await sqlEventually(`select count(*) from social.follows where creator_id = '${s}' and follower_id = (select id from auth.users where email = '${email('m')}')`, '1')) === '1')
     await note.getByRole('link', { name: 'About sample creators' }).click()
     await mina.page.waitForURL(`${APP}/app/about/sample-creators`)
-    check('the disclosure links to About sample creators', (await mina.page.getByRole('heading', { level: 1, name: 'About sample creators' }).count()) === 1)
+    // The route renders after the URL changes: wait for the page, then check its one heading.
+    const aboutHeading = mina.page.getByRole('heading', { level: 1, name: 'About sample creators' })
+    const aboutShown = await aboutHeading.waitFor({ timeout: 15000 }).then(() => true, () => false)
+    check('the disclosure links to About sample creators', aboutShown && (await aboutHeading.count()) === 1)
 
     // -------------------------------------------------------------------------
     step('4. Home: the sample creator’s post carries the badge; a genuine member’s does not')
