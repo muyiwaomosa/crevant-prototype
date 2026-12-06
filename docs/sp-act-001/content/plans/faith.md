@@ -8,7 +8,7 @@ Series:
 * **Gratitude Notes**: Small, specific things he is thankful for, and an invitation to notice your own.
 * **Questions Worth Sitting With**: One reflective question, left open for members to consider in their own way.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Stillness: morning quiet, beginning the day with intention, small gratitude practices.
 
@@ -104,7 +104,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 39 | 2 | Educational | Common threads | Gratitude, compassion and humility across many traditions |
 | 40 | 1 | Relatable | Six weeks of reflections | What changed in me |
 | 40 | 2 | Morning Stillness | A prayer or wish for the world | Holding everyone in mind |
-| 41 | 1 | Gratitude Notes | Thankful for this community | Gratitude for members' reflections |
+| 41 | 1 | Gratitude Notes | Thankful for quiet companions | Gratitude for the people in Daniel's own life who shaped these reflections (no member reflections exist yet) |
 | 41 | 2 | Questions Worth Sitting With | What will you carry forward? | Reflection |
 | 42 | 1 | Gratitude Notes | Music that lifts me | Songs of praise and peace from many traditions |
 | 42 | 2 | Questions Worth Sitting With | What does peace look like at home? | Reflection |

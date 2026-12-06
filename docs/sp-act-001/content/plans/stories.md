@@ -8,7 +8,7 @@ Series:
 * **Small Kindnesses**: Stories about small acts of kindness given or received.
 * **Kitchen Table Stories**: Tales told around the family table, and what they meant.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Firsts: early memories, a first job, a first home, learning to cook, first friendships.
 
@@ -101,16 +101,16 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 38 | 1 | Question | What have you changed your mind about? | Members share |
 | 38 | 2 | Firsts | The first time I said 'I'm proud of myself' | Late, and glad |
 | 39 | 1 | Kitchen Table Stories | The last big family dinner I hosted | Passing the role on |
-| 39 | 2 | Small Kindnesses | The stories you've shared here | Gratitude for members |
+| 39 | 2 | Small Kindnesses | The stories others have shared with me | Gratitude for stories people trusted Ruth with over a lifetime (no member stories exist yet) |
 | 40 | 1 | Relatable | Six weeks of stories | What remembering gave me |
 | 40 | 2 | Question | What story should I tell next? | Members suggest |
-| 41 | 1 | Kitchen Table Stories | A member-suggested story | Inspired by a suggestion |
+| 41 | 1 | Kitchen Table Stories | A story I've been saving | One from Ruth's own list of untold stories (no member suggestions exist yet): the choir she joined by accident |
 | 41 | 2 | Small Kindnesses | Passing on a kindness | A small act this week |
 | 42 | 1 | Firsts | My first post here, looking back | Nervous then, glad now |
 | 42 | 2 | Inspirational | Your story matters | Encouragement to write it down |
 | 43 | 1 | Question | Will you write down one family story? | Members share |
 | 43 | 2 | Kitchen Table Stories | Setting the table for whoever comes | Open door |
 | 44 | 1 | Relatable | Ordinary days are the best stories | A reflection |
-| 44 | 2 | Small Kindnesses | Thank you for listening | Warm gratitude |
+| 44 | 2 | Small Kindnesses | Thank you for listening | Gratitude to the people who listened to Ruth over a lifetime |
 | 45 | 1 | Firsts | First light | A quiet morning |
 | 45 | 2 | Inspirational | Keep telling stories | A gentle close |

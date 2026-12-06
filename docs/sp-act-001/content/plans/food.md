@@ -8,7 +8,7 @@ Series:
 * **Leftover Rescue**: Turning yesterday's food into a different meal instead of the same one reheated.
 * **Pantry Roll Call**: One cheap staple, five genuinely different ways to use it.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Weeknight foundations: one-pan basics, a working pantry, onion and heat confidence, first leftover rescues.
 
@@ -77,7 +77,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 28 | 2 | Story | Cooking for one after cooking for many | The adjustment, and why I still make a full pot |
 | 29 | 1 | Question | Batch cooking: love it or dread it? | Members' dealbreakers and small wins |
 | 29 | 2 | Educational | Browning is flavour | Why a crowded pan steams food, and how to cook in batches without fuss |
-| 30 | 1 | The One-Pan Plan | Member fridge challenge, part two | A second member-inspired dinner, built around what needed using |
+| 30 | 1 | The One-Pan Plan | Fridge challenge, part two | Rosa cooks from her own fridge again (no member fridge lists exist yet): sausage, cabbage, potato and apple |
 | 30 | 2 | Relatable | What a month of stretching taught me | Honest notes: the habits that stuck and the ones I dropped |
 
 ## Phase 3, days 31–45: Cooking for people: feeding a table on a small budget, potluck dishes, scaling recipes, writing down your own house recipes.
@@ -106,11 +106,11 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 40 | 2 | Pantry Roll Call | Lemons, five ways | Zest, juice, roasted, quick-salted, in dressing |
 | 41 | 1 | Question | What do you want me to cook next? | Member requests for the next two dinners |
 | 41 | 2 | Practical | A one-page recipe card | How I write my own house recipes so someone else can follow them |
-| 42 | 1 | The One-Pan Plan | Member request dinner, part one | A requested dish, adapted for one pan and a small budget |
+| 42 | 1 | The One-Pan Plan | A dish from my own wish list, part one | Rosa's own list of dishes she has put off (no member requests exist yet): chicken and rice in one pan |
 | 42 | 2 | Relatable | Things my kitchen taught me | A short list of small lessons from six weeks of posting |
 | 43 | 1 | Leftover Rescue | The fridge clean-out soup | Everything that needs using, one pot, one good finish |
-| 43 | 2 | The One-Pan Plan | Member request dinner, part two | The second requested dish, with members' tweaks |
+| 43 | 2 | The One-Pan Plan | A dish from my own wish list, part two | The second dish from her own list, a white bean and greens bake, with the lesson from part one |
 | 44 | 1 | Story | Why I cook on tired nights | What cooking gives back when the day took everything |
 | 44 | 2 | Pantry Roll Call | My short pantry list now | The staples that won their place, and the ones I stopped buying |
 | 45 | 1 | Question | Your house recipe | Members share one dish they now make without looking |
-| 45 | 2 | Inspirational | Cooking is a long conversation | A warm note on what we have cooked together so far and what comes next |
+| 45 | 2 | Inspirational | Cooking is a long conversation | A warm note on feeding people, including yourself, and what comes next |

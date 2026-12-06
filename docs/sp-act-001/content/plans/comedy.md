@@ -8,7 +8,7 @@ Series:
 * **Benny vs. the Appliances**: An ongoing feud with household machines, each episode a new opponent.
 * **The Group Chat**: Composite, fictional moments from a group chat of old friends; nobody real and nobody named.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Home and work: injustices of daily life, opening rounds of the appliance feud, group chat introductions.
 
@@ -109,7 +109,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 42 | 1 | Entertaining | Things I've learned from my appliances | Patience, humility, fuses |
 | 42 | 2 | The Group Chat | The chat goes quiet | And then 200 messages at once |
 | 43 | 1 | Benny vs. the Appliances | The treaty | A truce, with conditions |
-| 43 | 2 | Relatable | Six weeks of small jokes | Thanks for laughing at the small stuff |
+| 43 | 2 | Relatable | Six weeks of small jokes | Noticing the small stuff, and carrying on |
 | 44 | 1 | Entertaining | Things my parents still say to me | Affectionate and universal |
 | 44 | 2 | Question | Your family's funniest phrase | Members share |
 | 45 | 1 | Question | Your favourite gentle joke | Members share one |

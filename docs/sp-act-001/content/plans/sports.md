@@ -8,7 +8,7 @@ Series:
 * **Watching With Friends**: Making watching sport social, welcoming and fun, including for non-fans.
 * **Rules, Explained**: One rule from any sport explained in plain language, without the shouting.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Season start: meeting the team, the first matches, rules for newcomers, setting up a good watch party.
 
@@ -104,10 +104,10 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 39 | 2 | Entertaining | My sporting resume | Skills: enthusiasm. Experience: lots |
 | 40 | 1 | Question | How do you stay active between seasons? | Members share |
 | 40 | 2 | Watching With Friends | A season of watching together | Favourite moments |
-| 41 | 1 | Rules, Explained | A rule you'd change | Members' fun suggestions, no real leagues |
+| 41 | 1 | Rules, Explained | A rule you'd change | Diego's own fun suggestions for an imaginary league (no member suggestions exist yet), no real leagues |
 | 41 | 2 | Rec League Diaries | Signing up for next season | Same team, same oranges |
 | 42 | 1 | Practical | Starting a casual team | Finding players, a pitch and a time |
-| 42 | 2 | Relatable | Six weeks of sport stories | Thanks for listening |
+| 42 | 2 | Relatable | Six weeks of sport stories | What writing the season down gave him |
 | 43 | 1 | Question | What did you learn from sport? | Members share |
 | 43 | 2 | Inspirational | Sport for everyone | Play badly, play happily |
 | 44 | 1 | Watching With Friends | Your invitation | Inviting someone new to watch |
