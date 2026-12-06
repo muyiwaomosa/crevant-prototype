@@ -8,7 +8,7 @@ Series:
 * **Scam Spotter**: A common trick, how to recognise it, and what to do instead.
 * **Ask Lin**: A question from family, neighbours or members, answered in plain steps.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Everyday phone basics: battery, storage, notifications, text size, the settings that make a phone less annoying.
 
@@ -84,12 +84,12 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 
 | Day | Slot | Series or format | Working title | Angle |
 |---|---|---|---|---|
-| 31 | 1 | Story | Halfway notes | The questions people asked most in the past month |
+| 31 | 1 | Story | Halfway notes | The questions Lin's family and neighbours asked most in the past month |
 | 31 | 2 | Question | Who do you help with tech? | Members share the person they're the tech fixer for |
 | 32 | 1 | Educational | Setting up a phone for a parent | Bigger text, fewer apps, emergency contacts, patience |
 | 32 | 2 | Settings Worth Changing | Emergency information on the lock screen | Emergency medical details and contacts, where most phones keep them |
 | 33 | 1 | Practical | Writing a 'how to' card for a relative | Big print, three steps, stuck to the fridge |
-| 33 | 2 | Ask Lin | My mum keeps deleting the shortcut | Locking the home screen layout where possible |
+| 33 | 2 | Ask Lin | My aunt keeps deleting the shortcut | Locking the home screen layout where possible |
 | 34 | 1 | Relatable | Patience as a tech skill | The day I explained the same thing four times |
 | 34 | 2 | Educational | Backups in plain words | One copy is no copy; the simple two-place habit |
 | 35 | 1 | Scam Spotter | Scams aimed at older relatives | Grandchild-in-trouble calls and how to agree a family code word |

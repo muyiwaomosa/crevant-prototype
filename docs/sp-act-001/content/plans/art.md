@@ -8,7 +8,7 @@ Series:
 * **Sketchbook Confessions**: Honest pages: the ones that went wrong and what she learned.
 * **Materials on a Budget**: Cheap and found materials, how to use them, no brands.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Lines and seeing: warm-ups, simple shapes, drawing what's in front of you, the first ten-minute habit.
 
@@ -108,7 +108,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 41 | 2 | Ten-Minute Sketch | A self-portrait without a mirror | From memory, for fun |
 | 42 | 1 | Practical | Starting a new sketchbook | The first page ritual |
 | 42 | 2 | Sketchbook Confessions | Six weeks of honest pages | The best and worst |
-| 43 | 1 | Ten-Minute Sketch | Draw a member's suggestion | A suggested subject |
+| 43 | 1 | Ten-Minute Sketch | A subject from my own list | Noor's own list of things she has never drawn (no member suggestions exist yet): a pair of scissors |
 | 43 | 2 | Educational | Keeping the habit going | Small, regular, forgiving |
 | 44 | 1 | Ten-Minute Sketch | One line drawing | Never lifting the pen |
 | 44 | 2 | Question | Your drawing goal for next month | Members share |

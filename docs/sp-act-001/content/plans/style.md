@@ -8,7 +8,7 @@ Series:
 * **Care and Repair**: Washing, mending, de-pilling and small alterations to make clothes last.
 * **Closet Questions**: Answering everyday style dilemmas: what goes with what, what to keep.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json), days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json), days 29 to 35 in [batches/days-29-35.json](../batches/days-29-35.json), days 36 to 42 in [batches/days-36-42.json](../batches/days-36-42.json) and days 43 to 45 in [batches/days-43-45.json](../batches/days-43-45.json); every row now has a drafted post. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Building the base: choosing ten pieces, colour basics, outfit formulas, the first mending jobs.
 
@@ -97,11 +97,11 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 36 | 1 | Practical | Borrowing and lending clothes | Friends' closets |
 | 36 | 2 | Closet Questions | What should I wear to a job interview? | Clean, comfortable, appropriate |
 | 37 | 1 | Relatable | The compliment I still remember | Small words, big effect |
-| 37 | 2 | Ten Pieces, Thirty Outfits | Outfits twenty-one to twenty-five | Mixing textures |
+| 37 | 2 | Ten Pieces, Thirty Outfits | Outfits twenty-five to twenty-seven | Mixing textures |
 | 38 | 1 | Care and Repair | Patching jeans | Visible mending |
 | 38 | 2 | Inspirational | A wardrobe that lasts | Buying less, keeping longer |
 | 39 | 1 | Question | What would your ten pieces be? | Members list theirs |
-| 39 | 2 | Ten Pieces, Thirty Outfits | Outfits twenty-six to thirty | The final five |
+| 39 | 2 | Ten Pieces, Thirty Outfits | Outfits twenty-eight to thirty | The final three |
 | 40 | 1 | Closet Questions | Should I declutter everything? | Gradual over drastic |
 | 40 | 2 | Practical | A seasonal closet review | Keep, mend, pass on |
 | 41 | 1 | Relatable | Six weeks with ten pieces | What I missed and didn't |
