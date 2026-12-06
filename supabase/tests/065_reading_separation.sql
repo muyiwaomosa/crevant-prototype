@@ -58,12 +58,14 @@ begin
     bad := bad || 'sim.award or sim.award_core reads reading records'::text;
   end if;
 
-  -- The video functions are untouched; the only new trigger on video sessions is the hook.
+  -- The video functions are untouched; the only new trigger on video sessions is the hook
+  -- (besides SP-ACT-001's before-insert refusal of a sample account, 20270121000000, check 089, which changes nothing).
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where n.nspname = 'public' and p.proname in ('app_video_session_start', 'app_video_session_report') and p.prosrc ~* 'reading|loyalty') then
     bad := bad || 'the video session functions mention reading or loyalty'::text;
   end if;
-  if (select count(*) from pg_trigger g where g.tgrelid = 'sim.video_sessions'::regclass and not g.tgisinternal) <> 1
+  if (select count(*) from pg_trigger g where g.tgrelid = 'sim.video_sessions'::regclass and not g.tgisinternal
+      and g.tgfoid is distinct from to_regprocedure('ops.sample_actor_guard()')) <> 1
      or not exists (select 1 from pg_trigger g where g.tgrelid = 'sim.video_sessions'::regclass and g.tgname = 'video_sessions_loyalty_hook'
                     and g.tgfoid = 'sim.video_loyalty_hook()'::regprocedure and (g.tgtype & 1) = 1 and (g.tgtype & 2) = 0) then
     bad := bad || 'sim.video_sessions: triggers other than the after-row loyalty hook'::text;

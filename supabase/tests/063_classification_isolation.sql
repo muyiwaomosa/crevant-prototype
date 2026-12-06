@@ -31,7 +31,10 @@ declare
     -- SP-MVP-EXT-001 Wave 2 (20270117000000): creator post labels: the author sets and reads back their own post's
     -- labels, and Discover's guarded creator subject reader (goal_discover on, visible posts; checked in 083). None
     -- reads member data: the choices and suggestions (app_post_label_options) read no label at all.
-    'public.app_set_post_labels', 'public.app_post_creator_labels', 'discover.creator_subjects'];
+    'public.app_set_post_labels', 'public.app_post_creator_labels', 'discover.creator_subjects',
+    -- SP-ACT-001 (20270121000000): the sample publishing worker writes its own new post's creator labels exactly as
+    -- app_set_post_labels does (creator_profiles on, an active taxonomy; checked in 089). It reads no member data.
+    'ops.sample_publish_one'];
   readers text[];
   views text[];
   nosy text[];

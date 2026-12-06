@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-ACT-001 Release 1's required policy versions 20270120000000,
+# Later migrations follow the waitlist: SP-ACT-001's sample creators 20270121000000,
+# scripts/db/rollback-sample-creators-test.sh; SP-ACT-001 Release 1's required policy versions 20270120000000,
 # scripts/db/rollback-required-policy-versions-test.sh; its registration journey 20270119000000,
 # scripts/db/rollback-registration-journey-test.sh; SP-UX-003's Discover eligibility 20270118100000,
 # scripts/db/rollback-discover-eligibility-test.sh; its reading-v3 20270118000000, scripts/db/rollback-reading-v3-test.sh;
@@ -194,6 +195,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270121000000|scripts/db/staging-rollback-sample-creators.sql|scripts/db/rollback-sample-creators-test.sh|the sample creators|the rollback refuses while a later migration exists, anything was recorded under it (a sample account, an action, a queued post, an attempt, the switch changed), a pg_cron job calls the worker or another function uses its objects, and otherwise restores the member views exactly as 20261225000000 wrote them and removes only its guards, functions, tables and record, keeping every member, post, follow, Clique membership and point"
   "20270120000000|scripts/db/staging-rollback-required-policy-versions.sql|scripts/db/rollback-required-policy-versions-test.sh|the required policy versions|the rollback refuses while a later migration exists or another function uses it, and otherwise removes only public.app_required_policies, keeping the required versions, every acceptance, member, registration and switch"
   "20270119000000|scripts/db/staging-rollback-registration-journey.sql|scripts/db/rollback-registration-journey-test.sh|the registration journey|the rollback refuses while a later migration exists, the funnel switch was changed, funnel events or counts are recorded, an account accepted documents when finishing joining or another function uses its objects, and otherwise removes only its seven functions, two funnel tables and the switch and restores the acceptance source check, keeping every member, registration, link, confirmation and acceptance"
   "20270118100000|scripts/db/staging-rollback-discover-eligibility.sql|scripts/db/rollback-discover-eligibility-test.sh|the Discover eligibility|the rollback refuses while a later migration exists or another function uses its new reads, and otherwise restores Discover exactly as it was (a legacy topic required, creator subjects behind goal_discover), removes only its three reads, its helper and its record, keeping every post, topic and label"

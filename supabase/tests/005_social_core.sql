@@ -226,6 +226,8 @@ declare
                                        'app_record_funnel_event', 'app_registration_link_status'];
   -- SP-ACT-001 R1.9 (20270120000000): the required member document versions (visitors too; checked in 088).
   required_policy_versions text[] := array['app_required_policies'];
+  -- SP-ACT-001 R2.2 (20270121000000): which authors are Splitpost-managed sample creators (members only, read only).
+  sample_creators text[] := array['app_sample_creators'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -369,6 +371,9 @@ begin
   if to_regprocedure('public.app_discover_topics()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || discover_d7) x);
   end if;
+  if to_regprocedure('public.app_sample_creators()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sample_creators) x);
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only, checked in 083).
   if to_regprocedure('public.app_founder_settlements()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || array['app_founder_settlements']) x);
@@ -460,10 +465,16 @@ begin
      <> (case when to_regprocedure('public.app_discover_settings()') is null then 0 else 2 end) then
     raise exception 'FAIL: the 20261231900000 social helpers must exist exactly when that migration is applied';
   end if;
+  -- SP-ACT-001 (20270121000000) adds the sample creator's profile description (caller's privileges, like the rest),
+  -- whichever held migrations are applied.
+  if (to_regprocedure('social.sample_creator_details(uuid, text)') is null) <> (to_regclass('ops.managed_accounts') is null) then
+    raise exception 'FAIL: social.sample_creator_details() must exist exactly when 20270121000000 is applied';
+  end if;
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
-             'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores')
+             'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
+             'sample_creator_details')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -612,7 +623,9 @@ begin
                -- a non-member configuration value, read only through ops.follow_source_minimum (check 081).
                -- And (20270119000000) the registration funnel, only through ops.registration_funnel_record (write
                -- one allow-listed step, nothing personal) and ops.registration_funnel_report (counts, founder only) (check 087).
-               and regexp_replace(p.prosrc, 'ops\.(registration_funnel_record|registration_funnel_report|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
+               -- And (20270121000000) which accounts are active sample creators (account id and topic only),
+               -- read by app_sample_creators for the badge (check 089).
+               and regexp_replace(p.prosrc, 'ops\.(registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
