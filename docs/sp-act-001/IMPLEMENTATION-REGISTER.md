@@ -8,16 +8,16 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 
 | ID | Item | Owner | Depends on | Acceptance | Status |
 |---|---|---|---|---|---|
-| R1.1 | One-screen registration: display name, show password, no confirm password, separate 18+ and policy checkboxes | Claude | | Unit tests; browser journey on local Supabase registers and confirms | Planned |
-| R1.2 | Check email screen: resend with 60 s cooldown, change email, sign in | Claude | | Real Auth resend in the browser journey; cooldown enforced | Planned |
-| R1.3 | Expired or used link: send a new link in place, invite and details kept | Claude | R1.2 | Browser journey with an expired link recovers without restarting | Planned |
-| R1.4 | Accurate sign-in feedback for an unconfirmed email, with resend | Claude | R1.2 | Browser journey signs in unconfirmed and gets the right message | Planned |
-| R1.5 | Existing account path: the email helps the owner sign in; the screen reveals nothing | Claude | R1.2 | Same screen for new and existing addresses; existing address receives a sign-in email | Planned |
-| R1.6 | Interrupted registration recovery ("finish joining": link, 18+, current policies) | Claude | | Account without membership can finish joining; acceptance recorded at the time given; attribution kept | Planned |
-| R1.7 | Early capacity check when the link opens and on submit | Claude | | Full, paused and referrer limit shown before the password; claim still re-checks | Planned |
-| R1.8 | Registration funnel events, no personal data, 90-day retention then aggregate, founder-only access | Claude | | Database tests for RLS and retention; events visible in a founder view | Planned |
-| R1.9 | Permanent policy safeguard: offer whichever version is required; CI and runtime checks | Claude | | Deploy before or after the requirement both work in tests | Planned |
-| R1.10 | Progressive onboarding: no welcome cards or tour on first run, optional interests, land on Discover; intent, expertise and consents asked in context | Claude | R1.1 | Compat sweep and onboarding journey pass; new member reaches Discover in 4 steps | Planned |
+| R1.1 | One-screen registration: display name, show password, no confirm password, separate 18+ and policy checkboxes | Claude | | Unit tests; browser journey on local Supabase registers and confirms | On staging (#227) |
+| R1.2 | Check email screen: resend with 60 s cooldown, change email, sign in | Claude | | Real Auth resend in the browser journey; cooldown enforced | On staging (#227) |
+| R1.3 | Expired or used link: send a new link in place, invite and details kept | Claude | R1.2 | Browser journey with an expired link recovers without restarting | On staging (#227) |
+| R1.4 | Accurate sign-in feedback for an unconfirmed email, with resend | Claude | R1.2 | Browser journey signs in unconfirmed and gets the right message | On staging (#227) |
+| R1.5 | Existing account path: the email helps the owner sign in; the screen reveals nothing | Claude | R1.2 | Same screen for new and existing addresses; existing address receives a sign-in email | On staging (#227) |
+| R1.6 | Interrupted registration recovery ("finish joining": link, 18+, current policies) | Claude | | Account without membership can finish joining; acceptance recorded at the time given; attribution kept | On staging (#229) |
+| R1.7 | Early capacity check when the link opens and on submit | Claude | | Full, paused and referrer limit shown before the password; claim still re-checks | On staging (#229) |
+| R1.8 | Registration funnel events, no personal data, 90-day retention then aggregate, founder-only access | Claude | | Database tests for RLS and retention; events visible in a founder view | On staging (#229) |
+| R1.9 | Permanent policy safeguard: offer whichever version is required; CI and runtime checks | Claude | | Deploy before or after the requirement both work in tests | On staging (#230) |
+| R1.10 | Progressive onboarding: no welcome cards or tour on first run, optional interests, land on Discover; intent, expertise and consents asked in context | Claude | R1.1 | Compat sweep and onboarding journey pass; new member reaches Discover in 4 steps | On staging (#232) |
 | R1.F1 | Hosted Auth email rate limits and Resend limits confirmed against the 60 s cooldown | Founder | | Values recorded | Open |
 | R1.F2 | Staging database apply and acceptance of Release 1; then Production approval | Founder | R1.1 to R1.10 | Recorded runs | Open |
 
@@ -26,15 +26,15 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | ID | Item | Owner | Depends on | Acceptance | Status |
 |---|---|---|---|---|---|
 | R2.1 | Official account set up on member Production (existing audited script) | Founder | | `social.official_account` present; welcome post live | Open |
-| R2.2 | Managed account registry, `sample` class, guards (no referral, no engagement by sample accounts, never counted as a genuine member, outside registration capacity) | Claude | | Database tests | Planned |
-| R2.3 | Audited sample creator provisioning (owner only, verified Splitpost mailbox, sign-in disabled, operator acceptance record) | Claude | R2.2 | Database tests; provisioning script dry run on local | Planned |
-| R2.4 | Publishing queue and pg_cron worker: approved rows only, idempotent, retries, pause and resume, cancel and replace, logs, buffer alert | Claude | R2.2 | Database acceptance script in CI (publish, retry, duplicate refusal, pause, cancel) | Planned |
+| R2.2 | Managed account registry, `sample` class, guards (no referral, no engagement by sample accounts, never counted as a genuine member, outside registration capacity) | Claude | | Database tests | On staging (#231) |
+| R2.3 | Audited sample creator provisioning (owner only, verified Splitpost mailbox, sign-in disabled, operator acceptance record) | Claude | R2.2 | Database tests; provisioning script dry run on local | On staging (#231) |
+| R2.4 | Publishing queue and pg_cron worker: approved rows only, idempotent, retries, pause and resume, cancel and replace, logs, buffer alert | Claude | R2.2 | Database acceptance script in CI (publish, retry, duplicate refusal, pause, cancel) | On staging (#231) |
 | R2.5 | Badge and disclosure on posts, cards and profiles; About sample creators page | Claude | R2.2 | Browser journey; compat sweep with and without the migration | Planned |
-| R2.6 | Persona matrix, schedule profiles, 45-day editorial plans, initial content samples for founder review | Claude, then Founder review | | Founder approves personas and samples (D10) | Planned |
-| R2.7 | Initial 132 posts and first 14 days (616) drafted, checked and reviewed; rolling 7-day batches after | Claude drafts, Founder approves | R2.6 | Loader accepts the batches; duplicate and claim checks pass | Planned |
+| R2.6 | Persona matrix, schedule profiles, 45-day editorial plans, initial content samples for founder review | Claude, then Founder review | | Founder approves personas and samples (D10) | Drafted for founder review (#228) |
+| R2.7 | Initial 132 posts and first 14 days (616) drafted, checked and reviewed; rolling 7-day batches after | Claude drafts, Founder approves | R2.6 | Loader accepts the batches; duplicate and claim checks pass | Initial batch drafted for founder review (#228) |
 | R2.8 | Contextual education: first follow sheet, first points moment, simple Home return line | Claude | | Browser journey | Planned |
 | R2.9 | Improved referral visibility (who joined through my link, places left today) | Claude | | Browser journey | Planned |
-| R2.10 | Policy drafts (Terms, Privacy Notice, Rewards Rules) for approval | Claude drafts, Founder approves | | Founder approval; published under rule 6 | Planned |
+| R2.10 | Policy drafts (Terms, Privacy Notice, Rewards Rules) for approval | Claude drafts, Founder approves | | Founder approval; published under rule 6 | Drafted for founder approval (#226) |
 | R2.F1 | Hosted actions: mailboxes for sample accounts on a Splitpost domain, pg_cron job install, provisioning runs, simulation start date | Founder | R2.2 to R2.4 | Recorded runs | Open |
 
 ## Release 3: economic and business validation (target day 6 on staging)
