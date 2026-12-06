@@ -143,9 +143,13 @@ async function confirmAndSetUp(page, email, username, displayName) {
     {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
-      await register(page, `${APP}/register/${invite}`, emailPaused)
-      await page.getByText('Registration is paused right now. Please try again later, or join the waitlist.').waitFor()
-      check('while paused, registration is refused with a clear message', true)
+      // SP-ACT-001 R1.7 (20270119000000): the link is checked when it opens, so the
+      // message comes before any form or password.
+      await page.goto(`${APP}/register/${invite}`)
+      const unavailable = page.getByTestId('register-unavailable')
+      await unavailable.getByText('Registration is paused right now. Please try again later, or join the waitlist.').waitFor()
+      check('while paused, registration is refused with a clear message', (await unavailable.getAttribute('data-status')) === 'paused')
+      check('while paused, the message comes before any form or password', (await page.getByTestId('register-form').count()) === 0 && (await page.getByLabel('Password', { exact: true }).count()) === 0)
       check('while paused, no account was created', sql(`select count(*) from auth.users where email = '${emailPaused}'`) === '0')
       await ctx.close()
     }
@@ -158,7 +162,9 @@ async function confirmAndSetUp(page, email, username, displayName) {
       const page = await ctx.newPage()
       // P1 (Nov 29): this browser first opens a link that isn't valid, which first touch remembers.
       await page.goto(`${APP}/register/0000000000000000`)
-      await page.getByTestId('register-form').waitFor()
+      // SP-ACT-001 R1.7: an invalid link says so when it opens, in place of the form.
+      await page.getByTestId('register-unavailable').waitFor()
+      check('an invalid link says so when it opens, with no form', (await page.getByTestId('register-unavailable').getAttribute('data-status')) === 'invalid' && (await page.getByTestId('register-form').count()) === 0)
       check('first touch remembers the first link opened, even an invalid one', (await page.evaluate(() => JSON.parse(localStorage.getItem('splitpost.registration') ?? 'null')?.code)) === '0000000000000000')
       await page.goto(`${APP}/register/${invite}`)
       await page.getByTestId('register-form').waitFor()
