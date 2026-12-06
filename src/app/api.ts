@@ -677,16 +677,30 @@ export interface CampaignReport {
 /** Intelligence (20261210000000). Aggregates only; every figure says whether it is actual or simulated. */
 export interface CreatorInsights {
   days: number
+  /**
+   * Since 20270124100000 the server suppresses small counts of people as the app shows them: reached, returning and
+   * the connections are null from 1 to people_minimum - 1 ("Fewer than 5"); absent before that migration.
+   */
+  people_minimum?: number
+  /** Since 20270124100000: the minimum the server folded sources with (ops.follow_source_minimum). */
+  follow_source_minimum?: number
   attention: {
     followers: number
     new_followers: number
     new_followers_before: number
     sources: Record<string, number>
-    reached: number
+    reached: number | null
     posts: number
     top_posts: Array<{ id: string; excerpt: string; topic: string | null; views: number; comments: number; saves: number; reposts: number; shares: number }>
   }
-  retention: { followers: number; active_supporters: number; clique: number; returning: number; connections_this_week: number; connections_last_week: number }
+  retention: {
+    followers: number
+    active_supporters: number
+    clique: number
+    returning: number | null
+    connections_this_week: number | null
+    connections_last_week: number | null
+  }
   money: {
     actual_income_cents: number
     simulated_by_month: Array<{ month: string; creator_cents: number }>
@@ -2461,10 +2475,11 @@ export function toTourProgress(x: unknown): TourProgress {
 }
 
 /**
- * app_creator_insights' top posts carry raw per-post view counts without the
- * viewer threshold (20261214000000, unchanged). Until the hub reads
- * myTopPosts, a post with fewer views than the threshold is left out, so no
- * figure below it ever reaches a screen.
+ * app_creator_insights' top posts carried raw per-post view counts without the
+ * viewer threshold (20261214000000). Until the hub reads myTopPosts, a post
+ * with fewer views than the threshold is left out, so no figure below it ever
+ * reaches a screen. Since 20270124100000 the server leaves them out itself
+ * with the same threshold; this stays for a server without that migration.
  */
 export const VIEWER_THRESHOLD = 5
 export function withThresholdedTopPosts(i: CreatorInsights): CreatorInsights {

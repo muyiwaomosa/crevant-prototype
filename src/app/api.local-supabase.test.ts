@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270124100000', name: 'creator_insights_thresholds', file: 'supabase/migrations/20270124100000_creator_insights_thresholds.sql', rollback: 'scripts/db/staging-rollback-creator-insights-thresholds.sql', phrase: 'REMOVE STAGING CREATOR INSIGHTS THRESHOLDS' },
   { version: '20270124000000', name: 'founder_reporting_identity', file: 'supabase/migrations/20270124000000_founder_reporting_identity.sql', rollback: 'scripts/db/staging-rollback-founder-reporting-identity.sql', phrase: 'REMOVE STAGING FOUNDER REPORTING IDENTITY' },
   { version: '20270123000000', name: 'referral_visibility', file: 'supabase/migrations/20270123000000_referral_visibility.sql', rollback: 'scripts/db/staging-rollback-referral-visibility.sql', phrase: 'REMOVE STAGING REFERRAL VISIBILITY' },
   { version: '20270122000000', name: 'sample_economics_isolation', file: 'supabase/migrations/20270122000000_sample_economics_isolation.sql', rollback: 'scripts/db/staging-rollback-sample-economics.sql', phrase: 'REMOVE STAGING SAMPLE ECONOMICS' },

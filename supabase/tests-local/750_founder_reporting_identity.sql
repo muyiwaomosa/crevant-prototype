@@ -181,7 +181,9 @@ declare
 begin
   -- C's own insights: counts, and only C's posts.
   r := pg_temp.q('002', 'select public.app_creator_insights(28)');
-  perform pg_temp.ok(not (r ? 'error') and (r #>> '{attention,reached}')::int >= 1, 'C reads their insights: ' || left(r::text, 300));
+  -- (Reached 2 is below the minimum, so the member's answer says null since 20270124100000; the raw count is 2.)
+  perform pg_temp.ok(not (r ? 'error') and (r #>> '{attention,followers}')::int = 2
+                     and (ops.creator_insights(pg_temp.u('002'), 28) #>> '{attention,reached}')::int >= 1, 'C reads their insights: ' || left(r::text, 300));
   foreach i in array ids loop
     perform pg_temp.ok(position(i in r::text) = 0, 'C''s insights carry no other member''s id');
   end loop;

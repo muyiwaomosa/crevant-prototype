@@ -122,11 +122,15 @@ set local role authenticated;
 do $$
 declare i jsonb := public.app_creator_insights(7);
 begin
+  -- Small counts of people are suppressed on the server as the app shows them (20270124100000): null from 1 to 4,
+  -- sources below the minimum folded into other and left out; the raw counts are checked below, as the owner.
   if (i->'attention'->>'followers')::int <> 5 or (i->'attention'->>'new_followers')::int <> 3 or (i->'attention'->>'new_followers_before')::int <> 1
-     or i->'attention'->'sources' <> '{"search": 1, "discover": 1, "other": 1}'::jsonb or (i->'attention'->>'reached')::int <> 2 or (i->'attention'->>'posts')::int <> 2 then
+     or i->'attention'->'sources' <> '{}'::jsonb or i->'attention'->'reached' <> 'null'::jsonb or (i->'attention'->>'posts')::int <> 2
+     or (i->>'people_minimum')::int <> 5 or (i->>'follow_source_minimum')::int <> 5 then
     raise exception 'FAIL: attention: %', i->'attention';
   end if;
-  if (i->'retention'->>'returning')::int <> 1 or (i->'retention'->>'connections_this_week')::int <> 4 or (i->'retention'->>'connections_last_week')::int <> 1 then
+  if i->'retention'->'returning' <> 'null'::jsonb or i->'retention'->'connections_this_week' <> 'null'::jsonb
+     or i->'retention'->'connections_last_week' <> 'null'::jsonb then
     raise exception 'FAIL: retention: %', i->'retention';
   end if;
   if (i->'money'->>'actual_income_cents')::int <> 0 or (i->'money'->'simulated_by_month'->0->>'creator_cents')::int <> 4000 then
@@ -136,7 +140,15 @@ begin
   if i::text ~ 'fdfdfd00790[34]|in-790[34]@|\min_[ab]\M|\mIn [AB]\M' then raise exception 'FAIL: creator intelligence identifies a follower'; end if;
 end $$;
 commit;
-do $$ begin raise notice 'PASS: creator Attention, Retention and Money match the source events; simulated and actual income are apart; no follower is identified'; end $$;
+do $$
+declare i jsonb := ops.creator_insights(pg_temp.g('7902'), 7);
+begin
+  if i->'attention'->'sources' <> '{"search": 1, "discover": 1, "other": 1}'::jsonb or (i->'attention'->>'reached')::int <> 2
+     or (i->'retention'->>'returning')::int <> 1 or (i->'retention'->>'connections_this_week')::int <> 4 or (i->'retention'->>'connections_last_week')::int <> 1 then
+    raise exception 'FAIL: raw insights: %', i;
+  end if;
+end $$;
+do $$ begin raise notice 'PASS: creator Attention, Retention and Money match the source events (small counts suppressed for the member); simulated and actual income are apart; no follower is identified'; end $$;
 
 -- ---------------------------------------------------------------------------
 -- 3. Consumer intelligence (A, B).
