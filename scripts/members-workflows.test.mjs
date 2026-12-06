@@ -38,6 +38,9 @@ const WAVE2_RELEASE = ['20270117000000']
 // The SP-UX-003 member Production release (docs/sp-ux-003/PRODUCTION-VERIFICATION.md section 4): reading-v3 (D1) and
 // Discover eligibility (D7), no switch.
 const SP_UX_003_RELEASE = ['20270118000000', '20270118100000']
+// Migrations written after the SP-UX-003 release (newer than 20270118100000), held in the repository's list until their
+// own release (SP-ACT-001 R2.2 to R2.4: 20270120000000). The copy of the hold before that release keeps them held too.
+const AFTER_SP_UX_003_HELD = NEW_HELD.filter((v) => v > SP_UX_003_RELEASE[SP_UX_003_RELEASE.length - 1])
 
 const DEPLOY = '.github/workflows/deploy-db-members-production.yml'
 const ACTIVATE = '.github/workflows/members-activate-member-access.yml'
@@ -875,11 +878,11 @@ test('the SP-UX-003 member Production release: both migrations are released toge
   // The fixture is the repository's hold before the release: the same lines, with the two still held.
   const before = lines(`${BEFORE_SP_UX_003_RELEASE}/members-held-migrations.txt`)
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > '20270117000000').map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
-  assert.deepEqual(before.filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt'))
+  assert.deepEqual(before.filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !AFTER_SP_UX_003_HELD.includes(l.slice(0, 14))))
   assert.deepEqual(lines(`${BEFORE_SP_UX_003_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-2).map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
-  // Nothing newer is waiting: the two are the newest migrations.
-  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270117000000'), SP_UX_003_RELEASE)
+  // Nothing newer was waiting: the two were the newest migrations. Anything written since is held until its own release.
+  assert.deepEqual(readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270117000000'), [...SP_UX_003_RELEASE, ...AFTER_SP_UX_003_HELD])
   // Both states pass the hold rules (R1 to R4): before the release (a copy with the fixture's lists) and the repository's.
   const dir = mkdtempSync(join(tmpdir(), 'sp-ux-003-release-'))
   try {
@@ -889,18 +892,21 @@ test('the SP-UX-003 member Production release: both migrations are released toge
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_SP_UX_003_RELEASE, f), join(dir, 'supabase', f))
+    // Migrations written after the release stay held in that copy as well.
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'),
+      lines('supabase/members-held-migrations.txt').filter((l) => AFTER_SP_UX_003_HELD.includes(l.slice(0, 14))).map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     // Before the release, the two needed no other held migration (20270118100000 may build on 20270118000000: they go
-    // in one apply), and no older held migration needed them.
+    // in one apply), and no older held migration needed them (a migration written after the release may build on them).
     const deps = heldDependencies(dir)
     for (const v of SP_UX_003_RELEASE) assert.deepEqual(deps[v].filter((w) => !SP_UX_003_RELEASE.includes(w)), [], `${v} needs no other held migration`)
-    for (const [v, needs] of Object.entries(deps).filter(([v]) => !SP_UX_003_RELEASE.includes(v))) for (const w of SP_UX_003_RELEASE) assert.ok(!needs.includes(w), `${v} needs ${w}`)
+    for (const [v, needs] of Object.entries(deps).filter(([v]) => v < SP_UX_003_RELEASE[0])) for (const w of SP_UX_003_RELEASE) assert.ok(!needs.includes(w), `${v} needs ${w}`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
   assert.deepEqual(heldGuardProblems('.'), [])
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000'])
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...AFTER_SP_UX_003_HELD])
   const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
   for (const v of SP_UX_003_RELEASE) assert.ok(checked.has(v), `${v} has a member check`)
 })
