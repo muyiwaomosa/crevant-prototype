@@ -1,6 +1,6 @@
 {
   "batch": "days-29-35",
-  "approved_by": null,
+  "approved_by": "Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md",
   "start_date": null,
   "posts": [
     {
@@ -141,7 +141,7 @@
       "slot": 2,
       "topic": "int.food",
       "purpose": "pur.educate",
-      "body": "A house dressing in a jar.\n\nI make one jar at a time and use it on everything: salads, beans, roasted vegetables, cold rice.\n\nThe shape of it: about three parts oil to one part something sour (vinegar or lemon), a good pinch of salt, and a little something sweet, like honey or a pinch of sugar. Add mustard if you want it to hold together, garlic if you want it bold.\n\nLid on, shake hard, then taste it on a leaf, not off a spoon. Too sharp? More oil. Flat? More salt or acid.\n\nIt keeps a week in the fridge. Shake it again before you pour."
+      "body": "A house dressing in a jar.\n\nI make one jar at a time and use it on everything: salads, beans, roasted vegetables, cold rice.\n\nThe shape of it: about three parts oil to one part something sour (vinegar or lemon), a good pinch of salt, and a little something sweet, like honey or a pinch of sugar. Add mustard if you want it to hold together, garlic if you want it bold.\n\nLid on, shake hard, then taste it on a leaf, not off a spoon. Too sharp? More oil. Flat? More salt or acid.\n\nWithout garlic, it keeps about a week in the fridge. With fresh garlic in it, I make a small jar and use it within four days. Shake it again before you pour."
     },
     {
       "key": "money-d29-1",
@@ -1971,7 +1971,7 @@
       "slot": 1,
       "topic": "int.faith",
       "purpose": "pur.equip",
-      "body": "Morning Stillness: reading slowly.\n\nChoose a short passage. From your own tradition, if you have one. Or a poem, or a few lines from a book that has meant something to you.\n\nRead it once, at your normal pace.\n\nThen read it again, much more slowly. Pause after each line. Notice which word or phrase stays with you.\n\nCarry that word into the day. You don't need to understand everything. Sometimes one phrase, held gently, is enough to keep you company until evening."
+      "body": "Morning Stillness: reading slowly.\n\nChoose a short passage. From your own tradition, if you have one. Or a poem, or a few lines from a book that has meant something to you.\n\nRead it once, at your normal pace.\n\nThen read it again, much more slowly. Pause after each line. Notice which word or phrase stays with you.\n\nOne I return to is only a few words long: 'Be still, and know' (Psalm 46:10, King James Version). On a busy morning, the first three words are plenty.\n\nCarry that word into the day. You don't need to understand everything. Sometimes one phrase, held gently, is enough to keep you company until evening."
     },
     {
       "key": "faith-d29-2",
@@ -2061,7 +2061,7 @@
       "slot": 2,
       "topic": "int.faith",
       "purpose": "pur.educate",
-      "body": "Hospitality across many traditions.\n\nSomething I find moving: in many faiths and cultures, welcoming the guest is considered sacred.\n\nStories are told of strangers who turn out to be more than they seemed. Meals are shared with anyone who comes. Travellers are given food, water and a place to rest. Doors are left open on special days.\n\nThe details differ everywhere. But the idea seems shared: a guest is a gift, and how we treat strangers says something about who we are.\n\nHowever you welcome people, I think that instinct is worth honouring."
+      "body": "Hospitality across many traditions.\n\nSomething I find moving: in many faiths and cultures, welcoming the guest is considered sacred.\n\nStories are told of strangers who turn out to be more than they seemed. In my own scriptures, Abraham runs to welcome three travellers to his tent and feeds them as honoured guests (Genesis 18:1–8). Meals are shared with anyone who comes. Travellers are given food, water and a place to rest. Doors are left open on special days.\n\nThe details differ everywhere. But the idea seems shared: a guest is a gift, and how we treat strangers says something about who we are.\n\nHowever you welcome people, I think that instinct is worth honouring."
     },
     {
       "key": "faith-d34-1",

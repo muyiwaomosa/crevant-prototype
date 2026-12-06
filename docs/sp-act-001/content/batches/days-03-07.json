@@ -1,6 +1,6 @@
 {
   "batch": "days-03-07",
-  "approved_by": null,
+  "approved_by": "Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md",
   "start_date": null,
   "posts": [
     {
@@ -1291,7 +1291,7 @@
       "slot": 1,
       "topic": "int.sports",
       "purpose": "pur.educate",
-      "body": "Rules, Explained: what happens when a knockout game ends in a tie?\n\nIn a league, a tie is fine: both teams share the result. But in a knockout game, someone has to go through.\n\nIn soccer, there's usually extra time: two short halves, often fifteen minutes each. If it's still tied after that, it goes to a penalty shootout. Each team takes turns shooting from the penalty spot, one player at a time, usually five each, and if it's still level, one by one until someone misses.\n\nRules vary between competitions, but that's the general idea. Penalties are the most stressful thing in sport. I can't watch."
+      "body": "Rules, Explained: what happens when a knockout game ends in a tie?\n\nIn a league, a tie is fine: both teams share the result. But in a knockout game, someone has to go through.\n\nIn soccer, there's usually extra time: two short halves, often fifteen minutes each. If it's still tied after that, it goes to a penalty shootout. Each team takes turns shooting from the penalty spot, one player at a time, usually five each, and if it's still level, one kick each at a time until one team scores and the other doesn't.\n\nRules vary between competitions, but that's the general idea. Penalties are the most stressful thing in sport. I can't watch."
     },
     {
       "key": "sports-d07-2",
@@ -1451,7 +1451,7 @@
       "slot": 1,
       "topic": "int.faith",
       "purpose": "pur.educate",
-      "body": "Silence is something many traditions treasure, each in its own way.\n\nSome keep silent prayer or meditation. Some sit together in quiet, waiting, with no one speaking. Some set aside days of retreat. Some simply value a few minutes alone before sunrise or at the end of the day.\n\nI find it beautiful that so many paths, in such different ways, come back to stillness. It suggests something about what people everywhere have needed.\n\nHow silence is understood and practised differs, and I'd never want to flatten those differences. But I'm grateful for what each holds."
+      "body": "Silence is something many traditions treasure, each in its own way.\n\nSome keep silent prayer or meditation. Some sit together in quiet, waiting, with no one speaking. Some set aside days of retreat. Some simply value a few minutes alone before sunrise or at the end of the day.\n\nI find it beautiful that so many paths, in such different ways, come back to stillness. It suggests something about what people everywhere have needed.\n\nIn my own scriptures, the prophet Elijah waits on a mountain through wind, earthquake and fire, and then comes what the King James Version calls 'a still small voice' (1 Kings 19:11–12).\n\nHow silence is understood and practised differs, and I'd never want to flatten those differences. But I'm grateful for what each holds."
     },
     {
       "key": "faith-d05-2",
