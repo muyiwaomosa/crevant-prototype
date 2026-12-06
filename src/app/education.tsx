@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Sparkles, UserPlus, X } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
@@ -215,7 +215,9 @@ function MomentPanel({
   const titleId = useId()
   const closeRef = useRef(onClose)
   closeRef.current = onClose
-  useEffect(() => {
+  // A layout effect, so Escape works from the same commit the panel appears in (a passive effect left a moment
+  // where the panel showed but Escape did nothing).
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) closeRef.current()
     }
