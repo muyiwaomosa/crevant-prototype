@@ -10,6 +10,7 @@ import { readEmailLink } from './ConfirmPage'
 import { passwordProblem } from './SetPasswordPage'
 import { refusalReason } from './RegisterPage'
 import { resetFunnelForTests } from '../../app/registrationFunnel'
+import { joiningDestination, storedJoiningDestination } from '../../auth/joiningDestination'
 
 const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c'
 const SESSION = { access_token: 't', refresh_token: 'r', user: { id: 'user-1', email: 'me@example.test' } }
@@ -1003,5 +1004,142 @@ describe('SP-ACT-001 R1.7 and R1.8: the early link check and registration funnel
     fireEvent.click(await screen.findByRole('button', { name: /continue/i }))
     await waitFor(() => expect(client.auth.verifyOtp).toHaveBeenCalled())
     expect(rpcCalls(client, 'app_record_funnel_event')).toEqual([])
+  })
+})
+
+// SP-ACT-001 R1.10 follow-up (founder decision): joining from a shared post or a creator profile lands there after
+// the confirmation link and first run, not on Discover. Kept on this device; members-area pages on this site only.
+describe('where joining started is kept through the confirmation link (joiningDestination)', () => {
+  const CODE = '0123456789abcdef'
+  const POST = '/app/post/1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d?s=2b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d'
+  const KEY = 'splitpost.joining-destination'
+  const kept = () => (JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as { to?: string } | null)?.to ?? null
+  beforeEach(() => window.localStorage.clear())
+
+  async function registerFrom(path: string, client: Fake) {
+    ;(client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
+    renderAt(path, client)
+    await screen.findByTestId('register-form')
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password-1' } })
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ada N.' } })
+    fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    await screen.findByTestId('register-sent')
+  }
+  async function confirm(client: Fake, type: 'email' | 'invite' | 'recovery' = 'email') {
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=${type}`, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(client.auth.verifyOtp).toHaveBeenCalled())
+    act(() => client.emit('SIGNED_IN', SESSION))
+  }
+
+  it('keeps only pages in the members area on this site (no open redirect)', () => {
+    expect(joiningDestination(POST)).toBe(POST)
+    expect(joiningDestination('/app/u/mia')).toBe('/app/u/mia')
+    for (const bad of [
+      null,
+      '',
+      'https://evil.example/app/u/mia',
+      '//evil.example/app/u/mia',
+      '/\\evil.example/app',
+      'javascript:alert(1)',
+      '/app',
+      '/app/',
+      '/apple',
+      '/app/../sign-in',
+      '/sign-in',
+      '/auth/confirm',
+      '/auth/set-password',
+      '/register/0123456789abcdef',
+      '/p/1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d',
+      `/app/${'x'.repeat(600)}`,
+    ])
+      expect(joiningDestination(bad), String(bad)).toBeNull()
+    // A stored value is checked again when read: one written by anything else is ignored.
+    window.localStorage.setItem(KEY, JSON.stringify({ to: 'https://evil.example', at: Date.now() }))
+    expect(storedJoiningDestination()).toBeNull()
+    // And it lasts seven days.
+    window.localStorage.setItem(KEY, JSON.stringify({ to: '/app/u/mia', at: Date.now() - 8 * 86400000 }))
+    expect(storedJoiningDestination()).toBeNull()
+  })
+
+  it('joining from a shared post: the register link carries the post, and the confirmed sign-up opens it (once)', async () => {
+    const client = makeClient()
+    await registerFrom(`/register/${CODE}?next=${encodeURIComponent(POST)}`, client)
+    expect(kept()).toBe(POST)
+    // Already confirmed on another device? Signing in here goes to the post too.
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(POST)}`)
+    cleanup()
+    await confirm(client)
+    await waitFor(() => expect(where).toBe(POST))
+    expect(kept()).toBeNull()
+  })
+
+  it('a register link pointing elsewhere keeps nothing, and the confirmed sign-up goes to the members area as before', async () => {
+    const client = makeClient()
+    await registerFrom(`/register/${CODE}?next=${encodeURIComponent('https://evil.example/app/u/mia')}`, client)
+    expect(kept()).toBeNull()
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in')
+    cleanup()
+    await confirm(client)
+    await waitFor(() => expect(where).toBe('/app'))
+  })
+
+  it('a shared creator profile sends a visitor to sign in; joining instead (an invitation link) lands on that profile', async () => {
+    const client = makeClient()
+    renderAt(`/sign-in?next=${encodeURIComponent('/app/u/mia')}`, client)
+    await screen.findByLabelText('Email address')
+    await waitFor(() => expect(kept()).toBe('/app/u/mia'))
+    cleanup()
+    // The plain invitation link (no next) keeps the profile.
+    await registerFrom(`/register/${CODE}`, client)
+    expect(kept()).toBe('/app/u/mia')
+    cleanup()
+    await confirm(client)
+    await waitFor(() => expect(where).toBe('/app/u/mia'))
+  })
+
+  it('a plain invitation link with nothing kept: the members area, where first run ends on Discover with who invited you', async () => {
+    const client = makeClient()
+    await registerFrom(`/register/${CODE}`, client)
+    expect(kept()).toBeNull()
+    cleanup()
+    await confirm(client)
+    await waitFor(() => expect(where).toBe('/app'))
+  })
+
+  it('the latest place wins; an expired link keeps it for the new link', async () => {
+    const client = makeClient()
+    renderAt(`/sign-in?next=${encodeURIComponent('/app/u/mia')}`, client)
+    await waitFor(() => expect(kept()).toBe('/app/u/mia'))
+    cleanup()
+    await registerFrom(`/register/${CODE}?next=${encodeURIComponent(POST)}`, client)
+    expect(kept()).toBe(POST)
+    cleanup()
+    client.auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired', status: 403 } } as never)
+    renderAt(`/auth/confirm#token_hash=${TOKEN}&type=email`, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await screen.findByTestId('expired-signup')
+    expect(kept()).toBe(POST)
+  })
+
+  it('a member who signs in is not joining: nothing is kept; invitation and reset links still go to choosing a password', async () => {
+    const client = makeClient()
+    renderAt(`/sign-in?next=${encodeURIComponent('/app/u/mia')}`, client)
+    fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'me@example.test' } })
+    await waitFor(() => expect(kept()).toBe('/app/u/mia'))
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse 42' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    act(() => client.emit('SIGNED_IN', SESSION))
+    await waitFor(() => expect(where).toBe('/app/u/mia'))
+    expect(kept()).toBeNull()
+    cleanup()
+    window.localStorage.setItem(KEY, JSON.stringify({ to: '/app/u/mia', at: Date.now() }))
+    const invited = makeClient()
+    await confirm(invited, 'invite')
+    await waitFor(() => expect(where).toBe('/auth/set-password'))
+    expect(kept()).toBe('/app/u/mia')
   })
 })
