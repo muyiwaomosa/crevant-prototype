@@ -163,9 +163,11 @@ const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
 
 /**
  * The rest of first run (SP-ACT-001 R1.10): one optional interests screen,
- * shown once, after the name step, then Discover. Skip is one tap and still
- * finishes setup (the details are saved, as before, so the screen never comes
- * back). It never blocks the app: on a database without profile details, or
+ * shown once, after the name step, then Discover, or the page the member was
+ * going to when they joined (a shared post or profile: the confirmation link
+ * opens it, src/auth/joiningDestination.ts). Skip is one tap and still
+ * finishes setup, keeping any interests already picked on the screen (the
+ * details are saved, so the screen never comes back). It never blocks the app: on a database without profile details, or
  * if the details can't be loaded, the member goes straight in. The 08
  * switches (focus_areas, member_preferences) still decide the interest limit;
  * their other questions are asked in context, never here.
@@ -551,7 +553,7 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold">Your profile is ready</p>
-              <p className="text-sm">Choose how people will see you. Next, pick a few interests if you like, then Discover.</p>
+              <p className="text-sm">Choose how people will see you. Next, pick a few interests if you like, then {onHome(pathname) ? 'Discover' : 'on to the page you opened'}.</p>
             </div>
           </div>
           <ProfileForm

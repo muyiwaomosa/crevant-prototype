@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { AuthCard, Message, Unavailable } from './AuthUi'
 import { clearFunnelSession, recordFunnelEvent } from '../../app/registrationFunnel'
 import { ResendConfirmation, forgetPendingSignUp, maskEmail, pendingSignUp } from './emailRecovery'
+import { takeJoiningDestination } from '../../auth/joiningDestination'
 
 export type EmailLinkType = 'invite' | 'recovery' | 'email'
 export type EmailLink = { tokenHash: string; type: EmailLinkType }
@@ -45,6 +46,8 @@ export function ConfirmPage() {
   // Read once, before the address bar is cleaned.
   const [link] = useState<EmailLink | null>(() => readEmailLink(location.hash))
   const [state, setState] = useState<'ready' | 'verifying' | 'verified' | 'expired' | 'failed'>('ready')
+  // A confirmed sign-up goes where joining started (a shared post, a creator profile), when this device kept it.
+  const [destination, setDestination] = useState('/app')
 
   useEffect(() => {
     if (location.search || location.hash) navigate('/auth/confirm', { replace: true })
@@ -52,13 +55,14 @@ export function ConfirmPage() {
 
   // Move on only once the new sign-in is registered, so the next page never
   // sees a signed-out visitor. A confirmed sign-up already has its password,
-  // so it goes straight to the members area, which claims membership.
+  // so it goes straight to the members area, which claims membership. First run
+  // (the name, the optional interests) is shown on that page, and ends there.
   useEffect(() => {
     if (state === 'verified' && status === 'signed-in' && link) {
-      if (link.type === 'email') navigate('/app', { replace: true })
+      if (link.type === 'email') navigate(destination, { replace: true })
       else navigate('/auth/set-password', { replace: true, state: { reason: link.type } })
     }
-  }, [state, status, link, navigate])
+  }, [state, status, link, navigate, destination])
 
   if (!client) return <Unavailable />
 
@@ -96,7 +100,10 @@ export function ConfirmPage() {
       })
     }
     if (!error) {
-      if (link.type === 'email') forgetPendingSignUp()
+      if (link.type === 'email') {
+        forgetPendingSignUp()
+        setDestination(takeJoiningDestination() ?? '/app')
+      }
       setState('verified')
       return
     }
