@@ -208,7 +208,8 @@ const trace = (m, post) => ({
         text.replace(/\s+/g, ' ').slice(0, 200),
       )
       if (shown) {
-        await moment.getByRole('button', { name: 'Got it' }).click()
+        // Escape from the keyboard: closing the moment from anywhere on the page (and no locator handler involved).
+        await page.keyboard.press('Escape')
         await moment.waitFor({ state: 'detached' })
       }
     }

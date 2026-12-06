@@ -433,6 +433,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   // SP-UX-003 UX-08: the card only follows; the separate Clique choice is on the profile.
   await pageB.getByRole('button', { name: 'Following Aye Teacher, tap to unfollow' }).waitFor()
   check('after following, the card offers no Clique button', (await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).getByRole('button', { name: /Clique/ }).count()) === 0)
+  {
+    // SP-ACT-001 R2.8: the first follow explains itself once; it floats above the page, so close it as a member would (Escape).
+    const firstFollow = pageB.getByTestId('education-first-follow')
+    check('the first follow shows its one-time explanation', await firstFollow.waitFor({ timeout: 10000 }).then(() => true, () => false))
+    await pageB.keyboard.press('Escape')
+    await firstFollow.waitFor({ state: 'detached' })
+  }
   await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first().getByTestId('person-link').click()
   await pageB.waitForURL(`${APP}/app/u/${userA}`)
   await pageB.getByRole('button', { name: 'Join Clique (Aye Teacher)' }).first().click()
