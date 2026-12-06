@@ -19,7 +19,7 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | R1.9 | Permanent policy safeguard: offer whichever version is required; CI and runtime checks | Claude | | Deploy before or after the requirement both work in tests | On staging (#230) |
 | R1.10 | Progressive onboarding: no welcome cards or tour on first run, optional interests, land on Discover; intent, expertise and consents asked in context | Claude | R1.1 | Compat sweep and onboarding journey pass; new member reaches Discover in 4 steps | On staging (#232) |
 | R1.F1 | Hosted Auth email rate limits and Resend limits confirmed against the 60 s cooldown | Founder | | Values recorded | Open |
-| R1.F2 | Staging database apply and acceptance of Release 1; then Production approval | Founder | R1.1 to R1.10 | Recorded runs | Open |
+| R1.F2 | Staging database apply and acceptance of Release 1; then Production approval | Founder | R1.1 to R1.10 | Recorded runs | Open; ready to run (STAGING-APPLY.md) |
 
 ## Release 2: content and member activation (target day 4 on staging)
 
@@ -35,7 +35,7 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | R2.8 | Contextual education: first follow sheet, first points moment, simple Home return line | Claude | | Browser journey | Planned |
 | R2.9 | Improved referral visibility (who joined through my link, places left today) | Claude | | Browser journey | Planned |
 | R2.10 | Policy drafts (Terms, Privacy Notice, Rewards Rules) for approval | Claude drafts, Founder approves | | Founder approval; published under rule 6 | Drafted for founder approval (#226) |
-| R2.F1 | Hosted actions: mailboxes for sample accounts on a Splitpost domain, pg_cron job install, provisioning runs, simulation start date | Founder | R2.2 to R2.4 | Recorded runs | Open |
+| R2.F1 | Hosted actions: sample account addresses (recommended: plus-addressed aliases of one Splitpost mailbox, Auto confirm; no individual mailboxes), pg_cron job install, provisioning runs, simulation start date | Founder | R2.2 to R2.4 | Recorded runs | Open; steps in FOUNDER-REVIEW-PACKAGE.md section 3 |
 
 ## Release 3: economic and business validation (target day 6 on staging)
 
@@ -48,6 +48,8 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | R3.5 | Integrated acceptance of all three releases against a real backend | Claude, then Founder on hosted staging | All | Evidence recorded per RELEASE-GOVERNANCE | Planned |
 
 ## Dependencies and blockers
+
+* Founder review package (policy changes, personas and samples, schedule and setup, decisions and blockers): [FOUNDER-REVIEW-PACKAGE.md](FOUNDER-REVIEW-PACKAGE.md). Staging apply and acceptance for Release 1 and the R2 database: [STAGING-APPLY.md](STAGING-APPLY.md).
 
 * No genuine blocker for building. Hosted applies, Production deployment, policy publication and the simulation start wait on the founder, as reserved.
 * `pg_cron` is already used on the hosted projects; the new job uses the same audited install pattern.
