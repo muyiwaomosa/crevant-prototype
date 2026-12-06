@@ -8,7 +8,7 @@ Series:
 * **Leftover Rescue**: Turning yesterday's food into a different meal instead of the same one reheated.
 * **Pantry Roll Call**: One cheap staple, five genuinely different ways to use it.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Weeknight foundations: one-pan basics, a working pantry, onion and heat confidence, first leftover rescues.
 
@@ -39,7 +39,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 12 | 1 | Educational | Why recipes say room temperature | Butter, eggs and meat: what actually changes when they are not fridge-cold |
 | 12 | 2 | Pantry Roll Call | Frozen peas, five ways | Smashed, soup, pasta, fried rice, a five-minute side |
 | 13 | 1 | Relatable | The 6 p.m. fridge stare | Three questions I ask to decide dinner in under a minute |
-| 13 | 2 | The One-Pan Plan | Your gnocchi tweaks, tested | Member suggestions from the earlier gnocchi tray: what worked and what went soggy |
+| 13 | 2 | The One-Pan Plan | The gnocchi tray, revisited | Rosa's own tweaks to the earlier gnocchi tray (no member suggestions exist yet): what worked and what went soggy; invites members' versions for a later round |
 | 14 | 1 | Practical | Freezer labels you will actually read | Tape, marker, name, date, and freezing flat |
 | 14 | 2 | Leftover Rescue | Half a tin of tomato paste | Freeze it in spoonfuls; three uses for the rest of the week |
 | 15 | 1 | Story | The neighbour who made soup from scraps | Learning that peels and ends are not rubbish |

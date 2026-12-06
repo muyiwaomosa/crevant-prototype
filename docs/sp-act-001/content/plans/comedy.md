@@ -8,7 +8,7 @@ Series:
 * **Benny vs. the Appliances**: An ongoing feud with household machines, each episode a new opponent.
 * **The Group Chat**: Composite, fictional moments from a group chat of old friends; nobody real and nobody named.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Home and work: injustices of daily life, opening rounds of the appliance feud, group chat introductions.
 
@@ -29,10 +29,10 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 7 | 1 | Entertaining | My plants and I | Overwatering as a love language |
 | 7 | 2 | Benny vs. the Appliances | The fridge light | Is it really off? An investigation |
 | 8 | 1 | Relatable | Rehearsing a phone call | Three drafts for 'hello' |
-| 8 | 2 | Small Injustices | The rogue trolley wheel | The supermarket trolley with a mind of its own |
+| 8 | 2 | Small Injustices | The rogue cart wheel | The shopping cart with a mind of its own |
 | 9 | 1 | Question | What appliance has wronged you? | Members testify |
 | 9 | 2 | The Group Chat | The voice note that should have been a text | Six minutes to say 'yes' |
-| 10 | 1 | Entertaining | Things I say to my car | Pep talks in the car park |
+| 10 | 1 | Entertaining | Things I say to my car | Pep talks in the parking lot |
 | 10 | 2 | Benny vs. the Appliances | The vacuum and the cable | The cable that always ends one metre short |
 | 11 | 1 | Relatable | The fake laugh at work | When you laugh at a joke you didn't hear |
 | 11 | 2 | Small Injustices | The bus that leaves as you arrive | Physics or personal vendetta? |
