@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { safeNext } from '../../auth/safeNext'
 import { preloadMemberArea } from '../memberAreaChunk'
 import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable, chosenSignOutPending, noteChosenSignOut } from './AuthUi'
+import { ResendConfirmation } from './emailRecovery'
 
 /**
  * Email and password sign-in for invited members. There is no sign-up: the
@@ -28,6 +29,8 @@ export function SignInPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // SP-ACT-001 R1.4: the right password for an address still waiting to be confirmed.
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null)
 
   if (status === 'unavailable' || !client) return <Unavailable />
   // UX-39: just signed out here; the session's end is on its way, so wait for it rather than bounce back in.
@@ -43,13 +46,16 @@ export function SignInPage() {
     }
     setBusy(true)
     setError(null)
+    setUnconfirmed(null)
     const { error: err } = await client.auth.signInWithPassword({ email: email.trim(), password })
     setBusy(false)
     if (!err) {
       navigate(next, { replace: true })
       return
     }
-    if (err.status === 429 || err.code === 'over_request_rate_limit') setError('Too many attempts. Please wait a few minutes and try again.')
+    // Supabase says so only after checking the password, so this reveals nothing to someone without it.
+    if (err.code === 'email_not_confirmed') setUnconfirmed(email.trim())
+    else if (err.status === 429 || err.code === 'over_request_rate_limit') setError('Too many attempts. Please wait a few minutes and try again.')
     else setError("That email and password don't match an account. Check them and try again.")
   }
 
@@ -62,7 +68,15 @@ export function SignInPage() {
         <Spinner label="Checking your sign-in…" />
       ) : (
         <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate>
-          {error ? <Message tone="error">{error}</Message> : signedOut && <Message tone="success">You've signed out. See you soon.</Message>}
+          {error ? <Message tone="error">{error}</Message> : !unconfirmed && signedOut && <Message tone="success">You've signed out. See you soon.</Message>}
+          {unconfirmed && (
+            <div className="space-y-3" data-testid="signin-unconfirmed">
+              <Message tone="info">
+                Confirm your email to finish joining. Open the link we sent to <strong className="font-semibold">{unconfirmed}</strong>, or get a new one.
+              </Message>
+              <ResendConfirmation client={client} email={unconfirmed} variant="secondary" />
+            </div>
+          )}
           <Field id="email" label="Email address" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <button type="submit" disabled={busy} className={`${buttonClass('primary', 'lg')} w-full`}>

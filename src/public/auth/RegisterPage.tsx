@@ -10,6 +10,7 @@ import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, st
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
 import { POLICIES_PUBLISHED } from '../policies/published'
+import { ResendConfirmation, noteConfirmationSent, pendingSignUp, rememberPendingSignUp } from './emailRecovery'
 
 /**
  * Controlled registration through an invitation or referral link
@@ -84,6 +85,32 @@ export function replacementCode(usedCode: string, linkCode: string | undefined, 
 export const REGISTER_SENT_MESSAGE =
   "Check your email. If this address can be used for Splitpost, we've sent a link to confirm it. The link works once and expires in one hour."
 
+/** SP-ACT-001 R1.5: shown for every address, new or not, so the page reveals nothing. */
+export const REGISTER_EXISTING_HINT =
+  "Nothing there? Check spam or promotions. If this address already has an account, the email we sent will help you sign in or reset your password instead."
+
+/** The display name asked at registration (D3): the profile's own rules still apply when it is saved. */
+export function registrationNameProblem(raw: string): string | null {
+  const d = raw.trim()
+  if (!d) return 'Add the name people will see on your profile.'
+  if ([...d].length > 50) return 'Names are at most 50 characters.'
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001F\u007F-\u009F]/.test(d)) return 'Remove any special control characters.'
+  return null
+}
+
+/**
+ * Supabase answers a sign-up for an address that already has a confirmed
+ * account with a stand-in user that has no identities, and sends nothing.
+ * The page still shows the same reply; the owner gets a password reset email
+ * instead, so the email in their inbox helps them sign in.
+ */
+export function alreadyRegistered(data: unknown, err: { code?: string } | null): boolean {
+  if (err?.code === 'user_already_exists') return true
+  const identities = (data as { user?: { identities?: unknown[] } | null } | null)?.user?.identities
+  return Array.isArray(identities) && identities.length === 0
+}
+
 /** Plain messages for the account creation hook's refusals (matched on the hook's wording). */
 export function registrationProblem(message: string | undefined): string | null {
   const m = (message ?? '').toLowerCase()
@@ -119,9 +146,9 @@ export function RegisterPage({
   const { code: fromLink } = useParams()
   const captcha = useCaptcha()
   const [code, setCode] = useState<string | null>(() => storedRegistrationCode())
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(() => pendingSignUp()?.email ?? '')
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
+  const [displayName, setDisplayName] = useState(() => pendingSignUp()?.displayName ?? '')
   const [adult, setAdult] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -184,8 +211,10 @@ export function RegisterPage({
     e.preventDefault()
     if (!client || busy || !code) return
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError('Enter your email address.')
-    const problem = passwordProblem(password, confirm)
+    const problem = passwordProblem(password, password)
     if (problem) return setError(problem)
+    const nameProblem = registrationNameProblem(displayName)
+    if (nameProblem) return setError(nameProblem)
     if (!adult) return setError('Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.')
     if (policies && !accepted) return setError('Please read and accept the Splitpost terms and policies to continue.')
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
@@ -197,22 +226,40 @@ export function RegisterPage({
         password,
         options: {
           emailRedirectTo: confirmRedirect(),
-          data: { registration_code: registrationCode, adult_attested: true, ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}) },
+          data: {
+            registration_code: registrationCode,
+            adult_attested: true,
+            display_name: displayName.trim(),
+            ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}),
+          },
           ...(captcha.token ? { captchaToken: captcha.token } : {}),
         },
       })
-    let { error: err } = await signUpWith(code)
+    let { data, error: err } = await signUpWith(code)
     const replacement = err ? replacementCode(code, fromLink, err.message) : null
     if (replacement) {
       forgetRegistrationCode()
       rememberRegistrationCode(replacement)
       setCode(replacement)
       // A CAPTCHA token works once, so with CAPTCHA on the member submits again with the new code.
-      if (!captcha.enabled) ({ error: err } = await signUpWith(replacement))
+      if (!captcha.enabled) ({ data, error: err } = await signUpWith(replacement))
     }
     setBusy(false)
     captcha.reset()
-    if (!err) return setSent(true)
+    const done = async () => {
+      rememberPendingSignUp({ email: email.trim(), displayName: displayName.trim() })
+      noteConfirmationSent()
+      // An existing account: the reset email is what helps its owner. Same screen either way.
+      if (alreadyRegistered(data, err as { code?: string } | null) && !captcha.enabled) {
+        try {
+          await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: confirmRedirect() })
+        } catch {
+          // Same reply either way.
+        }
+      }
+      setSent(true)
+    }
+    if (!err) return done()
     if (replacement && captcha.enabled) return setError('We updated your invitation to the link you opened. Complete the check and choose Create account again.')
     const errCode = (err as { code?: string }).code
     const refusal = registrationProblem(err.message)
@@ -224,17 +271,32 @@ export function RegisterPage({
     else if (errCode === 'email_address_invalid') setError('Enter a valid email address.')
     // Anything else (including an address that already has an account) gets
     // the same reply as a success, so the page reveals nothing.
-    else setSent(true)
+    else return done()
   }
 
   if (sent) {
     return (
-      <AuthCard title="Confirm your email" intro={<p>One more step.</p>}>
+      <AuthCard title="Check your email" intro={<p>One more step to join.</p>}>
         <div className="space-y-4" data-testid="register-sent">
-          <Message tone="success">{REGISTER_SENT_MESSAGE}</Message>
+          <p className="text-[15px] text-ink-800">
+            We've sent a link to <strong className="font-semibold text-ink-900" data-testid="sent-to">{email.trim()}</strong>. Open it to finish joining. It works once, for one hour.
+          </p>
+          <ResendConfirmation client={client} email={email.trim()} label="Resend link" variant="secondary" startCooling />
+          <button
+            type="button"
+            onClick={() => {
+              setSent(false)
+              setError(null)
+            }}
+            className={`${buttonClass('secondary', 'lg')} w-full`}
+          >
+            Use a different email
+          </button>
+          <Message tone="info">{REGISTER_EXISTING_HINT}</Message>
           <p className="text-center text-sm">
+            Already confirmed?{' '}
             <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
-              Back to sign in
+              Sign in
             </Link>
           </p>
         </div>
@@ -244,14 +306,23 @@ export function RegisterPage({
 
   return (
     <AuthCard
-      title="Join Splitpost"
-      intro={<p>You've been invited to a controlled pilot for adults. Create your account with your email address and a password.</p>}
+      title="Join Splitpost early access"
+      intro={<p>You've been invited to a controlled pilot for adults. It takes under a minute; you'll confirm your email next.</p>}
     >
       <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate data-testid="register-form">
         {error && <Message tone="error">{error}</Message>}
         <Field id="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        <PasswordField id="confirm" label="Confirm password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        <Field
+          id="display-name"
+          label="Your name"
+          hint="Shown on your profile. We'll suggest a username, and you can change both later."
+          autoComplete="name"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          maxLength={50}
+          required
+        />
         <label className="flex items-start gap-3 text-sm text-ink-800">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>
