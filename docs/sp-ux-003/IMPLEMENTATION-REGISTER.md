@@ -1,5 +1,10 @@
 # SP-UX-003: implementation register
 
+**Status (December 6, 2026): technically accepted and deployed to member
+Production.** Final verification 2026-12-06T01:41:53Z; record, open operational
+validations and the policy version incident in `PRODUCTION-ACCEPTANCE.md`. The
+reconciliation below is kept as written before the release.
+
 Product experience refinement and feature completion. Reconciled against `main`
 at fc3c478 (member Production frontend) and member Production's database
 (`config/member-production-schema.json`: applied through 20270117000000; only
