@@ -35,7 +35,7 @@ No other decision is open. Everything else in this package is either done or a p
 | Step | Who | What | Evidence |
 |---|---|---|---|
 | 1 | Claude | Merge the staging reconciliation (F4) and the F13 and safeguard changes into `staging` | PRs green, squash merged |
-| 2 | **Founder** (protected approval) | **Deploy database to staging**: run `plan` then `apply` from the staging tip, as in [STAGING-APPLY.md](STAGING-APPLY.md) section 1. Expect exactly the seven migrations in section 4 | Workflow runs |
+| 2 | Claude (standing staging authorization, [RELEASE-GOVERNANCE.md](../RELEASE-GOVERNANCE.md)) | **Deploy database to staging**: run `plan` then `apply` from the staging tip, as in [STAGING-APPLY.md](STAGING-APPLY.md) section 1. Expect exactly the seven migrations in section 4 | Workflow runs |
 | 3 | Claude | The autonomous checks in section 5 (group A), against the staging tip | Recorded in section 12 |
 | 4 | **Founder** | Hosted staging validation: section 5, group B (about 45 minutes, phone and laptop). For F3, first verify alias delivery and set up one sample creator (section 6) | P0 to P2 notes to Claude |
 | 5 | Claude | Fix anything found: a reviewed PR into `staging`, then back to step 2 only if a migration changed | |
