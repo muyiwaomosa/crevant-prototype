@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
@@ -10,6 +10,9 @@ import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, st
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
 import { POLICIES_PUBLISHED } from '../policies/published'
+import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offerPolicies, offeredVersions, type PolicyOffer, type RequiredVersions } from '../policies/served'
+import { requiredPolicyVersions } from '../policies/required'
+import { requiredKey, usePolicyOffer } from '../policies/usePolicyOffer'
 import { REGISTRATION_MESSAGES } from '../../app/registrationMessages'
 import { recordFunnelEvent, type FunnelReason } from '../../app/registrationFunnel'
 import { registrationLinkStatus, type LinkStatus } from './linkStatus'
@@ -43,6 +46,15 @@ import { ResendConfirmation, noteConfirmationSent, pendingSignUp, rememberPendin
  * founder requires those versions (20261229000000). Publishing needs all four
  * texts publishable (1.0 or later, not draft, no unfilled placeholder); with
  * any missing, registration stays closed.
+ *
+ * SP-ACT-001 R1.9 (20270120000000): the page asks which versions the database
+ * requires and offers exactly those: the current text, or an earlier one kept
+ * in the app when the requirement hasn't moved to the newly deployed text yet
+ * (src/public/policies/served.ts). If this build doesn't carry a required
+ * version, it asks the visitor to reload instead of offering a sign-up the
+ * hook would refuse. The versions sent are always the ones shown when the
+ * visitor chose Create account; if they change before or during the sign-up,
+ * the new ones are shown, unaccepted, to be read and accepted again.
  */
 export { POLICIES_PUBLISHED }
 
@@ -62,6 +74,11 @@ export function registrationOpenHere(): boolean {
 /** What the sign-up records: the wording shown and the version of each document accepted. */
 export function policyAcceptance(policies: ApprovedPolicy[]): Record<string, string> {
   return { wording: POLICY_ACCEPTANCE_WORDING, ...Object.fromEntries(policies.map((p) => [p.key, p.version])) }
+}
+
+/** Whether an offer shows exactly these documents at these versions. */
+export function sameOffer(offer: PolicyOffer, shown: ApprovedPolicy[]): boolean {
+  return offer.state === 'offer' && requiredKey(offeredVersions(offer.policies)) === requiredKey(offeredVersions(shown))
 }
 
 /** The hook refused the link itself (unknown, revoked, expired or used up), not the registration state. */
@@ -166,7 +183,8 @@ export function onProductionHost(): boolean {
 export function RegisterPage({
   open = registrationOpenHere(),
   policies = registrationPolicies(),
-}: { open?: boolean; policies?: ApprovedPolicy[] | null } = {}) {
+  archived = ARCHIVED_POLICY_TEXTS,
+}: { open?: boolean; policies?: ApprovedPolicy[] | null; archived?: Record<string, () => Promise<string>> } = {}) {
   useEffect(() => preloadMemberArea(), [])
   const { status, client } = useAuth()
   const { code: fromLink } = useParams()
@@ -182,6 +200,26 @@ export function RegisterPage({
   const [sent, setSent] = useState(false)
   // R1.7 (20270119000000): the link's coarse status, asked when it opens; null while unknown (or before the migration).
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
+  // R1.9 (20270120000000): the versions the database requires; undefined until read, 'unknown' if it can't be read.
+  const [required, setRequired] = useState<RequiredVersions | null | 'unknown' | undefined>(undefined)
+  const requiredRead = useRef<Promise<RequiredVersions | null | 'unknown'> | null>(null)
+  const offer = usePolicyOffer(required === undefined ? undefined : required === 'unknown' ? null : required, policies, archived)
+  // What the page shows: the offer, or the published texts while the requirement is being read (as before R1.9).
+  const shown = !policies ? null : offer === undefined ? policies : offer.state === 'offer' ? offer.policies : null
+  const reloadNeeded = !!policies && offer?.state === 'reload'
+
+  useEffect(() => {
+    if (!open || !client || !policies) return
+    let live = true
+    const read = requiredPolicyVersions(client)
+    requiredRead.current = read
+    void read.then((r) => live && setRequired(r))
+    return () => {
+      live = false
+    }
+    // Read once per page (and again after a refusal, below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, client])
 
   useEffect(() => {
     if (fromLink) setCode(rememberRegistrationCode(fromLink) ?? (REGISTRATION_CODE.test(fromLink.toLowerCase()) ? fromLink.toLowerCase() : null))
@@ -296,10 +334,25 @@ export function RegisterPage({
     const nameProblem = registrationNameProblem(displayName)
     if (nameProblem) return setError(nameProblem)
     if (!adult) return setError('Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.')
+    if (policies && !shown) return setError(POLICY_RELOAD_MESSAGE)
     if (policies && !accepted) return setError('Please read and accept the Splitpost terms and policies to continue.')
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
     setBusy(true)
     setError(null)
+    // R1.9: the versions shown must be the ones the database requires. While the requirement was still being read,
+    // finish reading it; if it differs from what was shown, show the required versions instead, unaccepted.
+    let accepting = shown
+    if (policies && shown && offer === undefined) {
+      const r = await (requiredRead.current ?? requiredPolicyVersions(client))
+      const o = await offerPolicies(r === 'unknown' ? null : r, policies, archived)
+      if (!sameOffer(o, shown)) {
+        setRequired(r)
+        setAccepted(false)
+        setBusy(false)
+        return setError(o.state === 'offer' ? POLICY_UPDATED_MESSAGE : POLICY_RELOAD_MESSAGE)
+      }
+      accepting = o.state === 'offer' ? o.policies : shown
+    }
     void recordFunnelEvent(client, 'form_submitted')
     // R1.7: the link is checked again just before the sign-up (the hook checks again too). An invalid stored
     // code with a different link in the address bar goes on, so first-touch recovery below can use that link.
@@ -320,7 +373,7 @@ export function RegisterPage({
             registration_code: registrationCode,
             adult_attested: true,
             display_name: displayName.trim(),
-            ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}),
+            ...(accepting ? { policies_accepted: policyAcceptance(accepting) } : {}),
           },
           ...(captcha.token ? { captchaToken: captcha.token } : {}),
         },
@@ -358,6 +411,17 @@ export function RegisterPage({
     const refusal = registrationProblem(err.message)
     const reason = refusalReason(err.message, errCode, err.status)
     void recordFunnelEvent(client, 'refused', reason)
+    // R1.9: refused for the documents, so the requirement changed since it was read. Read it again and show the
+    // required versions, unaccepted; or, if this build doesn't carry them, ask for a reload.
+    if (reason === 'policies_required' && policies && accepting) {
+      const r = await requiredPolicyVersions(client)
+      if (r && r !== 'unknown' && requiredKey(r) !== requiredKey(offeredVersions(accepting))) {
+        const o = await offerPolicies(r, policies, archived)
+        setRequired(r)
+        setAccepted(false)
+        return setError(o.state === 'offer' && !sameOffer(o, accepting) ? POLICY_UPDATED_MESSAGE : POLICY_RELOAD_MESSAGE)
+      }
+    }
     if (refusal) setError(refusal)
     else if (err.status === 429 || errCode === 'over_request_rate_limit' || errCode === 'over_email_send_rate_limit') setError('Too many attempts. Please wait a few minutes and try again.')
     else if (errCode === 'signup_disabled') setError("Registration isn't open yet. Please check back soon.")
@@ -422,11 +486,15 @@ export function RegisterPage({
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>
         </label>
-        {policies ? (
+        {reloadNeeded ? (
+          <div data-testid="policies-reload">
+            <Message tone="info">{POLICY_RELOAD_MESSAGE}</Message>
+          </div>
+        ) : shown ? (
           <div className="space-y-2 text-sm text-ink-800" data-testid="policies">
             <p>Please read these before you join:</p>
             <ul className="list-disc space-y-1 pl-6">
-              {policies.map((p) => (
+              {shown.map((p) => (
                 <li key={p.key}>
                   <a href={p.path} target="_blank" rel="noopener" className="font-semibold text-brand-700 underline underline-offset-2">
                     {p.title}
@@ -446,7 +514,7 @@ export function RegisterPage({
           </p>
         )}
         <CaptchaBox captcha={captcha} />
-        <button type="submit" disabled={busy} className={`${buttonClass('primary', 'lg')} w-full`}>
+        <button type="submit" disabled={busy || reloadNeeded} className={`${buttonClass('primary', 'lg')} w-full`}>
           {busy ? 'Creating your account…' : 'Create account'}
         </button>
         <p className="text-center text-sm">

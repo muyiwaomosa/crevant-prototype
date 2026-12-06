@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270120000000', name: 'required_policy_versions', file: 'supabase/migrations/20270120000000_required_policy_versions.sql', rollback: 'scripts/db/staging-rollback-required-policy-versions.sql', phrase: 'REMOVE STAGING REQUIRED POLICY VERSIONS' },
   { version: '20270119000000', name: 'registration_journey', file: 'supabase/migrations/20270119000000_registration_journey.sql', rollback: 'scripts/db/staging-rollback-registration-journey.sql', phrase: 'REMOVE STAGING REGISTRATION JOURNEY' },
   { version: '20270118100000', name: 'discover_eligibility', file: 'supabase/migrations/20270118100000_discover_eligibility.sql', rollback: 'scripts/db/staging-rollback-discover-eligibility.sql', phrase: 'REMOVE STAGING DISCOVER ELIGIBILITY' },
   { version: '20270118000000', name: 'reading_v3', file: 'supabase/migrations/20270118000000_reading_v3.sql', rollback: 'scripts/db/staging-rollback-reading-v3.sql', phrase: 'REMOVE STAGING READING V3' },

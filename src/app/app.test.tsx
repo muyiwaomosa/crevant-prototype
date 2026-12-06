@@ -90,6 +90,7 @@ import {
 import { MemberArea, joiningCode } from './MemberArea'
 import MemberRoutes from './MemberRoutes'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
+import { POLICY_UPDATED_MESSAGE } from '../public/policies/served'
 import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
 import { ModerationAppealsPage, ModerationQueuePage, ModerationReportPage } from './moderation'
 import { NoticesPage } from './governance'
@@ -10525,6 +10526,53 @@ describe('updated policies: existing members accept a later required version (20
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
   })
 
+  // SP-ACT-001 R1.9 (founder decision D13): the app offers whichever version is required.
+  it('R1.9 deploy before the requirement: the earlier version still required is offered (kept in the app) and exactly it is accepted', async () => {
+    const { api, policy } = fakeApi()
+    const required = { ...appVersions(), rewards: '1.2-interim' }
+    policy.status = { required, outstanding: ['rewards'] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Updated Splitpost policies' })).toBeTruthy()
+    const link = within(screen.getByTestId('policy-update-rewards')).getByRole('link')
+    expect(link.textContent).toBe('Rewards Rules, version 1.2-interim')
+    expect(link.getAttribute('href')).toBe('/rewards-rules/1.2-interim')
+    expect(screen.queryByText(/documents are being updated/)).toBeNull()
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: required }])
+  })
+
+  it('R1.9 the requirement moves while the update is open: the new version is shown, unaccepted, and accepted explicitly', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: { ...appVersions(), rewards: '1.2-interim' }, outstanding: ['rewards'] }
+    const accept = api.acceptCurrentPolicies.bind(api)
+    let first = true
+    api.acceptCurrentPolicies = async (wording, versions) => {
+      if (first) {
+        first = false
+        policy.status = { required: appVersions(), outstanding: ['rewards'] }
+        throw new AppApiError('versions_changed')
+      }
+      return accept(wording, versions)
+    }
+    renderApp('/app', api)
+    fireEvent.click(await screen.findByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByText(POLICY_UPDATED_MESSAGE)).toBeTruthy()
+    const link = within(screen.getByTestId('policy-update-rewards')).getByRole('link')
+    expect(link.getAttribute('href')).toBe('/rewards-rules')
+    expect(link.textContent).toBe(`Rewards Rules, version ${appVersions().rewards}`)
+    expect(policy.accepts).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByText('Please confirm that you have read and agree to the updated documents.')).toBeTruthy()
+    expect(policy.accepts).toHaveLength(0)
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
+  })
+
   it('shows the bullet points of a text\'s "What changed" section', () => {
     const text = ['# Rules', '', '## What changed in version 1.1', '', '* There is now **one kind** of point.', '* Likes earn nothing.', '', '## 1. Points', '* Not this one.'].join('\n')
     expect(whatChanged(text)).toEqual(['There is now one kind of point.', 'Likes earn nothing.'])
@@ -12326,6 +12374,54 @@ describe('SP-ACT-001 R1.6: finishing joining (20270119000000)', () => {
     const box = await screen.findByTestId('finish-joining')
     expect(within(box).getByText(/documents are being updated/)).toBeTruthy()
     expect(within(box).queryByRole('button', { name: 'Finish joining' })).toBeNull()
+  })
+
+  it('R1.9 an earlier version still required is offered (kept in the app) and exactly it is sent', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    const required = { ...versions(), privacy: '1.1-interim' }
+    joining.status = { required, adultAttested: true, member: false }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    expect(within(box).getByRole('link', { name: 'Member Privacy Notice' }).getAttribute('href')).toBe('/member-privacy/1.1-interim')
+    expect(within(box).getByRole('link', { name: 'Terms of Service' }).getAttribute('href')).toBe('/terms')
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    await waitFor(() => expect(screen.queryByTestId('finish-joining')).toBeNull())
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: required }])
+  })
+
+  it('R1.9 the requirement moves while finishing joining: the new versions are shown, unaccepted', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    joining.status = { required: { ...versions(), privacy: '1.1-interim' }, adultAttested: true, member: false }
+    const finish = api.finishJoining.bind(api)
+    let first = true
+    api.finishJoining = async (input) => {
+      if (first) {
+        first = false
+        joining.status = { required: versions(), adultAttested: true, member: false }
+        throw new AppApiError('versions_changed')
+      }
+      return finish(input)
+    }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    // The step is drawn again with the new versions (a fresh box).
+    expect(await screen.findByText(POLICY_UPDATED_MESSAGE)).toBeTruthy()
+    const again = screen.getByTestId('finish-joining')
+    expect(within(again).getByRole('link', { name: 'Member Privacy Notice' }).getAttribute('href')).toBe('/member-privacy')
+    expect((within(again).getByTestId('finish-joining-accept') as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(within(again).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(again).getByRole('button', { name: 'Finish joining' }))
+    await waitFor(() => expect(screen.queryByTestId('finish-joining')).toBeNull())
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: versions() }])
   })
 
   it('documents that changed while the page was open say so', async () => {

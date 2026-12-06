@@ -15,7 +15,7 @@ import { VerifyEmailPage } from './waitlist/VerifyEmailPage'
 import { PublicNotFound } from './PublicNotFound'
 import { PrivacyPage } from './PrivacyPage'
 import { PilotAccessPage } from './PilotAccessPage'
-import { PolicyPage } from './policies/PolicyPage'
+import { PolicyPage, PolicyVersionPage } from './policies/PolicyPage'
 import type { ApprovedPolicy } from './policies/approved'
 import { SignInPage } from './auth/SignInPage'
 import { PublicPostPage } from './PublicPostPage'
@@ -95,12 +95,17 @@ function memberAreaRoute() {
 }
 
 /**
- * The member documents (src/public/policies), each at its own path, only
- * once published: today there are none, so these paths are served as before
+ * The member documents (src/public/policies), each at its own path (and each
+ * version at /<path>/<version>), only once published: today there are none, so these paths are served as before
  * (not found, or /app on the member app address).
  */
 function policyRoutes(backTo: string, policies: ApprovedPolicy[] | null = registrationPolicies()) {
-  return (policies ?? []).map((p) => <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage policy={p} backTo={backTo} />} />)
+  return (policies ?? []).flatMap((p) => [
+    <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage policy={p} backTo={backTo} />} />,
+    // Each version at its own address (SP-ACT-001 R1.9): what registration and the update step link to while the
+    // database still requires an earlier version (src/public/policies/served.ts).
+    <Route key={`${p.key}-version`} path={`${p.path.slice(1)}/:version`} element={<PolicyVersionPage doc={p} backTo={backTo} />} />,
+  ])
 }
 
 /** Under the account screens on Previews and local builds: the privacy notice and the way back to the site. */
