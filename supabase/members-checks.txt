@@ -96,3 +96,4 @@
 091_referral_visibility.sql 20270123000000
 092_founder_reporting_identity.sql 20270124000000
 093_creator_insights_thresholds.sql 20270124100000
+094_rehearsal_acceptance_order.sql 20270124200000
