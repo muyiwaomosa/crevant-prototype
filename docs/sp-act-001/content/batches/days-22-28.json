@@ -1,6 +1,6 @@
 {
   "batch": "days-22-28",
-  "approved_by": null,
+  "approved_by": "Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md",
   "start_date": null,
   "posts": [
     {
@@ -331,7 +331,7 @@
       "slot": 1,
       "topic": "int.tech",
       "purpose": "pur.educate",
-      "body": "What 'encrypted' means, without any math.\n\nImagine you want to send a letter that only one friend can read. You put it in a box with a lock, and only your friend has the key. Anyone can carry the box, and the postal worker can see a box going from you to them, but nobody along the way can read the letter.\n\nThat's roughly what encryption does with data. Your message is scrambled into nonsense on your device and only turned back into words by the right key on the other end.\n\nWhen you see the padlock in your browser, or 'encrypted' in a messaging app, that's the locked box at work."
+      "body": "What 'encrypted' means, without any math.\n\nImagine you want to send a letter that only one friend can read. You put it in a box with a lock, and only your friend has the key. Anyone can carry the box, and the postal worker can see a box going from you to them, but nobody along the way can read the letter.\n\nThat's roughly what encryption does with data. Your message is scrambled into nonsense on your device and only turned back into words by the right key on the other end.\n\nWhen you see the padlock in your browser, or 'encrypted' in a messaging app, that's the locked box at work. It keeps the letter private on the way; it doesn't tell you whether the person at the other end is honest."
     },
     {
       "key": "tech-d24-2",
@@ -2091,7 +2091,7 @@
       "slot": 1,
       "topic": "int.faith",
       "purpose": "pur.inspire",
-      "body": "Ordinary days are holy ground.\n\nI used to think the sacred lived in special places and special times: festivals, ceremonies, mountaintops.\n\nNow I find it more often in ordinary days. The kitchen in the early morning. A conversation on the bus. Washing up with a friend. A child laughing in the next garden.\n\nDifferent traditions describe this differently, and some people wouldn't use the word holy at all. But many of us have felt it: that sense, in a plain moment, that something matters deeply.\n\nToday is an ordinary day. Look for the holy ground in it, whatever you call it."
+      "body": "Ordinary days are holy ground.\n\nI used to think the sacred lived in special places and special times: festivals, ceremonies, mountaintops.\n\nNow I find it more often in ordinary days. The kitchen in the early morning. A conversation on the bus. Washing up with a friend. A child laughing in the next garden.\n\nDifferent traditions describe this differently, and some people wouldn't use the word holy at all. But many of us have felt it: that sense, in a plain moment, that something matters deeply.\n\nThe phrase itself comes from my own scriptures: at the burning bush, Moses is told to take off his sandals because the place where he stands is holy ground (Exodus 3:5).\n\nToday is an ordinary day. Look for the holy ground in it, whatever you call it."
     },
     {
       "key": "faith-d28-2",

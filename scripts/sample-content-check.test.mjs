@@ -31,7 +31,8 @@ test('banned patterns: claims are caught, ordinary words are not', () => {
   assert.deepEqual(bannedIn('Collect points and rewards today'), ['points', 'rewards'])
   assert.ok(bannedIn('Studies show this works').includes('studies show'))
   assert.ok(bannedIn('It changed my life').includes('testimonial'))
-  assert.deepEqual(bannedIn('Not amazing, not life-changing. Okay.'), [])
+  // The loader (scripts/db/sample-content-load.mjs) refuses 'life-changing' even after 'not', so this check does too.
+  assert.ok(bannedIn('Not amazing, not life-changing. Okay.').includes('testimonial'))
   assert.deepEqual(bannedIn('I learn a little every day and eat an apple by the windows.'), [])
 })
 
