@@ -8,7 +8,7 @@ Series:
 * **Care and Repair**: Washing, mending, de-pilling and small alterations to make clothes last.
 * **Closet Questions**: Answering everyday style dilemmas: what goes with what, what to keep.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Building the base: choosing ten pieces, colour basics, outfit formulas, the first mending jobs.
 

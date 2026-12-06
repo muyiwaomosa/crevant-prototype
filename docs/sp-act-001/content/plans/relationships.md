@@ -8,7 +8,7 @@ Series:
 * **Friendship Files**: Making, keeping and repairing adult friendships.
 * **Boundaries, Gently**: Small, kind ways to protect your time and energy.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Starting conversations: making friends as an adult, first dates, saying what you mean kindly.
 
@@ -39,7 +39,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 12 | 1 | Say It Kindly | Bringing up a small annoyance | Early, kind, specific |
 | 12 | 2 | Educational | 'I' statements | Speaking for yourself, not blaming |
 | 13 | 1 | Boundaries, Gently | Phone-free time with people | Being fully present |
-| 13 | 2 | Friendship Files | Two weeks of friendship notes | What members shared |
+| 13 | 2 | Friendship Files | Two weeks of my own friendship notes | Small moments from Imani's own friendships (member replies only once real ones exist) |
 | 14 | 1 | Say It Kindly | Asking for space | 'I need a quiet night tonight' |
 | 14 | 2 | Friendship Files | The group chat that went silent | Restarting it |
 | 15 | 1 | Question | A warning sign you learned to notice | Members share, kindly |

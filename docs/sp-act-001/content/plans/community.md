@@ -8,7 +8,7 @@ Series:
 * **Neighbourhood Notebook**: Short stories from volunteering and street life, with everyone kept anonymous.
 * **Volunteer Basics**: What volunteering is actually like, how to find a role, what to expect.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Small help nearby: neighbourly acts, the first volunteering shifts, finding local groups.
 
@@ -29,7 +29,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 7 | 1 | Practical | Checking in on an older neighbour | Respectful, regular, not intrusive |
 | 7 | 2 | Easy Ways to Help | Shovelling or sweeping a neighbour's path | Small, visible help |
 | 8 | 1 | Inspirational | Small help is still help | You don't need to change the world |
-| 8 | 2 | Relatable | Saying hello in the lift | Awkward, then normal |
+| 8 | 2 | Relatable | Saying hello in the elevator | Awkward, then normal |
 | 9 | 1 | Volunteer Basics | Volunteering with a friend | Easier together |
 | 9 | 2 | Question | What skill could you offer? | Members share hidden talents |
 | 10 | 1 | Easy Ways to Help | Lending tools | A shared toolbox |
