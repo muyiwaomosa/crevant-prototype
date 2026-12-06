@@ -50,12 +50,14 @@ grant execute on function pg_temp.expect_error(text, text, text) to authenticate
 -- 309 member functions, plus the founder's settlement view once the Wave 2 rewards consolidation (20270117000000) is applied,
 -- plus Discover's topics, a topic's posts and the People cards once D7 (20270118100000) is applied,
 -- plus the sample creator list once SP-ACT-001 R2.2 (20270121000000) is applied,
+-- plus the founder's reporting classes, sample creators and activation measures once R3.3 (20270122000000) is applied,
 -- plus the member's referral visibility once SP-ACT-001 R2.9 (20270123000000) is applied.
 create function pg_temp.member_function_count() returns integer language sql stable as $$
   select 309 + case when to_regprocedure('public.app_founder_settlements()') is not null then 1 else 0 end
              + case when to_regprocedure('public.app_discover_topics()') is not null then 3 else 0 end
              + case when to_regprocedure('public.app_founder_registration_funnel(integer)') is not null then 1 else 0 end
              + case when to_regprocedure('public.app_sample_creators()') is not null then 1 else 0 end
+             + case when to_regprocedure('public.app_founder_reporting_classes(integer)') is not null then 3 else 0 end
              + case when to_regprocedure('public.app_my_referral_visibility()') is not null then 1 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).

@@ -27,6 +27,7 @@ const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
   { version: '20270123000000', name: 'referral_visibility', file: 'supabase/migrations/20270123000000_referral_visibility.sql', rollback: 'scripts/db/staging-rollback-referral-visibility.sql', phrase: 'REMOVE STAGING REFERRAL VISIBILITY' },
+  { version: '20270122000000', name: 'sample_economics_isolation', file: 'supabase/migrations/20270122000000_sample_economics_isolation.sql', rollback: 'scripts/db/staging-rollback-sample-economics.sql', phrase: 'REMOVE STAGING SAMPLE ECONOMICS' },
   { version: '20270121000000', name: 'sample_creators', file: 'supabase/migrations/20270121000000_sample_creators.sql', rollback: 'scripts/db/staging-rollback-sample-creators.sql', phrase: 'REMOVE STAGING SAMPLE CREATORS' },
   { version: '20270120000000', name: 'required_policy_versions', file: 'supabase/migrations/20270120000000_required_policy_versions.sql', rollback: 'scripts/db/staging-rollback-required-policy-versions.sql', phrase: 'REMOVE STAGING REQUIRED POLICY VERSIONS' },
   { version: '20270119000000', name: 'registration_journey', file: 'supabase/migrations/20270119000000_registration_journey.sql', rollback: 'scripts/db/staging-rollback-registration-journey.sql', phrase: 'REMOVE STAGING REGISTRATION JOURNEY' },

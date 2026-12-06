@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-referral-visibility.sql
 PHRASE='REMOVE STAGING REFERRAL VISIBILITY'
 V=20270123000000
 PRESENT="to_regprocedure('public.app_my_referral_visibility()') is not null"
-NEXT_SQL=scripts/db/staging-rollback-sample-creators.sql
-NEXT_LABEL='the sample creators'
+NEXT_SQL=scripts/db/staging-rollback-sample-economics.sql
+NEXT_LABEL='the sample economics'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "another function using it" "create function public.zz_uses_referral_visibility() returns jsonb language sql as \$f\$ select public.app_my_referral_visibility() \$f\$;" "another function uses an object of 20270123000000"

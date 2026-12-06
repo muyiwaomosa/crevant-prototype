@@ -500,6 +500,12 @@ begin
   if to_regprocedure('public.app_sample_creators()') is not null then
     expected := expected || array['public.app_sample_creators()'];
   end if;
+  -- SP-ACT-001 R3.3 and R3.4 (20270122000000): the founder's reporting classes, sample creators and activation
+  -- measures (founder only inside; aggregates).
+  if to_regprocedure('public.app_founder_reporting_classes(integer)') is not null then
+    expected := expected || array['public.app_founder_reporting_classes(integer)', 'public.app_founder_sample_creators(integer)',
+                                  'public.app_founder_activation_measures()'];
+  end if;
   -- SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link and places left on it today (members only, read only).
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := expected || array['public.app_my_referral_visibility()'];
