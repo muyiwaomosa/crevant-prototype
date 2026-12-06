@@ -8,7 +8,7 @@ Series:
 * **Rest Day Notes**: Rest, recovery, stretching, walking, and why easy days matter.
 * **Form Check**: Plain cues for one common movement, so it feels right.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Getting started: tiny sessions, basic movements (squat, push-up variations, bridges), building the habit.
 
@@ -73,7 +73,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 26 | 2 | Inspirational | Moving for how it feels | Not how it looks |
 | 27 | 1 | Ten-Minute Floor Session | A month of sessions | The full list |
 | 27 | 2 | Question | What should session eleven be? | Members choose |
-| 28 | 1 | Ten-Minute Floor Session | Session eleven: members' choice | Based on suggestions |
+| 28 | 1 | Ten-Minute Floor Session | Session eleven: the evening unwind | Marcus's own pick (no member suggestions exist yet); the day 27 question stays open for later sessions |
 | 28 | 2 | Relatable | The day I enjoyed it | Unexpected fun |
 | 29 | 1 | Form Check | The squat, revisited | From chair to no chair |
 | 29 | 2 | Rest Day Notes | Stretching before bed | Gentle wind-down moves |

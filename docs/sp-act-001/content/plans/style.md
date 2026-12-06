@@ -8,7 +8,7 @@ Series:
 * **Care and Repair**: Washing, mending, de-pilling and small alterations to make clothes last.
 * **Closet Questions**: Answering everyday style dilemmas: what goes with what, what to keep.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Building the base: choosing ten pieces, colour basics, outfit formulas, the first mending jobs.
 
@@ -69,7 +69,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 24 | 2 | Relatable | Wearing something bold for the first time | Nerves and compliments |
 | 25 | 1 | Care and Repair | Replacing a broken zip pull | Simple fixes |
 | 25 | 2 | Question | Do you iron? | Members confess |
-| 26 | 1 | Ten Pieces, Thirty Outfits | Outfits from a member's suggestions | Combinations members suggested |
+| 26 | 1 | Ten Pieces, Thirty Outfits | The combinations I'd been avoiding | Camille's own untried pairings (no member suggestions exist yet) |
 | 26 | 2 | Inspirational | Your clothes tell your story | Mending as memory |
 | 27 | 1 | Practical | A simple capsule for work | Five pieces for a work week |
 | 27 | 2 | Closet Questions | How do I find my style? | Notice what you reach for |

@@ -8,7 +8,7 @@ Series:
 * **Watching With Friends**: Making watching sport social, welcoming and fun, including for non-fans.
 * **Rules, Explained**: One rule from any sport explained in plain language, without the shouting.
 
-Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json) and days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
+Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json), days 3 to 7 in [batches/days-03-07.json](../batches/days-03-07.json), days 8 to 14 in [batches/days-08-14.json](../batches/days-08-14.json), days 15 to 21 in [batches/days-15-21.json](../batches/days-15-21.json) and days 22 to 28 in [batches/days-22-28.json](../batches/days-22-28.json); the rest are working titles for later batches. Each instalment of a series is a different post; rows are a plan, not copy. Day numbers are relative to the founder's start date, so plans never assume a weekday or a season.
 
 ## Phase 1, days 1–15: Season start: meeting the team, the first matches, rules for newcomers, setting up a good watch party.
 
@@ -42,7 +42,7 @@ Days 1 and 2 are drafted in [batches/days-01-02.json](../batches/days-01-02.json
 | 13 | 2 | Entertaining | A ranking of sideline snacks | Oranges remain undefeated |
 | 14 | 1 | Rec League Diaries | Two weeks of matches | Our record and our spirit |
 | 14 | 2 | Practical | Finding a casual league or pickup game | Community centres, notice boards, friends |
-| 15 | 1 | Relatable | The day my mum came to watch | Proudest and most embarrassing |
+| 15 | 1 | Relatable | The day my mom came to watch | Proudest and most embarrassing |
 | 15 | 2 | Question | Would you join a rec league? | Members share |
 
 ## Phase 2, days 16–30: Mid-season: the losing streak, teamwork and sportsmanship, rules from other sports, watching with non-fans.
