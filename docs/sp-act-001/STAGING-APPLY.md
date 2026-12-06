@@ -1,6 +1,6 @@
-# SP-ACT-001 staging database apply and acceptance (Release 1 and the Release 2 database)
+# SP-ACT-001 staging database apply and acceptance (Releases 1 to 3)
 
-Founder action. One apply and one acceptance pass for everything merged into `staging` so far: Release 1 (R1.1 to R1.10) and the Release 2 database (R2.2 to R2.4). Touches the staging project only (`crevant-staging`, `kpudeppgokpjhvaqrprn`). Member Production is not involved.
+Founder action. One apply and one acceptance pass for everything merged into `staging` so far: Release 1 (R1.1 to R1.10), Release 2 (R2.2 to R2.5, R2.8, R2.9) and Release 3's sample economics and isolation (R3.1 to R3.4). Touches the staging project only (`crevant-staging`, `kpudeppgokpjhvaqrprn`). Member Production is not involved.
 
 The staging frontend already runs the merged code. Until the apply, the new screens fall back safely (for example, the register page skips the early capacity check), so nothing is broken in the meantime.
 
@@ -11,8 +11,10 @@ The staging frontend already runs the merged code. Until the apply, the new scre
 | `20270119000000_registration_journey` | R1.6 to R1.8 | Finish joining for an account without membership; early capacity check for a registration link (one coarse word, nothing personal); registration funnel events and their 90-day retention | `registration_funnel` **off** |
 | `20270120000000_required_policy_versions` | R1.9 | `app_required_policies()`: the register page offers the versions the database requires. Stores nothing | none |
 | `20270121000000_sample_creators` | R2.2 to R2.4 | Sample creator registry and guards, owner-only provisioning and retirement, the publishing queue and worker, monitoring views | queue **paused** |
+| `20270122000000_sample_economics_isolation` | R3.1 to R3.4 | Owner-run simulated earnings refresh for sample creators, a synthetic settlement rehearsal that always rolls back, three reporting classes across founder metrics and creator insights, activation and retention views ([SAMPLE-ECONOMICS.md](SAMPLE-ECONOMICS.md) on `staging`). No rate, cap, split or rule changes | none |
+| `20270123000000_referral_visibility` | R2.9 | `app_my_referral_visibility()`: who joined through your own link and places left on it today. Read only, stores nothing | none |
 
-R1.1 to R1.5 and R1.10 are frontend only. If more SP-ACT-001 work merges into `staging` before you run this (R2.9, R3), the plan lists those migrations too. Each is reviewed, tested in CI and on the approved list, and this same procedure applies them.
+R1.1 to R1.5, R1.10, R2.5 and R2.8 are frontend only. If more SP-ACT-001 work merges into `staging` before you run this, the plan lists those migrations too. Each is reviewed, tested in CI and on the approved list, and this same procedure applies them.
 
 ## 1. Apply
 
@@ -21,10 +23,10 @@ GitHub, Actions, **Deploy database to staging**, **Run workflow**:
 1. Branch: **`staging`** (the workflow refuses any other branch, and refuses unless the run's commit is the branch tip).
 2. Mode: **`plan`**. Confirm project reference: `kpudeppgokpjhvaqrprn`. Approve the `staging` environment when asked.
 3. Read the plan. Expect exactly the pending migrations in the table above (plus any later SP-ACT-001 ones merged since). If it lists anything else, stop and send me the list.
-4. Run again with mode **`apply`**, same inputs. It applies the migrations, then runs every read-only check in `supabase/tests/`, including the new catalog checks `087_registration_journey`, `088_required_policy_versions` and `089_sample_creators`.
+4. Run again with mode **`apply`**, same inputs. It applies the migrations, then runs every read-only check in `supabase/tests/`, including the new catalog checks `087_registration_journey`, `088_required_policy_versions`, `089_sample_creators`, `090_sample_economics_isolation` and `091_referral_visibility`.
 5. Optional: mode **`check`** afterwards gives a clean read-only confirmation.
 
-If apply fails part way, the migrations before the failing one stay applied. Send me the log; the fix is a new reviewed migration, then plan and apply again. Staging-only rollback scripts exist for each migration (`scripts/db/staging-rollback-registration-journey.sql`, `...-required-policy-versions.sql`, `...-sample-creators.sql`), each guarded by a typed phrase and refusing if anything was recorded under it.
+If apply fails part way, the migrations before the failing one stay applied. Send me the log; the fix is a new reviewed migration, then plan and apply again. Staging-only rollback scripts exist for each migration (`scripts/db/staging-rollback-registration-journey.sql`, `...-required-policy-versions.sql`, `...-sample-creators.sql`, `...-sample-economics.sql`, `...-referral-visibility.sql`), newest first, each guarded by a typed phrase and refusing if anything was recorded under it.
 
 ## 2. Hosted setup on staging (after the apply)
 
@@ -56,10 +58,17 @@ Use a phone (about 390 px) and a laptop, a fresh tester email, and an invitation
 | 16 | R2.2 | As the tester, follow it, add it to your Clique, read a post | All work, and you earn points normally |
 | 17 | R2.4 | Load a small test batch with a `start_date` of tomorrow, resume, wait for the first due post | One post per due row; `ops.sample_publish_log` shows `published`; rerunning the worker never makes a second post. Pause stops publishing at once |
 | 18 | R2.4 | `select * from ops.sample_queue_status;` | One row per creator with today's counts and buffer days |
+| 19 | R2.5 | Open a sample creator's post, card and profile | A Sample creator badge on each; the profile links to About sample creators; Help has an entry |
+| 20 | R2.8 | As a new tester, follow someone for the first time | A one-time panel explains following; Got it or Close dismisses it for good |
+| 21 | R2.8 | Read a post long enough to earn your first points | A one-time panel explains points; Got it or Close dismisses it for good. Coming back on a later day, Home shows one Welcome back line |
+| 22 | R2.9 | My Split, Referrals, after someone joins through your link | Their display name, and the places left on your link today |
+| 23 | R3.2 | SQL Editor or psql: `scripts/db/staging-sample-economics-acceptance.sql` (needs the launch founder and one active sample creator) | Ends with `SAMPLE ECONOMICS ACCEPTANCE: PASS`. Everything is rolled back; genuine settlements and metrics are identical with and without synthetic activity |
+| 24 | R3.3 | `select * from public.app_founder_reporting_classes(30);` as the founder | Figures split into class 1 (genuine creators), class 2 (genuine members with sample creators) and class 3 (synthetic, 0 outside a rehearsal) |
+| 25 | R3.4 | `select public.app_founder_activation_measures();` as the founder | The section 11 activation measures for class 1, class 2 and the total |
 
 Record the results in `docs/ACCEPTANCE-CHECKLIST.md` under SP-ACT-001, or send them to me with a priority (P0 to P2) for anything that's off, and I'll fix it.
 
-Rows 10 and 11 depend on the R1.10 follow-up PR, and the sample creator badge (R2.5) is a separate frontend change. Run those rows once they show on staging; everything else can run now.
+Every row can run once the apply is done.
 
 ## Automated evidence already green
 
