@@ -1,0 +1,27 @@
+{
+  "batch": "fixture-1",
+  "approved_by": "Test reviewer",
+  "start_date": "2027-01-11",
+  "posts": [
+    { "key": "food-s01", "creator": "food", "kind": "seed", "day": 0, "slot": 1, "topic": "int.food", "purpose": "pur.educate", "body": "Sheet-pan chickpeas with lemon: twenty minutes, one tray." },
+    { "key": "food-s02", "creator": "food", "kind": "seed", "day": 0, "slot": 2, "topic": "int.food", "purpose": null, "body": "Leftover rice is better as fried rice the next day. Cold rice fries well." },
+    { "key": "food-s03", "creator": "food", "kind": "seed", "day": 0, "slot": 1, "topic": "int.food", "purpose": null, "body": "Toasting spices in a dry pan first makes a plain lentil soup taste finished." },
+    { "key": "food-s04", "creator": "food", "kind": "seed", "day": 0, "slot": 2, "topic": "int.food", "purpose": "pur.inspire", "body": "Saturday plan: one big pot of tomato sauce, three dinners from it." },
+    { "key": "food-s05", "creator": "food", "kind": "seed", "day": 0, "slot": 1, "topic": "int.food", "purpose": null, "body": "Frozen peas belong in more things than you think. Pasta, rice, soup." },
+    { "key": "food-s06", "creator": "food", "kind": "seed", "day": 0, "slot": 2, "topic": "int.food", "purpose": null, "body": "Question for the week: what is the one sauce you always keep in the fridge?" },
+    { "key": "food-d01-s1", "creator": "food", "kind": "day", "day": 1, "slot": 1, "topic": "int.food", "purpose": null, "body": "Monday soup: carrots, ginger, a little coconut milk. Blend and done." },
+    { "key": "food-d01-s2", "creator": "food", "kind": "day", "day": 1, "slot": 2, "topic": "int.food", "purpose": null, "body": "Dinner tonight was the soup again, with toast. Nobody complained." },
+    { "key": "food-d02-s1", "creator": "food", "kind": "day", "day": 2, "slot": 1, "topic": "int.food", "purpose": null, "body": "Tip: salt pasta water like you mean it, then taste the water." },
+    { "key": "food-d02-s2", "creator": "food", "kind": "day", "day": 2, "slot": 2, "topic": "int.food", "purpose": "pur.connect", "body": "What did you cook this week that surprised you?" },
+    { "key": "money-s01", "creator": "money", "kind": "seed", "day": 0, "slot": 1, "topic": "int.money", "purpose": "pur.educate", "body": "Writing down every grocery receipt for a month. Week one: more snacks than I thought." },
+    { "key": "money-s02", "creator": "money", "kind": "seed", "day": 0, "slot": 2, "topic": "int.money", "purpose": null, "body": "A budget that survives contact with real life has a line for small treats." },
+    { "key": "money-s03", "creator": "money", "kind": "seed", "day": 0, "slot": 1, "topic": "int.money", "purpose": null, "body": "Automatic transfers on payday did more for my savings than willpower ever did." },
+    { "key": "money-s04", "creator": "money", "kind": "seed", "day": 0, "slot": 2, "topic": "int.money", "purpose": null, "body": "Weekend task: cancel one subscription you forgot about." },
+    { "key": "money-s05", "creator": "money", "kind": "seed", "day": 0, "slot": 1, "topic": "int.money", "purpose": null, "body": "Sinking funds: small monthly amounts for things you know are coming, like car tires." },
+    { "key": "money-s06", "creator": "money", "kind": "seed", "day": 0, "slot": 2, "topic": "int.money", "purpose": "pur.connect", "body": "What is one money habit you picked up from your family?" },
+    { "key": "money-d01-s1", "creator": "money", "kind": "day", "day": 1, "slot": 1, "topic": "int.money", "purpose": null, "body": "New week, same rule: check the account before buying, not after." },
+    { "key": "money-d01-s2", "creator": "money", "kind": "day", "day": 1, "slot": 2, "topic": "int.money", "purpose": null, "body": "Tonight I sorted last month's spending into needs and wants. Honest exercise." },
+    { "key": "money-d02-s1", "creator": "money", "kind": "day", "day": 2, "slot": 1, "topic": "int.money", "purpose": null, "body": "Packing lunch three days a week is my current experiment." },
+    { "key": "money-d02-s2", "creator": "money", "kind": "day", "day": 2, "slot": 2, "topic": "int.money", "purpose": null, "body": "Small win: the grocery list worked. Stuck to it, mostly." }
+  ]
+}
