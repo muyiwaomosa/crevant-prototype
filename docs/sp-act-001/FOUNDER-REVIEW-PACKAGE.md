@@ -76,9 +76,14 @@ One rename for you to confirm: Career's "Raj Malhotra" became **Arjun Bhatt**, b
 |---|---|---|
 | Opening posts (`seed-1.json`) | 132 (6 per creator) | Drafted, self-reviewed, awaiting your approval |
 | Days 1 and 2 (`days-01-02.json`) | 88 | Drafted, self-reviewed, awaiting your approval |
-| Days 3 to 14 | 528 | Being drafted now; adds to [content/REVIEW.md](content/REVIEW.md) when done |
-| Days 15 to 45 | 1,364 | Drafted in rolling batches, kept at least 7 days ahead of publishing |
-| **Total** | **2,112** | |
+| Days 3 to 14 (`days-03-07`, `days-08-14`) | 528 | Drafted, self-reviewed, awaiting your approval (#236) |
+| Days 15 to 28 (`days-15-21`, `days-22-28`) | 616 | Drafted, self-reviewed, awaiting your approval (#239) |
+| Days 29 to 45 (`days-29-35`, `days-36-42`, `days-43-45`) | 748 | Drafted, self-reviewed, awaiting your approval (#241) |
+| **Total** | **2,112** | **All drafted.** Every batch has `approved_by` null, so the loader refuses it until you approve |
+
+Every batch passes the content checker (no banned claims, no near duplicates: the highest similarity in the whole inventory is 0.147). The loader plans every batch in full for a Monday start and across both 2027 clock changes. [content/REVIEW.md](content/REVIEW.md) lists, per batch, the facts worth a second look (cooking times, money terms, phone settings, sports rules) and the few judgement calls.
+
+**Post length.** Posts from day 15 run a little longer than the first two weeks: a median of about 495 characters against the plan's 480, never over 600. Longer posts read as more considered and give readers a reason to stay (the reading points need time on a post). Recommendation: keep them. If you want them shorter, say so with the batches to trim and I'll cut them before you approve.
 
 The pilot doesn't wait for all 2,112. Publishing can start once the opening posts and the first 14 days are approved; the queue warns when any creator has under 7 days left (`buffer_low`).
 
@@ -230,7 +235,7 @@ The member Production start date is yours to set (Production feature activation)
 
 ## 4. Staging database apply and acceptance
 
-One apply covers everything merged so far for Release 1 and the Release 2 database. Full steps: [STAGING-APPLY.md](STAGING-APPLY.md).
+One apply covers everything merged so far: Release 1, the Release 2 database, referral visibility (R2.9) and Release 3's sample economics and isolation (R3.1 to R3.4). Full steps: [STAGING-APPLY.md](STAGING-APPLY.md).
 
 ## 5. Remaining material decisions and release blockers
 
@@ -241,23 +246,28 @@ One apply covers everything merged so far for Release 1 and the Release 2 databa
 | F1 | Approve the three policy drafts (section 1) | Approve as drafted | Publishing; sample posts and funnel recording on Production |
 | F2 | Approve the 22 personas and the opening and day 1 to 2 batches (D10) | Approve; confirm Arjun Bhatt | Loading content |
 | F3 | Mailbox approach (section 3) | One mailbox, plus-addressed aliases, Auto confirm | Provisioning |
-| F4 | Release the held migrations to member Production: 20270118000000 (reading v3) and 20270118100000 (Discover eligibility) from SP-UX-003, and 20270119000000 to 20270121000000 (plus the R3 and R2.9 migrations when merged) | Release together with Release 1 and 2, after staging acceptance | Production release |
+| F4 | Release the held migrations to member Production: 20270118000000 (reading v3) and 20270118100000 (Discover eligibility) from SP-UX-003, and 20270119000000 to 20270123000000 from SP-ACT-001 (R3 is 20270122000000, R2.9 is 20270123000000) | Release together with Release 1 and 2, after staging acceptance | Production release |
 | F5 | Simulation start date | After the policy sitting, with at least 14 approved days queued | Production activation |
 | F6 | Turn on the registration funnel switch on Production | In the policy publication sitting (question 2) | Funnel measurement |
 | F7 | Hosted Auth and Resend limits checked against the 60 s resend cooldown (R1.F1) | Read both dashboards and record the values | Release 1 sign-off |
 | F8 | Registration count verification for D2 | Run the count query in the reconciliation note | D2 sign-off |
 | F9 | Official account on member Production (R2.1) | Run the existing audited script | Release 2 on Production |
-| F10 | Sample creators and creator qualification (question 3) | Keep them out of qualification | Nothing now |
+| F10 | Sample creators and creator qualification (question 3) | Keep them out of qualification review | Nothing now. R3 adds an owner-run refresh (`ops.sample_creator_earnings_refresh`) that calls the existing qualification check so simulated earnings can unlock; nothing runs it automatically and your decision step is unchanged. If you approve F10 as recommended, it is simply not run |
+| F11 | Fan pool share of simulated sample creator revenue (R3) | Keep it in the same 20% fan pool as all revenue, unchanged, so genuine members share it (D5: genuine members earn normally) | Reading the simulation's settlement figures |
+| F12 | Weight of points genuine members earn on sample creators (R3) | Same weight as points earned on genuine creators, as built and as D5 implies | Nothing now; confirm |
+| F13 | Who counts in reporting class 3 (R3) | Synthetic fans, sample accounts acting, test accounts and the official account. Your own behaviour stays in classes 1 and 2, as founder-dependent figures already are | Nothing now; confirm |
+
+**For your awareness: one narrowed safeguard in R3.** Test `067_viewed_state` checks that nothing outside the social core reads which posts a member has viewed. R3 names two exceptions, both owner only and both returning counts and times with no points or money: `ops.creator_insights` (creator insights computed once, for the member's own insights page and your view of a sample creator) and `analytics.activation_member_rows` (the "first view" activation measure). Every other function is still checked, and the test still fails if viewed state carries points, money or reward data. If you'd rather the activation measure not read viewed state at all, the "first view" step can be dropped from R3.4.
 
 ### Release blockers (not decisions)
 
 | Blocker | Owner | State |
 |---|---|---|
-| Staging apply and acceptance of the merged Release 1 and R2 database | Founder | Ready to run ([STAGING-APPLY.md](STAGING-APPLY.md)) |
-| R2.5 badge and disclosure on staging | Claude | In progress; required before any sample post reaches members |
-| R2.8 education, R2.9 referral visibility | Claude | In progress |
-| R3.1 to R3.4 earnings, isolation, reporting classes, activation views | Claude | In progress; analytics separation is required before the simulation's numbers are read |
-| Content days 3 to 14 | Claude drafts, founder approves | Drafting now |
+| Staging apply and acceptance of everything merged (one apply) | Founder | Ready to run ([STAGING-APPLY.md](STAGING-APPLY.md)) |
+| R2.5 badge and disclosure | Claude | On staging (#235) |
+| R2.8 education, R2.9 referral visibility | Claude | STATUS_238 |
+| R3.1 to R3.4 earnings, isolation, reporting classes, activation views | Claude | On staging (#240); see [SAMPLE-ECONOMICS.md](SAMPLE-ECONOMICS.md) on `staging` |
+| Content approval (all 2,112 drafted) | Founder approves | Awaiting F2 and the later batches |
 | Integrated acceptance on a real backend (R3.5) | Claude, then founder on staging | After the above merge |
 | Policy publication sitting | Founder | After F1 |
 
