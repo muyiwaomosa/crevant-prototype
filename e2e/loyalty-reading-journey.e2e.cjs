@@ -175,6 +175,8 @@ const trace = (m, post) => ({
     await chip.waitFor({ timeout: 15000 })
     check('the Connection Points chip is the loyalty one', await chip.isVisible())
 
+    // SP-ACT-001 R2.8: this journey checks the first points moment itself (e2e/lib/education-moments.cjs).
+    await globalThis.educationMoments?.pause(page)
     // 1. Home: read C's new post on screen.
     const card = page.locator('[data-testid="post"]', { hasText: `Loyalty home ${RUN}` }).first()
     await card.waitFor({ timeout: 15000 })
@@ -212,6 +214,7 @@ const trace = (m, post) => ({
         await page.keyboard.press('Escape')
         await moment.waitFor({ state: 'detached' })
       }
+      await globalThis.educationMoments?.resume(page)
     }
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'loyalty-reading-home-390.png') })
 

@@ -429,6 +429,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('Discover, with interests and person cards, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     await noSidewaysScroll(pageB, 'Discover, people into an interest')
   }
+  // SP-ACT-001 R2.8: this journey checks the first-follow moment itself (e2e/lib/education-moments.cjs).
+  await globalThis.educationMoments?.pause(pageB)
   await pageB.getByRole('button', { name: 'Follow Aye Teacher' }).click()
   // SP-UX-003 UX-08: the card only follows; the separate Clique choice is on the profile.
   await pageB.getByRole('button', { name: 'Following Aye Teacher, tap to unfollow' }).waitFor()
@@ -439,6 +441,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('the first follow shows its one-time explanation', await firstFollow.waitFor({ timeout: 10000 }).then(() => true, () => false))
     await pageB.keyboard.press('Escape')
     await firstFollow.waitFor({ state: 'detached' })
+    await globalThis.educationMoments?.resume(pageB)
   }
   await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first().getByTestId('person-link').click()
   await pageB.waitForURL(`${APP}/app/u/${userA}`)

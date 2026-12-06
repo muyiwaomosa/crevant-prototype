@@ -5,21 +5,46 @@
  * so this preload (scripts/e2e/auth-journey.sh, `node --require`) registers a Playwright locator handler on every page:
  * when a moment covers something a journey is about to act on, it is closed with Escape, as a member could.
  *
- * Only an action that needs the page underneath triggers it. Reading the moment (waitFor, count, innerText) does not,
- * so the journeys that check the moments themselves (social and loyalty reading) still see them, and close them with
- * Escape through the keyboard, which does not trigger the handler either.
+ * Playwright also gives the handler a turn while a journey waits on a locator, so a journey that checks a moment itself
+ * (social, loyalty reading) calls `globalThis.educationMoments?.pause(page)` before the step that makes the moment
+ * appear, checks it, closes it with Escape as a member could, then calls `resume(page)`. Without the preload these are
+ * no-ops and the journey still runs.
  */
 const playwright = require('playwright')
 
 const MOMENT = '[data-testid="education-first-follow"], [data-testid="education-first-points"]'
-const done = new WeakSet()
+const done = new WeakMap() // page -> its registration in progress (the 'page' event and newPage both ask)
+const handlers = new WeakMap() // page -> the locator registered (removing needs the same one)
 
-async function watch(page) {
-  if (done.has(page)) return
-  done.add(page)
-  await page.addLocatorHandler(page.locator(MOMENT), async () => {
+async function handle(page) {
+  const moment = page.locator(MOMENT)
+  handlers.set(page, moment)
+  await page.addLocatorHandler(moment, async () => {
     await page.keyboard.press('Escape')
   })
+}
+
+function watch(page) {
+  if (!done.has(page)) done.set(page, handle(page))
+  return done.get(page)
+}
+
+const paused = new WeakSet()
+
+globalThis.educationMoments = {
+  /** Turns the handler off on this page, so the journey sees the moment it is checking (and closes it itself). */
+  async pause(page) {
+    if (!done.has(page) || paused.has(page)) return
+    await done.get(page)
+    paused.add(page)
+    await page.removeLocatorHandler(handlers.get(page))
+  },
+  /** Turns it back on. */
+  async resume(page) {
+    if (!paused.has(page)) return
+    paused.delete(page)
+    await handle(page)
+  },
 }
 
 function wrapContext(ctx) {
