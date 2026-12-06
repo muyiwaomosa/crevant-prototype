@@ -16,7 +16,9 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: SP-ACT-001's referral visibility 20270123000000,
+# Later migrations follow the waitlist: SP-ACT-001's creator insights thresholds 20270124100000,
+# scripts/db/rollback-creator-insights-thresholds-test.sh; its founder reporting identity 20270124000000,
+# scripts/db/rollback-founder-reporting-identity-test.sh; its referral visibility 20270123000000,
 # scripts/db/rollback-referral-visibility-test.sh; its sample economics 20270122000000,
 # scripts/db/rollback-sample-economics-test.sh; its sample creators 20270121000000,
 # scripts/db/rollback-sample-creators-test.sh; SP-ACT-001 Release 1's required policy versions 20270120000000,
@@ -197,6 +199,8 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270124100000|scripts/db/staging-rollback-creator-insights-thresholds.sql|scripts/db/rollback-creator-insights-thresholds-test.sh|the creator insights thresholds|the rollback refuses while a later migration exists, and otherwise restores app_creator_insights exactly as 20270122000000 wrote it (raw counts; the app still hides small ones), with its grants, and removes only ops.creator_insights_thresholded, keeping every member, post, follow, view and switch"
+  "20270124000000|scripts/db/staging-rollback-founder-reporting-identity.sql|scripts/db/rollback-founder-reporting-identity-test.sh|the founder reporting identity|the rollback refuses while a later migration exists, and otherwise restores the reporting classes and activation measures reports and the founder descriptions exactly as 20270122000000 wrote them (no founder_activity), keeping every member, post, follow, point, settlement, qualification and switch"
   "20270123000000|scripts/db/staging-rollback-referral-visibility.sql|scripts/db/rollback-referral-visibility-test.sh|the referral visibility|the rollback refuses while a later migration exists or another function uses it, and otherwise removes only public.app_my_referral_visibility, keeping every referral link, registration, member, block and registration setting"
   "20270122000000|scripts/db/staging-rollback-sample-economics.sql|scripts/db/rollback-sample-economics-test.sh|the sample economics|the rollback refuses while a later migration exists, a run was recorded (an earnings refresh or a rehearsal), a synthetic account exists or another function uses its objects, and otherwise restores class_for, the North Star, the founder overview and activation and creator insights exactly as the migrations before it wrote them and removes only its founder functions, views, functions, tables and record, keeping every member, post, follow, Clique membership, point, revenue entry, settlement, qualification and sample account"
   "20270121000000|scripts/db/staging-rollback-sample-creators.sql|scripts/db/rollback-sample-creators-test.sh|the sample creators|the rollback refuses while a later migration exists, anything was recorded under it (a sample account, an action, a queued post, an attempt, the switch changed), a pg_cron job calls the worker or another function uses its objects, and otherwise restores the member views exactly as 20261225000000 wrote them and removes only its guards, functions, tables and record, keeping every member, post, follow, Clique membership and point"

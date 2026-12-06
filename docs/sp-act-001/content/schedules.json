@@ -1,0 +1,27 @@
+{
+  "timezone_default": "America/Toronto",
+  "creators": {
+    "food": { "timezone": "America/Toronto", "weekday": [["10:40", "11:30"], ["17:05", "18:00"]], "weekend": [["09:50", "10:40"], ["16:20", "17:20"]] },
+    "money": { "timezone": "America/Toronto", "weekday": [["07:25", "08:15"], ["19:10", "20:10"]], "weekend": [["10:15", "11:05"], ["18:35", "19:30"]] },
+    "tech": { "timezone": "America/Toronto", "weekday": [["12:05", "12:50"], ["19:45", "20:40"]], "weekend": [["10:55", "11:45"], ["17:40", "18:30"]] },
+    "learning": { "timezone": "America/Toronto", "weekday": [["06:50", "07:40"], ["20:20", "21:10"]], "weekend": [["09:20", "10:10"], ["15:45", "16:40"]] },
+    "music": { "timezone": "America/Toronto", "weekday": [["11:15", "12:10"], ["21:25", "22:20"]], "weekend": [["12:35", "13:30"], ["20:50", "21:45"]] },
+    "film": { "timezone": "America/Toronto", "weekday": [["12:45", "13:30"], ["19:25", "20:30"]], "weekend": [["11:40", "12:35"], ["19:55", "21:00"]] },
+    "comedy": { "timezone": "America/Toronto", "weekday": [["08:05", "08:55"], ["17:50", "18:45"]], "weekend": [["11:20", "12:10"], ["19:05", "20:00"]] },
+    "gaming": { "timezone": "America/Toronto", "weekday": [["12:25", "13:10"], ["20:35", "21:40"]], "weekend": [["10:35", "11:30"], ["19:35", "20:40"]] },
+    "art": { "timezone": "America/Toronto", "weekday": [["09:40", "10:30"], ["20:05", "21:00"]], "weekend": [["09:05", "10:00"], ["15:35", "16:30"]] },
+    "style": { "timezone": "America/Toronto", "weekday": [["07:55", "08:40"], ["18:20", "19:15"]], "weekend": [["10:25", "11:20"], ["17:15", "18:10"]] },
+    "books": { "timezone": "America/Toronto", "weekday": [["07:10", "08:00"], ["21:05", "22:00"]], "weekend": [["09:35", "10:30"], ["20:10", "21:05"]] },
+    "fitness": { "timezone": "America/Toronto", "weekday": [["06:05", "06:50"], ["12:20", "13:00"]], "weekend": [["07:40", "08:30"], ["15:05", "16:00"]] },
+    "sports": { "timezone": "America/Toronto", "weekday": [["07:35", "08:20"], ["18:50", "19:45"]], "weekend": [["09:10", "10:00"], ["16:50", "17:45"]] },
+    "wellness": { "timezone": "America/Toronto", "weekday": [["07:00", "07:45"], ["20:45", "21:30"]], "weekend": [["08:35", "09:25"], ["17:25", "18:15"]] },
+    "faith": { "timezone": "America/Toronto", "weekday": [["06:20", "07:05"], ["18:05", "19:00"]], "weekend": [["07:50", "08:40"], ["19:20", "20:15"]] },
+    "travel": { "timezone": "America/Toronto", "weekday": [["12:10", "12:55"], ["19:00", "19:50"]], "weekend": [["08:20", "09:15"], ["17:55", "18:50"]] },
+    "family": { "timezone": "America/Toronto", "weekday": [["06:35", "07:15"], ["20:55", "21:45"]], "weekend": [["08:50", "09:40"], ["19:40", "20:35"]] },
+    "relationships": { "timezone": "America/Toronto", "weekday": [["12:50", "13:35"], ["20:25", "21:20"]], "weekend": [["11:05", "12:00"], ["20:00", "20:55"]] },
+    "career": { "timezone": "America/Toronto", "weekday": [["07:45", "08:30"], ["17:35", "18:25"]], "weekend": [["10:05", "11:00"], ["18:15", "19:05"]] },
+    "growth": { "timezone": "America/Toronto", "weekday": [["08:15", "09:00"], ["21:15", "22:05"]], "weekend": [["08:05", "09:00"], ["18:45", "19:40"]] },
+    "community": { "timezone": "America/Toronto", "weekday": [["11:50", "12:35"], ["18:40", "19:30"]], "weekend": [["09:55", "10:50"], ["16:10", "17:05"]] },
+    "stories": { "timezone": "America/Toronto", "weekday": [["10:20", "11:10"], ["19:50", "20:45"]], "weekend": [["11:30", "12:20"], ["18:25", "19:20"]] }
+  }
+}

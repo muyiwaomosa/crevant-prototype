@@ -66,8 +66,13 @@ It needs a launch founder and an active sample creator. Test 730 runs it embedde
 - `ops.connections` (the North Star, activation, retention, acquisition cohorts, creator insights) leaves sample creators and synthetic accounts out, as it already left out the official account. Every organic figure built on it is class 1.
 - `app_founder_overview` and `app_founder_activation` leave managed accounts out of their organic figures. They report class 2 apart (`sample_creators`, `consumer_with_sample_creators`) and class 3 apart (`synthetic`: always 0 outside a rehearsal).
 - `app_founder_reporting_classes(p_days)` gives every engagement fact, net points and settled value by class, plus the class 3 isolation check.
+- **Founder activity (F13, migration `20270124000000_founder_reporting_identity.sql`).** The founder's own behaviour stays in classes 1 and 2, and is identifiable within them. `app_founder_reporting_classes` also returns `founder_activity`:
+  - per fact and class: `by_founder` (the founder acting), `with_founder_content` (other accounts with the founder's own content) and `excluding_founder` (the founder on neither side). The three add up to the class's events;
+  - this week's North Star pairs per class: `founder_dependent` (the founder on either side) and `excluding_founder`.
+
+  The founder is the account in the founder cohort (`ops.member_access`), the same identification as `social.current_founder()` and the North Star's `founder_dependent` flag. Every figure the function already returned is unchanged. The North Star, the class rules and every reward, settlement and qualification rule are unchanged. No new rewards engine.
 - Owner views: `analytics.engagement_facts` and `analytics.sample_creator_engagement`.
-- Creator insights are computed once (`ops.creator_insights`). The member's `app_creator_insights` answer is unchanged.
+- Creator insights are computed once (`ops.creator_insights`). The member's `app_creator_insights` answer is unchanged, apart from the small-count minimums applied on the server since `20270124100000` (section 9).
 - **Reward and settlement computation is never filtered by class.** That is D5: genuine members earn normally.
 
 ## 5. Activation and retention measures (R3.4)
@@ -85,6 +90,12 @@ SQL views in `analytics` (owner only), each for class 1, class 2 and the total. 
 | `follow_share_by_week` | Genuine members' follows to genuine creators (class 1) and to sample creators (class 2) by Toronto week, with the genuine share. |
 
 The founder reads them through `app_founder_activation_measures()`.
+
+The founder is never a measured member here. Genuine members' activity with the founder's own content still counts in class 1 and the total. Since `20270124000000` (F13), `app_founder_activation_measures()` also returns `founder_activity`, for class 1:
+
+- members who engaged with the founder's content;
+- follows, and follows to the founder;
+- members activated within 7 days, with and without the founder (`class_1_activated_7d_excluding_founder` counts only follows and qualified views of other creators).
 
 ## 6. Rollback (staging only)
 
@@ -107,13 +118,48 @@ It refuses, changing nothing, in any of these cases:
 
 It is tested by `scripts/db/rollback-sample-economics-test.sh` (in `scripts/db/rollback-test.sh`). That test also checks the five restored functions against fingerprints taken from a database where the migration was never applied.
 
+`scripts/db/staging-rollback-founder-reporting-identity.sql` (phrase `REMOVE STAGING FOUNDER REPORTING IDENTITY`) undoes `20270124000000`. It restores the two report functions and the two founder descriptions exactly as `20270122000000` wrote them, then removes the record. It refuses while a later migration is recorded. It is tested by `scripts/db/rollback-founder-reporting-identity-test.sh` (in `scripts/db/rollback-test.sh`, which runs it ahead of the sample economics rollback).
+
+`scripts/db/staging-rollback-creator-insights-thresholds.sql` (phrase `REMOVE STAGING CREATOR INSIGHTS THRESHOLDS`) undoes `20270124100000`. It restores `app_creator_insights` exactly as `20270122000000` wrote it (with the comment of `20261210000000` and its grants), drops `ops.creator_insights_thresholded`, then removes the record. It refuses while a later migration is recorded. It is tested by `scripts/db/rollback-creator-insights-thresholds-test.sh` (first in `scripts/db/rollback-test.sh`).
+
 ## 7. Tests
 
 - `supabase/tests-local/730_sample_economics_isolation.sql` covers D5, R3.1, R3.2 (with the acceptance script embedded), R3.3 and R3.4.
 - `supabase/tests/090_sample_economics_isolation.sql` contains catalog checks, safe on staging.
+- `supabase/tests-local/750_founder_reporting_identity.sql` covers F13 (the founder's share in both reports, adding up, the North Star unchanged) and the viewed-state exceptions as members and the founder see them.
+- `supabase/tests/093_creator_insights_thresholds.sql` (staging safe) pins the server minimums at every boundary (0, 1, 4, 5 and 6) on made-up input, and that `app_creator_insights` answers only the caller's own insights. `supabase/tests-local/760_creator_insights_thresholds.sql` checks the same on real follows and views (4, 5 and 6 followers who viewed), per creator.
+- `supabase/tests/092_founder_reporting_identity.sql` contains catalog checks, safe on staging: F13, the two viewed-state exceptions (owner only, no person named, members only their own insights, no settlement, qualification or rewards function calls them) and F10 to F12 (the refresh runs the existing check; no `sim` function treats sample creators apart; 40/20/40).
 
-## 8. Founder decisions not taken here
+## 8. Founder decisions
 
-- **Fan pool share of sample creator revenue.** Simulated ad revenue attributed to sample creator content feeds the same fan pool as all other revenue (20%, unchanged), so genuine members share it. Should it?
-- **Weight of points earned on sample creators.** Genuine members' points earned on sample creators carry the same weight in the pool as points earned on genuine creators. D5 implies they should, and that is unchanged.
-- **Who is in class 3.** Test accounts and the official account are class 3. The founder's own behaviour stays in classes 1 and 2, as founder-dependent figures already are.
+- **F10, sample creators and qualification.** Sample creators go through the existing creator qualification journey: the same goals, counted on eligible members' behaviour, then the founder's review. Nothing qualifies them automatically. A sample creator never signs in, so the check runs only when the owner runs `ops.sample_creator_earnings_refresh`.
+- **F11, fan pool share of sample creator revenue.** Approved. Simulated ad revenue attributed to sample creator content feeds the same fan pool as all other revenue (20%, unchanged), so genuine members share it. Synthetic revenue exists only inside a rehearsal, which always rolls back.
+- **F12, weight of points earned on sample creators.** Approved. Genuine members' points earned on sample creators carry the same weight in the pool as points earned on genuine creators. No settlement or points function tells them apart.
+- **F13, the three reporting classes.** Approved. Test accounts and the official account are class 3. The founder's own behaviour stays in classes 1 and 2, and is shown apart within them (`founder_activity`, sections 4 and 5).
+
+## 9. Viewed-state safeguard (SP-ACT-001 condition)
+
+Viewed state (`social.post_views`, `social.post_opens`) is read only inside the social core, with two exceptions, both owner only. `supabase/tests-local/067_viewed_state.sql:421-427` allows exactly these two:
+
+| Reader | Grants | Output | Callers |
+|---|---|---|---|
+| `ops.creator_insights(creator, days)` | Owner only: revoked from `public`, `anon`, `authenticated` and `service_role` (`20270122000000_sample_economics_isolation.sql:449`). | Counts for one creator, never a person: followers reached (`:401-407`), returning viewers (`:422-425`), views per own post in the top 3 (`:409-417`); follows per source (`:397-399`) come from follow events, not viewed state. | `app_creator_insights` (the member, for themselves only, through `social.current_member()`) and `ops.sample_creators_report` (`:774`, the founder's view of a sample creator, through `app_founder_sample_creators`, founder only). |
+| `analytics.activation_member_rows()` | Owner only (`:1093`); the views over it, `analytics.activation_members`, `activation_measures` and `activation_by_link`, are owner only too (`:1098`, `:1127`, `:1139`). | One row per genuine member and class: first follow, view, qualified view, Clique join, points and post, with flags (`:1032-1091`). No post, creator or viewer column. | `ops.activation_measures_report`, which the founder reads as aggregates through `app_founder_activation_measures()`. |
+
+`app_creator_insights` is the only member entry point (`20261210000000_intelligence.sql:194-195`: not `anon`, `authenticated` only).
+
+**No financial use.** Nothing that settles, qualifies, decides eligibility, or awards points or rewards calls either reader. `supabase/tests/092_founder_reporting_identity.sql` pins the callers.
+
+**Server minimums (`20270124100000_creator_insights_thresholds.sql`).** Until this migration, the app hid small counts but a direct call of `app_creator_insights` returned them raw. With one follower, `"reached": 1` would say that this follower viewed a post. The member's answer now applies, on the server, the same minimums the app applies, so what a member sees does not change:
+
+| Figure | Server (`ops.creator_insights_thresholded`, `:47-84`) | The app's rule it mirrors |
+|---|---|---|
+| `attention.reached`, `retention.returning`, `retention.connections_this_week`, `retention.connections_last_week` | 0 stays 0; 1 to 4 is `null`; 5 and above unchanged. `people_minimum: 5` | `peopleFigure`: 0, "Fewer than 5", or the count; `PEOPLE_MINIMUM = VIEWER_THRESHOLD = 5` (`src/app/insights.tsx:274-281`, used at `:501-502`, `:510`, `:628-629`; `src/app/api.ts:2484`) |
+| `attention.sources` | A source below the minimum, and any `other`, is folded into `other`; `other` is left out while it is itself below the minimum. `follow_source_minimum` = `ops.follow_source_minimum()` (default 5; 5 when outside 1 to 100) | `suppressFollowSources` with `followSourceMinimum` (`src/app/privacyThresholds.ts:26-56`), applied at `src/app/insights.tsx:504` with `app_my_audience`'s minimum, which is the same database value |
+| `attention.top_posts` | A post with fewer than 5 views is left out, keeping the order | `withThresholdedTopPosts` (`src/app/api.ts:2484-2489`) and the hub's fallback list (`src/app/insights.tsx:548`) |
+
+Followers, new followers, Clique, posts, active supporters, ad figures and simulated money are unchanged. The app shows them as they are.
+
+- The wrapper keeps its signature, return type, security definer, empty search path and grants (`:88-104`).
+- `ops.creator_insights` is unchanged, so the founder's sample creator report keeps raw counts.
+- The new helper is immutable, reads nothing and is owner only.

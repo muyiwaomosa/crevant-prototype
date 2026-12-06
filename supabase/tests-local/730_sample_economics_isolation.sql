@@ -334,8 +334,10 @@ begin
                      and (pg_temp.q('0001', 'select public.app_founder_overview()') #>> '{synthetic,facts_with_synthetic_accounts}')::int = 0, 'class 3 is empty outside a rehearsal');
 
   -- Creator insights: computed once; the member's own answer is the shared computation.
-  perform pg_temp.ok(pg_temp.q('0004', 'select public.app_creator_insights(7)') = ops.creator_insights(pg_temp.u('0004'), 7)
-                     and (pg_temp.q('0004', 'select public.app_creator_insights(7)') #>> '{retention,connections_this_week}')::int
+  -- (Small counts suppressed on the server since 20270124100000: the member's answer is the raw one, thresholded.)
+  perform pg_temp.ok(pg_temp.q('0004', 'select public.app_creator_insights(7)')
+                       = ops.creator_insights_thresholded(ops.creator_insights(pg_temp.u('0004'), 7), ops.follow_source_minimum())
+                     and (ops.creator_insights(pg_temp.u('0004'), 7) #>> '{retention,connections_this_week}')::int
                          = (select count(*) from ops.connections(ops.week_start(now()), now()) c where c.creator = pg_temp.u('0004')),
                      'app_creator_insights answers ops.creator_insights, with ops.connections'' pairs for a genuine creator');
   perform pg_temp.ok(not (pg_temp.q('0004', 'select public.app_creator_insights(7)') #>> '{money}' ~ 'revenue_cents'), 'insights never show revenue');

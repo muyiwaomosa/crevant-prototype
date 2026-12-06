@@ -8114,6 +8114,44 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     await waitFor(() => expect(metricText(z.getByTestId('hub-followers-reached'))).toBe('0'))
   })
 
+  it('20270124100000: the server suppresses small counts itself (null, people_minimum) and the hub reads exactly as before', async () => {
+    const f = fakeApi()
+    const i = creatorInsightsFixture()
+    // What the server answers for the fixture since 20270124100000: returning 4 and last week's 3 are null, sources
+    // below 5 are folded and dropped, top posts with 5 or more views stay.
+    f.intel.creator = {
+      ...i,
+      people_minimum: 5,
+      follow_source_minimum: 5,
+      attention: { ...i.attention, sources: {} },
+      retention: { ...i.retention, returning: null, connections_last_week: null },
+    }
+    renderApp('/app/insights', f.api)
+    const audience = within(await screen.findByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(audience.getByTestId('hub-followers-reached'))).toBe('6'))
+    expect(audience.getByTestId('coverage-vs-reach').textContent).toBe('6 of 10 followers saw a post.')
+    expect(metricText(audience.getByTestId('hub-returning'))).toBe('Fewer than 5')
+    expect(audience.getByTestId('follow-sources').textContent).toMatch(/Shown once at least 5 new followers come from one place/)
+    const content = within(screen.getByTestId('hub-view-content'))
+    expect(content.getByTestId('top-posts').textContent).toMatch(/Budget tips.*6 reached/)
+    expect(content.getByTestId('change-engaged').textContent).toBe('Engaged followers this week5Fewer than 5 last week')
+    cleanup()
+    // A small reach: null from the server reads Fewer than 5, with no ring or share, as a raw 3 did.
+    f.intel.creator = { ...i, people_minimum: 5, attention: { ...i.attention, reached: null }, retention: { ...i.retention, returning: null } }
+    renderApp('/app/insights', f.api)
+    const a = within(await screen.findByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(a.getByTestId('hub-followers-reached'))).toBe('Fewer than 5'))
+    expect(metricText(a.getByTestId('hub-returning'))).toBe('Fewer than 5')
+    expect(a.queryByTestId('reach-ring')).toBeNull()
+    expect(a.queryByTestId('coverage-vs-reach')).toBeNull()
+    // The story rules never print a suppressed count or a share worked out from it.
+    const st = { ...i, people_minimum: 5, attention: { ...i.attention, reached: null }, retention: { ...i.retention, returning: null, connections_last_week: null } }
+    expect(attentionStory(st).happened).toBe('Every post was available to all 10 followers. Fewer than 5 of them saw at least one.')
+    expect(attentionStory(st).means).not.toMatch(/% of followers/)
+    expect(retentionStory(st).happened).toBe('5 followers connected with your posts this week (commented, saved, reposted, shared or opened one).')
+    expect(retentionStory(st).means).toMatch(/Fewer than 5 returned on more than one day/)
+  })
+
   it('Insights never hides a view: with nothing yet each says "Not measured yet" and how to start', async () => {
     const f = fakeApi()
     const empty = creatorInsightsFixture()
