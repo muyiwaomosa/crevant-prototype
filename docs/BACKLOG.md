@@ -41,6 +41,7 @@ deployments and acceptance gates.
 | Publish the photo privacy wording | 5.3 | draft in `docs/PRIVACY-NOTICE-PILOT-PHOTOS-DRAFT.md`, with notes for review; publish with the feedback wording **before external invitations** |
 | A workflow to run the photo cleanup schedule script | 5.3 | today the founder runs it once with psql (`docs/PHOTOS.md`); a manual staging workflow could replace that |
 | Photo full copy at 1280 px | 5.3 | only if the hosted processing check fails at 1600 px |
+| Recover an incomplete registration | Production onboarding, Dec 5 2026 | a signed-in account with no membership and no sign-up record (no link code, 18+ confirmation or policy acceptance) can't finish joining today; the founder deletes it and the person registers again. Members should recover on their own: a "finish joining" step that asks for the link, the 18+ confirmation and the current policies, records acceptance at the time it is given (not the account's creation time), and keeps referral attribution and every registration check. Accounts created in the Supabase dashboard skip the account creation hook, so onboarding goes only through invitation and referral links |
 
 ## After SP-UX-003 (founder, Dec 5, 2026; not in this release)
 

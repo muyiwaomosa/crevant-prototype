@@ -34,8 +34,10 @@ const BEFORE_RELEASE_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fix
 const BEFORE_WAVE2_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-wave2-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 const LATER = Object.fromEntries(Object.entries(BEFORE_WAVE2_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270116000000'))
 // Entries for migrations written after the Wave 2 release (SP-UX-003 D7, 20270118100000, onwards): ahead of member
-// Production in every scenario below too, read from the repository's allowlist.
-const AFTER_WAVE2 = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270117000000'))
+// Production in every scenario below too. Read from the allowlist as it stood before the SP-UX-003 apply was recorded
+// (scripts/fixtures/members-before-sp-ux-003-release).
+const BEFORE_SP_UX_003_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp-ux-003-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const AFTER_WAVE2 = Object.fromEntries(Object.entries(BEFORE_SP_UX_003_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270117000000'))
 const preApplyAllowlist = {
   ...Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000'))),
   ...LATER,
@@ -110,7 +112,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270117000000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270118100000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -282,8 +284,9 @@ test('the member Production release: the recording PRs remove exactly the entrie
     assert.deepEqual([...new Set(Object.entries(left).filter(([k]) => !(k in LATER) && !(k in AFTER_WAVE2)).map(([, e]) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
     // The allowlist left after that apply recording PR, until the Wave 2 apply was recorded.
     assert.deepEqual(Object.keys(BEFORE_WAVE2_ALLOWLIST).sort(), Object.keys(left).filter((k) => !(k in AFTER_WAVE2)).sort())
-    // The repository's allowlist now: that one without the Wave 2 entries (20270117000000, applied Dec 5).
-    assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).filter((k) => !(k in LATER)).sort())
+    // The repository's allowlist now: that one without the Wave 2 entries (20270117000000, applied Dec 5) and the
+    // SP-UX-003 entries (20270118100000, applied Dec 5).
+    assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(left).filter((k) => !(k in LATER) && !(k in AFTER_WAVE2)).sort())
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -298,4 +301,18 @@ test('recording the Wave 2 apply makes exactly its entries stale', () => {
   assert.deepEqual(stale, Object.keys(LATER).sort())
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual([...new Set(Object.values(realAllowlist).filter((e) => !Object.values(AFTER_WAVE2).includes(e)).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+})
+
+// The SP-UX-003 member Production apply (20270118000000 and 20270118100000, Dec 5, 2026; apply #52, check #53):
+// recording it makes exactly the three Discover D7 entries stale, and nothing else is ahead of member Production but
+// the held waitlist calls.
+test('recording the SP-UX-003 apply makes exactly its entries stale', () => {
+  assert.deepEqual(Object.keys(AFTER_WAVE2).sort(), ['app_discover_people_cards', 'app_discover_topic_posts', 'app_discover_topics'])
+  assert.deepEqual(Object.keys(BEFORE_SP_UX_003_ALLOWLIST).sort(), [...Object.keys(realAllowlist), ...Object.keys(AFTER_WAVE2)].sort())
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...AFTER_WAVE2 } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(AFTER_WAVE2).sort())
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
 })
