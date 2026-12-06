@@ -216,7 +216,7 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   'markViewed', 'noteOpen', 'noteSearch', 'noteSearchSelection', 'adFor', 'adEvent', 'markNoticesRead', 'dismissOfficial',
   // profile, settings and requests
   'saveProfile', 'saveDetails', 'setMyWebsite', 'setCreatorTopics', 'setPublicPreviews', 'setAdPreference', 'clearAdPreferences', 'removeAdExclusion', 'clearDiscoverRankingSettings',
-  'uploadAvatar', 'removeAvatar', 'uploadCover', 'setCoverFocus', 'removeCover', 'attestAdult', 'acceptCurrentPolicies',
+  'uploadAvatar', 'removeAvatar', 'uploadCover', 'setCoverFocus', 'removeCover', 'attestAdult', 'acceptCurrentPolicies', 'finishJoining',
   'report', 'appeal', 'sendFeedback', 'requestAdvertising', 'submitMemberRequest', 'withdrawMemberRequest', 'myReferralCode',
 ])
 

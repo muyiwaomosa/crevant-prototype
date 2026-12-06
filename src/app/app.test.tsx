@@ -2,7 +2,7 @@
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { PublicPostPage } from '../public/PublicPostPage'
@@ -82,8 +82,12 @@ import {
   type PostConnectionScoreDetail,
   type TieredPost,
   type DiscoverEmptyReason,
+  type FinishJoiningInput,
+  type FinishJoiningOutcome,
+  type JoiningStatus,
+  type RegistrationOutcome,
 } from './api'
-import { MemberArea } from './MemberArea'
+import { MemberArea, joiningCode } from './MemberArea'
 import MemberRoutes from './MemberRoutes'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
 import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
@@ -251,6 +255,8 @@ function fakeApi(
   // SP-GAM-002: every new function is absent (null) unless a test sets it.
   // Policy re-acceptance (20261231200000): null (a database without it) unless a test sets a status.
   const policy = { status: null as null | { required: Record<string, string> | null; outstanding: string[] }, accepts: [] as Array<{ wording: string; versions: Record<string, string> }>, fail: null as null | string }
+  // SP-ACT-001 R1.6 (20270119000000): null (a database without it) unless a test sets a status.
+  const joining = { status: null as JoiningStatus | null, calls: [] as FinishJoiningInput[], outcome: 'active' as FinishJoiningOutcome, fail: null as null | string }
   // SP-UX-001 (20261231400000): null (a database without it) unless a test sets it.
   const ux = {
     milestones: null as MemberMilestones | null,
@@ -513,7 +519,7 @@ function fakeApi(
   const storage = { unused: 0, bytes: 0, plans: new Map<string, string>() }
   const shared = (id: string) => detailsOf(id).topics.filter((t) => detailsOf(meId).topics.includes(t)).length
   // Pilot membership (20261122000000): active unless a test says otherwise.
-  const access: { status: 'active' | 'none' | 'revoked' | 'expired' | 'attestation_required'; expiresAt: string | null } = { status: 'active', expiresAt: null }
+  const access: { status: 'active' | 'none' | 'revoked' | 'expired' | 'attestation_required'; expiresAt: string | null; registration?: RegistrationOutcome } = { status: 'active', expiresAt: null }
   // Pages on (time, id), newest first, like app_feed_page (20261130000000).
   const newestFirst = (a: { at: number; id: string }, b: { at: number; id: string }) => b.at - a.at || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0)
   const afterCursor = (p: { at: number; id: string }, c?: { createdAt: string; id: string }) =>
@@ -525,7 +531,7 @@ function fakeApi(
   const api: AppApi = {
     async accessState() {
       maybeFail('accessState')
-      return { status: access.status, expiresAt: access.expiresAt }
+      return { status: access.status, expiresAt: access.expiresAt, ...(access.registration ? { registration: access.registration } : {}) }
     },
     async attestAdult() {
       maybeFail('attestAdult')
@@ -1814,6 +1820,18 @@ function fakeApi(
       policy.status = { required: policy.status?.required ?? null, outstanding: [] }
       return policy.status
     },
+    async joiningStatus() {
+      return joining.status
+    },
+    async finishJoining(input) {
+      joining.calls.push(input)
+      if (joining.fail) throw new AppApiError(joining.fail)
+      if (joining.outcome === 'active') {
+        access.status = 'active'
+        delete access.registration
+      }
+      return joining.outcome
+    },
     // SP-UX-001 baseline (20261231400000): not deployed unless a test sets ux.milestones.
     async myMilestones() {
       return ux.milestones ? { ...ux.milestones } : null
@@ -2102,6 +2120,7 @@ function fakeApi(
     rewards,
     gam,
     policy,
+    joining,
     ux,
     progression,
     governance,
@@ -12259,5 +12278,108 @@ describe('the loyalty member experience (L1 to L7)', () => {
     const text = TOUR_STEPS.map((s) => s.body(f)).join(' ')
     expect(text).not.toMatch(/count five times|after 24 hours|daily limit|limits apply|Saves, meaningful comments/i)
     expect(text).toContain('You can have up to 25.')
+  })
+})
+
+describe('SP-ACT-001 R1.6: finishing joining (20270119000000)', () => {
+  const versions = () => Object.fromEntries(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version]))
+  const CODE = '0123456789abcdef'
+  beforeEach(() => window.localStorage.clear())
+
+  it('without the function (member Production before the migration), the no-access screen is as before', async () => {
+    const { api, access } = fakeApi()
+    access.status = 'none'
+    access.registration = 'link_required'
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: "Your pilot access isn't active" })).toBeTruthy()
+    expect(screen.getByTestId('no-pilot-access').getAttribute('data-registration')).toBe('link_required')
+    expect(screen.queryByTestId('finish-joining')).toBeNull()
+  })
+
+  it('documents required since sign-up, without the function, reads as try again (never as a dead end)', async () => {
+    const { api, access } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    renderApp('/app', api)
+    expect((await screen.findByTestId('no-pilot-access')).getAttribute('data-registration')).toBe('retry')
+  })
+
+  it.each(['full', 'paused', 'closed', 'referrer_limit', 'retry'] as const)('a %s claim keeps the no-access screen (nothing to finish)', async (registration) => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = registration
+    joining.status = { required: null, adultAttested: true, member: false }
+    renderApp('/app', api)
+    expect((await screen.findByTestId('no-pilot-access')).getAttribute('data-registration')).toBe(registration)
+  })
+
+  it('an account with no link enters a code, confirms 18+, accepts the current documents and is in', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'link_required'
+    joining.status = { required: versions(), adultAttested: false, member: false }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText('Enter the invitation or referral code from your link, or open the link again.')).toBeTruthy()
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: `https://splitpost.example/register/${CODE.toUpperCase()}` } })
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText('Please confirm that you are at least 18 years old and have reached the age of majority where you live.')).toBeTruthy()
+    fireEvent.click(within(box).getByTestId('finish-joining-adult'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText('Please confirm that you have read and agree to the documents.')).toBeTruthy()
+    expect(joining.calls).toHaveLength(0)
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    await waitFor(() => expect(screen.queryByTestId('finish-joining')).toBeNull())
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: versions() }])
+  })
+
+  it('documents required since sign-up: no 18+ question for an account that confirmed it, and no documents sent when none are required', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'invalid'
+    joining.status = { required: null, adultAttested: true, member: false }
+    joining.outcome = 'full'
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    expect(within(box).queryByTestId('finish-joining-adult')).toBeNull()
+    expect(within(box).queryByTestId('finish-joining-accept')).toBeNull()
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    // The claim's refusal, in the members area's words; the member stays on the step.
+    expect(await within(box).findByText('The pilot is full for now. Please try again later, or join the waitlist.')).toBeTruthy()
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: null }])
+  })
+
+  it('required versions this app does not publish: no form, a reload message', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    joining.status = { required: { ...versions(), terms: '9.9-interim' }, adultAttested: true, member: false }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    expect(within(box).getByText(/documents are being updated/)).toBeTruthy()
+    expect(within(box).queryByRole('button', { name: 'Finish joining' })).toBeNull()
+  })
+
+  it('documents that changed while the page was open say so', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    joining.status = { required: versions(), adultAttested: true, member: false }
+    joining.fail = 'versions_changed'
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText("Splitpost's documents were just updated. Reload the page to see the current versions.")).toBeTruthy()
+  })
+
+  it('reads a code from a pasted link or the code alone', () => {
+    expect(joiningCode(` https://x.example/register/${CODE.toUpperCase()}/ `)).toBe(CODE)
+    expect(joiningCode(CODE)).toBe(CODE)
+    expect(joiningCode('   ')).toBeNull()
   })
 })

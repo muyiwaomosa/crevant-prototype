@@ -220,6 +220,10 @@ declare
   creator_post_labels text[] := array['app_post_creator_labels', 'app_post_label_options', 'app_set_post_labels'];
   -- SP-UX-003 D7 (20270118100000): Discover's topics, a topic's posts and the People cards (signed-in members, own view).
   discover_d7 text[] := array['app_discover_people_cards', 'app_discover_topic_posts', 'app_discover_topics'];
+  -- SP-ACT-001 Release 1 (20270119000000): the link status and funnel recording (visitors too), finishing joining
+  -- (signed-in accounts without membership) and the founder's funnel view (checked in 087).
+  registration_journey text[] := array['app_finish_joining', 'app_founder_registration_funnel', 'app_joining_status',
+                                       'app_record_funnel_event', 'app_registration_link_status'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -367,6 +371,9 @@ begin
   if to_regprocedure('public.app_founder_settlements()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || array['app_founder_settlements']) x);
   end if;
+  if to_regprocedure('public.app_finish_joining(text, boolean, text, text, jsonb)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || registration_journey) x);
+  end if;
   select coalesce(array_agg(p.proname::text order by p.proname), '{}') into found
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'app\_%';
@@ -384,8 +391,12 @@ begin
     if not ('search_path=""' = any (coalesce(f.proconfig, '{}')) or 'search_path=' = any (coalesce(f.proconfig, '{}'))) then
       raise exception 'FAIL: public.% does not pin an empty search_path (%)', f.proname, f.proconfig;
     end if;
-    -- The single exception (20261204000000): the read-only public preview.
-    if has_function_privilege('anon', f.oid, 'EXECUTE') and f.oid <> coalesce(to_regprocedure('public.app_public_post(uuid, text)'), 0::oid) then
+    -- The exceptions: the read-only public preview (20261204000000), and (20270119000000) the coarse
+    -- registration link status and the funnel step recorder, both checked in 087.
+    if has_function_privilege('anon', f.oid, 'EXECUTE')
+       and f.oid not in (coalesce(to_regprocedure('public.app_public_post(uuid, text)'), 0::oid),
+                         coalesce(to_regprocedure('public.app_registration_link_status(text)'), 0::oid),
+                         coalesce(to_regprocedure('public.app_record_funnel_event(text, text, text)'), 0::oid)) then
       raise exception 'FAIL: anonymous visitors can call public.%', f.proname;
     end if;
     if not has_function_privilege('authenticated', f.oid, 'EXECUTE') then
@@ -592,7 +603,9 @@ begin
                -- and (20261231300000) whether the signed-in member has one outstanding (check 050).
                -- And (20270115000000) the provisional minimum of follow sources a creator may see,
                -- a non-member configuration value, read only through ops.follow_source_minimum (check 081).
-               and regexp_replace(p.prosrc, 'ops\.(follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
+               -- And (20270119000000) the registration funnel, only through ops.registration_funnel_record (write
+               -- one allow-listed step, nothing personal) and ops.registration_funnel_report (counts, founder only) (check 087).
+               and regexp_replace(p.prosrc, 'ops\.(registration_funnel_record|registration_funnel_report|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).

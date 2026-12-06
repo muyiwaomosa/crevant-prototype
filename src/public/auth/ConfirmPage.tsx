@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { AuthCard, Message, Unavailable } from './AuthUi'
+import { clearFunnelSession, recordFunnelEvent } from '../../app/registrationFunnel'
 
 export type EmailLinkType = 'invite' | 'recovery' | 'email'
 export type EmailLink = { tokenHash: string; type: EmailLinkType }
@@ -85,11 +86,19 @@ export function ConfirmPage() {
     if (!client || !link || state === 'verifying' || state === 'verified') return
     setState('verifying')
     const { error } = await client.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
+    const expired = !!error && (error.code === 'otp_expired' || error.status === 403)
+    // SP-ACT-001 R1.8, sign-up links only: confirmed (then this tab's funnel id is forgotten) or expired.
+    // Best effort, kept only while the founder's switch is on, and never delays the next page.
+    if (link.type === 'email' && (!error || expired)) {
+      void recordFunnelEvent(client, error ? 'link_expired' : 'confirmed', error ? 'expired' : null).finally(() => {
+        if (!error) clearFunnelSession()
+      })
+    }
     if (!error) {
       setState('verified')
       return
     }
-    setState(error.code === 'otp_expired' || error.status === 403 ? 'expired' : 'failed')
+    setState(expired ? 'expired' : 'failed')
   }
 
   return (
