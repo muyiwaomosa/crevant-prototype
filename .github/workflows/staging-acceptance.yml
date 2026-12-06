@@ -1,0 +1,244 @@
+name: Staging acceptance
+
+# SP-ACT-001 acceptance on staging (docs/sp-act-001/STAGING-APPLY.md section 3), started by hand.
+#
+#   sql      scripts/db/staging-acceptance.sh: every script in scripts/db/staging-acceptance/MANIFEST, each one
+#            transaction that is always rolled back (a static guard refuses any script that could keep a change,
+#            before anything connects). Rows 8, 14 to 18 and 22 to 26 as the database proves them.
+#   browser  e2e/hosted/sp-act-001.hosted.cjs against the hosted staging app, desktop and mobile, as test accounts
+#            seeded for this run only (scripts/db/staging-acceptance-accounts.sql) and always removed at its end.
+#   all      both, sql first (the browser suite runs only once the SQL suite has passed).
+# Results go to the run summary; the browser suite's screenshots and results are a short-lived artifact.
+#
+# Safeguards:
+#   * Started by hand only, from the protected staging branch at a verified, reviewed commit, by the repository
+#     owner (actor and triggering actor); the staging environment and its secrets only. Nothing here exists for
+#     member Production, and no Production workflow, secret or configuration refers to it
+#     (scripts/staging-acceptance.test.mjs).
+#   * The connection must be the hard-coded staging project, typed again to confirm, with full TLS certificate
+#     verification (scripts/db/verify-staging-target.sh). The SQL refuses any database marked as member Production
+#     and any whose launch founder isn't STAGING_FOUNDER_ACCOUNT_ID.
+#   * The test accounts' password is made for each run, masked, stored only as a bcrypt hash and never printed;
+#     the accounts are removed whatever happens, and the run fails if any is left.
+#   * The Vercel protection bypass (STAGING_VERCEL_BYPASS_SECRET, staging environment only) is given to the one
+#     browser step, masked; the browser script sends it to the approved staging host only, never to Supabase or
+#     anywhere else, and records screenshots only.
+#   * Shares the staging database queue, so it never overlaps a deploy, rollback or fixture run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both"
+        type: choice
+        options:
+          - all
+          - sql
+          - browser
+        default: all
+        required: true
+      confirm_project_ref:
+        description: "Type the staging project reference to confirm: kpudeppgokpjhvaqrprn"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-database-staging
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may ever touch. Changing it requires a reviewed PR.
+  EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn
+  # The one hosted app the browser suite may open. Changing it requires a reviewed PR.
+  STAGING_URL: https://splitpost-app-git-staging-crevant.vercel.app
+
+jobs:
+  # No environment and no secret: refuses at once a run that is not on a verified, reviewed staging commit.
+  release-commit:
+    name: The run is on a verified, reviewed staging commit
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+  sql:
+    name: SQL acceptance (rolled back)
+    needs: release-commit
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project, with full TLS verification
+        if: inputs.suite != 'browser'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - name: Run the SQL acceptance (every script rolled back)
+        if: inputs.suite != 'browser'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          [ -n "$STAGING_FOUNDER_ACCOUNT_ID" ] || { echo "::error::The staging environment secret STAGING_FOUNDER_ACCOUNT_ID is not set. Nothing was run."; exit 1; }
+          STAGING_ACCEPTANCE_SUMMARY="$GITHUB_STEP_SUMMARY" scripts/db/staging-acceptance.sh
+
+  browser:
+    name: Hosted browser acceptance (desktop and mobile)
+    needs: [release-commit, sql]
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+      PLAYWRIGHT_VERSION: 1.63.0
+      RESULTS_DIR: e2e-hosted-results
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project, with full TLS verification
+        id: target
+        if: inputs.suite != 'sql'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - uses: actions/setup-node@v4
+        if: inputs.suite != 'sql'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the pinned Playwright and Chromium
+        if: inputs.suite != 'sql'
+        run: |
+          set -euo pipefail
+          npm ci
+          npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+
+      - name: Make this run's test account password (masked, never printed)
+        if: inputs.suite != 'sql'
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "STAGING_ACCEPTANCE_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Seed the test accounts (any left from an earlier run removed first)
+        id: seed
+        if: inputs.suite != 'sql'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          [ -n "$STAGING_FOUNDER_ACCOUNT_ID" ] || { echo "::error::The staging environment secret STAGING_FOUNDER_ACCOUNT_ID is not set. Nothing was done."; exit 1; }
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
+
+      - name: Read the run's inputs (the creator's referral link, required documents, a sample creator)
+        id: inputs
+        if: inputs.suite != 'sql'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          q() { psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
+          {
+            echo "register_code=$(q "select l.code from ops.registration_links l join auth.users u on u.id = l.owner_id
+                                     where u.email = 'acceptance-creator@staging-acceptance.invalid' and l.revoked_at is null
+                                     order by l.created_at desc limit 1")"
+            echo "required_policies=$(q "select coalesce(ops.required_policies()::text, 'null')")"
+            echo "sample=$(q "select p.username || ' ' || x.id from ops.managed_accounts m join public.profiles p on p.id = m.user_id
+                              join lateral (select s.id from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
+                                            order by s.created_at desc limit 1) x on true
+                              where m.kind = 'sample_creator' and m.retired_at is null order by m.topic limit 1")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run the hosted browser acceptance
+        if: inputs.suite != 'sql'
+        env:
+          STAGING_VERCEL_BYPASS_SECRET: ${{ secrets.STAGING_VERCEL_BYPASS_SECRET }}
+          REGISTER_CODE: ${{ steps.inputs.outputs.register_code }}
+          REQUIRED_POLICIES: ${{ steps.inputs.outputs.required_policies }}
+          SAMPLE: ${{ steps.inputs.outputs.sample }}
+        run: |
+          if [ -z "$STAGING_VERCEL_BYPASS_SECRET" ]; then
+            echo "::error::The staging environment secret STAGING_VERCEL_BYPASS_SECRET is empty or not set, so the protected staging app cannot be opened. Nothing was run."
+            exit 1
+          fi
+          echo "::add-mask::$STAGING_VERCEL_BYPASS_SECRET"
+          export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
+          [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
+          node e2e/hosted/sp-act-001.hosted.cjs
+
+      - name: Remove the test accounts (always)
+        if: always() && inputs.suite != 'sql' && steps.target.outcome == 'success'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
+          left="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select count(*) from auth.users where email like '%@staging-acceptance.invalid' or raw_user_meta_data ->> 'staging_acceptance' = 'true'")"
+          if [ "$left" != 0 ]; then
+            echo "::error::$left acceptance account(s) are still on staging after removal. Run this workflow again, or scripts/db/staging-acceptance-accounts.sql with -v mode=remove."
+            exit 1
+          fi
+          echo "No acceptance account remains on staging."
+
+      - name: Write the results to the run summary
+        if: always() && inputs.suite != 'sql'
+        run: |
+          {
+            echo "### Hosted browser acceptance"
+            echo
+            if [ -f "$RESULTS_DIR/results.md" ]; then cat "$RESULTS_DIR/results.md"; else echo "No results (the browser acceptance did not run)."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the screenshots and results for a week
+        if: always() && inputs.suite != 'sql'
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-acceptance-browser
+          path: e2e-hosted-results/
+          retention-days: 7
+          if-no-files-found: ignore

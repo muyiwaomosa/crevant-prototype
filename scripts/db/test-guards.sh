@@ -434,10 +434,32 @@ rm -rf "$adir"
 # gate is as it began. Never committed open, never visible to another session
 # (scripts/db/staging-review-fixture-test.sh proves it). The next guard pins it
 # to exactly that pattern.
+# The same pattern, proposed Dec 6, 2026 and awaiting the founder's confirmation:
+# the staging acceptance helpers (scripts/db/staging-acceptance/accounts-lib.sql,
+# pg_temp.sa_gate), used by the SP-ACT-001 acceptance (always rolled back) and the
+# hosted browser test accounts (committed only once the gate is as it began). The
+# guard after next pins them to it.
 guard "no workflow or non-test script opens external member access" \
-  "[ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" .github scripts supabase/migrations supabase/tests supabase/tests-members | grep -vxE 'scripts/db/(local-open-launch-gate\\.sh|rollback-member-launch-gate-test\\.sh|members-workflow-test\\.sh|staging-review-fixture-test\\.sh|staging-review-fixture\\.sql)' )\" ]"
+  "[ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" .github scripts supabase/migrations supabase/tests supabase/tests-members | grep -vxE 'scripts/db/(local-open-launch-gate\\.sh|rollback-member-launch-gate-test\\.sh|members-workflow-test\\.sh|staging-review-fixture-test\\.sh|staging-review-fixture\\.sql|staging-acceptance/accounts-lib\\.sql)' )\" ]"
 guard "the staging review fixture opens the gate only in fx_grant, closes it there, and checks it before commit" \
   "f=scripts/db/staging-review-fixture.sql; [ \"\$(grep -c \"set_external_access('staging-review-fixture', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-fixture', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && awk '/create function pg_temp.fx_grant/{g=1} /create function pg_temp.fx_account/{g=0} g && /set_external_access/{n++} END{exit n!=2}' \$f && grep -q 'the launch gate is not as it began' \$f && ! grep -qE 'staging-review-fixture|staging_review_fixture' scripts/db/members-*.sh scripts/db/members-*.sql scripts/db/production-* .github/workflows/*production*"
+
+sa_gate_pinned() {
+  local f=scripts/db/staging-acceptance/accounts-lib.sql c
+  [ "$(grep -c "set_external_access('staging-acceptance', tru[e]" $f)" = 1 ] || return 1
+  [ "$(grep -c "set_external_access('staging-acceptance', false)" $f)" = 1 ] || return 1
+  [ "$(grep -cF "set_external_access('" $f)" = 2 ] || return 1
+  awk '/create function pg_temp.sa_gate/{g=1} /create function pg_temp.sa_grant/{g=0} g && /set_external_access/{n++} END{exit n!=2}' $f || return 1
+  # Its only callers, each checking before its end that the gate is as it began and its switches came in pairs.
+  [ "$(grep -rlE 'accounts-lib\.sql' scripts .github --include='*.sql' --include='*.sh' --include='*.yml' | grep -vxE "$f|scripts/db/test-guards\.sh" | sort | tr '\n' ' ')" \
+    = 'scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance/sp-act-001.sql ' ] || return 1
+  for c in scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance/sp-act-001.sql; do
+    grep -qF "is distinct from current_setting('sa.gate_open')" $c || return 1
+    grep -qF "count(*) filter (where e.action = 'external_access_opened')" $c || return 1
+  done
+  ! grep -qE 'staging-acceptance|staging_acceptance' scripts/db/members-*.sh scripts/db/members-*.sql scripts/db/production-* .github/workflows/*production*
+}
+guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its two callers check it before their end" sa_gate_pinned
 
 guard "the member deploy refuses membership recorded without the launch gate" \
   "grep -q 'Membership (20261122000000) is recorded without the launch gate (20261129000000)' $mw"
