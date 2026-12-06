@@ -15,6 +15,7 @@ import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/mem
 import type { ObservedSummaryConsent } from './api/preferences'
 import type { TaxonomyNode } from './api/taxonomy'
 import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, topicLimit, topicLimitProblem } from './preferencesModel'
+import { TUNE_AFTER_VISITS } from './progressive'
 
 /**
  * SP-MVP-EXT-001, 08-UX-PREVIEWS revision 3: Make Splitpost yours, What you
@@ -350,12 +351,25 @@ describe('first run with the switches on (SP-ACT-001 R1.10): only the optional i
   })
 
   for (const where of ['top', 'bottom'] as const) {
-    it(`"Skip for now" (${where}) is one tap: setup is finished with nothing new saved, and the member lands on Discover`, async () => {
+    it(`"Skip for now" (${where}) is one tap: setup is finished, the interests picked are kept, and the member lands on Discover`, async () => {
       const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
       renderAt('/app', api)
       await screen.findByTestId('first-run-interests')
       expect(screen.getAllByRole('button', { name: 'Skip for now' })).toHaveLength(2)
       fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Music' }))
+      fireEvent.click(screen.getByTestId(`interests-skip-${where}`))
+      expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+      expect(screen.queryByTestId('first-run-interests')).toBeNull()
+      // Skip puts off the rest of onboarding, not the member's choices: what they picked is saved, and nothing else.
+      expect(names(calls)).toEqual(['saveDetails'])
+      expect(calls[0][1]).toEqual({ identity: 'both', bio: 'Home cook', followReason: null, topics: ['food', 'music'] })
+    })
+
+    it(`"Skip for now" (${where}) with nothing picked saves no interests and still finishes setup`, async () => {
+      const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+      renderAt('/app', api)
+      await screen.findByRole('button', { name: 'Food' })
       fireEvent.click(screen.getByTestId(`interests-skip-${where}`))
       expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
       expect(names(calls)).toEqual(['saveDetails'])
@@ -690,6 +704,183 @@ describe('your profile: what a creator shows (08b) and the later background prom
     expect(screen.queryByTestId('creator-shows')).toBeNull()
     expect(screen.queryByTestId('background-prompt')).toBeNull()
     expect(calls).toEqual([])
+  })
+})
+
+// SP-ACT-001 R1.10 follow-ups (founder decisions): the prompts never block, wait exactly three Discover visits, are put
+// off per device, every moved question stays in Settings, and the prompts read only the member's own answers.
+describe('R1.10 follow-ups: in-context questions never block, are put off per device, and stay in Settings', () => {
+  it('no compulsory tour: first run ends on Discover with no tour, welcome or prompt to take one', async () => {
+    const { api } = makeApi({ features: ALL_ON, onboarded: false })
+    // A brand-new member: nothing about the tour or welcome on this device.
+    render(
+      <AuthProvider client={auth}>
+        <MemoryRouter initialEntries={['/app']}>
+          <Routes>
+            <Route path="/app/*" element={<MemberRoutes api={api} />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    fireEvent.click(await screen.findByTestId('interests-skip-top'))
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    await settle()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    expect(screen.queryByTestId('welcome')).toBeNull()
+  })
+
+  it('the intent prompt on Create never blocks composing or publishing: a post goes out while it is open and unanswered', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON })
+    ;(api as unknown as { createPost: AppApi['createPost'] }).createPost = async (body: string) => {
+      calls.push(['createPost', body])
+      return 'p-new'
+    }
+    renderAt('/app/new', api)
+    const intent = await screen.findByTestId('intent-prompt')
+    const box = screen.getByRole('textbox', { name: 'Write a post' }) as HTMLTextAreaElement
+    expect(box.disabled).toBe(false)
+    // The prompt comes after the composer, so it never sits between the member and Publish.
+    expect(box.compareDocumentPosition(intent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.change(box, { target: { value: 'Posting without answering anything' } })
+    const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement
+    expect(publish.disabled).toBe(false)
+    fireEvent.click(publish)
+    await waitFor(() => expect(calls).toContainEqual(['createPost', 'Posting without answering anything']))
+    // Nothing was asked of the member on the way, and nothing was saved for them.
+    expect(names(calls)).not.toContain('setIntroduction')
+  })
+
+  it('Tune For you shows from exactly the third Discover visit, and Not now puts it off on this device only', async () => {
+    expect(TUNE_AFTER_VISITS).toBe(3)
+    const { api, calls } = makeApi({ features: ALL_ON })
+    const visit = async () => {
+      cleanup()
+      renderAt('/app/discover', api)
+      await screen.findByRole('heading', { name: 'Discover', level: 1 })
+      await settle()
+      await settle()
+      return screen.queryByTestId('tune-discover')
+    }
+    expect(await visit()).toBeNull()
+    expect(await visit()).toBeNull()
+    const tune = await visit()
+    expect(tune).not.toBeNull()
+    fireEvent.click(within(tune!).getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByTestId('tune-discover')).toBeNull()
+    // Remembered on this device, as an interface preference: nothing about it is sent or saved for the member.
+    expect(window.localStorage.getItem(`splitpost.tip.tune.${ME.id}`)).toBe('later')
+    expect(calls).toEqual([])
+    expect(await visit()).toBeNull()
+    expect(await visit()).toBeNull()
+    // Another device (nothing stored): the visits are counted afresh there, and it is offered again on the third.
+    window.localStorage.clear()
+    expect(await visit()).toBeNull()
+    expect(await visit()).toBeNull()
+    expect(await visit()).not.toBeNull()
+  })
+
+  it('Not now on the Create prompts is remembered on this device for this member, and never sent to the server', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON })
+    renderAt('/app/new', api)
+    fireEvent.click(within(await screen.findByTestId('intent-prompt')).getAllByRole('button', { name: 'Not now' })[1])
+    fireEvent.click(within(await screen.findByTestId('sharing-prompt')).getAllByRole('button', { name: 'Not now' })[1])
+    expect(window.localStorage.getItem(`splitpost.tip.intent.${ME.id}`)).toBe('later')
+    expect(window.localStorage.getItem(`splitpost.tip.sharing.${ME.id}`)).toBe('later')
+    expect(names(calls)).toEqual([])
+    // The same device later: nothing is asked.
+    cleanup()
+    renderAt('/app/new', api)
+    await screen.findByRole('textbox', { name: 'Write a post' })
+    await settle()
+    await settle()
+    expect(screen.queryByTestId('intent-prompt')).toBeNull()
+    expect(screen.queryByTestId('sharing-prompt')).toBeNull()
+    // Another device: asked again, because the answer itself was never given.
+    cleanup()
+    window.localStorage.clear()
+    renderAt('/app/new', api)
+    expect(await screen.findByTestId('intent-prompt')).toBeTruthy()
+  })
+
+  it('every question that left first run has a path from Settings', async () => {
+    const { api } = makeApi({ features: ALL_ON })
+    renderAt('/app/settings', api)
+    const list = await screen.findByTestId('settings-list')
+    const href = (name: string) => within(list).getByRole('link', { name: new RegExp(name) }).getAttribute('href')
+    // Intent, what matters and its consents: Make Splitpost yours.
+    expect(href('Make Splitpost yours')).toBe('/app/settings/discover')
+    // What you share: its own row (creator_profiles on).
+    expect(href('What you share')).toBe('/app/settings/sharing')
+    // The tour and the welcome: Help & getting started.
+    expect(href('Help & getting started')).toBe('/app/help')
+    expect(within(list).getByTestId('settings-help').textContent).toMatch(/App tour/)
+    cleanup()
+    renderAt('/app/settings/discover', api)
+    const intro = await screen.findByTestId('yours-intro')
+    expect(within(intro).getByRole('button', { name: 'Create and share' })).toBeTruthy()
+    fireEvent.click(await screen.findByTestId('yours-matters-edit'))
+    press('Saving and building wealth')
+    expect((within(screen.getByTestId('focus-consent')).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+    // Interests, bio, picture and why follow: About you leads to Edit profile.
+    expect(screen.getByTestId('discover-settings-edit-interests').getAttribute('href')).toBe('/app/profile?edit=1')
+    cleanup()
+    renderAt('/app/settings/sharing', api)
+    expect(await screen.findByTestId('share-subjects')).toBeTruthy()
+    expect(screen.getByTestId('share-kinds')).toBeTruthy()
+    cleanup()
+    renderAt('/app/profile?edit=1', api)
+    expect(await screen.findByLabelText('Short bio')).toBeTruthy()
+    expect(screen.getByLabelText('Why should people follow you?')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Food' })).toBeTruthy()
+  })
+
+  it('with the switches off, interests and About you are still in Settings › Discover and interests', async () => {
+    const { api } = makeApi({ features: {} })
+    renderAt('/app/settings', api)
+    const list = await screen.findByTestId('settings-list')
+    expect(within(list).getByRole('link', { name: /Discover and interests/ }).getAttribute('href')).toBe('/app/settings/discover')
+    cleanup()
+    renderAt('/app/settings/discover', api)
+    expect((await screen.findByTestId('discover-settings-edit-interests')).getAttribute('href')).toBe('/app/profile?edit=1')
+  })
+
+  it("the prompts read only the member's own answers: myFocus and myCreatorProfile, and save only through setIntroduction", async () => {
+    const used = new Set<string>()
+    const calls: Call[] = []
+    const inner = fakePrefs(calls)
+    const prefs = new Proxy(inner, {
+      get(t, k: string) {
+        const v = (t as unknown as Record<string, unknown>)[k]
+        if (typeof v === 'function') used.add(k)
+        return v
+      },
+    }) as MemberPreferencesApi
+    const { api } = makeApi({ features: ALL_ON, prefs, calls })
+    renderAt('/app/new', api)
+    const intent = await screen.findByTestId('intent-prompt')
+    fireEvent.click(within(intent).getByRole('button', { name: 'Create and share' }))
+    fireEvent.click(within(intent).getByRole('button', { name: 'Save' }))
+    await screen.findByTestId('intent-saved')
+    for (let v = 1; v <= 3; v++) {
+      cleanup()
+      renderAt('/app/discover', api)
+      await screen.findByRole('heading', { name: 'Discover', level: 1 })
+      await settle()
+    }
+    // Discover's own Tune For you read happened (nothing chosen yet), through the member's own focus.
+    expect(await screen.findByTestId('tune-discover')).toBeTruthy()
+    // The member's own store only: never another member's creator profile, nothing written but their own answer.
+    // (The taxonomy is the published list of labels, the same for everyone, read elsewhere on these pages.)
+    expect([...used].filter((k) => k !== 'taxonomy').sort()).toEqual(['myCreatorProfile', 'myFocus', 'setIntroduction'])
+    expect(names(calls)).toEqual(['setIntroduction'])
+    // And in the source: no database call of its own, only these member-scoped calls of the preferences API.
+    const src = readFileSync(join(__dirname, 'progressive.tsx'), 'utf8')
+    // (Types only from the focus api module; never its functions, a client of its own, or another member's profile.)
+    expect(src).not.toMatch(/\.rpc\(|supabase|getSupabase|\bcreatorProfile\(|\.from\(/)
+    expect(src).not.toMatch(/^import (?!type )[^\n]*api\/focus['"]/m)
+    const methods = new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))
+    expect([...methods].sort()).toEqual(['myCreatorProfile', 'myFocus', 'setIntroduction'])
   })
 })
 

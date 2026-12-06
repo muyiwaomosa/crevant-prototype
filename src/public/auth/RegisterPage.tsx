@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { CAPTCHA_NEEDED, CaptchaBox, useCaptcha } from '../../auth/captcha'
@@ -17,6 +17,7 @@ import { REGISTRATION_MESSAGES } from '../../app/registrationMessages'
 import { recordFunnelEvent, type FunnelReason } from '../../app/registrationFunnel'
 import { registrationLinkStatus, type LinkStatus } from './linkStatus'
 import { ResendConfirmation, noteConfirmationSent, pendingSignUp, rememberPendingSignUp } from './emailRecovery'
+import { rememberJoiningDestination, storedJoiningDestination } from '../../auth/joiningDestination'
 
 /**
  * Controlled registration through an invitation or referral link
@@ -188,6 +189,10 @@ export function RegisterPage({
   useEffect(() => preloadMemberArea(), [])
   const { status, client } = useAuth()
   const { code: fromLink } = useParams()
+  // Where joining started (?next=, a members-area page on this site only): kept on this device, so the confirmed
+  // sign-up lands there after first run (ConfirmPage). Without one, any page kept earlier stays (sign in, a post).
+  const [params] = useSearchParams()
+  const [destination] = useState(() => rememberJoiningDestination(params.get('next')) ?? storedJoiningDestination())
   const captcha = useCaptcha()
   const [code, setCode] = useState<string | null>(() => storedRegistrationCode())
   const [email, setEmail] = useState(() => pendingSignUp()?.email ?? '')
@@ -454,7 +459,7 @@ export function RegisterPage({
           <Message tone="info">{REGISTER_EXISTING_HINT}</Message>
           <p className="text-center text-sm">
             Already confirmed?{' '}
-            <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
+            <Link to={destination ? `/sign-in?next=${encodeURIComponent(destination)}` : '/sign-in'} className="font-semibold text-brand-700 underline underline-offset-2">
               Sign in
             </Link>
           </p>

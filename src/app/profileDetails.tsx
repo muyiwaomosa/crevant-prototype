@@ -224,7 +224,8 @@ export function useTopics() {
 // ---------------------------------------------------------------------------
 // First run, after the name step (SP-ACT-001 R1.10, progressive onboarding):
 // one optional interests screen, then Discover. "Skip for now" is shown at the
-// top and the bottom, styled as an equal choice, and is one tap. Bio, picture,
+// top and the bottom, styled as an equal choice, and is one tap; it keeps any
+// interests already picked on the screen (founder decision, R1.10 follow-up). Bio, picture,
 // people to follow, intent, what you share and the optional consents are no
 // longer asked here: each appears later, where it matters (Discover, Create,
 // Settings, Profile). One account, one experience (BL-005): nobody is asked
@@ -264,8 +265,10 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
     }
     onDone()
   }
+  // Skip puts off the rest of onboarding, never the member's choices: interests already picked here are saved
+  // (none, if nothing was picked), and setup is finished either way.
   const skip = (where: 'top' | 'bottom') => (
-    <button type="button" onClick={() => void save(initial.topics)} disabled={busy} className={buttonClass('secondary')} data-testid={`interests-skip-${where}`}>
+    <button type="button" onClick={() => void save(chosen)} disabled={busy} className={buttonClass('secondary')} data-testid={`interests-skip-${where}`}>
       Skip for now
     </button>
   )

@@ -66,3 +66,14 @@ test('the rule catches a reader (self-test)', () => {
   }
   for (const sample of ['pageFocus()', "useFocus('x')", 'focusAreas: []', 'app_taxonomy', 'onFocus={x}', "new Event('focus')", 'setFocus((f) => f)']) assert.ok(!FORBIDDEN.test(sample), sample)
 })
+
+// SP-ACT-001 R1.10 follow-up: the in-context prompts are on the list above only to read the member's own answers.
+// They reach the store through the member-scoped preferences API (app_my_focus, app_my_creator_profile and
+// app_set_member_introduction act on the signed-in member only), never a database call or client of their own.
+test('the in-context prompts use only the member-scoped preferences calls', () => {
+  const src = readFileSync(join(ROOT, 'src/app/progressive.tsx'), 'utf8')
+  assert.ok(!/\.rpc\(|\.from\(|\.schema\(|supabase|getSupabase/.test(src), 'no database call of its own')
+  assert.ok(!/^import (?!type )[^\n]*api\/focus['"]/m.test(src), 'types only from the focus api module')
+  const calls = [...new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))].sort()
+  assert.deepEqual(calls, ['myCreatorProfile', 'myFocus', 'setIntroduction'])
+})
