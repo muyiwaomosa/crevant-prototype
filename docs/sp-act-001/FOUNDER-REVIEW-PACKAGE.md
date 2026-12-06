@@ -241,6 +241,13 @@ One apply covers everything merged so far: Release 1, the Release 2 database, re
 
 ### Decisions reserved to you
 
+**Decided December 6 (F1 to F13 and the safeguard):** see [DECISIONS.md](DECISIONS.md). Where a decision differs from the recommendation below, the decision applies. In particular:
+* F4: the two SP-UX-003 migrations were already on member Production, so only the SP-ACT-001 migrations are pending.
+* F10: sample creators go through the ordinary qualification journey.
+* F13: founder activity is separately identifiable.
+
+The table is kept as the record of what was asked. The path from here: [ACCEPTANCE-PACKAGE.md](ACCEPTANCE-PACKAGE.md).
+
 | # | Decision | Recommendation | Blocks |
 |---|---|---|---|
 | F1 | Approve the three policy drafts (section 1) | Approve as drafted | Publishing; sample posts and funnel recording on Production |
@@ -267,8 +274,8 @@ One apply covers everything merged so far: Release 1, the Release 2 database, re
 | R2.5 badge and disclosure | Claude | On staging (#235) |
 | R2.8 education, R2.9 referral visibility | Claude | On staging (#238) |
 | R3.1 to R3.4 earnings, isolation, reporting classes, activation views | Claude | On staging (#240); see [SAMPLE-ECONOMICS.md](SAMPLE-ECONOMICS.md) on `staging` |
-| Content approval (all 2,112 drafted) | Founder approves | Awaiting F2 and the later batches |
-| Integrated acceptance on a real backend (R3.5) | Claude, then founder on staging | After the above merge |
-| Policy publication sitting | Founder | After F1 |
+| Content approval (all 2,112 drafted) | Claude under F2 delegation | Approved (#243); start date open (F5) |
+| Integrated acceptance on a real backend (R3.5) | Claude (group A), then founder on staging (group B) | Package ready ([ACCEPTANCE-PACKAGE.md](ACCEPTANCE-PACKAGE.md)) |
+| Policy publication sitting | Founder | F1 approved in principle; final texts in ACCEPTANCE-PACKAGE.md section 10; funnel switch in the same sitting (F6) |
 
 Real payments, redemption, withdrawals, live advertising and paid AI stay disabled throughout.
