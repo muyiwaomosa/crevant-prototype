@@ -53,7 +53,7 @@ If Release 1 ships first, either publish the Privacy Notice change with it, or k
 * **Every existing member** sees **Updated Splitpost policies** at their next visit and accepts the Terms, Privacy Notice and Rewards Rules (not the Community Standards, which don't change). Acceptance is recorded with source `in_app` and wording `reaccept-v1`. They can also sign out or delete their account.
 * Until a member accepts, their activity earns no points and nothing is owed later (Rewards Rules section 8). Worth a short in-app or email heads-up.
 * **New sign-ups** accept the new versions at registration.
-* **Sample creator accounts** can't sign in. Their policy acceptance is an operator record (assessment section 8), which the provisioning step must record for the versions required at that time. That needs the `operator` acceptance source, which doesn't exist yet (`ops.policy_acceptances.source` allows `registration` and `in_app`).
+* **Sample creator accounts** can't sign in and accept nothing. As built (R2.3, `docs/sp-act-001/SAMPLE-CREATORS.md` section 2), no row is written to `ops.policy_acceptances`, which records a person's own acceptance; the operator record in `ops.sample_actions` (actor, reason, time) serves instead. Sample posts never pass the member gate, as for the official account. No `operator` acceptance source is needed.
 
 ## With the safeguard ("Serve the required policy version", BACKLOG; R1.9)
 
@@ -63,7 +63,7 @@ Once R1.9 is live and verified on Production, the app offers whichever version t
 
 1. **Approve the texts**, including the exact D12 sentence in Rewards "Read this first".
 2. **Timing against Release 1:** publish the Privacy Notice before funnel events record anything in Production, or hold funnel recording until publication.
-3. **Funnel events and account deletion:** the draft says 90 days, then aggregates. Confirm what happens if a member deletes their account within the 90 days (remove the link to the account, as for activity records, or keep until day 90). Confirm in R1.8 where the random session identifier is kept in the browser and that it is cleared after sign-up.
+3. **Funnel events and account deletion:** resolved, no decision needed. Funnel events hold no account id, email, device or IP, so a deletion has nothing to unlink; the random id is kept in per-tab session storage and cleared after sign-up (R1.8, tested in `src/public/auth/auth-pages.test.tsx`).
 4. **Sample creators and creator qualification:** the drafts say sample creators may show simulated creator earnings (D5) and say nothing about creator qualification goals. The assessment excluded them from qualification; confirm that still holds.
 5. **Rewards section 11** still says balances "don't carry over unless new terms that you accept say so". It isn't a promise, but if you want no room for reading it as one, replace it with "end too and don't carry over." (not in the draft, to keep changes minimal).
 6. **Terms section 4:** optional, repeat the D12 sentence there too for consistency. Not in the draft.
