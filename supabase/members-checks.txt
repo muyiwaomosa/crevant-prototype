@@ -94,3 +94,4 @@
 089_sample_creators.sql 20270121000000
 090_sample_economics_isolation.sql 20270122000000
 091_referral_visibility.sql 20270123000000
+092_founder_reporting_identity.sql 20270124000000

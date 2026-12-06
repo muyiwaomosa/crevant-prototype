@@ -66,6 +66,11 @@ It needs a launch founder and an active sample creator. Test 730 runs it embedde
 - `ops.connections` (the North Star, activation, retention, acquisition cohorts, creator insights) leaves sample creators and synthetic accounts out, as it already left out the official account. Every organic figure built on it is class 1.
 - `app_founder_overview` and `app_founder_activation` leave managed accounts out of their organic figures. They report class 2 apart (`sample_creators`, `consumer_with_sample_creators`) and class 3 apart (`synthetic`: always 0 outside a rehearsal).
 - `app_founder_reporting_classes(p_days)` gives every engagement fact, net points and settled value by class, plus the class 3 isolation check.
+- **Founder activity (F13, migration `20270124000000_founder_reporting_identity.sql`).** The founder's own behaviour stays in classes 1 and 2, and is identifiable within them. `app_founder_reporting_classes` also returns `founder_activity`:
+  - per fact and class: `by_founder` (the founder acting), `with_founder_content` (other accounts with the founder's own content) and `excluding_founder` (the founder on neither side). The three add up to the class's events;
+  - this week's North Star pairs per class: `founder_dependent` (the founder on either side) and `excluding_founder`.
+
+  The founder is the account in the founder cohort (`ops.member_access`), the same identification as `social.current_founder()` and the North Star's `founder_dependent` flag. Every figure the function already returned is unchanged. The North Star, the class rules and every reward, settlement and qualification rule are unchanged. No new rewards engine.
 - Owner views: `analytics.engagement_facts` and `analytics.sample_creator_engagement`.
 - Creator insights are computed once (`ops.creator_insights`). The member's `app_creator_insights` answer is unchanged.
 - **Reward and settlement computation is never filtered by class.** That is D5: genuine members earn normally.
@@ -85,6 +90,12 @@ SQL views in `analytics` (owner only), each for class 1, class 2 and the total. 
 | `follow_share_by_week` | Genuine members' follows to genuine creators (class 1) and to sample creators (class 2) by Toronto week, with the genuine share. |
 
 The founder reads them through `app_founder_activation_measures()`.
+
+The founder is never a measured member here. Genuine members' activity with the founder's own content still counts in class 1 and the total. Since `20270124000000` (F13), `app_founder_activation_measures()` also returns `founder_activity`, for class 1:
+
+- members who engaged with the founder's content;
+- follows, and follows to the founder;
+- members activated within 7 days, with and without the founder (`class_1_activated_7d_excluding_founder` counts only follows and qualified views of other creators).
 
 ## 6. Rollback (staging only)
 
@@ -107,13 +118,18 @@ It refuses, changing nothing, in any of these cases:
 
 It is tested by `scripts/db/rollback-sample-economics-test.sh` (in `scripts/db/rollback-test.sh`). That test also checks the five restored functions against fingerprints taken from a database where the migration was never applied.
 
+`scripts/db/staging-rollback-founder-reporting-identity.sql` (phrase `REMOVE STAGING FOUNDER REPORTING IDENTITY`) undoes `20270124000000`. It restores the two report functions and the two founder descriptions exactly as `20270122000000` wrote them, then removes the record. It refuses while a later migration is recorded. It is tested by `scripts/db/rollback-founder-reporting-identity-test.sh` (in `scripts/db/rollback-test.sh`, which runs it ahead of the sample economics rollback).
+
 ## 7. Tests
 
 - `supabase/tests-local/730_sample_economics_isolation.sql` covers D5, R3.1, R3.2 (with the acceptance script embedded), R3.3 and R3.4.
 - `supabase/tests/090_sample_economics_isolation.sql` contains catalog checks, safe on staging.
+- `supabase/tests-local/750_founder_reporting_identity.sql` covers F13 (the founder's share in both reports, adding up, the North Star unchanged) and the viewed-state exceptions as members and the founder see them.
+- `supabase/tests/092_founder_reporting_identity.sql` contains catalog checks, safe on staging: F13, the two viewed-state exceptions (owner only, no person named, members only their own insights, no settlement, qualification or rewards function calls them) and F10 to F12 (the refresh runs the existing check; no `sim` function treats sample creators apart; 40/20/40).
 
-## 8. Founder decisions not taken here
+## 8. Founder decisions
 
-- **Fan pool share of sample creator revenue.** Simulated ad revenue attributed to sample creator content feeds the same fan pool as all other revenue (20%, unchanged), so genuine members share it. Should it?
-- **Weight of points earned on sample creators.** Genuine members' points earned on sample creators carry the same weight in the pool as points earned on genuine creators. D5 implies they should, and that is unchanged.
-- **Who is in class 3.** Test accounts and the official account are class 3. The founder's own behaviour stays in classes 1 and 2, as founder-dependent figures already are.
+- **F10, sample creators and qualification.** Sample creators go through the existing creator qualification journey: the same goals, counted on eligible members' behaviour, then the founder's review. Nothing qualifies them automatically. A sample creator never signs in, so the check runs only when the owner runs `ops.sample_creator_earnings_refresh`.
+- **F11, fan pool share of sample creator revenue.** Approved. Simulated ad revenue attributed to sample creator content feeds the same fan pool as all other revenue (20%, unchanged), so genuine members share it. Synthetic revenue exists only inside a rehearsal, which always rolls back.
+- **F12, weight of points earned on sample creators.** Approved. Genuine members' points earned on sample creators carry the same weight in the pool as points earned on genuine creators. No settlement or points function tells them apart.
+- **F13, the three reporting classes.** Approved. Test accounts and the official account are class 3. The founder's own behaviour stays in classes 1 and 2, and is shown apart within them (`founder_activity`, sections 4 and 5).
