@@ -1490,6 +1490,8 @@ function fakeApi(
     // The official account (20261225000000): not set up in these journeys
     // (src/app/official.test.tsx covers it).
     officialAccount: async () => null,
+    // Sample creators (20270121000000): none in these journeys (src/app/sampleCreators.test.tsx covers them).
+    sampleCreators: async () => [],
     officialFeed: async () => [],
     dismissOfficial: async () => undefined,
     founderOfficial: async () => null,
@@ -2672,6 +2674,34 @@ describe('first-time setup and profile details (20261123000000)', () => {
     renderApp('/app/u/creator_2', f.api)
     expect(await screen.findByRole('heading', { name: 'Creator 2' })).toBeTruthy()
     expect(screen.queryByTestId('member-about')).toBeNull()
+  })
+
+  it('SP-ACT-001 R2.5: a sample creator’s profile carries the badge and the disclosure; nobody else’s does', async () => {
+    const f = fakeApi()
+    f.api.sampleCreators = async () => [{ id: 'c1', topic: 'int.food' }]
+    renderApp('/app/u/creator_1', f.api)
+    const identity = await screen.findByTestId('profile-identity')
+    const badge = await within(identity).findByTestId('sample-creator-badge')
+    expect(badge.textContent).toBe('Sample creator, run by Splitpost: a Splitpost-managed fictional account')
+    const note = screen.getByTestId('sample-creator-disclosure')
+    expect(within(note).getByRole('link', { name: 'About sample creators' }).getAttribute('href')).toBe('/app/about/sample-creators')
+    // Following works as for anyone else.
+    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: /Follow/ })).toBeTruthy()
+    cleanup()
+    renderApp('/app/u/creator_2', f.api)
+    expect(await screen.findByRole('heading', { name: 'Creator 2' })).toBeTruthy()
+    expect(screen.queryByTestId('sample-creator-badge')).toBeNull()
+    expect(screen.queryByTestId('sample-creator-disclosure')).toBeNull()
+  })
+
+  it('SP-ACT-001 R2.5 before 20270121000000: no badge, no disclosure, and the profile is as before', async () => {
+    const f = fakeApi()
+    f.api.sampleCreators = async () => null
+    renderApp('/app/u/creator_1', f.api)
+    expect(await screen.findByRole('heading', { name: 'Creator 1' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByTestId('profile-actions').textContent).toMatch(/Follow/))
+    expect(screen.queryByTestId('sample-creator-badge')).toBeNull()
+    expect(screen.queryByTestId('sample-creator-disclosure')).toBeNull()
   })
 
   it('details are edited later from Profile: one interests picker, no creator or consumer question, and an earlier answer is kept as it was (BL-005)', async () => {
@@ -6313,7 +6343,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
     const during = rec.calls.slice(before)
-    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|homeFeed|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
+    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|homeFeed|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|sampleCreators|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
     expect(writes.every((m) => m === 'markMilestone' || m === 'markTourStep')).toBe(true)
     for (const m of ['like', 'unlike', 'addComment', 'repost', 'unrepost', 'shareLink', 'recordShare', 'save', 'follow', 'cliqueAdd', 'createPost', 'markViewed', 'videoSessionStart', 'adFor', 'adEvent', 'noteOpen'])
       expect(during).not.toContain(m)
