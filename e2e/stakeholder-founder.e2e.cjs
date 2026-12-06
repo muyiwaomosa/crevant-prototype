@@ -30,7 +30,7 @@ const { readFileSync } = require('node:fs')
 const { journey } = require('./lib/stakeholder.cjs')
 
 const J = journey('Founder journey', 'Founder-Journey-42-pass')
-const { APP, RUN, flat, sleep, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, idOf, nav } = J
+const { APP, RUN, flat, sleep, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, finishInterests, idOf, nav } = J
 
 J.run(async (browser) => {
   const email = (k) => `sf-${k}-${RUN}@example.test`
@@ -131,16 +131,14 @@ J.run(async (browser) => {
   await registerThrough(pat.page, giLink, email('p'))
   const p = idOf(email('p'))
   await nameStep(pat.page, user('p'), 'Pat Parent')
-  await pat.page.getByRole('button', { name: 'Skip the rest' }).click()
+  // SP-ACT-001 R1.10: skip the optional interests; first run lands on Discover, with who invited her.
+  await finishInterests(pat.page)
   const inviter = pat.page.getByTestId('inviter-card')
   await inviter.waitFor()
   check('Pat sees she is here because of the creator', flat(await inviter.innerText()).includes("You're here because of Gil Grows"))
   check('nobody is followed for her', sql(`select count(*) from social.follows where follower_id = '${p}'`) === '0')
   await inviter.getByRole('button', { name: 'Follow Gil Grows' }).click()
   await inviter.getByText("You're following Gil Grows.").waitFor()
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
-  await pat.page.getByRole('button', { name: 'Go to my feed' }).click()
-  await pat.page.getByRole('heading', { name: 'Home' }).waitFor()
   await pat.page.goto(`${APP}/app/post/${posts[0]}`)
   check('Pat opens the creator\'s post: a connection between two real members', await sqlEventually(`select count(*) from ops.connections(ops.week_start(now()), now()) where consumer = '${p}' and creator = '${gil}' and not test`, '1') === '1')
   await pat.ctx.close()
@@ -172,10 +170,8 @@ J.run(async (browser) => {
   await registerThrough(rob.page, riaLink, email('o'))
   const o = idOf(email('o'))
   await nameStep(rob.page, user('o'), 'Rob Referred')
-  await rob.page.getByRole('button', { name: 'Skip the rest' }).click()
+  await finishInterests(rob.page)
   await rob.page.getByTestId('inviter-card').getByRole('button', { name: 'Not now' }).click()
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
-  await rob.page.getByRole('button', { name: 'Go to my feed' }).click()
   await rob.page.goto(`${APP}/app/u/${user('g')}`)
   await rob.page.getByRole('button', { name: 'Follow Gil Grows' }).click()
   await rob.page.getByTestId('follow-confirmation').waitFor()

@@ -233,8 +233,9 @@ async function signIn(page, email) {
   check('after Restore, the post is back in the feed', true)
   check('every action is in the append-only audit trail', sql(`select string_agg(action, ',' order by id) from ops.moderation_actions where target_id = '${postId}'`) === 'hide,restore')
 
-  // 6. Build 5.2b: the Clique confirmation on "People you might like" (a
-  //    fresh member who hasn't finished setup), then the same state on Discover.
+  // 6. Build 5.2b: the Clique confirmation for a fresh member who has just
+  //    finished first run (SP-ACT-001 R1.10: the "People you might like" step
+  //    left first run, so on the person's profile), then the same state on Discover.
   {
     const email = `modc-${RUN}@example.test`
     const r = await fetch(`${API}/auth/v1/admin/users`, { method: 'POST', headers: adminHeaders, body: JSON.stringify({ email, password: PASSWORD, email_confirm: true }) })
@@ -248,13 +249,14 @@ async function signIn(page, email) {
     await pageC.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageC.getByRole('button', { name: 'Sign in' }).click()
     await pageC.getByRole('heading', { name: 'What are you into?' }).waitFor()
-    await pageC.getByRole('button', { name: 'Skip the rest' }).click()
-    await pageC.getByRole('heading', { name: 'People you might like' }).waitFor()
-    const card = pageC.getByTestId('suggested-people').getByRole('listitem').filter({ hasText: A.displayName })
+    await pageC.getByRole('button', { name: 'Skip for now' }).first().click()
+    await pageC.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await pageC.goto(`${APP}/app/u/${A.username}`)
+    const card = pageC.locator('main')
     await card.getByRole('button', { name: `Follow ${A.displayName}` }).click()
     await card.getByTestId('follow-confirmation').getByRole('button', { name: `Join Clique (${A.displayName})` }).click()
     await card.getByRole('button', { name: `In your Clique (${A.displayName}, tap to remove)` }).waitFor()
-    check('on "People you might like", adding to the Clique says "Added to your Clique!" and shows "In your Clique"',
+    check('on their profile, adding to the Clique says "Added to your Clique!" and shows "In your Clique"',
       ((await card.getByTestId('relationship-notice').innerText()) || '').includes('Added to your Clique!'))
     await pageC.waitForTimeout(800)
     check('the card keeps "In your Clique" (no stale "Join Clique")',
@@ -263,12 +265,9 @@ async function signIn(page, email) {
     check('the Clique membership is stored once', sql(`select count(*) from social.clique_members where fan_id = '${C.id}' and creator_id = '${A.id}' and removed_at is null`) === '1')
     {
       const v = await axe(pageC)
-      check('"People you might like" with the confirmation has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
-      await fits(pageC, '"People you might like"')
+      check('the profile with the confirmation has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+      await fits(pageC, 'the profile with the Clique confirmation')
     }
-    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-    await pageC.getByRole('button', { name: 'Go to my feed' }).click()
-    await pageC.getByRole('heading', { name: 'Home' }).waitFor()
     await pageC.reload()
     await pageC.goto(`${APP}/app/discover?face=creators`)
     await pageC.getByLabel('Search people, posts and topics').fill(A.username)

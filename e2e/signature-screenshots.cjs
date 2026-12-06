@@ -29,8 +29,9 @@ const openPostControl = (text, testId) => async (page) => {
   await card.locator(`[data-testid="${testId}"]`).click()
 }
 // SP-UX-001 UX-21: starts the tour and moves on until the stop is showing (and its anchor found, or given up on).
+// SP-ACT-001 R1.10: Home offers no tour; it starts from Help (Take the tour).
 const tourTo = (stop) => async (page) => {
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByTestId('help-tour').click()
   for (let i = 0; i < 6; i++) {
     await page.waitForFunction(() => document.querySelector('[data-testid="app-tour"]')?.getAttribute('data-anchor') !== 'searching', null, { timeout: 5000 })
     if ((await page.getAttribute('[data-testid="app-tour"]', 'data-stop')) === stop) return
@@ -85,24 +86,32 @@ const SCREENS = {
   account: { url: '/app/account', ready: 'h1' },
   split: { url: '/app/split', ready: 'h1' },
   discover: { url: '/app/discover', ready: 'h1' },
-  // SP-UX-001 B: the welcome (once per account), setup, the tour and its replays.
-  'welcome-1': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]' },
-  'welcome-2': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next'] },
-  'welcome-3': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next'] },
-  'welcome-4': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next'] },
-  'welcome-5': { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
-  setup: { url: '/app?sp=welcome', ready: '[data-testid="welcome"]', steps: ['skip'], then: 'form' },
-  'tour-offer': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]' },
+  // SP-UX-001 B: the welcome, setup, the tour and its replays. SP-ACT-001 R1.10: first run has no welcome cards
+  // or tour (a new account opens on the name step); both are in Help and Your account.
+  'welcome-1': { url: '/app/welcome', ready: '[data-testid="welcome"]' },
+  'welcome-2': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next'] },
+  'welcome-3': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next'] },
+  'welcome-4': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next'] },
+  'welcome-5': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
+  setup: {
+    url: '/app?sp=welcome',
+    ready: 'form',
+    act: async (page) => {
+      if (await page.getByTestId('welcome').count()) throw new Error('welcome cards shown on first run')
+      if (!(await page.getByText('Step 1 of 2: Your name').count())) throw new Error('not on step 1 of 2')
+    },
+  },
+  'tour-offer': { url: '/app/help?sp=tour', ready: '[data-testid="help-tour"]' },
   // SP-UX-002 UX-30/31: the six-stop tour, one shot per stop (the spotlight on the real element, or the practice card).
   ...Object.fromEntries(
     ['home', 'discover', 'connect', 'engage', 'points', 'split'].map((stop) => [
       `tour-${stop}`,
-      { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', act: tourTo(stop), after: `[data-testid="app-tour"][data-stop="${stop}"]` },
+      { url: '/app/help?sp=tour', ready: '[data-testid="help-tour"]', act: tourTo(stop), after: `[data-testid="app-tour"][data-stop="${stop}"]` },
     ]),
   ),
   'tour-engage-practised': {
-    url: '/app?sp=tour',
-    ready: '[data-testid="home-tour-entry"]',
+    url: '/app/help?sp=tour',
+    ready: '[data-testid="help-tour"]',
     act: async (page) => {
       await tourTo('engage')(page)
       await page.click('[data-testid="tour-like"]')
@@ -123,8 +132,15 @@ const SCREENS = {
     },
     after: '[data-testid="app-tour"][data-stop="engage"]',
   },
-  'tour-points-nofigures': { url: '/app?sp=nofigures', ready: '[data-testid="home-tour-entry"]', act: tourTo('points'), after: '[data-testid="app-tour"][data-stop="points"]' },
-  'tour-done': { url: '/app?sp=tour', ready: '[data-testid="home-tour-entry"]', steps: ['notnow'] },
+  'tour-points-nofigures': { url: '/app/help?sp=nofigures', ready: '[data-testid="help-tour"]', act: tourTo('points'), after: '[data-testid="app-tour"][data-stop="points"]' },
+  // Home for a member who has never taken the tour: no offer (SP-ACT-001 R1.10).
+  'tour-done': {
+    url: '/app?sp=tour',
+    ready: '#main h1',
+    act: async (page) => {
+      if (await page.getByTestId('home-tour-entry').count()) throw new Error('Home offers the tour')
+    },
+  },
   help: { url: '/app/help', ready: '[data-testid="help-tour"]' },
   'account-replays': { url: '/app/account', ready: '[data-testid="help-tour"]' },
   'welcome-replay': { url: '/app/welcome', ready: '[data-testid="welcome"]' },
@@ -483,7 +499,7 @@ const SCREENS = {
 const STEP = {
   next: (page) => page.getByRole('button', { name: /^Next/ }).click(),
   skip: (page) => page.getByRole('button', { name: 'Skip' }).click(),
-  // SP-UX-001 r2: the compact "Take the tour" card's button says "Start".
+  // SP-UX-001 r2: "Start" on a tour card (Home no longer offers one: SP-ACT-001 R1.10).
   start: (page) => page.getByRole('button', { name: 'Start', exact: true }).click(),
   tnext: (page) => page.locator('[data-testid="app-tour"]').getByRole('button', { name: 'Next' }).click(),
   notnow: (page) => page.getByRole('button', { name: 'Not now' }).click(),

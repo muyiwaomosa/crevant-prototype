@@ -18,7 +18,11 @@ const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', '
   // Splitpost yours, shown only while focus_areas and member_preferences are on. Own data only; never Home,
   // Discover ranking, ads, insights or anyone else's profile.
   'src/app/api/memberPreferences.ts', 'src/app/preferencesModel.ts', 'src/app/memberSetup.tsx', 'src/app/makeYours.tsx',
-  'src/app/memberSetup.test.tsx'])
+  'src/app/memberSetup.test.tsx',
+  // SP-ACT-001 R1.10: the onboarding questions moved out of first run and are asked in context. The prompts read
+  // only the member's own answers (is an introduction or a focus selection there yet?) to decide whether to ask;
+  // they never rank, filter or show anything from the store. Same switches as the onboarding they replace.
+  'src/app/progressive.tsx'])
 const RPCS = ['app_my_focus', 'app_set_focus_intents', 'app_set_focus_areas', 'app_remove_focus_area', 'app_grant_focus_consent',
   'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused', 'app_set_member_introduction']
 const CLIENT = ['fetchMyFocus', 'setFocusIntents', 'setFocusAreas', 'removeFocusArea', 'grantFocusConsent', 'withdrawFocusConsent', 'clearMyFocus',

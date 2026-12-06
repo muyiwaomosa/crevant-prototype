@@ -25,7 +25,7 @@
 const { journey } = require('./lib/stakeholder.cjs')
 
 const J = journey('Consumer journey', 'Consumer-Journey-42-pass')
-const { APP, RUN, flat, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, registerThrough, nameStep, topicButton, idOf, nav } = J
+const { APP, RUN, flat, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, registerThrough, nameStep, finishInterests, topicButton, idOf, nav } = J
 
 J.run(async (browser) => {
   const email = (k) => `sk-${k}-${RUN}@example.test`
@@ -64,35 +64,36 @@ J.run(async (browser) => {
   check('Kai joins as a fan through the invitation', sql(`select cohort || '|' || status from ops.member_access where user_id = '${k}'`) === 'fan|active')
 
   // ---------------------------------------------------------------------------
-  step('2. Setup: his interests, relevant suggestions, an intentional follow and his Clique')
+  step('2. First run: his interests, then Discover; on Home, relevant suggestions, an intentional follow and his Clique')
   await nameStep(kai.page, userK, 'Kai Fan')
   await kai.page.getByRole('heading', { name: 'What are you into?' }).waitFor()
   await topicButton(kai.page, 'Food & cooking').click()
   await topicButton(kai.page, 'Travel').click()
   check('the interest picker nudges toward three', (await kai.page.getByTestId('topic-progress').innerText()) === '2 chosen. Pick 1 more for better suggestions.')
   await screenChecks(kai.page, 'setup, your interests')
-  await kai.page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await kai.page.getByRole('button', { name: 'Save and continue' }).click()
+  // SP-ACT-001 R1.10: interests are the last step of first run; it lands on Discover.
+  await finishInterests(kai.page, 'continue')
+  check('first run lands on Discover', kai.page.url() === `${APP}/app/discover`, kai.page.url())
+  check('no welcome, tour, intent, expertise or consent screens on the way', (await kai.page.getByTestId('welcome').count()) === 0 && (await kai.page.getByTestId('app-tour').count()) === 0)
+  // People to follow left first run: Home offers them while he follows nobody.
+  await nav(kai.page).getByTitle('Home').click()
   await kai.page.getByRole('heading', { name: 'People you might like' }).waitFor()
   const suggested = kai.page.getByTestId('suggested-people').getByRole('listitem')
   await suggested.first().waitFor()
   const first = flat(await suggested.first().innerText())
-  check('the first suggestion is the creator who shares both his interests, with why to follow', first.includes('Ola Cooks') && first.includes('Shares 2 of your interests') && first.includes('Why follow'), first)
+  check('the first suggestion is the creator who shares both his interests', first.includes('Ola Cooks') && /of your interests/.test(first), first)
   const names = await suggested.allInnerTexts()
   const iMax = names.findIndex((t) => t.includes('Max Money'))
   check('a creator outside his interests is not ranked above her', iMax === -1 || iMax > 0)
   check('nothing was followed for him', sql(`select count(*) from social.follows where follower_id = '${k}'`) === '0')
-  await screenChecks(kai.page, 'setup, people you might like')
+  await screenChecks(kai.page, 'Home, people you might like')
   const olaCard = suggested.filter({ hasText: 'Ola Cooks' }).first()
   await olaCard.getByRole('button', { name: 'Follow Ola Cooks' }).click()
-  await olaCard.getByTestId('follow-confirmation').getByRole('button', { name: 'Join Clique (Ola Cooks)' }).click()
-  await olaCard.getByRole('button', { name: 'In your Clique (Ola Cooks, tap to remove)' }).waitFor()
+  await olaCard.getByRole('button', { name: 'Join Clique (Ola Cooks)' }).click()
+  await olaCard.getByRole('button', { name: 'In Clique (Ola Cooks, tap to remove)' }).waitFor()
   check('he follows Ola from the suggestions, and she is in his Clique',
     sql(`select e.source || '|' || (select count(*) from social.clique_members c where c.fan_id = e.follower_id and c.creator_id = e.creator_id and c.removed_at is null) from social.follow_events e where e.follower_id = '${k}' and e.creator_id = '${ola.id}' and e.action = 'followed'`) === 'discover|1')
-  // SP-UX-001 UX-01: setup has 4 steps and ends here (no "How My Split works" step).
-  check('setup ends on People you might like, with no third explainer', (await kai.page.getByRole('heading', { name: 'How My Split works' }).count()) === 0)
-  await kai.page.getByRole('button', { name: 'Go to my feed' }).click()
-  await kai.page.getByRole('heading', { name: 'Home' }).waitFor()
+  check('no "How My Split works" explainer on the way', (await kai.page.getByRole('heading', { name: 'How My Split works' }).count()) === 0)
 
   // ---------------------------------------------------------------------------
   step('3. Discover: posts in his interests with their reason, and creators by interest')
@@ -202,15 +203,14 @@ J.run(async (browser) => {
   const l = idOf(email('l'))
   check('Lu is attributed to Kai, as a fan', sql(`select r.kind || '|' || r.referrer_id || '|' || a.cohort from ops.registrations r join ops.member_access a on a.user_id = r.user_id where r.user_id = '${l}'`) === `referral|${k}|fan`)
   await nameStep(lu.page, userL, 'Lu Referred')
-  await lu.page.getByRole('button', { name: 'Skip the rest' }).click()
+  // SP-ACT-001 R1.10: who invited her is on Discover, where first run lands.
+  await finishInterests(lu.page)
   const inviter = lu.page.getByTestId('inviter-card')
   await inviter.waitFor()
   check('Lu sees she is here because of Kai', flat(await inviter.innerText()).includes("You're here because of Kai Fan"))
   await inviter.getByRole('button', { name: 'Not now' }).click()
   await inviter.getByText('No problem. You can follow them from their profile any time.').waitFor()
   check('joining alone earns Kai nothing: no follow, no referral yet', sql(`select count(*) from social.follows where follower_id = '${l}'`) === '0' && sql(`select count(*) from sim.points_ledger where member_id = '${k}' and action = 'qualified_referral'`) === '0')
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
-  await lu.page.getByRole('button', { name: 'Go to my feed' }).click()
   await lu.page.goto(`${APP}/app/u/${ola.username}`)
   await lu.page.getByRole('button', { name: 'Follow Ola Cooks' }).click()
   await lu.page.getByTestId('follow-confirmation').waitFor()

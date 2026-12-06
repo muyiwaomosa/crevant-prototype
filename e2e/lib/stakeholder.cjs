@@ -68,7 +68,12 @@ function journey(name, password) {
     await page.evaluate(AXE)
     return page.evaluate(async () =>
       (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map(
-        (v) => `${v.id} x${v.nodes.length} [${v.nodes.map((n) => n.target.join(' ')).join('; ').slice(0, 160)}]`,
+        // The element and axe's own reason (for contrast: the colours and ratio), so a failure names what to fix.
+        (v) =>
+          `${v.id} x${v.nodes.length} [${v.nodes
+            .map((n) => `${n.target.join(' ')} ${n.html.replace(/\s+/g, ' ').slice(0, 160)} (${((n.any[0] || n.all[0] || n.none[0] || {}).message || '').slice(0, 200)})`)
+            .join('; ')
+            .slice(0, 900)}]`,
       ),
     )
   }
@@ -178,18 +183,20 @@ function journey(name, password) {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await page.waitForURL(`${APP}/app`)
     // Profile details are not set for accounts made by createMember: skip the optional steps once.
-    const skip = page.getByRole('button', { name: 'Skip the rest' })
+    // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+    const skip = page.getByRole('button', { name: 'Skip for now' }).first()
     const home = page.getByRole('heading', { name: 'Home' })
     await Promise.race([skip.waitFor(), home.waitFor()])
     if (await skip.isVisible().catch(() => false)) {
       await skip.click()
-      // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-      await page.getByRole('button', { name: 'Go to my feed' }).click()
+      await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+      await page.goto(`${APP}/app`)
     }
     await home.waitFor()
   }
 
-  // Register through a link, confirm the email from Mailpit, and arrive at step 1 of setup.
+  // Register through a link, confirm the email from Mailpit, and arrive at the name step (SP-ACT-001 R1.10: step 2 of
+  // the 4 to Discover; no welcome cards).
   async function registerThrough(page, url, email) {
     await page.goto(url)
     await page.getByTestId('register-form').waitFor()
@@ -205,19 +212,22 @@ function journey(name, password) {
     await page.getByRole('heading', { name: 'Confirm your email' }).waitFor()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.waitForURL(`${APP}/app`)
-    // SP-UX-002: a brand-new account sees the value-first welcome first.
-    await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click({ timeout: 15000 })
-    await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
+    await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
     return { subject, confirmLink: href }
   }
   async function nameStep(page, username, displayName) {
-    await page.getByTestId('welcome').or(page.getByLabel('Username')).first().waitFor({ timeout: 15000 })
-    if (await page.getByTestId('welcome').isVisible()) await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
+    await page.getByLabel('Username').waitFor({ timeout: 15000 })
     await page.getByLabel('Username').fill(username)
     await page.getByLabel('Display name').fill(displayName)
     await page.getByRole('button', { name: 'Continue' }).click()
-    // Interests come straight after the name (BL-005).
+    // Interests come straight after the name (BL-005); optional, then Discover (SP-ACT-001 R1.10).
     await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
+  }
+  // The last step of first run: "Skip for now" (shown twice; one tap) or Continue, then Discover.
+  async function finishInterests(page, how = 'skip') {
+    if (how === 'skip') await page.getByRole('button', { name: 'Skip for now' }).first().click()
+    else await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
   }
   // Interest buttons in a topic picker.
   const topicButton = (scope, label) => scope.getByRole('button', { name: label, exact: true })
@@ -246,7 +256,7 @@ function journey(name, password) {
 
   return {
     APP, API, RUN, PASSWORD: password, flat, sleep, check, step, sql, sqlEventually, axe, screenChecks, newContext, person, emailLink,
-    createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, topicButton, idOf, nav, run,
+    createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, finishInterests, topicButton, idOf, nav, run,
   }
 }
 

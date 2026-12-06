@@ -12,9 +12,8 @@ import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './Ap
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
 import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
-import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
-import { PreferencesSetup } from './memberSetup'
-import { preferencesFlowFor } from './preferencesModel'
+import { InterestsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
+import { LIFTED_TOPIC_LIMIT, preferencesFlowFor } from './preferencesModel'
 import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
@@ -27,7 +26,6 @@ import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
-import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { OfficialProvider } from './officialContext'
 import { PolicyGate } from './policyUpdate'
@@ -42,7 +40,13 @@ import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, ra
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
  * it). Until a member has chosen a username and display name, every page
- * shows the setup step instead. /app/account (SP-UX-001 UX-16) is in this
+ * shows the setup step instead.
+ *
+ * First run (SP-ACT-001 R1.10, progressive onboarding) is four steps: the
+ * confirmation link, the name (prefilled from registration), one optional
+ * interests screen, then Discover. No welcome cards and no tour on the way:
+ * both stay under Help. Intent, what you share and the optional consents are
+ * asked later, where they matter (progressive.tsx). /app/account (SP-UX-001 UX-16) is in this
  * area's shell once the member can use the app; before that (no pilot
  * access, setup not finished) it stands alone, so members can always reach
  * sign-out.
@@ -106,14 +110,8 @@ function Gate() {
       </Frame>
     )
   }
-  if (status.kind === 'incomplete') {
-    // SP-UX-001 UX-01: the welcome comes once per account, right before setup.
-    return (
-      <WelcomeFirst id={status.profile.id}>
-        <SetupProfile onSaved={reload} />
-      </WelcomeFirst>
-    )
-  }
+  // SP-ACT-001 R1.10: straight to the name step; the welcome cards are no longer part of first run (Help replays them).
+  if (status.kind === 'incomplete') return <SetupProfile onSaved={reload} />
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
       {/* SP-UX-001 UX-21: while the tour is open, nothing below writes to the server (tour.tsx). */}
@@ -156,66 +154,25 @@ function Gate() {
   )
 }
 
-/**
- * The welcome, once per account (SP-UX-001 UX-01). The account's record
- * (app_my_milestones) decides; this device's record is the fallback where the
- * server has none yet (null before the migration, or unreachable). Finishing
- * or skipping records it straight away, before setup starts, on the account
- * and on this device, so an abandoned setup never shows it again, on any
- * device. A welcome seen on this device before the account had a record is
- * copied to the account rather than shown twice.
- */
-export function WelcomeFirst({ id, children }: { id: string; children: ReactNode }) {
-  const api = useAppApi()
-  const [show, setShow] = useState<boolean | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    const local = welcomeSeen(id)
-    api.myMilestones().then(
-      (m) => {
-        if (!live) return
-        if (m === null) return setShow(!local)
-        if (!m.welcomeCompletedAt && local) void api.markMilestone('welcome_completed').catch(() => undefined)
-        setShow(!m.welcomeCompletedAt && !local)
-      },
-      () => live && setShow(!local),
-    )
-    return () => {
-      live = false
-    }
-  }, [api, id])
-  if (show === undefined)
-    return (
-      <Frame>
-        <Spinner label="Checking your profile…" />
-      </Frame>
-    )
-  if (show)
-    return (
-      <WelcomeIntro
-        onDone={() => {
-          markWelcomeSeen(id)
-          setShow(false)
-          // Best effort: this device's record covers a failed write.
-          void api.markMilestone('welcome_completed').catch(() => undefined)
-        }}
-      />
-    )
-  return <>{children}</>
-}
+/** Home, where a member who signs in lands; first run moves on from here to Discover. */
+const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
 
 /**
- * The rest of first-time setup (identity, interests, about you, people to
- * follow), shown once, after the name step. Everything in it is optional, and
- * it never blocks the app: on a database without profile details, or if the
- * details can't be loaded, the member goes straight in.
+ * The rest of first run (SP-ACT-001 R1.10): one optional interests screen,
+ * shown once, after the name step, then Discover. Skip is one tap and still
+ * finishes setup (the details are saved, as before, so the screen never comes
+ * back). It never blocks the app: on a database without profile details, or
+ * if the details can't be loaded, the member goes straight in. The 08
+ * switches (focus_areas, member_preferences) still decide the interest limit;
+ * their other questions are asked in context, never here.
  */
 function FirstTimeSetup({ children }: { children: ReactNode }) {
   const api = useAppApi()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [details, setDetails] = useState<MyDetails | null | undefined>(undefined)
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
-  // SP-MVP-EXT-001 (08 revision 3): the new flow only while its switches are on; otherwise BL-005, unchanged.
   const features = useFeaturesState()
   const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
@@ -242,8 +199,17 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
           <Spinner label="Getting things ready…" />
         </Frame>
       )
-    if (flow) return <PreferencesSetup initial={details} flow={flow} onDone={() => setDone(true)} />
-    return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+    return (
+      <InterestsSetup
+        initial={details}
+        lifted={flow ? { max: LIFTED_TOPIC_LIMIT } : undefined}
+        onDone={() => {
+          setDone(true)
+          // The fourth step: Discover. A member who arrived on another page (a shared link) stays there.
+          if (onHome(pathname)) navigate('/app/discover', { replace: true })
+        }}
+      />
+    )
   }
   return <>{children}</>
 }
@@ -561,6 +527,8 @@ function Frame({ children }: { children: ReactNode }) {
 /** First visit: the profile exists (created on confirmation); the member chooses how they appear. */
 export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const { session, client } = useAuth()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (
     <main id="main">
@@ -579,7 +547,7 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold">Your profile is ready</p>
-              <p className="text-sm">Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
+              <p className="text-sm">Choose how people will see you. Next, pick a few interests if you like, then Discover.</p>
             </div>
           </div>
           <ProfileForm
@@ -587,6 +555,8 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
               // SP-ACT-001 R1.8: the last registration step (kept only while the founder's switch is on), then this tab's id is forgotten.
               await recordFunnelEvent(client, 'setup_completed')
               clearFunnelSession()
+              // SP-ACT-001 R1.10: first run ends on Discover, so the optional interests step (if any) is shown there.
+              if (onHome(pathname)) navigate('/app/discover', { replace: true })
               await onSaved()
             }}
             submitLabel="Continue"

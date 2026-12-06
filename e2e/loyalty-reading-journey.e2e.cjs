@@ -112,12 +112,14 @@ async function signIn(page, email) {
     console.log('csp:', csp.slice(0, 3).join(' | '), 'console:', consoleErrors.slice(0, 3).join(' | '))
     throw new Error(`sign-in stopped at ${page.url()}: ${(await page.locator('body').innerText()).slice(0, 300)}`)
   })
-  const skip = page.getByRole('button', { name: 'Skip the rest' })
+  // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+  const skip = page.getByRole('button', { name: 'Skip for now' }).first()
   const home = page.getByRole('heading', { name: 'Home' })
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    await page.getByRole('button', { name: 'Go to my feed' }).click()
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await page.goto(`${APP}/app`)
   }
   await home.waitFor()
 }

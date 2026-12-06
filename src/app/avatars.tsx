@@ -406,7 +406,7 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
 }
 
 /** Your picture with a button to add, change or remove it (setup's About you step, and Profile). */
-export function ProfilePictureField({ optionalNote }: { optionalNote?: boolean }) {
+export function ProfilePictureField() {
   const { profile } = useMyProfile()
   const url = useAvatarUrl(profile.id)
   const [open, setOpen] = useState(false)
@@ -416,7 +416,7 @@ export function ProfilePictureField({ optionalNote }: { optionalNote?: boolean }
     <div className="flex items-center gap-4" data-testid="profile-picture-field">
       <PictureAvatar id={profile.id} name={profile.displayName} size={72} />
       <div className="min-w-0 space-y-1.5">
-        <p className="text-sm font-semibold text-ink-800">Profile picture{optionalNote ? ' (optional)' : ''}</p>
+        <p className="text-sm font-semibold text-ink-800">Profile picture</p>
         <button
           type="button"
           onClick={() => {

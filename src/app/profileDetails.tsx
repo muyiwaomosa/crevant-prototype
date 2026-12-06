@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ExternalLink } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
@@ -19,9 +19,7 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
-import { ProfilePictureField } from './avatars'
-import { InviterCard } from './onboarding'
-import { OfficialFollowCard, OfficialFollowNotice } from './official'
+import { OfficialFollowNotice } from './official'
 import { useFeaturesState } from './onboarding'
 import { LIFTED_TOPIC_LIMIT, topicLimit, topicLimitProblem } from './preferencesModel'
 
@@ -224,32 +222,33 @@ export function useTopics() {
 }
 
 // ---------------------------------------------------------------------------
-// First-time setup, after the name step: interests, bio and follow statement,
-// then people to follow. Every step can be skipped; nothing here is required to
-// use Splitpost. One account, one experience (BL-005): nobody is asked whether
-// they create or consume; everyone can do both.
+// First run, after the name step (SP-ACT-001 R1.10, progressive onboarding):
+// one optional interests screen, then Discover. "Skip for now" is shown at the
+// top and the bottom, styled as an equal choice, and is one tap. Bio, picture,
+// people to follow, intent, what you share and the optional consents are no
+// longer asked here: each appears later, where it matters (Discover, Create,
+// Settings, Profile). One account, one experience (BL-005): nobody is asked
+// whether they create or consume; everyone can do both.
 
-export const SETUP_STEPS = ['Your name', 'Your interests', 'About you', 'People to follow'] as const
+/** The steps first run shows a progress bar for (the confirmation link before and Discover after are not screens to fill in). */
+export const SETUP_STEPS = ['Your name', 'Your interests'] as const
 
-export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: () => void }) {
+export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails; lifted?: { max: number }; onDone: () => void }) {
   const api = useAppApi()
   const { topics } = useTopics()
-  // Steps 3 to 5 (step 2, "what brings you here", was retired by BL-005; step 6,
-  // "How My Split works", by SP-UX-001 UX-01: the app tour teaches it now).
-  const [step, setStep] = useState(3)
-  const [draft, setDraft] = useState<ProfileDetails>(fields(initial))
+  const [chosen, setChosen] = useState<string[]>(initial.topics)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const set = (patch: Partial<ProfileDetails>) => setDraft((d) => ({ ...d, ...patch }))
   const headingId = useId()
-  // Bring the new step into view and move focus to its heading, for keyboards and screen readers.
+  // Focus the heading, for keyboards and screen readers.
   useEffect(() => {
     document.getElementById(headingId)?.focus()
-  }, [step, headingId])
+  }, [headingId])
 
-  async function saveAndContinue(e?: FormEvent) {
-    e?.preventDefault()
-    const p = detailsProblem(draft)
+  // Saving the details (even unchanged) finishes setup, so this screen is not shown again.
+  async function save(t: string[]) {
+    const next = { ...fields(initial), topics: t }
+    const p = detailsProblem(next, lifted ? { topics: lifted.max, stored: initial.topics } : undefined)
     if (p) {
       setProblem(p)
       return
@@ -257,115 +256,44 @@ export function DetailsSetup({ initial, onDone }: { initial: MyDetails; onDone: 
     setBusy(true)
     setProblem(null)
     try {
-      await api.saveDetails(fields(draft))
-      setStep(5)
+      await api.saveDetails(next)
     } catch (err) {
       setProblem(messageFor(err))
-    } finally {
       setBusy(false)
+      return
     }
+    onDone()
   }
-
-  // While "Skip the rest" saves, the step buttons wait too, so a second tap
-  // can't move to another step underneath the save.
-  const shown = step - 1
-  const label = SETUP_STEPS[shown - 1]
-  const skip = (next: () => void, what: string) => (
-    <button type="button" onClick={next} disabled={busy} className="text-sm font-semibold text-ink-600 underline underline-offset-2" aria-label={`Skip for now: ${what}`}>
+  const skip = (where: 'top' | 'bottom') => (
+    <button type="button" onClick={() => void save(initial.topics)} disabled={busy} className={buttonClass('secondary')} data-testid={`interests-skip-${where}`}>
       Skip for now
     </button>
   )
 
-  let body: ReactNode
-  if (step === 3) {
-    body = (
-      <>
-        {topics === undefined && <Spinner label="Loading interests…" />}
-        {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
-        <p className="text-body leading-relaxed text-ink-700">Choose what you love so we can help you find your people.</p>
-        {topics && <TopicPicker topics={topics} value={draft.topics} onChange={(t) => set({ topics: t })} hideLegend />}
-        <div className="flex items-center justify-between gap-3">
-          <span />
-          <div className="flex items-center gap-4">
-            {skip(() => (set({ topics: [] }), setStep(4)), 'your interests')}
-            <button type="button" disabled={busy} onClick={() => setStep(4)} className={buttonClass('primary')}>
-              Continue
+  return (
+    <main id="main" className="px-4 py-8 sm:py-14" data-testid="first-run-interests">
+      <div className="mx-auto max-w-md space-y-5">
+        <SetupProgress step={2} total={SETUP_STEPS.length} label={SETUP_STEPS[1]} note="optional" />
+        <Card className="space-y-5 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 id={headingId} tabIndex={-1} className="font-display text-2xl font-extrabold text-ink-900 outline-none">
+              What are you into?
+            </h1>
+            {skip('top')}
+          </div>
+          <p className="text-body leading-relaxed text-ink-700">Choose what you love and Discover starts from it. Or skip: Discover shows a varied mix, and you can add interests any time.</p>
+          {topics === undefined && <Spinner label="Loading interests…" />}
+          {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
+          {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} />}
+          {problem && <Message tone="error">{problem}</Message>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {skip('bottom')}
+            <button type="button" disabled={busy} onClick={() => void save(chosen)} className={buttonClass('primary')}>
+              {busy ? 'Saving…' : 'Continue'}
             </button>
           </div>
-        </div>
-      </>
-    )
-  } else if (step === 4) {
-    body = (
-      <form onSubmit={saveAndContinue} className="space-y-4" noValidate>
-        <ProfilePictureField optionalNote />
-        <ShortText
-          label="Short bio"
-          hint="Optional. One line about you."
-          value={draft.bio ?? ''}
-          onChange={(bio) => set({ bio })}
-          max={LIMITS.bio}
-          placeholder="Home cook sharing budget recipes from Toronto."
-        />
-        <ShortText
-          label="Why should people follow you?"
-          hint="Optional. Shown on your profile and in Discover."
-          value={draft.followReason ?? ''}
-          onChange={(followReason) => set({ followReason })}
-          max={LIMITS.followReason}
-          placeholder="A new 20-minute recipe every week."
-        />
-        {problem && <Message tone="error">{problem}</Message>}
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" disabled={busy} onClick={() => setStep(3)} className={buttonClass('secondary')}>
-            Back
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass('primary')}>
-            {busy ? 'Saving…' : 'Save and continue'}
-          </button>
-        </div>
-      </form>
-    )
-  } else {
-    body = (
-      <>
-        <Message tone="success">Your profile is saved. You can change it any time from Profile.</Message>
-        <OfficialFollowCard />
-        <InviterCard />
-        <SuggestedPeople heading={null} emptyText="No suggestions yet. As more members join, people who share your interests will appear here." />
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Link to="/app/new" onClick={onDone} className={`${buttonClass('secondary')} w-full sm:w-auto`}>
-            Write my first post
-          </Link>
-          <button type="button" onClick={onDone} className={`${buttonClass('primary')} w-full sm:flex-1`}>
-            Go to my feed
-          </button>
-        </div>
-      </>
-    )
-  }
-
-  return (
-    <main id="main" className="px-4 py-8 sm:py-14">
-      <div className="mx-auto max-w-md space-y-5">
-        <SetupProgress step={shown} total={SETUP_STEPS.length} label={label} />
-        <Card className="space-y-5 p-5 sm:p-6">
-          <h1 id={headingId} tabIndex={-1} className="font-display text-2xl font-extrabold text-ink-900 outline-none">
-            {step === 3 && 'What are you into?'}
-            {step === 4 && 'Tell people about you'}
-            {step === 5 && 'People you might like'}
-          </h1>
-          {body}
         </Card>
-        {step < 5 && (
-          <p className="text-center text-sm text-ink-500">
-            Everything here is optional.{' '}
-            <button type="button" onClick={() => void saveAndContinue()} disabled={busy} className="font-semibold text-brand-700 underline underline-offset-2">
-              Skip the rest
-            </button>
-          </p>
-        )}
-        {step < 5 && <OfficialFollowNotice />}
+        <OfficialFollowNotice />
       </div>
     </main>
   )

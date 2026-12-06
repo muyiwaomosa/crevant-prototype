@@ -142,10 +142,8 @@ export const TOUR_COPY = {
     },
   },
   controls: { back: 'Back', next: 'Next', finish: 'Finish', exit: 'Exit tour', count: (i: number, of: number) => `Tour · ${i} of ${of}` },
+  // Home's card, only to resume a tour left part way (SP-ACT-001 R1.10: Home no longer invites a new member to start one).
   offer: {
-    title: 'New here? Take the tour',
-    line: 'One minute. Learn by doing.',
-    start: 'Start',
     resumeTitle: 'Resume the tour',
     resumeLine: (i: number, of: number) => `Pick up at stop ${i} of ${of}.`,
     resume: 'Resume',
@@ -458,33 +456,35 @@ function tourButton(kind: 'primary' | 'ghost' | 'quiet') {
 }
 
 /**
- * The tour on Home: once per account, a compact invitation ("New here? Take
- * the tour"), or "Resume the tour" when it was left part way. Nothing after
- * Done, Skip or Not now (replay from Help and Settings).
+ * The tour on Home: only "Resume the tour", when a tour started from Help or
+ * Settings was left part way (the page closed mid-tour). SP-ACT-001 R1.10
+ * (progressive onboarding): Home no longer invites a new member to take the
+ * tour; it is offered in Help & getting started, Settings and Your account.
+ * Nothing after Done, Exit tour or Not now.
  */
 export function HomeTourEntry() {
   const tour = useTour()
   const launch = useLaunchTour()
-  if (!tour || !launch || tour.step !== null || tour.answered !== false) return null
+  if (!tour || !launch || tour.step !== null || tour.answered !== false || tour.resumeAt === null) return null
   const resume = tour.resumeAt
   return (
     <section
       aria-labelledby="tour-offer-title"
       className="my-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2.5 rounded-[18px] border-[1.5px] border-brand-600 bg-card py-2 pl-3 pr-1.5 motion-safe:animate-fade"
       data-testid="home-tour-entry"
-      data-state={resume !== null ? 'resume' : 'offer'}
+      data-state="resume"
     >
       <span className="grid size-9 place-items-center rounded-full bg-sp-secondary-tint text-brand-600" aria-hidden="true">
         <Compass className="size-[18px]" />
       </span>
       <div className="min-w-0">
         <h2 id="tour-offer-title" className="font-display text-body font-extrabold leading-tight text-ink-900">
-          {resume !== null ? TOUR_COPY.offer.resumeTitle : TOUR_COPY.offer.title}
+          {TOUR_COPY.offer.resumeTitle}
         </h2>
-        <p className="truncate text-meta text-sp-muted">{resume !== null ? TOUR_COPY.offer.resumeLine(resume + 1, TOUR_STEPS.length) : TOUR_COPY.offer.line}</p>
+        <p className="truncate text-meta text-sp-muted">{TOUR_COPY.offer.resumeLine(resume + 1, TOUR_STEPS.length)}</p>
       </div>
       <button type="button" onClick={launch} className={tourButton('primary')}>
-        {resume !== null ? TOUR_COPY.offer.resume : TOUR_COPY.offer.start}
+        {TOUR_COPY.offer.resume}
       </button>
       <button
         type="button"

@@ -350,9 +350,9 @@ describe('signed-in pages', () => {
   it('home reads only the member\'s own profile and says it is ready', async () => {
     const client = makeClient({ session: SESSION })
     renderAt('/app', client)
-    // A brand-new account sees the value-first welcome first (SP-UX-002).
-    fireEvent.click(within(await screen.findByTestId('welcome')).getByRole('button', { name: 'Skip' }))
+    // SP-ACT-001 R1.10: no welcome cards on first run; a brand-new account goes straight to its name.
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
+    expect(screen.queryByTestId('welcome')).toBeNull()
     expect(client.from).toHaveBeenCalledWith('profiles')
     expect(client.calls.eq).toHaveBeenCalledWith('id', 'user-1')
     expect(document.body.textContent).toContain('me@example.test')

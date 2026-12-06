@@ -146,12 +146,14 @@ async function main() {
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await page.waitForURL(`${APP}/app`)
-    const skip = page.getByRole('button', { name: 'Skip the rest' })
+    // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+    const skip = page.getByRole('button', { name: 'Skip for now' }).first()
     const home = page.getByRole('heading', { name: 'Home' })
     await Promise.race([skip.waitFor(), home.waitFor()])
     if (await skip.isVisible().catch(() => false)) {
       await skip.click()
-      await page.getByRole('button', { name: 'Go to my feed' }).click()
+      await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+      await page.goto(`${APP}/app`)
     }
     await home.waitFor()
 
@@ -382,9 +384,11 @@ async function main() {
     const s = await session('new member', `cd-${RUN}@example.test`)
     await s.visit('Home', '/app', { tabs: false })
     try {
-      const offer = s.page.getByTestId('home-tour-entry')
+      // SP-ACT-001 R1.10: no tour on first run; it starts from Help (or Settings).
+      await s.page.goto(`${APP}/app/help`)
+      const offer = s.page.getByTestId('help-tour')
       await offer.waitFor({ timeout: 8000 })
-      await offer.getByRole('button', { name: 'Start', exact: true }).click()
+      await offer.click()
       for (let i = 0; i < 12; i++) {
         await s.page.waitForTimeout(800)
         const stop = await s.page.getAttribute('[data-testid="app-tour"]', 'data-stop').catch(() => null)
