@@ -99,14 +99,9 @@ J.run(async (browser) => {
   {
     const tryReg = await person(browser)
     await tryReg.page.goto(riaLink)
-    await tryReg.page.getByTestId('register-form').waitFor()
-    await tryReg.page.getByLabel('Email address', { exact: true }).fill(email('paused'))
-    await tryReg.page.getByLabel('Password', { exact: true }).fill(J.PASSWORD)
-    await tryReg.page.getByLabel('Your name', { exact: true }).fill('New Member')
-    await tryReg.page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
-    await tryReg.page.getByLabel(/I have read and agree to the Terms of Service/).check()
-    await tryReg.page.getByRole('button', { name: 'Create account' }).click()
-    await tryReg.page.getByText('Registration is paused right now. Please try again later, or join the waitlist.').waitFor()
+    // SP-ACT-001 R1.7 (20270119000000): the link is checked when it opens, before any form.
+    await tryReg.page.getByTestId('register-unavailable').getByText('Registration is paused right now. Please try again later, or join the waitlist.').waitFor()
+    check('while paused, the link says so when it opens, before any form', (await tryReg.page.getByTestId('register-form').count()) === 0)
     check('while paused, registration through a link is refused and no account is made', sql(`select count(*) from auth.users where email = '${email('paused')}'`) === '0')
     await tryReg.ctx.close()
   }
