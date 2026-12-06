@@ -161,6 +161,8 @@ async function signIn(page, email) {
 
     // 1. Follow from the profile, join the Clique.
     await page.goto(`${APP}/app/u/${userA}`)
+    // SP-ACT-001 R2.8: this journey checks the first-follow panel itself (e2e/lib/education-moments.cjs).
+    await globalThis.educationMoments?.pause(page)
     await page.getByRole('button', { name: 'Follow Amara Rel' }).click()
     await page.getByRole('button', { name: 'Following (Amara Rel, tap to unfollow)' }).waitFor()
     check('a follow from a profile records its source', sql(`select source from social.follow_events where follower_id = '${m}' and creator_id = '${a}' and action = 'followed'`) === 'profile')
@@ -179,6 +181,7 @@ async function signIn(page, email) {
       await screenChecks(page, 'the first follow panel')
       await panel.getByRole('button', { name: 'Got it' }).click()
       await panel.waitFor({ state: 'detached' })
+      await globalThis.educationMoments?.resume(page)
     }
     await page.getByRole('button', { name: 'Join Clique (Amara Rel)' }).first().click()
     await page.getByRole('button', { name: 'In your Clique (Amara Rel, tap to remove)' }).waitFor()

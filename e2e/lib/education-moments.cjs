@@ -6,7 +6,7 @@
  * when a moment covers something a journey is about to act on, it is closed with Escape, as a member could.
  *
  * Playwright also gives the handler a turn while a journey waits on a locator, so a journey that checks a moment itself
- * (social, loyalty reading) calls `globalThis.educationMoments?.pause(page)` before the step that makes the moment
+ * (social, relationships, loyalty reading) calls `globalThis.educationMoments?.pause(page)` before the step that makes the moment
  * appear, checks it, closes it with Escape as a member could, then calls `resume(page)`. Without the preload these are
  * no-ops and the journey still runs.
  */
