@@ -126,6 +126,40 @@ membership), destructive staging operations (`waitlist-rollback-staging.yml`,
 user experience acceptance on hosted staging. Claude involves the founder
 only for a material decision or genuine user experience acceptance.
 
+## Two kinds of acceptance
+
+Founder authorization of December 6, 2026. Every release candidate passes two
+separate acceptances, in this order.
+
+**1. Technical acceptance (Claude, before the founder sees the candidate).**
+Everything that can be checked by a machine is checked by Claude, on hosted
+staging, with recorded evidence:
+
+* CI green (unit, integration, browser and database jobs);
+* the staging database apply, with the staging security and separation
+  checks;
+* the automated staging acceptance (`staging-acceptance.yml`): the database
+  acceptance scripts, each one transaction that is always rolled back, and
+  the hosted browser journeys on desktop and mobile, run with temporary test
+  accounts that are removed at the end of the run;
+* regression of the critical journeys listed under the definition of done.
+
+A candidate goes to the founder only when technical acceptance has passed. The
+release record lists each acceptance row as automated (with its run link) or
+founder.
+
+**2. Founder acceptance (the founder, one session per candidate).** Only what
+needs the founder's judgment or access:
+
+* user experience and design: how it looks and feels, wording, flow;
+* product and business decisions;
+* checks that need the founder's own inbox, device or account (for example
+  real email delivery);
+* reserved governance decisions and Production release authorization.
+
+The founder isn't asked to repeat anything technical acceptance already
+proved. Claude consolidates the founder's checks into a single session list.
+
 ## Where member Production stands: `config/member-production-schema.json`
 
 `appliedThrough` is the newest migration member Production has applied. Its
@@ -209,8 +243,9 @@ Real backend evidence is one of:
 - a database acceptance script run on the real schema and checked in CI (for
   example `scripts/db/staging-loyalty-acceptance-test.sh`), for rules a browser
   cannot reach (ceilings, holds, reversals, reconciliation);
-- a recorded run on hosted staging (the founder's run of a committed script, or
-  the founder's own hosted test), noted in STATUS with its date and result.
+- a recorded run on hosted staging (the automated staging acceptance
+  workflow, a committed script run on staging, or the founder's own hosted
+  test), noted in STATUS with its date and result.
 
 What does **not** count as acceptance: demo mode (`?demo`, `?loyalty=1`
 harness screenshots), `page.route` or mocked server responses, unit and
