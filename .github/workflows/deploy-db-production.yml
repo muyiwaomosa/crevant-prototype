@@ -79,7 +79,10 @@ jobs:
     name: Verify approved migrations on a throwaway database
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The full migration and security suite on a throwaway database took 6.5 to 9.5 minutes on Dec 5 and 6, 2026
+    # (staging run #86 was cancelled at the old 10 minute limit mid-suite, with no failure). 30, as in the member
+    # Production workflow (#212).
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
