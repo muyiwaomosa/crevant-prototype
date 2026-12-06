@@ -1,6 +1,6 @@
 {
   "batch": "days-15-21",
-  "approved_by": null,
+  "approved_by": "Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md",
   "start_date": null,
   "posts": [
     {
@@ -91,7 +91,7 @@
       "slot": 1,
       "topic": "int.food",
       "purpose": "pur.equip",
-      "body": "The One-Pan Plan: chicken legs on a bed of onions.\n\nChicken legs are one of the cheaper cuts and they want a long, slow roast, which suits a tired evening because you mostly ignore them.\n\nSlice four onions into thick half moons and spread them on a tray with oil, salt and a few garlic cloves in their skins. Chicken legs on top, skin side up, seasoned well. Oven at 190°C (375°F) for about an hour and ten minutes, until the skin is deep gold and the juices run clear.\n\nThe onions underneath slump in the chicken fat into something like jam. Squeeze the soft garlic into them, stir, and spoon them over everything. Bread on the side for the tray."
+      "body": "The One-Pan Plan: chicken legs on a bed of onions.\n\nChicken legs are one of the cheaper cuts and they want a long, slow roast, which suits a tired evening because you mostly ignore them.\n\nSlice four onions into thick half moons and spread them on a tray with oil, salt and a few garlic cloves in their skins. Chicken legs on top, skin side up, seasoned well. Oven at 190°C (375°F) for about an hour and ten minutes, until the skin is deep gold and a thermometer in the thickest part, away from the bone, reads at least 74°C (165°F). Clear juices on their own aren't a reliable sign.\n\nThe onions underneath slump in the chicken fat into something like jam. Squeeze the soft garlic into them, stir, and spoon them over everything. Bread on the side for the tray."
     },
     {
       "key": "food-d19-2",
@@ -1251,7 +1251,7 @@
       "slot": 1,
       "topic": "int.art",
       "purpose": "pur.equip",
-      "body": "Materials on a Budget: three cheap colours.\n\nYou don't need a big set of paints. Three colours can mix almost everything: a yellow, a red and a blue.\n\nFrom them, you get:\n- Orange: yellow and red.\n- Green: yellow and blue.\n- Purple: red and blue.\n- Browns and greys: all three together, in different amounts.\n\nMixing your own colours from three also means everything in a painting looks like it belongs together, because it all came from the same family.\n\nAny cheap set of paints will do; pick the three that look most like a plain yellow, red and blue. Start with a small mixing plate and a lot of patience."
+      "body": "Materials on a Budget: three cheap colours.\n\nYou don't need a big set of paints. Three colours can mix a surprisingly wide range: a yellow, a red and a blue.\n\nFrom them, you get:\n- Orange: yellow and red.\n- Green: yellow and blue.\n- Purple: red and blue.\n- Browns and greys: all three together, in different amounts.\n\nMixing your own colours from three also means everything in a painting looks like it belongs together, because it all came from the same family.\n\nAny cheap set of paints will do; pick the three that look most like a plain yellow, red and blue. Start with a small mixing plate and a lot of patience."
     },
     {
       "key": "art-d21-2",
@@ -2101,7 +2101,7 @@
       "slot": 2,
       "topic": "int.faith",
       "purpose": "pur.inspire",
-      "body": "Kindness to strangers.\n\nMany traditions teach some form of hospitality to strangers: welcoming the traveller, feeding the hungry, making room at the table for someone you don't know. And many people with no faith practise it simply because it's right.\n\nIn my life, it mostly looks small. Holding a door. Giving up a seat. Helping someone lift a stroller up the steps. Smiling at the person who looks lost.\n\nThese acts don't solve the world's problems. But they say something that matters: you're not alone here, and you're welcome."
+      "body": "Kindness to strangers.\n\nMany traditions teach some form of hospitality to strangers: welcoming the traveller, feeding the hungry, making room at the table for someone you don't know. And many people with no faith practise it simply because it's right.\n\nIn my own scriptures, the instruction is plain: treat the stranger who lives among you as one of your own, and love them as yourself (Leviticus 19:33–34, in my own words).\n\nIn my life, it mostly looks small. Holding a door. Giving up a seat. Helping someone lift a stroller up the steps. Smiling at the person who looks lost.\n\nThese acts don't solve the world's problems. But they say something that matters: you're not alone here, and you're welcome."
     },
     {
       "key": "travel-d15-1",

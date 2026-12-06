@@ -1,6 +1,6 @@
 {
   "batch": "days-36-42",
-  "approved_by": null,
+  "approved_by": "Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md",
   "start_date": null,
   "posts": [
     {
@@ -11,7 +11,7 @@
       "slot": 1,
       "topic": "int.food",
       "purpose": "pur.equip",
-      "body": "Pantry Roll Call: dried beans from scratch.\n\nCheaper than tins, and you control the salt and the texture.\n\n1. Soak overnight in plenty of cold water.\n2. Drain, cover with fresh water and bring to the boil. Red kidney beans need a hard, rolling boil for at least ten minutes at the start; don't skip it.\n3. Simmer gently with a bay leaf and an onion half until creamy inside, forty minutes to two hours.\n4. Salt towards the end.\n5. Cool, then freeze in flat bags with a little of the cooking liquid.\n\nOne evening of simmering, a month of beans."
+      "body": "Pantry Roll Call: dried beans from scratch.\n\nCheaper than tins, and you control the salt and the texture.\n\n1. Soak overnight in plenty of cold water.\n2. Drain, cover with fresh water and bring to the boil. Red kidney beans need a hard, rolling boil for at least ten minutes at the start; don't skip it, and don't rely on a slow cooker for this, because it doesn't get hot enough.\n3. Simmer gently with a bay leaf and an onion half until creamy inside, forty minutes to two hours.\n4. Salt towards the end.\n5. Cool, then freeze in flat bags with a little of the cooking liquid.\n\nOne evening of simmering, a month of beans."
     },
     {
       "key": "food-d36-2",
@@ -1401,7 +1401,7 @@
       "slot": 2,
       "topic": "int.style",
       "purpose": "pur.equip",
-      "body": "Care and Repair: keeping moths away.\n\nMoths love wool, and they especially love wool that's been worn and put away unwashed.\n\nWhat I do:\n- Wash or air knits before storing them.\n- Store them in sealed bags or boxes when not in use.\n- Take everything out and shake it now and then, especially in quiet corners.\n- Check the back of the closet and under shelves for little holes or casings.\n- Cedar blocks or lavender bags in drawers, which I like the smell of anyway.\n\nCatching them early saves sweaters."
+      "body": "Care and Repair: keeping moths away.\n\nMoths love wool, and they especially love wool that's been worn and put away unwashed.\n\nWhat I do:\n- Wash or air knits before storing them.\n- Store them in sealed bags or boxes when not in use.\n- Take everything out and shake it now and then, especially in quiet corners.\n- Check the back of the closet and under shelves for little holes or casings.\n- Cedar blocks or lavender bags in drawers, mostly because I like the smell. Their scent fades, and they won't protect a sweater on their own; clean, sealed storage does the real work.\n\nCatching them early saves sweaters."
     },
     {
       "key": "books-d36-1",
@@ -1701,7 +1701,7 @@
       "slot": 2,
       "topic": "int.sports",
       "purpose": "pur.educate",
-      "body": "Rules, Explained: badminton basics.\n\nPlayers hit a shuttlecock over a net, and you can't let it touch the ground on your side.\n\nScoring: you score on every rally, whoever served. In a common format, a game is played to 21, and you need to win by two.\n\nServing: underarm, from below the waist, diagonally into the opposite service box.\n\nThe shuttle is out if it lands outside the lines. The lines themselves count as in.\n\nIt's fast, fun and easy to try. A racket, a shuttle and a net, and you're playing."
+      "body": "Rules, Explained: badminton basics.\n\nPlayers hit a shuttlecock over a net, and you can't let it touch the ground on your side.\n\nScoring: you score on every rally, whoever served. In a common format, a game is played to 21, and you need to win by two.\n\nServing: underarm and low, diagonally into the opposite service box. Casual games go by 'below the waist'; international competitions use a fixed maximum height instead (1.15 metres).\n\nThe shuttle is out if it lands outside the lines. The lines themselves count as in.\n\nIt's fast, fun and easy to try. A racket, a shuttle and a net, and you're playing."
     },
     {
       "key": "sports-d37-1",
@@ -2041,7 +2041,7 @@
       "slot": 2,
       "topic": "int.faith",
       "purpose": "pur.educate",
-      "body": "Common threads.\n\nWhen I listen to people from many traditions, and none, I keep hearing the same threads.\n\nGratitude: giving thanks for life, food, each other.\nCompassion: caring for the suffering, the stranger, the poor.\nHumility: knowing we don't know everything.\nHospitality: welcoming the guest.\nForgiveness: letting go, and starting again.\n\nThe words differ, the practices differ, and the differences matter. But these threads seem to run through so much of human life.\n\nI find that hopeful."
+      "body": "Common threads.\n\nWhen I listen to people from many traditions, and none, I keep hearing the same threads.\n\nGratitude: giving thanks for life, food, each other.\nCompassion: caring for the suffering, the stranger, the poor.\nHumility: knowing we don't know everything.\nHospitality: welcoming the guest.\nForgiveness: letting go, and starting again.\n\nThe words differ, the practices differ, and the differences matter. But these threads seem to run through so much of human life.\n\nIn my own tradition, one short verse gathers several of these together: 'to love mercy, and to walk humbly' (Micah 6:8, King James Version).\n\nI find that hopeful."
     },
     {
       "key": "faith-d40-1",

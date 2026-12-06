@@ -1,6 +1,6 @@
 {
   "batch": "seed-1",
-  "approved_by": null,
+  "approved_by": "Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md",
   "start_date": null,
   "posts": [
     {
@@ -21,7 +21,7 @@
       "slot": 2,
       "topic": "int.food",
       "purpose": "pur.equip",
-      "body": "The tray dinner I make most often: chicken thighs, potatoes, lemon.\n\nOven at 220°C (425°F). Cut the potatoes no bigger than your thumb, toss with oil and salt, and give them a 15-minute head start. Then tuck the thighs in skin side up, season well, and add a halved lemon cut side down. Another 30 to 35 minutes, until the chicken is cooked through and the skin is crisp.\n\nSqueeze the roasted lemon over everything at the end. The head start is the whole trick: potatoes always take longer than you think."
+      "body": "The tray dinner I make most often: chicken thighs, potatoes, lemon.\n\nOven at 220°C (425°F). Cut the potatoes no bigger than your thumb, toss with oil and salt, and give them a 15-minute head start. Then tuck the thighs in skin side up, season well, and add a halved lemon cut side down. Another 30 to 35 minutes, until the skin is crisp and the chicken is cooked through: 74°C (165°F) in the thickest part, if you have a thermometer.\n\nSqueeze the roasted lemon over everything at the end. The head start is the whole trick: potatoes always take longer than you think."
     },
     {
       "key": "food-s03",
@@ -1161,7 +1161,7 @@
       "slot": 2,
       "topic": "int.growth",
       "purpose": "pur.equip",
-      "body": "Page a Day: write down three things that went okay today.\n\nNot amazing, not life-changing. Okay. The bus came on time. Lunch was nice. You answered the email you'd been avoiding.\n\nOn hard days, 'okay' is a much easier bar than 'grateful', and somehow it helps me notice that the day wasn't all bad."
+      "body": "Page a Day: write down three things that went okay today.\n\nNot amazing, not earth-shattering. Okay. The bus came on time. Lunch was nice. You answered the email you'd been avoiding.\n\nOn hard days, 'okay' is a much easier bar than 'grateful', and somehow it helps me notice that the day wasn't all bad."
     },
     {
       "key": "growth-s03",

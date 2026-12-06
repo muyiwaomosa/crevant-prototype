@@ -18,7 +18,7 @@ How sample creator content is reviewed, approved and loaded, and a self-review o
 | [plans/](plans/) | One 45-day editorial plan per creator, 90 rows each (day, slot, series or format, working title, angle) | 22 × 90 |
 | [schedules.json](schedules.json) | Weekday and weekend posting windows per creator | 22 |
 
-`approved_by` and `start_date` stay `null` in every batch file until the founder approves it. The loader refuses a batch without both.
+`approved_by` and `start_date` stayed `null` in every batch file until approval. On 2026-12-06 all nine batches were approved under founder delegation F2 (see [Delegated editorial review (F2)](#delegated-editorial-review-f2)), so `approved_by` is now set; `start_date` stays `null` until the founder sets the simulation start date (F5). The loader refuses a batch without both.
 
 ## Review checklist (every post)
 
@@ -257,13 +257,161 @@ Drafted for founder review with the same method and rules as days 15 to 28: `app
 
 | Stage | Posts | Status |
 |---|---|---|
-| Opening (seed-1) | 132 | drafted, awaiting founder approval |
-| Days 1–2 (days-01-02) | 88 | drafted, awaiting founder approval |
-| Days 3–7 (days-03-07) | 220 | drafted, awaiting founder approval |
-| Days 8–14 (days-08-14) | 308 | drafted, awaiting founder approval |
-| Days 15–21 (days-15-21) | 308 | drafted, awaiting founder approval |
-| Days 22–28 (days-22-28) | 308 | drafted, awaiting founder approval |
-| Days 29–35 (days-29-35) | 308 | drafted, awaiting founder approval |
-| Days 36–42 (days-36-42) | 308 | drafted, awaiting founder approval |
-| Days 43–45 (days-43-45) | 132 | drafted, awaiting founder approval |
+| Opening (seed-1) | 132 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 1–2 (days-01-02) | 88 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 3–7 (days-03-07) | 220 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 8–14 (days-08-14) | 308 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 15–21 (days-15-21) | 308 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 22–28 (days-22-28) | 308 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 29–35 (days-29-35) | 308 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 36–42 (days-36-42) | 308 | approved under F2 (2026-12-06); start date pending (F5) |
+| Days 43–45 (days-43-45) | 132 | approved under F2 (2026-12-06); start date pending (F5) |
 | **Drafted so far** | **2,112 of 2,112** | opening 132 + days 1–45 (1,980) |
+
+## Delegated editorial review (F2)
+
+**Date:** 2026-12-06. **Reviewer:** Claude, under founder delegation F2 (the founder delegated the editorial review and batch approval and does not review the 2,112 posts individually). **Scope:** all nine batch files, 2,112 posts, reviewed structurally: scripted scans of every post for each risk class below, a full read of the faith persona's 96 posts, full reads of the fact-heavy series (Rules, Explained; Money Words, Plainly; Settings Worth Changing, Scam Spotter and Ask Lin; Curious Corner; The One-Pan Plan, Pantry Roll Call and Leftover Rescue; Form Check and the floor sessions; Care and Repair; Light and shadow, pencil grades and colour mixing), and samples of every other creator. **Result:** 19 posts edited (keys below); every batch approved, with `approved_by` set to `Claude under founder delegation F2 (2026-12-06), evidence in REVIEW.md` and `start_date` left `null` for the founder (F5).
+
+### Founder requirements and how each was met
+
+| Requirement | Outcome |
+|---|---|
+| Verify flagged factual claims using reliable sources | Every item flagged in the earlier "for the reviewer" lists, plus food safety, finance terms, phone settings, sports rules, sign language, counting systems, moths and tailoring, exercise cues and health signposting, checked; 9 posts corrected for accuracy or safety (table below) |
+| Clear fictional creator disclosures | Confirmed at profile and app level (below); no post claims to be a real person or contradicts the disclosure |
+| No fabricated credentials, testimonials or genuine member interactions | Scans found none that a reader could rely on; one wording tripped the loader's testimonial rule and was rewritten (growth-s02) |
+| Distinct creator voices and content quality | Confirmed (below); no blandness or duplication needing edits |
+| Substantive faith content with accurate scripture attribution | No post quoted or cited scripture before this review; 8 of Daniel's posts now carry short, attributed scripture references; faith content stays with Daniel |
+| Format distribution across text, photos and videos | Text 2,112, photo 0, video 0. Material gap recorded as an activation item (below) |
+| Retain the slightly longer posts that add value | Kept. Median 498 characters (target about 480); 194 posts over 600; longest 760; none near the 2,000 limit. No post was shortened for length |
+| Record batch review evidence; resolve material safety concerns first | This section; every safety concern found was fixed before `approved_by` was set |
+
+### Facts verified, with sources
+
+Sources are official bodies, rule makers, public health agencies and university extension services; the post wording is general by design. Linked sources were looked up during this review. Rows naming a source without a link (sports rule makers, language references, CCCS and the Canadian Anti-Fraud Centre, art references) were checked against those bodies' published rules and guidance as the reviewer knows them, not fetched page by page; they are stated generally enough that league or edition differences don't make them wrong.
+
+| Claim (posts) | Verdict | Source |
+|---|---|---|
+| Red kidney beans: soak, discard the water, boil hard at least 10 minutes; slow cookers don't get hot enough (food-d36-1) | Correct; slow-cooker warning added | Health Canada, [Lectins in dry legumes](https://www.canada.ca/en/health-canada/services/food-nutrition/food-safety/chemical-contaminants/natural-toxins/lectins-legumes.html) |
+| Chicken cooked through (food-s02, food-d19-1) | "Juices run clear" is not a reliable test; 74°C (165°F) in the thickest part added | Health Canada, [Safe cooking temperatures](https://www.canada.ca/en/health-canada/services/general-food-safety-tips/safe-internal-cooking-temperatures.html) |
+| Fresh garlic in an oil dressing "keeps a week" (food-d35-2) | Risky; now "within four days" with fresh garlic | Cornell Cooperative Extension, [Herbs and vegetables in oil](https://essex.cce.cornell.edu/resources/herbs-vegetables-in-oil); Health Canada, [Vegetables and herbs in oil](https://www.canada.ca/en/health-canada/services/food-safety-fruits-vegetables/food-safety-tips-vegetables-herbs-oil.html) |
+| Cooling rice and leftovers quickly, reheating once until steaming, eating fridge leftovers within a few days; oven temperatures and timings (roast, fish tray 200°C/400°F, chicken legs 190°C/375°F about 70 minutes, one-pot pasta) | Correct and general | Health Canada, safe cooking temperatures (above) |
+| Moths: clean, sealed storage; cedar and lavender (style-d42-2) | Cedar and lavender lose potency and don't protect clothes alone; wording corrected | Oregon State University Extension, [Mothballs: proper use and alternatives (PNW 606)](https://extension.oregonstate.edu/catalog/pub/pnw-606-mothballs-proper-use-alternative-controls-clothes-moths); Clemson HGIC, [Controlling fabric pests](https://hgic.clemson.edu/factsheet/controlling-fabric-pests/) |
+| Hemming by hand, darning, tailoring limits, stain rinsing in cold water, wool care | Correct and general | Common care practice; no claim beyond it |
+| Penalty shootout after extra time (sports-d07-1) | "Until someone misses" was imprecise; now "until one team scores and the other doesn't" | IFAB Laws of the Game, Law 10 |
+| Badminton serve "below the waist" (sports-d36-2) | Outdated for international play, which uses a fixed 1.15 m height; both now stated | BWF Laws of Badminton; [Olympics.com, badminton service rules](https://olympics.com/en/featured-news/badminton-service-rules-sides-courts-singles-doubles-bwf) |
+| Offside, and no offside from a throw-in, goal kick or corner; throw-in; yellow and red cards; extra time; referee's diagonal | Correct | IFAB Laws of the Game, Laws 11, 12, 15, 5 ([The FA, Law 11](https://www.thefa.com/football-rules-governance/lawsandrules/laws/football-11-11/law-11---offside)) |
+| Icing and the short-handed exception (sports-d19-2) | Correct; post already says details vary by league (USA Hockey under-14 removed the exception) | NHL Official Rules, Rule 81 ([2024-25 rulebook](https://media.nhl.com/site/asset/public/ext/2024-25/2024-25Rules.pdf)) |
+| Tennis scoring and deuce; shot clock (24 s in professional play, ball must hit the rim); cricket overs, fours and sixes; baseball innings; rugby forward pass and scrum; volleyball rotation; golf handicap; badminton rally scoring to 21 | Correct | Rule makers' published rules (ITF, FIBA/NBA, MCC Laws of Cricket, MLB, World Rugby, FIVB, World Handicap System, BWF) |
+| APR, interest both ways, compound interest, credit score, pay slip, emergency fund, pre-authorised debit versus scheduled payment, fixed versus variable rate, rental deposit, net worth, 'diversify', 'sure profit' as a scam sign | Correct; every money post explains terms only and points to official sources or a qualified, independent adviser; no product, rate or return | [Consumer Protection BC (adapted from FCAC), cost of a loan](https://www.consumerprotectionbc.ca/2024/01/understanding-the-cost-of-your-loan/); FCAC consumer guidance |
+| Phone settings: auto-lock, text size, two-step sign-in, password managers, passphrases, overnight and optimised charging, battery health, app permissions, location history, lock-screen previews, emergency information, selling a phone (sign out before reset), e-waste and battery terminals | Correct and device-neutral. Padlock post (tech-d24-1) now says a padlock means a private connection, not an honest site | Platform makers' public help pages (generic); CCCS Get Cyber Safe guidance |
+| Scam patterns (toll text, 'Hi Mom', fake shops, QR stickers, romance, fake jobs, grandparent calls, overpayment) | Correct; advice is "don't click, check through official channels, contact your bank" | Canadian Anti-Fraud Centre scam types |
+| Portuguese 'puxar' = pull; 'mesa' feminine, 'livro' masculine; 'saudade'; 'pagar o pato'; 'futebol' from English; Japanese 'pan' from Portuguese 'pão' | Correct | Standard Portuguese and Japanese dictionaries and etymologies |
+| Counting: French 'quatre-vingts' (four twenties), Mandarin 'ten one' for eleven, Portuguese teens | Correct | Standard grammars |
+| Sign languages are full languages with their own grammar, using handshape, location, movement and facial expression | Correct, stated generally | Canadian Association of the Deaf; linguistics references |
+| Pencil grades (H hard, B black/soft, HB middle); five values of light; three-colour mixing (art-d21-1) | "Mix almost everything" overstated the gamut; now "a surprisingly wide range" | Standard art references |
+| Exercise cues (wall and kneeling push-up, glute bridge, lunge, step-up, calf raise, bird dog, plank, shoulder taps, balance), breathing out on effort | Conservative and standard; every activity post carries a "check with a health professional, stop if it hurts" line | General physical-activity guidance; no claim beyond it |
+| 988 for crisis support in Canada and the US, call or text | Correct (Canada since 30 November 2023) | Public Health Agency of Canada, [launch notice](https://www.canada.ca/en/public-health/news/2023/11/government-of-canada-launches-three-digit-suicide-crisis-helpline.html); [CRTC 9-8-8](https://crtc.gc.ca/eng/phone/988.htm) |
+
+### Scripture
+
+* **Before the review:** a search of all 2,112 posts for book names, chapter-and-verse patterns, 'Psalm', 'Proverbs', 'scripture', 'Lord', 'God' and similar found no scripture quotation or reference in any post. Daniel's posts carried faith content as prayer, gratitude, rest, hospitality and forgiveness, but never cited a text; one (faith-d28-1) used the scriptural phrase 'holy ground' without attribution.
+* **Change:** eight of Daniel's posts now carry a short scripture reference from his own tradition, as personal reflection and never as argument, quoting at most a few words (Community Standards 1.13), naming the translation for a direct quote and paraphrasing otherwise. All are from the Hebrew Bible, so the persona still leaves room for other traditions and none. His guardrail in [PERSONAS.md](PERSONAS.md) records the rule.
+
+| Post | Reference | Form | Checked against |
+|---|---|---|---|
+| faith-d05-1 (silence) | 1 Kings 19:11–12, 'a still small voice' | Quote, King James Version | [KJV text](https://www.churchofjesuschrist.org/study/scriptures/ot/1-kgs/19?lang=eng) |
+| faith-d10-1 (starting again) | Lamentations 3:22–23, 'new every morning' | Quote, King James Version | [Bible Gateway](https://www.biblegateway.com/verse/en/lam+3:23) |
+| faith-d13-2 (rest) | Genesis 2:2–3; Exodus 20:8–11 | Paraphrase | Reviewer's reading of the text (not fetched) |
+| faith-d21-2 (strangers) | Leviticus 19:33–34 | Paraphrase, marked 'in my own words' | [Yale Divinity School, the Bible and immigration](https://divinity.yale.edu/sites/default/files/news-file-uploads/bible_immigration_baden_yds_013117.pdf) |
+| faith-d28-1 (holy ground) | Exodus 3:5 | Paraphrase, attributing the phrase | [Bible Gateway](https://www.biblegateway.com/verse/en/Exodus%203:5) |
+| faith-d29-1 (reading slowly) | Psalm 46:10, 'Be still, and know' | Quote, King James Version | [Bible Gateway](https://www.biblegateway.com/verse/en/Psalm%2046:10) |
+| faith-d33-2 (hospitality) | Genesis 18:1–8 | Paraphrase | [Bible Odyssey, hospitality in the Hebrew Bible](https://www.bibleodyssey.org/articles/hospitality-in-the-hebrew-bible/) |
+| faith-d39-2 (common threads) | Micah 6:8, 'to love mercy, and to walk humbly' | Quote, King James Version | [Bible Hub, KJV](https://biblehub.com/kjv/micah/6-8.htm) |
+
+* **Where faith appears:** only Daniel posts about faith. Elsewhere, Ruth's choir story starts at a church hall and a christening appears in a list of gatherings; both are incidental and appropriate. No other persona was given faith content.
+* **For the founder (open from the self-review, item 3):** the scripture choice signals that Daniel's tradition reads the Hebrew Bible, though it is still unnamed. If the founder prefers no scripture at all, the eight edits are self-contained sentences that can be removed.
+
+### Integrity and disclosure
+
+* **How the disclosure works:** profile and app level, not in post text. Every sample creator's post, card and profile carries the "Sample creator, run by Splitpost" badge, the profile links to About sample creators, and Help has an entry (R2.5, `src/app/components.tsx`, `discover.tsx`, `pages.tsx`, `guide.tsx` on `staging`; acceptance step 19 in [STAGING-APPLY.md](../STAGING-APPLY.md)). The persona matrix states the accounts are fictional; Ruth's bio and first post also say so. Sample accounts are a separate `sample` class that cannot sign in and is never counted as a genuine member (R2.2).
+* **Activation dependency:** the badge is on `staging` only. Sample posts must not publish to member Production until R2.5 is live there.
+* **Scans:** credential phrases (certified, licensed, qualified, "as a doctor/nurse/…", "Dr."), job claims, awards, years at a named employer, follower or subscriber counts, testimonials ("changed my life", "life-changing"), invented member input ("you told me", "many of you", "in the comments", "someone here said"), replies to members, real people, brands and named places. Findings: no credential, award, follower count, earnings or endorsement; no member is quoted, counted, named or replied to; no post claims to be a real person. Lived-experience lines ("the first time I managed people", Arjun; "I'm not a trainer", Marcus; "I'm not a financial adviser", Kwame) disclaim expertise rather than claim it. Composite and fictional characters (Benny's group chat, Ruth's stories) are unnamed roles.
+* **Loader parity (found by running the loader):** growth-s02 said "not life-changing", which the repository checker allowed but the loader refuses (it has no exception after 'not'), so seed-1 would have been refused at load time. The post now says "not earth-shattering", and `scripts/sample-content-check.mjs` and its test now match the loader.
+
+### Voice and quality
+
+* **Distinct voices:** highest word-trigram similarity between any two posts is 0.147 (Marcus's days 1 and 11, the shared safety line), and between posts of two different creators 0.080 (family-d25-1 / style-d31-1). No four-word opening is shared by two creators. Each creator's 96 posts carry their own vocabulary and running threads (Rosa's pan and onions, Benny's appliance league, Hannah's Portuguese, Diego's rec-league season, Noor's sketchbook, Ruth's kitchen table). The only cross-creator phrases in four or more creators are ordinary ones ("at the end of the", "with a cup of tea", "check with a health professional").
+* **Samples read:** every creator, at least three posts from different weeks and series; full reads as listed under Scope. Quality is consistent; no bland or filler posts and no retold anecdote across creators. Wellness and growth are the closest pair in vocabulary, which fits their adjacent subjects; their series and formats differ.
+* **Length:** kept as drafted, per the founder's instruction. The edits added 30 to 230 characters to 17 posts where the added accuracy or attribution is the value.
+
+### Safety
+
+| Area | Finding | Action |
+|---|---|---|
+| Self-harm and low mood | Wellness, relationships and stories posts on low mood, crisis or grief carry the 988 line (verified above) and signpost to a health professional | None needed |
+| Eating disorders, diets | No diet, weight-loss, calorie or fasting content; Marcus says he doesn't weigh or count | None needed |
+| Dangerous challenges | Benny's group-chat "fitness challenge" is a short daily walk, played for laughs; Aiko's no-spend day is harmless | None needed |
+| Medical | No diagnosis, treatment or supplement claims; fitness posts carry stop-if-it-hurts lines; Tom's and Kofi's health-adjacent posts send questions to a doctor, nurse or pharmacist | None needed |
+| Food safety | Undercooked chicken test, garlic-in-oil storage, kidney beans in a slow cooker | Fixed (food-s02, food-d19-1, food-d35-2, food-d36-1) |
+| Legal and financial | Terms only, official sources or a qualified, independent adviser; Arjun's salary and contract posts give no numbers or legal advice | None needed |
+| Online safety | Padlock could be read as "this site is safe" | Fixed (tech-d24-1) |
+| Children | No names, ages, schools or faces; children are "the older one" and "the younger one" | None needed |
+| Politics | None; 'vote' appears only as a sofa or group-chat joke | None needed |
+| Relationships | Dating posts carry safety basics; control and unsafe-relationship posts signpost support services, emergency services and 988 | None needed |
+
+### Format distribution and the media gap (activation item)
+
+Batch files have no media field, and the loader and `ops.sample_queue_add` insert text only (no media reference reaches `ops.sample_post_queue`), so every post publishes as text.
+
+| Format | Posts | Share |
+|---|---|---|
+| Text | 2,112 | all |
+| Photo | 0 | none |
+| Video | 0 | none |
+
+Per creator: 96 text posts each (6 opening + 90 day posts), 0 photo, 0 video. Purposes across the inventory: equip 669, express 521, ask 325, educate 309, entertain 143, inspire 119, connect 26.
+
+**Material gap.** [SIMULATION-45-DAY.md](../SIMULATION-45-DAY.md) sized storage for about one post in four carrying an image (about 530 images); the content has none. For several personas the subject is visual, and text alone shows members less than a real creator would:
+
+| Priority | Creator | Media that would be needed | Where |
+|---|---|---|---|
+| High | Noor (art) | Photos of the sketches and pages she describes | Every Ten-Minute Sketch and Sketchbook Confessions post (about 40) |
+| High | Marcus (fitness) | Short demonstration videos or step photos, filmed without a face or with an illustrated figure | Form Check and floor-session posts (about 30); a visual reduces the risk of poor form |
+| High | Rosa (food) | Photos of finished dishes and key steps; a short video for the onion drill | One-Pan Plan, Pantry Roll Call, Leftover Rescue (about 50) |
+| High | Camille (style) | Outfit flat-lays and before-and-after repair photos | Ten Pieces, Thirty Outfits and Care and Repair (about 45) |
+| Medium | Aiko (travel) | Generic photos of trains, markets, packing lists, with no identifiable places or people | Cheap Weekend Playbook, Pack Light |
+| Medium | Kofi (community) | Garden, swap table and noticeboard photos, no faces | Neighbourhood Notebook |
+| Medium | Lin (tech) | Neutral, device-agnostic diagrams of settings (no brand interfaces) | Settings Worth Changing |
+| Medium | Diego (sports) | Simple pitch and court diagrams | Rules, Explained |
+| Low | Jules (music) | Short audio-over-video clips of the track | Track Diary |
+| Text suits | Kwame, Hannah, Sam, Benny, Ayo, Elena, Grace, Daniel, Tom, Imani, Arjun, Sofia, Ruth | Text is the natural format (film and game stills would raise rights issues; family posts must not show children) | |
+
+**Recommendation for the founder (before activation):** either (a) accept a text-only launch, recorded as a founder decision, knowing the art, fitness, food and style creators will read thinner than their subjects suggest; or (b) add an optional media reference to the batch format, the loader and `ops.sample_queue_add`, and commission original, rights-cleared images (no identifiable people, brands or places; never photos presented as the creator, whose avatar stays an illustration), each reviewed like a post. Option (b) needs engineering and a media review pass before those batches are reloaded. This review does not invent media; text-only content is approved as it stands.
+
+### Per batch
+
+| Batch | Posts reviewed | Checks run | Facts verified (see table) | Edits (keys) | Safety notes | Verdict |
+|---|---|---|---|---|---|---|
+| seed-1 | 132 | Checker, loader dry run, integrity and safety scans, scripture scan, voice samples | Chicken temperature; opening posts' disclosures | food-s02 (chicken temperature), growth-s02 (loader testimonial rule) | Ruth's bio and first post state she is fictional | Approved |
+| days-01-02 | 88 | As above | Throw-in, offside, APR, puxar, roasting timings | None | None | Approved |
+| days-03-07 | 220 | As above | Cards, extra time and penalties, tennis, pay slip, pencil grades | sports-d07-1 (shootout), faith-d05-1 (scripture) | None | Approved |
+| days-08-14 | 308 | As above | Shot clock, interest, credit score, overnight charging, travel insurance, fish tray, one-pot pasta, saudade, noun gender | faith-d10-1, faith-d13-2 (scripture) | Wellness posts carry 988 where needed | Approved |
+| days-15-21 | 308 | As above | Cricket, icing, pre-authorised debit, fixed and variable rate, two-step sign-in, password managers, chicken legs, five values, three-colour mixing | food-d19-1 (chicken temperature), art-d21-1 (colour range), faith-d21-2 (scripture) | None | Approved |
+| days-22-28 | 308 | As above | Baseball, rugby, referee diagonal, rental deposit, net worth, public networks, encryption, cookies, motion smoothing, borrowed words, food storage | tech-d24-1 (padlock), faith-d28-1 (scripture attribution) | None | Approved |
+| days-29-35 | 308 | As above | Compound interest, 'diversify', volleyball, golf handicap, passphrases, emergency information, sign language, counting systems, dressing storage | food-d35-2 (garlic in oil), faith-d29-1, faith-d33-2 (scripture) | Imani's ending-a-relationship post (relationships-d35-2) carries the safety line | Approved |
+| days-36-42 | 308 | As above | Dried beans, badminton, 'sure profit', selling a phone, e-waste, moths, tailoring, shoes | food-d36-1 (kidney beans), sports-d36-2 (badminton serve), style-d42-2 (moths), faith-d39-2 (scripture) | Grace's support list (wellness-d41-1) carries 988 | Approved |
+| days-43-45 | 132 | As above | Grace's 988 line; series closes | None | None | Approved |
+
+### Checks run after the edits
+
+* `node scripts/sample-content-check.mjs`: `2112 posts (…); highest trigram similarity 0.147 (fitness-d01-1 / fitness-d11-1)`, `OK: no problems.`
+* `node --test scripts/sample-content-check.test.mjs`: 6 pass, 0 fail.
+* The loader from `staging` (`scripts/db/sample-content-load.mjs`), in a scratch copy of all nine batches with this `approved_by` and trial start dates 2027-01-11, 2027-02-03 (crosses the change to daylight time) and 2027-10-06 (crosses the change back), every other batch as `--prior`: all nine batches planned (132, 88, 220, 308, 308, 308, 308, 308 and 132 posts), no refusal. Before the growth-s02 fix, seed-1 was refused.
+* The committed files keep `start_date: null`, so the loader still refuses them until the founder sets the start date (F5).
+
+### Open items for the founder
+
+1. **Media gap** (above): accept text-only, or fund the media path, before activation.
+2. **Scripture in Daniel's voice:** confirm, or remove the eight sentences.
+3. **Badge on Production:** sample posts publish only after R2.5 is live on member Production.
+4. **Start date (F5)** and the D10 name search for every persona remain founder actions.

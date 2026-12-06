@@ -32,7 +32,7 @@ export const BANNED = [
   ['Clique', /\bclique\b/i], ['Boost', /\bboost\b/i], ['Splitpost', /splitpost/i], ['hashtag', /(^|\s)#\w/],
   ['percentage', /%|\bper ?cent\b/i], ['studies show', /\b(studies|research) (show|shows|prove|proves|suggest)\b/i],
   ['credential', /\b(certified|licen[cs]ed|qualified (coach|trainer|therapist)|as an? (doctor|nurse|therapist|dietitian|nutritionist|lawyer|accountant|financial advisor|personal trainer))\b|\bDr\.(?=\s)/i],
-  ['testimonial', /(?<!\bnot )\b(changed my life|life[- ]changing)\b/i], ['guarantee', /\bguarantee(d|s)?\b/i],
+  ['testimonial', /\b(changed my life|life[- ]changing)\b/i], ['guarantee', /\bguarantee(d|s)?\b/i],
   ['cure or treatment', /\b(cures?|cured|treatments?|detox)\b/i],
   ['investment', /\b(invest(s|ed|ing|ment|ments|or)?|stock market|crypto\w*|dividends?|returns on)\b/i],
   ['money amount', /[$€£]\s?\d/], ['link', /https?:\/\/|www\./i],
