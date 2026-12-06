@@ -10,6 +10,7 @@ import { useProgressContext } from './journey'
 import { HowPointsWork, useConnection } from './connection'
 import { HomeTourEntry, useLaunchTour } from './tour'
 import { SendFeedbackLink } from './feedback'
+import { SampleCreatorsHelpLink } from './sampleCreators'
 
 /**
  * Getting started and your goals (unified guidance, Nov 28).
@@ -394,6 +395,8 @@ export function GuideReplays({ feedback = false }: { feedback?: boolean }) {
         </span>
         <ChevronRight className="h-4 w-4 text-ink-400" aria-hidden="true" />
       </Link>
+      {/* SP-ACT-001 R2.5: About sample creators, where the database knows about them. */}
+      {feedback && <SampleCreatorsHelpLink />}
       {feedback && <SendFeedbackLink />}
     </Card>
   )

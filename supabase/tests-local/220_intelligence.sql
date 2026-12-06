@@ -132,7 +132,8 @@ begin
   if (i->'money'->>'actual_income_cents')::int <> 0 or (i->'money'->'simulated_by_month'->0->>'creator_cents')::int <> 4000 then
     raise exception 'FAIL: money: %', i->'money';
   end if;
-  if i::text ~ '7903|7904|in_a|in_b' then raise exception 'FAIL: creator intelligence identifies a follower'; end if;
+  -- A follower's id, email, username or display name. Not a bare '7903': a timestamp's microseconds can contain it.
+  if i::text ~ 'fdfdfd00790[34]|in-790[34]@|\min_[ab]\M|\mIn [AB]\M' then raise exception 'FAIL: creator intelligence identifies a follower'; end if;
 end $$;
 commit;
 do $$ begin raise notice 'PASS: creator Attention, Retention and Money match the source events; simulated and actual income are apart; no follower is identified'; end $$;

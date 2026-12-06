@@ -1016,6 +1016,21 @@ describe('functions ahead of member Production degrade when missing', () => {
     await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
   })
 
+  it('sample creators (20270121000000): null without the function, the rows mapped with it, other errors thrown', async () => {
+    const { api, calls } = fakeClient([
+      { error: missing('app_sample_creators') },
+      { data: [{ user_id: 's-1', topic: 'int.food' }, { user_id: 's-2', topic: null }, { user_id: null, topic: 'int.art' }] },
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.sampleCreators()).toBeNull()
+    expect(calls[0]).toEqual({ fn: 'app_sample_creators', args: undefined })
+    expect(await api.sampleCreators()).toEqual([
+      { id: 's-1', topic: 'int.food' },
+      { id: 's-2', topic: '' },
+    ])
+    await expect(api.sampleCreators()).rejects.toBeInstanceOf(AppApiError)
+  })
+
   it('Discover D7 reads (20270118100000) fall back to the legacy topics, the legacy topic posts and app_discover_people', async () => {
     const { api, calls } = fakeClient([
       { error: missing('app_discover_topics') },

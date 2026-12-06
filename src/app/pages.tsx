@@ -36,6 +36,7 @@ import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
+import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 
 function Loading({ label }: { label: string }) {
@@ -362,6 +363,8 @@ function CliqueRow() {
   const api = useAppApi()
   const relationships = useLoad(() => api.relationships(), [api])
   const unseen = useLoad(() => api.unseenCreators(), [api])
+  // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
+  const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
   const refresh = useRef<ReturnType<typeof setTimeout> | null>(null)
   useViewsSent(() => {
@@ -424,6 +427,7 @@ function CliqueRow() {
                 )}
                 <span className="sr-only">
                   {c.displayName}
+                  {samples.has(c.id) ? SAMPLE_LABEL_SUFFIX : ''}
                   {fresh ? ` has ${count} new ${c.unseenCount === 1 ? 'post' : 'posts'}` : ' has nothing new'}
                 </span>
               </Link>
@@ -950,12 +954,15 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.015em] text-ink-900">{member.displayName}</h1>
             <OfficialBadge memberId={member.id} size="md" />
+            <SampleCreatorBadge memberId={member.id} size="md" />
             <LevelBadge c={connection} memberId={member.id} />
           </div>
           <p className="mt-0.5 break-all text-body text-ink-500">@{member.username}</p>
           <MemberConnectionPanel c={connection} name={member.displayName} />
         </div>
         {about && <div className="-mt-4 [&_[data-testid=member-about]>p]:leading-normal">{about}</div>}
+        {/* SP-ACT-001 R2.5 (D12): what this account is, with the link to About sample creators (after the bio, which sits tight under the name). */}
+        <SampleCreatorDisclosure memberId={member.id} />
         <dl
           className={clsx(
             'grid grid-cols-3 gap-y-3 rounded-card bg-card px-2 py-3 ring-1 ring-hairline',

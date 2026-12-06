@@ -29,6 +29,7 @@ import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
 import { OfficialProvider } from './officialContext'
+import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
 import { REGISTRATION_MESSAGES } from './registrationMessages'
 import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
@@ -122,6 +123,8 @@ function Gate() {
       {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
       <PolicyGate>
       <OfficialProvider>
+      {/* SP-ACT-001 R2.5: who the Splitpost-managed sample creators are, read once, for their badge. */}
+      <SampleCreatorsProvider>
       <AvatarProvider>
       <PostMetaProvider>
         <FirstTimeSetup>
@@ -150,6 +153,7 @@ function Gate() {
         </FirstTimeSetup>
       </PostMetaProvider>
       </AvatarProvider>
+      </SampleCreatorsProvider>
       </OfficialProvider>
       </PolicyGate>
       </TourSandboxProvider>

@@ -89,6 +89,10 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-consumer.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-advertiser.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-founder.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ads-lifecycle-journey.e2e.cjs
+# SP-ACT-001 R2.5: a sample creator provisioned and published exactly as the founder's guide says (queue state put
+# back), then met by a member: the badge on the profile and Home, the disclosure, About sample creators from Help,
+# following as for anyone; retired at the end so no later journey sees it.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/sample-creators-journey.e2e.cjs
 # With every journey's data in place: back it up, restore it on the drill's own
 # throwaway server (never on this shared stack), and check counts, the
 # financial and advertising reconciliation and the member authorization audit
