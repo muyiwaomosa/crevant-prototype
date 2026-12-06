@@ -1,0 +1,887 @@
+{
+  "batch": "days-01-02",
+  "approved_by": null,
+  "start_date": null,
+  "posts": [
+    {
+      "key": "food-d01-1",
+      "creator": "food",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.food",
+      "purpose": "pur.equip",
+      "body": "The One-Pan Plan: sausages, peppers and onions.\n\nStart the sausages alone in a wide pan on medium and let them brown properly, about 8 minutes, turning now and then. Take them out. Slice two peppers and two onions into strips and tip them into the fat left behind with a pinch of salt. Lid on for 5 minutes so they soften, lid off for 10 so they catch at the edges.\n\nSausages back in, sliced or whole, until cooked through. A splash of vinegar at the end. Bread, rice or nothing at all."
+    },
+    {
+      "key": "food-d01-2",
+      "creator": "food",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.food",
+      "purpose": "pur.express",
+      "body": "I used to weigh everything. Onion: 150 g. Garlic: exactly two cloves. I'd stand there cutting a sliver off a carrot to make the number right.\n\nWhat changed was cooking at a friend's place with no scale. I had to taste, look, and guess. The food was better, because I was paying attention to the pan instead of the screen.\n\nRecipes are a map. You still have to look out of the window."
+    },
+    {
+      "key": "food-d02-1",
+      "creator": "food",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.food",
+      "purpose": "pur.equip",
+      "body": "Pantry Roll Call: a tin of chickpeas, five ways.\n\n1. Drained, dried, oiled and roasted until crunchy, for snacking or salad.\n2. Mashed with lemon, salt and a little oil, on toast.\n3. Simmered in tinned tomatoes with cumin and a handful of spinach.\n4. Tossed cold with chopped cucumber, onion and a sharp dressing.\n5. Blitzed with garlic and the liquid from the tin into a quick dip.\n\nKeep that liquid, by the way. It whips like egg white if you're feeling adventurous."
+    },
+    {
+      "key": "food-d02-2",
+      "creator": "food",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.food",
+      "purpose": "pur.ask",
+      "body": "Honest question: what's your weeknight cut-off time?\n\nMine is about 7:30. After that, if dinner involves a chopping board, it isn't happening. Eggs, toast, something from the freezer, done.\n\nWhen's yours, and what's the fallback meal that gets you through?"
+    },
+    {
+      "key": "money-d01-1",
+      "creator": "money",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.money",
+      "purpose": "pur.equip",
+      "body": "Payday Reset: how I work out the daily spendable number.\n\nAfter bills money has moved out, I take what's left, take off anything I already know is coming (a friend's birthday, a bus pass), and divide the rest by the days until next pay.\n\nIf the number scares me, that's useful information on day one instead of day ten. If I go over one day, the next day's number shrinks a little. No guilt, just arithmetic.\n\nThis is what works for me, not a rule. Some people prefer a weekly number. Same idea."
+    },
+    {
+      "key": "money-d01-2",
+      "creator": "money",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.money",
+      "purpose": "pur.express",
+      "body": "I used to have what I now call the treat-yourself tax. Bad meeting: coffee and a pastry. Rough commute: something online that evening. Long week: takeout.\n\nNone of it made the bad day better for more than about twenty minutes.\n\nWhat I do now is boring and works: I write down what I wanted to buy and why, and look at it the next morning. About half the time I still want it, and I buy it happily. The other half, I can't remember why I wanted it."
+    },
+    {
+      "key": "money-d02-1",
+      "creator": "money",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.money",
+      "purpose": "pur.educate",
+      "body": "Money Words, Plainly: APR.\n\nAPR stands for annual percentage rate. Broadly, it's the yearly cost of borrowing money, shown as a percentage, and it can include some fees as well as interest. It exists so you can compare the cost of borrowing on a level playing field.\n\nA tip that helped me: ask for the total cost in actual money over the whole term, not just the percentage. Seeing it as a number is a different feeling.\n\nIf you're deciding whether to borrow, a qualified, independent adviser can look at your situation."
+    },
+    {
+      "key": "money-d02-2",
+      "creator": "money",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.money",
+      "purpose": "pur.ask",
+      "body": "Cash, card or both?\n\nWhen I tried paying cash for a few weeks, I spent less, mostly because handing over a note felt real in a way that tapping a card never does. But I also lost track of where it went.\n\nWhat helps you actually feel your spending?"
+    },
+    {
+      "key": "tech-d01-1",
+      "creator": "tech",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.tech",
+      "purpose": "pur.equip",
+      "body": "Settings Worth Changing: notification triage.\n\nOpen your phone's settings, find notifications, and go down the list of apps. For each one, ask: is this a person, or something genuinely time-sensitive? If not, turn it off or set it to silent. Games and shopping apps first.\n\nFor the apps you keep, most phones let you pick how they notify you: sound, banner, badge. My setup: people get sound. Email gets a badge only, so I look when I choose. Everything else waits quietly in the list.\n\nFive minutes, and your phone stops interrupting you quite so much."
+    },
+    {
+      "key": "tech-d01-2",
+      "creator": "tech",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.tech",
+      "purpose": "pur.express",
+      "body": "My aunt called: 'The internet is broken.'\n\nNot her internet. The internet. All of it.\n\nTen minutes of gentle questions later, it turned out her home router had been unplugged so she could charge something else. We plugged it back in, waited two minutes, and the internet was restored to the whole world.\n\nShe was mortified. I told her the truth: half the calls I get end with something being plugged back in. That's not being bad at tech. That's being a person with too few sockets."
+    },
+    {
+      "key": "tech-d02-1",
+      "creator": "tech",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.tech",
+      "purpose": "pur.educate",
+      "body": "Ask Lin: why is my phone storage always full?\n\nThe usual suspects, in the order I check them:\n\n1. Photos and videos, especially video. A few minutes of video can take more space than hundreds of photos.\n2. Message attachments. Every photo, voice note and meme in your group chats is saved too.\n3. Offline downloads from music, podcast or video apps that you've long forgotten about.\n\nMost phones have a storage page in settings that shows what's taking the space. Start with the biggest item on that list, not the smallest."
+    },
+    {
+      "key": "tech-d02-2",
+      "creator": "tech",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.tech",
+      "purpose": "pur.ask",
+      "body": "What does your phone do that drives you up the wall?\n\nMine keeps suggesting I 'reconnect with' people from a photo album I made in 2019. I don't wish to reconnect. I wish to look at a picture of a dog in peace.\n\nTell me yours. Some of them can be turned off, and I'll explain how."
+    },
+    {
+      "key": "learning-d01-1",
+      "creator": "learning",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.learning",
+      "purpose": "pur.express",
+      "body": "Learning Log, week one, honestly.\n\nPlanned: ten minutes a day. Actual: four days of ten minutes, one day of twenty because I got carried away, and two days where I forgot entirely until I was in bed.\n\nWhat I can say now: hello, goodbye, thank you, my name is, I would like a coffee, and, for reasons I can't explain, 'the cat is under the table'.\n\nNot impressive. But a week ago I couldn't say any of it."
+    },
+    {
+      "key": "learning-d01-2",
+      "creator": "learning",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.learning",
+      "purpose": "pur.express",
+      "body": "Being a beginner at 34 has its own special flavour of embarrassment.\n\nThis week I tried a phrase on someone who speaks Portuguese. They smiled kindly and answered slowly, and I understood exactly none of it. I nodded anyway. They knew. I knew they knew.\n\nWhat I'm learning, besides vocabulary: people are much kinder to beginners than we expect. The harshest critic in that conversation was me."
+    },
+    {
+      "key": "learning-d02-1",
+      "creator": "learning",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.learning",
+      "purpose": "pur.educate",
+      "body": "Method Test: flashcards with spaced review.\n\nThe idea is simple. Instead of reviewing every card every day, you review the ones you know less often and the ones you keep missing more often. You meet each word again just as it's starting to slip.\n\nI tried it for five days with paper cards and three piles: 'every day', 'every few days', 'once a week'. Cards move up a pile when I get them right and back down when I don't.\n\nEarly verdict: less time per session, and the hard words finally getting the attention they need."
+    },
+    {
+      "key": "learning-d02-2",
+      "creator": "learning",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.learning",
+      "purpose": "pur.ask",
+      "body": "Are you a morning learner or an evening learner?\n\nI assumed I was a night person. Turns out my brain at 10 p.m. absorbs about as much as a wet paper towel. At 7 a.m. with tea, it's surprisingly willing.\n\nWhen does yours actually cooperate?"
+    },
+    {
+      "key": "music-d01-1",
+      "creator": "music",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.music",
+      "purpose": "pur.equip",
+      "body": "Ten-Minute Practice: hands and feet.\n\nIf clapping on two and four already feels natural, add your foot. Tap it on one and three while your hands keep the claps going. Foot, clap, foot, clap.\n\nIt'll fall apart a few times. That's the whole exercise. When it clicks, you're doing what a drummer does with their hands and feet, just with less noise and fewer cymbals."
+    },
+    {
+      "key": "music-d01-2",
+      "creator": "music",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.music",
+      "purpose": "pur.express",
+      "body": "Track Diary, entry one.\n\nWaiting for the kettle this morning, I hummed four notes, liked them, and recorded them on my phone before they vanished. Low, up, up, down. That's it. That's the whole idea.\n\nOver the next weeks I'm going to try to turn those four notes into a finished track, and write down every step here, including the ones where I want to throw the keyboard out of the window."
+    },
+    {
+      "key": "music-d02-1",
+      "creator": "music",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.music",
+      "purpose": "pur.educate",
+      "body": "Listening Homework: the bass at the big moment.\n\nPick a song with a chorus that really lifts. Follow the lowest sound, and notice what it does when the song gets to that moment. Does it get busier? Does it hold one long note? Does it drop out completely for a second before coming back?\n\nOften the biggest emotional moment in a song is the bass doing something different. Report back."
+    },
+    {
+      "key": "music-d02-2",
+      "creator": "music",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.music",
+      "purpose": "pur.ask",
+      "body": "Without naming it, describe the song you never skip.\n\nMine starts with almost nothing, a quiet pattern on one instrument, and then adds one thing at a time until it's enormous. I could hear it a thousand times.\n\nWhat's in yours that keeps you from skipping it?"
+    },
+    {
+      "key": "film-d01-1",
+      "creator": "film",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.film",
+      "purpose": "pur.educate",
+      "body": "Watch Like a Nerd: quiet scenes, loud rooms.\n\nPick a scene where nothing much is happening: two people talking in a kitchen, someone walking home. Ignore the words for a moment and notice the background. Is it busy or almost silent?\n\nQuiet backgrounds often make a conversation feel more intimate or more tense. Busy ones make it feel ordinary and lived-in. Same words, very different scene."
+    },
+    {
+      "key": "film-d01-2",
+      "creator": "film",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.film",
+      "purpose": "pur.express",
+      "body": "Couch Verdict: the best thing about subtitles isn't the dialogue.\n\nIt's the descriptions of sounds in square brackets. [Distant thunder]. [Ominous humming]. [Door creaks slowly]. Someone writes those, and some of them are tiny works of art.\n\nMy favourite ever was simply [Sad trombone]. It was exactly right."
+    },
+    {
+      "key": "film-d02-1",
+      "creator": "film",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.film",
+      "purpose": "pur.equip",
+      "body": "Genre Starter Kit: mysteries for people who hate being confused.\n\nLook for a 'fair play' mystery: one where the clues are shown to you as they're shown to the detective. You get to play along. Avoid the ones built on a twist you couldn't possibly have guessed, at least at first.\n\nMy tip: keep a mental list of three suspects. Don't try to solve it. Just watch who the camera lingers on. Half the fun is being wrong in an interesting way."
+    },
+    {
+      "key": "film-d02-2",
+      "creator": "film",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.film",
+      "purpose": "pur.ask",
+      "body": "Snacks during a film: crunchy or quiet?\n\nI'm firmly crunchy, which makes me a terrible person to sit beside during a whispered confession scene. My housemate insists on quiet snacks only, so we've agreed on a truce: crunching allowed during car chases and storms.\n\nWhere do you stand?"
+    },
+    {
+      "key": "comedy-d01-1",
+      "creator": "comedy",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.comedy",
+      "purpose": "pur.entertain",
+      "body": "Small Injustices, case two: the missing sock.\n\nEvery week the washing machine eats one sock. Never a pair. One. So I've marked my socks. Little dots in pen. Every pair numbered.\n\nThis week it ate number 4. Not 4 left or 4 right. Just 4, as a concept. The other one came out fine. I have contacted no authorities, because I don't know who handles this, but I am keeping detailed records."
+    },
+    {
+      "key": "comedy-d01-2",
+      "creator": "comedy",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.comedy",
+      "purpose": "pur.entertain",
+      "body": "There's a special silence after you hit 'reply all' on a message meant for one person.\n\nIt's not a long silence. It's about one second. But in that second you live a whole life. You consider moving away. You draft an apology. You wonder if it's too late to take up a new name.\n\nThen someone replies with a thumbs up and the world keeps turning."
+    },
+    {
+      "key": "comedy-d02-1",
+      "creator": "comedy",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.comedy",
+      "purpose": "pur.entertain",
+      "body": "Benny vs. the Appliances. Round one: the toaster.\n\nSix settings. Setting 1 warms the bread emotionally. Setting 4 is charcoal. I've read the manual. I've tried every setting from 1 to 4. I've tried setting 3 and then putting it in again for 'just a bit more' on setting 1. It's charcoal.\n\nI've accepted that there is no correct setting. There's only the toaster, watching me, and the smell of my mistakes. Current score: Toaster 1, Benny 0."
+    },
+    {
+      "key": "comedy-d02-2",
+      "creator": "comedy",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.comedy",
+      "purpose": "pur.ask",
+      "body": "The court of Small Injustices is now accepting submissions.\n\nWhat tiny unfairness happened to you this week? The pen that dies mid-signature. The lift that closes as you arrive. The single drop of rain that only hits you.\n\nThe court will hear all cases. The court has no power to do anything about them."
+    },
+    {
+      "key": "gaming-d01-1",
+      "creator": "gaming",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.gaming",
+      "purpose": "pur.equip",
+      "body": "Short Games for Busy Weeks: the one-evening story game.\n\nThese are games built to be finished in a single sitting, two or three hours, often with no combat at all. You walk, read, listen, choose. Then it ends, and you sit there for a minute thinking about it.\n\nHow to spot one: look for descriptions that mention a short playtime, a story focus and 'no fail states'. Pick a quiet evening, phone in another room, lights low. It's the gaming equivalent of a good short film."
+    },
+    {
+      "key": "gaming-d01-2",
+      "creator": "gaming",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.gaming",
+      "purpose": "pur.express",
+      "body": "Confession: my backlog is enormous.\n\nA friend asked how many games I've finished this year. I said 'a healthy number'. The honest answer is a lot fewer than I've started.\n\nBut I counted the hours I enjoyed, and it's loads. Evenings with a story, mornings with a puzzle, a whole weekend in a little farming town. I'm choosing to measure it that way."
+    },
+    {
+      "key": "gaming-d02-1",
+      "creator": "gaming",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.gaming",
+      "purpose": "pur.educate",
+      "body": "Cozy Mechanics: the gentle undo.\n\nSome games let you take back a mistake for free. Furniture in the wrong place? Move it. Planted the wrong field? Dig it up. I noticed something this week: in games with an easy undo, I build stranger, more interesting things. In games where every choice is permanent, I copy the safest layout I can find.\n\nIt's a good reminder for anyone designing anything, not just games: if mistakes are cheap, people get creative."
+    },
+    {
+      "key": "gaming-d02-2",
+      "creator": "gaming",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.gaming",
+      "purpose": "pur.ask",
+      "body": "Members who game: what do you reach for on a wiped-out evening?\n\nI'm collecting descriptions. No titles needed. 'Small boat, open sea, nothing chasing me' is a perfectly good answer."
+    },
+    {
+      "key": "art-d01-1",
+      "creator": "art",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.art",
+      "purpose": "pur.equip",
+      "body": "Ten-Minute Sketch: your mug, three times.\n\nSame mug, three drawings, side by side.\n\n1. One minute, as fast as you can.\n2. Five minutes, slowly, paying attention to the curve where the handle meets the cup.\n3. Four minutes, without looking at the page at all.\n\nCompare them. Usually the fast one has the most energy and the slow one the most accuracy. The blind one is just funny. All three are useful."
+    },
+    {
+      "key": "art-d01-2",
+      "creator": "art",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.art",
+      "purpose": "pur.express",
+      "body": "Sketchbook Confessions: the page I almost tore out.\n\nA houseplant, drawn in a rush. The pot leaned left, the leaves were too big, the whole thing looked like it was trying to escape the page. I had the corner pinched between my fingers, ready to rip.\n\nI left it. Two weeks later I drew the same plant and it was better, and I could see exactly why, because the bad one was still there to compare. Keep your bad pages. They're your map."
+    },
+    {
+      "key": "art-d02-1",
+      "creator": "art",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.art",
+      "purpose": "pur.educate",
+      "body": "Materials on a Budget: why one pen is enough.\n\nWith a big set of pencils and pens, every drawing becomes a decision about tools. With one pen, the only decisions are about looking and lines: where the edge is, how dark to press, when to stop.\n\nDarker areas? Press harder or draw lines closer together. Lighter? Fewer lines, lighter hand. You can get a surprising range from a single cheap pen once you stop reaching for another one."
+    },
+    {
+      "key": "art-d02-2",
+      "creator": "art",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.art",
+      "purpose": "pur.ask",
+      "body": "When did you stop drawing?\n\nAlmost everyone drew as a child. At some point most of us stopped, usually around the age someone told us we 'weren't artistic'.\n\nWhen was it for you, and what would it take to pick up a pen again?"
+    },
+    {
+      "key": "style-d01-1",
+      "creator": "style",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.style",
+      "purpose": "pur.express",
+      "body": "Ten Pieces, Thirty Outfits: choosing my ten.\n\nFor the next few weeks I'm going to dress mostly from ten pieces:\n\n- two pairs of pants (dark, straight; light, wide)\n- one skirt\n- three tops (white tee, striped long sleeve, a softer blouse)\n- two knits (my grey cardigan, a navy sweater)\n- one jacket\n- one dress\n\nShoes and accessories don't count. Rules: if it's not in the ten, it's not in the outfit. I'll share combinations as I go, the good ones and the questionable ones."
+    },
+    {
+      "key": "style-d01-2",
+      "creator": "style",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.style",
+      "purpose": "pur.express",
+      "body": "The 'nothing to wear' morning, a study.\n\nCloset: full. Floor: covered in things I've tried and taken off. Time: running out. Outcome: the same outfit I wore last week, because it's the only one I'm sure about.\n\nI've realised that 'nothing to wear' usually means 'nothing I'm sure about'. The fix, for me, isn't more clothes. It's fewer, better-understood ones."
+    },
+    {
+      "key": "style-d02-1",
+      "creator": "style",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.style",
+      "purpose": "pur.equip",
+      "body": "Care and Repair: sewing on a button that actually stays.\n\nThe trick is a little 'stem' of thread under the button, called a shank. Put a matchstick or a pin across the top of the button while you sew it on, so the stitches are a bit loose. Take the pin out, then wind the thread several times around the stitches under the button before tying off.\n\nThat gives the button room to sit on top of the fabric, and it won't pull off the first time you do your coat up."
+    },
+    {
+      "key": "style-d02-2",
+      "creator": "style",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.style",
+      "purpose": "pur.ask",
+      "body": "What item is the hardest for you to find?\n\nFor me it's pants that are comfortable sitting down and still look tidy standing up. I've been looking for about eight years. For others it's shoes, or a winter coat, or a plain t-shirt that isn't see-through.\n\nWhat's yours?"
+    },
+    {
+      "key": "books-d01-1",
+      "creator": "books",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.books",
+      "purpose": "pur.equip",
+      "body": "Reading Habits: ten pages before bed.\n\nThis is the habit that got me back into books. Not an hour, not a chapter. Ten pages, in bed, phone charging on the other side of the room.\n\nSome nights I fall asleep after three. Some nights I look up and it's been forty minutes. Either way, the book moves forward, and I go to sleep thinking about a story instead of a screen. Start with ten. You can always read more."
+    },
+    {
+      "key": "books-d01-2",
+      "creator": "books",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.books",
+      "purpose": "pur.equip",
+      "body": "Writing Prompt: the kitchen you grew up in.\n\nStart with smell, then sound, then what you can see. What was cooking? What was on the radio or the TV? Was it quiet or full of people talking over each other?\n\nWrite it as a single paragraph, present tense, as if you're standing in the doorway right now. Keep it for yourself, or share a line if you like."
+    },
+    {
+      "key": "books-d02-1",
+      "creator": "books",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.books",
+      "purpose": "pur.educate",
+      "body": "Shelf Talk: short stories for busy people.\n\nA few things short stories do especially well:\n\n- They start late, often right in the middle of something.\n- They leave out a lot and trust you to fill it in.\n- Their endings tend to open a door rather than close one.\n\nHow to find a good collection: read the first page in a library or a shop. If you want to know what happens on page two, that's your book."
+    },
+    {
+      "key": "books-d02-2",
+      "creator": "books",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.books",
+      "purpose": "pur.ask",
+      "body": "Paper, screen or audio?\n\nI'm a paper person in bed, a screen person on the train, and an audio person while folding laundry. I used to think only paper 'counted'. I don't think that anymore.\n\nHow do you read most?"
+    },
+    {
+      "key": "fitness-d01-1",
+      "creator": "fitness",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.fitness",
+      "purpose": "pur.equip",
+      "body": "Ten-Minute Floor Session one: the wake-up circuit.\n\nTwo rounds, about a minute each, with a short rest between:\n\n1. March on the spot, lifting knees comfortably.\n2. Sit-to-stand from a chair.\n3. Wall push-ups.\n4. Glute bridges on the floor.\n5. Gentle stretch: reach up, then fold forward with soft knees.\n\nGo at a pace where you can still talk. Check with a health professional before starting, and stop if anything hurts."
+    },
+    {
+      "key": "fitness-d01-2",
+      "creator": "fitness",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.fitness",
+      "purpose": "pur.express",
+      "body": "Thinking back to my first week of moving again: stiff, slow and glad I started.\n\nDay one felt easy. Day two I discovered muscles I'd forgotten I had. Day three I skipped. Day four I did the five-minute version. By day seven I wasn't dreading it.\n\nNo dramatic transformation. Just a small, steady 'I can do this'. That's the whole goal for now."
+    },
+    {
+      "key": "fitness-d02-1",
+      "creator": "fitness",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.fitness",
+      "purpose": "pur.educate",
+      "body": "Form Check: the sit-to-stand.\n\nIt's the beginner version of a squat, and the chair keeps it safe and honest.\n\n- Sit near the front edge of a sturdy chair, feet hip-width apart, flat on the floor.\n- Lean forward slightly, push through your whole foot, and stand up tall.\n- Sit back down slowly, as if the chair is further away than it is.\n\nKnees roughly following the direction of your toes. If it hurts, stop and check with a health professional."
+    },
+    {
+      "key": "fitness-d02-2",
+      "creator": "fitness",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.fitness",
+      "purpose": "pur.ask",
+      "body": "Mornings or evenings, when do you like to move?\n\nI've tried both. Mornings wake me up, but I'm stiff. Evenings feel easier on my body, but by 7 p.m. the sofa has a very strong argument.\n\nWhich works for you, and why?"
+    },
+    {
+      "key": "sports-d01-1",
+      "creator": "sports",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.sports",
+      "purpose": "pur.express",
+      "body": "Rec League Diaries: meet the team.\n\nEleven adults. Two can actually play. One brings oranges cut into quarters every single game, which is the best thing about our team. Our goalkeeper is brave and wildly unpredictable. Our striker runs like he's late for a bus.\n\nI'm in midfield, which mostly means I run towards wherever the ball just was. This season, I'm going to write it all down."
+    },
+    {
+      "key": "sports-d01-2",
+      "creator": "sports",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.sports",
+      "purpose": "pur.equip",
+      "body": "Watching With Friends: the newcomer's seat.\n\nWhen someone who's never watched before comes over, I give them the best seat and sit next to them. Not to explain everything. Just to be the person they can quietly ask 'wait, why did everyone groan?'\n\nA bowl of something, a tiny bit of context, and permission to ask silly questions. That's how most of my friends ended up liking sport."
+    },
+    {
+      "key": "sports-d02-1",
+      "creator": "sports",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.sports",
+      "purpose": "pur.educate",
+      "body": "Rules, Explained: offside, in one minute.\n\nIn soccer, when the ball is passed to you, you can't be closer to the other team's goal line than both the ball and the second-to-last defender (usually the last outfield player, with the goalkeeper behind them). If you are, you're offside.\n\nYou can't be offside in your own half, or from a throw-in, goal kick or corner.\n\nBasically: no hanging around next to the goalkeeper waiting for a gift. You have to work for it."
+    },
+    {
+      "key": "sports-d02-2",
+      "creator": "sports",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.sports",
+      "purpose": "pur.ask",
+      "body": "What's the first match you remember watching, live or on a screen?\n\nMine was in a cramped living room with my uncles shouting, and I had absolutely no idea what was going on. I just remember the noise when someone scored and thinking 'I want to feel that'.\n\nTell me yours."
+    },
+    {
+      "key": "wellness-d01-1",
+      "creator": "wellness",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.wellness",
+      "purpose": "pur.equip",
+      "body": "Small Reset: the two-minute window pause.\n\nAfter a long stretch of looking at a screen or a page, I go to the nearest window and look at the farthest thing I can see. A rooftop, a tree, a cloud. I stay there for about two minutes, breathing normally, letting my eyes rest on something far away.\n\nNothing fancy. It just breaks the spell of the close-up world for a moment."
+    },
+    {
+      "key": "wellness-d01-2",
+      "creator": "wellness",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.wellness",
+      "purpose": "pur.express",
+      "body": "Walk Notes: the walk that started it.\n\nOn a particularly hard day a few years ago, I couldn't concentrate on anything, so I put my coat on and walked around the block. Ten minutes. I didn't feel fixed when I got back, but I felt like I could sit down and do the next thing.\n\nI've walked most days since. Some days it's long, some days it's to the corner and back. If you're having a hard time and it isn't lifting, please talk to someone you trust or a health professional. If you're in crisis, call or text 988 (Canada and the US) or your local emergency number. A walk helps me; it isn't a replacement for support."
+    },
+    {
+      "key": "wellness-d02-1",
+      "creator": "wellness",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.wellness",
+      "purpose": "pur.equip",
+      "body": "Wind-Down: the phone goes to bed first.\n\nAbout an hour before I want to sleep, my phone goes on charge in the kitchen. Not the bedroom. I bought a cheap alarm clock so I'd have no excuse.\n\nThe first week I kept reaching for it. Now the bedroom feels like a quieter place, and I read a few pages instead. It's one change, and it's the one I'd keep if I could only keep one."
+    },
+    {
+      "key": "wellness-d02-2",
+      "creator": "wellness",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.wellness",
+      "purpose": "pur.ask",
+      "body": "What helps you reset in the middle of a busy day?\n\nFor me: a glass of water, a window, two minutes of not deciding anything. I'm always looking for new small ones, especially ones you can do at work without anyone noticing."
+    },
+    {
+      "key": "faith-d01-1",
+      "creator": "faith",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.faith",
+      "purpose": "pur.equip",
+      "body": "Morning Stillness: before the phone.\n\nFor the first five minutes after I wake up, I don't touch my phone. I sit up, put my feet on the floor, and give thanks for the day. Some mornings that's a prayer. Some mornings it's just a slow breath and the word 'thank you'.\n\nIf you'd like to try something like it, choose whatever words or silence fit your own tradition. The phone will still be there in five minutes."
+    },
+    {
+      "key": "faith-d01-2",
+      "creator": "faith",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.faith",
+      "purpose": "pur.express",
+      "body": "Gratitude Notes: the kettle and the light.\n\nThis morning the kettle clicked off just as the sun came over the rooftops opposite, and for a moment the whole kitchen went gold. Nothing remarkable. A kitchen, a kettle, an ordinary day.\n\nI'm thankful for mornings like that, which ask nothing of me and give me something anyway."
+    },
+    {
+      "key": "faith-d02-1",
+      "creator": "faith",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.faith",
+      "purpose": "pur.connect",
+      "body": "Questions Worth Sitting With: what are you carrying today?\n\nNot to fix it or solve it. Just to notice it. A worry, a hope, a conversation you're dreading, someone you love who is struggling.\n\nTake a moment with that question, in whatever way you reflect or pray. You don't need to share your answer. Sometimes naming it quietly is enough."
+    },
+    {
+      "key": "faith-d02-2",
+      "creator": "faith",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.faith",
+      "purpose": "pur.express",
+      "body": "Some days my mind will not be still.\n\nThis morning I sat down to pray and spent the first five minutes rehearsing a conversation I'm worried about. Then I remembered I'd left the washing in the machine. Then I noticed I was annoyed with myself for not concentrating.\n\nSo I started again. Then again. I'm learning that faithfulness isn't never drifting. It's coming back."
+    },
+    {
+      "key": "travel-d01-1",
+      "creator": "travel",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.travel",
+      "purpose": "pur.express",
+      "body": "Cheap Weekend Playbook: the day trip that started it.\n\nA few years ago, on a grey Saturday with nothing planned, I took the earliest cheap train to a lake town I'd only seen on a map. I brought a sandwich and a book. I walked around the water, found a bench, ate my sandwich, read for an hour, and came home by dinner.\n\nIt cost less than a night out and felt like a holiday. That's when I realised a trip doesn't have to be big to count."
+    },
+    {
+      "key": "travel-d01-2",
+      "creator": "travel",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.travel",
+      "purpose": "pur.equip",
+      "body": "Pack Light: the one-bag rule, and why it works.\n\nWith one small bag, you can walk straight off the train and start exploring. No luggage storage, no waiting, no dragging a suitcase over cobblestones.\n\nThe rule forces decisions: one warm layer instead of three 'just in case' sweaters, one pair of shoes, a tiny toiletry kit. My test: if I can't carry it comfortably for an hour, it's too much."
+    },
+    {
+      "key": "travel-d02-1",
+      "creator": "travel",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.travel",
+      "purpose": "pur.express",
+      "body": "Tourist in My Own City: the neighbourhood I'd never walked.\n\nThis week I picked a part of the city I'd only ever seen through a bus window, got off at a random stop and walked for two hours without a map.\n\nFound: a shop that only sells buttons, a tiny park with a fountain that doesn't work, and a bakery where the person behind the counter insisted I try something with cardamom. Excellent decision on their part. Cost: one pastry and a bus fare."
+    },
+    {
+      "key": "travel-d02-2",
+      "creator": "travel",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.travel",
+      "purpose": "pur.ask",
+      "body": "Where's the closest place to you that you've always meant to visit and never have?\n\nIt doesn't have to be exotic. A town an hour away. A park across the city. The top floor of your local library. Tell me, and maybe this is the weekend."
+    },
+    {
+      "key": "family-d01-1",
+      "creator": "family",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.family",
+      "purpose": "pur.equip",
+      "body": "Morning Routine Lab: the night-before bag check.\n\nThe experiment: before teeth-brushing, we spend five minutes checking school bags together. Homework in? Reading book in? Anything that needs signing? Then the bag goes by the door.\n\nResult after a few nights: fewer 7:55 a.m. discoveries. One tricky moment when the younger one wanted to repack everything 'properly'. We'll keep going and I'll report back."
+    },
+    {
+      "key": "family-d01-2",
+      "creator": "family",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.family",
+      "purpose": "pur.express",
+      "body": "Small Wins: shoes on, first time of asking.\n\nI said 'shoes on, please' once. Not three times. Not in my 'I'm serious now' voice. Once. And both pairs of shoes went on, laces and all.\n\nI stood in the hallway in silence for a moment, out of respect. I don't expect it to happen again this week, but I wanted it recorded somewhere."
+    },
+    {
+      "key": "family-d02-1",
+      "creator": "family",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.family",
+      "purpose": "pur.ask",
+      "body": "Dad Questions: what's your fastest breakfast that kids will actually eat?\n\nOurs is toast with something on it, a piece of fruit, done. On a good day, porridge made the night before. I'd love new ideas, especially ones that survive being eaten in a hurry."
+    },
+    {
+      "key": "family-d02-2",
+      "creator": "family",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.family",
+      "purpose": "pur.express",
+      "body": "The daily sock hunt.\n\nEvery morning in our house, at least one person needs a matching pair of socks and cannot find one. There are dozens of socks. None of them are friends.\n\nMy new policy: all the kids' socks are now the same colour. It feels like defeat. It's actually the best idea I've had all year."
+    },
+    {
+      "key": "relationships-d01-1",
+      "creator": "relationships",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.relationships",
+      "purpose": "pur.equip",
+      "body": "Say It Kindly: 'I'd love to see you more.'\n\nAsking a friend for more time together can feel needy. It isn't. Try:\n\n'I really enjoy our time together and I miss you when it's been a while. Could we find something regular, even a walk once a month?'\n\nSaying what you value first makes it an invitation, not a complaint. If they can't right now, that's information too, and it's not necessarily about you."
+    },
+    {
+      "key": "relationships-d01-2",
+      "creator": "relationships",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.relationships",
+      "purpose": "pur.educate",
+      "body": "Friendship Files: making friends after thirty.\n\nIt's genuinely harder. Fewer shared spaces, busier calendars, more people with families and long commutes. If you're finding it difficult, it doesn't mean something's wrong with you.\n\nWhat I've seen help: say yes to the second invitation, not just the first. Suggest a specific plan, not 'we should hang out sometime'. And be the one who follows up. Most people are waiting for someone else to go first."
+    },
+    {
+      "key": "relationships-d02-1",
+      "creator": "relationships",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.relationships",
+      "purpose": "pur.equip",
+      "body": "Boundaries, Gently: you don't have to reply straight away.\n\nMessages arrive all day. You're allowed to read one and answer it later, when you have the time and energy to answer well.\n\nIf you're worried someone will feel ignored, a quick 'Saw this, will reply properly tonight' buys you the space. Being reachable all the time isn't the same as being a good friend."
+    },
+    {
+      "key": "relationships-d02-2",
+      "creator": "relationships",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.relationships",
+      "purpose": "pur.ask",
+      "body": "How did you meet your closest friend?\n\nMy closest friend and I met in a queue for something that was cancelled. We complained together for twenty minutes and then went for food instead. That was years ago.\n\nI'd love to hear yours."
+    },
+    {
+      "key": "career-d01-1",
+      "creator": "career",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.career",
+      "purpose": "pur.equip",
+      "body": "Interview Rehearsal: 'tell me about yourself.'\n\nIt's almost always the first question, and it's not an invitation to start from childhood. A shape that works for me:\n\n1. Where you are now (one sentence).\n2. One or two relevant things you've done before.\n3. Why this role makes sense as your next step.\n\nUnder a minute. Practise it out loud a few times, so it sounds like you, not like a script."
+    },
+    {
+      "key": "career-d01-2",
+      "creator": "career",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.career",
+      "purpose": "pur.inspire",
+      "body": "First Job Field Notes: nobody knows what they're doing at first.\n\nIn my first job I assumed everyone around me knew exactly what they were doing. Months later I learned that the confident person next to me had also been quietly looking up acronyms.\n\nIf you're new and feel lost, that's not a sign you don't belong. It's a sign you're new. Give it time."
+    },
+    {
+      "key": "career-d02-1",
+      "creator": "career",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.career",
+      "purpose": "pur.educate",
+      "body": "Manager Decoder: common phrases, translated (gently).\n\n- 'Let's circle back' usually means 'not now, but this isn't forgotten'.\n- 'Do you have bandwidth?' means 'can you take this on?' It's fine to answer honestly.\n- 'Quick question' is sometimes not quick.\n\nIf you're unsure what someone means, it's always okay to ask: 'Just so I'm clear, what would you like me to do next?'"
+    },
+    {
+      "key": "career-d02-2",
+      "creator": "career",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.career",
+      "purpose": "pur.ask",
+      "body": "Describe your first job in one sentence.\n\nMine: 'I photocopied things, learned what a spreadsheet was, and was terrified of the phone.'\n\nYours?"
+    },
+    {
+      "key": "growth-d01-1",
+      "creator": "growth",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.growth",
+      "purpose": "pur.equip",
+      "body": "Habit Starter: the one-minute tidy.\n\nAfter dinner, I set a timer for one minute and tidy whatever's in front of me. Dishes to the sink, post into a pile, shoes by the door. When the timer goes, I stop, even mid-task.\n\nIt's not about a clean house. It's about proving to myself that I can start something and finish it in a minute. Most nights, I keep going for five."
+    },
+    {
+      "key": "growth-d01-2",
+      "creator": "growth",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.growth",
+      "purpose": "pur.equip",
+      "body": "Page a Day: what would make tomorrow a little easier?\n\nWrite one thing. Laying out clothes. Packing lunch. Sending that one message tonight so it's not hanging over you.\n\nThen, if you can, do it before bed. Your future self will be grateful, and you'll go to sleep with one less thing on your mind."
+    },
+    {
+      "key": "growth-d02-1",
+      "creator": "growth",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.growth",
+      "purpose": "pur.educate",
+      "body": "Habit Starter: habit stacking.\n\nThe idea is to attach a new habit to something you already do without thinking. After I put the kettle on, I do one stretch. After I brush my teeth, I write one line in my journal.\n\nThe existing habit becomes the reminder. I've found it works much better for me than trying to remember a new thing at a random time."
+    },
+    {
+      "key": "growth-d02-2",
+      "creator": "growth",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.growth",
+      "purpose": "pur.ask",
+      "body": "If you could start one small habit this week, what would it be?\n\nMine: drinking a glass of water before my first coffee. It's not glamorous, but I always feel better when I remember.\n\nShare yours, and if you like, check back in a few days to say how it's going."
+    },
+    {
+      "key": "community-d01-1",
+      "creator": "community",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.community",
+      "purpose": "pur.equip",
+      "body": "Easy Ways to Help: learn three neighbours' names this week.\n\nThat's it. Next time you pass someone you see often, introduce yourself. 'Hi, I'm Kofi, I live at the blue door. I realised I've never said hello properly.'\n\nIt's awkward for about four seconds. After that, you have a neighbour instead of a stranger, and neighbours are who you can call when you're locked out or a parcel goes astray."
+    },
+    {
+      "key": "community-d01-2",
+      "creator": "community",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.community",
+      "purpose": "pur.express",
+      "body": "Neighbourhood Notebook: the shared shelf.\n\nIn the entrance of my building, someone put a small shelf with a sign: 'Take something, leave something'. At first it held two paperbacks. Now there are books, jars of jam, a puzzle with 'one piece missing, sorry', children's shoes in a bag, a spare umbrella.\n\nNo one runs it. Everyone looks after it. It's my favourite thing in the building."
+    },
+    {
+      "key": "community-d02-1",
+      "creator": "community",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.community",
+      "purpose": "pur.equip",
+      "body": "Volunteer Basics: finding a local group.\n\nPlaces I'd start looking:\n\n- community centres and libraries (they often have notice boards)\n- places of worship, many of which run open-to-all projects\n- your local council or municipality's volunteering page\n- asking neighbours who already volunteer\n\nLook for an established group with a proper induction, especially for anything involving vulnerable people. Then try one shift before committing to more."
+    },
+    {
+      "key": "community-d02-2",
+      "creator": "community",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.community",
+      "purpose": "pur.ask",
+      "body": "What does your street or building do well?\n\nOurs is good at looking after each other's parcels and terrible at agreeing on anything to do with recycling. I'd love to hear the small habits that make your neighbourhood work."
+    },
+    {
+      "key": "stories-d01-1",
+      "creator": "stories",
+      "kind": "day",
+      "day": 1,
+      "slot": 1,
+      "topic": "int.stories",
+      "purpose": "pur.express",
+      "body": "Firsts: my first pay packet.\n\nIt came in a small brown envelope with my name typed on the front. I didn't open it at work. I held it in my coat pocket the whole bus ride home, as if someone might take it.\n\nAt the corner shop I bought a bag of oranges, because we never had oranges unless someone was ill. I walked into the kitchen and put them on the table. My mother looked at them, then at me, and didn't say a word. She just peeled one and handed me half."
+    },
+    {
+      "key": "stories-d01-2",
+      "creator": "stories",
+      "kind": "day",
+      "day": 1,
+      "slot": 2,
+      "topic": "int.stories",
+      "purpose": "pur.express",
+      "body": "Small Kindnesses: the conductor who let me off the fare.\n\nI was sixteen, coming home late from a long shift, and I'd lost my purse. I stood on the bus platform trying not to cry, turning out my pockets.\n\nThe conductor, a big man with a grey moustache, looked at me for a moment and said, 'I think you've already paid, love.' I hadn't. He knew I hadn't. He just moved on down the bus.\n\nI've paid that fare forward a hundred times since, one way or another."
+    },
+    {
+      "key": "stories-d02-1",
+      "creator": "stories",
+      "kind": "day",
+      "day": 2,
+      "slot": 1,
+      "topic": "int.stories",
+      "purpose": "pur.express",
+      "body": "Kitchen Table Stories: why there was always an extra chair.\n\nMy father had a rule: there was always one more chair at the table than there were people in the family. 'In case,' he'd say.\n\nIn case of a friend who stayed too late. A neighbour whose house was cold. A cousin between places. Over the years, that chair held more people than I can remember. I keep an extra one at my table now. In case."
+    },
+    {
+      "key": "stories-d02-2",
+      "creator": "stories",
+      "kind": "day",
+      "day": 2,
+      "slot": 2,
+      "topic": "int.stories",
+      "purpose": "pur.ask",
+      "body": "What was your very first job?\n\nMine involved folding and sealing envelopes in a back room for a whole summer. I got very fast. I can still fold a letter in thirds without looking.\n\nI'd love to hear yours, and what it taught you."
+    }
+  ]
+}

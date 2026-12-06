@@ -147,25 +147,32 @@ in one call, so members go through one acceptance screen. Sign-up and continued
 membership need the accepted versions to match `ops.policy_requirements`
 exactly, so the text and the requirement go out minutes apart.
 
-**Effective date.** Both texts say December 6, 2026, the day expected for step 3.
-The effective date is the day both are required on Production: if step 3 happens
+**Effective date.** Both texts say December 5, 2026, the day step 4 ran (brought forward from December 6 because the published texts and the required versions did not match, which held members and new sign-ups at the policy screen).
+The effective date is the day both are required on Production: if step 4 happens
 on another day, change the date in the release PR into `main` (both headers, the
 privacy notice's section 11 line, `docs/policies/interim-1.0/README.md` and the
 two pinned tests in `src/public`).
 
-The release (founder). Points earning stays on throughout: between steps 1 and 4
+The release (founder). Points earning stays on throughout: between steps 2 and 4
 the server already applies `reading-v3` while 1.2-interim is the required text,
 a short inconsistency the founder accepted (one active member, simulated
 rewards).
 
-1. **Apply the two migrations** with the member Production migration workflow:
-   `20270118000000_reading_v3.sql` and `20270118100000_discover_eligibility.sql`.
+1. **Deploy**: merge the release PR into `main` (the new app and both texts). The
+   member Production migration workflow runs only from `main` at a reviewed
+   commit, so the merge comes first. The new app works on member Production's
+   current schema until step 2 (Production compatibility check: every new call
+   has a fallback), and the policy requirement doesn't change until step 4.
+2. **Apply the two migrations** with Deploy database to member Production, from
+   `main`, `expected_commit` set to the merge commit and `confirm_project_ref`
+   `brfdqkondnnzsguailcc`: mode `plan` (expect exactly `20270118000000_reading_v3.sql`
+   and `20270118100000_discover_eligibility.sql`), confirm today's backup, mode
+   `apply` (phrase `APPLY TO MEMBER PRODUCTION`), then mode `check`.
    `reading-v3` goes into `sim.reading_settings`, and `sim.reading_rules_current()`
    maps only `reading-v1` to `reading-v2`, so v3 is the rule in force whatever the
    handover state (tested both ways: `supabase/tests-local/680_reading_v3.sql`,
    `supabase/tests/084_reading_v3.sql`). Balances, awards and sessions already
    opened are untouched.
-2. **Deploy**: merge the release into `main` (the new app and both texts).
 3. **Confirm it is live**: `app.splitpost.ca/policies/rewards` shows
    1.3-interim and `/policies/privacy` shows 1.2-interim.
 4. **Require both policies together** (SQL Editor), straight after step 3:

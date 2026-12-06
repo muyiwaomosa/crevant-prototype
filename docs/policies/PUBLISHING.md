@@ -64,7 +64,16 @@ Each is named in `src/public/policies/registry.ts` and `approved.ts`. A later se
    * In a private window, `/register/<code>` shows the four links with their versions, and each page shows its text.
    * The smoke test (`docs/EARLY-ACCESS-ACTIVATION.md`, section c) shows four rows in `ops.policy_acceptances` for the test account.
 
-**A later version:** update the file, with its new version line, and deploy. Then set the new versions (step 4). New sign-ups accept the new versions, and earlier acceptances stay tied to the versions they saw.
+**A later version:** update the file, with its new version line, and deploy. Then set the new versions (step 4) **in the same sitting, minutes after the deploy is verified live** (`docs/RELEASE-GOVERNANCE.md`, rule 6). New sign-ups accept the new versions, and earlier acceptances stay tied to the versions they saw.
+* **Until both match, access is blocked.** Members who owe an acceptance see the reload message and cannot continue, and every sign-up is refused, because registration sends the published versions and the hook requires the stored ones. On December 5, 2026 the requirement was scheduled for the next day and this held members out for hours (`docs/sp-ux-003/PRODUCTION-ACCEPTANCE.md`, section 4). If the requirement can't follow at once, leave the new text out of the release.
+* **Check that they match**, right after the deploy and again after step 4 (read-only; put the versions the app publishes in the literal):
+
+  ```sql
+  select ops.required_policies() as required_now,
+         ops.required_policies() = '{"terms":"1.0-interim","privacy":"1.2-interim","standards":"1.0-interim","rewards":"1.3-interim"}'::jsonb as versions_match;
+  ```
+
+  After the deploy and before step 4, `versions_match` is false: that is the window, and it should last minutes. After step 4 it must be true.
 * **Existing members** (20261231200000, Terms section 14) see **Updated Splitpost policies** before anything else in the app:
   * it lists each document whose required version they haven't accepted, with its "What changed" section;
   * they accept, or sign out, or delete their account from account settings;

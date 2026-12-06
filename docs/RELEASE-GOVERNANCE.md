@@ -35,6 +35,48 @@ automated checks enforce them on every pull request.
    a field the database won't store.
 5. **Done means accepted against a real backend.** See the definition of done
    below.
+6. **Published and required policy versions move together.** A release that
+   changes the version of a required member document (Terms, Privacy Notice,
+   Community Standards, Rewards Rules) publishes the text and requires it
+   (`ops.set_policy_requirements`) in the same sitting, the requirement minutes
+   after the deploy is verified live, never on a later day. Until both match,
+   members who owe an acceptance cannot continue and new sign-ups are refused.
+   If the requirement can't follow at once, leave the new text out of the
+   release. Confirm with the read-only `versions_match` query in
+   `docs/policies/PUBLISHING.md`. (Incident of December 5, 2026:
+   `docs/sp-ux-003/PRODUCTION-ACCEPTANCE.md`, section 4.)
+
+## Standing authorization: autonomous pull request merging
+
+Founder authorization of December 6, 2026, applying to all approved Splitpost
+work packages (SP-ACT-001 and every later approved workstream). Claude may,
+without asking for each one: create branches and pull requests, implement
+approved requirements, resolve defects and merge conflicts, run tests and
+acceptance checks, and merge:
+
+* documentation and test-only changes into `main`;
+* approved implementation changes into `staging`;
+* other changes into `main` only where the merge does not trigger an
+  unauthorized Production deployment. Because merging app code to `main`
+  deploys the member frontend to Production (top of this page), a merge that
+  changes what `npm run build` produces for member Production needs the
+  founder's Production approval first.
+
+Before every such merge: all required CI checks pass; the change stays in
+approved scope; no unresolved material defect or review finding; branch
+protection and security requirements are met (never bypassed); no test or
+safeguard is weakened; the repository's approved merge strategy is used
+(squash); and the work package's implementation register and evidence records
+are updated in the same pull request or the one before the merge.
+
+Still reserved to the founder: unapproved Production deployments or
+migrations, Production feature activation, policy publication, material
+changes to economic rules, material security and privacy changes, new
+expenditure, destructive or irreversible operations, and material deviations
+from approved requirements. Hosted database applies (staging and member
+Production) stay owner-run workflows. If GitHub permissions or branch
+protection prevent an authorized merge, Claude names the exact restriction and
+proposes the smallest configuration change; it never works around a safeguard.
 
 ## Where member Production stands: `config/member-production-schema.json`
 
