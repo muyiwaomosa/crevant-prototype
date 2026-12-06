@@ -161,9 +161,28 @@ async function signIn(page, email) {
 
     // 1. Follow from the profile, join the Clique.
     await page.goto(`${APP}/app/u/${userA}`)
+    // SP-ACT-001 R2.8: this journey checks the first-follow panel itself (e2e/lib/education-moments.cjs).
+    await globalThis.educationMoments?.pause(page)
     await page.getByRole('button', { name: 'Follow Amara Rel' }).click()
     await page.getByRole('button', { name: 'Following (Amara Rel, tap to unfollow)' }).waitFor()
     check('a follow from a profile records its source', sql(`select source from social.follow_events where follower_id = '${m}' and creator_id = '${a}' and action = 'followed'`) === 'profile')
+    {
+      // SP-ACT-001 R2.8: the first follow explains following and the Clique once, in a non-modal panel.
+      const panel = page.getByRole('region', { name: /following someone new/ })
+      await panel.waitFor()
+      const text = await panel.innerText()
+      check(
+        'the first follow explains what following does and how a Clique differs, with Your Clique next (non-modal)',
+        /new posts on your Home/.test(text) && /Your Clique is different/.test(text) &&
+          (await panel.getByRole('link', { name: 'Choose your Clique' }).getAttribute('href')) === '/app/clique' &&
+          (await page.getByRole('dialog').count()) === 0,
+        text.replace(/\s+/g, ' '),
+      )
+      await screenChecks(page, 'the first follow panel')
+      await panel.getByRole('button', { name: 'Got it' }).click()
+      await panel.waitFor({ state: 'detached' })
+      await globalThis.educationMoments?.resume(page)
+    }
     await page.getByRole('button', { name: 'Join Clique (Amara Rel)' }).first().click()
     await page.getByRole('button', { name: 'In your Clique (Amara Rel, tap to remove)' }).waitFor()
     await page.reload()
@@ -195,6 +214,8 @@ async function signIn(page, email) {
     await page.goto(`${APP}/app/u/${userB}`)
     await page.getByRole('button', { name: 'Follow Bo Rel' }).click()
     await page.getByRole('button', { name: 'Following (Bo Rel, tap to unfollow)' }).waitFor()
+    await page.waitForTimeout(300)
+    check('the first follow panel shows once per account (not on the second follow)', (await page.getByRole('region', { name: /following someone new/ }).count()) === 0)
     // Posts after the follow: Bo first, then Amara (the newest).
     await rpc(tokenB, 'app_create_post', { p_body: `A new post from Bo ${RUN}` })
     await rpc(tokenA, 'app_create_post', { p_body: `A new post from Amara ${RUN}` })

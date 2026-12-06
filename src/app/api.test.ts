@@ -973,6 +973,23 @@ describe('Followers / Following (UX-44, 20261231700000)', () => {
 // Production does not have yet (scripts/check-rpc-compat.mjs) degrades on the
 // exact "function not found" answer. Those without their own test elsewhere are here.
 describe('functions ahead of member Production degrade when missing', () => {
+  it('referral visibility (20270123000000): reads names and places, and is null when the function is missing', async () => {
+    const { api, calls } = fakeClient([
+      { data: { has_link: true, state: 'open', places_left_today: 3, per_link_daily: 25, shared_limit: true, joined: ['Ada', 'Ben', ''], joined_count: 2 } },
+      { data: { has_link: false, state: 'no_link', places_left_today: null, per_link_daily: 25, shared_limit: false, joined: [], joined_count: 0 } },
+      { data: { state: 'something new' } },
+      { error: missing('app_my_referral_visibility') },
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.myReferralVisibility!()).toEqual({ hasLink: true, state: 'open', placesLeftToday: 3, perLinkDaily: 25, sharedLimit: true, joined: ['Ada', 'Ben'], joinedCount: 2 })
+    expect(await api.myReferralVisibility!()).toEqual({ hasLink: false, state: 'no_link', placesLeftToday: null, perLinkDaily: 25, sharedLimit: false, joined: [], joinedCount: 0 })
+    // An answer the app doesn't know reads as not offered.
+    expect(await api.myReferralVisibility!()).toBeNull()
+    expect(await api.myReferralVisibility!()).toBeNull()
+    await expect(api.myReferralVisibility!()).rejects.toBeInstanceOf(AppApiError)
+    expect(calls[0].fn).toBe('app_my_referral_visibility')
+  })
+
   it('the registration journey (20270119000000): finishing joining reads as not offered', async () => {
     const { api } = fakeClient([{ error: missing('app_joining_status') }, { error: missing('app_something_else') }])
     expect(await api.joiningStatus()).toBeNull()

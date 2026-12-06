@@ -48,6 +48,10 @@
     "app_sample_creators": {
       "migration": "20270121000000_sample_creators.sql",
       "note": "Held migration (SP-ACT-001 R2.2; badge R2.5). sampleCreators returns null, so SampleCreatorsProvider badges no one, the profile disclosure and the Help entry are hidden, and the static About sample creators page still renders; any other error also badges no one. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (sample creators); src/app/sampleCreators.test.tsx 'without the function (member Production before the migration)'."
+    },
+    "app_my_referral_visibility": {
+      "migration": "20270123000000_referral_visibility.sql",
+      "note": "Held migration (SP-ACT-001 R2.9). myReferralVisibility returns null on PGRST202 and My Split's Referrals section shows the referral counts and the link exactly as before, without the joined names or places left today. Tests: src/app/api.test.ts 'referral visibility (20270123000000)'; src/app/education.test.tsx 'referral visibility renders nothing when the function is missing'."
     }
   }
 }

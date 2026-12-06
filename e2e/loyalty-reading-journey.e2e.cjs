@@ -175,6 +175,8 @@ const trace = (m, post) => ({
     await chip.waitFor({ timeout: 15000 })
     check('the Connection Points chip is the loyalty one', await chip.isVisible())
 
+    // SP-ACT-001 R2.8: this journey checks the first points moment itself (e2e/lib/education-moments.cjs).
+    await globalThis.educationMoments?.pause(page)
     // 1. Home: read C's new post on screen.
     const card = page.locator('[data-testid="post"]', { hasText: `Loyalty home ${RUN}` }).first()
     await card.waitFor({ timeout: 15000 })
@@ -196,6 +198,24 @@ const trace = (m, post) => ({
       return v === '4' ? v : null
     }, 8000)
     check('Home: the chip shows the server balance (4) without a reload', chipValue === '4', String(chipValue))
+    {
+      // SP-ACT-001 R2.8: the first points moment, once, in founder decision D12's words (non-modal; closed here).
+      const moment = page.getByTestId('education-first-points')
+      const shown = await moment.waitFor({ timeout: 8000 }).then(() => true, () => false)
+      const text = shown ? await moment.innerText() : ''
+      check(
+        'Home: the first points moment says points are simulated, have no monetary value and cannot be redeemed',
+        shown && /Early access points and earnings are simulated, have no monetary value and cannot be redeemed\./.test(text) &&
+          !/will (be )?(convert|redeem|pay)/i.test(text) && (await page.getByRole('dialog').count()) === 0,
+        text.replace(/\s+/g, ' ').slice(0, 200),
+      )
+      if (shown) {
+        // Escape from the keyboard: closing the moment from anywhere on the page (and no locator handler involved).
+        await page.keyboard.press('Escape')
+        await moment.waitFor({ state: 'detached' })
+      }
+      await globalThis.educationMoments?.resume(page)
+    }
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'loyalty-reading-home-390.png') })
 
     // 2. The post's own page: open it and stay.
@@ -209,6 +229,7 @@ const trace = (m, post) => ({
     const b2 = await bal()
     check('post page: the one balance is 8', Number(b2?.balance) === 8, String(b2?.balance))
     check('post page: the "+4 Connection Points" feedback appears', await page.getByText('+4 Connection Points').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
+    check('post page: the first points moment is not shown again', (await page.getByTestId('education-first-points').count()) === 0)
     await page.goto(`${APP}/app/split`)
     const total = page.locator('[data-testid="split-points-hero"][data-loyalty="true"] [data-testid="split-connection-total"]')
     await total.waitFor({ timeout: 15000 })

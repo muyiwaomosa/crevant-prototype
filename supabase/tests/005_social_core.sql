@@ -231,6 +231,8 @@ declare
   -- SP-ACT-001 R3.3 and R3.4 (20270122000000): the founder's reporting classes, sample creators and activation measures
   -- (founder only, aggregates; checked in 090).
   sample_economics text[] := array['app_founder_activation_measures', 'app_founder_reporting_classes', 'app_founder_sample_creators'];
+  -- SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link and places left today (members only, read only).
+  referral_visibility text[] := array['app_my_referral_visibility'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -379,6 +381,9 @@ begin
   end if;
   if to_regprocedure('public.app_founder_reporting_classes(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sample_economics) x);
+  end if;
+  if to_regprocedure('public.app_my_referral_visibility()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only, checked in 083).
   if to_regprocedure('public.app_founder_settlements()') is not null then

@@ -429,10 +429,20 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('Discover, with interests and person cards, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     await noSidewaysScroll(pageB, 'Discover, people into an interest')
   }
+  // SP-ACT-001 R2.8: this journey checks the first-follow moment itself (e2e/lib/education-moments.cjs).
+  await globalThis.educationMoments?.pause(pageB)
   await pageB.getByRole('button', { name: 'Follow Aye Teacher' }).click()
   // SP-UX-003 UX-08: the card only follows; the separate Clique choice is on the profile.
   await pageB.getByRole('button', { name: 'Following Aye Teacher, tap to unfollow' }).waitFor()
   check('after following, the card offers no Clique button', (await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).getByRole('button', { name: /Clique/ }).count()) === 0)
+  {
+    // SP-ACT-001 R2.8: the first follow explains itself once; it floats above the page, so close it as a member would (Escape).
+    const firstFollow = pageB.getByTestId('education-first-follow')
+    check('the first follow shows its one-time explanation', await firstFollow.waitFor({ timeout: 10000 }).then(() => true, () => false))
+    await pageB.keyboard.press('Escape')
+    await firstFollow.waitFor({ state: 'detached' })
+    await globalThis.educationMoments?.resume(pageB)
+  }
   await pageB.getByTestId('person-row').filter({ hasText: 'Aye Teacher' }).first().getByTestId('person-link').click()
   await pageB.waitForURL(`${APP}/app/u/${userA}`)
   await pageB.getByRole('button', { name: 'Join Clique (Aye Teacher)' }).first().click()
@@ -484,10 +494,33 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   }
   // Only the sign-in session and interface preferences (welcome seen, tips and first steps dismissed,
   // milestones already acknowledged; SP-UX-002; the tour stop to resume at, kept when B left the tour
-  // started from Help above, SP-ACT-001 R1.10); never posts, likes, comments or follows.
+  // started from Help above, SP-ACT-001 R1.10; which education moments were shown and the first day on this
+  // device, SP-ACT-001 R2.8); never posts, likes, comments or follows.
   const appStorage = await pageB.evaluate(() =>
-    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && !/^splitpost\.(welcome|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones)\./.test(k)),
+    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && !/^splitpost\.(welcome|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
   )
+  {
+    // The education record holds only its version, the first day and when each moment was shown: never who was followed.
+    const records = await pageB.evaluate(() =>
+      Object.keys(localStorage).filter((k) => /^splitpost\.education\./.test(k)).map((k) => localStorage.getItem(k)),
+    )
+    check(
+      'the education record holds only the first day and which moments were shown',
+      records.every((v) => {
+        try {
+          const o = JSON.parse(v)
+          return (
+            Object.keys(o).every((k) => ['v', 'firstDay', 'seen'].includes(k)) &&
+            Object.keys(o.seen).every((k) => ['first_follow', 'first_points', 'welcome_back'].includes(k)) &&
+            Object.values(o.seen).every((t) => typeof t === 'string' && !Number.isNaN(Date.parse(t)))
+          )
+        } catch {
+          return false
+        }
+      }),
+      records.join(','),
+    )
+  }
   {
     // The tour stop holds only the tour version and a stop name.
     const stops = await pageB.evaluate(() =>
