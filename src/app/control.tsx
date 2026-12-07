@@ -244,6 +244,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Registration funnel',
     body: 'Keeps the registration steps people reach (link opened, sign-up sent, confirmed, setup finished, refused and why) with a random id per browser tab, never an email, address or account; kept 90 days, then daily counts only. Keep it off until a Member Privacy Notice that discloses it is published and required.',
   },
+  referral_auto_confirm: {
+    title: 'Automatic referral confirmation',
+    body: 'Qualified referrals that pass every eligibility and integrity check are confirmed at once (10 points), through the same decision as your approval. A referral with a concern still waits for you in Referrals and rewards, with the reason. Keep it off until the Rewards Rules that describe it are published and required.',
+  },
 }
 
 export function SwitchesPanel() {

@@ -35,7 +35,11 @@ import { Ring, SplitBar } from './insightCharts'
  * presented as evidence of commercial success.
  */
 
-export type Story = { happened: ReactNode; means: string; next: string }
+/**
+ * `nextLink`, when given, makes "What to do next" a link to the page where it can be done (an in-app path). Any
+ * recommendation can carry one; it is only set where that page exists for the reader.
+ */
+export type Story = { happened: ReactNode; means: string; next: string; nextLink?: string }
 
 const SOURCE_LABEL: Record<string, string> = {
   discover: 'Discover',
@@ -63,7 +67,13 @@ export function Steps({ story }: { story: Story }) {
         <StepLabel n={3} text="What to do next" />
         <div className="mt-1 flex gap-3 rounded-3xl border border-spark-200 bg-spark-50 p-4 text-body text-ink-900">
           <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-spark-700" aria-hidden="true" />
-          <p>{story.next}</p>
+          {story.nextLink ? (
+            <Link to={story.nextLink} className="font-semibold text-brand-800 underline underline-offset-2" data-testid="insight-next-link">
+              {story.next}
+            </Link>
+          ) : (
+            <p>{story.next}</p>
+          )}
         </div>
       </li>
     </ol>
@@ -180,6 +190,9 @@ export function contributionStory(c: ContributionInsights): Story {
   return { happened, means, next }
 }
 
+/** The founder's referral review page (src/app/MemberRoutes.tsx, RewardsReviewPage). */
+export const REFERRAL_REVIEW_PATH = '/app/split/review'
+
 export function founderStory(o: FounderOverview): Story {
   const w = o.north_star.weeks
   const now = w[w.length - 1]
@@ -203,7 +216,9 @@ export function founderStory(o: FounderOverview): Story {
         : dependent >= 30
           ? 'Invite a few waitlisted creators to post this week, so connections stop depending on you.'
           : 'Ask your most active creators what would help them post more.'
-  return { happened, means, next }
+  // The referral review page (founder only, the same page as My Split's review link).
+  const nextLink = reports === 0 && waiting > 0 ? REFERRAL_REVIEW_PATH : undefined
+  return { happened, means, next, nextLink }
 }
 
 // ---------------------------------------------------------------------------
