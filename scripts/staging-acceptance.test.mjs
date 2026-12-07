@@ -197,3 +197,14 @@ test('nothing of the staging acceptance reaches member Production', () => {
     assert.match(s, /launch founder is not the staging founder account/, f)
   }
 })
+
+// A workflow GitHub cannot parse runs nothing (the dispatch fails with no jobs). The usual slip: an unquoted value
+// with ": " in it, such as a step name, reads as a nested mapping.
+test('no workflow has an unquoted name with ": " in it (it would not parse)', () => {
+  const bad = readdirSync(join(root, '.github/workflows'))
+    .filter((f) => /\.ya?ml$/.test(f))
+    .flatMap((f) => read(join('.github/workflows', f)).split('\n').map((l, i) => [f, i + 1, l]))
+    .filter(([, , l]) => /^\s*(-\s+)?name:\s+[^'"\s|>].*:\s/.test(l))
+    .map(([f, n]) => `${f}:${n}`)
+  assert.deepEqual(bad, [])
+})

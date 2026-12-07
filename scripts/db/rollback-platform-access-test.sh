@@ -32,7 +32,7 @@ bad() { echo "FAIL  platform access rollback: $1"; failed=$((failed + 1)); }
 rollback() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode="$1" -v confirm="$2" -f "$SQL" 2>&1; }
 state() {
   "${PSQL[@]}" -c "select concat_ws('|', (select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations),
-    (select string_agg(p.oid::regprocedure::text || '=' || coalesce(p.proacl::text, ''), ';') from pg_proc p where p.pronamespace = 'public'::regnamespace))"
+    (select string_agg(p.oid::regprocedure::text || '=' || coalesce(p.proacl::text, ''), ';' order by p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace))"
 }
 
 # refuses <description> <expected message> <setup sql> <teardown sql> [mode confirm]
@@ -77,14 +77,18 @@ out=$(rollback check ""); code=$?
   && ok "check mode passes and changes nothing" || bad "check mode (exit $code): $(tail -3 <<<"$out" | tr '\n' ' ')"
 
 # 3. Apply removes only the record and grants nothing back.
-acl_before=$("${PSQL[@]}" -c "select string_agg(p.oid::regprocedure::text || '=' || coalesce(p.proacl::text, ''), ';') from pg_proc p where p.pronamespace = 'public'::regnamespace")
+acl_before=$("${PSQL[@]}" -c "select string_agg(p.oid::regprocedure::text || '=' || coalesce(p.proacl::text, ''), ';' order by p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace")
 out=$(rollback apply "$PHRASE"); code=$?
 after=$("${PSQL[@]}" -c "select concat_ws('|',
   not exists (select 1 from supabase_migrations.schema_migrations where version = '20261118000000'),
   exists (select 1 from supabase_migrations.schema_migrations where version = '20261117000000'))")
-acl_after=$("${PSQL[@]}" -c "select string_agg(p.oid::regprocedure::text || '=' || coalesce(p.proacl::text, ''), ';') from pg_proc p where p.pronamespace = 'public'::regnamespace")
+acl_after=$("${PSQL[@]}" -c "select string_agg(p.oid::regprocedure::text || '=' || coalesce(p.proacl::text, ''), ';' order by p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace")
 [ $code -eq 0 ] && grep -q 'Applied' <<<"$out" && [ "$after" = "t|t" ] && [ "$acl_after" = "$acl_before" ] \
-  && ok "apply removes only the migration record and grants nothing back" || bad "apply (exit $code, state $after)"
+  && ok "apply removes only the migration record and grants nothing back" || {
+    bad "apply (exit $code, state $after, Applied $(grep -c 'Applied' <<<"$out"))"
+    # Which public functions' privileges differ, if any (names and grants only).
+    diff <(tr ';' '\n' <<<"$acl_before") <(tr ';' '\n' <<<"$acl_after") | sed 's/^/      /' | head -20
+  }
 out=$(rollback check ""); code=$?
 [ $code -ne 0 ] && grep -q 'missing' <<<"$out" && ok "a second run refuses (nothing left to remove)" || bad "a second run did not refuse (exit $code)"
 

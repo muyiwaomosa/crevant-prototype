@@ -67,6 +67,9 @@ export function registrationPolicies(published: boolean = POLICIES_PUBLISHED, po
   return published ? policies : null
 }
 
+/** How long the page waits for a link's status before showing the form anyway (the sign-up still checks). */
+export const LINK_STATUS_WAIT_MS = 4000
+
 /** Whether joining is open on this address: the documents are published, or this isn't the production address. */
 export function registrationOpenHere(): boolean {
   return registrationPolicies() !== null || !onProductionHost()
@@ -205,6 +208,9 @@ export function RegisterPage({
   const [sent, setSent] = useState(false)
   // R1.7 (20270119000000): the link's coarse status, asked when it opens; null while unknown (or before the migration).
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
+  // The code whose status has been answered (or given up on): until then the page says it is checking, so a full or
+  // paused link is told before any password field is shown (R1.7), never after a flash of the form.
+  const [checkedCode, setCheckedCode] = useState<string | null>(null)
   // R1.9 (20270120000000): the versions the database requires; undefined until read, 'unknown' if it can't be read.
   const [required, setRequired] = useState<RequiredVersions | null | 'unknown' | undefined>(undefined)
   const requiredRead = useRef<Promise<RequiredVersions | null | 'unknown'> | null>(null)
@@ -240,7 +246,10 @@ export function RegisterPage({
     if (!open || !client || !code) return
     let live = true
     void (async () => {
-      const s = await registrationLinkStatus(client, code)
+      const s = await Promise.race([
+        registrationLinkStatus(client, code),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), LINK_STATUS_WAIT_MS)),
+      ])
       // First-touch recovery, as at sign-up: a stored code that isn't valid gives way to a valid link opened now.
       const linkCode = (fromLink ?? '').trim().toLowerCase()
       if (s === 'invalid' && REGISTRATION_CODE.test(linkCode) && linkCode !== code) {
@@ -255,6 +264,7 @@ export function RegisterPage({
       }
       if (!live) return
       setLinkStatus(s)
+      setCheckedCode(code)
       const refusal = linkRefusal(s)
       if (refusal) void recordFunnelEvent(client, 'refused', refusal)
     })()
@@ -295,6 +305,15 @@ export function RegisterPage({
             .
           </p>
         </div>
+      </AuthCard>
+    )
+  }
+  if (code && checkedCode !== code && !sent) {
+    return (
+      <AuthCard title="Join Splitpost early access" intro={<p>You've been invited to a controlled pilot for adults.</p>}>
+        <p role="status" className="text-center text-sm text-ink-700" data-testid="register-checking">
+          Checking your link…
+        </p>
       </AuthCard>
     )
   }

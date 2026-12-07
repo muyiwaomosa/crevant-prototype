@@ -172,7 +172,7 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
-      - name: Read the run's inputs (the creator's referral link, required documents, a sample creator: the seeded one first)
+      - name: Read the run's inputs (the creator's referral link, required documents, a sample creator, the seeded one first)
         id: inputs
         if: inputs.suite != 'sql'
         env:

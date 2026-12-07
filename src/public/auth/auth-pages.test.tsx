@@ -8,7 +8,7 @@ import { PublicRoutes } from '../PublicApp'
 import { RESET_SENT_MESSAGE } from './ForgotPasswordPage'
 import { readEmailLink } from './ConfirmPage'
 import { passwordProblem } from './SetPasswordPage'
-import { refusalReason } from './RegisterPage'
+import { LINK_STATUS_WAIT_MS, refusalReason } from './RegisterPage'
 import { resetFunnelForTests } from '../../app/registrationFunnel'
 import { joiningDestination, storedJoiningDestination } from '../../auth/joiningDestination'
 
@@ -855,6 +855,31 @@ describe('SP-ACT-001 R1.7 and R1.8: the early link check and registration funnel
     expect(screen.queryByTestId('register-form')).toBeNull()
     expect(rpcCalls(client, 'app_registration_link_status')).toEqual([{ p_code: CODE }])
     expect(client.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  it('while the link is being checked, no form and no password field flash before a paused answer', async () => {
+    let answer: (a: Answer) => void = () => {}
+    const client = clientWith({ status: () => new Promise<Answer>((r) => (answer = r)) as unknown as Answer })
+    renderAt(`/register/${CODE}`, client)
+    expect((await screen.findByTestId('register-checking')).textContent).toContain('Checking your link')
+    expect(screen.queryByTestId('register-form')).toBeNull()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    answer({ data: 'paused', error: null })
+    expect((await screen.findByTestId('register-unavailable')).getAttribute('data-status')).toBe('paused')
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
+  it('a link check that never answers gives way to the form after a few seconds (the sign-up still checks)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const client = clientWith({ status: () => new Promise<Answer>(() => {}) as unknown as Answer })
+      renderAt(`/register/${CODE}`, client)
+      await screen.findByTestId('register-checking')
+      await vi.advanceTimersByTimeAsync(LINK_STATUS_WAIT_MS + 10)
+      await screen.findByTestId('register-form')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('an ok link shows the form as before', async () => {
