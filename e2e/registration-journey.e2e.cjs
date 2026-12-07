@@ -11,6 +11,10 @@
 //     follow is ever created for them.
 //  5. A member granted by the founder without an 18+ confirmation sees only the confirmation
 //     until they give it.
+//  6. SP-ACT-001 R1.5: registering again with an address that already has an account shows the
+//     same reply as a new address, and that address gets a sign-in (password reset) email.
+//  7. SP-ACT-001 R1.10 (#237): a visitor joining from a shared post link lands on that post after
+//     confirming and first run, not on Discover.
 // Run by scripts/e2e/auth-journey.sh.
 const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
@@ -183,6 +187,7 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
     // 2. Through a founder invitation link.
     sql("select ops.set_registration_settings('registration-journey', 'journey: open', false, 200, 25, 5)")
     let refCode = ''
+    let sentReply = ''
     const userA = `rega${String(RUN).slice(-6)}`
     {
       const ctx = await newContext(browser)
@@ -201,6 +206,7 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
       await register(page, `${APP}/register/${invite}`, emailA)
       await page.getByTestId('register-sent').waitFor()
       check('registration through a valid link asks to confirm the email', true)
+      sentReply = (await page.getByRole('main').innerText()).replaceAll(emailA, '<address>')
       check('the refused first-touch code gave way to the valid link without resubmitting', (await page.evaluate(() => JSON.parse(localStorage.getItem('splitpost.registration') ?? 'null')?.code)) === invite)
       check('the account carries the valid link\'s code', sql(`select raw_user_meta_data ->> 'registration_code' from auth.users where email = '${emailA}'`) === invite)
       const a = idOf(emailA)
@@ -305,6 +311,47 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
       // Then the name step (SP-ACT-001 R1.10: no welcome cards).
       await page.getByText('Step 1 of 2: Your name').waitFor()
       check('after confirming, the member continues to setup', sql(`select source from ops.age_attestations where user_id = '${created.id}'`) === 'in_app')
+      await ctx.close()
+    }
+
+    // 6. SP-ACT-001 R1.5: the address that already has an account (A, confirmed and set up) registers again.
+    {
+      const ctx = await newContext(browser)
+      const page = await ctx.newPage()
+      const resetEmails = async () => ((await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${emailA}" subject:"password"`)}`).then((x) => x.json())).messages || []).length
+      const resetsBefore = await resetEmails()
+      const accountsBefore = sql(`select count(*) from auth.users where email = '${emailA}'`)
+      await register(page, `${APP}/register/${invite}`, emailA)
+      await page.getByTestId('register-sent').waitFor()
+      const reply = (await page.getByRole('main').innerText()).replaceAll(emailA, '<address>')
+      check('registering again with an existing address shows the same reply as a new address', reply === sentReply, reply === sentReply ? '' : reply.slice(0, 200))
+      // The shared reply itself mentions an address that "already has an account"; the error Auth gives is never shown.
+      check('…with no account-exists error', (await page.getByRole('alert').count()) === 0 && !/already registered|already exists/i.test(reply))
+      const { href, subject } = await emailLink(emailA, 'recovery')
+      check('the existing address receives a sign-in email', href.startsWith(`${APP}/auth/confirm#token_hash=`) && /Splitpost/.test(subject), subject)
+      check('…a new one, sent by this registration', (await resetEmails()) === resetsBefore + 1)
+      check('no second account was made', sql(`select count(*) from auth.users where email = '${emailA}'`) === accountsBefore && accountsBefore === '1')
+      await ctx.close()
+    }
+
+    // 7. SP-ACT-001 R1.10 (#237): a visitor joins from a shared post link (A's post, with A's referral link).
+    {
+      const emailD = `reg-d-${RUN}@example.test`
+      const postText = `A post worth joining for ${RUN}`
+      const postId = sql(`insert into social.posts (author_id, body) values ('${idOf(emailA)}', '${postText}') returning id`).split('\n')[0]
+      const ctx = await newContext(browser)
+      const page = await ctx.newPage()
+      await page.goto(`${APP}/p/${postId}?r=${refCode}`)
+      const join = page.getByRole('link', { name: 'Join with this invitation' })
+      await join.waitFor()
+      await join.click()
+      await page.getByTestId('register-form').waitFor()
+      await register(page, page.url(), emailD)
+      await page.getByTestId('register-sent').waitFor()
+      await confirmAndSetUp(page, emailD, `regd${String(RUN).slice(-6)}`, 'Reg D', { landsOn: `/app/post/${postId}` })
+      await page.getByText(postText).first().waitFor()
+      check('a new member who joined from a shared post lands on that post, not Discover',
+        page.url() === `${APP}/app/post/${postId}` && (await page.getByRole('heading', { name: 'Discover', level: 1 }).count()) === 0, page.url())
       await ctx.close()
     }
 
