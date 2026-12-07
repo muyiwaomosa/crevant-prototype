@@ -42,9 +42,11 @@ const LATER = Object.fromEntries(Object.entries(BEFORE_WAVE2_ALLOWLIST).filter((
 const BEFORE_SP_UX_003_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp-ux-003-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 const AFTER_WAVE2 = Object.fromEntries(Object.entries(BEFORE_SP_UX_003_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270117000000'))
 // Entries for migrations written after the SP-UX-003 release (SP-ACT-001, 20270119000000 onwards, held until their own
-// release): ahead of member Production in every scenario below too, read from the repository's allowlist. BASE is the
-// repository's allowlist without them, which is what the release history below arrives at.
-const AFTER_SP_UX_003 = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270118100000'))
+// release): ahead of member Production in every scenario below too. Read from the allowlist as it stood before the
+// SP-ACT-001 apply was recorded (scripts/fixtures/members-before-sp-act-001-release). BASE is the repository's
+// allowlist without them, which is what the release history below arrives at.
+const BEFORE_SP_ACT_001_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp-act-001-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const AFTER_SP_UX_003 = Object.fromEntries(Object.entries(BEFORE_SP_ACT_001_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270118100000'))
 const BASE = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in AFTER_SP_UX_003)))
 const preApplyAllowlist = {
   ...Object.fromEntries(Object.entries(BEFORE_RELEASE_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20261225000000'))),
@@ -121,7 +123,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270118100000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270124200000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -324,4 +326,19 @@ test('recording the SP-UX-003 apply makes exactly its entries stale', () => {
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual(run(ROOT).problems, [])
   assert.deepEqual([...new Set(Object.values(BASE).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+})
+
+// The SP-ACT-001 member Production apply (20270119000000 to 20270124200000, Dec 7, 2026; plan run 47861140167, apply
+// run 47867291578, check run 47873289386): recording it makes exactly the seven SP-ACT-001 entries stale, and nothing
+// else is ahead of member Production but the held waitlist calls.
+test('recording the SP-ACT-001 apply makes exactly its entries stale', () => {
+  assert.deepEqual(Object.keys(AFTER_SP_UX_003).sort(), ['app_finish_joining', 'app_joining_status', 'app_my_referral_visibility',
+    'app_record_funnel_event', 'app_registration_link_status', 'app_required_policies', 'app_sample_creators'])
+  assert.deepEqual(Object.keys(BEFORE_SP_ACT_001_ALLOWLIST).sort(), [...Object.keys(realAllowlist), ...Object.keys(AFTER_SP_UX_003)].sort())
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...AFTER_SP_UX_003 } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(AFTER_SP_UX_003).sort())
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
 })
