@@ -370,6 +370,13 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // views; every other rule below still applies to it, and the check after the loop pins what the replacement may be.
   const REVIEWED_VIEW_REPLACEMENTS = { '20270121000000': ['social.listed_members', 'social.visible_members'] }
   const reviewedView = (v, o) => o.kind === 'view' && o.replace && (REVIEWED_VIEW_REPLACEMENTS[v] ?? []).includes(o.name)
+  // The one reviewed exception to "drops no function" (referral auto-confirm release, 20270124300000): PostgreSQL changes
+  // the columns a function returns only by dropping and creating it, so the founder's referral queue (created by
+  // 20261205000000, on member Production, never touched by a held migration) is dropped and created again with two more
+  // columns. Only this migration and only this function; the check after the loop pins that it keeps the same
+  // arguments, the founder check, security definer with an empty search path, and exactly the original grants.
+  const REVIEWED_FUNCTION_REBUILDS = { '20270124300000': ['public.app_founder_referral_queue'] }
+  const reviewedRebuild = (v, o) => o.kind === 'function' && (REVIEWED_FUNCTION_REBUILDS[v] ?? []).includes(o.name)
   for (const v of independent.filter((x) => !releaseUnit.has(x))) {
     const heldNames = heldNamesBefore(v)
     const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
@@ -385,10 +392,12 @@ test('an independent migration redefines nothing and uses nothing that only a he
       // It may replace a function only if no held migration defines or replaces it (20261229000000: the account creation hook).
       assert.ok(!o.replace || o.kind === 'function' || reviewedView(v, o), `${v} replaces the ${o.kind} ${o.name}: only a function may be replaced`)
       assert.ok(!heldNames.has(o.name), `${v} defines ${o.name}, which a held migration defines or replaces`)
-      assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger' || renamed.has(o.name), `${v} creates ${o.name}, which already exists`)
+      assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger' || renamed.has(o.name) || reviewedRebuild(v, o), `${v} creates ${o.name}, which already exists`)
     }
     for (const n of heldOnly) if (n.includes('.')) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)
-    assert.ok(!/\bdrop\s+(function|view)\b/i.test(code) && !/\balter\s+view\b/i.test(code), `${v} drops a function or view, or alters a view`)
+    const rebuilt = (REVIEWED_FUNCTION_REBUILDS[v] ?? []).map((n) => new RegExp(`\\bdrop\\s+function\\s+${n.replace('.', '\\.')}\\(\\);`, 'g'))
+    const codeLessRebuilds = rebuilt.reduce((c, r) => c.replace(r, ''), code)
+    assert.ok(!/\bdrop\s+(function|view)\b/i.test(codeLessRebuilds) && !/\balter\s+view\b/i.test(code), `${v} drops a function or view, or alters a view`)
   }
   // The reviewed view exception stays exactly as reviewed. Each view in 20270121000000 is the earlier definition
   // (20261225000000) word for word, then one more union branch: active sample creators only (kind 'sample_creator',
@@ -415,6 +424,21 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const sampleSql = stripComments(read(`supabase/migrations/${file('20270121000000')}`)).toLowerCase()
   assert.ok(!/\bgrant\b[^;]*\b(listed|visible)_members\b/.test(sampleSql) && !/security_(invoker|barrier)/.test(sampleSql), '20270121000000 grants nothing on the views and sets no view options')
   assert.match(sampleSql, /alter table ops\.managed_accounts enable row level security;\s*revoke all on table ops\.managed_accounts from public, anon, authenticated, service_role;/)
+  // The reviewed function rebuild stays exactly as reviewed: dropped once and created again right after, with the same
+  // (empty) arguments, the founder check, security definer and an empty search path, and exactly the grants the original
+  // (20261205000000) gave it, so who may call it does not change.
+  assert.deepEqual(REVIEWED_FUNCTION_REBUILDS, { '20270124300000': ['public.app_founder_referral_queue'] })
+  {
+    const grants = (sql) => [...sql.matchAll(/^(revoke|grant)[^;]*\bpublic\.app_founder_referral_queue\b[^;]*;/gm)].map((m) => m[0].replace(/\s+/g, ' '))
+    const original = stripComments(read(`supabase/migrations/${file('20261205000000')}`)).toLowerCase()
+    const rebuild = stripComments(read(`supabase/migrations/${file('20270124300000')}`)).toLowerCase()
+    assert.deepEqual(grants(rebuild), grants(original))
+    assert.deepEqual(grants(original), ['revoke all on function public.app_founder_referral_queue() from public, anon;', 'grant execute on function public.app_founder_referral_queue() to authenticated;'])
+    assert.equal(rebuild.match(/\bdrop\s+function\b/g)?.length, 1, '20270124300000 drops one function')
+    const m = rebuild.match(/drop function public\.app_founder_referral_queue\(\);\s*create function public\.app_founder_referral_queue\(\)\s*returns table \(([^)]*)\)\s*language plpgsql\s*stable\s*security definer\s*set search_path = ''\s*as \$\$\s*declare\s*v_uid uuid := social\.current_founder\(\);/)
+    assert.ok(m, '20270124300000 creates the queue again at once: no arguments, security definer, empty search path, founder check first')
+    assert.ok(m[1].replace(/\s+/g, ' ').startsWith('award_id bigint, referrer_username text, referred_username text, first_follow_username text, created_at timestamptz, '), 'the original columns come first, unchanged')
+  }
   // No other migration replaces a view.
   for (const v of independent.filter((x) => !releaseUnit.has(x))) for (const o of definedObjects(read(`supabase/migrations/${file(v)}`))) if (o.kind === 'view' && o.replace) assert.ok(reviewedView(v, o), `${v} replaces the view ${o.name}`)
   // The rule itself catches a break: a migration replacing a held migration's function would be refused.
@@ -868,7 +892,7 @@ test('the member Production release: 20261225000000 out of order, then the fifte
   // The repository records the release (PR-B) and then the Wave 2 release: only the four stay held; each released
   // migration has its member check (041, 059 to 082).
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
-  assert.deepEqual(run('held').trim().split('\n'), stayHeld.filter((v) => !WAVE2_RELEASE.includes(v) && !SP_UX_003_RELEASE.includes(v) && !SP_ACT_001_RELEASE.includes(v)))
+  assert.deepEqual(run('held').trim().split('\n'), stayHeld.filter((v) => !WAVE2_RELEASE.includes(v) && !SP_UX_003_RELEASE.includes(v) && !SP_ACT_001_RELEASE.includes(v) && !REFERRAL_RELEASE.includes(v)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // The fixture is the repository's hold before the release: the same lines, with the sixteen still held.
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
@@ -926,7 +950,7 @@ test('the SP-UX-003 member Production release: both migrations are released toge
   // their own release: read from the hold before the SP-ACT-001 release (scripts/fixtures/members-before-sp-act-001-release)
   // and the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1])
-  const laterHeld = [...new Map([...lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1]).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > '20270117000000').map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
   assert.deepEqual(before.filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l)))
