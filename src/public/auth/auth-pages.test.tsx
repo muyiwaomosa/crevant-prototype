@@ -351,9 +351,11 @@ describe('signed-in pages', () => {
   it('home reads only the member\'s own profile and says it is ready', async () => {
     const client = makeClient({ session: SESSION })
     renderAt('/app', client)
-    // SP-ACT-001 R1.10: no welcome cards on first run; a brand-new account goes straight to its name.
+    // Onboarding correction: a brand-new account sees the four welcome screens first, then its name.
+    const welcome = await screen.findByTestId('welcome-screens')
+    for (let i = 0; i < 3; i++) fireEvent.click(within(welcome).getByRole('button', { name: 'Next' }))
+    fireEvent.click(within(welcome).getByRole('button', { name: "Let's get started" }))
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
     expect(client.from).toHaveBeenCalledWith('profiles')
     expect(client.calls.eq).toHaveBeenCalledWith('id', 'user-1')
     expect(document.body.textContent).toContain('me@example.test')
@@ -715,6 +717,20 @@ describe('SP-ACT-001 Release 1: registration that can be recovered (R1.1 to R1.5
     expect(again.disabled).toBe(true)
     // Never a second sign-up, and no new registration.
     expect(signUp(client)).not.toHaveBeenCalled()
+  })
+
+  it('a used or expired link shows no Continue button, so the page no longer says "Press Continue" (founder finding)', async () => {
+    for (const type of ['email', 'invite', 'recovery'] as const) {
+      const client = makeClient()
+      const view = renderAt(`/auth/confirm#token_hash=${TOKEN}&type=${type}`, client)
+      expect(await screen.findByText(/Press Continue/)).toBeTruthy()
+      client.auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired', status: 403 } } as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      await screen.findByText(/This link has expired or was already used/)
+      expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+      expect(screen.queryByText(/Press Continue/), type).toBeNull()
+      view.unmount()
+    }
   })
 
   it('an expired link on a new device asks for the email, then sends', async () => {

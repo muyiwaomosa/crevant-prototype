@@ -64,7 +64,7 @@ J.run(async (browser) => {
   check('nobody is asked whether they create or consume', (await cleo.page.getByRole('radio', { name: /Share my own work/ }).count()) === 0)
   await screenChecks(cleo.page, 'setup, your interests')
   for (const t of ['Food & cooking', 'Travel', 'Books & writing']) await topicButton(cleo.page, t).click()
-  check('the interests step is the last of the two setup screens', (await cleo.page.getByText('Step 2 of 2: Your interests').count()) === 1)
+  check('the interests step is the second of three setup screens (the photo step is last and optional)', (await cleo.page.getByText('Step 2 of 3: Your interests').count()) === 1)
   // SP-ACT-001 R1.10: first run ends here and lands on Discover.
   await finishInterests(cleo.page, 'continue')
   await J.sleep(500)

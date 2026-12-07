@@ -74,7 +74,7 @@ J.run(async (browser) => {
   // SP-ACT-001 R1.10: interests are the last step of first run; it lands on Discover.
   await finishInterests(kai.page, 'continue')
   check('first run lands on Discover', kai.page.url() === `${APP}/app/discover`, kai.page.url())
-  check('no welcome, tour, intent, expertise or consent screens on the way', (await kai.page.getByTestId('welcome').count()) === 0 && (await kai.page.getByTestId('app-tour').count()) === 0)
+  check('no tour, intent, expertise or consent screens on the way (switches off), and the welcome is over', (await kai.page.getByTestId('welcome-screens').count()) === 0 && (await kai.page.getByTestId('app-tour').count()) === 0)
   // People to follow left first run: Home offers them while he follows nobody.
   await nav(kai.page).getByTitle('Home').click()
   await kai.page.getByRole('heading', { name: 'People you might like' }).waitFor()

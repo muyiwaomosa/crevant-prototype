@@ -111,11 +111,60 @@ async function register(page, url, email) {
   await page.getByRole('button', { name: 'Create account' }).click()
 }
 
-// SP-ACT-001 R1.10 (progressive onboarding): from the confirmation email, a new member reaches Discover in 4 steps:
-// (1) the link's Continue, (2) the name, prefilled from registration, (3) the optional interests, one tap to skip,
-// (4) Discover. No welcome cards, tour, intent, expertise or consent screens on the way.
+// SP-ACT-001 R1.10 with the onboarding correction: from the confirmation email, a new member reaches Discover through
+// (1) the link's Continue, (2) the four welcome screens, once, (3) the name, prefilled from registration, (4) the
+// optional interests, one tap to skip, (5) Discover. With the 08 switches off (as here) no intent, expertise or consent
+// screens on the way; with them on, wave2-integrated-journey covers what brings you, what matters and what you share.
 // `pick`: interests chosen before "Skip for now" (skip keeps them). `landsOn`: a members-area page the member was
 // going to when they started joining (kept on this device): first run happens there and ends there, not on Discover.
+const WELCOME_HEADLINES = [
+  'You deserve a split.',
+  'Built on connections. Not algorithms.',
+  'We grow together. We split together.',
+  "Don't just post. Get your split.",
+]
+async function walkWelcomeScreens(page, username) {
+  await globalThis.welcomeScreens?.pause(page)
+  const region = page.locator('[data-testid="welcome-screens"][data-first-run="true"]')
+  await region.waitFor({ timeout: 15000 })
+  const headline = () => region.getByRole('heading', { level: 1 }).innerText()
+  const said = () => region.getByTestId('welcome-announcement').innerText()
+  const seen = [await headline()]
+  {
+    const v = await axe(page)
+    check(`the first welcome screen has no WCAG 2.2 AA violations (${username})`, v.length === 0, v.join(', '))
+  }
+  for (let i = 0; i < 3; i++) {
+    await region.getByRole('button', { name: 'Next' }).click()
+    seen.push(await headline())
+  }
+  check(`the four welcome screens say the approved headlines, in order (${username})`, JSON.stringify(seen) === JSON.stringify(WELCOME_HEADLINES), seen.join(' | '))
+  check(`each welcome screen is announced (${username})`, (await said()).trim() === 'Screen 4 of 4')
+  // Back, and the arrow keys.
+  await region.getByRole('button', { name: 'Back' }).click()
+  await page.keyboard.press('ArrowLeft')
+  check(`Back and the Left arrow go back (${username})`, (await headline()) === WELCOME_HEADLINES[1] && (await said()).trim() === 'Screen 2 of 4')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  check(`the Right arrow goes on (${username})`, (await headline()) === WELCOME_HEADLINES[3])
+  check(`the last screen shows the early-access disclosure (${username})`,
+    await region.getByText('During early access, rewards are simulated and have no cash value.').isVisible())
+  {
+    await page.waitForTimeout(400) // the slide settles before contrast is measured
+    const v = await axe(page)
+    check(`the last welcome screen has no WCAG 2.2 AA violations (${username})`, v.length === 0, v.join(', '))
+  }
+  // At 320 x 568 nothing is cut off or out of reach: "Let's get started" can be scrolled to and pressed.
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 320, height: 568 })
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  check(`at 320 x 568 the welcome has no sideways scrolling (${username})`, sideways <= 0, `${sideways}px`)
+  await region.getByRole('button', { name: "Let's get started" }).click()
+  await page.setViewportSize(size)
+  await region.waitFor({ state: 'detached' })
+  await globalThis.welcomeScreens?.resume(page)
+}
+
 async function confirmAndSetUp(page, email, username, displayName, { pick = [], landsOn = null } = {}) {
   const { href, subject } = await emailLink(email, 'email')
   check(`the confirmation email is from Splitpost (${username})`, /Splitpost/.test(subject) && !/Crevant/.test(subject), subject)
@@ -127,16 +176,22 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
   screens.push('confirm')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.waitForURL(landsOn ? `${APP}${landsOn}` : `${APP}/app`)
-  // Step 2: the name, prefilled from the name given at registration.
-  await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+  // Step 2: the four welcome screens, once.
+  await walkWelcomeScreens(page, username)
+  screens.push('welcome')
+  // Step 3: the name, prefilled from the name given at registration.
+  await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
   screens.push('name')
-  check(`no welcome cards before the name step (${username})`, (await page.getByTestId('welcome').count()) === 0)
+  // Once: a reload goes straight back to the name step.
+  await page.reload()
+  await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
+  check(`the welcome screens are shown once (${username})`, (await page.getByTestId('welcome-screens').count()) === 0)
   check(`the name step is prefilled from registration (${username})`,
     (await page.getByLabel('Display name').inputValue()) === 'New Member' && (await page.getByLabel('Username').inputValue()) === 'new_member')
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
   await page.getByRole('button', { name: 'Continue' }).click()
-  // Step 3: interests, optional; "Skip for now" at the top and the bottom.
+  // Step 4: interests, optional; "Skip for now" at the top and the bottom.
   await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
   screens.push('interests')
   check(`the interests step offers "Skip for now" twice (${username})`, (await page.getByRole('button', { name: 'Skip for now' }).count()) === 2)
@@ -145,16 +200,16 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
   for (const t of pick) await page.getByRole('button', { name: t, exact: true }).click()
   await page.getByRole('button', { name: 'Skip for now' }).first().click()
   if (landsOn) {
-    // Step 4: the page joining started from (here a creator profile), not Discover.
+    // Step 5: the page joining started from (here a creator profile), not Discover.
     await page.getByTestId('first-run-interests').waitFor({ state: 'detached' })
     screens.push('destination')
-    check(`a new member who started joining from ${landsOn} lands there in 4 steps (${username})`, screens.length === 4 && page.url() === `${APP}${landsOn}`, `${screens.join(' > ')} at ${page.url()}`)
+    check(`a new member who started joining from ${landsOn} lands there in 5 steps (${username})`, screens.length === 5 && page.url() === `${APP}${landsOn}`, `${screens.join(' > ')} at ${page.url()}`)
     return
   }
-  // Step 4: Discover.
+  // Step 5: Discover.
   await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
   screens.push('discover')
-  check(`a new member reaches Discover in 4 steps (${username})`, screens.length === 4 && page.url() === `${APP}/app/discover`, `${screens.join(' > ')} at ${page.url()}`)
+  check(`a new member reaches Discover in 5 steps (${username})`, screens.length === 5 && page.url() === `${APP}/app/discover`, `${screens.join(' > ')} at ${page.url()}`)
   check(`no tour starts or is offered on arrival (${username})`, (await page.getByTestId('app-tour').count()) === 0 && (await page.getByTestId('home-tour-entry').count()) === 0)
 }
 
@@ -308,8 +363,8 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
       check('the confirmation screen has no WCAG 2.2 AA violations', vc.length === 0, vc.join(', '))
       await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
       await page.getByRole('button', { name: 'Continue' }).click()
-      // Then the name step (SP-ACT-001 R1.10: no welcome cards).
-      await page.getByText('Step 1 of 2: Your name').waitFor()
+      // Then the welcome screens (walked by e2e/lib/welcome-screens.cjs) and the name step.
+      await page.getByText('Step 1: Your name').waitFor()
       check('after confirming, the member continues to setup', sql(`select source from ops.age_attestations where user_id = '${created.id}'`) === 'in_app')
       await ctx.close()
     }
