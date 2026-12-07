@@ -58,3 +58,11 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 * `pg_cron` is already used on the hosted projects; the new job uses the same audited install pattern.
 * The registration count verification for D2 is still pending: the query is ready (F8, ACCEPTANCE-PACKAGE.md section 8).
 * Decisions of December 6 (F1 to F13): [DECISIONS.md](DECISIONS.md). The consolidated path to member Production: [ACCEPTANCE-PACKAGE.md](ACCEPTANCE-PACKAGE.md).
+
+## Founder request of December 7, 2026: automatic referral confirmation
+
+| ID | Item | Owner | Depends on | Acceptance | Status |
+|---|---|---|---|---|---|
+| RA.1 | Legitimate qualified referrals confirmed automatically through the founder's own decision (system actor), concerns kept for the founder with reasons, idempotent owner-only reconciliation; D1: the founder's referrals confirm like anyone's, a founder-related referral kept for review is approved only through the owner-only `ops.approve_founder_referral` with a written justification; switch `referral_auto_confirm` created off (20270124300000, held from member Production) | Claude | R2.2 | Database tests (supabase/tests-local/780, supabase/tests/095, the two-session race test), staging acceptance `scripts/db/staging-acceptance/referral-auto-confirm.sql`, rollback and its test | Built on `claude/referral-auto-confirm` |
+| RA.2 | Founder Insights: the referral review recommendation links to the referral review page | Claude | | Unit test in src/app/app.test.tsx | Built on `claude/referral-auto-confirm` |
+| RA.F1 | Rewards Rules wording for automatic confirmation ([draft](policy-drafts/REFERRAL-AUTO-CONFIRMATION.md)); staging apply; switch on and the one-shot reconciliation (`select ops.reconcile_referral_auto_confirm('founder', '<reason>');`); member Production release | Founder | RA.1 | Recorded runs; Rules published and required under rule 6 before or with the switch | Open |

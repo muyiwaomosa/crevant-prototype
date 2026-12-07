@@ -830,6 +830,25 @@ function PointsSummary({ points }: { points: MyPoints | null | undefined }) {
   )
 }
 
+/** Why the automatic confirmation kept a referral for the founder (sim.referral_auto_confirm_concerns, 20270124300000). */
+const REFERRAL_REVIEW_REASONS: Record<string, string> = {
+  earlier_rules: 'awarded under earlier rules',
+  attribution_mismatch: 'the registration does not match the referrer',
+  self_referral: 'the referrer and the new member look like the same person',
+  referrer_removed: "the referrer's account or membership has ended",
+  joiner_removed: "the new member's account or membership has ended",
+  email_unconfirmed: 'an email address is not confirmed',
+  adult_unconfirmed: 'no 18+ confirmation',
+  policies_not_accepted: 'a required document is not accepted',
+  suspended: 'an account is suspended',
+  official_account: 'the official Splitpost account',
+  integrity_flag: 'an integrity flag links the two accounts',
+  award_held: 'the points are on hold',
+}
+export function referralReviewReason(code: string): string {
+  return REFERRAL_REVIEW_REASONS[code] ?? code.replace(/_/g, ' ')
+}
+
 /** Founder: the qualified referral review queue and the simulated reconciliation. */
 export function RewardsReviewPage() {
   const api = useAppApi()
@@ -899,11 +918,25 @@ export function RewardsReviewPage() {
               <li key={q.awardId} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3 text-body">
                 <span>
                   <strong>@{q.referrer ?? 'deleted'}</strong> referred <strong>@{q.referred ?? 'deleted'}</strong>, whose first follow was @{q.firstFollow ?? 'deleted'}
+                  {q.founderRelated && (
+                    <span className="block text-meta text-ink-600" data-testid="referral-founder-related">
+                      This referral involves you.
+                      {q.reviewReasons && q.reviewReasons.length > 0 &&
+                        ' Because it was kept for review, you can decline it here; approving it needs the owner approval with a written justification.'}
+                    </span>
+                  )}
+                  {q.reviewReasons && q.reviewReasons.length > 0 && (
+                    <span className="block text-meta text-ink-600" data-testid="referral-review-reasons">
+                      Kept for your review: {q.reviewReasons.map(referralReviewReason).join('; ')}.
+                    </span>
+                  )}
                 </span>
                 <span className="flex gap-2">
+                  {!(q.founderRelated && q.reviewReasons && q.reviewReasons.length > 0) && (
                   <button type="button" onClick={() => void review(q.awardId, true)} className={buttonClass('primary', 'sm')}>
                     Approve<span className="sr-only">{` referral by ${q.referrer}`}</span>
                   </button>
+                  )}
                   <button type="button" onClick={() => void review(q.awardId, false)} className={buttonClass('secondary', 'sm')}>
                     Reject<span className="sr-only">{` referral by ${q.referrer}`}</span>
                   </button>

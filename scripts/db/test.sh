@@ -88,6 +88,9 @@ scripts/db/feedback-concurrency-test.sh
 # Two real sessions at once: a repost undo and a month close never both act on one award (SP-UX-002 M5).
 scripts/db/repost-undo-concurrency-test.sh
 
+# Two real sessions at once: a qualified referral is decided at most once (20270124300000).
+scripts/db/referral-auto-confirm-concurrency-test.sh
+
 # Two real sessions at once: one photo post per request id (Build 5.3).
 scripts/db/photo-concurrency-test.sh
 
