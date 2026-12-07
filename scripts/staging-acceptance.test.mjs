@@ -197,3 +197,43 @@ test('nothing of the staging acceptance reaches member Production', () => {
     assert.match(s, /launch founder is not the staging founder account/, f)
   }
 })
+
+// A workflow GitHub cannot parse runs nothing (the dispatch fails with no jobs). The usual slip: an unquoted value
+// with ": " in it, such as a step name, reads as a nested mapping.
+test('no workflow has an unquoted name with ": " in it (it would not parse)', () => {
+  const bad = readdirSync(join(root, '.github/workflows'))
+    .filter((f) => /\.ya?ml$/.test(f))
+    .flatMap((f) => read(join('.github/workflows', f)).split('\n').map((l, i) => [f, i + 1, l]))
+    .filter(([, , l]) => /^\s*(-\s+)?name:\s+[^'"\s|>].*:\s/.test(l))
+    .map(([f, n]) => `${f}:${n}`)
+  assert.deepEqual(bad, [])
+})
+
+// The staging registration window (genuine registration for the founder's email journeys, rows 4, 6, 7 and 11).
+test('the staging registration window keeps its staging safeguards and records every change', () => {
+  const wf = read('.github/workflows/staging-registration-window.yml')
+  const sql = read('scripts/db/staging-registration-window.sql')
+  const t = noComments(wf)
+  assert.match(t, /^on:\n {2}workflow_dispatch:\n/m)
+  assert.doesNotMatch(t, /^\s+(push|pull_request|schedule|workflow_run|repository_dispatch):/m, 'started by hand only')
+  assert.ok(t.includes(OWNER_IF), 'staging branch and owner only')
+  assert.match(t, /environment: staging\n/)
+  assert.doesNotMatch(t, /environment: (production|members-production)/)
+  assert.match(t, new RegExp(`EXPECTED_PROJECT_REF: ${STAGING_REF}\\n`))
+  assert.match(t, /node scripts\/staging-release\.mjs gate/)
+  assert.match(t, /scripts\/db\/verify-staging-target\.sh/)
+  assert.match(t, /PGSSLMODE: verify-full/)
+  assert.match(t, /REQUIRE_VERIFY_FULL: '1'/)
+  assert.match(t, /^concurrency:\n {2}group: deploy-database-staging\n {2}cancel-in-progress: false$/m)
+  assert.doesNotMatch(t, /STAGING_VERCEL_BYPASS_SECRET|PRODUCTION_DATABASE_URL|MEMBERS_/)
+  // The SQL refuses member Production and any database whose founder is not the staging founder, and changes the
+  // settings only through the recording functions.
+  assert.match(sql, /to_regclass\('env_identity\.marker'\) is not null then\s+raise exception/)
+  assert.match(sql, /\\getenv rw_founder STAGING_FOUNDER_ACCOUNT_ID/)
+  assert.match(sql, /launch founder is not the staging founder account/)
+  assert.doesNotMatch(sql.replace(/--.*$/gm, ''), /\b(update|insert into|delete from)\s+ops\./i, 'changes go through the recording functions')
+  assert.match(sql, /perform ops\.set_registration_settings\('staging-registration-window', [^)]*p_paused => false\);\s+perform ops\.set_external_access\('staging-registration-window', true, 'APPROVE EXTERNAL MEMBER ACCESS'\);/)
+  assert.match(sql, /perform ops\.set_registration_settings\('staging-registration-window', [^)]*p_paused => true\);\s+perform ops\.set_external_access\('staging-registration-window', false, null\);/)
+  // Nothing of it reaches member Production.
+  for (const p of walk('.github/workflows').filter((p) => /members-|production/.test(p))) assert.doesNotMatch(read(p), /staging-registration-window/, p)
+})
