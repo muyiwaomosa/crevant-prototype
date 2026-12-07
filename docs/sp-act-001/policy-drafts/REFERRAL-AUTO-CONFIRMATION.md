@@ -16,7 +16,9 @@ Same sentence in 1.3-interim (published, line 89) and the 1.4-interim draft (lin
 
 **Proposed:**
 
-> A referral **qualifies** when a person joins through your personal link, confirms they are 18 or older, verifies their email, and their own first follow is a creator other than you. A qualified referral earns **10 points**, confirmed as soon as it qualifies when Splitpost's checks find nothing to look into; if they do (for example signs of a self-referral or a second account, an account that has been removed or suspended, or documents not accepted), a person at Splitpost reviews it first and confirms or declines it. There is no daily, weekly or monthly limit: every legitimate qualified referral earns, and how many people join through your link is never on its own a reason for a review.
+> A referral **qualifies** when a person joins through your personal link, confirms they are 18 or older, verifies their email, and their own first follow is a creator other than you. A qualified referral earns **10 points**, confirmed as soon as it qualifies when Splitpost's checks find nothing to look into; if they do (for example signs of a self-referral or a second account, an account that has been removed or suspended, or documents not accepted), a person at Splitpost reviews it first and confirms or declines it. Referrals involving Splitpost's founder follow the same rules; if one is kept for review, the founder cannot approve it through the ordinary review, and approving it needs a separate approval with a written justification that is kept on record. There is no daily, weekly or monthly limit: every legitimate qualified referral earns, and how many people join through your link is never on its own a reason for a review.
+
+(Founder decision D1: being the founder is not itself a reason for a review, so the founder's referrals confirm automatically when nothing is flagged; the added sentence states the conflict-of-interest control on the ones that are flagged.)
 
 ## Rewards Rules, section 6 (Reviews, holds and reversals)
 

@@ -842,7 +842,6 @@ const REFERRAL_REVIEW_REASONS: Record<string, string> = {
   policies_not_accepted: 'a required document is not accepted',
   suspended: 'an account is suspended',
   official_account: 'the official Splitpost account',
-  founder_account: 'your own account',
   integrity_flag: 'an integrity flag links the two accounts',
   award_held: 'the points are on hold',
 }
@@ -919,6 +918,13 @@ export function RewardsReviewPage() {
               <li key={q.awardId} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-4 py-3 text-body">
                 <span>
                   <strong>@{q.referrer ?? 'deleted'}</strong> referred <strong>@{q.referred ?? 'deleted'}</strong>, whose first follow was @{q.firstFollow ?? 'deleted'}
+                  {q.founderRelated && (
+                    <span className="block text-meta text-ink-600" data-testid="referral-founder-related">
+                      This referral involves you.
+                      {q.reviewReasons && q.reviewReasons.length > 0 &&
+                        ' Because it was kept for review, you can decline it here; approving it needs the owner approval with a written justification.'}
+                    </span>
+                  )}
                   {q.reviewReasons && q.reviewReasons.length > 0 && (
                     <span className="block text-meta text-ink-600" data-testid="referral-review-reasons">
                       Kept for your review: {q.reviewReasons.map(referralReviewReason).join('; ')}.
@@ -926,9 +932,11 @@ export function RewardsReviewPage() {
                   )}
                 </span>
                 <span className="flex gap-2">
+                  {!(q.founderRelated && q.reviewReasons && q.reviewReasons.length > 0) && (
                   <button type="button" onClick={() => void review(q.awardId, true)} className={buttonClass('primary', 'sm')}>
                     Approve<span className="sr-only">{` referral by ${q.referrer}`}</span>
                   </button>
+                  )}
                   <button type="button" onClick={() => void review(q.awardId, false)} className={buttonClass('secondary', 'sm')}>
                     Reject<span className="sr-only">{` referral by ${q.referrer}`}</span>
                   </button>

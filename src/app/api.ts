@@ -206,6 +206,8 @@ export type ReferralReview = {
   createdAt: string
   /** Why the automatic confirmation kept it for the founder (20270124300000); null before that migration or when it never looked. */
   reviewReasons?: string[] | null
+  /** The referrer or the person who joined is the founder (founder decision D1); false before that migration. */
+  founderRelated?: boolean
 }
 export type RewardsOverview = {
   recognized: number
@@ -1772,6 +1774,7 @@ const MESSAGES: Record<string, string> = {
   invalid_request: 'Something went wrong. Please try again.',
   request_reused: 'Something changed while sending. Please try again.',
   not_found: "That's no longer available.",
+  founder_conflict: 'This referral involves you and was kept for review, so you can decline it here but not approve it. Approving it needs the owner approval with a written justification.',
   no_pilot_access: "Your pilot access isn't active, so this isn't available.",
   username_taken: 'That username is taken. Please choose another.',
   username_reserved: 'That username is reserved for Splitpost. Please choose another.',
@@ -4312,6 +4315,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         firstFollow: (r.first_follow_username as string | null) ?? null,
         createdAt: String(r.created_at),
         reviewReasons: Array.isArray(r.review_reasons) ? (r.review_reasons as unknown[]).map(String) : null,
+        founderRelated: r.founder_related === true,
       }))
     },
     founderReviewReferral: (awardId, approve) => rpc<void>('app_founder_review_referral', { p_award: awardId, p_approve: approve }),

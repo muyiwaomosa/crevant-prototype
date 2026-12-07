@@ -229,7 +229,7 @@ function fakeApi(
       postId: string | null
     }>,
     earnings: null as null | Array<{ month: string; creatorCents: number }>,
-    queue: [] as Array<{ awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string; reviewReasons?: string[] | null }>,
+    queue: [] as Array<{ awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string; reviewReasons?: string[] | null; founderRelated?: boolean }>,
     reviewed: [] as Array<{ id: number; approve: boolean }>,
     revenue: [] as Array<{ month: string; kind: string; creatorId: string | null; netCents: number; note: string }>,
     closed: [] as string[],
@@ -8282,6 +8282,24 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     expect(await screen.findByText('Qualified referrals waiting for review')).toBeTruthy()
     // The review page says why the automatic confirmation kept it for the founder.
     expect((await screen.findByTestId('referral-review-reasons')).textContent).toBe('Kept for your review: an integrity flag links the two accounts.')
+  })
+
+  it('a founder-related referral kept for review can be declined but not approved on the review page (D1)', async () => {
+    const f = fakeApi('me', { founder: true })
+    f.rewards.queue = [
+      { awardId: 8, referrer: 'me', referred: 'dan', firstFollow: 'cara', createdAt: '2026-12-07T00:00:00Z', reviewReasons: ['integrity_flag'], founderRelated: true },
+      { awardId: 9, referrer: 'me', referred: 'eve', firstFollow: 'cara', createdAt: '2026-12-07T00:00:00Z', reviewReasons: null, founderRelated: true },
+    ]
+    renderApp('/app/split/review', f.api)
+    const items = await screen.findAllByTestId('referral-founder-related')
+    expect(items).toHaveLength(2)
+    expect(items[0].textContent).toContain('approving it needs the owner approval with a written justification')
+    expect(items[1].textContent).toBe('This referral involves you.')
+    const list = await screen.findByTestId('referral-queue')
+    const rows = list.querySelectorAll('li')
+    expect(rows[0].textContent).not.toContain('Approve')
+    expect(rows[0].textContent).toContain('Reject')
+    expect(rows[1].textContent).toContain('Approve')
   })
 
   it('the Control Center splits early access from the pilot by cohort and by period (20261228000000)', async () => {

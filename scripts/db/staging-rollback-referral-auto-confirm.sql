@@ -5,8 +5,9 @@
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-referral-auto-confirm.sql
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REFERRAL AUTO CONFIRM' -f scripts/db/staging-rollback-referral-auto-confirm.sql
 --
--- Removes the ledger trigger, the decision, concern, confirmation and
--- reconciliation functions, the two records, and the referral_auto_confirm
+-- Removes the ledger trigger, the decision, concern, founder-related,
+-- confirmation, reconciliation and owner approval functions, the three
+-- records, and the referral_auto_confirm
 -- switch (its name leaves the switch list, the rest kept in order); restores
 -- public.app_founder_review_referral and public.app_founder_referral_queue
 -- exactly as 20261205000000 wrote them, with their grants; removes the
@@ -16,7 +17,8 @@
 -- Refuses, changing nothing, if the record or an object is missing, a later
 -- migration is recorded, another function uses an object of the migration, or
 -- the migration has acted: the switch was ever changed, a referral was
--- confirmed by the system, or an escalation or reconciliation is recorded
+-- confirmed by the system or by the owner approval, or an escalation,
+-- reconciliation or owner approval is recorded
 -- (those are economic records and are kept).
 
 \set ON_ERROR_STOP on
@@ -33,7 +35,8 @@ do $$
 declare
   own constant text[] := array[
     'sim.review_referral(bigint, boolean, text)', 'sim.referral_mailbox(text)', 'sim.referral_auto_confirm_concerns(bigint)',
-    'sim.referral_auto_confirm(bigint, text)', 'sim.referral_auto_confirm_on_award()', 'ops.reconcile_referral_auto_confirm(text, text)'];
+    'sim.referral_auto_confirm(bigint, text)', 'sim.referral_auto_confirm_on_award()', 'ops.reconcile_referral_auto_confirm(text, text)',
+    'sim.referral_founder_related(bigint)', 'ops.approve_founder_referral(bigint, text, text)'];
 begin
   if current_setting('crevant.rollback_mode') not in ('check', 'apply') then
     raise exception 'mode must be check or apply';
@@ -48,6 +51,7 @@ begin
   if not exists (select 1 from supabase_migrations.schema_migrations where version = '20270124300000')
      or not exists (select 1 from ops.feature_switches where feature = 'referral_auto_confirm')
      or to_regclass('sim.referral_escalations') is null or to_regclass('sim.referral_reconciliations') is null
+     or to_regclass('sim.founder_referral_approvals') is null
      or not exists (select 1 from pg_trigger where tgrelid = 'sim.points_ledger'::regclass and tgname = 'referral_auto_confirm')
      or exists (select 1 from unnest(own) x where to_regprocedure(x) is null) then
     raise exception 'refused: expected objects are missing (20270124300000 referral auto confirm), so the database is not in the state this rollback was written for';
@@ -59,15 +63,16 @@ begin
      or exists (select 1 from ops.feature_switch_events where feature = 'referral_auto_confirm') then
     raise exception 'refused, nothing changed: the referral_auto_confirm switch was changed (its history is kept)';
   end if;
-  if exists (select 1 from sim.points_ledger where source_key like 'review:%:system')
-     or exists (select 1 from sim.referral_escalations) or exists (select 1 from sim.referral_reconciliations) then
+  if exists (select 1 from sim.points_ledger where source_key like 'review:%:system' or source_key like 'review:%:owner-%')
+     or exists (select 1 from sim.referral_escalations) or exists (select 1 from sim.referral_reconciliations)
+     or exists (select 1 from sim.founder_referral_approvals) then
     raise exception 'refused, nothing changed: referrals were confirmed, kept for review or reconciled by the system, and those records are kept';
   end if;
   if exists (select 1 from pg_proc p
              where p.oid not in (select to_regprocedure(x) from unnest(own) x)
                and p.oid <> 'public.app_founder_review_referral(bigint, boolean)'::regprocedure
                and p.oid <> 'public.app_founder_referral_queue()'::regprocedure
-               and p.prosrc ~ '(sim\.review_referral\(|referral_mailbox|referral_auto_confirm|referral_escalations|referral_reconciliations)') then
+               and p.prosrc ~ '(sim\.review_referral\(|referral_mailbox|referral_auto_confirm|referral_escalations|referral_reconciliations|referral_founder_related|founder_referral_approvals|approve_founder_referral)') then
     raise exception 'refused, nothing changed: another function uses an object of 20270124300000';
   end if;
 end $$;
@@ -77,6 +82,7 @@ lock table ops.feature_switches in share row exclusive mode;
 drop trigger referral_auto_confirm on sim.points_ledger;
 drop function sim.referral_auto_confirm_on_award();
 drop function ops.reconcile_referral_auto_confirm(text, text);
+drop function ops.approve_founder_referral(bigint, text, text);
 drop function sim.referral_auto_confirm(bigint, text);
 drop function sim.referral_auto_confirm_concerns(bigint);
 drop function sim.referral_mailbox(text);
@@ -132,7 +138,9 @@ $$;
 revoke all on function public.app_founder_referral_queue() from public, anon;
 grant execute on function public.app_founder_referral_queue() to authenticated;
 
+drop function sim.referral_founder_related(bigint);
 drop table sim.referral_reconciliations;
+drop table sim.founder_referral_approvals;
 drop table sim.referral_escalations;
 
 -- The switch, and its name in the switch list (the rest kept in order).

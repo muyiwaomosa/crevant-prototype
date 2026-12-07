@@ -8,7 +8,10 @@
 -- first follow confirms it at once through the founder's own decision, by the system: 10 CP, in the pool, key
 -- review:<award>:system), kept (a referral with an integrity flag between the two accounts stays pending with its
 -- reason), reconcile (the reconciliation confirms the referral that was waiting, keeps the flagged one; a second run
--- confirms nothing twice), once (no acceptance award has more than one decision), gate.
+-- confirms nothing twice), conflict (founder decision D1: a referral involving the founder, kept for review, is marked
+-- founder_related in the founder's queue; the founder cannot approve it in the app (founder_conflict); the owner
+-- approval with a written justification approves it once and records it), once (no acceptance award has more than one
+-- decision), gate.
 --
 -- Nothing is kept. The switch is turned on, and the loyalty handover recorded if staging has not recorded it yet,
 -- only inside this transaction; every account, registration, follow, award, decision, escalation and reconciliation
@@ -88,7 +91,8 @@ declare
 begin
   perform pg_temp.sa_gate(true);
   for p in select * from (values ('r', 'Referral acceptance referrer'), ('c', 'Referral acceptance creator'), ('a', 'Referral acceptance joiner'),
-                                 ('b', 'Referral acceptance flagged joiner'), ('w', 'Referral acceptance waiting joiner')) x(k, display) loop
+                                 ('b', 'Referral acceptance flagged joiner'), ('w', 'Referral acceptance waiting joiner'),
+                                 ('f', 'Referral acceptance founder''s joiner')) x(k, display) loop
     insert into sa_people values (p.k, pg_temp.sa_account(pg_temp.sa_id(s, 'rac-' || p.k), 'sa-' || tag || '-rac-' || p.k || '@staging-acceptance.invalid',
                                                          p.display, 'sa_' || tag || '_rac_' || p.k, true, true, true, null), p.display);
   end loop;
@@ -171,11 +175,43 @@ exception when others then
   perform pg_temp.sa_row('reconcile', 'the reconciliation', false, 'error: ' || sqlerrm);
 end $$;
 
+-- Row conflict (D1): F joined through the staging founder's link; an integrity flag between them keeps the referral for
+-- review. The award is written as sim.referral_award writes it (the follow path depends on the founder's own state).
+do $$
+declare
+  v_founder uuid := current_setting('sa.founder')::uuid;
+  a sim.points_ledger;
+  q jsonb;
+  e jsonb;
+  r jsonb;
+begin
+  insert into ops.registrations (user_id, kind, referrer_id, creator_id, cohort, account_created_at)
+  select x.id, 'referral', v_founder, pg_temp.sa_p('c'), 'tester', u.created_at from sa_people x join auth.users u on u.id = x.id where x.k = 'f';
+  insert into sim.integrity_flags (kind, member_id, other_id, day, detail)
+  values ('reciprocal_engagement', pg_temp.sa_p('f'), v_founder, current_date, '{"staging_acceptance": true}');
+  perform sim.referral_award(v_founder, 'qualified_referral', 'referral:' || pg_temp.sa_p('f'), null);
+  a := pg_temp.sa_award('f');
+  q := pg_temp.sa_get(v_founder, 'select json_agg(x) from public.app_founder_referral_queue() x');
+  e := pg_temp.sa_try(v_founder, pg_catalog.format('select public.app_founder_review_referral(%s, true)', a.id));
+  r := ops.approve_founder_referral(a.id, 'staging-acceptance', 'referral auto-confirm acceptance: the owner approval (rolled back)');
+  perform pg_temp.sa_row('conflict', 'a founder referral kept for review: marked founder_related, not approvable by the founder in the app, approved once by the owner with a justification (recorded)',
+    a.points = 10 and sim.referral_founder_related(a.id)
+      and (select x -> 'founder_related' from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = a.id) = 'true'::jsonb
+      and (select x -> 'review_reasons' from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = a.id) @> '["integrity_flag"]'::jsonb
+      and e ->> 'error' = 'founder_conflict'
+      and pg_temp.sa_decisions('f') = 'approved@owner-staging-acceptance' and sim.in_pool(a.id)
+      and exists (select 1 from sim.founder_referral_approvals x where x.award_id = a.id and x.actor = 'staging-acceptance'
+                    and x.concerns @> array['integrity_flag'] and x.justification like 'referral auto-confirm acceptance%'),
+    pg_catalog.format('app approval: %s; owner approval: %s; decisions %s', e, r, pg_temp.sa_decisions('f')));
+exception when others then
+  perform pg_temp.sa_row('conflict', 'a founder referral kept for review', false, 'error: ' || sqlerrm);
+end $$;
+
 -- Row once: every acceptance referral has at most one decision, and exactly one award per joiner.
 do $$
 begin
   perform pg_temp.sa_row('once', 'one award per joiner, at most one decision per award',
-    (select count(*) from sim.points_ledger l join sa_people x on l.source_key = 'referral:' || x.id) = 3
+    (select count(*) from sim.points_ledger l join sa_people x on l.source_key = 'referral:' || x.id) = 4
       and not exists (select 1 from sim.points_ledger d join sim.points_ledger l on l.id = d.reverses join sa_people x on l.source_key = 'referral:' || x.id
                       where d.status in ('approved', 'rejected') group by d.reverses having count(*) > 1),
     'awards ' || (select count(*) from sim.points_ledger l join sa_people x on l.source_key = 'referral:' || x.id));
@@ -208,10 +244,10 @@ begin
   select string_agg(distinct row_id, ',' order by row_id) into rows_seen from sa_result;
   if bad is not null then
     raise exception 'REFERRAL AUTO-CONFIRM ACCEPTANCE: FAIL (rows %; nothing kept)', bad;
-  elsif rows_seen is distinct from 'auto,gate,kept,off,once,reconcile' then
+  elsif rows_seen is distinct from 'auto,conflict,gate,kept,off,once,reconcile' then
     raise exception 'REFERRAL AUTO-CONFIRM ACCEPTANCE: FAIL (only rows % ran; nothing kept)', rows_seen;
   else
-    raise notice 'REFERRAL AUTO-CONFIRM ACCEPTANCE: PASS (rows off, auto, kept, reconcile, once; % checks; nothing kept)', (select count(*) from sa_result);
+    raise notice 'REFERRAL AUTO-CONFIRM ACCEPTANCE: PASS (rows off, auto, kept, reconcile, conflict, once; % checks; nothing kept)', (select count(*) from sa_result);
   end if;
 end $$;
 

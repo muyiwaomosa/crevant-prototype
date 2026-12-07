@@ -6,16 +6,19 @@
 --      decision as the founder's (status approved, 0 points, reverses the award, key review:<award>:system); 10 CP,
 --      in the pool; a repeat call, a second follow or the founder's late approval decides nothing twice;
 --   C  each integrity or eligibility concern keeps the referral pending for the founder with its reason recorded
---      (self referral by a shared mailbox, an integrity flag between the two, a suspension, the official account, the
---      founder's account, attribution, no 18+ confirmation, an unconfirmed email, documents not accepted, earlier
---      rules), and the founder's queue says why;
+--      (self referral by a shared mailbox, an integrity flag between the two, a suspension, the official account,
+--      attribution, no 18+ confirmation, an unconfirmed email, documents not accepted, earlier rules), and the founder's
+--      queue says why; being the founder is no concern (D1): the founder's own referral with nothing flagged confirms;
+--   C2 the founder's conflict of interest (D1): a founder-related referral kept for review cannot be approved in the
+--      app (founder_conflict), only by the owner approval with a written justification (recorded); declining stays;
 --   D  no cap: 30 joiners through one referrer within a minute are all confirmed, and the referral lockstep flag that
 --      volume raises holds nothing;
 --   E  the reconciliation: refuses while the switch is off or rewards are paused; confirms the referrals already
 --      waiting that qualify, keeps the rest with reasons (joiner or referrer removed, a hold), never touches one the
 --      founder decided; a second run confirms nothing twice and records no new escalation; the founder can still
 --      decide a kept one; every run is recorded;
---   F  every award has at most one decision; switch off again: back to the founder only.
+--   F  the founder declines a founder-related referral kept for review; every award has at most one decision;
+--      switch off again: back to the founder only.
 --
 --   F 0001 founder   R 0004 referrer   Q 0005 second referrer   C 0010 creator   J 0101.. joiners
 \set ON_ERROR_STOP on
@@ -34,7 +37,7 @@ drop trigger if exists zz_test_auto_attest on ops.member_access;
 create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-00000c78' || n)::uuid $$;
 create temp table rf_joiners (n text primary key);
 insert into rf_joiners select n from unnest(array['0101', '0102', '0103', '0104', '0105', '0106', '0107', '0108', '0109', '0110',
-                                                  '0111', '0114', '0301', '0302', '0303', '0304', '0305', '0401']) n;
+                                                  '0111', '0112', '0113', '0114', '0301', '0302', '0303', '0304', '0305', '0401']) n;
 insert into rf_joiners select lpad((200 + g)::text, 4, '0') from generate_series(1, 31) g;
 grant select on rf_joiners to public;
 
@@ -58,10 +61,10 @@ on conflict do nothing;
 -- 0110's email is not confirmed (after its grant, which needs a confirmed account).
 update auth.users set email_confirmed_at = null where id = pg_temp.u('0110');
 update sim.reward_settings set paused = false where id;
--- Registrations through referral links for creator C: R's, except 0107 (the founder's) and 0305 (Q's). 0108 has none.
+-- Registrations through referral links for creator C: R's, except 0107, 0112 and 0113 (the founder's) and 0305 (Q's). 0108 has none.
 insert into ops.registrations (user_id, kind, referrer_id, creator_id, cohort, account_created_at)
 select pg_temp.u(n), 'referral',
-       case n when '0107' then pg_temp.u('0001') when '0305' then pg_temp.u('0005') else pg_temp.u('0004') end,
+       case when n in ('0107', '0112', '0113') then pg_temp.u('0001') when n = '0305' then pg_temp.u('0005') else pg_temp.u('0004') end,
        pg_temp.u('0010'), 'fan', now()
 from rf_joiners where n <> '0108';
 -- The handover (as enabling clique_loyalty records it; owner, test only).
@@ -151,7 +154,10 @@ end $$;
 \o /dev/null
 insert into sim.integrity_flags (kind, member_id, other_id, day) values ('reciprocal_engagement', pg_temp.u('0104'), pg_temp.u('0004'), current_date);
 insert into ops.enforcements (member_id, level, reason) values (pg_temp.u('0105'), 'suspension', 'spam');
-select pg_temp.follow(n) from unnest(array['0103', '0104', '0105', '0107']) n;
+-- Founder-related referrals with a concern: an integrity flag between the founder and the joiner.
+insert into sim.integrity_flags (kind, member_id, other_id, day)
+select 'reciprocal_engagement', pg_temp.u(n), pg_temp.u('0001'), current_date from unnest(array['0112', '0113']) n;
+select pg_temp.follow(n) from unnest(array['0103', '0104', '0105', '0107', '0112', '0113']) n;
 -- Paths the follow never takes (sim.capture checks these first): the award written directly, as sim.referral_award does.
 select sim.referral_award(pg_temp.u('0004'), 'qualified_referral', 'referral:' || pg_temp.u(n), null) from unnest(array['0108', '0109', '0110']) n;
 -- 0106 is, for this award only, the official account (the real one is put back at once; rolled back anyway).
@@ -166,7 +172,7 @@ values (pg_temp.u('0004'), 'qualified_referral', 100, true, 'pending_review', 'g
 do $$
 declare
   want jsonb := '{"0103": ["self_referral"], "0104": ["integrity_flag"], "0105": ["suspended"], "0106": ["official_account"],
-                  "0107": ["founder_account"], "0108": ["attribution_mismatch"], "0109": ["adult_unconfirmed"],
+                  "0112": ["integrity_flag"], "0113": ["integrity_flag"], "0108": ["attribution_mismatch"], "0109": ["adult_unconfirmed"],
                   "0110": ["email_unconfirmed"], "0114": ["earlier_rules"]}';
   k text;
   q jsonb;
@@ -190,10 +196,65 @@ begin
   q := pg_temp.as_founder('select json_agg(x) from public.app_founder_referral_queue() x');
   if (select x -> 'review_reasons' from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0103')).id) <> '["self_referral"]'::jsonb
      or (select x -> 'review_reasons' from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0101')).id) <> 'null'::jsonb
-     or exists (select 1 from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0102')).id) then
+     or exists (select 1 from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0102')).id)
+     or (select x -> 'founder_related' from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0112')).id) <> 'true'::jsonb
+     or (select x -> 'founder_related' from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0103')).id) <> 'false'::jsonb then
     raise exception 'FAIL: referral auto confirm: the founder''s queue: %', q;
   end if;
-  raise notice 'PASS: referral auto confirm: a shared mailbox, an integrity flag between the two, a suspension, the official account, the founder''s account, attribution, no 18+ confirmation, an unconfirmed email, documents not accepted and earlier rules each keep the referral pending with its reason; the founder''s queue says why';
+  -- Being the founder is no concern (D1): the founder's own referral with nothing flagged confirms like anyone's.
+  if pg_temp.decisions('0107') <> 'approved@system' or not sim.referral_founder_related((pg_temp.ref('0107')).id)
+     or exists (select 1 from sim.referral_escalations where award_id = (pg_temp.ref('0107')).id) then
+    raise exception 'FAIL: referral auto confirm: the founder''s referral with nothing flagged did not confirm: %', pg_temp.decisions('0107');
+  end if;
+  raise notice 'PASS: referral auto confirm: the founder''s own referral with nothing flagged confirms like anyone''s; a shared mailbox, an integrity flag between the two, a suspension, the official account, no 18+ confirmation, an unconfirmed email, documents not accepted and earlier rules each keep the referral pending with its reason; the founder''s queue says why';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- C2. The founder's conflict of interest (D1).
+do $$
+declare e text; r jsonb; a bigint := (pg_temp.ref('0112')).id;
+begin
+  begin
+    perform pg_temp.as_founder(format('select public.app_founder_review_referral(%s, true)', a));
+    e := 'approved';
+  exception when others then e := sqlerrm;
+  end;
+  if e <> 'founder_conflict' or pg_temp.decisions('0112') <> '' or sim.award_state(a) <> 'pending_review' then
+    raise exception 'FAIL: referral auto confirm: the founder approved a founder-related referral kept for review (%)', e;
+  end if;
+  begin
+    perform ops.approve_founder_referral(a, 'founder', 'too short');
+    e := 'approved';
+  exception when others then e := sqlerrm;
+  end;
+  if e <> 'justification_required' or pg_temp.decisions('0112') <> '' then
+    raise exception 'FAIL: referral auto confirm: approved without a written justification (%)', e;
+  end if;
+  begin
+    perform ops.approve_founder_referral((pg_temp.ref('0103')).id, 'founder', 'rf test: a referral that does not involve the founder');
+    e := 'approved';
+  exception when others then e := sqlerrm;
+  end;
+  if e <> 'not_founder_related' or pg_temp.decisions('0103') <> '' then
+    raise exception 'FAIL: referral auto confirm: the owner approval decided a referral not involving the founder (%)', e;
+  end if;
+  r := ops.approve_founder_referral(a, 'founder', 'rf test: the flag is a known household connection, checked by hand');
+  if pg_temp.decisions('0112') <> 'approved@owner-founder' or sim.award_state(a) <> 'approved' or not sim.in_pool(a)
+     or not exists (select 1 from sim.founder_referral_approvals f join sim.points_ledger d on d.id = f.decision_id
+                    where f.award_id = a and f.actor = 'founder' and f.concerns = array['integrity_flag']
+                      and f.justification like 'rf test: the flag is a known%' and d.reverses = a and d.status = 'approved')
+     or (r ->> 'award_id')::bigint <> a then
+    raise exception 'FAIL: referral auto confirm: the owner approval: % %', pg_temp.decisions('0112'), r;
+  end if;
+  begin
+    perform ops.approve_founder_referral(a, 'founder', 'rf test: approving the same referral again');
+    e := 'approved';
+  exception when others then e := sqlerrm;
+  end;
+  if e <> 'not_found' or (select count(*) from sim.founder_referral_approvals where award_id = a) <> 1 then
+    raise exception 'FAIL: referral auto confirm: the owner approval decided twice (%)', e;
+  end if;
+  raise notice 'PASS: referral auto confirm: a founder-related referral kept for review cannot be approved in the app (founder_conflict); only the owner approval with a written justification approves it, once, through the one decision, recorded with its concerns';
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -264,6 +325,8 @@ begin
      or (select detected_by from sim.referral_escalations where award_id = (pg_temp.ref('0303')).id order by id desc limit 1) <> 'reconciliation'
      or (select count(*) from jsonb_array_elements(r1 -> 'kept_awards') x where x::bigint in (select (pg_temp.ref(n)).id from rf_joiners)) <> 11
      or (r1 -> 'kept_by_reason' ->> 'self_referral')::int < 1
+     or (r1 -> 'founder_related' ->> 'kept_for_review')::int < 1
+     or not ((r1 -> 'founder_related') ? 'confirmed')
      or (r1 ->> 'considered')::int <> (r1 ->> 'confirmed')::int + (r1 ->> 'kept_for_review')::int + (r1 ->> 'already_decided')::int
      or sim.award_state((pg_temp.ref('0303')).id) <> 'pending_review' then
     raise exception 'FAIL: referral auto confirm: the first reconciliation: %', r1;
@@ -290,9 +353,13 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- F. At most one decision per award; off again: back to the founder only.
+-- F. The founder may decline a founder-related referral kept for review; at most one decision per award; off again.
 do $$
 begin
+  perform pg_temp.as_founder(format('select public.app_founder_review_referral(%s, false)', (pg_temp.ref('0113')).id));
+  if pg_temp.decisions('0113') <> 'rejected@' || pg_temp.u('0001') then
+    raise exception 'FAIL: referral auto confirm: the founder could not decline a founder-related referral kept for review';
+  end if;
   if exists (select 1 from sim.points_ledger d where d.status in ('approved', 'rejected') and d.reverses is not null
              group by d.reverses having count(*) > 1) then
     raise exception 'FAIL: referral auto confirm: an award was decided twice';
@@ -303,7 +370,7 @@ begin
      or exists (select 1 from sim.referral_escalations where award_id = (pg_temp.ref('0401')).id) then
     raise exception 'FAIL: referral auto confirm: switched off, a referral was decided';
   end if;
-  raise notice 'PASS: referral auto confirm: every award has at most one decision; switched off again, a referral waits for the founder';
+  raise notice 'PASS: referral auto confirm: the founder declines a founder-related referral kept for review; every award has at most one decision; switched off again, a referral waits for the founder';
 end $$;
 
 rollback;
