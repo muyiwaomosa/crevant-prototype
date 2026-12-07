@@ -10,3 +10,4 @@
 #                                            they hold loyalty records (a fixture journey must be reseeded before each
 #                                            run): it is a founder-run check, not an unattended one.
 scripts/db/staging-acceptance/sp-act-001.sql
+scripts/db/staging-acceptance/referral-auto-confirm.sql

@@ -104,6 +104,7 @@ out=$(run) || { grep -E "FAIL|ERROR|refused" <<<"$out" >&2; fail "the runner did
 grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPTANCE: PASS" <<<"$out" || fail "no PASS summary line"
 grep -q "SAMPLE ECONOMICS ACCEPTANCE: PASS" <<<"$out" || fail "the sample economics acceptance did not run inside sp-act-001"
 grep -q "| \`scripts/db/staging-acceptance/sp-act-001.sql\` | PASS |" "$WORK/summary.md" || fail "the run summary has no PASS row"
+grep -q "^PASS  scripts/db/staging-acceptance/referral-auto-confirm.sql .*REFERRAL AUTO-CONFIRM ACCEPTANCE: PASS" <<<"$out" || fail "no PASS summary line for the referral auto-confirm acceptance"
 [ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (legacy rules)"; }
 echo "PASS: the runner passes on a staging-shaped database (legacy rules); every table and control unchanged"
 
@@ -128,6 +129,10 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
+# The later referral auto confirmation (20270124300000) is rolled back first (its rollback, as on staging), and applied
+# again below.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REFERRAL AUTO CONFIRM' \
+  -f scripts/db/staging-rollback-referral-auto-confirm.sql >/dev/null 2>&1 || fail "the referral auto confirm rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REHEARSAL ACCEPTANCE ORDER' \
   -f scripts/db/staging-rollback-rehearsal-acceptance-order.sql >/dev/null 2>&1 || fail "the rehearsal order rollback"
 before=$(state)
@@ -138,6 +143,8 @@ grep -q "^FAIL  scripts/db/staging-acceptance/sp-act-001.sql" <<<"$out" || fail 
 [ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (without the fix)"; }
 "${P[@]}" -f supabase/migrations/20270124200000_rehearsal_acceptance_order.sql >/dev/null || fail "20270124200000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270124200000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270124300000_referral_auto_confirm.sql >/dev/null || fail "20270124300000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270124300000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
@@ -181,7 +188,7 @@ bad "PREPARE TRANSACTION"     $'begin;\nprepare transaction \'x\';\nrollback;'
 bad "an \\ir before \\set embedded" $'begin;\n\\ir staging-acceptance/helpers.sql\nrollback;'
 printf '%s\n' $'begin;\n-- commit; in a comment\nselect \'commit;\';\ndo $$ begin raise notice \'end;\'; end $$;\nrollback;' >"$WORK/good.sql"
 scripts/db/staging-acceptance.sh --check "$WORK/good.sql" >/dev/null || fail "the guard refused COMMIT in a comment, a string or a function body"
-scripts/db/staging-acceptance.sh --check scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-sample-economics-acceptance.sql \
+scripts/db/staging-acceptance.sh --check scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-sample-economics-acceptance.sql \
   scripts/db/staging-loyalty-acceptance.sql >/dev/null || fail "the guard refused a rolled back acceptance script"
 ! scripts/db/staging-acceptance.sh --check scripts/db/staging-review-fixture.sql >/dev/null 2>&1 || fail "the guard accepted the review fixture, which commits"
 ! scripts/db/staging-acceptance.sh --check scripts/db/staging-acceptance-accounts.sql >/dev/null 2>&1 || fail "the guard accepted the accounts script, which commits"
