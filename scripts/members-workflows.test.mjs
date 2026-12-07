@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES } from './db/members-held-guard.mjs'
+import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES, stripComments } from './db/members-held-guard.mjs'
 
 // Migrations written after the member Production release (newer than 20270116000000) were held in the repository's
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
@@ -40,9 +40,9 @@ const WAVE2_RELEASE = ['20270117000000']
 // The SP-UX-003 member Production release (docs/sp-ux-003/PRODUCTION-VERIFICATION.md section 4): reading-v3 (D1) and
 // Discover eligibility (D7), no switch.
 const SP_UX_003_RELEASE = ['20270118000000', '20270118100000']
-// The SP-ACT-001 member Production release (docs/sp-act-001/ACCEPTANCE-PACKAGE.md sections 3 and 4): the seven
+// The SP-ACT-001 member Production release (docs/sp-act-001/ACCEPTANCE-PACKAGE.md sections 3 and 4): the eight
 // migrations together in one apply, registration_funnel off and the sample publishing queue created paused.
-const SP_ACT_001_RELEASE = ['20270119000000', '20270120000000', '20270121000000', '20270122000000', '20270123000000', '20270124000000', '20270124100000']
+const SP_ACT_001_RELEASE = ['20270119000000', '20270120000000', '20270121000000', '20270122000000', '20270123000000', '20270124000000', '20270124100000', '20270124200000']
 
 const DEPLOY = '.github/workflows/deploy-db-members-production.yml'
 const ACTIVATE = '.github/workflows/members-activate-member-access.yml'
@@ -358,6 +358,11 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // The per-migration shape rules here keep applying to every other independent migration.
   // (Wave 2's 20270117000000, released on its own after that unit, is held to these rules as well.)
   const releaseUnit = new Set(['20261225000000', ...readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((x) => x >= '20270104000000' && x <= '20270116000000')])
+  // The one reviewed exception to "only a function may be replaced" (founder decision, Dec 7, 2026, SP-ACT-001 option a):
+  // 20270121000000 replaces the two member views to add active sample creators. Only this migration and only these two
+  // views; every other rule below still applies to it, and the check after the loop pins what the replacement may be.
+  const REVIEWED_VIEW_REPLACEMENTS = { '20270121000000': ['social.listed_members', 'social.visible_members'] }
+  const reviewedView = (v, o) => o.kind === 'view' && o.replace && (REVIEWED_VIEW_REPLACEMENTS[v] ?? []).includes(o.name)
   for (const v of independent.filter((x) => !releaseUnit.has(x))) {
     const heldNames = heldNamesBefore(v)
     const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
@@ -371,13 +376,40 @@ test('an independent migration redefines nothing and uses nothing that only a he
     for (const n of altered) assert.ok(!heldNames.has(n), `${v} alters ${n}, which a held migration defines or replaces`)
     for (const o of mine) {
       // It may replace a function only if no held migration defines or replaces it (20261229000000: the account creation hook).
-      assert.ok(!o.replace || o.kind === 'function', `${v} replaces the ${o.kind} ${o.name}: only a function may be replaced`)
+      assert.ok(!o.replace || o.kind === 'function' || reviewedView(v, o), `${v} replaces the ${o.kind} ${o.name}: only a function may be replaced`)
       assert.ok(!heldNames.has(o.name), `${v} defines ${o.name}, which a held migration defines or replaces`)
       assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger' || renamed.has(o.name), `${v} creates ${o.name}, which already exists`)
     }
     for (const n of heldOnly) if (n.includes('.')) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)
     assert.ok(!/\bdrop\s+(function|view)\b/i.test(code) && !/\balter\s+view\b/i.test(code), `${v} drops a function or view, or alters a view`)
   }
+  // The reviewed view exception stays exactly as reviewed. Each view in 20270121000000 is the earlier definition
+  // (20261225000000) word for word, then one more union branch: active sample creators only (kind 'sample_creator',
+  // not retired), the same three columns, and in visible_members the same block and suspension rules as the official
+  // account. Nothing grants the views to anyone (members read them only through definer functions) and nothing sets
+  // view options, so the replacement keeps the existing access.
+  assert.deepEqual(Object.keys(REVIEWED_VIEW_REPLACEMENTS), ['20270121000000'])
+  const viewDef = (v, name) => {
+    const m = stripComments(read(`supabase/migrations/${file(v)}`)).match(new RegExp(`create or replace view ${name.replace('.', '\\.')} as([\\s\\S]*?);`))
+    assert.ok(m, `${v} defines ${name}`)
+    return m[1].replace(/\s+/g, ' ').trim()
+  }
+  const officialBranch = viewDef('20261225000000', 'social.visible_members').split(' union all ')[1]
+  const exclusionRules = officialBranch.slice(officialBranch.indexOf(' where ') + ' where '.length)
+  for (const name of REVIEWED_VIEW_REPLACEMENTS['20270121000000']) {
+    const before = viewDef('20261225000000', name)
+    const after = viewDef('20270121000000', name)
+    assert.ok(after.startsWith(`${before} union all `), `20270121000000 keeps the earlier ${name} word for word`)
+    const added = after.slice(before.length + ' union all '.length)
+    assert.ok(!added.includes(' union '), `20270121000000 adds one branch to ${name}`)
+    const where = name === 'social.visible_members' ? exclusionRules : 'p.username is not null and p.display_name is not null'
+    assert.equal(added, `select p.id, p.username, p.display_name from public.profiles p join ops.managed_accounts m on m.user_id = p.id and m.kind = 'sample_creator' and m.retired_at is null where ${where}`)
+  }
+  const sampleSql = stripComments(read(`supabase/migrations/${file('20270121000000')}`)).toLowerCase()
+  assert.ok(!/\bgrant\b[^;]*\b(listed|visible)_members\b/.test(sampleSql) && !/security_(invoker|barrier)/.test(sampleSql), '20270121000000 grants nothing on the views and sets no view options')
+  assert.match(sampleSql, /alter table ops\.managed_accounts enable row level security;\s*revoke all on table ops\.managed_accounts from public, anon, authenticated, service_role;/)
+  // No other migration replaces a view.
+  for (const v of independent.filter((x) => !releaseUnit.has(x))) for (const o of definedObjects(read(`supabase/migrations/${file(v)}`))) if (o.kind === 'view' && o.replace) assert.ok(reviewedView(v, o), `${v} replaces the view ${o.name}`)
   // The rule itself catches a break: a migration replacing a held migration's function would be refused.
   assert.ok(definedObjects('create or replace function public.app_ad_for() returns jsonb as $$ select 1 $$;').some((o) => o.replace && heldNames.has(o.name)))
   // The release replaces only what it should: people search, and the two qualification functions from 20261218000000.
@@ -925,14 +957,14 @@ test('the SP-UX-003 member Production release: both migrations are released toge
   for (const v of SP_UX_003_RELEASE) assert.ok(checked.has(v), `${v} has a member check`)
 })
 
-// The SP-ACT-001 member Production release (docs/sp-act-001/ACCEPTANCE-PACKAGE.md sections 3 and 4): the seven
+// The SP-ACT-001 member Production release (docs/sp-act-001/ACCEPTANCE-PACKAGE.md sections 3 and 4): the eight
 // migrations 20270119000000 to 20270124100000 together in one apply, after SP-UX-003; registration_funnel stays off and
 // the sample publishing queue is created paused. The hold as it stood before it is kept in
 // scripts/fixtures/members-before-sp-act-001-release.
-test('the SP-ACT-001 member Production release: the seven migrations are released together, the same four stay held, and the fixture is the hold before it', () => {
+test('the SP-ACT-001 member Production release: the eight migrations are released together, the same four stay held, and the fixture is the hold before it', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const n = SP_ACT_001_RELEASE.length
-  // The fixture is the repository's hold before the release: the same lines, with the seven still held.
+  // The fixture is the repository's hold before the release: the same lines, with the eight still held.
   const before = lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`)
   // Migrations written after the release are held in the repository's list.
   const laterHeld = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[n - 1])
@@ -940,7 +972,7 @@ test('the SP-ACT-001 member Production release: the seven migrations are release
   assert.deepEqual(before.filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l)))
   assert.deepEqual(lines(`${BEFORE_SP_ACT_001_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-n).map((l) => l.slice(0, 14)), SP_ACT_001_RELEASE)
-  // Nothing newer was waiting: the seven were the newest migrations, and everything written since is held.
+  // Nothing newer was waiting: the eight were the newest migrations, and everything written since is held.
   const newer = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > SP_UX_003_RELEASE[1])
   assert.deepEqual(newer.filter((v) => v <= SP_ACT_001_RELEASE[n - 1]), SP_ACT_001_RELEASE)
   assert.deepEqual(newer.filter((v) => v > SP_ACT_001_RELEASE[n - 1]), laterHeld.map((l) => l.slice(0, 14)))
@@ -956,8 +988,8 @@ test('the SP-ACT-001 member Production release: the seven migrations are release
     // Migrations written after the release stay held in that copy as well.
     appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), laterHeld.map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
-    // Before the release, the seven needed no other held migration (20270122000000 builds on 20270119000000 and
-    // 20270121000000, and 20270124000000 and 20270124100000 on 20270122000000: they go in one apply), and no older held
+    // Before the release, the eight needed no other held migration (20270122000000 builds on 20270119000000 and
+    // 20270121000000, 20270124000000 and 20270124100000 on 20270122000000, and 20270124200000 on 20270122000000: they go in one apply), and no older held
     // migration needed them.
     const deps = heldDependencies(dir)
     for (const v of SP_ACT_001_RELEASE) assert.deepEqual(deps[v].filter((w) => !SP_ACT_001_RELEASE.includes(w)), [], `${v} needs no other held migration`)
