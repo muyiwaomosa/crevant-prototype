@@ -230,7 +230,7 @@ const pictureShown = (page, scope = page) =>
   {
     const S = await member('avs', 'Sol Step')
     sql(`delete from social.profile_details where user_id = '${S.id}'`)
-    sql(`insert into social.posts (author_id, body) values ('${S.id}', 'Sol\'s first post (${RUN})')`)
+    sql(`insert into social.posts (author_id, body) values ('${S.id}', 'Sol''s first post (${RUN})')`)
     const ctxS = await newContext(browser, { viewport: { width: 390, height: 844 } })
     const pageS = await ctxS.newPage()
     await globalThis.firstRunPhoto?.pause(pageS)
