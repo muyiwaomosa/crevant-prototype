@@ -223,19 +223,32 @@ export function useTopics() {
 }
 
 // ---------------------------------------------------------------------------
-// First run, after the name step (SP-ACT-001 R1.10, progressive onboarding):
-// one optional interests screen, then Discover. "Skip for now" is shown at the
-// top and the bottom, styled as an equal choice, and is one tap; it keeps any
-// interests already picked on the screen (founder decision, R1.10 follow-up). Bio, picture,
-// people to follow, intent, what you share and the optional consents are no
-// longer asked here: each appears later, where it matters (Discover, Create,
-// Settings, Profile). One account, one experience (BL-005): nobody is asked
-// whether they create or consume; everyone can do both.
+// First run's interests step (SP-ACT-001 R1.10, onboarding correction): after
+// the welcome screens, the name and (switches on) what brings you to
+// Splitpost; then (switches on) what matters to you and, for members who
+// create and share, what they share (firstRun.tsx). "Skip for now" is shown at
+// the top and the bottom, styled as an equal choice, and is one tap; it keeps
+// any interests already picked on the screen (founder decision, R1.10
+// follow-up). One account, one experience (BL-005): no account types.
 
-/** The steps first run shows a progress bar for (the confirmation link before and Discover after are not screens to fill in). */
+/** The interests step's supporting text (onboarding correction). */
+export const INTERESTS_LATER = 'You can always change these later.'
+
+/** The steps first run always shows a progress bar for; firstRun.tsx adds the optional ones while the switches are on. */
 export const SETUP_STEPS = ['Your name', 'Your interests'] as const
 
-export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails; lifted?: { max: number }; onDone: () => void }) {
+export function InterestsSetup({
+  initial,
+  lifted,
+  onDone,
+  progress = { step: 2, total: SETUP_STEPS.length },
+}: {
+  initial: MyDetails
+  lifted?: { max: number }
+  /** Called with the interests saved. */
+  onDone: (topics: string[]) => void
+  progress?: { step: number; total: number }
+}) {
   const api = useAppApi()
   const { topics } = useTopics()
   const [chosen, setChosen] = useState<string[]>(initial.topics)
@@ -264,7 +277,7 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
       setBusy(false)
       return
     }
-    onDone()
+    onDone(t)
   }
   // Skip puts off the rest of onboarding, never the member's choices: interests already picked here are saved
   // (none, if nothing was picked), and setup is finished either way.
@@ -277,7 +290,7 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
   return (
     <main id="main" className="px-4 py-8 sm:py-14" data-testid="first-run-interests">
       <div className="mx-auto max-w-md space-y-5">
-        <SetupProgress step={2} total={SETUP_STEPS.length} label={SETUP_STEPS[1]} note="optional" />
+        <SetupProgress step={progress.step} total={progress.total} label={SETUP_STEPS[1]} note="optional" />
         <Card className="space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 id={headingId} tabIndex={-1} className="font-display text-2xl font-extrabold text-ink-900 outline-none">
@@ -285,10 +298,10 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
             </h1>
             {skip('top')}
           </div>
-          <p className="text-body leading-relaxed text-ink-700">Choose what you love and Discover starts from it. Or skip: Discover shows a varied mix, and you can add interests any time.</p>
+          <p className="text-body leading-relaxed text-ink-700">Choose what you'd like to see more of.</p>
           {topics === undefined && <Spinner label="Loading interests…" />}
           {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
-          {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} />}
+          {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} hint={INTERESTS_LATER} />}
           {problem && <Message tone="error">{problem}</Message>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {skip('bottom')}

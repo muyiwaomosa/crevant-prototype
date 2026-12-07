@@ -12,8 +12,10 @@ import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './Ap
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
 import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
-import { InterestsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
-import { LIFTED_TOPIC_LIMIT, preferencesFlowFor } from './preferencesModel'
+import { SETUP_STEPS, SetupProgress } from './profileDetails'
+import { preferencesFlowFor } from './preferencesModel'
+import { FirstRunFlow, pendingFirstRunStage } from './firstRun'
+import { WelcomeGate } from './welcomeScreens'
 import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
@@ -44,11 +46,14 @@ import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, ra
  * it). Until a member has chosen a username and display name, every page
  * shows the setup step instead.
  *
- * First run (SP-ACT-001 R1.10, progressive onboarding) is four steps: the
- * confirmation link, the name (prefilled from registration), one optional
- * interests screen, then Discover. No welcome cards and no tour on the way:
- * both stay under Help. Intent, what you share and the optional consents are
- * asked later, where they matter (progressive.tsx). /app/account (SP-UX-001 UX-16) is in this
+ * First run (SP-ACT-001 R1.10, with the founder-approved onboarding
+ * correction): the confirmation link, the four welcome screens (welcome.tsx,
+ * once), the name (prefilled from registration), what brings you to
+ * Splitpost, your interests, what matters to you right now (optional) and,
+ * for members who create and share, what they share (firstRun.tsx; the
+ * questions other than name and interests need the 08 switches), then
+ * Discover. No tour on the way: it stays under Help. The optional consents
+ * are asked later, where they matter (progressive.tsx). /app/account (SP-UX-001 UX-16) is in this
  * area's shell once the member can use the app; before that (no pilot
  * access, setup not finished) it stands alone, so members can always reach
  * sign-out.
@@ -112,8 +117,13 @@ function Gate() {
       </Frame>
     )
   }
-  // SP-ACT-001 R1.10: straight to the name step; the welcome cards are no longer part of first run (Help replays them).
-  if (status.kind === 'incomplete') return <SetupProfile onSaved={reload} />
+  // Onboarding correction: a new member sees the four welcome screens once, then the name step.
+  if (status.kind === 'incomplete')
+    return (
+      <WelcomeGate memberId={status.profile.id}>
+        <SetupProfile onSaved={reload} />
+      </WelcomeGate>
+    )
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
       {/* SP-ACT-001 R2.8: notes real follows for the first-follow moment (outside the tour's sandbox, so tour follows never count). */}
@@ -127,7 +137,7 @@ function Gate() {
       <SampleCreatorsProvider>
       <AvatarProvider>
       <PostMetaProvider>
-        <FirstTimeSetup>
+        <FirstTimeSetup memberId={status.profile.id}>
           <ModerationProvider>
             <FeedbackProvider>
               <MediaProvider>
@@ -166,17 +176,18 @@ function Gate() {
 const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
 
 /**
- * The rest of first run (SP-ACT-001 R1.10): one optional interests screen,
- * shown once, after the name step, then Discover, or the page the member was
- * going to when they joined (a shared post or profile: the confirmation link
- * opens it, src/auth/joiningDestination.ts). Skip is one tap and still
- * finishes setup, keeping any interests already picked on the screen (the
- * details are saved, so the screen never comes back). It never blocks the app: on a database without profile details, or
- * if the details can't be loaded, the member goes straight in. The 08
- * switches (focus_areas, member_preferences) still decide the interest limit;
- * their other questions are asked in context, never here.
+ * The rest of first run (firstRun.tsx), shown once, after the name step: the
+ * welcome screens first if they weren't finished, then Discover, or the page
+ * the member was going to when they joined (a shared post or profile: the
+ * confirmation link opens it, src/auth/joiningDestination.ts). A member is new
+ * while their details are not marked onboarded (saving interests, or Skip for
+ * now, marks them); the optional steps after interests are remembered on this
+ * device until finished. It never blocks the app: on a database without
+ * profile details, or if the details can't be loaded, the member goes
+ * straight in. The 08 switches (focus_areas, member_preferences) decide the
+ * interest limit and whether the preference questions are asked.
  */
-function FirstTimeSetup({ children }: { children: ReactNode }) {
+function FirstTimeSetup({ memberId, children }: { memberId: string; children: ReactNode }) {
   const api = useAppApi()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -202,24 +213,26 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
       </Frame>
     )
   }
-  if (details && !details.onboarded && !done && !onAccount) {
+  if (details && (!details.onboarded || pendingFirstRunStage(memberId)) && !done && !onAccount) {
     if (features === undefined)
       return (
         <Frame>
           <Spinner label="Getting things ready…" />
         </Frame>
       )
-    return (
-      <InterestsSetup
-        initial={details}
-        lifted={flow ? { max: LIFTED_TOPIC_LIMIT } : undefined}
-        onDone={() => {
+    const steps = (
+      <FirstRunFlow
+        memberId={memberId}
+        details={details}
+        flow={flow}
+        onFinished={() => {
           setDone(true)
-          // The fourth step: Discover. A member who arrived on another page (a shared link) stays there.
+          // The last step: Discover. A member who arrived on another page (a shared link) stays there.
           if (onHome(pathname)) navigate('/app/discover', { replace: true })
         }}
       />
     )
+    return details.onboarded ? steps : <WelcomeGate memberId={memberId}>{steps}</WelcomeGate>
   }
   return <>{children}</>
 }
@@ -540,6 +553,9 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
+  // While the 08 switches are on, first run also asks what brings you and what matters (firstRun.tsx).
+  const api = useAppApi()
+  const setupTotal = preferencesFlowFor(useFeaturesState(), api.memberPreferences) ? SETUP_STEPS.length + 2 : SETUP_STEPS.length
   return (
     <main id="main">
       <AuthCard
@@ -551,7 +567,7 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
         }
       >
         <div className="space-y-5">
-          <SetupProgress step={1} total={SETUP_STEPS.length} label={SETUP_STEPS[0]} />
+          <SetupProgress step={1} total={setupTotal} label={SETUP_STEPS[0]} />
           {passwordSet && <Message tone="success">Your password is saved.</Message>}
           <div role="status" className="flex items-start gap-3 rounded-2xl bg-brand-50 px-4 py-3 text-brand-800 ring-1 ring-brand-100">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />

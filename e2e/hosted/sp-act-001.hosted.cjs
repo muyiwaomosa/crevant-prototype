@@ -381,13 +381,28 @@ async function phaseB(browser, vp) {
     await row('9', vp, page, 'first-run', async () => {
       await signIn(page, me.email)
       const steps = []
-      await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 20000 })
+      // Onboarding correction: the four welcome screens, once, before the name.
+      const region = page.locator('[data-testid="welcome-screens"][data-first-run="true"]')
+      await region.waitFor({ timeout: 20000 })
+      for (let i = 0; i < 3; i++) await region.getByRole('button', { name: 'Next' }).click()
+      await region.getByRole('button', { name: "Let's get started" }).click()
+      steps.push('welcome')
+      await page.getByText(/Step 1 of \d: Your name/).waitFor({ timeout: 20000 })
       steps.push('name')
-      const welcome = await page.getByTestId('welcome').count()
+      const welcome = await page.getByTestId('welcome-screens').count()
       const prefilled = (await page.getByLabel('Display name').inputValue()) === me.name && (await page.getByLabel('Username').inputValue()).length > 0
       await page.getByLabel('Username').fill(`acceptance_${vp}_${RUN}`)
       await page.getByRole('button', { name: 'Continue' }).click()
-      await page.getByRole('heading', { name: 'What are you into?' }).waitFor()
+      // With the 08 switches on, what brings you comes next.
+      const intention = page.getByTestId('first-run-intention')
+      const interestsHeading = page.getByRole('heading', { name: 'What are you into?' })
+      await Promise.race([intention.waitFor(), interestsHeading.waitFor()])
+      if (await intention.isVisible().catch(() => false)) {
+        await intention.getByRole('button', { name: 'Learn and explore', exact: true }).click()
+        await intention.getByRole('button', { name: 'Continue', exact: true }).click()
+        steps.push('what brings you')
+      }
+      await interestsHeading.waitFor()
       steps.push('interests')
       const skips = await page.getByRole('button', { name: 'Skip for now' }).count()
       const chips = page.getByTestId('first-run-interests').locator('button[aria-pressed="false"]')
@@ -398,12 +413,19 @@ async function phaseB(browser, vp) {
         await c.click()
       }
       await page.getByRole('button', { name: 'Skip for now' }).first().click()
-      await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+      const matters = page.getByTestId('first-run-aspirations')
+      const discover = page.getByRole('heading', { name: 'Discover', level: 1 })
+      await Promise.race([matters.waitFor(), discover.waitFor()])
+      if (await matters.isVisible().catch(() => false)) {
+        await matters.getByRole('button', { name: 'Skip for now' }).click()
+        steps.push('what matters')
+      }
+      await discover.waitFor()
       steps.push('discover')
       onDiscover = true
       const tour = (await page.getByTestId('app-tour').count()) + welcome
       return [prefilled && skips === 2 && tour === 0 && page.url() === `${APP}/app/discover` ? 'pass' : 'fail',
-        `sign-in, ${steps.join(', ')}; name prefilled and username suggested ${prefilled}; Skip for now x${skips}; welcome cards or tour ${tour}. The confirmation link step is by hand (row 4)`]
+        `sign-in, ${steps.join(', ')}; name prefilled and username suggested ${prefilled}; Skip for now x${skips}; welcome left over or tour ${tour}. The confirmation link step is by hand (row 4)`]
     })
     if (!onDiscover) {
       for (const n of ['10', '12', '13', '20', '21']) record(n, vp, 'skip', 'first run did not reach Discover (row 9)')

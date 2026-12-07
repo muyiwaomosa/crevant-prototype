@@ -227,9 +227,9 @@ async function shows(locator, timeout = 5000) {
       const idA = userBy(emailA).split('|')[0]
       sql(`select ops.grant_member_access('${idA}', 'tester', 'auth-journey')`)
       await pageA.reload()
-      // SP-ACT-001 R1.10: no welcome cards on first run; straight to the name step (the cards are in Help).
+      // Onboarding correction: the four welcome screens (walked by e2e/lib/welcome-screens.cjs), then the name step.
       await pageA.getByText('Your profile is ready').waitFor()
-      check('a new member sees no welcome cards before setup', (await pageA.getByTestId('welcome').count()) === 0)
+      check('after the welcome screens, a new member is on the name step', (await pageA.getByTestId('welcome-screens').count()) === 0)
       check('once granted, home shows "Your profile is ready"', true)
       check('home shows the signed-in email', (await pageA.locator('main').innerText()).includes(emailA))
       await pageA.goto(`${APP}/`)

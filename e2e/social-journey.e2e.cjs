@@ -152,16 +152,16 @@ async function answered(page, fn, action) {
 // (SP-ACT-001 R1.10): `setup` gives the interests to choose (and the bio and
 // follow reason, entered afterwards in Edit profile, where they moved), or
 // null to use "Skip for now". First run lands on Discover; this ends on Home.
-// `walkWelcome` walks the five welcome cards, now in Help (/app/welcome).
+// `walkWelcome` replays the four welcome screens from Help (/app/welcome). On first run they come before the name and
+// are walked by e2e/lib/welcome-screens.cjs (registration-journey checks them there).
 async function signInAndSetUp(page, email, username, displayName, setup = null, walkWelcome = false) {
   await page.goto(`${APP}/sign-in?next=%2Fapp`)
   await page.getByLabel('Email address', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${APP}/app`)
-  // SP-ACT-001 R1.10: no welcome cards on first run; straight to the name.
+  // The four welcome screens (walked by the preload), then the name.
   await page.getByText('Your profile is ready').waitFor()
-  check(`a brand-new account sees no welcome cards before setup (${username})`, (await page.getByTestId('welcome').count()) === 0)
   await page.getByText('Step 1 of 2: Your name').waitFor()
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
@@ -193,35 +193,36 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('first run lands on Discover', page.url() === `${APP}/app/discover`, page.url())
   }
   if (walkWelcome) {
-    // The founder's five cards, now in Help: Next and Back, arrow keys, a live "Card N of 5", and Done on the last.
+    // The four welcome screens, replayed from Help: Next and Back, arrow keys, "Screen N of 4", and the way out.
     await page.goto(`${APP}/app/welcome`)
-    const welcome = page.getByTestId('welcome')
+    const welcome = page.getByTestId('welcome-replay').getByTestId('welcome-screens')
     await welcome.waitFor()
-    const titles = [await welcome.getByRole('heading', { level: 1 }).innerText()]
+    const title = () => welcome.getByRole('heading', { level: 1 }).innerText()
+    const titles = [await title()]
     let said = await welcome.innerText()
     {
       const v = await axe(page)
-      check('the first welcome face has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+      check('the first welcome screen has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       await welcome.getByRole('button', { name: 'Next' }).click()
-      titles.push(await welcome.getByRole('heading', { level: 1 }).innerText())
+      titles.push(await title())
       said += ' ' + (await welcome.innerText())
     }
-    check('the welcome tells the founder\'s story in five cards',
-      JSON.stringify(titles) === JSON.stringify(["Don't just post. Get your split.", "Your audience shouldn't be a lottery.", "You're more than a user. You're a partner.", 'Make every connection count.', 'When we grow, we grow together.']), titles.join(' | '))
-    check('the live region says which card is showing', (await welcome.getByTestId('welcome-live').innerText()).trim() === 'Card 5 of 5')
-    check('nothing in the welcome promises income, payouts, reach or ownership', !/guarantee|income|payout|paid|\$\d|you own|reach (more|everyone|thousands)/i.test(said), said)
-    await page.waitForTimeout(500) // let the slide-in finish before measuring contrast
+    check('the welcome replays the four approved screens',
+      JSON.stringify(titles) === JSON.stringify(['You deserve a split.', 'Built on connections. Not algorithms.', 'We grow together. We split together.', "Don't just post. Get your split."]), titles.join(' | '))
+    check('the live region says which screen is showing', (await welcome.getByTestId('welcome-announcement').innerText()).trim() === 'Screen 4 of 4')
+    check('nothing in the welcome promises income, payouts or figures', !/guarantee|income|payout|\$\d|\d+\s*%|you own/i.test(said), said)
+    await page.waitForTimeout(500) // let the slide finish before measuring contrast
     {
       const v = await axe(page)
       check('the welcome has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     }
     await welcome.getByRole('button', { name: 'Back' }).click()
-    check('Back returns to card 4', (await welcome.getByRole('heading', { level: 1 }).innerText()) === 'Make every connection count.')
+    check('Back returns to screen 3', (await title()) === 'We grow together. We split together.')
     await page.keyboard.press('ArrowRight')
-    check('the arrow keys move between cards', (await welcome.getByRole('heading', { level: 1 }).innerText()) === 'When we grow, we grow together.')
-    await welcome.getByRole('button', { name: 'Done' }).click()
+    check('the arrow keys move between screens', (await title()) === "Don't just post. Get your split.")
+    await welcome.getByRole('button', { name: "Let's get started" }).click()
     await page.getByRole('heading', { name: 'Help & getting started' }).waitFor()
   }
   await page.goto(`${APP}/app`)
@@ -332,7 +333,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageB.getByRole('heading', { name: 'Home' }).waitFor()
     await pageB.waitForTimeout(1000)
     check('after leaving the tour, Home shows no tour UI, even after a reload', (await pageB.getByTestId('home-tour-entry').count()) === 0 && (await pageB.getByTestId('app-tour').count()) === 0)
-    // A second device (a fresh browser context, no shared storage): no welcome, no tour offer.
+    // A second device (a fresh browser context, no shared storage): first run is finished, so no welcome and no tour offer.
     const ctxB2 = await newContext(browser)
     const pageB2 = await ctxB2.newPage()
     await pageB2.goto(`${APP}/sign-in?next=%2Fapp`)
@@ -341,7 +342,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageB2.getByRole('button', { name: 'Sign in' }).click()
     await pageB2.getByRole('heading', { name: 'Home' }).waitFor()
     await pageB2.waitForTimeout(1500)
-    check('on a second device no welcome is shown', (await pageB2.getByTestId('welcome').count()) === 0)
+    check('on a second device no welcome is shown', (await pageB2.getByTestId('welcome-screens').count()) === 0)
     check('on a second device no tour is offered', (await pageB2.getByTestId('home-tour-entry').count()) === 0)
     await ctxB2.close()
   }
@@ -354,9 +355,12 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageW.goto(`${APP}/sign-in?next=%2Fapp`)
     await pageW.getByLabel('Email address', { exact: true }).fill(emailW)
     await pageW.getByLabel('Password', { exact: true }).fill(PASSWORD)
+    await globalThis.welcomeScreens?.pause(pageW)
     await pageW.getByRole('button', { name: 'Sign in' }).click()
+    await pageW.getByTestId('welcome-screens').waitFor()
+    check('a brand-new account sees the four welcome screens before its name', (await pageW.getByText('Step 1 of 2: Your name').count()) === 0)
+    await globalThis.welcomeScreens?.resume(pageW)
     await pageW.getByText('Step 1 of 2: Your name').waitFor()
-    check('a brand-new account goes straight to its name, with no welcome cards', (await pageW.getByTestId('welcome').count()) === 0)
     await ctxW.close()
     const ctxW2 = await newContext(browser)
     const pageW2 = await ctxW2.newPage()
@@ -364,9 +368,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageW2.getByLabel('Email address', { exact: true }).fill(emailW)
     await pageW2.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageW2.getByRole('button', { name: 'Sign in' }).click()
+    // Where the member is in the welcome is kept per device: a second device shows it again (walked by the preload).
     await pageW2.getByText('Step 1 of 2: Your name').waitFor()
     await pageW2.waitForTimeout(800)
-    check('after an abandoned setup, a second device goes straight back to the name step without the welcome', (await pageW2.getByTestId('welcome').count()) === 0)
     check('nothing about the welcome is recorded for an abandoned setup', sql(`select count(*) from social.member_milestones where user_id = '${idW}' and welcome_completed_at is not null`) === '0')
     await ctxW2.close()
   }

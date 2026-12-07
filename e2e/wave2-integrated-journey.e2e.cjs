@@ -64,8 +64,9 @@ async function rpc(token, fn, args = {}) {
 const setSwitch = (f, on) =>
   sql(`update ops.feature_switches set enabled = ${on}, updated_at = now(), updated_by = '${ACTOR}' where feature = '${f}'`)
 
-// Register through a link, confirm the email, and name the account. SP-ACT-001 R1.10: first run is then only the
-// optional interests and Discover; the 08 preferences are asked in context (Create, Settings), not during setup.
+// Register through a link, confirm the email, and name the account. Onboarding correction: after the four welcome
+// screens (walked by e2e/lib/welcome-screens.cjs) and the name, first run asks what brings you, interests, what matters
+// right now (optional) and, after Create and share, what you share; each saved with the call Settings uses.
 async function register(page, url, email, username, displayName) {
   await page.goto(url)
   await page.getByTestId('register-form').waitFor()
@@ -81,30 +82,37 @@ async function register(page, url, email, username, displayName) {
   await page.getByRole('heading', { name: 'Confirm your email' }).waitFor()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.waitForURL(`${APP}/app`)
-  await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
-  check('no welcome cards on first run', (await page.getByTestId('welcome').count()) === 0)
+  await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
+  check('the welcome screens come before the name, once', (await page.getByTestId('welcome-screens').count()) === 0)
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByTestId('first-run-interests').waitFor({ timeout: 15000 })
-  check('no 08 preference screens in first run', (await page.locator('[data-testid="preferences-setup"]').count()) === 0)
 }
-// The last step of first run: interests (or Skip for now), then Discover.
-async function finishInterests(page, topics) {
+// The rest of first run, then Discover. `intents`: what brings you (at least one). `topics`: interests (none: Skip).
+// `matters`: [life area, choice] pairs (none: Skip). `creator`: { kinds, background } after Create and share.
+async function firstRun(page, { intents, topics = [], matters = [], creator = null }) {
+  const intention = page.getByTestId('first-run-intention')
+  await intention.getByRole('heading', { name: 'What brings you to Splitpost?' }).waitFor({ timeout: 15000 })
+  for (const i of intents) await intention.getByRole('button', { name: i, exact: true }).click()
+  await intention.getByRole('button', { name: 'Continue', exact: true }).click()
   const box = page.getByTestId('first-run-interests')
+  await box.waitFor({ timeout: 15000 })
   for (const t of topics) await box.getByRole('button', { name: t, exact: true }).click()
   if (topics.length) await box.getByRole('button', { name: 'Continue', exact: true }).click()
   else await box.getByRole('button', { name: 'Skip for now' }).first().click()
+  const matter = page.getByTestId('first-run-aspirations')
+  await matter.getByTestId('aspirations-picker').waitFor({ timeout: 15000 })
+  for (const [group, choice] of matters) await matter.locator(`fieldset[data-group="${group}"]`).getByRole('button', { name: choice, exact: true }).click()
+  await matter.getByRole('button', { name: matters.length ? 'Continue' : 'Skip for now', exact: true }).click()
+  if (creator) {
+    const share = page.getByTestId('first-run-creator')
+    await share.getByTestId('creator-kinds').waitFor({ timeout: 15000 })
+    for (const k of creator.kinds) await share.getByTestId('creator-kinds').getByRole('button', { name: k, exact: true }).click()
+    for (const b of creator.background ?? []) await share.getByTestId('creator-background').getByRole('button', { name: b, exact: true }).click()
+    await share.getByRole('button', { name: 'Continue', exact: true }).click()
+  }
   await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor({ timeout: 15000 })
   check('first run lands on Discover', page.url() === `${APP}/app/discover`, page.url())
-}
-// What you'd like to do, asked in context on Create (SP-ACT-001 R1.10).
-async function answerIntent(page, choice) {
-  await page.goto(`${APP}/app/new`)
-  const prompt = page.getByTestId('intent-prompt')
-  await prompt.getByRole('button', { name: choice }).click()
-  await prompt.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByTestId('intent-saved').waitFor({ timeout: 15000 })
 }
 const goHome = async (page) => {
   await page.goto(`${APP}/app`)
@@ -178,28 +186,31 @@ async function body(browser) {
   cur = C.page
   await register(C.page, `${APP}/register/${sql(`select ops.create_invitation_link('${ACTOR}', 'creator', 1)`)}`, email('c'), userC, 'Cora Wave')
   const c = idOf(email('c'))
-  await finishInterests(C.page, ['Food & cooking'])
-  await answerIntent(C.page, /^Create and share/)
-  // What she shares: offered on Create (sharing-prompt), kept in Settings › What you share.
-  await C.page.getByTestId('sharing-prompt').getByRole('link', { name: 'Add in Settings' }).click()
-  await C.page.waitForURL(`${APP}/app/settings/sharing`)
+  // What she shares is asked in first run, after Create and share; topics start from her interests.
+  const offered = { n: 0 }
+  await firstRun(C.page, { intents: ['Create and share'], topics: ['Food & cooking'], creator: { kinds: ['Teach and educate'], background: [] } })
+  // What brings her, as Settings › Make Splitpost yours shows it (the private store is read only through her own calls).
+  await C.page.goto(`${APP}/app/settings/discover`)
+  const introC = C.page.getByTestId('yours-intro')
+  await introC.getByRole('button', { name: 'Create and share' }).waitFor({ timeout: 15000 })
+  check('C: what brings her is saved (Create and share, and nothing else)',
+    (await introC.getByRole('button', { name: 'Create and share' }).getAttribute('aria-pressed')) === 'true'
+      && (await introC.locator('button[aria-pressed="true"]').count()) === 1)
+  // Every active subject is offered (Settings › What you share, where she can change it).
+  await C.page.goto(`${APP}/app/settings/sharing`)
   await C.page.getByTestId('share-subjects-edit').click()
   const subjectsGroup = C.page.getByTestId('share-subjects').getByRole('group', { name: 'Topics' })
   const food = subjectsGroup.getByRole('button', { name: 'Food & cooking', exact: true })
-  await food.click()
-  check('C: she chooses what she shares (Food & cooking ticked), and she can change it', (await food.getAttribute('aria-pressed')) === 'true')
-  const offered = await subjectsGroup.locator('button[aria-pressed]').count()
+  check('C: Food & cooking, chosen in first run, is ticked in Settings, and she can change it', (await food.getAttribute('aria-pressed')) === 'true')
+  offered.n = await subjectsGroup.locator('button[aria-pressed]').count()
   // Registration offers the active subjects the member taxonomy read serves (the five proposed ones are for publishing).
   const active = Number(sql("select count(*) from taxonomy.nodes n join taxonomy.versions v on v.id = n.version_id and v.status = 'active' where n.kind = 'interest' and n.status = 'active'"))
-  check(`C: every active subject (${active}) is offered to share, any can be chosen`, offered === active, String(offered))
-  await C.page.getByTestId('share-subjects-save').click()
-  await C.page.getByTestId('share-subjects-edit').waitFor({ timeout: 15000 })
-  const teach = C.page.getByTestId('share-kinds').getByRole('button', { name: /Teach and explain/ })
-  await teach.click()
-  await C.page.locator('[data-testid="share-kinds"] button[aria-pressed="true"]').first().waitFor({ timeout: 15000 })
+  check(`C: every active subject (${active}) is offered to share, any can be chosen`, offered.n === active, String(offered.n))
+  check('C: Teach and educate, chosen in first run, is ticked in Settings',
+    (await C.page.getByTestId('share-kinds').getByRole('button', { name: /Teach and educate/ }).getAttribute('aria-pressed')) === 'true')
   await goHome(C.page)
   check('C: registered through the invitation, a creator', sql(`select cohort || '|' || status from ops.member_access where user_id = '${c}'`) === 'creator|active')
-  check('C: her interests and creator choices are stored as she made them (food; subject Food & cooking; teach and explain)',
+  check('C: her interests and creator choices are stored as she made them (food; subject Food & cooking; teach and educate)',
     sql(`select (select string_agg(topic, ',') from social.member_topics where user_id = '${c}') || '|' ||
                 (select string_agg(node_id, ',' order by node_id) from social.creator_subjects where user_id = '${c}') || '|' ||
                 (select string_agg(purpose_id, ',' order by purpose_id) from social.creator_purposes where user_id = '${c}')`) === 'food|int.food|pur.educate,pur.equip')
@@ -208,14 +219,14 @@ async function body(browser) {
   cur = M.page
   await register(M.page, `${APP}/register/${sql(`select ops.create_invitation_link('${ACTOR}', 'fan', 1)`)}`, email('m'), userM, 'Milo Wave')
   const m = idOf(email('m'))
-  await finishInterests(M.page, ['Food & cooking'])
-  await answerIntent(M.page, /^Learn and explore/)
-  // What matters and Right now: Settings › Make Splitpost yours (Discover's "Tune For you" links there).
+  // What matters is asked in first run (optional); Right now stays in Settings › Make Splitpost yours.
+  await firstRun(M.page, { intents: ['Learn and explore'], topics: ['Food & cooking'], matters: [['dim.career', 'Building skills for work']] })
   await M.page.goto(`${APP}/app/settings/discover`)
-  await M.page.getByTestId('yours-matters-edit').click()
-  await M.page.locator('fieldset[data-group="dim.career"]').getByRole('button', { name: 'Building skills for work', exact: true }).click()
-  await M.page.getByTestId('yours-matters-save').click()
   await M.page.getByTestId('yours-matters-edit').waitFor({ timeout: 15000 })
+  const introM = M.page.getByTestId('yours-intro')
+  check('M: what brings her is saved (Learn and explore, and nothing else)',
+    (await introM.getByRole('button', { name: 'Learn and explore' }).getAttribute('aria-pressed')) === 'true'
+      && (await introM.locator('button[aria-pressed="true"]').count()) === 1)
   await M.page.getByTestId('yours-now-add').click()
   await M.page.getByTestId('yours-now').getByRole('group', { name: 'Right now' }).getByRole('button', { name: 'Building skills for work' }).click()
   await M.page.getByRole('button', { name: 'Remove Building skills for work from right now' }).waitFor({ timeout: 15000 })
@@ -457,7 +468,7 @@ async function body(browser) {
   cur = R.page
   await register(R.page, refLink, email('r'), userR, 'Remi Wave')
   const r = idOf(email('r'))
-  await finishInterests(R.page, [])
+  await firstRun(R.page, { intents: ['Connect with people'] })
   await goHome(R.page)
   check('R is attributed to M through her referral link (no creator on the link)', sql(`select kind || '|' || referrer_id || '|' || coalesce(creator_id::text, 'none') from ops.registrations where user_id = '${r}'`) === `referral|${m}|none`)
   check('joining alone earns M nothing', sql(`select count(*) from sim.points_ledger where member_id = '${m}' and action like '%referral%'`) === '0')

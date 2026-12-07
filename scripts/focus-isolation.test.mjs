@@ -22,7 +22,11 @@ const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', '
   // SP-ACT-001 R1.10: the onboarding questions moved out of first run and are asked in context. The prompts read
   // only the member's own answers (is an introduction or a focus selection there yet?) to decide whether to ask;
   // they never rank, filter or show anything from the store. Same switches as the onboarding they replace.
-  'src/app/progressive.tsx'])
+  'src/app/progressive.tsx',
+  // Onboarding correction (founder-approved): first run asks what brings you and what matters to you right now again,
+  // after the welcome screens and the name, with the same switches and the same member-scoped calls as Settings.
+  // Own answers only; it never ranks, filters or shows anything from the store to anyone else.
+  'src/app/firstRun.tsx'])
 const RPCS = ['app_my_focus', 'app_set_focus_intents', 'app_set_focus_areas', 'app_remove_focus_area', 'app_grant_focus_consent',
   'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused', 'app_set_member_introduction']
 const CLIENT = ['fetchMyFocus', 'setFocusIntents', 'setFocusAreas', 'removeFocusArea', 'grantFocusConsent', 'withdrawFocusConsent', 'clearMyFocus',
@@ -76,4 +80,14 @@ test('the in-context prompts use only the member-scoped preferences calls', () =
   assert.ok(!/^import (?!type )[^\n]*api\/focus['"]/m.test(src), 'types only from the focus api module')
   const calls = [...new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))].sort()
   assert.deepEqual(calls, ['myCreatorProfile', 'myFocus', 'setIntroduction'])
+})
+
+// Onboarding correction: first run saves what brings you and what matters with the member-scoped preferences calls
+// Settings uses, and nothing else.
+test('first run uses only the member-scoped preferences calls', () => {
+  const src = readFileSync(join(ROOT, 'src/app/firstRun.tsx'), 'utf8')
+  assert.ok(!/\.rpc\(|\.from\(|\.schema\(|supabase|getSupabase/.test(src), 'no database call of its own')
+  assert.ok(!/^import (?!type )[^\n]*api\/focus['"]/m.test(src), 'types only from the focus api module')
+  const calls = [...new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))].sort()
+  assert.deepEqual(calls, ['grantFocusConsent', 'myCreatorProfile', 'myFocus', 'saveCreatorProfile', 'setFocusAreas', 'setIntroduction', 'taxonomy'])
 })

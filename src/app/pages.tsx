@@ -16,7 +16,7 @@ import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
 import { PostTile } from './tiles'
 import { MemberCover, OwnCoverButton } from './covers'
-import { WelcomeIntro } from './welcome'
+import { WelcomeScreens } from './welcomeScreens'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
@@ -1492,8 +1492,8 @@ export function AppNotFound() {
   return <NotFoundPanel what="This page" />
 }
 
-/** The welcome, again (SP-UX-001 UX-01): from Help and Your account. A replay never changes the account's record. */
+/** The welcome screens, again (onboarding correction): from Help and Your account. A replay never changes the account's record. */
 export function WelcomePage() {
   const navigate = useNavigate()
-  return <WelcomeIntro replay onDone={() => navigate('/app/help')} />
+  return <WelcomeScreens replay onDone={() => navigate('/app/help')} />
 }

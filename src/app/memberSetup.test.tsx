@@ -14,7 +14,7 @@ import { DESCRIPTION_MAX } from './api/creatorProfile'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import type { ObservedSummaryConsent } from './api/preferences'
 import type { TaxonomyNode } from './api/taxonomy'
-import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, topicLimit, topicLimitProblem } from './preferencesModel'
+import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, relevantGroupsFirst, topicLimit, topicLimitProblem } from './preferencesModel'
 import { TUNE_AFTER_VISITS } from './progressive'
 
 /**
@@ -210,6 +210,8 @@ const auth = {
 
 function renderAt(path: string, api: AppApi) {
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
+  // The four welcome screens are tested on their own (welcomeScreens.test.tsx and below).
+  if (window.localStorage.getItem(`splitpost.welcome-screens.${ME.id}`) === null) window.localStorage.setItem(`splitpost.welcome-screens.${ME.id}`, 'done')
   window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
   return render(
     <AuthProvider client={auth}>
@@ -273,7 +275,7 @@ describe('preferences model (08 revision 3)', () => {
   })
 
   it('kinds of posts stand for the taxonomy purposes (asking folded into Start conversations)', () => {
-    expect(postKinds(NODES).map((k) => k.name)).toEqual(['Teach and explain', 'Inspire and encourage', 'Share my life', 'Entertain', 'Start conversations'])
+    expect(postKinds(NODES).map((k) => k.name)).toEqual(['Teach and educate', 'Inspire and encourage', 'Share my life', 'Entertain', 'Start conversations'])
     expect(purposesOf(['teach', 'conversations'], NODES)).toEqual(['pur.educate', 'pur.equip', 'pur.connect', 'pur.ask'])
   })
 
@@ -318,67 +320,212 @@ describe('the preferences data layer', () => {
   })
 })
 
-// SP-ACT-001 R1.10 (progressive onboarding) replaced the 08 onboarding flow: first run asks only the optional interests,
-// then lands on Discover; the 08 questions are asked in context and stay in Settings (tested below and further down).
-describe('first run with the switches on (SP-ACT-001 R1.10): only the optional interests, then Discover', () => {
-  it('asks no intent, life areas, consents, right now or creator questions; interests have no limit; Continue lands on Discover', async () => {
+// Onboarding correction (founder-approved, on SP-ACT-001 R1.10): after the welcome screens and the name, first run asks
+// what brings you to Splitpost, your interests, what matters to you right now (optional) and, only after Create and
+// share, what you share; each saved with the call Settings already uses. Then Discover.
+const progressText = () => screen.getByRole('progressbar').getAttribute('aria-valuetext')
+const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+
+describe('first run with the switches on: what brings you, interests, what matters, then (Create and share) what you share', () => {
+  it('what brings you is a multi-select of the three introductions, saved with app_set_member_introduction', async () => {
     const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
     renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-intention')).toBeTruthy()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
+    expect(progressText()).toBe('Step 2 of 4: What brings you')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What brings you to Splitpost?')
+    expect(screen.getByText('Select all that apply.')).toBeTruthy()
+    const options = within(screen.getByRole('group')).getAllByRole('button')
+    expect(options.map((b) => b.textContent)).toEqual(['Learn and explore', 'Connect with people', 'Create and share'])
+    // No account types: plain toggles, any number of them.
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true)
+    press('Learn and explore')
+    press('Connect with people')
+    expect([pressed('Learn and explore'), pressed('Connect with people'), pressed('Create and share')]).toEqual(['true', 'true', 'false'])
+    press('Continue')
+    expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
+    expect(calls).toContainEqual(['setIntroduction', ['learn_explore', 'connect']])
+    expect(progressText()).toBe('Step 3 of 4: Your interests')
+  })
+
+  it('interests have no limit and "You can always change these later."; what matters is optional, private, and saved with app_set_focus_areas only where consented', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    // Already answered: what brings you is not asked again.
     const setup = await screen.findByTestId('first-run-interests')
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 2: Your interests')
+    expect(screen.queryByTestId('first-run-intention')).toBeNull()
+    expect(progressText()).toBe('Step 3 of 4: Your interests')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What are you into?')
-    // None of the 08 onboarding screens.
-    expect(screen.queryByTestId('preferences-setup')).toBeNull()
-    expect(screen.queryByTestId('value-proposition')).toBeNull()
-    expect(screen.queryByTestId('matters-picker')).toBeNull()
-    expect(screen.queryByTestId('focus-consent')).toBeNull()
-    expect(screen.queryByText(/What would you like to do on Splitpost\?/)).toBeNull()
-    expect(screen.queryByText(/What do you love to share\?/)).toBeNull()
-    expect(screen.queryByText(/People you might like/)).toBeNull()
+    expect(screen.getByText("Choose what you'd like to see more of.")).toBeTruthy()
+    expect(await screen.findByText('You can always change these later.')).toBeTruthy()
     expect(within(setup).queryAllByRole('checkbox')).toHaveLength(0)
-    // No limit of 5 while member_preferences is on.
     await screen.findByRole('button', { name: 'Gaming' })
-    expect(screen.queryByText(/We suggest at least 3/)).toBeNull()
     for (const t of ['Food', 'Money', 'Tech', 'Music', 'Film', 'Comedy', 'Gaming']) press(t)
     expect(screen.getByTestId('topic-progress').textContent).toBe('7 chosen')
     press('Continue')
-    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
-    expect(screen.queryByTestId('first-run-interests')).toBeNull()
+    expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
     const saved = calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails
-    expect(saved).toMatchObject({ identity: 'both', bio: 'Home cook' })
     expect(saved.topics).toHaveLength(7)
-    for (const n of ['setIntroduction', 'setFocusAreas', 'grantFocusConsent', 'saveCreatorProfile']) expect(names(calls)).not.toContain(n)
+    expect(progressText()).toBe('Step 4 of 4: What matters')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What matters to you right now?')
+    expect(screen.getByText('Help us make Splitpost more relevant to you.')).toBeTruthy()
+    expect(screen.getByText(/never used for ads/)).toBeTruthy()
+    // The life areas only (interests were the step before), "Something else" left out.
+    await screen.findByTestId('aspirations-picker')
+    expect(screen.queryByText('Everyday life and fun')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Something else, or not sure yet' })).toBeNull()
+    press('Starting or running a business')
+    press('Budgeting and paying off debt')
+    // A sensitive area: its consent, unticked; nothing in it is saved until ticked.
+    const consent = screen.getByTestId('focus-consent')
+    expect((within(consent).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy()
+    press('Continue')
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(calls).toContainEqual(['setFocusAreas', [{ id: 'dom.career.business', priority: false }]])
+    expect(names(calls)).not.toContain('grantFocusConsent')
+    expect(names(calls)).not.toContain('saveCreatorProfile')
+  })
+
+  it('with consent ticked, a sensitive choice is saved after app_grant_focus_consent', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: ALL_ON, onboarded: true, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
+    window.localStorage.setItem(`splitpost.first-run.${ME.id}`, 'aspirations')
+    renderAt('/app', api)
+    await screen.findByTestId('aspirations-picker')
+    press('Budgeting and paying off debt')
+    fireEvent.click(within(screen.getByTestId('focus-consent')).getByRole('checkbox'))
+    press('Continue')
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    expect(calls).toEqual([
+      ['grantFocusConsent', 'dim.finances', 'focus-consent-finances-v1'],
+      ['setFocusAreas', [{ id: 'dom.finances.debt_budgeting', priority: false }]],
+    ])
+  })
+
+  it('Create and share adds what you share (app_set_creator_profile): topics from the interests, five ways to share, background without faith', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+    renderAt('/app', api)
+    await screen.findByTestId('first-run-intention')
+    press('Create and share')
+    press('Continue')
+    await screen.findByTestId('first-run-interests')
+    expect(progressText()).toBe('Step 3 of 5: Your interests')
+    fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
+    press('Continue')
+    await screen.findByTestId('first-run-aspirations')
+    expect(progressText()).toBe('Step 4 of 5: What matters')
+    fireEvent.click(screen.getByTestId('first-run-skip'))
+    expect(await screen.findByTestId('first-run-creator')).toBeTruthy()
+    expect(progressText()).toBe('Step 5 of 5: What you share')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you love to share?')
+    expect(await screen.findByRole('group', { name: 'How do you like to share?' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'What shapes your perspective?' })).toBeTruthy()
+    // Topics start from the interests just chosen.
+    await waitFor(() => expect(pressed('Food & cooking')).toBe('true'))
+    expect(pressed('Money & business')).toBe('false')
+    expect(within(screen.getByTestId('creator-kinds')).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Teach and educate',
+      'Inspire and encourage',
+      'Share my life',
+      'Entertain',
+      'Start conversations',
+    ])
+    expect(within(screen.getByTestId('creator-background')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyday life'])
+    // No credentials and no separate creator registration.
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    press('Teach and educate')
+    press('Everyday life')
+    press('Continue')
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(calls).toContainEqual(['saveCreatorProfile', { subjects: ['int.food'], purposes: ['pur.educate', 'pur.equip'], background: [{ type: 'bkg.everyday_life' }] }])
+    expect(names(calls)).not.toContain('setFocusAreas')
+    expect(window.localStorage.getItem(`splitpost.first-run.${ME.id}`)).toBeNull()
+  })
+
+  it('interrupted after interests, the member resumes on the next step (not the welcome or the earlier steps); finished, first run never comes back', async () => {
+    const calls: Call[] = []
+    const prefs = fakePrefs(calls)
+    const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs })
+    renderAt('/app', api)
+    await screen.findByTestId('first-run-intention')
+    press('Create and share')
+    press('Continue')
+    await screen.findByTestId('first-run-interests')
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    await screen.findByTestId('first-run-aspirations')
+    // The tab closes here. Next visit: straight back to what matters.
+    cleanup()
+    renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
+    fireEvent.click(screen.getByTestId('first-run-skip'))
+    await screen.findByTestId('first-run-creator')
+    cleanup()
+    renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-creator')).toBeTruthy()
+    await screen.findByTestId('creator-kinds')
+    fireEvent.click(screen.getByTestId('first-run-skip'))
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    cleanup()
+    renderAt('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    // Skip saved nothing on the optional steps.
+    expect(names(calls)).toEqual(['setIntroduction', 'saveDetails'])
   })
 
   for (const where of ['top', 'bottom'] as const) {
-    it(`"Skip for now" (${where}) is one tap: setup is finished, the interests picked are kept, and the member lands on Discover`, async () => {
-      const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
+    it(`"Skip for now" (${where}) on interests is one tap: the interests picked are kept, and the next step follows`, async () => {
+      const calls: Call[] = []
+      const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['learn_explore'] } }) })
       renderAt('/app', api)
       await screen.findByTestId('first-run-interests')
       expect(screen.getAllByRole('button', { name: 'Skip for now' })).toHaveLength(2)
       fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
       fireEvent.click(screen.getByRole('button', { name: 'Music' }))
       fireEvent.click(screen.getByTestId(`interests-skip-${where}`))
-      expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
-      expect(screen.queryByTestId('first-run-interests')).toBeNull()
+      expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
       // Skip puts off the rest of onboarding, not the member's choices: what they picked is saved, and nothing else.
       expect(names(calls)).toEqual(['saveDetails'])
       expect(calls[0][1]).toEqual({ identity: 'both', bio: 'Home cook', followReason: null, topics: ['food', 'music'] })
-    })
-
-    it(`"Skip for now" (${where}) with nothing picked saves no interests and still finishes setup`, async () => {
-      const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
-      renderAt('/app', api)
-      await screen.findByRole('button', { name: 'Food' })
-      fireEvent.click(screen.getByTestId(`interests-skip-${where}`))
+      fireEvent.click(screen.getByTestId('first-run-skip'))
       expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
       expect(names(calls)).toEqual(['saveDetails'])
-      expect(calls[0][1]).toEqual({ identity: 'both', bio: 'Home cook', followReason: null, topics: [] })
     })
   }
+
+  it('an existing member who finished first run sees no welcome screens and no first run, even on a new device', async () => {
+    const { api, calls } = makeApi({ features: ALL_ON, onboarded: true })
+    render(
+      <AuthProvider client={auth}>
+        <MemoryRouter initialEntries={['/app']}>
+          <Routes>
+            <Route path="/app/*" element={<MemberRoutes api={api} />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    await settle()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
+    expect(screen.queryByTestId('first-run-intention')).toBeNull()
+    expect(names(calls)).not.toContain('setIntroduction')
+  })
+
+  it('what matters lists the life areas related to the chosen interests first (needs matrix "explores"), hiding none', () => {
+    const groups = mattersGroups(NODES, null)
+    const nodes = [...NODES, node('top.side_hustles', 'topic', 'Side hustles', { parent: 'int.money' })]
+    const ordered = relevantGroupsFirst(groups, nodes, [{ from: 'dim.career', relation: 'explores', to: 'top.side_hustles' }], ['money'])
+    expect(ordered.map((g) => g.id)).toEqual(['dim.career', 'dim.relationships', 'dim.finances'])
+    expect(relevantGroupsFirst(groups, nodes, [{ from: 'dim.career', relation: 'explores', to: 'top.side_hustles' }], ['food'])).toEqual(groups)
+    expect(relevantGroupsFirst(groups, nodes, [], ['money'])).toEqual(groups)
+  })
 })
 
-describe('first run with the switches off: the same one optional interests screen, with its limit of 5', () => {
+describe('first run with the switches off: name and one optional interests screen, with its limit of 5', () => {
   for (const [label, features] of [
     ['all off', {}],
     ['member_preferences off', { focusAreas: true, creatorProfiles: true }],
@@ -389,17 +536,24 @@ describe('first run with the switches off: the same one optional interests scree
       renderAt('/app', api)
       expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
       expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 2: Your interests')
-      expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
-      expect(screen.queryByTestId('preferences-setup')).toBeNull()
+      expect(await screen.findByText('You can always change these later.')).toBeTruthy()
+      expect(screen.getByTestId('topic-progress').textContent).toBe('Nothing chosen yet.')
+      for (const t of ['Food', 'Money', 'Tech', 'Music', 'Film']) press(t)
+      expect((screen.getByRole('button', { name: 'Comedy' }) as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.queryByTestId('first-run-intention')).toBeNull()
       await settle()
       expect(calls.filter((c) => c[0] !== 'saveDetails')).toEqual([])
+      press('Continue')
+      expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+      expect(screen.queryByTestId('first-run-aspirations')).toBeNull()
     })
   }
   it('a data layer without the preferences (member Production) has the same screen even with the switches reported on', async () => {
     const { api } = makeApi({ features: ALL_ON, onboarded: false, prefs: null })
     renderAt('/app', api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
-    expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 2: Your interests')
+    expect(await screen.findByText('You can always change these later.')).toBeTruthy()
   })
 })
 
@@ -710,7 +864,7 @@ describe('your profile: what a creator shows (08b) and the later background prom
 // SP-ACT-001 R1.10 follow-ups (founder decisions): the prompts never block, wait exactly three Discover visits, are put
 // off per device, every moved question stays in Settings, and the prompts read only the member's own answers.
 describe('R1.10 follow-ups: in-context questions never block, are put off per device, and stay in Settings', () => {
-  it('no compulsory tour: first run ends on Discover with no tour, welcome or prompt to take one', async () => {
+  it('no compulsory tour: after the welcome screens, first run ends on Discover with no tour or prompt to take one', async () => {
     const { api } = makeApi({ features: ALL_ON, onboarded: false })
     // A brand-new member: nothing about the tour or welcome on this device.
     render(
@@ -722,12 +876,19 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
         </MemoryRouter>
       </AuthProvider>,
     )
+    // The four welcome screens, once; then first run, and no tour.
+    const region = await screen.findByTestId('welcome-screens')
+    for (let i = 0; i < 3; i++) fireEvent.click(within(region).getByRole('button', { name: 'Next' }))
+    fireEvent.click(within(region).getByRole('button', { name: "Let's get started" }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Learn and explore' }))
+    press('Continue')
     fireEvent.click(await screen.findByTestId('interests-skip-top'))
+    fireEvent.click(await screen.findByTestId('first-run-skip'))
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     await settle()
     expect(screen.queryByTestId('app-tour')).toBeNull()
     expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-    expect(screen.queryByTestId('welcome')).toBeNull()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
   })
 
   it('the intent prompt on Create never blocks composing or publishing: a post goes out while it is open and unanswered', async () => {

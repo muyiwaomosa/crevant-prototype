@@ -148,6 +148,8 @@
   --color-sp-ink: #1b2430;
   --color-sp-muted: #4e5a68;
   --color-sp-muted-on-dark: #d3def3;
+  /* The inactive pagination dots on cobalt (the welcome screens). */
+  --color-sp-pagination: #7188c5;
 }
 
 @keyframes publish-travel {
