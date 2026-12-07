@@ -958,16 +958,11 @@ function ProfileHeader({
         <div className="relative -mt-12 w-fit desk:-mt-14" data-testid="profile-picture">
           <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
             {member.isMe && !official ? (
-              <button
-                type="button"
-                onClick={() => setPhoto(true)}
-                aria-haspopup="dialog"
-                aria-label="Profile picture"
-                className="block rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                data-testid="profile-picture-open"
-              >
+              // A tap on the picture opens the sheet too; keyboard and screen reader users have the camera button
+              // beside it (one control, named "Add/Change profile picture"), so the picture itself is not a second one.
+              <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
                 <PictureAvatar id={member.id} name={member.displayName} size={96} />
-              </button>
+              </span>
             ) : (
               <PictureAvatar id={member.id} name={member.displayName} size={96} ring={clique ? 'clique' : 'none'} />
             )}
