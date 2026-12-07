@@ -13,7 +13,7 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
 |---|---|---|
 | Done | The eight SP-ACT-001 migrations applied and checked on member Production (apply run 47867291578, check run 47873289386, December 7) | Done |
 | Done | The referral automation migration 20270124300000 applied (apply run 47922490206, December 7). `referral_auto_confirm` is **off** and must stay off until the updated Rewards Rules are published and required (`REFERRAL-ACTIVATION.md`) | Done |
-| Founder | Merge PR #265 (onboarding and profile release) and wait for the `splitpost-app` deployment to be Ready. It must be live before step 10 | The new first run shows for a new account |
+| Done | PR #265 (onboarding and profile release) merged December 7, 22:35 UTC. Confirm the `splitpost-app` deployment of `main` is Ready before step 10 | Deployment Ready |
 | Founder | Choose the mailbox and domain for the aliases, for example `ops` and `splitpost.ca`: one mailbox Splitpost controls (F3). Alias delivery was verified on staging (ACCEPTANCE-PACKAGE section 6); if not, do that first | You know `<mailbox>` and `<domain>` |
 | Done | Policy texts published by PR #259 (Terms 1.1-interim, Privacy Notice 1.3-interim, Rewards Rules 1.4-interim, effective December 8, 2026). They are **not yet required**: step 2c requires them | Done |
 | Claude | If the session moves past December 8: regenerate the content for a later start date (command at the end) and change the effective date in the PR | New files committed |

@@ -10,7 +10,7 @@ Prepared December 7, 2026. This is the single list of what is done, what is left
 | Referral automation release (20270124300000) | **Applied and verified on member Production**; automatic confirmation off | plan run 47890696375 (exactly 20270124300000), apply run 47922490206: every migration applied, check 095 and all member checks passed, 0 skipped, 4 held. One earlier attempt was cut off by the CI time limit and one was stuck in GitHub's queue; neither reached Production |
 | Automatic referral confirmation (`referral_auto_confirm`) | **Off.** Stays off until section 4's prerequisites are met | Created off by the migration; only the founder can turn it on |
 | Policy texts (Terms 1.1, Privacy 1.3, Rewards 1.4 interim, effective December 8) | Published (#259, December 7). **Not yet required**: that is owner session step 2c | `docs/sp-act-001/OWNER-SESSION.md` step 2 |
-| Onboarding correction and profile refinement | **One frontend release, PR #265, ready for the founder to merge** (it carries #266) | Section 3 |
+| Onboarding correction and profile refinement | **Merged by the founder (PR #265, December 7, 22:35 UTC), deployed to `app.splitpost.ca`** (it carries #266) | Section 3 |
 | Acceptance reconciliation | Recorded (#262): automated hosted run 47741924706 passed; rows 6 and 11 now covered by automated end to end tests (#263); nothing untested is marked passed | `docs/sp-act-001/ACCEPTANCE-PACKAGE.md` section 12 |
 | Owner session SQL files | Ready, rehearsed 42 of 42 on a stand-in database; pre-checks account for the referral migration | `docs/sp-act-001/owner-session/` |
 | CI time limits | #267 raises the throwaway verify limit 30 to 45 minutes and the browser job 25 to 35 (CI only) | Root cause: the verify job grew from 17 to 26 minutes over December 5 to 7 |
@@ -21,7 +21,7 @@ Production feature switches `focus_areas`, `member_preferences` and `creator_pro
 
 Do them in this order. Each links to the exact steps.
 
-1. **Merge PR #265** (onboarding and profile release). Merging deploys it to `app.splitpost.ca`. Do this before registration opens (step 5 below) so the first members see the new first run. After the Vercel deployment is Ready, open `https://app.splitpost.ca/app/u/<your username>` and check the camera buttons and Edit profile appear on your own profile.
+1. **Done: PR #265 merged** (onboarding and profile release). Before step 10, confirm the `splitpost-app` Vercel deployment of `main` is Ready, then open `https://app.splitpost.ca/app/u/<your username>` and check the camera buttons and Edit profile appear on your own profile.
 2. **Owner session, December 8** (`OWNER-SESSION.md`, about 60 minutes, SQL Editor of project `brfdqkondnnzsguailcc`):
    * Step 1, `01-prechecks.sql`: `latest` 20270124300000, `referral_auto_confirm_released` true, `switches.referral_auto_confirm` false.
    * Step 2b to 2d: verify the published texts live, run `02-policy-requirements.sql` (`versions_match` true), accept in the app.
