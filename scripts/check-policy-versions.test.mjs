@@ -1,7 +1,7 @@
 // Tests for the permanent policy safeguard's CI check (SP-ACT-001 R1.9). Run with: node --test scripts/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { REQUIRED_RECORD, ROOT, bundled, headerVersion, migrationRequirements, run } from './check-policy-versions.mjs'
@@ -26,6 +26,15 @@ const withVersion = (text, from, to) => text.replace(`Version: ${from}`, `Versio
 const record = (root, v) => write(root, REQUIRED_RECORD, JSON.stringify({ memberProduction: v }))
 const required = () => JSON.parse(readFileSync(join(ROOT, REQUIRED_RECORD), 'utf8')).memberProduction
 const migration = (root, name, sql) => write(root, `supabase/migrations/${name}`, sql)
+// The version a current text states (after a publication it can be newer than the recorded requirement).
+const currentVersion = (root, file) => headerVersion(read(root, `${CURRENT}/${file}.md`))
+// Puts the required version back as the current text (undoing a publication not yet required), so a test can publish anew.
+function asRequired(root, file, version) {
+  const kept = `${ARCHIVE}/${file}-${version}.md`
+  if (!existsSync(join(root, kept))) return
+  write(root, `${CURRENT}/${file}.md`, read(root, kept))
+  unlinkSync(join(root, kept))
+}
 
 test('the repository passes: every version that can be required has its text in the bundle', () => {
   const r = run()
@@ -40,14 +49,17 @@ test('the bundle: the current texts and every archived one, by the version its h
   assert.deepEqual(problems, [])
   assert.equal(versions.rewards['1.2-interim'], `${ARCHIVE}/REWARDS-RULES-1.2-interim.md`)
   assert.equal(versions.privacy['1.1-interim'], `${ARCHIVE}/MEMBER-PRIVACY-NOTICE-1.1-interim.md`)
-  assert.equal(versions.terms[required().terms], `${CURRENT}/TERMS-OF-SERVICE.md`)
+  assert.equal(versions.terms[currentVersion(ROOT, 'TERMS-OF-SERVICE')], `${CURRENT}/TERMS-OF-SERVICE.md`)
+  // The version member Production requires is carried too: the current text or an archived one.
+  for (const [key, version] of Object.entries(required())) assert.ok(versions[key][version], `${key} ${version}`)
 })
 
 test('publishing a new text without keeping the one still required fails; archiving it passes (deploy before the requirement)', (t) => {
   const root = repo(t)
   const rewards = `${CURRENT}/REWARDS-RULES.md`
-  const old = read(root, rewards)
   const now = required().rewards
+  asRequired(root, 'REWARDS-RULES', now)
+  const old = read(root, rewards)
   write(root, rewards, withVersion(old, now, '1.4-interim'))
   const r = run(root)
   assert.equal(r.problems.length, 1)
@@ -109,7 +121,7 @@ test('an archived text must state the version its name says, be publishable, and
 
 test('the same version archived with different wording from the current text fails', (t) => {
   const root = repo(t)
-  const now = required().terms
+  const now = currentVersion(root, 'TERMS-OF-SERVICE')
   const current = read(root, `${CURRENT}/TERMS-OF-SERVICE.md`)
   write(root, `${ARCHIVE}/TERMS-OF-SERVICE-${now}.md`, current)
   assert.deepEqual(run(root).problems, [])
