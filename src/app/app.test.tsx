@@ -10792,9 +10792,14 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     renderApp('/app', f.api)
     await screen.findByText('First post')
     const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    // Let Home's other loads land and the cards' effects run first: the open card is held in a
+    // store the card subscribes to in an effect, so a click before that only shows once it runs.
+    await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
+    await settle()
+    const toggle = () => byText('First post').getByRole('button', { name: '4 comments' })
+    fireEvent.click(toggle())
+    await waitFor(() => expect(toggle().getAttribute('aria-expanded')).toBe('true'))
     const card = byText('First post')
-    fireEvent.click(card.getByRole('button', { name: '4 comments' }))
-    expect(card.getByRole('button', { name: '4 comments' }).getAttribute('aria-expanded')).toBe('true')
     // The latest three, and a way to all of them, without leaving Home.
     expect(await card.findByText('Earlier comment 4')).toBeTruthy()
     expect(card.queryByText('Earlier comment 1')).toBeNull()
