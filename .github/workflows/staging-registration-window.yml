@@ -1,0 +1,84 @@
+name: Staging registration window
+
+# Genuine registration on staging for the founder's SP-ACT-001 email journeys (rows 4, 6, 7 and 11), started by hand
+# (scripts/db/staging-registration-window.sql):
+#   status  read only
+#   open    registration unpaused and the staging launch gate opened, caps unchanged, recorded
+#   close   registration paused and the staging launch gate closed again, recorded
+#
+# Safeguards:
+#   * Started by hand only, from the protected staging branch at a verified, reviewed commit, by the repository
+#     owner (actor and triggering actor); the staging environment and its secrets only. Nothing here exists for
+#     member Production, and no Production workflow, secret or configuration refers to it
+#     (guard tests in scripts/).
+#   * The connection must be the hard-coded staging project, typed again to confirm, with full TLS certificate
+#     verification (scripts/db/verify-staging-target.sh). The SQL refuses any database marked as member Production
+#     and any whose launch founder isn't STAGING_FOUNDER_ACCOUNT_ID.
+#   * Shares the staging database queue, so it never overlaps a deploy, rollback, fixture or acceptance run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "status = read only; open = genuine registration on staging; close = paused and gated again"
+        type: choice
+        options:
+          - status
+          - open
+          - close
+        default: status
+        required: true
+      confirm_project_ref:
+        description: "Type the staging project reference to confirm: kpudeppgokpjhvaqrprn"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-database-staging
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may ever touch. Changing it requires a reviewed PR.
+  EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn
+
+jobs:
+  window:
+    name: Registration window on staging
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project, with full TLS verification
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - name: Apply the mode and report the state
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          MODE: ${{ inputs.mode }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          case "$MODE" in status|open|close) ;; *) echo "::error::Unknown mode. Nothing was run."; exit 1 ;; esac
+          [ -n "$STAGING_FOUNDER_ACCOUNT_ID" ] || { echo "::error::The staging environment secret STAGING_FOUNDER_ACCOUNT_ID is not set. Nothing was run."; exit 1; }
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -v mode="$MODE" -f scripts/db/staging-registration-window.sql)"
+          echo "$out" | grep '^STAGING REGISTRATION WINDOW: ' | tee -a "$GITHUB_STEP_SUMMARY"

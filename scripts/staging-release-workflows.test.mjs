@@ -28,7 +28,7 @@ const STAGING_REF = PROJECTS.staging.ref
 const PRODUCTION_REFS = [PROJECTS.production.ref, PROJECTS.memberProduction.ref]
 const OWNER = 'muyiwaomosa'
 
-const STAGING_WORKFLOWS = ['deploy-db-staging.yml', 'staging-activate-member-access.yml', 'staging-photo-cleanup-check.yml', 'staging-photo-cleanup-schedule.yml', 'staging-acceptance.yml', 'staging-remove-pg-net.yml', 'staging-review-fixture.yml', 'waitlist-admin.yml', 'waitlist-rollback-staging.yml']
+const STAGING_WORKFLOWS = ['deploy-db-staging.yml', 'staging-activate-member-access.yml', 'staging-photo-cleanup-check.yml', 'staging-photo-cleanup-schedule.yml', 'staging-acceptance.yml', 'staging-remove-pg-net.yml', 'staging-review-fixture.yml', 'staging-registration-window.yml', 'waitlist-admin.yml', 'waitlist-rollback-staging.yml']
 const PRODUCTION_WORKFLOWS = { 'deploy-db-production.yml': 'production', 'waitlist-admin-production.yml': 'production', 'deploy-db-members-production.yml': 'members-production', 'members-activate-member-access.yml': 'members-production', 'members-photo-cleanup.yml': 'members-production', 'deploy-db-members-production-out-of-order.yml': 'members-production', 'waitlist-health-production.yml': null }
 // Stream O's out of order member Production release (26-OFFICIAL-ACCOUNT-RELEASE.md) travels with
 // integrated head B, whose held guard and held list it needs; the CI-only PR to main does not carry it.
