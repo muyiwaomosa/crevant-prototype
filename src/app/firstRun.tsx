@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Camera, Check } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
@@ -92,6 +92,9 @@ export function FirstRunFlow({
   const prefs = flow ? api.memberPreferences : undefined
   const [focus, setFocus] = useState<MyFocus | null | undefined>(prefs ? undefined : null)
   const [stage, setStage] = useState<Stage | null>(null)
+  // Resumed from this device's record (the server already says setup is done): the photo step is skipped if the
+  // member has a picture by now, added on another device, so a finished step is never shown again.
+  const [resumed, setResumed] = useState(false)
   const [intro, setIntro] = useState<IntroductionChoice[]>([])
   const [interests, setInterests] = useState<string[]>(details.topics)
   useEffect(() => {
@@ -111,7 +114,10 @@ export function FirstRunFlow({
     setIntro(focus?.introduction ?? [])
     const pending = details.onboarded ? pendingFirstRunStage(memberId) : null
     // The photo step needs no switch; the others resume only while their switches are on.
-    if (pending === 'photo' || (pending && focusOn)) setStage(pending)
+    if (pending === 'photo' || (pending && focusOn)) {
+      setResumed(true)
+      setStage(pending)
+    }
     else if (details.onboarded) {
       rememberStage(memberId, null)
       onFinished()
@@ -184,7 +190,7 @@ export function FirstRunFlow({
     )
   if (stage === 'aspirations') return <AspirationsStep progress={progress('aspirations')} interests={interests} focus={focus} onDone={() => after('aspirations')} />
   if (stage === 'creator') return <CreatorStep progress={progress('creator')} interests={interests} onDone={() => after('creator')} />
-  return <PhotoStep progress={progress('photo')} onDone={finish} />
+  return <PhotoStep progress={progress('photo')} resumed={resumed} onDone={finish} />
 }
 
 // ---------------------------------------------------------------------------
@@ -199,14 +205,32 @@ export const PHOTO_STEP = {
   skip: 'Skip for now',
 } as const
 
-function PhotoStep({ progress, onDone }: { progress: { step: number; total: number }; onDone: () => void }) {
+function PhotoStep({ progress, resumed = false, onDone }: { progress: { step: number; total: number }; resumed?: boolean; onDone: () => void }) {
   const { profile } = useMyProfile()
-  const has = useHasPicture(profile.id) === true
+  const known = useHasPicture(profile.id)
+  const has = known === true
+  const [checked, setChecked] = useState(!resumed)
+  const skipped = useRef(false)
+  useEffect(() => {
+    if (checked || known === undefined || skipped.current) return
+    if (known) {
+      skipped.current = true
+      onDone()
+    } else setChecked(true)
+  }, [checked, known, onDone])
   const [open, setOpen] = useState(false)
   const headingId = useId()
   useEffect(() => {
-    document.getElementById(headingId)?.focus()
-  }, [headingId])
+    if (checked) document.getElementById(headingId)?.focus()
+  }, [headingId, checked])
+  if (!checked)
+    return (
+      <main id="main" className="px-4 py-16">
+        <div className="mx-auto max-w-md">
+          <Spinner label="Getting things ready…" />
+        </div>
+      </main>
+    )
   return (
     <main id="main" className="px-4 py-8 sm:py-14" data-testid="first-run-photo">
       <div className="mx-auto max-w-md space-y-5">

@@ -506,7 +506,7 @@ export function WhatYouSharePage() {
           testId="share-subjects-show"
           detail={
             vis.subjects
-              ? `On. Your profile shows "Shares about: ${mainSubjects.map((s) => s.label ?? lab(s.id)).join(', ') || 'nothing yet'}".`
+              ? `On. Your profile shows them as topics: ${mainSubjects.map((s) => s.label ?? lab(s.id)).join(', ') || 'nothing yet'}.`
               : 'Off. Private: only used to suggest your posts.'
           }
         />
@@ -529,7 +529,7 @@ export function WhatYouSharePage() {
           disabled={busy}
           onChange={(on) => void save({ visibility: { purposes: on } })}
           testId="share-kinds-show"
-          detail={vis.purposes ? `On. Your profile shows "Posts to: ${kindNames.join(', ') || 'nothing yet'}".` : 'Off. Private: only used to suggest your posts.'}
+          detail={vis.purposes ? `On. Your profile shows "What I create: ${kindNames.join(', ') || 'nothing yet'}" under More about me.` : 'Off. Private: only used to suggest your posts.'}
         />
       </Section>
 

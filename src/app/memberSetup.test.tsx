@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthProvider } from '../auth/AuthProvider'
 import MemberRoutes from './MemberRoutes'
-import type { AppApi, Features, ProfileDetails } from './api'
+import type { AppApi, Features, Post, ProfileDetails } from './api'
 import type { MyFocus } from './api/focus'
 import type { CreatorProfile } from './api/creatorProfile'
 import { DESCRIPTION_MAX } from './api/creatorProfile'
@@ -117,7 +117,8 @@ function fakePrefs(calls: Call[], start: { focus?: Partial<MyFocus>; consent?: P
       return focus
     },
     myCreatorProfile: async () => profile,
-    creatorProfile: async () => ({ ...profile, subjects: profile.visibility?.subjects ? profile.subjects : [], purposes: profile.visibility?.purposes ? profile.purposes : [], visibility: null }),
+    // The public read (app_creator_profile): shown subjects and purposes only; outcomes, background and its description stay private (20270108000000).
+    creatorProfile: async () => ({ ...profile, subjects: profile.visibility?.subjects ? profile.subjects : [], purposes: profile.visibility?.purposes ? profile.purposes : [], outcomes: [], background: [], description: null, visibility: null }),
     saveCreatorProfile: async (changes) => {
       calls.push(['saveCreatorProfile', changes])
       profile = {
@@ -162,12 +163,30 @@ function fakePrefs(calls: Call[], start: { focus?: Partial<MyFocus>; consent?: P
   })
 }
 
-function makeApi(opts: { features?: Partial<Features>; onboarded?: boolean; topics?: string[]; prefs?: MemberPreferencesApi | null; calls?: Call[]; postCount?: number }) {
+function makeApi(opts: {
+  features?: Partial<Features>
+  onboarded?: boolean
+  topics?: string[]
+  prefs?: MemberPreferencesApi | null
+  calls?: Call[]
+  postCount?: number
+  /** false: a brand-new account with no name yet (the name step comes first). */
+  named?: boolean
+  /** A picture already on the server. */
+  picture?: string | null
+  extra?: Partial<AppApi>
+}) {
   const calls: Call[] = opts.calls ?? []
   let details = { identity: 'both' as const, bio: 'Home cook', followReason: null, topics: opts.topics ?? [], onboarded: opts.onboarded ?? true }
+  let own: { id: string; username: string | null; displayName: string | null } = opts.named === false ? { id: ME.id, username: null, displayName: null } : ME
+  let picture: string | null = opts.picture ?? null
   const known: Partial<AppApi> = {
     accessState: async () => ({ status: 'active', expiresAt: null }),
-    ownProfile: async () => ({ ...ME, createdAt: ago(48) }) as never,
+    ownProfile: async () => ({ ...own, createdAt: ago(48) }) as never,
+    saveProfile: async (input: { username: string; displayName: string }) => {
+      calls.push(['saveProfile', input])
+      own = { id: ME.id, ...input }
+    },
     me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 2, followerCount: 4, cliqueCount: 0, postCount: opts.postCount ?? 1 }),
     member: async (u: string) =>
       (u === ME.username
@@ -192,8 +211,13 @@ function makeApi(opts: { features?: Partial<Features>; onboarded?: boolean; topi
     following: async () => [],
     postMeta: async () => ({}),
     photoLinks: async () => ({}),
-    avatarLinks: async () => ({}),
+    avatarLinks: async (ids: string[]) => (picture && ids.includes(ME.id) ? { [ME.id]: { url: picture, updatedAt: ago(0) } } : {}),
+    uploadAvatar: async () => {
+      calls.push(['uploadAvatar'])
+      picture = 'https://pics.test/ada-new.jpg'
+    },
     discoverSettings: async () => null,
+    ...opts.extra,
   }
   if (opts.prefs !== null) (known as { memberPreferences?: MemberPreferencesApi }).memberPreferences = opts.prefs ?? fakePrefs(calls)
   const api = new Proxy(known, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null) }) as AppApi
@@ -804,7 +828,7 @@ describe('Settings › What you share (13a) and the summary from your posts (13b
     expect(within(subjects).getByText(/Off\. Private: only used to suggest your posts\./)).toBeTruthy()
     fireEvent.click(screen.getByTestId('share-subjects-show'))
     await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { visibility: { subjects: true } }]))
-    expect(await within(subjects).findByText(/Your profile shows "Shares about: Food & cooking"/)).toBeTruthy()
+    expect(await within(subjects).findByText(/Your profile shows them as topics: Food & cooking\./)).toBeTruthy()
     expect(names(calls).filter((n) => n === 'saveCreatorProfile')).toHaveLength(1)
 
     // Background: the high sensitivity type waits for approved consent wording; the description counts to 200.
@@ -932,8 +956,8 @@ describe('your profile: what a creator shows (08b, founder directive A) and the 
 // off per device, every moved question stays in Settings, and the prompts read only the member's own answers.
 describe('R1.10 follow-ups: in-context questions never block, are put off per device, and stay in Settings', () => {
   it('no compulsory tour: after the welcome screens, first run ends on Discover with no tour or prompt to take one', async () => {
-    const { api } = makeApi({ features: ALL_ON, onboarded: false })
-    // A brand-new member: nothing about the tour or welcome on this device.
+    const { api } = makeApi({ features: ALL_ON, onboarded: false, named: false })
+    // A brand-new member (no name yet): nothing about the tour or welcome on this device.
     render(
       <AuthProvider client={auth}>
         <MemoryRouter initialEntries={['/app']}>
@@ -947,6 +971,9 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     const region = await screen.findByTestId('welcome-screens')
     for (let i = 0; i < 3; i++) fireEvent.click(within(region).getByRole('button', { name: 'Next' }))
     fireEvent.click(within(region).getByRole('button', { name: "Let's get started" }))
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'ada' } })
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Ada Okafor' } })
+    press('Continue')
     fireEvent.click(await screen.findByRole('button', { name: 'Learn and explore' }))
     press('Continue')
     fireEvent.click(await screen.findByTestId('interests-skip-top'))
@@ -1128,6 +1155,183 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     expect(src).not.toMatch(/^import (?!type )[^\n]*api\/focus['"]/m)
     const methods = new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))
     expect([...methods].sort()).toEqual(['myCreatorProfile', 'myFocus', 'setIntroduction'])
+  })
+})
+
+describe('founder follow-up: first run order on member Production (switches on), completion across devices, and what it shows straight away', () => {
+  const freshDevice = () => {
+    window.localStorage.clear()
+    // Only the unrelated first-visit guides; nothing about the welcome screens or first run.
+    for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
+    window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
+  }
+  const mount = (api: AppApi, path = '/app') =>
+    render(
+      <AuthProvider client={auth}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/app/*" element={<MemberRoutes api={api} />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+  /** jsdom decodes no images and has no canvas: a stand-in photo and a stand-in JPEG encoder for the cropper. */
+  function stubPhotoDecoding() {
+    class FakeImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      naturalWidth = 900
+      naturalHeight = 600
+      width = 900
+      height = 600
+      set src(_: string) {
+        setTimeout(() => this.onload?.(), 0)
+      }
+    }
+    vi.stubGlobal('Image', FakeImage)
+    const createObjectURL = URL.createObjectURL
+    const revokeObjectURL = URL.revokeObjectURL
+    URL.createObjectURL = () => 'blob:photo'
+    URL.revokeObjectURL = () => {}
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ fillRect() {}, drawImage() {}, fillStyle: '' }) as never)
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob(['jpeg'], { type: 'image/jpeg' }))
+    })
+    return () => {
+      vi.unstubAllGlobals()
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = revokeObjectURL
+      getContext.mockRestore()
+      toBlob.mockRestore()
+    }
+  }
+
+  it('a new member goes: welcome screens, Name, Intention, Interests, Aspirations, Creator information (Create and share), the photo, then Discover; the new picture and the creator information show at once', async () => {
+    freshDevice()
+    const restore = stubPhotoDecoding()
+    try {
+      const calls: Call[] = []
+      const own: Post = { id: 'p1', author: ME, body: 'My first recipe card.', createdAt: ago(1), likeCount: 0, commentCount: 0, likedByMe: false, authorInMyClique: false, isMine: true, media: null }
+      const { api } = makeApi({ features: ALL_ON, onboarded: false, named: false, calls, extra: { memberPosts: async () => [own] } })
+      mount(api)
+      const order: string[] = []
+      // 1. The four welcome screens.
+      const region = await screen.findByTestId('welcome-screens')
+      order.push('welcome')
+      for (let i = 0; i < 3; i++) fireEvent.click(within(region).getByRole('button', { name: 'Next' }))
+      fireEvent.click(within(region).getByRole('button', { name: "Let's get started" }))
+      // 2. Name.
+      expect(await screen.findByText('Step 1: Your name')).toBeTruthy()
+      order.push('name')
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ada' } })
+      fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Ada Okafor' } })
+      press('Continue')
+      // 3. Intention.
+      await screen.findByTestId('first-run-intention')
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What brings you to Splitpost?')
+      order.push(progressText()!)
+      press('Create and share')
+      press('Continue')
+      // 4. Interests.
+      await screen.findByTestId('first-run-interests')
+      expect(screen.getByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+      order.push(progressText()!)
+      fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
+      press('Continue')
+      // 5. Aspirations (optional).
+      await screen.findByTestId('first-run-aspirations')
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What matters to you right now?')
+      order.push(progressText()!)
+      fireEvent.click(screen.getByTestId('first-run-skip'))
+      // 6. Creator information (Create and share only).
+      await screen.findByTestId('first-run-creator')
+      order.push(progressText()!)
+      fireEvent.click(await screen.findByRole('button', { name: 'Teach and educate' }))
+      press('Everyday life')
+      press('Continue')
+      // 7. The optional photo, chosen and saved here.
+      const step = await screen.findByTestId('first-run-photo')
+      expect(within(step).getByRole('heading', { level: 1 }).textContent).toBe("Let's put a face to your name.")
+      order.push(progressText()!)
+      fireEvent.click(within(step).getByTestId('photo-add'))
+      const editor = within(await screen.findByTestId('avatar-editor'))
+      fireEvent.change(editor.getByTestId('avatar-file'), { target: { files: [new File(['jpeg'], 'me.jpg', { type: 'image/jpeg' })] } })
+      fireEvent.click(await editor.findByRole('button', { name: 'Save profile picture' }))
+      // 8. Discover.
+      expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+      order.push('Discover')
+      expect(order).toEqual([
+        'welcome',
+        'name',
+        // The total grows by one once "Create and share" is chosen (What you share is asked only then).
+        'Step 2 of 5: What brings you',
+        'Step 3 of 6: Your interests',
+        'Step 4 of 6: What matters',
+        'Step 5 of 6: What you share',
+        'Step 6 of 6: Profile picture',
+        'Discover',
+      ])
+      expect(names(calls)).toEqual(expect.arrayContaining(['saveProfile', 'setIntroduction', 'saveDetails', 'saveCreatorProfile', 'uploadAvatar']))
+      expect(names(calls).indexOf('uploadAvatar')).toBeGreaterThan(names(calls).indexOf('saveCreatorProfile'))
+      expect(window.localStorage.getItem(`splitpost.first-run.${ME.id}`)).toBeNull()
+
+      // Without signing out or reloading: the picture is on the profile, its post card and the composer.
+      fireEvent.click(screen.getAllByRole('link', { name: 'Profile' })[0])
+      const header = await screen.findByTestId('profile-picture')
+      await waitFor(() => expect(header.querySelector('img[src="https://pics.test/ada-new.jpg"]')).toBeTruthy())
+      const card = await screen.findByTestId('post')
+      await waitFor(() => expect(card.querySelector('img[src="https://pics.test/ada-new.jpg"]')).toBeTruthy())
+      expect(screen.queryByTestId('profile-add-picture')).toBeNull()
+      // Creator information is private until the creator shows it (What you share, "Show on my profile"): nothing yet.
+      expect(screen.queryByTestId('profile-topics')).toBeNull()
+      expect(screen.queryByTestId('profile-more-about')).toBeNull()
+      fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
+      await waitFor(() => expect(document.querySelector('main img[src="https://pics.test/ada-new.jpg"]')).toBeTruthy())
+
+      // Shown from What you share (the existing switches), it is on the profile at once.
+      fireEvent.click(screen.getAllByRole('link', { name: 'Profile' })[0])
+      fireEvent.click(await screen.findByRole('link', { name: 'Edit profile' }))
+      fireEvent.click(await screen.findByTestId('edit-creator-link'))
+      fireEvent.click(await screen.findByTestId('share-subjects-show'))
+      await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { visibility: { subjects: true } }]))
+      await waitFor(() => expect((screen.getByTestId('share-kinds-show') as HTMLInputElement).disabled).toBe(false))
+      fireEvent.click(screen.getByTestId('share-kinds-show'))
+      await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { visibility: { purposes: true } }]))
+      fireEvent.click(screen.getAllByRole('link', { name: 'Profile' })[0])
+      expect(within(await screen.findByTestId('profile-topics')).getByText('Food & cooking')).toBeTruthy()
+      fireEvent.click(within(screen.getByTestId('profile-more-about')).getByRole('button', { name: 'More about me' }))
+      expect(within(screen.getByTestId('profile-more-about-panel')).getByText('Teach and educate')).toBeTruthy()
+    } finally {
+      restore()
+    }
+  })
+
+  it('a member whose first run is complete (server: named and onboarded) never sees the welcome screens or a first-run step on a new device', async () => {
+    freshDevice()
+    const { api } = makeApi({ features: ALL_ON, onboarded: true })
+    mount(api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    await settle()
+    for (const t of ['welcome-screens', 'first-run-intention', 'first-run-interests', 'first-run-aspirations', 'first-run-creator', 'first-run-photo']) expect(screen.queryByTestId(t)).toBeNull()
+    expect(window.localStorage.getItem(`splitpost.welcome-screens.${ME.id}`)).toBeNull()
+  })
+
+  it('a member who saved their name on another device is not shown the welcome screens again; first run resumes at its next step', async () => {
+    freshDevice()
+    const { api } = makeApi({ features: ALL_ON, onboarded: false })
+    mount(api)
+    expect(await screen.findByTestId('first-run-intention')).toBeTruthy()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
+  })
+
+  it('an optional step left on this device is not shown again once it is done on another: a picture added elsewhere skips the photo step', async () => {
+    freshDevice()
+    window.localStorage.setItem(`splitpost.first-run.${ME.id}`, 'photo')
+    const { api } = makeApi({ features: ALL_ON, onboarded: true, picture: 'https://pics.test/elsewhere.jpg' })
+    mount(api)
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(screen.queryByTestId('first-run-photo')).toBeNull()
+    expect(window.localStorage.getItem(`splitpost.first-run.${ME.id}`)).toBeNull()
   })
 })
 

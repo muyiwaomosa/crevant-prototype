@@ -176,8 +176,8 @@ function Gate() {
 const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
 
 /**
- * The rest of first run (firstRun.tsx), shown once, after the name step: the
- * welcome screens first if they weren't finished, then Discover, or the page
+ * The rest of first run (firstRun.tsx), shown once, after the name step,
+ * then Discover, or the page
  * the member was going to when they joined (a shared post or profile: the
  * confirmation link opens it, src/auth/joiningDestination.ts). A member is new
  * while their details are not marked onboarded (saving interests, or Skip for
@@ -232,7 +232,10 @@ function FirstTimeSetup({ memberId, children }: { memberId: string; children: Re
         }}
       />
     )
-    return details.onboarded ? steps : <WelcomeGate memberId={memberId}>{steps}</WelcomeGate>
+    // No welcome screens here: they come before the name step, so a saved name (on the server) means they were
+    // passed, on whichever device. Only the steps after the name show, and only while the server says setup is
+    // not done (details.onboarded) or an optional step after it is mid-way on this device.
+    return steps
   }
   return <>{children}</>
 }
