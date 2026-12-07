@@ -252,17 +252,17 @@ begin
   end if;
 
   r1 := ops.reconcile_referral_auto_confirm('founder', 'rf test: the backlog');
-  -- Of this test's referrals: 0101 (waiting since A), 0111 (its documents concern has since cleared) and 0301 now
-  -- confirmed; 0302 (the founder's) untouched; the rest
+  -- Of this test's referrals: 0101 (waiting since A), 0106 (no longer the official account), 0111 (its documents
+  -- concern has since cleared) and 0301 now confirmed; 0302 (the founder's) untouched; the rest
   -- kept with reasons. (Other tests' committed referrals may also be waiting here: they are left out of the counts.)
   if (select jsonb_agg(x order by x) from jsonb_array_elements(r1 -> 'confirmed_awards') x where x::bigint in (select (pg_temp.ref(n)).id from rf_joiners))
-       <> jsonb_build_array((pg_temp.ref('0101')).id, (pg_temp.ref('0111')).id, (pg_temp.ref('0301')).id)
+       <> (select jsonb_agg((pg_temp.ref(n)).id order by (pg_temp.ref(n)).id) from unnest(array['0101', '0106', '0111', '0301']) n)
      or pg_temp.decisions('0101') <> 'approved@system' or pg_temp.decisions('0301') <> 'approved@system'
      or pg_temp.decisions('0302') <> 'approved@' || pg_temp.u('0001')
      or pg_temp.reasons('0303') <> array['joiner_removed'] or pg_temp.reasons('0304') <> array['award_held']
      or pg_temp.reasons('0305') <> array['referrer_removed']
      or (select detected_by from sim.referral_escalations where award_id = (pg_temp.ref('0303')).id order by id desc limit 1) <> 'reconciliation'
-     or (select count(*) from jsonb_array_elements(r1 -> 'kept_awards') x where x::bigint in (select (pg_temp.ref(n)).id from rf_joiners)) <> 12
+     or (select count(*) from jsonb_array_elements(r1 -> 'kept_awards') x where x::bigint in (select (pg_temp.ref(n)).id from rf_joiners)) <> 11
      or (r1 -> 'kept_by_reason' ->> 'self_referral')::int < 1
      or (r1 ->> 'considered')::int <> (r1 ->> 'confirmed')::int + (r1 ->> 'kept_for_review')::int + (r1 ->> 'already_decided')::int
      or sim.award_state((pg_temp.ref('0303')).id) <> 'pending_review' then
@@ -286,7 +286,7 @@ begin
         and reason like 'rf test: %') <> 3 then
     raise exception 'FAIL: referral auto confirm: the runs are not recorded';
   end if;
-  raise notice 'PASS: referral auto confirm: the reconciliation refuses while off or paused; confirms the referrals already waiting that qualify (one whose concern has cleared included), keeps the rest with reasons (joiner or referrer removed, a hold), never touches the founder''s decision; a second run confirms nothing and records nothing new; the founder still decides a kept one; every run is recorded';
+  raise notice 'PASS: referral auto confirm: the reconciliation refuses while off or paused; confirms the referrals already waiting that qualify (those whose concern has cleared included), keeps the rest with reasons (joiner or referrer removed, a hold), never touches the founder''s decision; a second run confirms nothing and records nothing new; the founder still decides a kept one; every run is recorded';
 end $$;
 
 -- ---------------------------------------------------------------------------
