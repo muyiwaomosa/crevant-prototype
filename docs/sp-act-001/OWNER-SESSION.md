@@ -11,9 +11,11 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
 
 | Who | What | Done when |
 |---|---|---|
-| Founder | The Production database workflow has applied the eight SP-ACT-001 migrations (`plan`, backup, `apply`, `check`), with the hosted Auth settings verified first (ACCEPTANCE-PACKAGE section 7) | `check` passed |
+| Done | The eight SP-ACT-001 migrations applied and checked on member Production (apply run 47867291578, check run 47873289386, December 7) | Done |
+| Done | The referral automation migration 20270124300000 applied (apply run 47922490206, December 7). `referral_auto_confirm` is **off** and must stay off until the updated Rewards Rules are published and required (`REFERRAL-ACTIVATION.md`) | Done |
+| Founder | Merge PR #265 (onboarding and profile release) and wait for the `splitpost-app` deployment to be Ready. It must be live before step 10 | The new first run shows for a new account |
 | Founder | Choose the mailbox and domain for the aliases, for example `ops` and `splitpost.ca`: one mailbox Splitpost controls (F3). Alias delivery was verified on staging (ACCEPTANCE-PACKAGE section 6); if not, do that first | You know `<mailbox>` and `<domain>` |
-| Claude | Push `claude/sp-act-001-policy-publication` and open its PR (Terms 1.1-interim, Privacy Notice 1.3-interim, Rewards Rules 1.4-interim, effective December 8, 2026; earlier texts archived). CI green | PR link sent to the founder |
+| Done | Policy texts published by PR #259 (Terms 1.1-interim, Privacy Notice 1.3-interim, Rewards Rules 1.4-interim, effective December 8, 2026). They are **not yet required**: step 2c requires them | Done |
 | Claude | If the session moves past December 8: regenerate the content for a later start date (command at the end) and change the effective date in the PR | New files committed |
 
 ## 1. Read-only pre-checks
@@ -21,12 +23,12 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
 * **Where:** SQL Editor.
 * **Paste:** `01-prechecks.sql`. It only reads.
 * **Expected:**
-  * `migrations`: `sp_act_001_all_eight` true, `held_recorded` empty; `latest` 20270124300000 with `referral_auto_confirm_released` true once the separate referral release is applied (20270124200000 and false before it: both are fine for this session);
+  * `migrations`: `sp_act_001_all_eight` true, `held_recorded` empty; `latest` 20270124300000 and `referral_auto_confirm_released` true (applied December 7);
   * `rewards`: `handover_recorded` true, `consolidated_rules_in_force` true, `referral_award_cp_after_handover` 10, `loyalty_config_in_force` loyalty-eb2-a, `reading_rule_in_force` reading-v3. Note `rule_version` and `unified_economy` as shown;
   * `registration`: `total_cap` 103, `daily_cap` 50, `per_referrer_daily_cap` 25, `max_per_referrer_in_a_day` 25 or less. Note `registered`, `places_left` and `paused`;
   * `launch_gate`: `launch_founder_set` true, `gate_trigger_enabled` true. Note `external_access_approved` and `pilot_starts_at`;
   * `policies_required`: terms 1.0-interim, privacy 1.2-interim, standards 1.0-interim, rewards 1.3-interim;
-  * `switches.registration_funnel` false, `switches.ads` false, `switches.referral_auto_confirm` false or absent (it is turned on only by the founder's separate authorization), `taxonomy_active` tx-0.2;
+  * `switches.registration_funnel` false, `switches.ads` false, `switches.referral_auto_confirm` false (it exists since 20270124300000; it stays off until the updated Rewards Rules are published and required), `taxonomy_active` tx-0.2;
   * `official_account_set_up` false, `sample.creators` 0, `sample.queued` 0, `sample.queue_paused` true, `pg_cron_installed` true.
 * **Note:** if `registration.paused` is false and `external_access_approved` is true, registration is already open today. To keep sign-ups closed until step 10, pause now: `select ops.set_registration_settings('founder', 'SP-ACT-001: paused until the owner session ends', true);`.
 * **Stop if:** a migration is missing, a held version is recorded, capacity is not 103, 50, 25, the gate trigger is off, or an official account, sample creator or queued post already exists. Send the output to Claude.
@@ -142,7 +144,7 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 
 ## 10. Open controlled registration
 
-**This opens Splitpost to new members on Production.** Run it after the smoke test, when you want registration open; a later day is fine.
+**This opens Splitpost to new members on Production.** Run it after the smoke test, when you want registration open; a later day is fine. PR #265 must already be merged and deployed, so new members get the approved first run.
 
 * **Where:** SQL Editor.
 * **Paste:** `10-open-registration.sql`. It checks steps 2 to 8 first, then opens the launch gate if closed and unpauses registration if paused. Capacity stays 103, 50, 25. It does not set the pilot start.
@@ -158,6 +160,10 @@ The formal 60-day pilot measurement starts **2026-12-12 00:00 America/Toronto**,
 * **Paste:** `11-pilot-start.sql`.
 * **Expected:** `pilot_starts_at` 2026-12-12 05:00:00+00 (00:00 Toronto), `events` 1.
 * **Stop if:** `STOP:`: the time has passed or a different start is set. Tell Claude.
+
+## Later: automatic referral confirmation (not part of this session)
+
+Leave `referral_auto_confirm` off during this session. Turning it on needs, in order: the Rewards Rules wording in `policy-drafts/REFERRAL-AUTO-CONFIRMATION.md` published as the next Rewards Rules version and required in the same sitting (RELEASE-GOVERNANCE rule 6; Claude prepares the release when asked), rewards not paused, then the switch in Control Center and the one-time reconciliation. Every step is in `REFERRAL-ACTIVATION.md`.
 
 ## After the session (Claude does this)
 
