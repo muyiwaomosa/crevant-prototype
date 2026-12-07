@@ -1538,7 +1538,7 @@ function ProfileFace() {
             <EditProfileBackgroundPrompt />
           </>
         ) : (
-          <p className="text-body text-ink-700">Creator information isn't available yet. Your bio and link above are what members see.</p>
+          <p className="text-body text-ink-700">Creator information can be added here once creator profiles open. For now, your bio and link above are what members see.</p>
         )}
       </EditSection>
       <EditSection id="edit-visibility" title="Visibility" testId="edit-visibility">

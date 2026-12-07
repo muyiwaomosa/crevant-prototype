@@ -1089,7 +1089,7 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     cleanup()
     renderAt('/app/profile?edit=1', api)
     expect(await screen.findByLabelText('Short bio')).toBeTruthy()
-    expect(within(screen.getByTestId('edit-creator')).getByText(/Creator information isn't available yet/)).toBeTruthy()
+    expect(within(screen.getByTestId('edit-creator')).getByText(/Creator information can be added here once creator profiles open/)).toBeTruthy()
   })
 
   it("the prompts read only the member's own answers: myFocus and myCreatorProfile, and save only through setIntroduction", async () => {
