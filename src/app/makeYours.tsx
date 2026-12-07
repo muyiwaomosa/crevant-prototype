@@ -22,7 +22,6 @@ import {
   LATER_PROMPT_AFTER_POSTS,
   MAX_PRIORITIES,
   OBSERVED_WORDING,
-  POST_KINDS,
   backgroundChoices,
   focusToSave,
   groupOf,
@@ -194,7 +193,7 @@ export function MakeSplitpostYoursPage({ flow, activity }: { flow: PreferencesFl
             )}
             {details && details.topics.length > 0 && (
               <p className="mt-3 text-meta text-ink-600">
-                Your interests (shown on your profile): {details.topics.map((t) => topicList?.find((x) => x.slug === t)?.label ?? t).join(', ')}
+                Your interests: {details.topics.map((t) => topicList?.find((x) => x.slug === t)?.label ?? t).join(', ')}
               </p>
             )}
             <button type="button" className={`${buttonClass('secondary', 'sm')} mt-4`} onClick={() => setEditing(true)} data-testid="yours-matters-edit">
@@ -275,9 +274,9 @@ export function MakeSplitpostYoursPage({ flow, activity }: { flow: PreferencesFl
       {activity}
 
       <Section id="yours-about" title="About you" testId="yours-about">
-        <p className="mt-1 text-meta text-ink-600">Your picture, bio, interests and why people should follow you are on your profile.</p>
-        <Link to="/app/profile?edit=1" className={`${buttonClass('secondary', 'sm')} mt-3`} data-testid="discover-settings-edit-interests">
-          Edit your profile
+        <p className="mt-1 text-meta text-ink-600">How you present yourself to other members (your picture, cover, name, bio and creator information) is in Edit profile.</p>
+        <Link to="/app/profile?edit=1" className={`${buttonClass('secondary', 'sm')} mt-3`} data-testid="yours-edit-profile">
+          Edit profile
         </Link>
         {flow.creator && (
           <p className="mt-3 text-meta text-ink-600">
@@ -907,37 +906,7 @@ function SummarySheet({
 }
 
 // ---------------------------------------------------------------------------
-// 08b (top): what a creator chose to show, on their profile. The server returns only what they made public.
-
-export function CreatorShowsOnProfile({ memberId }: { memberId: string }) {
-  const api = useAppApi()
-  const flow = usePreferencesFlow()
-  const creator = !!flow?.creator
-  const shown = useLoad(async () => (creator && api.memberPreferences ? api.memberPreferences.creatorProfile(memberId).catch(() => null) : null), [creator, api, memberId])
-  const p = shown.data
-  if (!p || !p.available) return null
-  const subjects = p.subjects.filter((s) => s.kind === 'interest').map((s) => s.label ?? s.id)
-  const kinds = POST_KIND_NAMES(p.purposes.map((x) => x.id))
-  if (subjects.length === 0 && kinds.length === 0) return null
-  return (
-    <div className="mt-3 space-y-1 text-meta text-ink-700" data-testid="creator-shows">
-      {subjects.length > 0 && (
-        <p>
-          <span className="font-semibold text-ink-900">Shares about:</span> {subjects.join(', ')}
-        </p>
-      )}
-      {kinds.length > 0 && (
-        <p>
-          <span className="font-semibold text-ink-900">Posts to:</span> {kinds.join(', ')}
-        </p>
-      )}
-    </div>
-  )
-}
-const POST_KIND_NAMES = (purposeIds: string[]) => {
-  const ids = kindsOf(purposeIds)
-  return POST_KINDS.filter((k) => ids.includes(k.id)).map((k) => k.name)
-}
+// 08b (top): what a creator chose to show is on their profile as topics and "More about me" (profileIdentity.tsx).
 
 // ---------------------------------------------------------------------------
 // 00o10: the later prompt for background, once, on your own profile after your third post.

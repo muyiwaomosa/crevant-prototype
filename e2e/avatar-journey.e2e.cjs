@@ -107,10 +107,11 @@ const pictureShown = (page, scope = page) =>
     }),
   )
   await pageP.goto(`${APP}/app/profile?edit=1`)
-  await pageP.getByRole('button', { name: 'Add a photo' }).click()
+  await pageP.getByTestId('profile-picture-field').getByRole('button', { name: 'Add profile picture' }).click()
   const dialog = pageP.getByRole('dialog', { name: 'Profile picture' })
   await dialog.waitFor()
-  await dialog.locator('input[type="file"]').setInputFiles({ name: 'phone-photo.jpg', mimeType: 'image/jpeg', buffer: photo })
+  check('the Profile picture sheet offers Choose a photo and Cancel', await dialog.getByRole('button', { name: 'Choose a photo' }).isVisible() && await dialog.getByRole('button', { name: 'Cancel' }).isVisible())
+  await dialog.getByTestId('avatar-file').setInputFiles({ name: 'phone-photo.jpg', mimeType: 'image/jpeg', buffer: photo })
   const cropper = dialog.getByTestId('avatar-cropper')
   await cropper.waitFor()
   check('choosing a photo opens the cropper', true)
@@ -141,11 +142,11 @@ const pictureShown = (page, scope = page) =>
     check('each arrow key keeps moving the crop (focus stays in the crop area)', p1 !== p2 && p2 !== p3 && (await cropper.evaluate((el) => el === document.activeElement)), `${p1} ${p2} ${p3}`)
   }
   const upload = pageP.waitForResponse((r) => r.url().includes('/functions/v1/avatar/upload'))
-  await dialog.getByRole('button', { name: 'Save picture' }).click()
+  await dialog.getByRole('button', { name: 'Save profile picture' }).click()
   const uploaded = await upload
   check('saving sends the picture to the avatar function, which accepts it', uploaded.status() === 200, String(uploaded.status()))
-  await pageP.getByText('Profile picture saved.').waitFor()
-  check('P is told the picture was saved', true)
+  await pageP.getByText('Profile picture updated.').first().waitFor()
+  check('P is told "Profile picture updated."', true)
   for (let i = 0; i < 20 && !(await pictureShown(pageP, pageP.getByTestId('profile-picture-field'))); i++) await pageP.waitForTimeout(250)
   check('P\'s profile shows the new picture (loaded from Storage through a signed link)', await pictureShown(pageP, pageP.getByTestId('profile-picture-field')))
   const stored = sql(`select path from social.avatars where user_id = '${P.id}'`)
@@ -168,10 +169,10 @@ const pictureShown = (page, scope = page) =>
   check('no Content Security Policy violation while showing pictures', cspViolations.length === 0, cspViolations.join(' | ').slice(0, 200))
 
   // 3. P removes it: initials again, and the file is gone.
-  await pageP.getByRole('button', { name: 'Change picture' }).click()
-  await dialog.getByRole('button', { name: 'Remove picture' }).click()
+  await pageP.getByTestId('profile-picture-field').getByRole('button', { name: 'Change profile picture' }).click()
+  await dialog.getByRole('button', { name: 'Remove profile picture' }).click()
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
-  await pageP.getByText('Profile picture removed. Your initials show instead.').waitFor()
+  await pageP.getByText('Profile picture removed. Your initials show instead.').first().waitFor()
   check('removing tells P their initials show instead', true)
   check('the picture and its file are gone', sql(`select count(*) from social.avatars where user_id = '${P.id}'`) === '0'
     && sql(`select count(*) from storage.objects where bucket_id = 'avatars' and name like '${P.id}/%'`) === '0')
@@ -180,23 +181,43 @@ const pictureShown = (page, scope = page) =>
   await pageQ.waitForTimeout(800)
   check('Q now sees P\'s initials, not a picture', !(await pictureShown(pageQ)))
 
-  // 4. SP-ACT-001 R1.10: first run asks for no photo (it was the About you step); Edit profile offers it, on a phone.
+  // 4. Founder profile directive (B3): first run ends with an optional profile picture step, which a member can
+  //    leave for later; Edit profile and the profile itself still offer it, on a phone.
   {
     const R = await member('avr', 'Rae New')
     sql(`delete from social.profile_details where user_id = '${R.id}'`)
     const ctxR = await newContext(browser, { viewport: { width: 320, height: 700 } })
     const pageR = await ctxR.newPage()
+    await globalThis.firstRunPhoto?.pause(pageR)
     await pageR.goto(`${APP}/sign-in?next=%2Fapp`)
     await pageR.getByLabel('Email address', { exact: true }).fill(R.email)
     await pageR.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageR.getByRole('button', { name: 'Sign in' }).click()
     await pageR.getByRole('heading', { name: 'What are you into?' }).waitFor()
-    check('first run asks for no photo', (await pageR.getByRole('button', { name: 'Add a photo' }).count()) === 0)
     await pageR.getByRole('button', { name: 'Continue' }).click()
+    const step = pageR.getByTestId('first-run-photo')
+    await step.getByRole('heading', { name: "Let's put a face to your name." }).waitFor()
+    check('first run ends with the optional photo step, in the approved words',
+      await step.getByText('Help people recognize you and make your Splitpost profile feel like you.').isVisible()
+      && await step.getByRole('button', { name: 'Add profile picture' }).isVisible()
+      && await step.getByRole('button', { name: "I'll do this later" }).isVisible()
+      && await step.getByRole('button', { name: 'Skip for now' }).isVisible())
+    {
+      const v = await axe(pageR)
+      check('the photo step has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+    }
+    await step.getByRole('button', { name: "I'll do this later" }).click()
     await pageR.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    check('"I\'ll do this later" goes on to Discover without a picture', sql(`select count(*) from social.avatars where user_id = '${R.id}'`) === '0')
+    await globalThis.firstRunPhoto?.resume(pageR)
+    await pageR.goto(`${APP}/app/profile`)
+    await pageR.getByTestId('profile-add-picture').waitFor()
+    check('R\'s own profile offers "Add profile picture" and a camera button on the picture',
+      await pageR.getByTestId('profile-add-picture').isVisible() && (await pageR.getByRole('button', { name: 'Add profile picture' }).count()) >= 2)
     await pageR.goto(`${APP}/app/profile?edit=1`)
-    await pageR.getByRole('button', { name: 'Add a photo' }).waitFor()
-    check('Edit profile offers "Add a photo"', await pageR.getByText('Profile picture', { exact: true }).isVisible() && await pageR.getByRole('button', { name: 'Add a photo' }).isVisible())
+    const field = pageR.getByTestId('profile-picture-field')
+    await field.getByRole('button', { name: 'Add profile picture' }).waitFor()
+    check('Edit profile offers "Add profile picture"', await field.getByText('Profile picture', { exact: true }).isVisible() && await field.getByRole('button', { name: 'Add profile picture' }).isVisible())
     const v = await axe(pageR)
     check('Edit profile, with the photo, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     const sideways = await pageR.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

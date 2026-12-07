@@ -8,7 +8,8 @@
  * (/app/welcome) is not touched.
  *
  * The registration journey checks the screens itself: it calls `globalThis.welcomeScreens?.pause(page)` first and
- * `resume(page)` afterwards. Without the preload these are no-ops.
+ * `resume(page)` afterwards. Without the preload these are no-ops. The same preload skips the optional profile
+ * picture step at the end of first run (below).
  */
 const playwright = require('playwright')
 
@@ -27,10 +28,26 @@ async function walk(region) {
   }
 }
 
+// Founder profile directive (B3): first run now ends with an optional profile picture step. The journeys written
+// before it go straight on to Discover, so the same preload answers it as a member who skips it would ("I'll do this
+// later"). A journey that checks the step itself calls `globalThis.firstRunPhoto?.pause(page)` and `resume(page)`.
+const PHOTO = '[data-testid="first-run-photo"]'
+const photoHandlers = new WeakMap() // page -> the locator registered
+const photoPaused = new WeakSet()
+
+async function handlePhoto(page) {
+  const region = page.locator(PHOTO)
+  photoHandlers.set(page, region)
+  await page.addLocatorHandler(region, async () => {
+    await region.getByRole('button', { name: "I'll do this later" }).click()
+  })
+}
+
 async function handle(page) {
   const region = page.locator(WELCOME)
   handlers.set(page, region)
   await page.addLocatorHandler(region, async () => walk(region))
+  if (!photoHandlers.has(page)) await handlePhoto(page)
 }
 
 function watch(page) {
@@ -53,6 +70,22 @@ globalThis.welcomeScreens = {
     if (!paused.has(page)) return
     paused.delete(page)
     await handle(page)
+  },
+}
+
+globalThis.firstRunPhoto = {
+  /** Turns the photo step handler off on this page, so the journey can check the step itself. */
+  async pause(page) {
+    if (!done.has(page) || photoPaused.has(page)) return
+    await done.get(page)
+    photoPaused.add(page)
+    await page.removeLocatorHandler(photoHandlers.get(page))
+  },
+  /** Turns it back on. */
+  async resume(page) {
+    if (!photoPaused.has(page)) return
+    photoPaused.delete(page)
+    await handlePhoto(page)
   },
 }
 

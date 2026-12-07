@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Share2, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches } from './sessionCaches'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ResurfacedPost } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ProfileDetails, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { useRecognize } from './recognition'
@@ -15,20 +15,21 @@ import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
 import { PostTile } from './tiles'
-import { MemberCover, OwnCoverButton } from './covers'
+import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
-import { DetailsEditor, MemberAbout, SuggestedPeople, useTopics } from './profileDetails'
-import { BackgroundPrompt, CreatorShowsOnProfile, usePreferencesFlow } from './makeYours'
+import { DetailsEditor, SuggestedPeople, WebsiteLink } from './profileDetails'
+import { BackgroundPrompt, usePreferencesFlow } from './makeYours'
+import { CreatorTopicChips, MoreAboutMe, usePublicCreatorInfo } from './profileIdentity'
 import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide, useFeatures } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { POST_LIVE } from './publishing'
-import { PictureAvatar, ProfilePictureField } from './avatars'
+import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
@@ -694,7 +695,6 @@ function MemberProfile({ username }: { username: string }) {
   // the migration isn't applied or the server says not_found (no tab then).
   const visitorReposts = useFeatures().profileReposts === true
   const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts])
-  const { topics } = useTopics()
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params] = useSearchParams()
   const [tab, setTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
@@ -737,19 +737,7 @@ function MemberProfile({ username }: { username: string }) {
   )
   return (
     <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
-      <ProfileHeader
-        member={m}
-        onChange={member.reload}
-        about={
-          <>
-            <MemberAbout details={details.data} topics={topics} website={website.data} />
-            {/* SP-MVP-EXT-001 (08b, P16, P17): only what the creator chose to show, while creator profiles are on. */}
-            <CreatorShowsOnProfile memberId={m.id} />
-          </>
-        }
-      />
-      {/* SP-MVP-EXT-001 (00o10): the later background prompt, once, on your own profile. */}
-      {m.isMe && <BackgroundPrompt memberId={m.id} postCount={m.postCount} />}
+      <ProfileHeader member={m} onChange={member.reload} details={details.data} website={website.data} />
       {sharedTab ? (
         <div className="mt-2">
           <ProfileTabs value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
@@ -758,7 +746,7 @@ function MemberProfile({ username }: { username: string }) {
             role="tabpanel"
             aria-labelledby="profile-tab-posts"
             hidden={tab !== 'posts'}
-            className="mt-2 scroll-mt-20"
+            className="mt-3 scroll-mt-20"
             data-testid="profile-posts"
           >
             {postsBody}
@@ -768,7 +756,7 @@ function MemberProfile({ username }: { username: string }) {
             role="tabpanel"
             aria-labelledby="profile-tab-shared"
             hidden={tab !== 'shared'}
-            className="mt-2 scroll-mt-20"
+            className="mt-3 scroll-mt-20"
             data-testid="profile-shared"
           >
             {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} />}
@@ -776,15 +764,22 @@ function MemberProfile({ username }: { username: string }) {
         </div>
       ) : (
         <section aria-labelledby="posts" data-testid="profile-posts">
-          <h2 id="posts" className="mb-2 mt-5 scroll-mt-20 font-display text-subhead font-extrabold tracking-[-0.01em] text-ink-900">
-            Posts
-          </h2>
-          {postsBody}
+          <div className="mt-2 flex border-b border-hairline" data-testid="profile-posts-heading">
+            <h2 id="posts" className={clsx(TAB, TAB_ACTIVE, 'scroll-mt-20')}>
+              Posts
+            </h2>
+          </div>
+          <div className="mt-3">{postsBody}</div>
         </section>
       )}
     </div>
   )
 }
+
+/** The content tabs (directive F): clean horizontal tabs, a cobalt indicator under the active one. */
+const TAB =
+  'relative -mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-4 font-display text-body font-bold transition-colors duration-150 ease-out'
+const TAB_ACTIVE = 'border-brand-600! text-sp-identity-ink'
 
 /** Posts and Reposts (your own profile; others' while profile_reposts is on): a real tab list (arrow keys move between the two). */
 function ProfileTabs({ value, onChange, label }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void; label: string }) {
@@ -793,7 +788,7 @@ function ProfileTabs({ value, onChange, label }: { value: 'posts' | 'shared'; on
     ['shared', 'Reposts'],
   ]
   return (
-    <div role="tablist" aria-label={label} className="flex items-center gap-1.5 px-1 py-2" data-testid="profile-tabs">
+    <div role="tablist" aria-label={label} className="flex border-b border-hairline" data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -811,10 +806,7 @@ function ProfileTabs({ value, onChange, label }: { value: 'posts' | 'shared'; on
             onChange(next)
             document.getElementById(`profile-tab-${next}`)?.focus()
           }}
-          className={clsx(
-            'inline-flex min-h-10 items-center whitespace-nowrap rounded-full border px-3.5 py-[7px] text-sm font-semibold transition-colors duration-150 ease-out',
-            value === id ? 'border-ink-900 bg-ink-900 text-paper' : 'border-hairline bg-transparent text-ink-900 hover:bg-ink-50',
-          )}
+          className={clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')}
         >
           {label}
         </button>
@@ -882,7 +874,7 @@ function ProfileSkeleton() {
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
       <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1] desk:rounded-b-card" />
       <div className="relative grid gap-3 px-1">
-        <span className="-mt-11 block size-[88px] rounded-picture bg-ink-100 ring-4 ring-paper" />
+        <span className="-mt-12 block size-24 rounded-full bg-ink-100 ring-4 ring-paper" />
         <Skeleton height={28} width="55%" />
         <Skeleton height={14} width="30%" />
         <Skeleton height={14} />
@@ -902,29 +894,39 @@ function TilesSkeleton() {
   )
 }
 
-/** The profile counts, in this order, for everyone (app_member already returns them to every member). */
+/**
+ * The profile counts (founder directive A, C6): Followers and Following, on one compact row, for everyone (app_member
+ * returns them to every member). In Cliques, Active supporters and Published content are no longer on the profile;
+ * the member's own figures stay in Insights.
+ */
 function profileCounts(member: Member): Array<[string, number]> {
   return [
     ['Followers', member.followerCount],
     // UX-44: Following beside Followers; each opens its list where the member may see it.
     ['Following', member.followingCount],
-    // In Cliques and Active supporters come with relationships (20261201000000); absent on a database without it.
-    ...(member.cliqueCount !== undefined ? ([['In Cliques', member.cliqueCount]] as Array<[string, number]>) : []),
-    ...(member.activeSupporterCount !== undefined ? ([['Active supporters', member.activeSupporterCount]] as Array<[string, number]>) : []),
-    ['Published content', member.postCount],
   ]
 }
 
-function ProfileHeader({ member, onChange, about }: { member: Member; onChange: () => Promise<void>; about?: ReactNode }) {
-  // UX-50, the Cobalt Signature profile header (SP-UX-001 UX-10, UX-19): the
-  // cover across the full column (the member's own cover at its focal point,
-  // or the branded default, the split line of DD-01 option A), a soft cobalt
-  // fade at its foot; the 88px picture (radius 28, a 4px ring in the page
-  // colour, plus the Clique ring) overlapping the cover's lower edge; the
-  // name (26px Archivo) with its badges and the @username; the bio and link;
-  // the relationship counts as one hairline stat card (Followers and
-  // Following open their lists where the member may see them); then the
-  // actions across the width, and the content tabs below the header.
+/**
+ * The profile header (founder directive A, the approved hierarchy): the cover
+ * and the circular picture together, then one continuous identity section with
+ * no card per attribute: name, @username, badges and required disclosures, the
+ * bio, the creator topics, Followers and Following, the actions, and "More
+ * about me". The content tabs follow straight after. Your own profile adds
+ * the camera buttons (picture and cover), "Add profile picture" while you have
+ * none, and Edit profile; visitors never see an editing control.
+ */
+function ProfileHeader({
+  member,
+  onChange,
+  details,
+  website,
+}: {
+  member: Member
+  onChange: () => Promise<void>
+  details: ProfileDetails | null | undefined
+  website: string | null | undefined
+}) {
   const counts = profileCounts(member)
   // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
   // never on a database without the lists (before 20261231700000), where the counts stay plain numbers.
@@ -934,75 +936,121 @@ function ProfileHeader({ member, onChange, about }: { member: Member; onChange: 
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
   const clique = !member.isMe && member.inMyClique
+  const official = useIsOfficial(member.id)
+  const creator = usePublicCreatorInfo(member.id)
+  const hasPicture = useHasPicture(member.id)
+  const [photo, setPhoto] = useState(false)
+  const bio = details?.bio?.trim() || null
+  const followReason = details?.followReason?.trim() || null
   return (
     <header data-testid="profile-header" className="relative">
       {/* Full bleed under the header band: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
-      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; Add or Edit cover on your own while covers are on. */}
+      {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; the camera button on your own while covers are on. */}
       <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1] desk:rounded-b-card" data-testid="profile-cover-band">
         <MemberCover id={member.id} name={member.displayName} />
-        {/* A soft cobalt fade at the foot, so the overlapping picture always sits on a calm edge (decorative). */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-brand-900/30 to-transparent" />
+        {/* A soft fade at the foot, so the overlapping picture always sits on a calm edge (decorative). */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-brand-900/20 to-transparent" />
         {member.isMe && <OwnCoverButton />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
-      <div className="relative grid gap-3 px-1">
-        {/* Only the picture overlaps the cover (w-fit), so the cover's own controls stay tappable beside it. */}
-        <div className="-mt-11 w-fit justify-self-start rounded-picture shadow-card [--avatar-gap:var(--color-paper)]" data-testid="profile-picture">
-          <PictureAvatar id={member.id} name={member.displayName} size={88} shape="rounded" ring={clique ? 'clique' : 'surface'} />
+      <div className="relative px-1">
+        {/* The circular picture toward the lower left of the cover, in a clean ivory border; only it overlaps the cover. */}
+        <div className="relative -mt-12 w-fit desk:-mt-14" data-testid="profile-picture">
+          <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
+            {member.isMe && !official ? (
+              <button
+                type="button"
+                onClick={() => setPhoto(true)}
+                aria-haspopup="dialog"
+                aria-label="Profile picture"
+                className="block rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                data-testid="profile-picture-open"
+              >
+                <PictureAvatar id={member.id} name={member.displayName} size={96} />
+              </button>
+            ) : (
+              <PictureAvatar id={member.id} name={member.displayName} size={96} ring={clique ? 'clique' : 'none'} />
+            )}
+          </span>
+          {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-2" />}
         </div>
-        <div className="min-w-0 max-w-full" data-testid="profile-identity">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.015em] text-ink-900">{member.displayName}</h1>
-            <OfficialBadge memberId={member.id} size="md" />
-            <SampleCreatorBadge memberId={member.id} size="md" />
-            <LevelBadge c={connection} memberId={member.id} />
-          </div>
-          <p className="mt-0.5 break-all text-body text-ink-500">@{member.username}</p>
-          <MemberConnectionPanel c={connection} name={member.displayName} />
-        </div>
-        {about && <div className="-mt-4 [&_[data-testid=member-about]>p]:leading-normal">{about}</div>}
-        {/* SP-ACT-001 R2.5 (D12): what this account is, with the link to About sample creators (after the bio, which sits tight under the name). */}
-        <SampleCreatorDisclosure memberId={member.id} />
-        <dl
-          className={clsx(
-            'grid grid-cols-3 gap-y-3 rounded-card bg-card px-2 py-3 ring-1 ring-hairline',
-            counts.length > 3 && 'sm:grid-cols-5',
-          )}
-          data-testid="profile-counts"
-        >
-          {counts.map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-col-reverse items-center gap-0.5 px-1 text-center">
-              <dt className="text-caption leading-tight text-ink-500">{label}</dt>
-              <dd className="font-display text-subhead font-extrabold tabular-nums leading-none text-ink-900">
-                {listsOpen && listOf[label] ? (
-                  <Link
-                    to={`/app/u/${member.username}/${listOf[label]}`}
-                    className="-mx-2 -my-1 inline-block min-w-8 rounded-input px-2 py-1 text-brand-700 underline decoration-brand-300 underline-offset-4 hover:bg-brand-50 hover:text-brand-800"
-                    aria-label={`${value} ${label.toLowerCase()}, see the list`}
-                    data-testid={`profile-${listOf[label]}-link`}
-                  >
-                    {value}
-                  </Link>
-                ) : (
-                  value
-                )}
-              </dd>
+        <div className="mt-3 grid gap-3">
+          <div className="min-w-0 max-w-full" data-testid="profile-identity">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 className="min-w-0 max-w-full break-words font-display text-title-lg font-extrabold leading-[1.1] tracking-[-0.02em] text-sp-identity-ink desk:text-display">
+                {member.displayName}
+              </h1>
+              <OfficialBadge memberId={member.id} size="md" />
+              <SampleCreatorBadge memberId={member.id} size="md" />
+              <LevelBadge c={connection} memberId={member.id} />
             </div>
-          ))}
-        </dl>
-        {/* The actions, across the width: Edit and Share for you; Follow, Clique and Support for someone else. */}
-        <div className="flex min-w-0" data-testid="profile-actions">
-          {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+            <p className="mt-0.5 break-all text-body text-sp-identity-muted">@{member.username}</p>
+          </div>
+          {/* SP-ACT-001 R2.5 (D12): what this account is, with the link to About sample creators, visible without opening anything. */}
+          <SampleCreatorDisclosure memberId={member.id} />
+          {(bio || followReason || website) && (
+            <div className="grid gap-1.5" data-testid="member-about">
+              {bio && <p className="text-body leading-relaxed text-sp-identity-ink">{bio}</p>}
+              {followReason && (
+                <p className="text-body leading-relaxed text-sp-identity-muted" data-testid="member-follow-reason">
+                  <span className="sr-only">Why follow: </span>
+                  {followReason}
+                </p>
+              )}
+              {website && <WebsiteLink url={website} />}
+            </div>
+          )}
+          <CreatorTopicChips topics={creator.topics} name={member.isMe ? 'you' : member.displayName} />
+          <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1" data-testid="profile-counts">
+            {counts.map(([label, value]) => (
+              <div key={label} className="flex flex-row-reverse items-baseline justify-end gap-1.5">
+                <dt className="text-meta text-sp-identity-muted">{label}</dt>
+                <dd className="font-display text-subhead font-bold tabular-nums leading-none text-sp-identity-ink">
+                  {listsOpen && listOf[label] ? (
+                    <Link
+                      to={`/app/u/${member.username}/${listOf[label]}`}
+                      className="-mx-1.5 -my-2 inline-flex min-h-11 min-w-8 items-center rounded-input px-1.5 hover:text-brand-700 hover:underline hover:underline-offset-4"
+                      aria-label={`${value} ${label.toLowerCase()}, see the list`}
+                      data-testid={`profile-${listOf[label]}-link`}
+                    >
+                      {value}
+                    </Link>
+                  ) : (
+                    value
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <MemberConnectionPanel c={connection} name={member.displayName} />
+          {/* The actions on one row: Edit profile for you; Follow, Join Clique and Share for someone else. */}
+          <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
+            {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+            {/* Founder directive B1: an explicit way in while you have no picture; gone once one is saved (the camera stays). */}
+            {member.isMe && !official && hasPicture === false && (
+              <button
+                type="button"
+                onClick={() => setPhoto(true)}
+                aria-haspopup="dialog"
+                className={clsx(buttonClass('tint'), 'min-h-11 w-full')}
+                data-testid="profile-add-picture"
+              >
+                <Camera className="h-4 w-4" aria-hidden="true" /> Add profile picture
+              </button>
+            )}
+          </div>
+          <MoreAboutMe info={creator} />
         </div>
       </div>
+      {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
     </header>
   )
 }
 
-/** Your own profile: Edit profile (the ghost pill) and Share profile (cobalt): the share sheet where there is one, else the link is copied. */
-function OwnProfileActions({ member }: { member: Member }) {
+/** Share profile: the share sheet where there is one, else the link is copied. */
+function useShareProfile(member: Member) {
   const toast = useToast()
-  async function share() {
+  return async function share() {
     const url = `${window.location.origin}/app/u/${member.username}`
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -1020,22 +1068,38 @@ function OwnProfileActions({ member }: { member: Member }) {
       toast({
         tone: 'success',
         title: 'Profile link copied',
-        body: 'Members of Splitpost can open it to see your profile.',
+        body: member.isMe ? 'Members of Splitpost can open it to see your profile.' : `Members of Splitpost can open it to see ${member.displayName}'s profile.`,
       })
     } catch {
       toast({ tone: 'warn', title: "Couldn't copy the link", body: url })
     }
   }
-  const pill =
-    'inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-4 py-[9px] text-sm font-semibold transition-colors duration-150 ease-out'
+}
+
+/** Share profile as a compact outlined icon button (directive D). */
+function ShareProfileButton({ member }: { member: Member }) {
+  const share = useShareProfile(member)
   return (
-    <div className="grid w-full grid-cols-2 gap-2">
-      <Link to="/app/profile?edit=1" className={clsx(pill, 'bg-sp-secondary-tint text-brand-600 hover:bg-sp-secondary/40')}>
+    <button
+      type="button"
+      onClick={() => void share()}
+      aria-label={member.isMe ? 'Share profile' : `Share ${member.displayName}'s profile`}
+      className="inline-grid size-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-card text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
+      data-testid="profile-share"
+    >
+      <Share2 className="size-[18px]" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** Your own profile: Edit profile (the prominent cobalt pill, the one entry point) and Share profile. */
+function OwnProfileActions({ member }: { member: Member }) {
+  return (
+    <div className="flex w-full items-center gap-2">
+      <Link to="/app/profile?edit=1" className={clsx(buttonClass('primary'), 'min-h-11 flex-1')}>
         Edit profile
       </Link>
-      <button type="button" onClick={() => void share()} className={clsx(pill, 'bg-brand-600 text-paper hover:bg-brand-500')}>
-        Share profile
-      </button>
+      <ShareProfileButton member={member} />
     </div>
   )
 }
@@ -1044,20 +1108,24 @@ function ProfileActions({ member, onChange }: { member: Member; onChange: () => 
   // The official account (20261225000000) is not a creator: follow or unfollow only.
   if (useIsOfficial(member.id)) return <OfficialProfileActions memberId={member.id} followedByMe={member.followedByMe} onChange={onChange} />
   return (
-    <div className="flex w-full flex-wrap items-start gap-2">
-      <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} />
-      <SupportButton creator={member} />
+    <div className="flex w-full items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <RelationshipButtons member={member} onChange={onChange} size="md" source="profile" postsHref={member.postCount > 0 ? '#posts' : undefined} cliqueTone="seafoam" />
+      </div>
+      <ShareProfileButton member={member} />
     </div>
   )
 }
 
-/** "···": report and block, out of the way until needed. */
+/** "···": Support, report and block, out of the way until needed. */
 function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const close = (e: MouseEvent | KeyboardEvent) => {
+      // A sheet opened from the menu (Support, Report) handles its own Escape and outside taps.
+      if (document.querySelector('[data-testid="sheet"]')) return
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', close)
@@ -1068,7 +1136,7 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
     }
   }, [open])
   return (
-    <div ref={ref} className="absolute right-3 top-3">
+    <div ref={ref} className="absolute right-1.5 top-1.5">
       <button
         type="button"
         aria-expanded={open}
@@ -1080,6 +1148,8 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
       </button>
       {open && (
         <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-white p-2 text-left shadow-lg ring-1 ring-ink-100" data-testid="profile-more">
+          {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
+          <SupportButton creator={member} size="sm" />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />
           <BlockButton memberId={member.id} name={member.displayName} onBlocked={() => void onChange()} />
         </div>
@@ -1317,7 +1387,7 @@ export function ProfilePage() {
         <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
         </Link>
-        <PageHeader title="Edit your profile" subtitle="Your picture, name, bio and interests, and your settings." />
+        <PageHeader title="Edit profile" subtitle="How you present yourself to other members." />
         <ProfileFace />
       </>
     )
@@ -1426,32 +1496,99 @@ function SignOutSection() {
   )
 }
 
+/**
+ * Edit profile (founder directive A): the one place to change how you present
+ * yourself to other members, in four sections. Each reuses the editor that
+ * already saves it: the Profile picture sheet and the cover editor
+ * (Appearance), the name form and the bio, link and why-follow fields
+ * (Identity), Settings › What you share for the creator information and the
+ * switches that show it (Creator information, Visibility). Your interests,
+ * what matters to you and Discover's choices are personalization, not
+ * presentation: they stay in Make Splitpost yours.
+ */
 function ProfileFace() {
   const api = useAppApi()
   const { profile, refresh } = useMyProfile()
   const me = useLoad<Me>(() => api.me(), [api, profile.username, profile.displayName])
+  const flow = usePreferencesFlow()
+  const creator = !!flow?.creator
   return (
     <>
       {me.error !== null && <ErrorNote error={me.error} />}
-      <Card className="mb-4 p-5">
-        <ProfilePictureField />
-      </Card>
-      <Card className="p-5">
-        <h2 className="mb-4 font-display text-lg font-bold text-ink-900">Your name</h2>
+      <EditSection id="edit-appearance" title="Appearance" testId="edit-appearance">
+        <div className="grid gap-5">
+          <CoverAppearanceField />
+          <ProfilePictureField />
+        </div>
+      </EditSection>
+      <EditSection id="edit-identity" title="Identity" testId="edit-identity">
+        <h3 className="mb-3 text-sm font-semibold text-ink-800">Your name</h3>
         <ProfileForm initial={{ username: profile.username, displayName: profile.displayName }} submitLabel="Save changes" onSaved={refresh} />
-      </Card>
-      <Card className="mt-4 p-5">
-        <DetailsEditor />
-      </Card>
-      <p className="mt-4 text-body text-ink-600">
-        Sharing outside Splitpost, ad preferences and blocked members are in{' '}
-        <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline underline-offset-2">
-          Privacy, sharing and ads
-        </Link>
-        .
-      </p>
+        <div className="mt-6 border-t border-hairline pt-5">
+          <DetailsEditor parts="identity" />
+        </div>
+      </EditSection>
+      <EditSection id="edit-creator" title="Creator information" testId="edit-creator">
+        {creator ? (
+          <>
+            <p className="text-body text-ink-700">Your content topics, the kinds of posts you make, your background and perspective, and what you hope people take away.</p>
+            <Link to="/app/settings/sharing" className={clsx(buttonClass('secondary', 'sm'), 'mt-3')} data-testid="edit-creator-link">
+              Edit creator information
+            </Link>
+            <EditProfileBackgroundPrompt />
+          </>
+        ) : (
+          <p className="text-body text-ink-700">Creator information isn't available yet. Your bio and link above are what members see.</p>
+        )}
+      </EditSection>
+      <EditSection id="edit-visibility" title="Visibility" testId="edit-visibility">
+        {creator ? (
+          <p className="text-body text-ink-700">
+            Your topics and the kinds of posts you make stay private until you turn on <strong className="font-semibold">Show on my profile</strong> for each in{' '}
+            <Link to="/app/settings/sharing" className="font-semibold text-brand-700 underline underline-offset-2">
+              What you share
+            </Link>
+            . Your background and what you hope people take away are private for now.
+          </p>
+        ) : (
+          <p className="text-body text-ink-700">Your name, username, picture, cover, bio and link are shown to members who can see your profile.</p>
+        )}
+        <p className="mt-3 text-body text-ink-600">
+          Your interests and what matters to you are never shown on your profile; they are in{' '}
+          <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2">
+            {flow ? 'Make Splitpost yours' : 'Discover and interests'}
+          </Link>
+          . Sharing outside Splitpost, ad preferences and blocked members are in{' '}
+          <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline underline-offset-2">
+            Privacy, sharing and ads
+          </Link>
+          .
+        </p>
+      </EditSection>
     </>
   )
+}
+
+function EditSection({ id, title, testId, children }: { id: string; title: string; testId: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="mb-4" data-testid={testId}>
+      <Card className="p-5">
+        <h2 id={id} className="mb-4 font-display text-lg font-bold text-ink-900">
+          {title}
+        </h2>
+        {children}
+      </Card>
+    </section>
+  )
+}
+
+/** SP-MVP-EXT-001 (00o10): the later background prompt, once, now beside the creator information it leads to. */
+function EditProfileBackgroundPrompt() {
+  const api = useAppApi()
+  const { profile } = useMyProfile()
+  const mine = useLoad(async () => api.member(profile.username), [api, profile.username])
+  if (!mine.data) return null
+  return <BackgroundPrompt memberId={mine.data.id} postCount={mine.data.postCount} />
 }
 
 /**

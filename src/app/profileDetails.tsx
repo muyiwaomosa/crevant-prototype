@@ -324,7 +324,13 @@ export function InterestsSetup({
 // ---------------------------------------------------------------------------
 // Editing details later, from Profile.
 
-export function DetailsEditor() {
+/**
+ * The details form, in the part a page needs (founder directive A): Edit
+ * profile's Identity edits the bio, the link and why follow ('identity');
+ * Discover and interests edits the interests ('interests'). Either way the
+ * whole stored record is saved, so the other part is kept exactly as it was.
+ */
+export function DetailsEditor({ parts = 'all' }: { parts?: 'all' | 'identity' | 'interests' }) {
   const api = useAppApi()
   const { topics } = useTopics()
   // The interest limit: 5, or the server's 200 while member_preferences is on. Interests stored while it was on are
@@ -395,33 +401,40 @@ export function DetailsEditor() {
     }
   }
 
+  const identity = parts !== 'interests'
+  const interests = parts !== 'identity'
+  const titleId = parts === 'interests' ? 'your-interests-title' : 'about-you-title'
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate aria-labelledby="about-you-title">
-      <h2 id="about-you-title" className="font-display text-lg font-bold text-ink-900">
-        About you
+    <form onSubmit={submit} className="space-y-5" noValidate aria-labelledby={titleId}>
+      <h2 id={titleId} className={parts === 'identity' ? 'text-sm font-semibold text-ink-800' : 'font-display text-lg font-bold text-ink-900'}>
+        {parts === 'interests' ? 'Your interests' : 'About you'}
       </h2>
-      {topics && (
+      {interests && topics && (
         <TopicPicker topics={topics} value={draft.topics} onChange={(t) => set({ topics: t })} lifted={lifted ? { max: LIFTED_TOPIC_LIMIT } : undefined} />
       )}
-      <ShortText label="Short bio" hint="Optional. One line about you." value={draft.bio ?? ''} onChange={(bio) => set({ bio })} max={LIMITS.bio} />
-      <WebsiteField
-        value={website}
-        onChange={(v) => {
-          setSaved(false)
-          setWebsite(v)
-        }}
-      />
-      <ShortText
-        label="Why should people follow you?"
-        hint="Optional. Shown on your profile and in Discover."
-        value={draft.followReason ?? ''}
-        onChange={(followReason) => set({ followReason })}
-        max={LIMITS.followReason}
-      />
+      {identity && (
+        <>
+          <ShortText label="Short bio" hint="Optional. One line about you." value={draft.bio ?? ''} onChange={(bio) => set({ bio })} max={LIMITS.bio} />
+          <WebsiteField
+            value={website}
+            onChange={(v) => {
+              setSaved(false)
+              setWebsite(v)
+            }}
+          />
+          <ShortText
+            label="Why should people follow you?"
+            hint="Optional. Shown on your profile and in Discover."
+            value={draft.followReason ?? ''}
+            onChange={(followReason) => set({ followReason })}
+            max={LIMITS.followReason}
+          />
+        </>
+      )}
       {problem && <Message tone="error">{problem}</Message>}
       {saved && !problem && <Message tone="success">Saved.</Message>}
       <button type="submit" disabled={busy} className={`${buttonClass('primary')} w-full`}>
-        {busy ? 'Saving…' : 'Save details'}
+        {busy ? 'Saving…' : parts === 'interests' ? 'Save interests' : 'Save details'}
       </button>
     </form>
   )

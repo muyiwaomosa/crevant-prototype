@@ -324,6 +324,11 @@ describe('the preferences data layer', () => {
 // what brings you to Splitpost, your interests, what matters to you right now (optional) and, only after Create and
 // share, what you share; each saved with the call Settings already uses. Then Discover.
 const progressText = () => screen.getByRole('progressbar').getAttribute('aria-valuetext')
+/** Founder directive B3: the optional photo step is always the last of first run; "I'll do this later" goes straight in. */
+async function skipPhoto() {
+  const step = await screen.findByTestId('first-run-photo')
+  fireEvent.click(within(step).getByRole('button', { name: "I'll do this later" }))
+}
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
 
 describe('first run with the switches on: what brings you, interests, what matters, then (Create and share) what you share', () => {
@@ -332,7 +337,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     renderAt('/app', api)
     expect(await screen.findByTestId('first-run-intention')).toBeTruthy()
     expect(screen.queryByTestId('welcome-screens')).toBeNull()
-    expect(progressText()).toBe('Step 2 of 4: What brings you')
+    expect(progressText()).toBe('Step 2 of 5: What brings you')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What brings you to Splitpost?')
     expect(screen.getByText('Select all that apply.')).toBeTruthy()
     const options = within(screen.getByRole('group')).getAllByRole('button')
@@ -346,7 +351,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     press('Continue')
     expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
     expect(calls).toContainEqual(['setIntroduction', ['learn_explore', 'connect']])
-    expect(progressText()).toBe('Step 3 of 4: Your interests')
+    expect(progressText()).toBe('Step 3 of 5: Your interests')
   })
 
   it('interests have no limit and "You can always change these later."; what matters is optional, private, and saved with app_set_focus_areas only where consented', async () => {
@@ -356,7 +361,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     // Already answered: what brings you is not asked again.
     const setup = await screen.findByTestId('first-run-interests')
     expect(screen.queryByTestId('first-run-intention')).toBeNull()
-    expect(progressText()).toBe('Step 3 of 4: Your interests')
+    expect(progressText()).toBe('Step 3 of 5: Your interests')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What are you into?')
     expect(screen.getByText("Choose what you'd like to see more of.")).toBeTruthy()
     expect(await screen.findByText('You can always change these later.')).toBeTruthy()
@@ -368,7 +373,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
     const saved = calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails
     expect(saved.topics).toHaveLength(7)
-    expect(progressText()).toBe('Step 4 of 4: What matters')
+    expect(progressText()).toBe('Step 4 of 5: What matters')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What matters to you right now?')
     expect(screen.getByText('Help us make Splitpost more relevant to you.')).toBeTruthy()
     expect(screen.getByText(/never used for ads/)).toBeTruthy()
@@ -383,6 +388,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect((within(consent).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
     expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy()
     press('Continue')
+    await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(calls).toContainEqual(['setFocusAreas', [{ id: 'dom.career.business', priority: false }]])
     expect(names(calls)).not.toContain('grantFocusConsent')
@@ -398,6 +404,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     press('Budgeting and paying off debt')
     fireEvent.click(within(screen.getByTestId('focus-consent')).getByRole('checkbox'))
     press('Continue')
+    await skipPhoto()
     await screen.findByRole('heading', { name: 'Discover', level: 1 })
     expect(calls).toEqual([
       ['grantFocusConsent', 'dim.finances', 'focus-consent-finances-v1'],
@@ -412,14 +419,14 @@ describe('first run with the switches on: what brings you, interests, what matte
     press('Create and share')
     press('Continue')
     await screen.findByTestId('first-run-interests')
-    expect(progressText()).toBe('Step 3 of 5: Your interests')
+    expect(progressText()).toBe('Step 3 of 6: Your interests')
     fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
     press('Continue')
     await screen.findByTestId('first-run-aspirations')
-    expect(progressText()).toBe('Step 4 of 5: What matters')
+    expect(progressText()).toBe('Step 4 of 6: What matters')
     fireEvent.click(screen.getByTestId('first-run-skip'))
     expect(await screen.findByTestId('first-run-creator')).toBeTruthy()
-    expect(progressText()).toBe('Step 5 of 5: What you share')
+    expect(progressText()).toBe('Step 5 of 6: What you share')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you love to share?')
     expect(await screen.findByRole('group', { name: 'How do you like to share?' })).toBeTruthy()
     expect(screen.getByRole('group', { name: 'What shapes your perspective?' })).toBeTruthy()
@@ -439,6 +446,10 @@ describe('first run with the switches on: what brings you, interests, what matte
     press('Teach and educate')
     press('Everyday life')
     press('Continue')
+    // The optional photo step is last, after what you share.
+    expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
+    expect(progressText()).toBe('Step 6 of 6: Profile picture')
+    await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(calls).toContainEqual(['saveCreatorProfile', { subjects: ['int.food'], purposes: ['pur.educate', 'pur.equip'], background: [{ type: 'bkg.everyday_life' }] }])
     expect(names(calls)).not.toContain('setFocusAreas')
@@ -468,6 +479,12 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect(await screen.findByTestId('first-run-creator')).toBeTruthy()
     await screen.findByTestId('creator-kinds')
     fireEvent.click(screen.getByTestId('first-run-skip'))
+    await screen.findByTestId('first-run-photo')
+    // Interrupted again: the photo step comes back, and only it.
+    cleanup()
+    renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
+    await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     cleanup()
     renderAt('/app', api)
@@ -492,6 +509,7 @@ describe('first run with the switches on: what brings you, interests, what matte
       expect(names(calls)).toEqual(['saveDetails'])
       expect(calls[0][1]).toEqual({ identity: 'both', bio: 'Home cook', followReason: null, topics: ['food', 'music'] })
       fireEvent.click(screen.getByTestId('first-run-skip'))
+      await skipPhoto()
       expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
       expect(names(calls)).toEqual(['saveDetails'])
     })
@@ -535,7 +553,7 @@ describe('first run with the switches off: name and one optional interests scree
       const { api, calls } = makeApi({ features, onboarded: false })
       renderAt('/app', api)
       expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
-      expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 2: Your interests')
+      expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 3: Your interests')
       expect(await screen.findByText('You can always change these later.')).toBeTruthy()
       expect(screen.getByTestId('topic-progress').textContent).toBe('Nothing chosen yet.')
       for (const t of ['Food', 'Money', 'Tech', 'Music', 'Film']) press(t)
@@ -544,6 +562,7 @@ describe('first run with the switches off: name and one optional interests scree
       await settle()
       expect(calls.filter((c) => c[0] !== 'saveDetails')).toEqual([])
       press('Continue')
+      await skipPhoto()
       expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
       expect(screen.queryByTestId('first-run-aspirations')).toBeNull()
     })
@@ -552,7 +571,7 @@ describe('first run with the switches off: name and one optional interests scree
     const { api } = makeApi({ features: ALL_ON, onboarded: false, prefs: null })
     renderAt('/app', api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 2: Your interests')
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 3: Your interests')
     expect(await screen.findByText('You can always change these later.')).toBeTruthy()
   })
 })
@@ -664,23 +683,30 @@ describe('asked in context (SP-ACT-001 R1.10): intent and what you share on Crea
   })
 })
 
-describe('the interest limit in Edit profile', () => {
+// Founder directive A: interests are personalization, edited in Settings › Discover and interests (Make Splitpost yours
+// while its switches are on), never in Edit profile. The limits are the same wherever they are edited.
+async function openInterests(api: AppApi) {
+  renderAt('/app/settings/discover', api)
+  fireEvent.click(await screen.findByTestId('discover-settings-edit-interests'))
+}
+describe('the interest limit where interests are edited', () => {
   it('member_preferences on: no limit of 5 and no "suggest 3, up to 5" wording', async () => {
-    const { api, calls } = makeApi({ features: ALL_ON, topics: ['food'] })
-    renderAt('/app/profile?edit=1', api)
+    // member_preferences on, focus_areas off: Discover and interests, with the lifted limit.
+    const { api, calls } = makeApi({ features: { memberPreferences: true }, topics: ['food'] })
+    await openInterests(api)
     const progress = await screen.findByTestId('topic-progress')
     await waitFor(() => expect(progress.textContent).toBe('1 chosen'))
     expect(screen.queryByText(/We suggest at least 3/)).toBeNull()
     for (const t of ['Money', 'Tech', 'Music', 'Film', 'Comedy', 'Gaming']) press(t)
     expect(progress.textContent).toBe('7 chosen')
-    press('Save details')
+    press('Save interests')
     await waitFor(() => expect(names(calls)).toContain('saveDetails'))
     expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toHaveLength(7)
   })
 
   it('member_preferences off: the limit of 5 and its wording, as before', async () => {
     const { api } = makeApi({ features: {}, topics: ['food', 'money', 'tech', 'music', 'film'] })
-    renderAt('/app/profile?edit=1', api)
+    await openInterests(api)
     expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
     expect(screen.getByTestId('topic-progress').textContent).toBe("5 of 5 chosen, the most you can pick.")
     expect((screen.getByRole('button', { name: 'Comedy' }) as HTMLButtonElement).disabled).toBe(true)
@@ -689,17 +715,17 @@ describe('the interest limit in Edit profile', () => {
   it('off after on: more than 5 stored interests save unchanged; only newly added ones are refused', async () => {
     const stored = ['food', 'money', 'tech', 'music', 'film', 'comedy', 'gaming']
     const { api, calls } = makeApi({ features: {}, topics: stored })
-    renderAt('/app/profile?edit=1', api)
+    await openInterests(api)
     const progress = await screen.findByTestId('topic-progress')
     expect(progress.textContent).toMatch(/7 chosen\. You can keep these/)
     // Unchanged: saves.
-    press('Save details')
+    press('Save interests')
     await waitFor(() => expect(names(calls)).toContain('saveDetails'))
     expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toEqual(stored)
     expect(screen.queryByRole('alert')).toBeNull()
     // Removing one still saves.
     press('Gaming')
-    press('Save details')
+    press('Save interests')
     await waitFor(() => expect(calls.filter((c) => c[0] === 'saveDetails')).toHaveLength(2))
     // Adding one that wasn't stored is refused (the picker also stays full).
     expect((screen.getByRole('button', { name: 'Travel' }) as HTMLButtonElement).disabled).toBe(true)
@@ -830,24 +856,65 @@ describe('Settings › What you share (13a) and the summary from your posts (13b
   })
 })
 
-describe('your profile: what a creator shows (08b) and the later background prompt (00o10)', () => {
-  it('shows only the subjects the creator chose to show, and offers the background prompt once after the third post', async () => {
+describe('your profile: what a creator shows (08b, founder directive A) and the later background prompt (00o10)', () => {
+  it('shows only what the creator made public: topics as chips and More about me (collapsed); never their interests or what matters to them', async () => {
     const calls: Call[] = []
     const prefs = fakePrefs(calls, {
-      focus: { introduction: ['create_share'] },
-      profile: { subjects: [{ id: 'int.food', kind: 'interest', label: 'Food & cooking' }], visibility: { subjects: true, purposes: false, outcomes: false, description: false } },
+      focus: {
+        introduction: ['create_share'],
+        selections: [{ id: 'dom.career.business', kind: 'domain', dimension: 'dim.career', priority: true, label: 'Starting or running a business', status: 'active', mergedInto: null, updatedAt: null }],
+      },
+      profile: {
+        subjects: [{ id: 'int.food', kind: 'interest', label: 'Food & cooking' }],
+        purposes: [{ id: 'pur.educate', label: 'Educate' }],
+        visibility: { subjects: true, purposes: true, outcomes: false, description: false },
+      },
     })
-    const { api } = makeApi({ features: ALL_ON, prefs, calls, postCount: 3 })
+    const { api } = makeApi({ features: ALL_ON, prefs, calls, postCount: 3, topics: ['music'] })
     renderAt('/app/profile', api)
-    expect((await screen.findByTestId('creator-shows')).textContent).toMatch(/Shares about: Food & cooking/)
+    const chips = await screen.findByTestId('profile-topics')
+    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Food & cooking'])
+    const more = await screen.findByTestId('profile-more-about')
+    const toggle = within(more).getByRole('button', { name: 'More about me' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect((screen.getByTestId('profile-more-about-panel') as HTMLElement).hidden).toBe(true)
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const panel = screen.getByTestId('profile-more-about-panel')
+    expect(panel.hidden).toBe(false)
+    expect(within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['What I create'])
+    expect(within(panel).getByText('Teach and educate')).toBeTruthy()
+    fireEvent.click(toggle)
+    expect(panel.hidden).toBe(true)
+    // Private personalization never appears on the profile.
+    const page = screen.getByTestId('profile').textContent ?? ''
+    expect(page).not.toMatch(/Starting or running a business|Music/)
+    // The background prompt is no longer between the profile and its posts; it is in Edit profile's creator information.
+    expect(screen.queryByTestId('background-prompt')).toBeNull()
+    cleanup()
+    renderAt('/app/profile?edit=1', api)
     const prompt = await screen.findByTestId('background-prompt')
+    expect(within(screen.getByTestId('edit-creator')).getByTestId('background-prompt')).toBe(prompt)
     fireEvent.click(within(prompt).getByRole('button', { name: "Don't ask again" }))
     expect(screen.getByTestId('background-prompt-closed').textContent).toMatch(/We won't ask again/)
     cleanup()
-    renderAt('/app/profile', api)
-    await screen.findByTestId('creator-shows')
+    renderAt('/app/profile?edit=1', api)
+    await screen.findByTestId('edit-creator-link')
     await settle()
     expect(screen.queryByTestId('background-prompt')).toBeNull()
+  })
+
+  it('with nothing public, there is no topic row and no More about me at all', async () => {
+    const prefs = fakePrefs([], {
+      focus: { introduction: ['create_share'] },
+      profile: { subjects: [{ id: 'int.food', kind: 'interest', label: 'Food & cooking' }], purposes: [{ id: 'pur.educate', label: 'Educate' }] },
+    })
+    const { api } = makeApi({ features: ALL_ON, prefs })
+    renderAt('/app/profile', api)
+    await screen.findByTestId('profile')
+    await settle()
+    expect(screen.queryByTestId('profile-topics')).toBeNull()
+    expect(screen.queryByTestId('profile-more-about')).toBeNull()
   })
 
   it('nothing new on the profile with the switches off', async () => {
@@ -855,7 +922,7 @@ describe('your profile: what a creator shows (08b) and the later background prom
     renderAt('/app/profile', api)
     await screen.findByTestId('profile')
     await settle()
-    expect(screen.queryByTestId('creator-shows')).toBeNull()
+    expect(screen.queryByTestId('profile-more-about')).toBeNull()
     expect(screen.queryByTestId('background-prompt')).toBeNull()
     expect(calls).toEqual([])
   })
@@ -884,6 +951,7 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     press('Continue')
     fireEvent.click(await screen.findByTestId('interests-skip-top'))
     fireEvent.click(await screen.findByTestId('first-run-skip'))
+    await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     await settle()
     expect(screen.queryByTestId('app-tour')).toBeNull()
@@ -986,8 +1054,8 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     fireEvent.click(await screen.findByTestId('yours-matters-edit'))
     press('Saving and building wealth')
     expect((within(screen.getByTestId('focus-consent')).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
-    // Interests, bio, picture and why follow: About you leads to Edit profile.
-    expect(screen.getByTestId('discover-settings-edit-interests').getAttribute('href')).toBe('/app/profile?edit=1')
+    // Bio, picture and why follow: About you leads to Edit profile (interests stay here, in What matters).
+    expect(screen.getByTestId('yours-edit-profile').getAttribute('href')).toBe('/app/profile?edit=1')
     cleanup()
     renderAt('/app/settings/sharing', api)
     expect(await screen.findByTestId('share-subjects')).toBeTruthy()
@@ -996,7 +1064,16 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     renderAt('/app/profile?edit=1', api)
     expect(await screen.findByLabelText('Short bio')).toBeTruthy()
     expect(screen.getByLabelText('Why should people follow you?')).toBeTruthy()
-    expect(await screen.findByRole('button', { name: 'Food' })).toBeTruthy()
+    // Edit profile's four sections (founder directive A); interests are not among them.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).filter((t) => ['Appearance', 'Identity', 'Creator information', 'Visibility'].includes(t ?? ''))).toEqual([
+      'Appearance',
+      'Identity',
+      'Creator information',
+      'Visibility',
+    ])
+    expect(screen.getByTestId('edit-creator-link').getAttribute('href')).toBe('/app/settings/sharing')
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Food' })).toBeNull()
   })
 
   it('with the switches off, interests and About you are still in Settings › Discover and interests', async () => {
@@ -1006,7 +1083,13 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     expect(within(list).getByRole('link', { name: /Discover and interests/ }).getAttribute('href')).toBe('/app/settings/discover')
     cleanup()
     renderAt('/app/settings/discover', api)
-    expect((await screen.findByTestId('discover-settings-edit-interests')).getAttribute('href')).toBe('/app/profile?edit=1')
+    fireEvent.click(await screen.findByTestId('discover-settings-edit-interests'))
+    expect(await screen.findByRole('form', { name: 'Your interests' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Food' })).toBeTruthy()
+    cleanup()
+    renderAt('/app/profile?edit=1', api)
+    expect(await screen.findByLabelText('Short bio')).toBeTruthy()
+    expect(within(screen.getByTestId('edit-creator')).getByText(/Creator information isn't available yet/)).toBeTruthy()
   })
 
   it("the prompts read only the member's own answers: myFocus and myCreatorProfile, and save only through setIntroduction", async () => {
