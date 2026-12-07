@@ -43,10 +43,7 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 
 ## 2. Policy publication (F1)
 
-**2a. Approve and merge.**
-* **Where:** the publication PR on GitHub (link from Claude).
-* **Do:** read the final texts (changes listed in ACCEPTANCE-PACKAGE section 10), then merge. Merging is the approval, and it deploys `main` to `app.splitpost.ca`.
-* **Stop if:** you want a wording change. Tell Claude; do not merge.
+**2a. Approve and merge. Done:** the founder merged the publication PR (#259) on December 7, 2026 (14:17 UTC), which approved the texts and deployed `main` to `app.splitpost.ca`. Nothing to do here; go to 2b.
 
 **2b. Verify live,** once the Vercel deployment of `splitpost-app` is Ready:
 * https://app.splitpost.ca/terms shows Version 1.1-interim, effective December 8, 2026;
