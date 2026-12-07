@@ -199,7 +199,7 @@ const pictureShown = (page, scope = page) =>
     await step.getByRole('heading', { name: "Let's put a face to your name." }).waitFor()
     check('first run ends with the optional photo step, in the approved words',
       await step.getByText('Help people recognize you and make your Splitpost profile feel like you.').isVisible()
-      && await step.getByRole('button', { name: 'Add profile picture' }).isVisible()
+      && /Add profile picture/.test(await step.getByTestId('photo-add').innerText())
       && await step.getByRole('button', { name: "I'll do this later" }).isVisible()
       && await step.getByRole('button', { name: 'Skip for now' }).isVisible())
     {

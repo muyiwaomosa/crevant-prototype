@@ -392,8 +392,8 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
         {problem && <Message tone="error">{problem}</Message>}
 
         {/* Two pickers: the gallery or files (no capture: phones offer both), and the camera itself where the device can. */}
-        <input id={inputId} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={onFile} data-testid="avatar-file" />
-        {camera && <input id={cameraId} type="file" accept="image/*" capture="user" className="sr-only" tabIndex={-1} onChange={onFile} data-testid="avatar-camera" />}
+        <input id={inputId} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Choose a photo" onChange={onFile} data-testid="avatar-file" />
+        {camera && <input id={cameraId} type="file" accept="image/*" capture="user" className="sr-only" tabIndex={-1} aria-label="Take a photo" onChange={onFile} data-testid="avatar-camera" />}
         {img ? (
           <div className="flex flex-col gap-2">
             <button type="button" onClick={() => void save()} disabled={busy !== null} className={`${buttonClass('primary')} w-full`}>
