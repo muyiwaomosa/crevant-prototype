@@ -16,8 +16,9 @@
 #    stand-in cron schema (cron.job, cron.schedule, cron.unschedule, same
 #    signatures and replace-by-name behaviour) takes its place.
 # 2. Every SQL file of docs/sp-act-001/owner-session in order, with <mailbox>
-#    and <domain> filled in, the Control Center switch done as the founder,
-#    and the auth users created as the dashboard would (confirmed). Each step's
+#    and <domain> filled in and the Control Center switch done as the founder.
+#    The 23 auth accounts come from step 4a itself (auth.users gets stand-ins
+#    for the hosted Auth columns and an auth.identities table). Each step's
 #    result is checked, plus the refusals that protect the founder.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -54,6 +55,25 @@ psql "$ADMIN_DATABASE_URL" -X -q -c "create database $DB" >/dev/null || { echo "
   "${P[@]}" -f supabase/tests-local/before/20261125000000.sql >/dev/null || { echo "bootstrap failed" >&2; exit 1; }
 # Supabase Auth has banned_until (the provisioning functions set it); the test stub does not.
 q "alter table auth.users add column banned_until timestamptz" >/dev/null
+# Step 4a writes the hosted Auth columns where present and an auth.identities row: hosted-like stand-ins.
+"${P[@]}" >/dev/null <<'SQL' || { echo "could not add the Auth stand-in columns" >&2; exit 1; }
+alter table auth.users
+  add column instance_id uuid, add column aud varchar(255), add column role varchar(255),
+  add column encrypted_password varchar(255), add column raw_app_meta_data jsonb, add column updated_at timestamptz,
+  add column confirmation_token varchar(255), add column recovery_token varchar(255),
+  add column email_change_token_new varchar(255), add column email_change_token_current varchar(255) default '',
+  add column email_change varchar(255), add column phone_change text default '', add column phone_change_token varchar(255) default '',
+  add column reauthentication_token varchar(255) default '', add column is_sso_user boolean not null default false,
+  add column is_anonymous boolean not null default false,
+  add column confirmed_at timestamptz generated always as (email_confirmed_at) stored;
+create table auth.identities (
+  provider_id text not null, user_id uuid not null references auth.users (id) on delete cascade,
+  identity_data jsonb not null, provider text not null, last_sign_in_at timestamptz,
+  created_at timestamptz, updated_at timestamptz,
+  email text generated always as (lower(identity_data ->> 'email')) stored,
+  id uuid primary key default gen_random_uuid(), unique (provider_id, provider));
+alter table auth.identities owner to supabase_auth_admin;
+SQL
 q "create schema supabase_migrations; create table supabase_migrations.schema_migrations (version text primary key, statements text[], name text)" >/dev/null
 for v in $(scripts/db/members-subset.sh unheld); do
   f=$(ls supabase/migrations/${v}_*.sql)
@@ -135,32 +155,71 @@ if [ "$(q "select enabled from ops.feature_switches where feature = 'registratio
   ok "step 3: registration_funnel on with its audited reason; the check query reads it"
 else bad "step 3: accept: $r; switch: $r2; check: $out"; fi
 
-# The dashboard step for steps 4 and 5: 23 users, confirmed (Auto confirm), as Authentication, Users, Add user makes them.
-topics=$(node -e 'const s=require("./docs/sp-act-001/content/schedules.json");console.log(Object.keys(s.creators).join(" "))')
+# Step 4a: the 23 accounts in one block (in place of the dashboard).
+out=$("${P[@]}" -f "$DIR/04a-create-accounts.sql" 2>&1); code=$?
+if [ $code -ne 0 ] && grep -q 'replace <mailbox> and <domain>' <<<"$out" && [ "$(q "select count(*) from auth.users")" = 1 ]; then ok "step 4a: refused while <mailbox> and <domain> are not replaced, nothing created"; else bad "step 4a placeholder refusal (exit $code): $out"; fi
+# An address that exists but was not made by the block (for example a dashboard account) refuses everything.
+r=$(psql "$URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
+begin;
+insert into auth.users (email, email_confirmed_at) values ('$MAILBOX+sample-food@$DOMAIN', now());
+$(sed -e "s/'<mailbox>'/'$MAILBOX'/" -e "s/'<domain>'/'$DOMAIN'/" "$DIR/04a-create-accounts.sql")
+SQL
+)
+if grep -q "STOP: 1 address(es) already exist" <<<"$r" && grep -q "sample-food" <<<"$r" && [ "$(q "select count(*) from auth.users")" = 1 ]; then ok "step 4a: an existing address it did not make refuses the whole block, nothing created"; else bad "step 4a existing-address refusal: $r"; fi
+# Without a launch founder it refuses (checked in a rolled-back transaction).
+r=$(psql "$URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
+begin;
+alter table ops.member_launch_settings disable trigger user;
+update ops.member_launch_settings set founder_user_id = null;
+$(sed -e "s/'<mailbox>'/'$MAILBOX'/" -e "s/'<domain>'/'$DOMAIN'/" "$DIR/04a-create-accounts.sql")
+SQL
+)
+if grep -q "STOP: the launch founder is not set" <<<"$r" && [ "$(q "select founder_user_id is not null from ops.member_launch_settings")" = t ]; then ok "step 4a: refused where the launch founder is not set"; else bad "step 4a launch founder refusal: $r"; fi
+run "$DIR/04a-create-accounts.sql"
+acc="u.raw_app_meta_data ->> 'splitpost_created_by' = 'sp-act-001-owner-session'"
+r=$(q "select count(*) || ' ' || count(*) filter (where u.email_confirmed_at is not null and u.encrypted_password = '' and u.banned_until > now()
+          and u.instance_id = '00000000-0000-0000-0000-000000000000' and u.aud = 'authenticated' and u.role = 'authenticated'
+          and u.raw_app_meta_data -> 'providers' = '[\"email\"]' and u.raw_app_meta_data ->> 'provider' = 'email'
+          and u.confirmation_token = '' and u.recovery_token = '' and u.email_change = '' and not u.is_sso_user and not u.is_anonymous
+          and exists (select 1 from public.profiles p where p.id = u.id and p.username is null)
+          and (select count(*) from auth.identities i where i.user_id = u.id and i.provider = 'email' and i.provider_id = u.id::text
+               and i.identity_data ->> 'sub' = u.id::text and i.identity_data ->> 'email' = u.email
+               and (i.identity_data ->> 'email_verified')::boolean and i.email = u.email) = 1)
+        || ' ' || (select count(*) from ops.member_access a join auth.users x on x.id = a.user_id where x.email like '$MAILBOX+%')
+        || ' ' || (select count(*) from ops.registrations) || ' ' || (select count(*) from ops.policy_acceptances a join auth.users x on x.id = a.user_id where x.email like '$MAILBOX+%')
+        || ' ' || (select count(*) from ops.age_attestations a join auth.users x on x.id = a.user_id where x.email like '$MAILBOX+%')
+        from auth.users u where $acc")
+if [ $code -eq 0 ] && [ "$r" = "23 23 0 0 0 0" ]; then
+  ok "step 4a: 23 accounts as Auth's admin create makes them (confirmed, no password, sign-in disabled, email identity with sub, email, email_verified), profile from the trigger only; no membership, registration, acceptance or attestation"
+else bad "step 4a (exit $code): $r $out"; fi
+grep -q "Created 23 account" <<<"$out" && ok "step 4a: reports 23 created" || bad "step 4a notice: $out"
+run "$DIR/04a-create-accounts.sql"
+if [ $code -eq 0 ] && grep -q "Created 0 account(s), kept 23" <<<"$out" && [ "$(q "select count(*) from auth.users")" = 24 ]; then ok "step 4a: running it again keeps the 23 it made, creates nothing"; else bad "step 4a rerun (exit $code): $out"; fi
 
-# Step 4 refusals first: placeholders not replaced, and no account yet.
-out=$("${P[@]}" -f "$DIR/04-official-account.sql" 2>&1); code=$?
-if [ $code -ne 0 ] && grep -q 'replace <mailbox> and <domain>' <<<"$out"; then ok "step 4: refused while <mailbox> and <domain> are not replaced"; else bad "step 4 placeholder refusal (exit $code): $out"; fi
-run "$DIR/04-official-account.sql"
-if [ $code -ne 0 ] && grep -q "no account ops+official@$DOMAIN" <<<"$out"; then ok "step 4: refused before the dashboard account exists"; else bad "step 4 missing-account refusal (exit $code): $out"; fi
-q "set role supabase_auth_admin; insert into auth.users (email, email_confirmed_at) values ('$MAILBOX+official@$DOMAIN', now()); reset role;" >/dev/null
-run "$DIR/04-official-account.sql"
+# Step 4b: the official account, unchanged.
+out=$("${P[@]}" -f "$DIR/04b-official-account.sql" 2>&1); code=$?
+if [ $code -ne 0 ] && grep -q 'replace <mailbox> and <domain>' <<<"$out"; then ok "step 4b: refused while <mailbox> and <domain> are not replaced"; else bad "step 4b placeholder refusal (exit $code): $out"; fi
+run "$DIR/04b-official-account.sql"
 if [ $code -eq 0 ] && [ "$(q "select p.username = 'splitpost' and u.banned_until > now() from social.official_account o join public.profiles p on p.id = o.user_id join auth.users u on u.id = o.user_id")" = t ] &&
    [ "$(q "select count(*) from social.official_posts where kind = 'welcome'")" = 1 ]; then
-  ok "step 4: official account set up (@splitpost, sign-in disabled, one welcome post, recorded)"
-else bad "step 4 (exit $code): $out"; fi
+  ok "step 4b: official account set up on the 4a account (@splitpost, sign-in disabled, one welcome post, recorded)"
+else bad "step 4b (exit $code): $out"; fi
+run "$DIR/04a-create-accounts.sql"
+if [ $code -ne 0 ] && grep -q "already provisioned" <<<"$out" && grep -q "official@" <<<"$out"; then ok "step 4a: once an account is provisioned, running 4a again refuses, changing nothing"; else bad "step 4a after 4b (exit $code): $out"; fi
 
-# Step 5: provisioning refuses until all 22 accounts exist and are confirmed.
-q "set role supabase_auth_admin; insert into auth.users (email, email_confirmed_at) select '$MAILBOX+sample-' || t || '@$DOMAIN', now() from unnest(string_to_array('$topics', ' ')) t where t <> 'stories'; reset role;" >/dev/null
-q "set role supabase_auth_admin; insert into auth.users (email) values ('$MAILBOX+sample-stories@$DOMAIN'); reset role;" >/dev/null
-run "$DIR/05-provision-sample-creators.sql"
-if [ $code -ne 0 ] && grep -q "not confirmed" <<<"$out" && [ "$(q "select count(*) from ops.managed_accounts")" = 0 ]; then ok "step 5: one unconfirmed account refuses the whole block, nothing provisioned"; else bad "step 5 unconfirmed refusal (exit $code): $out"; fi
-q "set role supabase_auth_admin; update auth.users set email_confirmed_at = now() where email = '$MAILBOX+sample-stories@$DOMAIN'; reset role;" >/dev/null
+# Step 5: provisioning refuses unless all 22 exist (one removed in a rolled-back transaction), then provisions all.
+r=$(psql "$URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
+begin;
+delete from auth.users where email = '$MAILBOX+sample-stories@$DOMAIN';
+$(sed -e "s/'<mailbox>'/'$MAILBOX'/" -e "s/'<domain>'/'$DOMAIN'/" "$DIR/05-provision-sample-creators.sql")
+SQL
+)
+if grep -q "not found" <<<"$r" && [ "$(q "select count(*) from ops.managed_accounts") $(q "select count(*) from auth.users")" = "0 24" ]; then ok "step 5: a missing account refuses the whole block, nothing provisioned"; else bad "step 5 missing refusal: $r"; fi
 run "$DIR/05-provision-sample-creators.sql"
 if [ $code -eq 0 ] && [ "$(q "select count(*) from ops.managed_accounts m join auth.users u on u.id = m.user_id where m.kind = 'sample_creator' and m.retired_at is null and u.banned_until > now()")" = 22 ] &&
    [ "$(q "select count(*) from ops.sample_actions where action = 'provisioned'")" = 22 ] &&
    [ "$(q "select count(*) from ops.member_access a join ops.managed_accounts m using (user_id)") $(q "select count(*) from ops.policy_acceptances a join ops.managed_accounts m using (user_id)") $(q "select count(*) from ops.registrations")" = "0 0 0" ]; then
-  ok "step 5: 22 sample creators provisioned in one block (sign-in disabled; no membership, acceptance or registration place)"
+  ok "step 5: 22 sample creators provisioned on the 4a accounts in one block (sign-in disabled; no membership, acceptance or registration place)"
 else bad "step 5 (exit $code): $out"; fi
 personas=$(node --input-type=module -e "import { personas } from './scripts/db/owner-session-sql.mjs'; console.log(JSON.stringify(personas()))")
 missing=$(q "select coalesce(string_agg(p.username, ','), '') || '|' || count(*) over () from jsonb_to_recordset(\$j\$$personas\$j\$::jsonb) p(topic text, username text, display_name text, bio text)
@@ -232,27 +291,57 @@ run "$DIR/08-capacity.sql"
 r=$(psql "$URL" -X -q -At -F' ' -f "$DIR/08-capacity.sql" | head -1 | awk '{print $2, $5, $7}')
 if [ $code -eq 0 ] && [ "$r" = "103 50 25" ]; then ok "step 8: capacity reads 103, 50, 25 (D2)"; else bad "step 8: $r $out"; fi
 
-# Step 9 (final): opening registration. First, its refusal while an earlier step is missing.
+# Step 9: the smoke test (read only), every check true.
+r=$(psql "$URL" -X -q -At -f "$DIR/09-smoke-test.sql" 2>&1)
+if [ "$(jq -c '[del(.cron_jobs)[]] | unique' <<<"$r" 2>/dev/null)" = '[true]' ] && [ "$(jq 'length' <<<"$r")" = 12 ] &&
+   [ "$(jq -c .cron_jobs <<<"$r")" = '["registration-funnel-retention","sample-publishing"]' ]; then ok "step 9: smoke test, all 11 checks true and both cron jobs active"; else bad "step 9 smoke test: $r"; fi
+# A failing check reads false (the queue paused, in a rolled-back transaction).
+r=$(psql "$URL" -X -q -At 2>&1 <<SQL
+begin;
+select ops.sample_queue_pause('founder', 'rehearsal: smoke check') \g /dev/null
+\i $DIR/09-smoke-test.sql
+rollback;
+SQL
+)
+if [ "$(jq -c '.queue_running_no_failures' <<<"$r" 2>/dev/null)" = false ]; then ok "step 9: a paused queue reads false"; else bad "step 9 smoke failure case: $r"; fi
+
+# Step 10: opening registration. First, its refusal while an earlier step is missing.
 r=$(psql "$URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
 begin;
 select ops.set_registration_settings('founder', 'rehearsal: guard check', null, 200);
-\i $DIR/09-open-registration.sql
+\i $DIR/10-open-registration.sql
 SQL
 )
-if grep -q 'capacity is not D2' <<<"$r" && [ "$(q "select external_access_approved from ops.member_launch_settings")" = f ]; then ok "step 9: refuses unless the capacity is D2, nothing opened"; else bad "step 9 guard: $r"; fi
-run "$DIR/09-open-registration.sql"
-if [ $code -eq 0 ] && [ "$(q "select m.external_access_approved and not s.paused and (select starts_at is not null from ops.pilot_baseline) and (s.total_cap, s.daily_cap, s.per_referrer_daily_cap) = (103, 50, 25) from ops.member_launch_settings m cross join ops.registration_settings s")" = t ] &&
-   [ "$(q "select count(*) from ops.member_launch_events where action = 'external_access_opened'") $(q "select count(*) from ops.pilot_baseline_events")" = "1 1" ]; then
-  ok "step 9: launch gate open, registration unpaused, pilot start set, capacity unchanged, each recorded"
-else bad "step 9 (exit $code): $out"; fi
-run "$DIR/09-open-registration.sql"
-if [ $code -eq 0 ] && [ "$(q "select count(*) from ops.member_launch_events where action = 'external_access_opened'") $(q "select count(*) from ops.pilot_baseline_events") $(q "select count(*) from ops.registration_setting_events where reason like 'SP-ACT-001%'")" = "1 1 1" ]; then
-  ok "step 9: running it again changes nothing"
-else bad "step 9 rerun (exit $code): $out"; fi
+if grep -q 'capacity is not D2' <<<"$r" && [ "$(q "select external_access_approved from ops.member_launch_settings")" = f ]; then ok "step 10: refuses unless the capacity is D2, nothing opened"; else bad "step 10 guard: $r"; fi
+run "$DIR/10-open-registration.sql"
+if [ $code -eq 0 ] && [ "$(q "select m.external_access_approved and not s.paused and (select starts_at is null from ops.pilot_baseline) and (s.total_cap, s.daily_cap, s.per_referrer_daily_cap) = (103, 50, 25) from ops.member_launch_settings m cross join ops.registration_settings s")" = t ] &&
+   [ "$(q "select count(*) from ops.member_launch_events where action = 'external_access_opened'") $(q "select count(*) from ops.pilot_baseline_events")" = "1 0" ]; then
+  ok "step 10: launch gate open, registration unpaused, capacity unchanged, each recorded; the pilot start NOT set"
+else bad "step 10 (exit $code): $out"; fi
+run "$DIR/10-open-registration.sql"
+if [ $code -eq 0 ] && [ "$(q "select count(*) from ops.member_launch_events where action = 'external_access_opened'") $(q "select count(*) from ops.registration_setting_events where reason like 'SP-ACT-001%'")" = "1 1" ]; then
+  ok "step 10: running it again changes nothing"
+else bad "step 10 rerun (exit $code): $out"; fi
+
+# Step 11: the pilot start, a future time (2026-12-12 00:00 Toronto). First, the guard against a different start already set.
+r=$(psql "$URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
+begin;
+select ops.set_pilot_start('founder', '2026-12-20 00:00 America/Toronto', 'rehearsal: guard check');
+\i $DIR/11-pilot-start.sql
+SQL
+)
+if grep -q 'STOP' <<<"$r" && [ "$(q "select starts_at is null from ops.pilot_baseline")" = t ]; then ok "step 11: refuses when a different pilot start is already set, nothing changed"; else bad "step 11 guard: $r"; fi
+run "$DIR/11-pilot-start.sql"
+if [ $code -eq 0 ] && [ "$(q "select starts_at = '2026-12-12 05:00:00+00' from ops.pilot_baseline")" = t ] && [ "$(q "select count(*) from ops.pilot_baseline_events")" = 1 ]; then
+  ok "step 11: pilot start set to 2026-12-12 00:00 America/Toronto (05:00 UTC), a future time, recorded once"
+else bad "step 11 (exit $code): $out"; fi
+run "$DIR/11-pilot-start.sql"
+if [ $code -eq 0 ] && [ "$(q "select count(*) from ops.pilot_baseline_events")" = 1 ]; then ok "step 11: running it again changes nothing"; else bad "step 11 rerun (exit $code): $out"; fi
+
 # After opening: a registration link answers ok, and the sample accounts used no place.
 code_=$(q "insert into ops.registration_links (code, kind, owner_id, created_by) values ('0123456789abcdef', 'referral', '$FOUNDER', 'founder') returning code")
 r=$(q "select public.app_registration_link_status('0123456789abcdef')")
-if [ "$r" = ok ] && [ "$(q "select count(*) from ops.registrations")" = 0 ]; then ok "after step 9: a referral link reads ok; registrations still 0 (sample accounts use no place)"; else bad "after step 9: link status $r"; fi
+if [ "$r" = ok ] && [ "$(q "select count(*) from ops.registrations")" = 0 ]; then ok "after step 10: a referral link reads ok; registrations still 0 (sample accounts use no place)"; else bad "after step 10: link status $r"; fi
 
 echo
 echo "Owner session rehearsal: $pass passed, $failed failed (database $DB, dropped on exit)."
