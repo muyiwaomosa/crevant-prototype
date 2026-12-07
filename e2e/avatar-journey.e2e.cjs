@@ -250,8 +250,8 @@ const pictureShown = (page, scope = page) =>
     check('the photo step uploads through the avatar function', (await up).status() === 200)
     await pageS.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
     check('saving the picture finishes first run on Discover', true)
-    const loads = []
-    pageS.on('framenavigated', (f) => f === pageS.mainFrame() && loads.push(f.url()))
+    // A marker on the window survives in-app navigation only: a reload or sign-out would drop it.
+    await pageS.evaluate(() => { window.__samePageLoad = true })
     await pageS.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: 'Profile' }).click()
     await pageS.getByTestId('profile-picture').waitFor()
     for (let i = 0; i < 20 && !(await pictureShown(pageS, pageS.getByTestId('profile-picture'))); i++) await pageS.waitForTimeout(250)
@@ -264,7 +264,7 @@ const pictureShown = (page, scope = page) =>
     await pageS.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: 'Create' }).click()
     for (let i = 0; i < 20 && !(await pictureShown(pageS, pageS.locator('main'))); i++) await pageS.waitForTimeout(250)
     check('and in the composer', await pictureShown(pageS, pageS.locator('main')))
-    check('all without a page load (no sign-out, no refresh)', loads.length === 0, loads.join(' '))
+    check('all without a page load (no sign-out, no refresh)', await pageS.evaluate(() => window.__samePageLoad === true))
     await globalThis.firstRunPhoto?.resume(pageS)
     await ctxS.close()
     sql(`insert into social.follows (follower_id, creator_id) values ('${Q.id}', '${S.id}') on conflict do nothing`)
