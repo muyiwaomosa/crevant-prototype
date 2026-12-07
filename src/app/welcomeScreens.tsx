@@ -207,7 +207,8 @@ export function WelcomeScreens({ memberId, onDone, replay = false }: { memberId?
   useEffect(() => {
     const region = regionRef.current
     if (!region || region.contains(document.activeElement)) return
-    if (index === WELCOME_SCREEN_COUNT - 1) ctaRef.current?.focus()
+    // Without scrolling: the screen opens at its top (the eyebrow), even when the button is below the fold.
+    if (index === WELCOME_SCREEN_COUNT - 1) ctaRef.current?.focus({ preventScroll: true })
     else region.focus()
   }, [index])
 
@@ -293,15 +294,15 @@ export function WelcomeScreens({ memberId, onDone, replay = false }: { memberId?
                 className="h-full w-full shrink-0 overflow-y-auto overscroll-contain"
                 data-testid={`welcome-screen-${i + 1}`}
               >
-                <div className="mx-auto flex min-h-full w-full max-w-xl flex-col justify-center px-6 py-8 sm:px-10 sm:py-12">
+                <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-8 sm:px-10">
                   <p className="text-center font-sp-body text-xs font-semibold uppercase tracking-[0.18em] text-sp-secondary sm:text-sm">{s.eyebrow}</p>
-                  <div className="mx-auto mt-5 w-full max-w-[15rem] sm:mt-8 sm:max-w-[20rem] [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">{s.illustration}</div>
-                  <h1 className="mt-5 text-center font-sp-display text-[clamp(1.875rem,8vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-sp-bg sm:mt-8">
+                  <div className="mx-auto mt-5 w-full max-w-[15rem] sm:mt-6 sm:max-w-[17rem] [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">{s.illustration}</div>
+                  <h1 className="mt-5 text-center font-sp-display text-[clamp(1.875rem,8vw,2.75rem)] font-bold leading-[1.08] tracking-tight text-sp-bg sm:mt-6">
                     {s.headline}
                   </h1>
                   <div className="mx-auto mt-5 max-w-md space-y-4 text-center sm:mt-6">{s.body}</div>
                   {i === WELCOME_SCREEN_COUNT - 1 && (
-                    <div className="mt-7 flex justify-center">
+                    <div className="mt-6 flex justify-center">
                       <button
                         ref={ctaRef}
                         type="button"

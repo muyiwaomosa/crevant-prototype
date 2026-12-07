@@ -33,25 +33,30 @@ import { LIFTED_TOPIC_LIMIT, topicLimit, topicLimitProblem } from './preferences
  * the member and never changed what they can do.
  */
 
-/** Step N of M, as text and a progress bar. */
-export function SetupProgress({ step, total, label, note }: { step: number; total: number; label: string; note?: string }) {
+/**
+ * Step N of M, as text and a progress bar. Without `total` (the name step: before the profile exists the switches that
+ * decide how many steps follow can't be read yet), "Step N: label" and no bar.
+ */
+export function SetupProgress({ step, total, label, note }: { step: number; total?: number; label: string; note?: string }) {
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-700">
-        Step {step} of {total}: {label}
+        {total ? `Step ${step} of ${total}: ${label}` : `Step ${step}: ${label}`}
         {note && <span className="font-medium text-ink-600"> · {note}</span>}
       </p>
-      <div
-        role="progressbar"
-        aria-label="Profile setup"
-        aria-valuemin={1}
-        aria-valuemax={total}
-        aria-valuenow={step}
-        aria-valuetext={`Step ${step} of ${total}: ${label}`}
-        className="h-2 overflow-hidden rounded-full bg-ink-100"
-      >
-        <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${(step / total) * 100}%` }} />
-      </div>
+      {total && (
+        <div
+          role="progressbar"
+          aria-label="Profile setup"
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={step}
+          aria-valuetext={`Step ${step} of ${total}: ${label}`}
+          className="h-2 overflow-hidden rounded-full bg-ink-100"
+        >
+          <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${(step / total) * 100}%` }} />
+        </div>
+      )}
     </div>
   )
 }

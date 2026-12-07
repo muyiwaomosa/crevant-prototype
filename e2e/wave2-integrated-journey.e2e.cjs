@@ -82,7 +82,7 @@ async function register(page, url, email, username, displayName) {
   await page.getByRole('heading', { name: 'Confirm your email' }).waitFor()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.waitForURL(`${APP}/app`)
-  await page.getByText('Step 1 of 4: Your name').waitFor({ timeout: 15000 })
+  await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
   check('the welcome screens come before the name, once', (await page.getByTestId('welcome-screens').count()) === 0)
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)

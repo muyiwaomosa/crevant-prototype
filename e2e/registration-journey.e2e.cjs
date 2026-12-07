@@ -176,11 +176,11 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
   await walkWelcomeScreens(page, username)
   screens.push('welcome')
   // Step 3: the name, prefilled from the name given at registration.
-  await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+  await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
   screens.push('name')
   // Once: a reload goes straight back to the name step.
   await page.reload()
-  await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+  await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
   check(`the welcome screens are shown once (${username})`, (await page.getByTestId('welcome-screens').count()) === 0)
   check(`the name step is prefilled from registration (${username})`,
     (await page.getByLabel('Display name').inputValue()) === 'New Member' && (await page.getByLabel('Username').inputValue()) === 'new_member')
@@ -358,7 +358,7 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
       await page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
       await page.getByRole('button', { name: 'Continue' }).click()
       // Then the welcome screens (walked by e2e/lib/welcome-screens.cjs) and the name step.
-      await page.getByText('Step 1 of 2: Your name').waitFor()
+      await page.getByText('Step 1: Your name').waitFor()
       check('after confirming, the member continues to setup', sql(`select source from ops.age_attestations where user_id = '${created.id}'`) === 'in_app')
       await ctx.close()
     }

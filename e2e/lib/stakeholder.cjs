@@ -212,7 +212,7 @@ function journey(name, password) {
     await page.getByRole('heading', { name: 'Confirm your email' }).waitFor()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.waitForURL(`${APP}/app`)
-    await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+    await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
     return { subject, confirmLink: href }
   }
   async function nameStep(page, username, displayName) {

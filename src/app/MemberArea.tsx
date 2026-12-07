@@ -553,9 +553,6 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
-  // While the 08 switches are on, first run also asks what brings you and what matters (firstRun.tsx).
-  const api = useAppApi()
-  const setupTotal = preferencesFlowFor(useFeaturesState(), api.memberPreferences) ? SETUP_STEPS.length + 2 : SETUP_STEPS.length
   return (
     <main id="main">
       <AuthCard
@@ -567,7 +564,8 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
         }
       >
         <div className="space-y-5">
-          <SetupProgress step={1} total={setupTotal} label={SETUP_STEPS[0]} />
+          {/* No total: how many steps follow depends on switches that can't be read before the profile exists. */}
+          <SetupProgress step={1} label={SETUP_STEPS[0]} />
           {passwordSet && <Message tone="success">Your password is saved.</Message>}
           <div role="status" className="flex items-start gap-3 rounded-2xl bg-brand-50 px-4 py-3 text-brand-800 ring-1 ring-brand-100">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />

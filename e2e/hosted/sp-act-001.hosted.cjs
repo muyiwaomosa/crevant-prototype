@@ -387,7 +387,7 @@ async function phaseB(browser, vp) {
       for (let i = 0; i < 3; i++) await region.getByRole('button', { name: 'Next' }).click()
       await region.getByRole('button', { name: "Let's get started" }).click()
       steps.push('welcome')
-      await page.getByText(/Step 1 of \d: Your name/).waitFor({ timeout: 20000 })
+      await page.getByText(/Step 1: Your name/).waitFor({ timeout: 20000 })
       steps.push('name')
       const welcome = await page.getByTestId('welcome-screens').count()
       const prefilled = (await page.getByLabel('Display name').inputValue()) === me.name && (await page.getByLabel('Username').inputValue()).length > 0

@@ -2321,7 +2321,7 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(screen.queryByTestId('app-tour')).toBeNull()
     await walkWelcome()
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.getByText('Step 1 of 2: Your name')).toBeTruthy()
+    expect(screen.getByText('Step 1: Your name')).toBeTruthy()
     expect(screen.queryByTestId('app-tour')).toBeNull()
     expect(screen.queryByTestId('home-tour-entry')).toBeNull()
     await act(async () => {
@@ -2461,7 +2461,7 @@ describe('first-time setup and profile details (20261123000000)', () => {
     renderApp('/app', f.api)
     // The four welcome screens, then the name. No tour.
     await walkWelcome()
-    expect(await screen.findByText('Step 1 of 2: Your name')).toBeTruthy()
+    expect(await screen.findByText('Step 1: Your name')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Set up your profile' })).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mia' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })

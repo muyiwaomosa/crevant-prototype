@@ -162,7 +162,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await page.waitForURL(`${APP}/app`)
   // The four welcome screens (walked by the preload), then the name.
   await page.getByText('Your profile is ready').waitFor()
-  await page.getByText('Step 1 of 2: Your name').waitFor()
+  await page.getByText('Step 1: Your name').waitFor()
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Display name').fill(displayName)
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -358,9 +358,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await globalThis.welcomeScreens?.pause(pageW)
     await pageW.getByRole('button', { name: 'Sign in' }).click()
     await pageW.getByTestId('welcome-screens').waitFor()
-    check('a brand-new account sees the four welcome screens before its name', (await pageW.getByText('Step 1 of 2: Your name').count()) === 0)
+    check('a brand-new account sees the four welcome screens before its name', (await pageW.getByText('Step 1: Your name').count()) === 0)
     await globalThis.welcomeScreens?.resume(pageW)
-    await pageW.getByText('Step 1 of 2: Your name').waitFor()
+    await pageW.getByText('Step 1: Your name').waitFor()
     await ctxW.close()
     const ctxW2 = await newContext(browser)
     const pageW2 = await ctxW2.newPage()
@@ -369,7 +369,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageW2.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageW2.getByRole('button', { name: 'Sign in' }).click()
     // Where the member is in the welcome is kept per device: a second device shows it again (walked by the preload).
-    await pageW2.getByText('Step 1 of 2: Your name').waitFor()
+    await pageW2.getByText('Step 1: Your name').waitFor()
     await pageW2.waitForTimeout(800)
     check('nothing about the welcome is recorded for an abandoned setup', sql(`select count(*) from social.member_milestones where user_id = '${idW}' and welcome_completed_at is not null`) === '0')
     await ctxW2.close()
@@ -501,7 +501,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   // started from Help above, SP-ACT-001 R1.10; which education moments were shown and the first day on this
   // device, SP-ACT-001 R2.8); never posts, likes, comments or follows.
   const appStorage = await pageB.evaluate(() =>
-    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && !/^splitpost\.(welcome|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
+    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && !/^splitpost\.(welcome|welcome-screens|first-run|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
   )
   {
     // The education record holds only its version, the first day and when each moment was shown: never who was followed.

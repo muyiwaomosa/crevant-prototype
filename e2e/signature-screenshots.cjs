@@ -96,7 +96,7 @@ const SCREENS = {
     url: '/app?sp=welcome',
     ready: 'form',
     act: async (page) => {
-      if (!(await page.getByText(/Step 1 of \d: Your name/).count())) throw new Error('not on the name step')
+      if (!(await page.getByText(/Step 1: Your name/).count())) throw new Error('not on the name step')
     },
   },
   'tour-offer': { url: '/app/help?sp=tour', ready: '[data-testid="help-tour"]' },
