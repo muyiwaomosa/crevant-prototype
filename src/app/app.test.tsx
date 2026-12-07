@@ -2,7 +2,7 @@
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { PublicPostPage } from '../public/PublicPostPage'
@@ -11920,7 +11920,18 @@ describe('the loyalty member experience (L1 to L7)', () => {
     earningStatusExplanation: 'You are earning points by keeping up with your Clique.', earningStatusReviewBy: null,
     configVersion: 'loyalty-eb2', configApproved: false, creators: [], ...over,
   })
-  const today = new Date().toISOString()
+  // "Today" is pinned: the app counts entries of the member's local calendar day, so a clock that crosses midnight
+  // between building the fixtures and asserting would turn today's entries into yesterday's. Local noon on a fixed
+  // day keeps every test in this block well clear of midnight in any time zone; only Date is faked, timers stay real.
+  const NOW = new Date(2026, 5, 15, 12, 0, 0)
+  const today = NOW.toISOString()
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   const ENTRY = (id: number, over: Partial<PointsActivityEntry>): PointsActivityEntry => ({
     source: 'clique_loyalty', id, at: today, award: id, component: 'base', kind: 'award', state: 'issued', points: 4, post: null, creator: 'c1', creatorUsername: 'creator_1',
     ruleVersion: 'loyalty-eb2', fundingClass: 'simulated', financialEligibility: 'none', countsInBalance: true, explanationKey: 'earned_base_points',
