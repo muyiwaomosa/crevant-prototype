@@ -1,16 +1,18 @@
-> **Interim Early Access Policy v1.2. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.3. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.2-interim | Effective date: December 5, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.3-interim | Effective date: December 8, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.2
+## What changed in version 1.3
 
-* **Followers and Following:** members who can see your profile can see who you follow and who follows you (section 5).
+* **Sample creators:** Splitpost runs clearly labelled, fictional sample creator accounts. Following or interacting with one works as with any creator, and Splitpost, which runs them, sees what a creator sees (section 5).
+* **Registration steps:** we record the stages of joining, such as a link being opened or a confirmation email being sent, without your email address, IP address or device identifier. We keep them for 90 days, then only totals (sections 2, 7 and 10).
+* **Measuring early access:** how members engage with sample creators is measured separately from how they engage with genuine creators (section 3).
 
-The changes made in version 1.1 are listed in section 11; the 1.1 text is kept on file.
+The changes made in versions 1.1 and 1.2 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -44,6 +46,8 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Privacy requests and moderation:** your requests and their steps; reports, notices, enforcement and appeals involving you.
 
+**Registration steps:** to find out where joining goes wrong, we record the stages of joining: an invitation or referral link was opened, the sign-up form was submitted, a sign-up was refused (with a short reason code, for example registration paused, no places left, the link's daily limit reached or a required confirmation missing), a confirmation email was sent or sent again, your email was confirmed, a confirmation link expired, your membership was claimed (or refused, with a reason code), and your first steps in the app (finishing setup, first visit to Discover, first follow, first Clique creator, first points). Before your account exists, these stages are linked only by a random session identifier created for that sign-up. Once it exists, the later stages are linked to your account. We don't store your email address, IP address or any device identifier in these records.
+
 **Technical information:** our providers keep short-lived technical logs of requests, which include network addresses and device information.
 
 We never collect payment details. We don't sell personal information.
@@ -58,7 +62,8 @@ We never collect payment details. We don't sell personal information.
 * **Automatic labelling of posts is not active,** and no paid AI service processes your content. We will publish a new version of this notice before that changes.
 * To recognize contributions: Connection Points, simulated earnings, goals and referral eligibility.
 * To keep Splitpost safe: moderation, blocking, preventing fake accounts, self-referrals and abuse, and security.
-* To measure early access, in totals and trends. Splitpost staff see viewing signals only as totals (for example qualified views by format), never as a list of what you viewed.
+* To measure early access, in totals and trends. Splitpost staff see viewing signals only as totals (for example qualified views by format), never as a list of what you viewed. How members engage with sample creators (section 5) is measured separately from how they engage with genuine creators, so seeded content never inflates the figures we use to judge Splitpost.
+* To see where joining goes wrong and fix it, using the registration steps (section 2), in totals by day and by link.
 * To contact you about your account, early access and changes to these documents.
 
 ## 4. Advertising
@@ -75,6 +80,7 @@ We never collect payment details. We don't sell personal information.
 * **What matters to you** is private to you. Nobody else sees it, including creators.
 * **Creator profile:** what you post about and why you share are private until you choose to show them. Your background, description and how your posts help people stay private. Anything shown is labelled as self-described.
 * **The official Splitpost account** is run by Splitpost. New members who finish setup follow it automatically (we tell you on screen) and see its welcome post and announcements. You can unfollow it at any time; announcements then stop. It never earns or gives points.
+* **Sample creators** are fictional creator accounts run by Splitpost during early access, clearly labelled as Splitpost-managed on their profile and posts. No real person is behind them. Splitpost prepares and schedules their posts. Interacting with one works as with any creator: if you follow one, it appears in your Following list and in its Followers list, and your comments are seen by the members who can see the post. Because Splitpost runs these accounts, Splitpost staff see what any creator would see about its audience, such as its followers, comments and insights in groups. Reading their posts earns points under the Rewards Rules. You can unfollow, mute or block them at any time.
 * **Public previews are off.** People without an account can't see your posts, even through a shared link.
 * Photos, videos, profile pictures and cover images are stored privately and shown only through short-lived links.
 * Someone you report isn't told who reported them. If someone joins through your link, you see counts, not who they are. A creator sees totals of Support Intent, never who.
@@ -92,7 +98,7 @@ No other provider receives the information in this notice. Information processed
 
 ## 7. How we protect it
 
-Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles and Discover settings are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
+Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles and Discover settings are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
 
 If a breach of security safeguards involving your information creates a real risk of significant harm to you, we will tell you and report it as the law requires, and we keep a record of every breach.
 
@@ -127,6 +133,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Creator profile | Until you clear it or delete your account |
 | Discover settings | Until you change them (settings) or delete your account |
 | Activity records | Kept to measure early access; on account deletion the link to your account is removed |
+| Registration steps (no email address, IP address or device identifier) | 90 days. After that only aggregated counts are kept (for example sign-ups per day or per link), with no session or account identifier |
 | Connection Points ledger (earlier versions and referrals) and simulated settlements | Kept so totals still add up; on account deletion the link to your account is removed |
 | Reports you send, with the copy of the reported content | While open, then 90 days after resolution (longer only under a recorded legal or safety hold) |
 | Warnings, restrictions, suspensions, notices and appeals | While your account exists. Deleted with your account |
@@ -143,6 +150,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.1-interim (December 5, 2026):** adds viewing signals and Clique points (sections 2, 3 and 10), what matters to you and its consents, creator profiles, Discover "For you" and your activity in Discover, the official account, cover images, view counts and your Reposts list.
 
 **Version 1.2-interim (December 5, 2026):** your Followers and Following lists can be seen by members who can see your profile (section 5).
+
+**Version 1.3-interim (December 8, 2026):** adds Splitpost's sample creators (section 5), the registration steps we record and how long we keep them (sections 2, 3, 7 and 10), and separate measurement of engagement with sample creators (section 3).
 
 ## 12. Contact
 
