@@ -142,6 +142,10 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 
 * **Stop if:** any value is false or a page is wrong. Do not open registration; send it to Claude.
 
+## 9b. Opening posts before registration (founder-approved change, December 8)
+
+Run after step 9 and before step 10. `07c-opening-posts-now.sql` pauses the queue, brings the 132 opening posts (batch `seed-1`, six per creator) forward through the existing queue and worker, keeps the loader's spacing rules (4 hours per creator, 3 minutes between creators) and the other 1,980 posts' dates, and resumes the queue. Expected: `moved` 132, `first_due` about 5 minutes later, `last_due` about 21 hours later, `queue_paused` false, `rest_unchanged` true. After `last_due` passes, run `07d-opening-posts-check.sql` (read only): every value true, `opening_published` 132. Then step 10.
+
 ## 10. Open controlled registration
 
 **This opens Splitpost to new members on Production.** Run it after the smoke test, when you want registration open; a later day is fine. PR #265 must already be merged and deployed, so new members get the approved first run.
