@@ -8,6 +8,7 @@ select pg_catalog.jsonb_pretty(pg_catalog.jsonb_build_object(
       'latest', max(version),
       'sp_act_001_all_eight', count(*) filter (where version in ('20270119000000', '20270120000000', '20270121000000', '20270122000000',
                                                                '20270123000000', '20270124000000', '20270124100000', '20270124200000')) = 8,
+      'referral_auto_confirm_released', bool_or(version = '20270124300000'),
       'held_recorded', coalesce(pg_catalog.jsonb_agg(version) filter (where version in ('20261223000000', '20261224000000', '20261226000000', '20261227000000')), '[]'::jsonb))
     from supabase_migrations.schema_migrations),
   -- The reward rules in force (read only).
@@ -57,7 +58,7 @@ select pg_catalog.jsonb_pretty(pg_catalog.jsonb_build_object(
     from ops.member_launch_settings m),
   'policies_required', ops.required_policies(),
   'switches', (select pg_catalog.jsonb_object_agg(s.feature, s.enabled) from ops.feature_switches s
-               where s.feature in ('registration_funnel', 'clique_loyalty', 'reading_sessions', 'creator_profiles', 'ads')),
+               where s.feature in ('registration_funnel', 'clique_loyalty', 'reading_sessions', 'creator_profiles', 'ads', 'referral_auto_confirm')),
   'taxonomy_active', (select v.release from taxonomy.versions v where v.status = 'active'),
   'official_account_set_up', exists (select 1 from social.official_account),
   'sample', pg_catalog.jsonb_build_object(

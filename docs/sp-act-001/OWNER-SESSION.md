@@ -21,12 +21,12 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
 * **Where:** SQL Editor.
 * **Paste:** `01-prechecks.sql`. It only reads.
 * **Expected:**
-  * `migrations`: `latest` 20270124200000, `sp_act_001_all_eight` true, `held_recorded` empty;
+  * `migrations`: `sp_act_001_all_eight` true, `held_recorded` empty; `latest` 20270124300000 with `referral_auto_confirm_released` true once the separate referral release is applied (20270124200000 and false before it: both are fine for this session);
   * `rewards`: `handover_recorded` true, `consolidated_rules_in_force` true, `referral_award_cp_after_handover` 10, `loyalty_config_in_force` loyalty-eb2-a, `reading_rule_in_force` reading-v3. Note `rule_version` and `unified_economy` as shown;
   * `registration`: `total_cap` 103, `daily_cap` 50, `per_referrer_daily_cap` 25, `max_per_referrer_in_a_day` 25 or less. Note `registered`, `places_left` and `paused`;
   * `launch_gate`: `launch_founder_set` true, `gate_trigger_enabled` true. Note `external_access_approved` and `pilot_starts_at`;
   * `policies_required`: terms 1.0-interim, privacy 1.2-interim, standards 1.0-interim, rewards 1.3-interim;
-  * `switches.registration_funnel` false, `switches.ads` false, `taxonomy_active` tx-0.2;
+  * `switches.registration_funnel` false, `switches.ads` false, `switches.referral_auto_confirm` false or absent (it is turned on only by the founder's separate authorization), `taxonomy_active` tx-0.2;
   * `official_account_set_up` false, `sample.creators` 0, `sample.queued` 0, `sample.queue_paused` true, `pg_cron_installed` true.
 * **Note:** if `registration.paused` is false and `external_access_approved` is true, registration is already open today. To keep sign-ups closed until step 10, pause now: `select ops.set_registration_settings('founder', 'SP-ACT-001: paused until the owner session ends', true);`.
 * **Stop if:** a migration is missing, a held version is recorded, capacity is not 103, 50, 25, the gate trigger is off, or an official account, sample creator or queued post already exists. Send the output to Claude.
@@ -132,6 +132,11 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 * https://app.splitpost.ca/app/u/rosacooks shows Rosa Delgado with the badge "Sample creator, run by Splitpost" and the disclosure in her bio.
 * https://app.splitpost.ca/app/about/sample-creators explains the sample creators.
 * https://app.splitpost.ca/terms, https://app.splitpost.ca/member-privacy and https://app.splitpost.ca/rewards-rules show 1.1-interim, 1.3-interim and 1.4-interim.
+
+**9c. Supabase Auth settings** (member Production project, dashboard). On staging, registration failed until sign-ups were allowed (founder acceptance, December 7):
+* Authentication, Sign In / Providers: **Allow new users to sign up** is on, the Email provider is enabled and **Confirm email** is on.
+* Authentication, URL Configuration: Site URL `https://app.splitpost.ca`, and the redirect URLs include `https://app.splitpost.ca/auth/confirm` (no staging or localhost entries).
+* Authentication, Emails, SMTP Settings: custom SMTP (Resend) enabled.
 
 * **Stop if:** any value is false or a page is wrong. Do not open registration; send it to Claude.
 
