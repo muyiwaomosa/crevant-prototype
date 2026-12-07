@@ -124,7 +124,7 @@ echo "Stand-in ready: $(q "select count(*) || ' migrations, latest ' || max(vers
 run "$DIR/01-prechecks.sql"
 if [ $code -eq 0 ] && [ "$(q "select count(*) from ops.sample_post_queue")" = 0 ]; then
   pre=$(psql "$URL" -X -q -At -f "$DIR/01-prechecks.sql")
-  if jq -e '.migrations.latest == "20270124200000" and .migrations.count == 83 and .migrations.sp_act_001_all_eight and (.migrations.held_recorded | length == 0)
+  if jq -e '.migrations.latest == "20270124200000" and .migrations.count == 83 and .migrations.sp_act_001_all_eight and (.migrations.referral_auto_confirm_released | not) and (.migrations.held_recorded | length == 0)
             and .rewards.consolidated_rules_in_force and .rewards.referral_award_cp_after_handover == 10 and .rewards.loyalty_config_in_force == "loyalty-eb2-a"
             and .registration.total_cap == 103 and .registration.daily_cap == 50 and .registration.per_referrer_daily_cap == 25
             and .launch_gate.launch_founder_set and .launch_gate.gate_trigger_enabled and (.launch_gate.pilot_starts_at == null)
