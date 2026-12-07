@@ -21,8 +21,13 @@ begin
     and has_schema_privilege(r, n.oid, 'USAGE')
     and has_function_privilege(r, p.oid, 'EXECUTE')
     and not (r = 'authenticated' and n.nspname = 'public' and p.proname like 'app\_%')
-    -- The one function visitors may call (20261204000000): the read-only public preview.
-    and not (r = 'anon' and p.oid = coalesce(to_regprocedure('public.app_public_post(uuid, text)'), 0::oid));
+    -- The functions visitors may call: the read-only public preview (20261204000000), (20270119000000)
+    -- the coarse registration link status and the funnel step recorder (checked in 087), and (20270120000000)
+    -- the required member document versions (checked in 088).
+    and not (r = 'anon' and p.oid in (coalesce(to_regprocedure('public.app_public_post(uuid, text)'), 0::oid),
+                                      coalesce(to_regprocedure('public.app_registration_link_status(text)'), 0::oid),
+                                      coalesce(to_regprocedure('public.app_record_funnel_event(text, text, text)'), 0::oid),
+                                      coalesce(to_regprocedure('public.app_required_policies()'), 0::oid)));
   if bad is not null then
     raise exception 'FAIL: members can run functions they should not: %', bad;
   end if;

@@ -2,7 +2,7 @@
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { PublicPostPage } from '../public/PublicPostPage'
@@ -82,10 +82,15 @@ import {
   type PostConnectionScoreDetail,
   type TieredPost,
   type DiscoverEmptyReason,
+  type FinishJoiningInput,
+  type FinishJoiningOutcome,
+  type JoiningStatus,
+  type RegistrationOutcome,
 } from './api'
-import { MemberArea } from './MemberArea'
+import { MemberArea, joiningCode } from './MemberArea'
 import MemberRoutes from './MemberRoutes'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
+import { POLICY_UPDATED_MESSAGE } from '../public/policies/served'
 import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
 import { ModerationAppealsPage, ModerationQueuePage, ModerationReportPage } from './moderation'
 import { NoticesPage } from './governance'
@@ -150,12 +155,6 @@ afterEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
 })
-
-/** A brand-new account first sees the value-first welcome (SP-UX-002); these tests then skip it. */
-async function skipWelcome() {
-  const w = within(await screen.findByTestId('welcome'))
-  fireEvent.click(w.getByRole('button', { name: 'Skip' }))
-}
 
 // ---------------------------------------------------------------------------
 // An in-memory stand-in for the database functions, with the same rules.
@@ -251,6 +250,8 @@ function fakeApi(
   // SP-GAM-002: every new function is absent (null) unless a test sets it.
   // Policy re-acceptance (20261231200000): null (a database without it) unless a test sets a status.
   const policy = { status: null as null | { required: Record<string, string> | null; outstanding: string[] }, accepts: [] as Array<{ wording: string; versions: Record<string, string> }>, fail: null as null | string }
+  // SP-ACT-001 R1.6 (20270119000000): null (a database without it) unless a test sets a status.
+  const joining = { status: null as JoiningStatus | null, calls: [] as FinishJoiningInput[], outcome: 'active' as FinishJoiningOutcome, fail: null as null | string }
   // SP-UX-001 (20261231400000): null (a database without it) unless a test sets it.
   const ux = {
     milestones: null as MemberMilestones | null,
@@ -513,7 +514,7 @@ function fakeApi(
   const storage = { unused: 0, bytes: 0, plans: new Map<string, string>() }
   const shared = (id: string) => detailsOf(id).topics.filter((t) => detailsOf(meId).topics.includes(t)).length
   // Pilot membership (20261122000000): active unless a test says otherwise.
-  const access: { status: 'active' | 'none' | 'revoked' | 'expired' | 'attestation_required'; expiresAt: string | null } = { status: 'active', expiresAt: null }
+  const access: { status: 'active' | 'none' | 'revoked' | 'expired' | 'attestation_required'; expiresAt: string | null; registration?: RegistrationOutcome } = { status: 'active', expiresAt: null }
   // Pages on (time, id), newest first, like app_feed_page (20261130000000).
   const newestFirst = (a: { at: number; id: string }, b: { at: number; id: string }) => b.at - a.at || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0)
   const afterCursor = (p: { at: number; id: string }, c?: { createdAt: string; id: string }) =>
@@ -525,7 +526,7 @@ function fakeApi(
   const api: AppApi = {
     async accessState() {
       maybeFail('accessState')
-      return { status: access.status, expiresAt: access.expiresAt }
+      return { status: access.status, expiresAt: access.expiresAt, ...(access.registration ? { registration: access.registration } : {}) }
     },
     async attestAdult() {
       maybeFail('attestAdult')
@@ -1489,6 +1490,8 @@ function fakeApi(
     // The official account (20261225000000): not set up in these journeys
     // (src/app/official.test.tsx covers it).
     officialAccount: async () => null,
+    // Sample creators (20270121000000): none in these journeys (src/app/sampleCreators.test.tsx covers them).
+    sampleCreators: async () => [],
     officialFeed: async () => [],
     dismissOfficial: async () => undefined,
     founderOfficial: async () => null,
@@ -1814,6 +1817,18 @@ function fakeApi(
       policy.status = { required: policy.status?.required ?? null, outstanding: [] }
       return policy.status
     },
+    async joiningStatus() {
+      return joining.status
+    },
+    async finishJoining(input) {
+      joining.calls.push(input)
+      if (joining.fail) throw new AppApiError(joining.fail)
+      if (joining.outcome === 'active') {
+        access.status = 'active'
+        delete access.registration
+      }
+      return joining.outcome
+    },
     // SP-UX-001 baseline (20261231400000): not deployed unless a test sets ux.milestones.
     async myMilestones() {
       return ux.milestones ? { ...ux.milestones } : null
@@ -2102,6 +2117,7 @@ function fakeApi(
     rewards,
     gam,
     policy,
+    joining,
     ux,
     progression,
     governance,
@@ -2284,9 +2300,28 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     }
   })
 
-  it('a brand-new member first sees the five welcome cards in the founder’s words, with Back, Next, Skip, the arrow keys and a live region', async () => {
-    const { api } = fakeApi('me', { profile: { username: null, displayName: null } })
-    renderApp('/app', api)
+  it('SP-ACT-001 R1.10: a brand-new member sees no welcome cards and no tour: straight to the name step, and nothing is recorded', async () => {
+    window.localStorage.clear()
+    const f = fakeApi('me', { profile: { username: null, displayName: null } })
+    f.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
+    renderApp('/app', f.api)
+    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 2: Your name')).toBeTruthy()
+    expect(screen.queryByTestId('welcome')).toBeNull()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    // Nothing about the welcome is written: not on the account, not on this device.
+    expect(f.ux.marks).toEqual([])
+    expect(f.ux.milestones.welcomeCompletedAt).toBeNull()
+    expect(window.localStorage.getItem('splitpost.welcome.me')).toBeNull()
+  })
+
+  it('the five welcome cards, in the founder’s words, are in Help (/app/welcome), with Back, Next, Close, the arrow keys and a live region', async () => {
+    const f = fakeApi()
+    renderApp('/app/welcome', f.api)
     const welcome = await screen.findByTestId('welcome')
     const w = within(welcome)
     expect(welcome.getAttribute('role')).toBe('dialog')
@@ -2310,7 +2345,6 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(live()).toBe('Card 5 of 5')
     // No promise of income, payouts, reach or ownership.
     expect(welcome.textContent).not.toMatch(/guarantee|income|payout|\bpaid\b|\breach\b|\bown(ership)?\b|\d+\s*%|\$/i)
-    // The last card: "Welcome to Splitpost"; Back and the arrow keys move.
     fireEvent.click(w.getByRole('button', { name: 'Back' }))
     expect(title()).toBe('Make every connection count.')
     fireEvent.keyDown(welcome, { key: 'ArrowLeft' })
@@ -2318,83 +2352,9 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     fireEvent.keyDown(welcome, { key: 'ArrowRight' })
     fireEvent.keyDown(welcome, { key: 'ArrowRight' })
     expect(live()).toBe('Card 5 of 5')
-    fireEvent.click(w.getByRole('button', { name: 'Welcome to Splitpost' }))
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Set up your profile' })).toBeTruthy()
-    // Once seen, it is not shown again before setup (this device's record, before the migration).
-    cleanup()
-    renderApp('/app', api)
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
-  })
-
-  it('the welcome is once per account: recorded when finished or skipped, before setup, and not shown on a second device or after an abandoned setup', async () => {
-    window.localStorage.clear()
-    const f = fakeApi('me', { profile: { username: null, displayName: null } })
-    f.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app', f.api)
-    fireEvent.click(within(await screen.findByTestId('welcome')).getByRole('button', { name: 'Skip' }))
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    await waitFor(() => expect(f.ux.marks).toEqual(['welcome_completed']))
-    expect(f.ux.milestones.welcomeCompletedAt).not.toBeNull()
-    // Setup abandoned; a second device (no browser record): straight to setup.
-    cleanup()
-    window.localStorage.clear()
-    renderApp('/app', f.api)
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
-    // Escape on the welcome counts as finishing it too.
-    cleanup()
-    window.localStorage.clear()
-    const g = fakeApi('me', { profile: { username: null, displayName: null } })
-    g.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app', g.api)
-    fireEvent.keyDown(await screen.findByTestId('welcome'), { key: 'Escape' })
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    await waitFor(() => expect(g.ux.marks).toEqual(['welcome_completed']))
-  })
-
-  it('an existing member (welcomed on the account) never sees it, and a welcome seen on this device before the record existed is copied, not shown again', async () => {
-    window.localStorage.clear()
-    const f = fakeApi('me', { profile: { username: null, displayName: null } })
-    f.ux.milestones = { welcomeCompletedAt: '2026-11-01T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app', f.api)
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
+    fireEvent.click(w.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByRole('heading', { name: 'Help & getting started' })).toBeTruthy()
     expect(f.ux.marks).toEqual([])
-    cleanup()
-    const g = fakeApi('me', { profile: { username: null, displayName: null } })
-    g.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    window.localStorage.setItem('splitpost.welcome.me', 'seen')
-    renderApp('/app', g.api)
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
-    await waitFor(() => expect(g.ux.marks).toEqual(['welcome_completed']))
-  })
-
-  it('falls back to this device’s record when the account’s record can’t be read or written', async () => {
-    window.localStorage.clear()
-    const f = fakeApi('me', { profile: { username: null, displayName: null } })
-    f.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    f.ux.markFails = true
-    renderApp('/app', f.api)
-    fireEvent.click(within(await screen.findByTestId('welcome')).getByRole('button', { name: 'Skip' }))
-    // Setup is never held up by the record.
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(window.localStorage.getItem('splitpost.welcome.me')).toBe('seen')
-    cleanup()
-    renderApp('/app', f.api)
-    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
-    cleanup()
-    // Reading fails: this device's record decides.
-    window.localStorage.clear()
-    const g = fakeApi('me', { profile: { username: null, displayName: null } })
-    g.api.myMilestones = async () => {
-      throw new AppApiError('network')
-    }
-    renderApp('/app', g.api)
-    expect(await screen.findByTestId('welcome')).toBeTruthy()
   })
 
   it('the welcome can be replayed from Help & getting started and Your account, without changing the record', async () => {
@@ -2429,8 +2389,8 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
   it('an active member with no profile yet goes on to choose one', async () => {
     const { api } = fakeApi('me', { profile: { username: null, displayName: null } })
     renderApp('/app', api)
-    await skipWelcome()
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
+    expect(screen.queryByTestId('welcome')).toBeNull()
   })
 
   it('if the membership check itself fails, nothing is shown but an error, and no profile or member data is loaded', async () => {
@@ -2462,11 +2422,11 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
 })
 
 describe('first visit: choosing a username and display name', () => {
-  it('shows the profile is ready, validates the form, then opens the feed', async () => {
+  it('shows the profile is ready, validates the form, then opens Discover', async () => {
     const { api } = fakeApi('me', { profile: { username: null, displayName: null } })
     renderApp('/app', api)
-    await skipWelcome()
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
+    expect(screen.queryByTestId('welcome')).toBeNull()
     expect(screen.getByText('mia@example.test')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ad' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
@@ -2477,7 +2437,8 @@ describe('first visit: choosing a username and display name', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/taken/)
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mia' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    // SP-ACT-001 R1.10: first run ends on Discover (this member's details are already done, so no interests step).
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
   })
 
   it('explains when the profile has not been created yet', async () => {
@@ -2488,26 +2449,28 @@ describe('first visit: choosing a username and display name', () => {
 })
 
 describe('first-time setup and profile details (20261123000000)', () => {
-  it('a new member goes from their name to interests, about and people to follow, with progress shown, then the feed (no creator or consumer question, BL-005)', async () => {
+  it('SP-ACT-001 R1.10: a new member reaches Discover in 4 steps: the confirmation link, their name (prefilled), optional interests, Discover', async () => {
+    // Step 1, the confirmation link, signs the member in and lands on /app (auth-pages tests cover it); here the members area takes over.
     const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'new' })
     f.setDetails('c1', { identity: 'creator', bio: 'Budget recipes.', followReason: 'A new recipe every week', topics: ['food', 'music'] })
-    f.setDetails('c2', { identity: 'fan', topics: ['travel'] })
     renderApp('/app', f.api)
-    await skipWelcome()
-    expect(await screen.findByText('Step 1 of 4: Your name')).toBeTruthy()
+    // Step 2: the name. No welcome cards, no tour, no other screen before it.
+    expect(await screen.findByText('Step 1 of 2: Your name')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Set up your profile' })).toBeTruthy()
-    expect(screen.queryByText('Welcome to Splitpost')).toBeNull()
+    expect(screen.queryByTestId('welcome')).toBeNull()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mia' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    // 2. Interests straight away: nobody is asked whether they create or consume (BL-005).
+    // Step 3: interests, optional. Nobody is asked whether they create or consume (BL-005), nor intent, expertise or consents.
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'What brings you to Splitpost?' })).toBeNull()
     expect(screen.queryByRole('radio', { name: /Share my own work/ })).toBeNull()
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     const bar = screen.getByRole('progressbar', { name: 'Profile setup' })
     expect(bar.getAttribute('aria-valuenow')).toBe('2')
-    expect(screen.getByText('Choose what you love so we can help you find your people.')).toBeTruthy()
+    expect(bar.getAttribute('aria-valuemax')).toBe('2')
+    expect(screen.getByText(/Step 2 of 2: Your interests/)).toBeTruthy()
     expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
     const progress = screen.getByTestId('topic-progress')
     expect(progress.textContent).toBe('Nothing chosen yet.')
@@ -2518,31 +2481,17 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    // 4. About you, then saved once.
-    expect(await screen.findByRole('heading', { name: 'Tell people about you' })).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Short bio'), { target: { value: 'Home cook.\nToronto.' } })
-    fireEvent.change(screen.getByLabelText('Why should people follow you?'), { target: { value: 'Quick dinners' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
-
-    // 5. People to follow, shared interests first, with the existing Follow button.
-    expect(await screen.findByRole('heading', { name: 'People you might like' })).toBeTruthy()
-    expect(f.savedDetails).toEqual([{ identity: null, bio: 'Home cook. Toronto.', followReason: 'Quick dinners', topics: ['food', 'music'] }])
-    const people = await screen.findByTestId('suggested-people')
-    const first = within(people).getAllByRole('listitem')[0]
-    expect(within(first).getByRole('link', { name: 'Creator 1' })).toBeTruthy()
-    expect(within(first).getByText('Budget recipes.')).toBeTruthy()
-    expect(within(first).getByText('A new recipe every week')).toBeTruthy()
-    expect(within(first).getByText('Shares 2 of your interests')).toBeTruthy()
-    fireEvent.click(within(first).getByRole('button', { name: 'Follow Creator 1' }))
-    expect(await within(first).findByRole('button', { name: 'Following (Creator 1, tap to unfollow)' })).toBeTruthy()
-    expect(f.follows.has(f.key('me', 'c1'))).toBe(true)
-    // The last step: no "How My Split works" step after it (SP-UX-001 UX-01; the tour teaches it).
-    expect(screen.queryByRole('heading', { name: 'How My Split works' })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Go to my feed' }))
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    // Step 4: Discover. Bio, picture and people to follow are not asked on the way.
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['food', 'music'] }])
+    for (const gone of ['Tell people about you', 'People you might like', 'How My Split works']) expect(screen.queryByRole('heading', { name: gone })).toBeNull()
+    expect(screen.queryByLabelText('Short bio')).toBeNull()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    expect(screen.queryByTestId('first-run-interests')).toBeNull()
   })
 
-  it('while "Skip the rest" is saving, the step buttons wait too, so a second tap cannot change the step underneath it', async () => {
+  it('"Skip for now" is shown twice, both as full buttons; while it saves, Continue and the other Skip wait, so a second tap changes nothing', async () => {
     const f = fakeApi('me', { details: 'new' })
     let release!: () => void
     const save = f.api.saveDetails.bind(f.api)
@@ -2552,30 +2501,53 @@ describe('first-time setup and profile details (20261123000000)', () => {
     }
     renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Skip the rest' }))
-    const next = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement
+    const skips = screen.getAllByRole('button', { name: 'Skip for now' }) as HTMLButtonElement[]
+    expect(skips.map((b) => b.getAttribute('data-testid'))).toEqual(['interests-skip-top', 'interests-skip-bottom'])
+    fireEvent.click(skips[0])
+    const next = screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement
     await waitFor(() => expect(next.disabled).toBe(true))
-    expect((screen.getByRole('button', { name: 'Skip for now: your interests' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(skips[1].disabled).toBe(true)
     fireEvent.click(next)
     expect(screen.getByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     release()
-    expect(await screen.findByRole('heading', { name: 'People you might like' })).toBeTruthy()
-    expect(await screen.findByRole('button', { name: 'Go to my feed' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
   })
 
-  it('every step can be skipped: "Skip the rest" saves empty details and setup is not shown again', async () => {
+  it('Skip is one tap: with nothing picked it saves empty details, lands on Discover, and setup is not shown again', async () => {
     const f = fakeApi('me', { details: 'new' })
     const view = renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Skip the rest' }))
-    expect(await screen.findByRole('heading', { name: 'People you might like' })).toBeTruthy()
+    await screen.findByRole('button', { name: 'Tech' })
+    fireEvent.click(screen.getByTestId('interests-skip-bottom'))
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: [] }])
-    fireEvent.click(await screen.findByRole('button', { name: 'Go to my feed' }))
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
     view.unmount()
     renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('Skip keeps the interests already picked (founder decision): they are saved, setup is finished, and they stay on the profile', async () => {
+    const f = fakeApi('me', { details: 'new' })
+    const view = renderApp('/app', f.api)
+    expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    for (const t of ['Tech', 'Music']) fireEvent.click(await screen.findByRole('button', { name: t }))
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech', 'music'] }])
+    view.unmount()
+    renderApp('/app', f.api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'What are you into?' })).toBeNull()
+  })
+
+  it('a member who arrived on another page (a shared link) finishes the interests step there, not on Discover', async () => {
+    const f = fakeApi('me', { details: 'new' })
+    renderApp('/app/clique', f.api)
+    expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    await waitFor(() => expect(screen.queryByTestId('first-run-interests')).toBeNull())
+    expect(screen.queryByRole('heading', { name: 'Discover', level: 1 })).toBeNull()
   })
 
   it('interests are encouraged, not required: Continue works with none or one', async () => {
@@ -2585,13 +2557,11 @@ describe('first-time setup and profile details (20261123000000)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tech' }))
     expect(screen.getByTestId('topic-progress').textContent).toBe('1 chosen. Pick 2 more for better suggestions.')
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await screen.findByRole('heading', { name: 'Tell people about you' })
-    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
-    await screen.findByRole('heading', { name: 'People you might like' })
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech'] }])
   })
 
-  it('checks the limits before saving, and keeps the member on the step if saving fails', async () => {
+  it('checks the limit before saving, and keeps the member on the step if saving fails', async () => {
     const f = fakeApi('me', { details: 'new' })
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
@@ -2602,31 +2572,36 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(screen.getByTestId('topic-progress').textContent).toBe('5 of 5 chosen, the most you can pick.')
     // A sixth can't be chosen.
     expect((screen.getByRole('button', { name: 'Books & writing' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await screen.findByRole('heading', { name: 'Tell people about you' })
-    fireEvent.change(screen.getByLabelText('Short bio'), { target: { value: 'x'.repeat(161) } })
-    expect(screen.getByText('161/160')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Keep your bio to 160 characters/)
-    expect(f.savedDetails).toHaveLength(0)
-    fireEvent.change(screen.getByLabelText('Short bio'), { target: { value: 'Fine.' } })
     f.failures.saveDetails = new AppApiError('rate_limited')
-    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/going a little fast/)
-    expect(screen.getByRole('heading', { name: 'Tell people about you' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    expect(f.savedDetails).toHaveLength(0)
     delete f.failures.saveDetails
-    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect(await screen.findByRole('heading', { name: 'People you might like' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['food', 'money', 'tech', 'music', 'travel'] }])
   })
 
-  it('on a database without profile details, the member goes straight in and nothing new is shown', async () => {
+  it('bio and follow reason, no longer asked in first run, are in Edit profile, where Getting started points', async () => {
+    const f = fakeApi('me', { details: 'new' })
+    renderApp('/app', f.api)
+    fireEvent.click(await screen.findByTestId('interests-skip-top'))
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    cleanup()
+    renderApp('/app/profile?edit=1', f.api)
+    expect(await screen.findByLabelText('Short bio')).toBeTruthy()
+    expect(screen.getByLabelText('Why should people follow you?')).toBeTruthy()
+  })
+
+  it('on a database without profile details, the member goes straight from the name to Discover and nothing new is shown', async () => {
     const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'absent' })
     renderApp('/app', f.api)
-    await skipWelcome()
     fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'mia' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'What are you into?' })).toBeNull()
     cleanup()
     renderApp('/app/discover?face=creators', f.api)
     expect(await screen.findByRole('link', { name: 'Creator 1' })).toBeTruthy()
@@ -2699,6 +2674,34 @@ describe('first-time setup and profile details (20261123000000)', () => {
     renderApp('/app/u/creator_2', f.api)
     expect(await screen.findByRole('heading', { name: 'Creator 2' })).toBeTruthy()
     expect(screen.queryByTestId('member-about')).toBeNull()
+  })
+
+  it('SP-ACT-001 R2.5: a sample creator’s profile carries the badge and the disclosure; nobody else’s does', async () => {
+    const f = fakeApi()
+    f.api.sampleCreators = async () => [{ id: 'c1', topic: 'int.food' }]
+    renderApp('/app/u/creator_1', f.api)
+    const identity = await screen.findByTestId('profile-identity')
+    const badge = await within(identity).findByTestId('sample-creator-badge')
+    expect(badge.textContent).toBe('Sample creator, run by Splitpost: a Splitpost-managed fictional account')
+    const note = screen.getByTestId('sample-creator-disclosure')
+    expect(within(note).getByRole('link', { name: 'About sample creators' }).getAttribute('href')).toBe('/app/about/sample-creators')
+    // Following works as for anyone else.
+    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: /Follow/ })).toBeTruthy()
+    cleanup()
+    renderApp('/app/u/creator_2', f.api)
+    expect(await screen.findByRole('heading', { name: 'Creator 2' })).toBeTruthy()
+    expect(screen.queryByTestId('sample-creator-badge')).toBeNull()
+    expect(screen.queryByTestId('sample-creator-disclosure')).toBeNull()
+  })
+
+  it('SP-ACT-001 R2.5 before 20270121000000: no badge, no disclosure, and the profile is as before', async () => {
+    const f = fakeApi()
+    f.api.sampleCreators = async () => null
+    renderApp('/app/u/creator_1', f.api)
+    expect(await screen.findByRole('heading', { name: 'Creator 1' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByTestId('profile-actions').textContent).toMatch(/Follow/))
+    expect(screen.queryByTestId('sample-creator-badge')).toBeNull()
+    expect(screen.queryByTestId('sample-creator-disclosure')).toBeNull()
   })
 
   it('details are edited later from Profile: one interests picker, no creator or consumer question, and an earlier answer is kept as it was (BL-005)', async () => {
@@ -2956,22 +2959,17 @@ describe('accessible names match what is visible (WCAG 2.5.3)', () => {
 })
 
 describe('Clique confirmation (the suggestion card fix)', () => {
+  // SP-ACT-001 R1.10: the "People you might like" step left first run (Home's suggestions are compact rows with one-tap Follow);
+  // the confirmation with "Join Clique" is the same RelationshipButtons wherever it shows in full, as on a member's page.
   async function toSuggestions(f: ReturnType<typeof fakeApi>) {
     f.setDetails('c1', { topics: ['food'], followReason: 'Recipes' })
-    renderApp('/app', f.api)
-    await screen.findByRole('heading', { name: 'What are you into?' })
-    fireEvent.click(screen.getByRole('button', { name: 'Skip the rest' }))
-    await screen.findByRole('heading', { name: 'People you might like' })
-    const people = await screen.findByTestId('suggested-people')
-    return within(
-      within(people)
-        .getAllByRole('listitem')
-        .find((li) => li.textContent?.includes('Creator 1'))!,
-    )
+    renderApp('/app/u/creator_1', f.api)
+    await screen.findByRole('button', { name: 'Follow Creator 1' })
+    return within(document.body)
   }
 
   it('after adding someone, the card says "Added to your Clique!" and shows "In your Clique", and stays that way; Discover agrees after navigating', async () => {
-    const f = fakeApi('me', { details: 'new' })
+    const f = fakeApi('me')
     const card = await toSuggestions(f)
     fireEvent.click(card.getByRole('button', { name: 'Follow Creator 1' }))
     const confirmation = within(await card.findByTestId('follow-confirmation'))
@@ -2980,14 +2978,12 @@ describe('Clique confirmation (the suggestion card fix)', () => {
     const inClique = card.getByRole('button', { name: 'In your Clique (Creator 1, tap to remove)' })
     expect(inClique.textContent?.trim()).toMatch(/^In your Clique/)
     expect(inClique.querySelector('svg')).toBeTruthy() // the check mark
-    // The suggestions no longer include people you follow; the card keeps the right state anyway.
+    // It keeps the right state after the reads settle.
     await new Promise((r) => setTimeout(r, 50))
     expect(card.getByRole('button', { name: 'In your Clique (Creator 1, tap to remove)' })).toBeTruthy()
     expect(card.queryByRole('button', { name: 'Join Clique (Creator 1)' })).toBeNull()
     expect(f.clique.has(f.key('me', 'c1'))).toBe(true)
-    // After leaving setup, Discover shows the same (server) state.
-    fireEvent.click(await screen.findByRole('button', { name: 'Go to my feed' }))
-    await screen.findByRole('heading', { name: 'Home' })
+    // Discover shows the same (server) state.
     cleanup()
     renderApp('/app/discover?face=creators', f.api)
     // Discover's People card (SP-UX-003) shows the follow; the Clique choice is on the profile.
@@ -2995,7 +2991,7 @@ describe('Clique confirmation (the suggestion card fix)', () => {
   })
 
   it('a double tap sends one request; a failure shows a clear message and changes nothing', async () => {
-    const f = fakeApi('me', { details: 'new' })
+    const f = fakeApi('me')
     let calls = 0
     const add = f.api.cliqueAdd.bind(f.api)
     f.api.cliqueAdd = async (id) => {
@@ -3085,14 +3081,18 @@ describe('profile pictures (20261125000000)', () => {
     expect(f.pictures.has('me')).toBe(false)
   })
 
-  it('the About you step offers an optional photo', async () => {
+  it('first run asks for no photo (SP-ACT-001 R1.10); the optional photo is in Edit profile', async () => {
     const f = fakeApi('me', { details: 'new' })
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
+    expect(screen.queryByTestId('profile-picture-field')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await screen.findByRole('heading', { name: 'Tell people about you' })
-    const field = within(screen.getByTestId('profile-picture-field'))
-    expect(field.getByText('Profile picture (optional)')).toBeTruthy()
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    expect(screen.queryByTestId('profile-picture-field')).toBeNull()
+    cleanup()
+    renderApp('/app/profile?edit=1', f.api)
+    const field = within(await screen.findByTestId('profile-picture-field'))
+    expect(field.getByText('Profile picture')).toBeTruthy()
     expect(field.getByRole('button', { name: 'Add a photo' })).toBeTruthy()
   })
 
@@ -3104,12 +3104,11 @@ describe('profile pictures (20261125000000)', () => {
     f.follows.add(f.key('me', 'c1'))
     f.seedPost('c1', 'Still readable')
     renderApp('/app', f.api)
-    // Setup still works, including the About you step with its photo field.
+    // Setup still works: the interests step, then Discover.
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    await screen.findByRole('heading', { name: 'Tell people about you' })
-    expect(screen.getByRole('button', { name: 'Add a photo' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Go to my feed' }))
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    cleanup()
+    renderApp('/app', f.api)
     expect(await screen.findByText('Still readable')).toBeTruthy()
     expect(document.querySelector('img[src^="https://pics.test"]')).toBeNull()
     cleanup()
@@ -3599,19 +3598,17 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(screen.queryByTestId('hub-audience')).toBeNull()
   })
 
-  it('a new member sees Take the tour on Home (not the checklist) above the quiet feed; Getting started, ticked off from the server, is under Help; following quiet people says something else', async () => {
+  it('a new member sees no tour card and no checklist on Home above the quiet feed (SP-ACT-001 R1.10); Getting started, ticked off from the server, and the tour are under Help; following quiet people says something else', async () => {
     const fake = fakeApi()
     fake.rewards.points = { recognized: 0, redeemablePending: 0, redeemableApproved: 0, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 0 }
     renderApp('/app', fake.api)
-    // SP-UX-001 r2: Home's Getting started section is now one compact "Take the tour" card.
-    const offer = within(await screen.findByTestId('home-tour-entry'))
-    expect(offer.getByRole('heading', { name: 'New here? Take the tour' })).toBeTruthy()
-    expect(offer.getByRole('button', { name: 'Start' })).toBeTruthy()
-    expect(offer.getByRole('button', { name: 'Not now' })).toBeTruthy()
-    expect(screen.queryByTestId('home-guide')).toBeNull()
     expect(await screen.findByTestId('quiet-feed')).toBeTruthy()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    expect(screen.queryByTestId('home-guide')).toBeNull()
+    expect(screen.queryByText('New here? Take the tour')).toBeNull()
     cleanup()
     renderApp('/app/help', fake.api)
+    expect(await screen.findByTestId('help-tour')).toBeTruthy()
     const guide = within(await screen.findByTestId('help-getting-started'))
     expect(guide.getByRole('heading', { name: 'Getting started' })).toBeTruthy()
     const steps = (await guide.findAllByTestId(/^guide-step-/)).map((li) => li.getAttribute('data-testid'))
@@ -5623,7 +5620,7 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('Home holds the Take the tour card, not getting started (its only progress is the Score chip); the checklist is under Help', async () => {
+  it('Home holds no tour card and no getting started (its only progress is the Score chip); the checklist is under Help', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.progression.my = {
@@ -5635,8 +5632,12 @@ describe('progression (SP-PRG-001): goals, statuses and simulated earnings', () 
       earnings: { creator: money(0, 0), consumer: money(0, 0) },
     }
     renderApp('/app', fake.api)
-    // SP-UX-001 r2: Home holds the compact "Take the tour" card, not the checklist.
-    await screen.findByTestId('home-tour-entry')
+    // SP-ACT-001 R1.10: Home holds neither a tour card nor the checklist.
+    await screen.findByTestId('home-onboarding')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
     expect(screen.queryByTestId('home-guide')).toBeNull()
     // UX-09: Home keeps exactly one progress element (the Score chip); the goals are in My Split.
     expect(screen.getByTestId('home-onboarding').querySelector('[role="progressbar"]')).toBeNull()
@@ -6217,18 +6218,27 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const body = src.slice(src.indexOf('export interface AppApi'), src.indexOf('\n}\n', src.indexOf('export interface AppApi')))
     return Array.from(body.matchAll(/^ {2}([a-zA-Z]+)\(/gm)).map((m) => m[1])
   }
+  /** SP-ACT-001 R1.10: Home no longer offers the tour; it starts from Help (or Settings), and its first stop takes the member to Home. */
+  async function startFromHelp(api: AppApi) {
+    renderApp('/app/help', api)
+    fireEvent.click(await screen.findByTestId('help-tour'))
+    await waitFor(() => expect(stop()).toBe('home'))
+    await screen.findByRole('heading', { name: 'Home', level: 1 })
+  }
 
-  it('is offered once on Home; Start opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
+  it('is not offered on Home (SP-ACT-001 R1.10); Take the tour in Help opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
     fake.gam.progress = PROGRESS
     fake.gam.schedule = SCHEDULE
     renderApp('/app', fake.api)
-    const entry = await screen.findByTestId('home-tour-entry')
-    expect(entry.getAttribute('data-state')).toBe('offer')
-    expect(within(entry).getByText('One minute. Learn by doing.')).toBeTruthy()
-    fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
+    await settle()
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    cleanup()
+    await startFromHelp(fake.api)
     // A modal step dialog, labelled by the stop's title and described by its text; the page stays behind it.
     const d = dialog()
     expect(d.getAttribute('aria-modal')).toBe('true')
@@ -6278,8 +6288,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
   it('anchors fall back sensibly: the Clique row, else centred with no "isn’t showing" note; the Score chip, else My Split', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    await startFromHelp(fake.api)
     next()
     next()
     await waitFor(() => expect(stop()).toBe('connect'))
@@ -6304,10 +6313,11 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     // Something to engage with behind the tour, so a slip would show.
     await fake.api.follow('c1')
     const rec = recording(fake.api)
-    renderApp('/app', rec.api)
-    const entry = await screen.findByTestId('home-tour-entry')
+    renderApp('/app/help', rec.api)
+    const launch = await screen.findByTestId('help-tour')
+    await settle()
     const before = rec.calls.length
-    fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+    fireEvent.click(launch)
     for (let i = 0; i < 6; i++) {
       await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).not.toBe('searching'))
       const s = stop()
@@ -6333,7 +6343,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
     await waitFor(() => expect(fake.ux.marks).toEqual(['tour_completed']))
     const during = rec.calls.slice(before)
-    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|homeFeed|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
+    const writes = during.filter((m) => !/^(my|me$|feed|discover|post$|posts?[A-Z]|comments|member|topics|suggested|relationships|following|homePriority|homeFeed|unseenCreators|catchUp|savedPosts|connectionProgress|pointsSchedule|latestAward|boostOverview|features|officialFeed|officialAccount|sampleCreators|moderationAccess|feedbackAccess|photoStatus|videoStatus|mediaStatus|accessState|ownProfile|audience|supportIntent|publicPreviewsAllowed|creatorInsights|adCategories|memberShares|postInsights|coverStatus|coverLinks|avatarLinks|photoLinks|videoLinks|search|memberConnection|memberDetails|memberWebsite|memberPosts|memberCreatorTopics|myContributionInsights)/.test(m))
     expect(writes.every((m) => m === 'markMilestone' || m === 'markTourStep')).toBe(true)
     for (const m of ['like', 'unlike', 'addComment', 'repost', 'unrepost', 'shareLink', 'recordShare', 'save', 'follow', 'cliqueAdd', 'createPost', 'markViewed', 'videoSessionStart', 'adFor', 'adEvent', 'noteOpen'])
       expect(during).not.toContain(m)
@@ -6402,8 +6412,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
     fake.ux.tourProgress = { tourVersion: null, tourStep: null, tourStepAt: null, tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    await startFromHelp(fake.api)
     next()
     next()
     next()
@@ -6426,8 +6435,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     // Without the migration: this device remembers.
     window.localStorage.clear()
     const g = fakeApi()
-    renderApp('/app', g.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    await startFromHelp(g.api)
     next()
     next()
     await waitFor(() => expect(stop()).toBe('connect'))
@@ -6439,12 +6447,11 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     expect(stop()).toBe('connect')
   })
 
-  it('Exit tour and Escape record one dismissal; it is not offered again; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
+  it('Exit tour and Escape record one dismissal; nothing is shown on Home after; replays from Help and Settings never reset the record, and a later Done is recorded', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    await startFromHelp(fake.api)
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByTestId('app-tour')).toBeNull()
     expect(screen.queryByTestId('home-tour-entry')).toBeNull()
@@ -6513,8 +6520,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
   it('works by keyboard: focus stays in the dialog, arrows and buttons move, the stop is announced, Escape leaves and focus returns to the page', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
-    renderApp('/app', fake.api)
-    fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+    await startFromHelp(fake.api)
     const heading = () => card().getByRole('heading', { level: 2 })
     expect(document.activeElement).toBe(heading())
     expect(screen.getByTestId('tour-live').textContent).toBe('Tour, stop 1 of 6: Home')
@@ -6555,8 +6561,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     TOUR_STEPS[0].anchors = ['nowhere-on-this-screen']
     try {
       const fake = fakeApi()
-      renderApp('/app', fake.api)
-      fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+      await startFromHelp(fake.api)
       await waitFor(() => expect(screen.getByTestId('tour-overlay').getAttribute('data-mode')).toBe('missing'), { timeout: 3000 })
       expect(screen.queryByTestId('tour-spotlight')).toBeNull()
       expect(card().getByTestId('tour-missing')).toBeTruthy()
@@ -6574,8 +6579,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const original = window.matchMedia
     window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
     try {
-      renderApp('/app', fakeApi().api)
-      fireEvent.click(within(await screen.findByTestId('home-tour-entry')).getByRole('button', { name: 'Start' }))
+      await startFromHelp(fakeApi().api)
       const spot = await screen.findByTestId('tour-spotlight')
       expect(spot.className).not.toMatch(/transition|animate/)
       expect(screen.getByTestId('app-tour').className).not.toMatch(/animate/)
@@ -6600,14 +6604,16 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
         if (where === 'account') fake.ux.tourProgress = { tourVersion: 'interactive-1', tourStep: old, tourStepAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
         else window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: old }))
         renderApp('/app', fake.api)
-        const entry = await screen.findByTestId('home-tour-entry')
         const at = order.indexOf(now)
         if (at === 0) {
-          // Saved at the first stop: nothing to resume, the tour starts from the beginning.
+          // Saved at the first stop: nothing to resume (no card on Home); the tour starts from the beginning from Help.
+          await screen.findByRole('heading', { name: 'Home', level: 1 })
           await settle()
-          expect(entry.getAttribute('data-state')).toBe('offer')
-          fireEvent.click(within(entry).getByRole('button', { name: 'Start' }))
+          expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+          cleanup()
+          await startFromHelp(fake.api)
         } else {
+          const entry = await screen.findByTestId('home-tour-entry')
           await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
           expect(entry.textContent).toContain(`Pick up at stop ${at + 1} of 6.`)
           fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
@@ -6624,15 +6630,18 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
   })
 
-  it('an unknown version or step is ignored: the tour is offered from the start', async () => {
+  it('an unknown version or step is ignored: nothing to resume on Home, and the tour starts from the start', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
     fake.ux.tourProgress = { tourVersion: 'interactive-0', tourStep: 'share', tourStepAt: null, tourCompletedAt: null, tourDismissedAt: null }
     window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: 'nowhere' }))
     renderApp('/app', fake.api)
-    const entry = await screen.findByTestId('home-tour-entry')
+    await screen.findByRole('heading', { name: 'Home', level: 1 })
     await settle()
-    expect(entry.getAttribute('data-state')).toBe('offer')
+    expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+    cleanup()
+    await startFromHelp(fake.api)
+    expect(card().getByTestId('tour-count').textContent).toBe('Tour · 1 of 6')
   })
 })
 
@@ -8105,6 +8114,44 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     await waitFor(() => expect(metricText(z.getByTestId('hub-followers-reached'))).toBe('0'))
   })
 
+  it('20270124100000: the server suppresses small counts itself (null, people_minimum) and the hub reads exactly as before', async () => {
+    const f = fakeApi()
+    const i = creatorInsightsFixture()
+    // What the server answers for the fixture since 20270124100000: returning 4 and last week's 3 are null, sources
+    // below 5 are folded and dropped, top posts with 5 or more views stay.
+    f.intel.creator = {
+      ...i,
+      people_minimum: 5,
+      follow_source_minimum: 5,
+      attention: { ...i.attention, sources: {} },
+      retention: { ...i.retention, returning: null, connections_last_week: null },
+    }
+    renderApp('/app/insights', f.api)
+    const audience = within(await screen.findByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(audience.getByTestId('hub-followers-reached'))).toBe('6'))
+    expect(audience.getByTestId('coverage-vs-reach').textContent).toBe('6 of 10 followers saw a post.')
+    expect(metricText(audience.getByTestId('hub-returning'))).toBe('Fewer than 5')
+    expect(audience.getByTestId('follow-sources').textContent).toMatch(/Shown once at least 5 new followers come from one place/)
+    const content = within(screen.getByTestId('hub-view-content'))
+    expect(content.getByTestId('top-posts').textContent).toMatch(/Budget tips.*6 reached/)
+    expect(content.getByTestId('change-engaged').textContent).toBe('Engaged followers this week5Fewer than 5 last week')
+    cleanup()
+    // A small reach: null from the server reads Fewer than 5, with no ring or share, as a raw 3 did.
+    f.intel.creator = { ...i, people_minimum: 5, attention: { ...i.attention, reached: null }, retention: { ...i.retention, returning: null } }
+    renderApp('/app/insights', f.api)
+    const a = within(await screen.findByTestId('hub-view-audience'))
+    await waitFor(() => expect(metricText(a.getByTestId('hub-followers-reached'))).toBe('Fewer than 5'))
+    expect(metricText(a.getByTestId('hub-returning'))).toBe('Fewer than 5')
+    expect(a.queryByTestId('reach-ring')).toBeNull()
+    expect(a.queryByTestId('coverage-vs-reach')).toBeNull()
+    // The story rules never print a suppressed count or a share worked out from it.
+    const st = { ...i, people_minimum: 5, attention: { ...i.attention, reached: null }, retention: { ...i.retention, returning: null, connections_last_week: null } }
+    expect(attentionStory(st).happened).toBe('Every post was available to all 10 followers. Fewer than 5 of them saw at least one.')
+    expect(attentionStory(st).means).not.toMatch(/% of followers/)
+    expect(retentionStory(st).happened).toBe('5 followers connected with your posts this week (commented, saved, reposted, shared or opened one).')
+    expect(retentionStory(st).means).toMatch(/Fewer than 5 returned on more than one day/)
+  })
+
   it('Insights never hides a view: with nothing yet each says "Not measured yet" and how to start', async () => {
     const f = fakeApi()
     const empty = creatorInsightsFixture()
@@ -8310,12 +8357,15 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
 })
 
 describe('unified account and progressive onboarding (20261211000000, 20261212000000)', () => {
-  it('setup shows who invited you (follow only by choice), and ends there with the same first post for everyone (BL-005; no My Split step, SP-UX-001 UX-01)', async () => {
+  it('who invited you is on Discover, where first run lands (follow only by choice); Not now is remembered; no My Split step (SP-ACT-001 R1.10, BL-005)', async () => {
     const f = fakeApi('me', { details: 'new' })
     f.onb.inviter = { id: 'c1', username: 'creator_1', displayName: 'Creator 1', following: false, postingTopics: [] }
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
-    fireEvent.click(screen.getByRole('button', { name: 'Skip the rest' }))
+    // Not during first run itself.
+    expect(screen.queryByTestId('inviter-card')).toBeNull()
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
     const card = await screen.findByTestId('inviter-card')
     expect(within(card).getAllByText(/Creator 1/).length).toBeGreaterThan(0)
     expect(f.follows.has(f.key('me', 'c1'))).toBe(false)
@@ -8325,20 +8375,37 @@ describe('unified account and progressive onboarding (20261211000000, 2026121200
     expect(screen.queryByRole('heading', { name: 'How My Split works' })).toBeNull()
     expect(screen.queryByTestId('my-split-intro')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Set up my creator profile' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Write my first post' }).getAttribute('href')).toBe('/app/new')
-    expect(screen.getByRole('button', { name: 'Go to my feed' })).toBeTruthy()
+    // The same first post for everyone: from Create.
+    expect(screen.getAllByRole('link', { name: 'Create' })[0].getAttribute('href')).toBe('/app/new')
+    cleanup()
+    renderApp('/app/discover', f.api)
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(screen.queryByTestId('inviter-card')).toBeNull()
   })
 
-  it('following the inviter is one tap and is recorded', async () => {
+  it('following the inviter is one tap and is recorded; then the card is not shown again', async () => {
     const f = fakeApi('me', { details: 'new' })
     f.onb.inviter = { id: 'c1', username: 'creator_1', displayName: 'Creator 1', following: false, postingTopics: [] }
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
-    fireEvent.click(screen.getByRole('button', { name: 'Skip the rest' }))
+    fireEvent.click(screen.getByTestId('interests-skip-bottom'))
     const card = await screen.findByTestId('inviter-card')
     fireEvent.click(within(card).getByRole('button', { name: 'Follow Creator 1' }))
     expect(await within(card).findByText("You're following Creator 1.")).toBeTruthy()
     expect(f.follows.has(f.key('me', 'c1'))).toBe(true)
+    // Another device: the inviter is followed, so nothing to ask.
+    cleanup()
+    window.localStorage.clear()
+    f.onb.inviter = { ...f.onb.inviter!, following: true }
+    renderApp('/app/discover', f.api)
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(screen.queryByTestId('inviter-card')).toBeNull()
   })
 
   it('BL-005: there is no separate creator setup on Profile; publishing is guided from Create for everyone', async () => {
@@ -10420,6 +10487,36 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     )
     const signIn = await screen.findByRole('link', { name: "I'm a member: sign in" })
     expect(signIn.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
+    // R1.10 follow-up: a visitor with an invitation joins from here and lands on this post (with the share token).
+    cleanup()
+    render(
+      <AuthProvider client={null}>
+        <MemoryRouter initialEntries={[`/p/${post}?s=${TOKEN}&r=0123456789abcdef`]}>
+          <Routes>
+            <Route path="p/:id" element={<PublicPostPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    const join = await screen.findByRole('link', { name: 'Join with this invitation' })
+    expect(join.getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
+    window.localStorage.clear()
+  })
+
+  it('a new member whose confirmation link opened a shared post does first run there and lands on the post, not Discover', async () => {
+    const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'new' })
+    const id = f.seedPost('c1', 'The post they joined for')
+    renderApp(`/app/post/${id}`, f.api)
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'mia' } })
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
+    expect(screen.getByText(/pick a few interests if you like, then on to the page you opened/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tech' }))
+    fireEvent.click(screen.getByTestId('interests-skip-bottom'))
+    expect(await screen.findByText('The post they joined for')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Discover', level: 1 })).toBeNull()
+    expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech'] }])
   })
 
   it('My Split in the one-currency economy: one currency, locked until you qualify, then unlocked; no separate reward-eligible figure', async () => {
@@ -10540,6 +10637,53 @@ describe('updated policies: existing members accept a later required version (20
     fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
     expect(await screen.findByText(/were just updated\. Reload the page/)).toBeTruthy()
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+  })
+
+  // SP-ACT-001 R1.9 (founder decision D13): the app offers whichever version is required.
+  it('R1.9 deploy before the requirement: the earlier version still required is offered (kept in the app) and exactly it is accepted', async () => {
+    const { api, policy } = fakeApi()
+    const required = { ...appVersions(), rewards: '1.2-interim' }
+    policy.status = { required, outstanding: ['rewards'] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Updated Splitpost policies' })).toBeTruthy()
+    const link = within(screen.getByTestId('policy-update-rewards')).getByRole('link')
+    expect(link.textContent).toBe('Rewards Rules, version 1.2-interim')
+    expect(link.getAttribute('href')).toBe('/rewards-rules/1.2-interim')
+    expect(screen.queryByText(/documents are being updated/)).toBeNull()
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: required }])
+  })
+
+  it('R1.9 the requirement moves while the update is open: the new version is shown, unaccepted, and accepted explicitly', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: { ...appVersions(), rewards: '1.2-interim' }, outstanding: ['rewards'] }
+    const accept = api.acceptCurrentPolicies.bind(api)
+    let first = true
+    api.acceptCurrentPolicies = async (wording, versions) => {
+      if (first) {
+        first = false
+        policy.status = { required: appVersions(), outstanding: ['rewards'] }
+        throw new AppApiError('versions_changed')
+      }
+      return accept(wording, versions)
+    }
+    renderApp('/app', api)
+    fireEvent.click(await screen.findByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByText(POLICY_UPDATED_MESSAGE)).toBeTruthy()
+    const link = within(screen.getByTestId('policy-update-rewards')).getByRole('link')
+    expect(link.getAttribute('href')).toBe('/rewards-rules')
+    expect(link.textContent).toBe(`Rewards Rules, version ${appVersions().rewards}`)
+    expect(policy.accepts).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByText('Please confirm that you have read and agree to the updated documents.')).toBeTruthy()
+    expect(policy.accepts).toHaveLength(0)
+    fireEvent.click(screen.getByLabelText(/I have read and agree to the updated Rewards Rules\./))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
   })
 
   it('shows the bullet points of a text\'s "What changed" section', () => {
@@ -12260,5 +12404,156 @@ describe('the loyalty member experience (L1 to L7)', () => {
     const text = TOUR_STEPS.map((s) => s.body(f)).join(' ')
     expect(text).not.toMatch(/count five times|after 24 hours|daily limit|limits apply|Saves, meaningful comments/i)
     expect(text).toContain('You can have up to 25.')
+  })
+})
+
+describe('SP-ACT-001 R1.6: finishing joining (20270119000000)', () => {
+  const versions = () => Object.fromEntries(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version]))
+  const CODE = '0123456789abcdef'
+  beforeEach(() => window.localStorage.clear())
+
+  it('without the function (member Production before the migration), the no-access screen is as before', async () => {
+    const { api, access } = fakeApi()
+    access.status = 'none'
+    access.registration = 'link_required'
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: "Your pilot access isn't active" })).toBeTruthy()
+    expect(screen.getByTestId('no-pilot-access').getAttribute('data-registration')).toBe('link_required')
+    expect(screen.queryByTestId('finish-joining')).toBeNull()
+  })
+
+  it('documents required since sign-up, without the function, reads as try again (never as a dead end)', async () => {
+    const { api, access } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    renderApp('/app', api)
+    expect((await screen.findByTestId('no-pilot-access')).getAttribute('data-registration')).toBe('retry')
+  })
+
+  it.each(['full', 'paused', 'closed', 'referrer_limit', 'retry'] as const)('a %s claim keeps the no-access screen (nothing to finish)', async (registration) => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = registration
+    joining.status = { required: null, adultAttested: true, member: false }
+    renderApp('/app', api)
+    expect((await screen.findByTestId('no-pilot-access')).getAttribute('data-registration')).toBe(registration)
+  })
+
+  it('an account with no link enters a code, confirms 18+, accepts the current documents and is in', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'link_required'
+    joining.status = { required: versions(), adultAttested: false, member: false }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText('Enter the invitation or referral code from your link, or open the link again.')).toBeTruthy()
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: `https://splitpost.example/register/${CODE.toUpperCase()}` } })
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText('Please confirm that you are at least 18 years old and have reached the age of majority where you live.')).toBeTruthy()
+    fireEvent.click(within(box).getByTestId('finish-joining-adult'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText('Please confirm that you have read and agree to the documents.')).toBeTruthy()
+    expect(joining.calls).toHaveLength(0)
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    await waitFor(() => expect(screen.queryByTestId('finish-joining')).toBeNull())
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: versions() }])
+  })
+
+  it('documents required since sign-up: no 18+ question for an account that confirmed it, and no documents sent when none are required', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'invalid'
+    joining.status = { required: null, adultAttested: true, member: false }
+    joining.outcome = 'full'
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    expect(within(box).queryByTestId('finish-joining-adult')).toBeNull()
+    expect(within(box).queryByTestId('finish-joining-accept')).toBeNull()
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    // The claim's refusal, in the members area's words; the member stays on the step.
+    expect(await within(box).findByText('The pilot is full for now. Please try again later, or join the waitlist.')).toBeTruthy()
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: null }])
+  })
+
+  it('required versions this app does not publish: no form, a reload message', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    joining.status = { required: { ...versions(), terms: '9.9-interim' }, adultAttested: true, member: false }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    expect(within(box).getByText(/documents are being updated/)).toBeTruthy()
+    expect(within(box).queryByRole('button', { name: 'Finish joining' })).toBeNull()
+  })
+
+  it('R1.9 an earlier version still required is offered (kept in the app) and exactly it is sent', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    const required = { ...versions(), privacy: '1.1-interim' }
+    joining.status = { required, adultAttested: true, member: false }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    expect(within(box).getByRole('link', { name: 'Member Privacy Notice' }).getAttribute('href')).toBe('/member-privacy/1.1-interim')
+    expect(within(box).getByRole('link', { name: 'Terms of Service' }).getAttribute('href')).toBe('/terms')
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    await waitFor(() => expect(screen.queryByTestId('finish-joining')).toBeNull())
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: required }])
+  })
+
+  it('R1.9 the requirement moves while finishing joining: the new versions are shown, unaccepted', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    joining.status = { required: { ...versions(), privacy: '1.1-interim' }, adultAttested: true, member: false }
+    const finish = api.finishJoining.bind(api)
+    let first = true
+    api.finishJoining = async (input) => {
+      if (first) {
+        first = false
+        joining.status = { required: versions(), adultAttested: true, member: false }
+        throw new AppApiError('versions_changed')
+      }
+      return finish(input)
+    }
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    // The step is drawn again with the new versions (a fresh box).
+    expect(await screen.findByText(POLICY_UPDATED_MESSAGE)).toBeTruthy()
+    const again = screen.getByTestId('finish-joining')
+    expect(within(again).getByRole('link', { name: 'Member Privacy Notice' }).getAttribute('href')).toBe('/member-privacy')
+    expect((within(again).getByTestId('finish-joining-accept') as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(within(again).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(again).getByRole('button', { name: 'Finish joining' }))
+    await waitFor(() => expect(screen.queryByTestId('finish-joining')).toBeNull())
+    expect(joining.calls).toEqual([{ code: CODE, adult: true, policyWording: 'joining-v1', versions: versions() }])
+  })
+
+  it('documents that changed while the page was open say so', async () => {
+    const { api, access, joining } = fakeApi()
+    access.status = 'none'
+    access.registration = 'policies_required'
+    joining.status = { required: versions(), adultAttested: true, member: false }
+    joining.fail = 'versions_changed'
+    renderApp('/app', api)
+    const box = await screen.findByTestId('finish-joining')
+    fireEvent.change(within(box).getByLabelText('Invitation or referral code'), { target: { value: CODE } })
+    fireEvent.click(within(box).getByTestId('finish-joining-accept'))
+    fireEvent.click(within(box).getByRole('button', { name: 'Finish joining' }))
+    expect(await within(box).findByText("Splitpost's documents were just updated. Reload the page to see the current versions.")).toBeTruthy()
+  })
+
+  it('reads a code from a pasted link or the code alone', () => {
+    expect(joiningCode(` https://x.example/register/${CODE.toUpperCase()}/ `)).toBe(CODE)
+    expect(joiningCode(CODE)).toBe(CODE)
+    expect(joiningCode('   ')).toBeNull()
   })
 })

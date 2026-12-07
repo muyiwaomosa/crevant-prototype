@@ -742,7 +742,7 @@ function ScoreChip() {
             </span>
             {!ctx.boost && !consolidated && (
               <span
-                className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-ink-900' : 'bg-sp-accent/25')}
+                className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-ink-900' : 'bg-sp-accent/20 text-white')}
                 data-testid="connection-level"
               >
                 <span className="sr-only">Level {p.level}, </span>

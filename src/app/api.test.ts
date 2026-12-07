@@ -178,6 +178,44 @@ describe('pilot membership (20261122000000)', () => {
     expect(await missing.api.accessState()).toEqual({ status: 'none', expiresAt: null })
   })
 
+  it('a claim refused because documents became required after sign-up asks to finish joining (20270119000000)', async () => {
+    const none = { data: [{ status: 'none', expires_at: null }] }
+    const { api } = fakeClient([none, { error: { code: 'P0001', message: 'policies_not_accepted' } }])
+    expect(await api.accessState()).toEqual({ status: 'none', expiresAt: null, registration: 'policies_required' })
+  })
+
+  it('finishing joining (SP-ACT-001 R1.6): the status, and before the migration nothing to offer', async () => {
+    const ok = fakeClient([{ data: { required: { terms: '1.0' }, adult_attested: true, member: false } }])
+    expect(await ok.api.joiningStatus()).toEqual({ required: { terms: '1.0' }, adultAttested: true, member: false })
+    expect(ok.calls).toEqual([{ fn: 'app_joining_status', args: undefined }])
+    const none = fakeClient([{ data: { required: null, adult_attested: false, member: false } }])
+    expect(await none.api.joiningStatus()).toEqual({ required: null, adultAttested: false, member: false })
+    const missing = fakeClient([{ error: { code: 'PGRST202', message: 'Could not find the function public.app_joining_status without parameters in the schema cache' } }])
+    expect(await missing.api.joiningStatus()).toBeNull()
+    for (const data of [null, 'x', [1]]) expect(await fakeClient([{ data }]).api.joiningStatus()).toBeNull()
+    const failed = fakeClient([{ error: { code: 'XX000', message: 'boom' } }])
+    await expect(failed.api.joiningStatus()).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('finishing joining sends the code, the 18+ wording and the documents shown, and reads only known outcomes', async () => {
+    const { api, calls } = fakeClient([{ data: 'active' }])
+    expect(await api.finishJoining({ code: ' 0123456789ABCDEF ', adult: true, policyWording: 'joining-v1', versions: { terms: '1.0' } })).toBe('active')
+    expect(calls).toEqual([
+      {
+        fn: 'app_finish_joining',
+        args: { p_code: '0123456789abcdef', p_adult_attested: true, p_adult_wording: 'adult-v2', p_policy_wording: 'joining-v1', p_policy_versions: { terms: '1.0' } },
+      },
+    ])
+    for (const o of ['full', 'paused', 'invalid', 'referrer_limit', 'closed', 'link_required', 'not_confirmed', 'adult_required', 'revoked', 'expired'] as const) {
+      expect(await fakeClient([{ data: o }]).api.finishJoining({ code: null, adult: false, policyWording: 'joining-v1', versions: null }), o).toBe(o)
+    }
+    expect(await fakeClient([{ data: 'ACTIVE' }]).api.finishJoining({ code: null, adult: true, policyWording: 'joining-v1', versions: null })).toBe('retry')
+    const blank = fakeClient([{ data: 'link_required' }])
+    await blank.api.finishJoining({ code: '  ', adult: true, policyWording: 'joining-v1', versions: null })
+    expect(blank.calls[0].args.p_code).toBeNull()
+    await expect(fakeClient([{ error: { code: 'P0001', message: 'versions_changed' } }]).api.finishJoining({ code: 'x', adult: true, policyWording: 'joining-v1', versions: {} })).rejects.toMatchObject({ code: 'versions_changed' })
+  })
+
   it('saves the profile through app_set_profile (never a direct table update), trimmed', async () => {
     const { api, calls } = fakeClient([{ data: null }])
     await api.saveProfile({ username: ' mia ', displayName: '  Mia Chen ' })
@@ -935,6 +973,29 @@ describe('Followers / Following (UX-44, 20261231700000)', () => {
 // Production does not have yet (scripts/check-rpc-compat.mjs) degrades on the
 // exact "function not found" answer. Those without their own test elsewhere are here.
 describe('functions ahead of member Production degrade when missing', () => {
+  it('referral visibility (20270123000000): reads names and places, and is null when the function is missing', async () => {
+    const { api, calls } = fakeClient([
+      { data: { has_link: true, state: 'open', places_left_today: 3, per_link_daily: 25, shared_limit: true, joined: ['Ada', 'Ben', ''], joined_count: 2 } },
+      { data: { has_link: false, state: 'no_link', places_left_today: null, per_link_daily: 25, shared_limit: false, joined: [], joined_count: 0 } },
+      { data: { state: 'something new' } },
+      { error: missing('app_my_referral_visibility') },
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.myReferralVisibility!()).toEqual({ hasLink: true, state: 'open', placesLeftToday: 3, perLinkDaily: 25, sharedLimit: true, joined: ['Ada', 'Ben'], joinedCount: 2 })
+    expect(await api.myReferralVisibility!()).toEqual({ hasLink: false, state: 'no_link', placesLeftToday: null, perLinkDaily: 25, sharedLimit: false, joined: [], joinedCount: 0 })
+    // An answer the app doesn't know reads as not offered.
+    expect(await api.myReferralVisibility!()).toBeNull()
+    expect(await api.myReferralVisibility!()).toBeNull()
+    await expect(api.myReferralVisibility!()).rejects.toBeInstanceOf(AppApiError)
+    expect(calls[0].fn).toBe('app_my_referral_visibility')
+  })
+
+  it('the registration journey (20270119000000): finishing joining reads as not offered', async () => {
+    const { api } = fakeClient([{ error: missing('app_joining_status') }, { error: missing('app_something_else') }])
+    expect(await api.joiningStatus()).toBeNull()
+    await expect(api.joiningStatus()).rejects.toBeInstanceOf(AppApiError)
+  })
+
   it('Discover settings, the ads lifecycle, the waitlist and the official account read as absent', async () => {
     const { api } = fakeClient([
       { error: missing('app_discover_settings') },
@@ -953,6 +1014,21 @@ describe('functions ahead of member Production degrade when missing', () => {
     expect(await api.officialFeed()).toEqual([])
     expect(await api.founderOfficial()).toBeNull()
     await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('sample creators (20270121000000): null without the function, the rows mapped with it, other errors thrown', async () => {
+    const { api, calls } = fakeClient([
+      { error: missing('app_sample_creators') },
+      { data: [{ user_id: 's-1', topic: 'int.food' }, { user_id: 's-2', topic: null }, { user_id: null, topic: 'int.art' }] },
+      { error: missing('app_something_else') },
+    ])
+    expect(await api.sampleCreators()).toBeNull()
+    expect(calls[0]).toEqual({ fn: 'app_sample_creators', args: undefined })
+    expect(await api.sampleCreators()).toEqual([
+      { id: 's-1', topic: 'int.food' },
+      { id: 's-2', topic: '' },
+    ])
+    await expect(api.sampleCreators()).rejects.toBeInstanceOf(AppApiError)
   })
 
   it('Discover D7 reads (20270118100000) fall back to the legacy topics, the legacy topic posts and app_discover_people', async () => {

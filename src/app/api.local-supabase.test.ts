@@ -26,6 +26,14 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270124200000', name: 'rehearsal_acceptance_order', file: 'supabase/migrations/20270124200000_rehearsal_acceptance_order.sql', rollback: 'scripts/db/staging-rollback-rehearsal-acceptance-order.sql', phrase: 'REMOVE STAGING REHEARSAL ACCEPTANCE ORDER' },
+  { version: '20270124100000', name: 'creator_insights_thresholds', file: 'supabase/migrations/20270124100000_creator_insights_thresholds.sql', rollback: 'scripts/db/staging-rollback-creator-insights-thresholds.sql', phrase: 'REMOVE STAGING CREATOR INSIGHTS THRESHOLDS' },
+  { version: '20270124000000', name: 'founder_reporting_identity', file: 'supabase/migrations/20270124000000_founder_reporting_identity.sql', rollback: 'scripts/db/staging-rollback-founder-reporting-identity.sql', phrase: 'REMOVE STAGING FOUNDER REPORTING IDENTITY' },
+  { version: '20270123000000', name: 'referral_visibility', file: 'supabase/migrations/20270123000000_referral_visibility.sql', rollback: 'scripts/db/staging-rollback-referral-visibility.sql', phrase: 'REMOVE STAGING REFERRAL VISIBILITY' },
+  { version: '20270122000000', name: 'sample_economics_isolation', file: 'supabase/migrations/20270122000000_sample_economics_isolation.sql', rollback: 'scripts/db/staging-rollback-sample-economics.sql', phrase: 'REMOVE STAGING SAMPLE ECONOMICS' },
+  { version: '20270121000000', name: 'sample_creators', file: 'supabase/migrations/20270121000000_sample_creators.sql', rollback: 'scripts/db/staging-rollback-sample-creators.sql', phrase: 'REMOVE STAGING SAMPLE CREATORS' },
+  { version: '20270120000000', name: 'required_policy_versions', file: 'supabase/migrations/20270120000000_required_policy_versions.sql', rollback: 'scripts/db/staging-rollback-required-policy-versions.sql', phrase: 'REMOVE STAGING REQUIRED POLICY VERSIONS' },
+  { version: '20270119000000', name: 'registration_journey', file: 'supabase/migrations/20270119000000_registration_journey.sql', rollback: 'scripts/db/staging-rollback-registration-journey.sql', phrase: 'REMOVE STAGING REGISTRATION JOURNEY' },
   { version: '20270118100000', name: 'discover_eligibility', file: 'supabase/migrations/20270118100000_discover_eligibility.sql', rollback: 'scripts/db/staging-rollback-discover-eligibility.sql', phrase: 'REMOVE STAGING DISCOVER ELIGIBILITY' },
   { version: '20270118000000', name: 'reading_v3', file: 'supabase/migrations/20270118000000_reading_v3.sql', rollback: 'scripts/db/staging-rollback-reading-v3.sql', phrase: 'REMOVE STAGING READING V3' },
   { version: '20270117000000', name: 'creator_post_labels', file: 'supabase/migrations/20270117000000_creator_post_labels.sql', rollback: 'scripts/db/staging-rollback-creator-post-labels.sql', phrase: 'REMOVE STAGING CREATOR POST LABELS' },

@@ -496,9 +496,36 @@ begin
     expected := expected || array['public.app_discover_topics()', 'public.app_discover_topic_posts(text,integer)',
                                   'public.app_discover_people_cards(text,text,integer)'];
   end if;
+  -- SP-ACT-001 R2.2 (20270121000000): which authors are Splitpost-managed sample creators (members only, read only).
+  if to_regprocedure('public.app_sample_creators()') is not null then
+    expected := expected || array['public.app_sample_creators()'];
+  end if;
+  -- SP-ACT-001 R3.3 and R3.4 (20270122000000): the founder's reporting classes, sample creators and activation
+  -- measures (founder only inside; aggregates).
+  if to_regprocedure('public.app_founder_reporting_classes(integer)') is not null then
+    expected := expected || array['public.app_founder_reporting_classes(integer)', 'public.app_founder_sample_creators(integer)',
+                                  'public.app_founder_activation_measures()'];
+  end if;
+  -- SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link and places left on it today (members only, read only).
+  if to_regprocedure('public.app_my_referral_visibility()') is not null then
+    expected := expected || array['public.app_my_referral_visibility()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
+  end if;
+  -- SP-ACT-001 Release 1 (20270119000000): finishing joining and its status (signed-in accounts without membership),
+  -- the founder's funnel counts, and two functions visitors may call too: the coarse link status and the funnel step.
+  if to_regprocedure('public.app_finish_joining(text, boolean, text, text, jsonb)') is not null then
+    expected := expected || array['public.app_finish_joining(text,boolean,text,text,jsonb)', 'public.app_joining_status()',
+                                  'public.app_founder_registration_funnel(integer)', 'public.app_registration_link_status(text)',
+                                  'public.app_record_funnel_event(text,text,text)'];
+    anon_allowed := anon_allowed || array['public.app_registration_link_status(text)', 'public.app_record_funnel_event(text, text, text)'];
+  end if;
+  -- SP-ACT-001 R1.9 (20270120000000): the required member document versions, for visitors too (the register page).
+  if to_regprocedure('public.app_required_policies()') is not null then
+    expected := expected || array['public.app_required_policies()'];
+    anon_allowed := anon_allowed || array['public.app_required_policies()'];
   end if;
   -- Governance refinements (20261207000000): app_mod_enforce gains p_immediate.
   if to_regprocedure('ops.other_moderator_available(uuid, uuid)') is not null then
@@ -574,6 +601,33 @@ begin
       if position('auth.uid()' in r.prosrc) = 0 or position('ops.registration_check(v_code)' in r.prosrc) = 0
          or position('email_confirmed_at is null' in r.prosrc) = 0 or position('p_adult_attested is not true' in r.prosrc) = 0 then
         bad := bad || (r.proname || ': does not claim only through the registration check');
+      end if;
+    elsif r.proname = 'app_finish_joining' then
+      -- SP-ACT-001 R1.6 (20270119000000): membership only through the claim itself (its checks, lock and launch gate).
+      if position('auth.uid()' in r.prosrc) = 0 or position('public.app_claim_access(p_code' in r.prosrc) = 0
+         or position('email_confirmed_at' in r.prosrc) = 0 or position('p_adult_attested is not true' in r.prosrc) = 0 then
+        bad := bad || (r.proname || ': does not join only through the claim');
+      end if;
+    elsif r.proname = 'app_joining_status' then
+      -- R1.6: the caller's own state only, read only.
+      if position('auth.uid()' in r.prosrc) = 0 or r.prosrc ~* '\m(insert|update|delete)\M' then
+        bad := bad || (r.proname || ': does not read only the caller''s own state');
+      end if;
+    elsif r.proname = 'app_registration_link_status' then
+      -- R1.7: visitors, one coarse word from the registration check; no counts, reads nothing else.
+      if position('ops.registration_check(v_code)' in r.prosrc) = 0 or r.prosrc ~* '\mcount\(|\mfrom\M' then
+        bad := bad || (r.proname || ': answers more than the registration check''s coarse status');
+      end if;
+    elsif r.proname = 'app_required_policies' then
+      -- R1.9: visitors and members, exactly ops.required_policies() (the versions the hook and the claim check), nothing else.
+      if pg_catalog.btrim(regexp_replace(r.prosrc, '\s+', ' ', 'g')) <> 'select ops.required_policies();' then
+        bad := bad || (r.proname || ': answers more than the required versions');
+      end if;
+    elsif r.proname = 'app_record_funnel_event' then
+      -- R1.8: visitors and members, one allow-listed step through the switch and limits of ops.registration_funnel_record.
+      if position('ops.registration_funnel_record(p_session, p_event, p_reason)' in r.prosrc) = 0
+         or position('ops.feature_on(''registration_funnel'')' in coalesce((select prosrc from pg_catalog.pg_proc where oid = pg_catalog.to_regprocedure('ops.registration_funnel_record(text, text, text)')), '')) = 0 then
+        bad := bad || (r.proname || ': records without the switch');
       end if;
     elsif r.proname like 'app\_mod\_%' then
       -- Moderators only: membership AND an active moderator row.

@@ -126,13 +126,14 @@ async function signIn(page, email) {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${APP}/app`)
   // Profile details are not set for these accounts: skip the optional steps once.
-  const skip = page.getByRole('button', { name: 'Skip the rest' })
+  // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+  const skip = page.getByRole('button', { name: 'Skip for now' }).first()
   const home = page.getByRole('heading', { name: 'Home' })
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-    await page.getByRole('button', { name: 'Go to my feed' }).click()
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await page.goto(`${APP}/app`)
   }
   await home.waitFor()
 }
@@ -160,9 +161,28 @@ async function signIn(page, email) {
 
     // 1. Follow from the profile, join the Clique.
     await page.goto(`${APP}/app/u/${userA}`)
+    // SP-ACT-001 R2.8: this journey checks the first-follow panel itself (e2e/lib/education-moments.cjs).
+    await globalThis.educationMoments?.pause(page)
     await page.getByRole('button', { name: 'Follow Amara Rel' }).click()
     await page.getByRole('button', { name: 'Following (Amara Rel, tap to unfollow)' }).waitFor()
     check('a follow from a profile records its source', sql(`select source from social.follow_events where follower_id = '${m}' and creator_id = '${a}' and action = 'followed'`) === 'profile')
+    {
+      // SP-ACT-001 R2.8: the first follow explains following and the Clique once, in a non-modal panel.
+      const panel = page.getByRole('region', { name: /following someone new/ })
+      await panel.waitFor()
+      const text = await panel.innerText()
+      check(
+        'the first follow explains what following does and how a Clique differs, with Your Clique next (non-modal)',
+        /new posts on your Home/.test(text) && /Your Clique is different/.test(text) &&
+          (await panel.getByRole('link', { name: 'Choose your Clique' }).getAttribute('href')) === '/app/clique' &&
+          (await page.getByRole('dialog').count()) === 0,
+        text.replace(/\s+/g, ' '),
+      )
+      await screenChecks(page, 'the first follow panel')
+      await panel.getByRole('button', { name: 'Got it' }).click()
+      await panel.waitFor({ state: 'detached' })
+      await globalThis.educationMoments?.resume(page)
+    }
     await page.getByRole('button', { name: 'Join Clique (Amara Rel)' }).first().click()
     await page.getByRole('button', { name: 'In your Clique (Amara Rel, tap to remove)' }).waitFor()
     await page.reload()
@@ -194,6 +214,8 @@ async function signIn(page, email) {
     await page.goto(`${APP}/app/u/${userB}`)
     await page.getByRole('button', { name: 'Follow Bo Rel' }).click()
     await page.getByRole('button', { name: 'Following (Bo Rel, tap to unfollow)' }).waitFor()
+    await page.waitForTimeout(300)
+    check('the first follow panel shows once per account (not on the second follow)', (await page.getByRole('region', { name: /following someone new/ }).count()) === 0)
     // Posts after the follow: Bo first, then Amara (the newest).
     await rpc(tokenB, 'app_create_post', { p_body: `A new post from Bo ${RUN}` })
     await rpc(tokenA, 'app_create_post', { p_body: `A new post from Amara ${RUN}` })

@@ -113,13 +113,14 @@ async function signIn(page, email) {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(`${APP}/app`)
   // Profile details are not set for these accounts: skip the optional steps once.
-  const skip = page.getByRole('button', { name: 'Skip the rest' })
+  // SP-ACT-001 R1.10: first run's optional interests step ("Skip for now" is shown twice; one tap) lands on Discover.
+  const skip = page.getByRole('button', { name: 'Skip for now' }).first()
   const home = page.getByRole('heading', { name: 'Home' })
   await Promise.race([skip.waitFor(), home.waitFor()])
   if (await skip.isVisible().catch(() => false)) {
     await skip.click()
-    // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it (the old 'How My Split works' step is gone).
-    await page.getByRole('button', { name: 'Go to my feed' }).click()
+    await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await page.goto(`${APP}/app`)
   }
   await home.waitFor()
 }
@@ -181,7 +182,7 @@ async function signIn(page, email) {
     await page.getByTestId('public-post').waitFor()
     const text = await page.getByTestId('public-post').innerText()
     check('the preview shows the text, topic and creator', text.includes(`A preview worth sharing ${RUN}`) && text.includes('Cora Preview') && text.includes('Money & business'))
-    check('the join link carries the sharer\'s referral link', (await page.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')) === `/register/${ref}`)
+    check('the join link carries the sharer\'s referral link and this post', (await page.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')) === `/register/${ref}?next=${encodeURIComponent(`/app/post/${postId}`)}`)
     check('members can sign in and go straight to the creator', (await page.getByRole('link', { name: /sign in and follow/ }).getAttribute('href')) === `/sign-in?next=${encodeURIComponent(`/app/u/pvc${RUN}`)}`)
     await screenChecks(page, 'the public preview')
 

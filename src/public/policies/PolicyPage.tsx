@@ -1,6 +1,10 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import type { ApprovedPolicy } from './approved'
+import { Spinner } from '../auth/AuthUi'
+import { completePolicySet, type ApprovedPolicy } from './approved'
+import type { PolicyDocument } from './registry'
+import { ARCHIVED_POLICY_TEXTS, servedPolicy } from './served'
 import { PolicyText, inline, policyTitle } from './PolicyText'
 
 /**
@@ -27,6 +31,63 @@ export function PolicyPage({ policy, backTo = '/' }: { policy: ApprovedPolicy; b
         <div className="mt-6">
           <PolicyText markdown={policy.text} />
         </div>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * One version of a member document at its own address (/terms/1.0-interim):
+ * the current text, or an earlier published one kept in the app
+ * (docs/policies/interim-1.0/archive), which is what registration and the
+ * update step link to while the database still requires it (SP-ACT-001 R1.9,
+ * src/public/policies/served.ts). A version this build doesn't carry says so
+ * and links the document's own address.
+ */
+export function PolicyVersionPage({
+  doc,
+  backTo = '/',
+  current = completePolicySet(),
+  archived = ARCHIVED_POLICY_TEXTS,
+}: {
+  doc: PolicyDocument
+  backTo?: string
+  current?: ApprovedPolicy[] | null
+  archived?: Record<string, () => Promise<string>>
+}) {
+  const { version = '' } = useParams()
+  const [found, setFound] = useState<{ version: string; policy: ApprovedPolicy | null } | null>(null)
+  useEffect(() => {
+    let live = true
+    void servedPolicy(doc, version, current, archived).then((policy) => live && setFound({ version, policy }))
+    return () => {
+      live = false
+    }
+    // `current` and `archived` are fixed for the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, version])
+  if (!found || found.version !== version)
+    return (
+      <section className="px-4 py-12 sm:px-6 sm:py-20">
+        <div className="mx-auto max-w-2xl">
+          <Spinner label="Loading…" />
+        </div>
+      </section>
+    )
+  if (found.policy) return <PolicyPage policy={found.policy} backTo={backTo} />
+  return (
+    <section aria-labelledby="policy-title" className="px-4 py-12 sm:px-6 sm:py-20">
+      <div className="mx-auto max-w-2xl" data-testid={`policy-${doc.key}-version-missing`}>
+        <h1 id="policy-title" className="font-display text-[2rem] font-extrabold leading-tight tracking-[-0.02em] text-ink-900">
+          {doc.title}
+        </h1>
+        <p className="mt-4 text-[15px] text-ink-800">
+          This version isn't available here.{' '}
+          <Link to={doc.path} className="font-semibold text-brand-700 underline underline-offset-2">
+            Read the {doc.title}
+          </Link>
+          .
+        </p>
       </div>
     </section>
   )

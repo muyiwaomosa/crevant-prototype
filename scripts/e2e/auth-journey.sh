@@ -32,6 +32,8 @@ val() { node -e 'const s=JSON.parse(process.argv[1]); process.stdout.write(s[pro
 export API_URL="$(val API_URL)" MAILPIT_URL="$(val MAILPIT_URL)" DB_URL="$(val DB_URL)"
 DB_URL="$DB_URL" scripts/db/local-open-launch-gate.sh  # test databases only: the launch gate (20261129000000) starts closed
 export PUBLISHABLE_KEY="$(val PUBLISHABLE_KEY)" SERVICE_ROLE_KEY="$(val SERVICE_ROLE_KEY)"
+# SP-ACT-001 R2.8: every journey's pages close the floating education moments when they cover what a journey acts on.
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $PWD/e2e/lib/education-moments.cjs"
 case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "Refusing: API_URL is not local ($API_URL)" >&2; exit 1 ;; esac
 for _ in $(seq 1 60); do
   curl -fs "$API_URL/auth/v1/health" -H "apikey: $PUBLISHABLE_KEY" >/dev/null 2>&1 && break
@@ -87,6 +89,10 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-consumer.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-advertiser.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/stakeholder-founder.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ads-lifecycle-journey.e2e.cjs
+# SP-ACT-001 R2.5: a sample creator provisioned and published exactly as the founder's guide says (queue state put
+# back), then met by a member: the badge on the profile and Home, the disclosure, About sample creators from Help,
+# following as for anyone; retired at the end so no later journey sees it.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/sample-creators-journey.e2e.cjs
 # With every journey's data in place: back it up, restore it on the drill's own
 # throwaway server (never on this shared stack), and check counts, the
 # financial and advertising reconciliation and the member authorization audit

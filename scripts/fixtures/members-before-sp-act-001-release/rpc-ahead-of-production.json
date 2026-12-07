@@ -1,0 +1,45 @@
+{
+  "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
+  "rpcs": {
+    "app_founder_waitlist_overview": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. founderWaitlist returns null and the Control Center waitlist panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_decide": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing (founderWaitlist null). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_forget": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_registration_link_status": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.7). registrationLinkStatus (src/public/auth/linkStatus.ts) returns null on any error, so the register page shows the form and registration proceeds as before; the account creation hook and the claim still check. Tests: src/public/auth/auth-pages.test.tsx 'when the function is missing (member Production before the migration), registration proceeds exactly as before'."
+    },
+    "app_record_funnel_event": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.8). recordFunnelEvent (src/app/registrationFunnel.ts) is best effort: on PGRST202 it stops sending for the page and never affects registration. Tests: src/public/auth/auth-pages.test.tsx 'without the recording function (member Production before the migration), the page stops sending after one try'."
+    },
+    "app_joining_status": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.6). joiningStatus returns null and the members area shows the no-access screen as before (documents required since sign-up read as try again). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (registration journey); src/app/app.test.tsx 'without the function (member Production before the migration), the no-access screen is as before'."
+    },
+    "app_finish_joining": {
+      "migration": "20270119000000_registration_journey.sql",
+      "note": "Held migration (SP-ACT-001 R1.6). Called only from the finish joining step, which is shown only when app_joining_status answers (joiningStatus null otherwise). Tests: src/app/app.test.tsx 'without the function (member Production before the migration), the no-access screen is as before'."
+    },
+    "app_required_policies": {
+      "migration": "20270120000000_required_policy_versions.sql",
+      "note": "Held migration (SP-ACT-001 R1.9). requiredPolicyVersions (src/public/policies/required.ts) answers 'unknown' on PGRST202 or any error, and the register page offers the versions it publishes, exactly as before; the account creation hook still checks them. Tests: src/public/policies/served.test.tsx 'before the migration (function not found): the published versions, exactly as before'."
+    },
+    "app_sample_creators": {
+      "migration": "20270121000000_sample_creators.sql",
+      "note": "Held migration (SP-ACT-001 R2.2; badge R2.5). sampleCreators returns null, so SampleCreatorsProvider badges no one, the profile disclosure and the Help entry are hidden, and the static About sample creators page still renders; any other error also badges no one. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (sample creators); src/app/sampleCreators.test.tsx 'without the function (member Production before the migration)'."
+    },
+    "app_my_referral_visibility": {
+      "migration": "20270123000000_referral_visibility.sql",
+      "note": "Held migration (SP-ACT-001 R2.9). myReferralVisibility returns null on PGRST202 and My Split's Referrals section shows the referral counts and the link exactly as before, without the joined names or places left today. Tests: src/app/api.test.ts 'referral visibility (20270123000000)'; src/app/education.test.tsx 'referral visibility renders nothing when the function is missing'."
+    }
+  }
+}

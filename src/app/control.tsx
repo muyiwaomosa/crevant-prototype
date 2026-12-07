@@ -240,6 +240,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: "Others' follower lists",
     body: "Members see who another member follows and who follows them. Keep it off until a Member Privacy Notice that discloses it is published and required.",
   },
+  registration_funnel: {
+    title: 'Registration funnel',
+    body: 'Keeps the registration steps people reach (link opened, sign-up sent, confirmed, setup finished, refused and why) with a random id per browser tab, never an email, address or account; kept 90 days, then daily counts only. Keep it off until a Member Privacy Notice that discloses it is published and required.',
+  },
 }
 
 export function SwitchesPanel() {

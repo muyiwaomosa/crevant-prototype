@@ -89,3 +89,11 @@
 083_creator_post_labels.sql 20270117000000
 084_reading_v3.sql 20270118000000
 086_discover_eligibility.sql 20270118100000
+087_registration_journey.sql 20270119000000
+088_required_policy_versions.sql 20270120000000
+089_sample_creators.sql 20270121000000
+090_sample_economics_isolation.sql 20270122000000
+091_referral_visibility.sql 20270123000000
+092_founder_reporting_identity.sql 20270124000000
+093_creator_insights_thresholds.sql 20270124100000
+094_rehearsal_acceptance_order.sql 20270124200000

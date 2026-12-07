@@ -189,6 +189,17 @@ async function beActive(page, seconds) {
     await sleep(500)
   }
 }
+// What the register page shows once settled: the form, a link status, or closed.
+async function registerState(page) {
+  const form = page.getByTestId('register-form')
+  const unavailable = page.getByTestId('register-unavailable')
+  const closed = page.getByTestId('register-closed')
+  await Promise.race([form.waitFor(), unavailable.waitFor(), closed.waitFor()]).catch(() => {})
+  await sleep(500)
+  if (await unavailable.isVisible()) return `unavailable:${await unavailable.getAttribute('data-status')}`
+  if (await closed.isVisible()) return 'closed'
+  return (await form.isVisible()) ? 'form' : 'none'
+}
 const visible = (loc, timeout = 10000) => loc.first().waitFor({ timeout }).then(() => true, () => false)
 
 // ---------------------------------------------------------------------------
@@ -203,19 +214,29 @@ async function phaseA(browser, vp) {
     if (!REGISTER_CODE) {
       for (const n of ['1', '2', '3', '8']) record(n, vp, 'skip', 'no registration code given (REGISTER_CODE)')
     } else {
+      // The page settles once the link's status is answered (R1.7): wait for that answer, then for what it shows.
+      const answered = page.waitForResponse((r) => r.url().endsWith('/rest/v1/rpc/app_registration_link_status'), { timeout: 20000 }).catch(() => null)
       await page.goto(`${APP}/register/${encodeURIComponent(REGISTER_CODE)}`)
-      const form = page.getByTestId('register-form')
-      const unavailable = page.getByTestId('register-unavailable')
-      const closed = page.getByTestId('register-closed')
-      await Promise.race([form.waitFor(), unavailable.waitFor(), closed.waitFor()]).catch(() => {})
-      state = (await form.isVisible()) ? 'form' : (await unavailable.isVisible()) ? `unavailable:${await unavailable.getAttribute('data-status')}` : (await closed.isVisible()) ? 'closed' : 'none'
-      const notShown = `the registration form is not shown on staging (${state}); needs an open link`
+      await answered
+      state = await registerState(page)
+      const linkState = state
+      // Row 2 is the real link on staging. Rows 1, 3 and 8 need the form: while staging's registration is not open, its
+      // link status is answered "ok" in this browser only (nothing on staging changes; the sign-up request is answered
+      // locally too, row 3), and the page is opened again.
+      let formNote = ''
       await row('2', vp, page, 'link-status', async () => {
         if (state === 'form') return ['skip', 'the link is open on staging; no full or paused link to open']
         if (state === 'none') return ['fail', 'the register page showed neither the form nor a status']
         const passwords = await page.getByLabel('Password', { exact: true }).count()
         return [passwords === 0 ? 'pass' : 'fail', `${state}: told before any password field (${passwords} password fields)`]
       })
+      if (state !== 'form' && state !== 'none' && state !== 'closed') {
+        await page.route('**/rest/v1/rpc/app_registration_link_status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '"ok"' }))
+        await page.goto(`${APP}/register/${encodeURIComponent(REGISTER_CODE)}`)
+        state = await registerState(page)
+        formNote = ` (staging's link is ${linkState}; its status answered "ok" in the browser)`
+      }
+      const notShown = `the registration form is not shown on staging (${state}); needs an open link`
       await row('1', vp, page, 'register-form', async () => {
         if (state !== 'form') return ['skip', notShown]
         const f = page.getByTestId('register-form')
@@ -228,19 +249,25 @@ async function phaseA(browser, vp) {
         const policy = await f.getByLabel(/I have read and agree to the Terms of Service/).count()
         const email = await f.getByLabel('Email address', { exact: true }).count()
         const ok = email === 1 && show === 1 && confirm === 0 && name === 1 && hint && adult === 1 && (policy === 1 || boxes === 1)
-        return [ok ? 'pass' : 'fail', `email ${email}, Show ${show}, confirm password ${confirm}, name ${name}, username suggested ${hint}, 18+ ${adult}, policies ${policy}`]
+        return [ok ? 'pass' : 'fail', `email ${email}, Show ${show}, confirm password ${confirm}, name ${name}, username suggested ${hint}, 18+ ${adult}, policies ${policy}${formNote}`]
       })
       await row('8', vp, page, 'policy-versions', async () => {
         if (state !== 'form') return ['skip', notShown]
         if (!REQUIRED) return ['skip', 'no member document versions are required on staging (ops.required_policies() is null)']
-        const text = flat(await page.getByTestId('policies').innerText().catch(() => ''))
-        const shown = [...text.matchAll(/\(version ([^)]+)\)/g)].map((m) => m[1]).sort()
+        // The page reads the required versions after it opens; until then it shows the published ones.
         const required = Object.values(REQUIRED).map(String).sort()
-        return [JSON.stringify(shown) === JSON.stringify(required) ? 'pass' : 'fail', `shown ${shown.join(', ') || 'none'}; required ${required.join(', ')}`]
+        let shown = []
+        for (let i = 0; i < 30; i++) {
+          const text = flat(await page.getByTestId('policies').innerText().catch(() => ''))
+          shown = [...text.matchAll(/\(version ([^)]+)\)/g)].map((m) => m[1]).sort()
+          if (JSON.stringify(shown) === JSON.stringify(required)) break
+          await sleep(500)
+        }
+        return [JSON.stringify(shown) === JSON.stringify(required) ? 'pass' : 'fail', `shown ${shown.join(', ') || 'none'}; required ${required.join(', ')}${formNote}`]
       })
       await row('3', vp, page, 'check-your-email', async () => {
         if (state !== 'form') return ['skip', notShown]
-        if (await page.locator('iframe[src*="hcaptcha"], iframe[src*="turnstile"], [data-testid="captcha"]').count()) {
+        if (await page.locator('iframe[src*="hcaptcha"], iframe[src*="turnstile"], iframe[src*="challenges.cloudflare.com"], [data-testid="captcha"], [data-testid="auth-captcha"]').count()) {
           return ['skip', 'the security check is on: a hosted sign-up would need a person (manual)']
         }
         // The sign-up request is answered here: no account and no email are made on staging.
@@ -277,7 +304,7 @@ async function phaseA(browser, vp) {
       const box = page.getByTestId('signin-unconfirmed')
       const shown = await visible(box, 15000)
       const text = shown ? flat(await box.innerText()) : ''
-      const resend = shown ? await box.getByRole('button', { name: /Resend/ }).count() : 0
+      const resend = shown ? await box.getByRole('button', { name: /Resend|Send a new link/ }).count() : 0
       const wrong = /wrong password|invalid login/i.test(flat(await page.locator('main').innerText().catch(() => '')))
       return [shown && /Confirm your email/.test(text) && resend >= 1 && !wrong ? 'pass' : 'fail', `confirm message ${shown}, Resend ${resend}, wrong password shown ${wrong}`]
     })
@@ -293,7 +320,12 @@ async function phaseA(browser, vp) {
     await row('26', vp, cpage, 'insights-audience', async () => {
       await cpage.goto(`${APP}/app/insights`)
       await cpage.getByTestId('hub-tabs').getByRole('tab', { name: 'Audience' }).click()
-      const aud = flat(await cpage.getByTestId('hub-view-audience').innerText())
+      let aud = ''
+      for (let i = 0; i < 30; i++) {
+        aud = flat(await cpage.getByTestId('hub-view-audience').innerText())
+        if (/Followers who saw a post .*Fewer than 5/.test(aud)) break
+        await sleep(500)
+      }
       return [/Followers who saw a post .*Fewer than 5/.test(aud) ? 'pass' : 'fail', /Fewer than 5/.test(aud) ? '4 followers who saw a post read "Fewer than 5"' : 'no "Fewer than 5" for 4 viewers']
     })
     await row('22', vp, cpage, 'my-split-referrals', async () => {
@@ -379,8 +411,22 @@ async function phaseB(browser, vp) {
     }
     await row('10', vp, page, 'interests-kept', async () => {
       await page.goto(`${APP}/app/settings/discover`)
-      const list = flat(await page.getByTestId('discover-settings-interests').innerText())
-      return [picked.length === 2 && picked.every((p) => list.includes(p)) ? 'pass' : 'fail', `picked ${picked.join(' and ')}; Settings shows them: ${picked.every((p) => list.includes(p))}`]
+      const listed = page.getByTestId('discover-settings-interests')
+      const yours = page.getByTestId('yours-about')
+      await Promise.race([listed.waitFor(), yours.waitFor()]).catch(() => {})
+      if (await listed.isVisible()) {
+        const list = flat(await listed.innerText())
+        return [picked.length === 2 && picked.every((p) => list.includes(p)) ? 'pass' : 'fail', `picked ${picked.join(' and ')}; Settings shows them: ${picked.every((p) => list.includes(p))}`]
+      }
+      // With the preference switches on, Settings is Make Splitpost yours, whose About you points to the profile.
+      await yours.getByTestId('discover-settings-edit-interests').click()
+      await page.waitForURL(/\/app\/profile/)
+      const kept = []
+      for (const p of picked) {
+        const chip = page.locator('button[aria-pressed="true"]', { hasText: p })
+        if (await visible(chip, 15000)) kept.push(p)
+      }
+      return [picked.length === 2 && kept.length === 2 ? 'pass' : 'fail', `picked ${picked.join(' and ')}; Settings (Make Splitpost yours) leads to Edit profile, which shows them chosen: ${kept.length}/2`]
     })
     await row('13', vp, page, 'tune-for-you', async () => {
       // Discover visits are counted on this device; first run's landing on Discover was the first.

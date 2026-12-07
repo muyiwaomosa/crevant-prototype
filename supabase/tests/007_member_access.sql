@@ -114,6 +114,26 @@ begin
       -- Foundation v2: membership is obtained here, only through the registration check and the launch gate.
       if position('auth.uid()' in r.prosrc) = 0 or position('ops.registration_check(v_code)' in r.prosrc) = 0
          or position('email_confirmed_at is null' in r.prosrc) = 0 or position('p_adult_attested is not true' in r.prosrc) = 0 then bad := bad || r.proname; end if;
+    elsif r.proname = 'app_finish_joining' then
+      -- SP-ACT-001 R1.6 (20270119000000): membership only through the claim itself (its checks, lock and launch gate).
+      if position('auth.uid()' in r.prosrc) = 0 or position('public.app_claim_access(p_code' in r.prosrc) = 0
+         or position('email_confirmed_at' in r.prosrc) = 0 or position('p_adult_attested is not true' in r.prosrc) = 0 then bad := bad || r.proname; end if;
+    elsif r.proname = 'app_joining_status' then
+      -- R1.6: the caller's own state only; grants nothing.
+      if position('auth.uid()' in r.prosrc) = 0 or position('t.user_id = v_uid' in r.prosrc) = 0 or position('a.user_id = v_uid' in r.prosrc) = 0
+         or r.prosrc ~* '\m(insert|update|delete)\M' then bad := bad || r.proname; end if;
+    elsif r.proname = 'app_registration_link_status' then
+      -- R1.7: visitors, one coarse word from the registration check; no counts, reads nothing else.
+      if position('ops.registration_check(v_code)' in r.prosrc) = 0 or r.prosrc ~* '\mcount\(|\mfrom\M' then bad := bad || r.proname; end if;
+    elsif r.proname = 'app_record_funnel_event' then
+      -- R1.8: visitors and members, one allow-listed step through ops.registration_funnel_record (switch, limits).
+      if position('ops.registration_funnel_record(p_session, p_event, p_reason)' in r.prosrc) = 0
+         or position('ops.feature_on(''registration_funnel'')' in coalesce((select prosrc from pg_proc where oid = to_regprocedure('ops.registration_funnel_record(text, text, text)')), '')) = 0 then
+        bad := bad || r.proname;
+      end if;
+    elsif r.proname = 'app_required_policies' then
+      -- R1.9 (20270120000000): visitors and members, exactly the required document versions (ops.required_policies()), nothing else.
+      if btrim(regexp_replace(r.prosrc, '\s+', ' ', 'g')) <> 'select ops.required_policies();' then bad := bad || r.proname; end if;
     elsif r.proname like 'app\_mod\_%' then
       -- Moderation (20261124000000): membership AND moderator, through social.current_moderator().
       if position('social.current_moderator()' in r.prosrc) = 0 then bad := bad || r.proname; end if;

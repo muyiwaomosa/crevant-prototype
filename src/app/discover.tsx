@@ -18,12 +18,14 @@ import {
   type TieredPost,
   type Topic,
 } from './api'
-import { useAppApi } from './AppApiContext'
+import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { ErrorNote, MemberAvatar, PostItem, profilePath } from './components'
 import { MemberCover } from './covers'
 import { useTopicList } from './content'
 import { DiscoverGoalHint } from './journey'
-import { useFeaturesState } from './onboarding'
+import { InviterCard, useFeaturesState } from './onboarding'
+import { TuneDiscoverPrompt } from './progressive'
+import { SampleCreatorBadge } from './sampleCreators'
 import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
 import { topicIcon } from './topicIcons'
 import { OUTSIDE_INTERESTS_LABEL, forYouTiers, isActivityReason, matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
@@ -70,6 +72,7 @@ type TabKey = (typeof TABS)[number]['key']
 
 export function DiscoverPage() {
   const api = useAppApi()
+  const memberId = useMaybeMyProfile()?.profile.id
   const topics = useTopicList()
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
@@ -173,7 +176,16 @@ export function DiscoverPage() {
         ) : tab === 'creators' ? (
           <Creators topics={topics} />
         ) : (
-          <ForYou onBrowseTopics={() => choose('content')} />
+          <>
+            {/* SP-ACT-001 R1.10: first run lands here; who invited the member, then (after a few visits) Tune For you. */}
+            {memberId && (
+              <div className="mb-3 empty:hidden">
+                <InviterCard memberId={memberId} />
+              </div>
+            )}
+            <TuneDiscoverPrompt />
+            <ForYou onBrowseTopics={() => choose('content')} />
+          </>
         )}
       </div>
     </>
@@ -768,6 +780,8 @@ function PersonCard({ person, source, onChange }: { person: DiscoverPersonCard; 
             person.displayName
           )}
         </h3>
+        {/* SP-ACT-001 R2.5: short on the narrow card; the accessible name keeps "run by Splitpost". */}
+        <SampleCreatorBadge memberId={person.id} short />
         {shown.length > 0 && (
           <ul className="flex max-w-full flex-wrap justify-center gap-1" aria-label="Posts about" data-testid="person-topics">
             {shown.map((t) => {

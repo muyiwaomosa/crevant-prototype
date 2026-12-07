@@ -172,7 +172,7 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
-      - name: Read the run's inputs (the creator's referral link, required documents, a sample creator)
+      - name: Read the run's inputs (the creator's referral link, required documents, a sample creator, the seeded one first)
         id: inputs
         if: inputs.suite != 'sql'
         env:
@@ -189,7 +189,8 @@ jobs:
             echo "sample=$(q "select p.username || ' ' || x.id from ops.managed_accounts m join public.profiles p on p.id = m.user_id
                               join lateral (select s.id from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
                                             order by s.created_at desc limit 1) x on true
-                              where m.kind = 'sample_creator' and m.retired_at is null order by m.topic limit 1")"
+                              where m.kind = 'sample_creator' and m.retired_at is null
+                              order by p.username = 'acceptance_sample' desc, m.topic limit 1")"
           } >> "$GITHUB_OUTPUT"
 
       - name: Run the hosted browser acceptance
@@ -218,9 +219,11 @@ jobs:
         run: |
           set -euo pipefail
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
-          left="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select count(*) from auth.users where email like '%@staging-acceptance.invalid' or raw_user_meta_data ->> 'staging_acceptance' = 'true'")"
+          left="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select (select count(*) from auth.users where email like '%@staging-acceptance.invalid' or raw_user_meta_data ->> 'staging_acceptance' = 'true')
+                                                                                   + (select count(*) from public.profiles where username = 'acceptance_sample')
+                                                                                   + (select count(*) from ops.sample_post_queue where content_key = 'staging-acceptance-sample')")"
           if [ "$left" != 0 ]; then
-            echo "::error::$left acceptance account(s) are still on staging after removal. Run this workflow again, or scripts/db/staging-acceptance-accounts.sql with -v mode=remove."
+            echo "::error::$left acceptance account(s) or sample creator record(s) are still on staging after removal. Run this workflow again, or scripts/db/staging-acceptance-accounts.sql with -v mode=remove."
             exit 1
           fi
           echo "No acceptance account remains on staging."

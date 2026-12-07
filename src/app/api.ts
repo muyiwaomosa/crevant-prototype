@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
+import { isMissingFunction } from './missingFunction'
+// Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
+export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
@@ -160,6 +163,39 @@ export type ReferralJourney = {
   qualifiedPendingReview: number
   pointsAwarded: number
   rejected: number
+}
+
+/**
+ * SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link (display names of members the
+ * member may see, newest first) and the places left on it today. Overall limits only as the state and one boolean.
+ */
+export type ReferralVisibility = {
+  hasLink: boolean
+  state: 'open' | 'paused' | 'closed' | 'full' | 'referrer_limit' | 'no_link'
+  /** 0 unless open; null without a link. */
+  placesLeftToday: number | null
+  perLinkDaily: number
+  /** Fewer places are left across Splitpost today than on the link. */
+  sharedLimit: boolean
+  joined: string[]
+  joinedCount: number
+}
+const REFERRAL_VISIBILITY_STATES: ReadonlyArray<ReferralVisibility['state']> = ['open', 'paused', 'closed', 'full', 'referrer_limit', 'no_link']
+export function toReferralVisibility(data: unknown): ReferralVisibility | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const state = REFERRAL_VISIBILITY_STATES.find((s) => s === r.state)
+  if (!state) return null
+  const left = r.places_left_today
+  return {
+    hasLink: r.has_link === true,
+    state,
+    placesLeftToday: left === null || left === undefined ? null : Math.max(0, Number(left) || 0),
+    perLinkDaily: Math.max(0, Number(r.per_link_daily ?? 0) || 0),
+    sharedLimit: r.shared_limit === true,
+    joined: Array.isArray(r.joined) ? r.joined.filter((n): n is string => typeof n === 'string' && n.trim() !== '') : [],
+    joinedCount: Math.max(0, Number(r.joined_count ?? 0) || 0),
+  }
 }
 
 export type ReferralReview = { awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string }
@@ -433,7 +469,17 @@ export type AccessStatus = 'active' | 'none' | 'revoked' | 'expired' | 'attestat
  * the automatic claim through a registration link: why the account has no
  * membership yet. 'retry' means the claim itself failed; the next load tries again.
  */
-export type RegistrationOutcome = 'link_required' | 'not_confirmed' | 'invalid' | 'paused' | 'closed' | 'full' | 'referrer_limit' | 'retry'
+export type RegistrationOutcome =
+  | 'link_required'
+  | 'not_confirmed'
+  | 'invalid'
+  | 'paused'
+  | 'closed'
+  | 'full'
+  | 'referrer_limit'
+  /** The claim was refused because documents became required after sign-up (policies_not_accepted): finish joining accepts them (20270119000000). */
+  | 'policies_required'
+  | 'retry'
 export type AccessState = { status: AccessStatus; expiresAt: string | null; preGate?: true; registration?: RegistrationOutcome }
 
 /** The wording version of the 18+ confirmation shown in the app and at registration. */
@@ -631,16 +677,30 @@ export interface CampaignReport {
 /** Intelligence (20261210000000). Aggregates only; every figure says whether it is actual or simulated. */
 export interface CreatorInsights {
   days: number
+  /**
+   * Since 20270124100000 the server suppresses small counts of people as the app shows them: reached, returning and
+   * the connections are null from 1 to people_minimum - 1 ("Fewer than 5"); absent before that migration.
+   */
+  people_minimum?: number
+  /** Since 20270124100000: the minimum the server folded sources with (ops.follow_source_minimum). */
+  follow_source_minimum?: number
   attention: {
     followers: number
     new_followers: number
     new_followers_before: number
     sources: Record<string, number>
-    reached: number
+    reached: number | null
     posts: number
     top_posts: Array<{ id: string; excerpt: string; topic: string | null; views: number; comments: number; saves: number; reposts: number; shares: number }>
   }
-  retention: { followers: number; active_supporters: number; clique: number; returning: number; connections_this_week: number; connections_last_week: number }
+  retention: {
+    followers: number
+    active_supporters: number
+    clique: number
+    returning: number | null
+    connections_this_week: number | null
+    connections_last_week: number | null
+  }
   money: {
     actual_income_cents: number
     simulated_by_month: Array<{ month: string; creator_cents: number }>
@@ -857,6 +917,8 @@ export type SwitchFeature =
   | 'profile_reposts'
   | 'post_viewer_counts'
   | 'follow_lists_public'
+  /** SP-ACT-001 R1.8 (20270119000000): registration funnel steps are kept (created off). */
+  | 'registration_funnel'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1057,6 +1119,16 @@ export interface WaitlistOverview {
 }
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
+
+/**
+ * An active Splitpost-managed sample creator (SP-ACT-001 R2.2, 20270121000000):
+ * a fictional account run by Splitpost, badged wherever it appears (R2.5).
+ */
+export interface SampleCreator {
+  id: string
+  /** Its primary topic (an int.* subject id). */
+  topic: string
+}
 
 /** The official Splitpost account (20261225000000). */
 export interface OfficialAccount {
@@ -1313,10 +1385,16 @@ export interface AppApi {
   /** Null when profile scores are switched off, for anyone not authorized, or before the function exists. */
   memberConnection(memberId: string): Promise<MemberConnection | null>
   myReferralJourney(): Promise<ReferralJourney | null>
+  /** SP-ACT-001 R2.9 (20270123000000): who joined through my link and places left today; null before the migration. */
+  myReferralVisibility?(): Promise<ReferralVisibility | null>
   /** 20261231200000: the member document versions required now, and which the member hasn't accepted (null before the migration). */
   myPolicyStatus(): Promise<PolicyStatus | null>
   /** 20261231200000: accepts exactly the required versions the member was shown. */
   acceptCurrentPolicies(wording: string, versions: Record<string, string>): Promise<PolicyStatus>
+  /** SP-ACT-001 R1.6 (20270119000000): what finishing joining asks; null before the migration (the no-access screen stays as it was). */
+  joiningStatus(): Promise<JoiningStatus | null>
+  /** R1.6: records the 18+ confirmation and the current documents as given now, and claims membership through the link. */
+  finishJoining(input: FinishJoiningInput): Promise<FinishJoiningOutcome>
   /** SP-UX-001 (20261231400000). Works before setup (profile may be incomplete). Null before the migration. */
   myMilestones(): Promise<MemberMilestones | null>
   /** Records a milestone the first time only (a replay never moves it); returns all of them. */
@@ -1454,6 +1532,11 @@ export interface AppApi {
   founderWaitlistReplace(invitationId: string): Promise<WaitlistBridgeResult>
   /** The official account (20261225000000): null before it is set up or before the migration. */
   officialAccount(): Promise<OfficialAccount | null>
+  /**
+   * The active Splitpost-managed sample creators (app_sample_creators, 20270121000000), for their badge.
+   * Null on a database without the function (member Production before the migration): no badge.
+   */
+  sampleCreators(): Promise<SampleCreator[] | null>
   /** The member's own official items (welcome first, then newest delivery); [] before the migration. */
   officialFeed(): Promise<OfficialItem[]>
   dismissOfficial(postId: string): Promise<void>
@@ -1943,6 +2026,18 @@ export function isMissingRequestIdVersion(error: { code?: string; message?: stri
 /** Reads app_my_progress (20261217000000). Amounts are SIMULATED cents. */
 /** The member documents (20261231200000): the required versions, and the ones this member still has to accept. */
 export type PolicyStatus = { required: Record<string, string> | null; outstanding: string[] }
+/** SP-ACT-001 R1.6 (20270119000000): an account without membership finishing an interrupted registration. */
+export type JoiningStatus = { required: Record<string, string> | null; adultAttested: boolean; member: boolean }
+export type FinishJoiningInput = { code: string | null; adult: boolean; policyWording: string; versions: Record<string, string> | null }
+/** The claim's answers (RegistrationOutcome), 'active', the end of an earlier membership, or no 18+ confirmation. */
+export type FinishJoiningOutcome = RegistrationOutcome | 'active' | 'revoked' | 'expired' | 'adult_required'
+const FINISH_JOINING_OUTCOMES: FinishJoiningOutcome[] = ['active', 'revoked', 'expired', 'adult_required', 'link_required', 'not_confirmed', 'invalid', 'paused', 'closed', 'full', 'referrer_limit']
+export function toJoiningStatus(x: unknown): JoiningStatus {
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+  const req = r.required && typeof r.required === 'object' && !Array.isArray(r.required) ? (r.required as Record<string, unknown>) : null
+  const required = req ? Object.fromEntries(Object.entries(req).filter((e): e is [string, string] => typeof e[1] === 'string')) : null
+  return { required, adultAttested: r.adult_attested === true, member: r.member === true }
+}
 
 export function toPolicyStatus(x: unknown): PolicyStatus {
   const r = (x ?? {}) as Record<string, unknown>
@@ -2380,10 +2475,11 @@ export function toTourProgress(x: unknown): TourProgress {
 }
 
 /**
- * app_creator_insights' top posts carry raw per-post view counts without the
- * viewer threshold (20261214000000, unchanged). Until the hub reads
- * myTopPosts, a post with fewer views than the threshold is left out, so no
- * figure below it ever reaches a screen.
+ * app_creator_insights' top posts carried raw per-post view counts without the
+ * viewer threshold (20261214000000). Until the hub reads myTopPosts, a post
+ * with fewer views than the threshold is left out, so no figure below it ever
+ * reaches a screen. Since 20270124100000 the server leaves them out itself
+ * with the same threshold; this stays for a server without that migration.
  */
 export const VIEWER_THRESHOLD = 5
 export function withThresholdedTopPosts(i: CreatorInsights): CreatorInsights {
@@ -2519,12 +2615,6 @@ export function toMemberConnection(data: unknown): MemberConnection | null {
     nextThreshold: numOrNull(r.next_threshold),
     progressPct: pct(r.progress_pct),
   }
-}
-
-export function isMissingFunction(error: { code?: string; message?: string } | null | undefined, fn: string): boolean {
-  if (!error || error.code !== 'PGRST202') return false
-  const m = /^Could not find the function public\.([a-z_]+)(?:\(| without parameters)/.exec(error.message ?? '')
-  return !!m && m[1] === fn
 }
 
 const asSupportChoice = (v: unknown): SupportChoice | null => (SUPPORT_CHOICES.some((c) => c.value === v) ? (v as SupportChoice) : null)
@@ -2991,6 +3081,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (claim.error) {
         // Before that migration there is nothing to claim: as before.
         if (isMissingFunction(claim.error, 'app_claim_access')) return { status, expiresAt }
+        // Documents became required after this account signed up (20261229000000's membership trigger):
+        // finishing joining accepts them (20270119000000).
+        if (claim.error.message === 'policies_not_accepted') return { status, expiresAt, registration: 'policies_required' }
         return { status, expiresAt, registration: 'retry' }
       }
       if (claim.data === 'active') {
@@ -3873,6 +3966,27 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     async acceptCurrentPolicies(wording, versions) {
       return toPolicyStatus(await rpc<unknown>('app_accept_current_policies', { p_wording: wording, p_versions: versions }))
     },
+    async joiningStatus() {
+      const { data, error } = await client.rpc('app_joining_status')
+      if (error) {
+        if (isMissingFunction(error, 'app_joining_status')) return null
+        throw toAppError(error)
+      }
+      // An answer that isn't the status object (never from the function) reads as "not offered": the screen stays as it was.
+      return data && typeof data === 'object' && !Array.isArray(data) ? toJoiningStatus(data) : null
+    },
+    async finishJoining({ code, adult, policyWording, versions }) {
+      const data = await rpc<unknown>('app_finish_joining', {
+        p_code: code && code.trim() ? code.trim().toLowerCase() : null,
+        p_adult_attested: adult,
+        p_adult_wording: ADULT_WORDING_VERSION,
+        p_policy_wording: policyWording,
+        p_policy_versions: versions,
+      })
+      const outcome = FINISH_JOINING_OUTCOMES.find((o) => o === data) ?? 'retry'
+      if (outcome === 'active') forgetRegistrationCode()
+      return outcome
+    },
     async myMilestones() {
       const { data, error } = await client.rpc('app_my_milestones')
       if (error) {
@@ -4149,6 +4263,14 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         pointsAwarded: num(r.points_awarded as number),
         rejected: num(r.rejected as number),
       }
+    },
+    async myReferralVisibility() {
+      const { data, error } = await client.rpc('app_my_referral_visibility')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_referral_visibility')) return null
+        throw toAppError(error)
+      }
+      return toReferralVisibility(data)
     },
     async myPointsHistory(before) {
       const rows = await rpc<Array<Record<string, unknown>>>('app_my_points_history', { p_before: before ?? null, p_limit: 30 })
@@ -4518,6 +4640,16 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       const r = ((data ?? []) as Array<Record<string, unknown>>)[0]
       return r ? { id: String(r.id), username: String(r.username), displayName: String(r.display_name) } : null
+    },
+    async sampleCreators() {
+      const { data, error } = await client.rpc('app_sample_creators')
+      if (error) {
+        if (isMissingFunction(error, 'app_sample_creators')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>)
+        .filter((r) => typeof r.user_id === 'string' && r.user_id !== '')
+        .map((r) => ({ id: String(r.user_id), topic: typeof r.topic === 'string' ? r.topic : '' }))
     },
     async officialFeed() {
       const { data, error } = await client.rpc('app_official_feed')

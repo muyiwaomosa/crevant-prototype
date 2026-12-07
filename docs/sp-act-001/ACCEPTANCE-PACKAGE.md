@@ -35,7 +35,7 @@ No other decision is open. Everything else in this package is either done or a p
 | Step | Who | What | Evidence |
 |---|---|---|---|
 | 1 | Claude | Merge the staging reconciliation (F4) and the F13 and safeguard changes into `staging` | PRs green, squash merged |
-| 2 | Claude (standing staging authorization, [RELEASE-GOVERNANCE.md](../RELEASE-GOVERNANCE.md)) | **Deploy database to staging**: run `plan` then `apply` from the staging tip, as in [STAGING-APPLY.md](STAGING-APPLY.md) section 1. Expect exactly the seven migrations in section 4 | Workflow runs |
+| 2 | Claude (standing staging authorization, [RELEASE-GOVERNANCE.md](../RELEASE-GOVERNANCE.md)) | **Deploy database to staging**: run `plan` then `apply` from the staging tip, as in [STAGING-APPLY.md](STAGING-APPLY.md) section 1. Expect exactly the eight migrations in section 4 | Workflow runs |
 | 3 | Claude | The autonomous checks in section 5 (group A), against the staging tip | Recorded in section 12 |
 | 4 | **Founder** | Hosted staging validation: section 5, group B (about 45 minutes, phone and laptop). For F3, first verify alias delivery and set up one sample creator (section 6) | P0 to P2 notes to Claude |
 | 5 | Claude | Fix anything found: a reviewed PR into `staging`, then back to step 2 only if a migration changed | |
@@ -91,10 +91,19 @@ Two history-pinned guard tests were extended so later held work counts as "writt
 | `20270123000000_referral_visibility` | R2.9 |
 | `20270124000000_founder_reporting_identity` | F13 |
 | `20270124100000_creator_insights_thresholds` | Viewed-state safeguard fix (section 9) |
+| `20270124200000_rehearsal_acceptance_order` | Row 23 defect fix: the synthetic settlement rehearsal records policy acceptances before membership (a staging and test function that refuses member Production) |
 
 **Stay held, not part of SP-ACT-001:** `20261223000000` and `20261224000000` (waitlist handoff), `20261226000000` (UX-004-05) and `20261227000000` (SP-UX-004).
 
-The release PR moves the seven lines above from the held list to the independent list, keeping a fixture of the hold before it, exactly as #219 did. The Production `plan` must then list exactly those seven. If it lists anything else, stop.
+The release PR moves the eight lines above from the held list to the independent list, keeping a fixture of the hold before it, exactly as #219 did. The Production `plan` must then list exactly those eight. If it lists anything else, stop.
+
+**Reviewed view exception (founder decision, December 7, 2026, option a).** `20270121000000` replaces the two member views `social.listed_members` and `social.visible_members` to add active sample creators. The guard rule "only a function may be replaced" allows exactly this migration and these two views, and nothing else. Review findings:
+* each new definition is the earlier one (`20261225000000`) word for word, plus one union branch for active sample creators (`kind = 'sample_creator'`, not retired), with the same three columns;
+* in `visible_members` that branch applies the same block and suspension rules as the official account;
+* both views stay revoked from public, anon and authenticated (members reach them only through definer functions), and the migration grants nothing and sets no view options;
+* `ops.managed_accounts` has row security on and is revoked from every API role.
+
+`scripts/members-workflows.test.mjs` pins these facts, so any change to either view fails the guard again.
 
 ## 5. Acceptance checks: who runs what
 
@@ -109,7 +118,7 @@ The release PR moves the seven lines above from the held list to the independent
 | Member surface audit | `scripts/db/audit/member-surface-checks.sql` | No new member function beyond the reviewed ones |
 | Content | `node scripts/sample-content-check.mjs`; loader dry run with trial start dates | F2 batches load |
 | Policy texts | Policy version check; the F1 wording present in all three places | F1 |
-| Post-apply plan review | Read the staging `plan` and `apply` logs the founder runs | Step 2 lists exactly the seven |
+| Post-apply plan review | Read the staging `plan` and `apply` logs the founder runs | Step 2 lists exactly the eight |
 
 ### Group B: founder, hosted staging
 

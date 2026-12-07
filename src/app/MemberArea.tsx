@@ -11,10 +11,9 @@ import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
-import { displayNameProblem, messageFor, usernameProblem, type AppApi, type MyDetails, type RegistrationOutcome } from './api'
-import { DetailsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
-import { PreferencesSetup } from './memberSetup'
-import { preferencesFlowFor } from './preferencesModel'
+import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
+import { InterestsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
+import { LIFTED_TOPIC_LIMIT, preferencesFlowFor } from './preferencesModel'
 import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
@@ -27,16 +26,29 @@ import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
 import { ConnectionProvider } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
-import { WelcomeIntro, markWelcomeSeen, welcomeSeen } from './welcome'
 import { TourProvider, TourSandboxProvider } from './tour'
+import { EducationMoments, EducationProvider } from './education'
 import { OfficialProvider } from './officialContext'
+import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
+import { REGISTRATION_MESSAGES } from './registrationMessages'
+import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
+import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
+import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
+import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
+import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
  * it). Until a member has chosen a username and display name, every page
- * shows the setup step instead. /app/account (SP-UX-001 UX-16) is in this
+ * shows the setup step instead.
+ *
+ * First run (SP-ACT-001 R1.10, progressive onboarding) is four steps: the
+ * confirmation link, the name (prefilled from registration), one optional
+ * interests screen, then Discover. No welcome cards and no tour on the way:
+ * both stay under Help. Intent, what you share and the optional consents are
+ * asked later, where they matter (progressive.tsx). /app/account (SP-UX-001 UX-16) is in this
  * area's shell once the member can use the app; before that (no pilot
  * access, setup not finished) it stands alone, so members can always reach
  * sign-out.
@@ -73,6 +85,10 @@ function Gate() {
   if (status.kind === 'no_access' && status.access.status === 'attestation_required') return <ConfirmAdult onConfirmed={reload} />
   if (status.kind === 'no_access') {
     const s = status.access.status
+    const r = status.access.registration
+    // SP-ACT-001 R1.6: an account that never finished joining (no link, a link no longer valid, or documents
+    // required since it signed up) finishes here, when the database offers it.
+    if (s === 'none' && (r === 'link_required' || r === 'invalid' || r === 'policies_required')) return <FinishJoining registration={r} onJoined={reload} />
     return <NoPilotAccess status={s === 'attestation_required' ? 'none' : s} registration={status.access.registration} onRetry={reload} />
   }
   if (status.kind === 'access_error') {
@@ -96,21 +112,19 @@ function Gate() {
       </Frame>
     )
   }
-  if (status.kind === 'incomplete') {
-    // SP-UX-001 UX-01: the welcome comes once per account, right before setup.
-    return (
-      <WelcomeFirst id={status.profile.id}>
-        <SetupProfile onSaved={reload} />
-      </WelcomeFirst>
-    )
-  }
+  // SP-ACT-001 R1.10: straight to the name step; the welcome cards are no longer part of first run (Help replays them).
+  if (status.kind === 'incomplete') return <SetupProfile onSaved={reload} />
   return (
     <ProfileProvider value={{ profile: status.profile, refresh: reload }}>
+      {/* SP-ACT-001 R2.8: notes real follows for the first-follow moment (outside the tour's sandbox, so tour follows never count). */}
+      <EducationProvider>
       {/* SP-UX-001 UX-21: while the tour is open, nothing below writes to the server (tour.tsx). */}
       <TourSandboxProvider>
       {/* Terms section 14 (20261231200000): a required document version not yet accepted comes first. */}
       <PolicyGate>
       <OfficialProvider>
+      {/* SP-ACT-001 R2.5: who the Splitpost-managed sample creators are, read once, for their badge. */}
+      <SampleCreatorsProvider>
       <AvatarProvider>
       <PostMetaProvider>
         <FirstTimeSetup>
@@ -139,73 +153,36 @@ function Gate() {
         </FirstTimeSetup>
       </PostMetaProvider>
       </AvatarProvider>
+      </SampleCreatorsProvider>
       </OfficialProvider>
       </PolicyGate>
       </TourSandboxProvider>
+      </EducationProvider>
     </ProfileProvider>
   )
 }
 
-/**
- * The welcome, once per account (SP-UX-001 UX-01). The account's record
- * (app_my_milestones) decides; this device's record is the fallback where the
- * server has none yet (null before the migration, or unreachable). Finishing
- * or skipping records it straight away, before setup starts, on the account
- * and on this device, so an abandoned setup never shows it again, on any
- * device. A welcome seen on this device before the account had a record is
- * copied to the account rather than shown twice.
- */
-export function WelcomeFirst({ id, children }: { id: string; children: ReactNode }) {
-  const api = useAppApi()
-  const [show, setShow] = useState<boolean | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    const local = welcomeSeen(id)
-    api.myMilestones().then(
-      (m) => {
-        if (!live) return
-        if (m === null) return setShow(!local)
-        if (!m.welcomeCompletedAt && local) void api.markMilestone('welcome_completed').catch(() => undefined)
-        setShow(!m.welcomeCompletedAt && !local)
-      },
-      () => live && setShow(!local),
-    )
-    return () => {
-      live = false
-    }
-  }, [api, id])
-  if (show === undefined)
-    return (
-      <Frame>
-        <Spinner label="Checking your profile…" />
-      </Frame>
-    )
-  if (show)
-    return (
-      <WelcomeIntro
-        onDone={() => {
-          markWelcomeSeen(id)
-          setShow(false)
-          // Best effort: this device's record covers a failed write.
-          void api.markMilestone('welcome_completed').catch(() => undefined)
-        }}
-      />
-    )
-  return <>{children}</>
-}
+/** Home, where a member who signs in lands; first run moves on from here to Discover. */
+const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
 
 /**
- * The rest of first-time setup (identity, interests, about you, people to
- * follow), shown once, after the name step. Everything in it is optional, and
- * it never blocks the app: on a database without profile details, or if the
- * details can't be loaded, the member goes straight in.
+ * The rest of first run (SP-ACT-001 R1.10): one optional interests screen,
+ * shown once, after the name step, then Discover, or the page the member was
+ * going to when they joined (a shared post or profile: the confirmation link
+ * opens it, src/auth/joiningDestination.ts). Skip is one tap and still
+ * finishes setup, keeping any interests already picked on the screen (the
+ * details are saved, so the screen never comes back). It never blocks the app: on a database without profile details, or
+ * if the details can't be loaded, the member goes straight in. The 08
+ * switches (focus_areas, member_preferences) still decide the interest limit;
+ * their other questions are asked in context, never here.
  */
 function FirstTimeSetup({ children }: { children: ReactNode }) {
   const api = useAppApi()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [details, setDetails] = useState<MyDetails | null | undefined>(undefined)
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
-  // SP-MVP-EXT-001 (08 revision 3): the new flow only while its switches are on; otherwise BL-005, unchanged.
   const features = useFeaturesState()
   const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
@@ -232,8 +209,17 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
           <Spinner label="Getting things ready…" />
         </Frame>
       )
-    if (flow) return <PreferencesSetup initial={details} flow={flow} onDone={() => setDone(true)} />
-    return <DetailsSetup initial={details} onDone={() => setDone(true)} />
+    return (
+      <InterestsSetup
+        initial={details}
+        lifted={flow ? { max: LIFTED_TOPIC_LIMIT } : undefined}
+        onDone={() => {
+          setDone(true)
+          // The fourth step: Discover. A member who arrived on another page (a shared link) stays there.
+          if (onHome(pathname)) navigate('/app/discover', { replace: true })
+        }}
+      />
+    )
   }
   return <>{children}</>
 }
@@ -243,16 +229,7 @@ function FirstTimeSetup({ children }: { children: ReactNode }) {
  * expired). The database refuses every member function for this account, so
  * nothing else is loaded; this only explains it.
  */
-export const REGISTRATION_MESSAGES: Record<RegistrationOutcome, string> = {
-  link_required: "Your account hasn't been approved for the Splitpost pilot yet. You can join with an invitation or referral link, or join the waitlist.",
-  not_confirmed: 'Confirm your email address first, using the link we sent you.',
-  invalid: "The invitation or referral link you used isn't valid any more. Ask for a new link, or join the waitlist.",
-  paused: 'Registration is paused right now. Please try again later, or join the waitlist.',
-  closed: "The Splitpost pilot isn't open to new members yet. Please check back soon.",
-  full: 'The pilot is full for now. Please try again later, or join the waitlist.',
-  referrer_limit: 'This link has been used a lot today. Please try again tomorrow.',
-  retry: "We couldn't set up your access just now. Please try again.",
-}
+export { REGISTRATION_MESSAGES }
 
 export function NoPilotAccess({
   status,
@@ -306,6 +283,192 @@ export function NoPilotAccess({
           )}
           <button type="button" onClick={signOut} disabled={signingOut} className={`${buttonClass('primary')} w-full`}>
             {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
+        </div>
+      </AuthCard>
+    </main>
+  )
+}
+
+/** The wording a member agrees to when finishing joining (recorded with each acceptance; new wording needs a new version). */
+export const JOINING_WORDING = 'joining-v1'
+
+/** A registration code typed or pasted: the code itself, or the last part of a /register/<code> link. */
+export function joiningCode(input: string): string | null {
+  const t = input.trim().toLowerCase()
+  if (!t) return null
+  const m = /([0-9a-f]{16})\/?$/.exec(t)
+  return m ? m[1] : t
+}
+
+const JOINING_REFUSALS: Partial<Record<FinishJoiningOutcome, string>> = {
+  adult_required: 'Please confirm that you are at least 18 years old and have reached the age of majority where you live.',
+  revoked: 'Your pilot access has ended.',
+  expired: 'Your pilot access has ended.',
+  // An empty code: the account has no link to join through yet.
+  link_required: 'Enter the invitation or referral code from your link, or open the link again.',
+}
+
+/**
+ * SP-ACT-001 R1.6 (20270119000000): a signed-in account with no membership
+ * (it signed up without a link that still works, or documents became
+ * required after it signed up) finishes joining here: a registration code,
+ * the 18+ confirmation if it has none, and the current documents when the
+ * founder requires them. The database records them as given now, keeps the
+ * link's attribution and claims membership through the same claim as
+ * registration (app_finish_joining calls app_claim_access); a refusal keeps
+ * nothing. On a database without it this is the no-access screen, as before.
+ */
+export function FinishJoining({
+  registration,
+  onJoined,
+  policies = completePolicySet(),
+  archived = ARCHIVED_POLICY_TEXTS,
+}: {
+  registration: 'link_required' | 'invalid' | 'policies_required'
+  onJoined: () => Promise<void>
+  policies?: ApprovedPolicy[] | null
+  archived?: Record<string, () => Promise<string>>
+}) {
+  const api = useAppApi()
+  const { session, client } = useAuth()
+  const navigate = useNavigate()
+  const [joining, setJoining] = useState<JoiningStatus | null | undefined>(undefined)
+  const [code, setCode] = useState(() => {
+    const meta = session?.user.user_metadata?.registration_code
+    const fromMeta = typeof meta === 'string' && REGISTRATION_CODE.test(meta.toLowerCase()) ? meta.toLowerCase() : null
+    // A link that is no longer valid isn't offered again.
+    return registration === 'invalid' ? (storedRegistrationCode() ?? '') : (fromMeta ?? storedRegistrationCode() ?? '')
+  })
+  const [adult, setAdult] = useState(false)
+  const [accepted, setAccepted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    api.joiningStatus().then(
+      (j) => live && setJoining(j),
+      () => live && setJoining(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  // SP-ACT-001 R1.9: each document at exactly the version required, the current text or an earlier one kept in the
+  // app (served.ts); if this build doesn't carry a required version, nothing is offered and the member is asked to reload.
+  const required = joining && !joining.member ? joining.required : undefined
+  const offer = usePolicyOffer(required, policies, archived)
+  if (joining === undefined || (joining && !joining.member && offer === undefined))
+    return (
+      <Frame>
+        <Spinner label="Checking your account…" />
+      </Frame>
+    )
+  // Before the migration, or unreadable: the screen as it was (documents required read as "try again").
+  if (!joining || joining.member)
+    return <NoPilotAccess status="none" registration={registration === 'policies_required' ? 'retry' : registration} onRetry={onJoined} />
+  const shown = required && offer?.state === 'offer' ? offer.policies : null
+  // Exactly the versions shown, which are exactly the ones required.
+  const versions = shown ? offeredVersions(shown) : null
+  const matches = !required || !!versions
+  const docs = shown ?? []
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (busy || !joining || !matches) return
+    const c = joiningCode(code)
+    if (!c) return setError(JOINING_REFUSALS.link_required ?? null)
+    if (!joining.adultAttested && !adult) return setError(JOINING_REFUSALS.adult_required ?? null)
+    if (required && !accepted) return setError('Please confirm that you have read and agree to the documents.')
+    setBusy(true)
+    setError(null)
+    try {
+      const outcome = await api.finishJoining({ code: c, adult: true, policyWording: JOINING_WORDING, versions: required ? versions : null })
+      if (outcome === 'active') {
+        await onJoined()
+        return
+      }
+      void recordFunnelEvent(client, 'refused', outcome === 'retry' || outcome === 'revoked' || outcome === 'expired' || outcome === 'link_required' || outcome === 'not_confirmed' ? 'error' : outcome)
+      setError(JOINING_REFUSALS[outcome] ?? REGISTRATION_MESSAGES[outcome as RegistrationOutcome])
+    } catch (err) {
+      // versions_changed: the documents changed while this page was open. Show the new ones here, unaccepted.
+      if (err instanceof AppApiError && err.code === 'versions_changed') {
+        const now = await api.joiningStatus().catch(() => null)
+        if (now && !now.member && requiredKey(now.required) !== requiredKey(required ?? null)) {
+          setJoining(now)
+          setAccepted(false)
+          setError(POLICY_UPDATED_MESSAGE)
+          setBusy(false)
+          return
+        }
+      }
+      setError(messageFor(err))
+    }
+    setBusy(false)
+  }
+  async function signOut() {
+    if (!client) return
+    await client.auth.signOut({ scope: 'local' })
+    navigate('/sign-in', { replace: true })
+  }
+  return (
+    <main id="main">
+      <AuthCard
+        title="Finish joining Splitpost"
+        intro={
+          <p>
+            Signed in as <strong className="font-semibold text-ink-900">{session?.user.email}</strong>.
+          </p>
+        }
+      >
+        <div className="space-y-5" data-testid="finish-joining" data-registration={registration}>
+          <Message tone="info">
+            {registration === 'policies_required'
+              ? REGISTRATION_MESSAGES.policies_required
+              : 'Your account was created, but joining the pilot wasn\'t finished. Enter the code from your invitation or referral link to finish.'}
+          </Message>
+          {!matches ? (
+            <Message tone="info">{POLICY_RELOAD_MESSAGE}</Message>
+          ) : (
+            <form onSubmit={onSubmit} className="space-y-4" noValidate>
+              {error && <Message tone="error">{error}</Message>}
+              <Field
+                label="Invitation or referral code"
+                id="registration-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="off"
+                hint="The last part of your link, after /register/."
+              />
+              {!joining.adultAttested && (
+                <label className="flex items-start gap-3 text-sm text-ink-800">
+                  <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" data-testid="finish-joining-adult" />
+                  <span>I am at least 18 years old and have reached the age of majority where I live.</span>
+                </label>
+              )}
+              {required && (
+                <label className="flex items-start gap-3 text-sm text-ink-800">
+                  <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 h-4 w-4" data-testid="finish-joining-accept" />
+                  <span>
+                    I have read and agree to the{' '}
+                    {docs.map((d, i) => (
+                      <span key={d.key}>
+                        {i > 0 && (i === docs.length - 1 ? ' and ' : ', ')}
+                        <a href={d.path} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">
+                          {d.title}
+                        </a>
+                      </span>
+                    ))}
+                    .
+                  </span>
+                </label>
+              )}
+              <button type="submit" disabled={busy} className={`${buttonClass('primary')} w-full`}>
+                {busy ? 'Joining…' : 'Finish joining'}
+              </button>
+            </form>
+          )}
+          <button type="button" onClick={signOut} className={`${buttonClass('secondary')} w-full`}>
+            Sign out
           </button>
         </div>
       </AuthCard>
@@ -373,7 +536,9 @@ function Frame({ children }: { children: ReactNode }) {
 
 /** First visit: the profile exists (created on confirmation); the member chooses how they appear. */
 export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
-  const { session } = useAuth()
+  const { session, client } = useAuth()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (
     <main id="main">
@@ -392,10 +557,21 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold">Your profile is ready</p>
-              <p className="text-sm">Choose how people will see you. Next, a few optional questions help you find people to follow.</p>
+              <p className="text-sm">Choose how people will see you. Next, pick a few interests if you like, then {onHome(pathname) ? 'Discover' : 'on to the page you opened'}.</p>
             </div>
           </div>
-          <ProfileForm onSaved={onSaved} submitLabel="Continue" />
+          <ProfileForm
+            onSaved={async () => {
+              // SP-ACT-001 R1.8: the last registration step (kept only while the founder's switch is on), then this tab's id is forgotten.
+              await recordFunnelEvent(client, 'setup_completed')
+              clearFunnelSession()
+              // SP-ACT-001 R1.10: first run ends on Discover, so the optional interests step (if any) is shown there.
+              if (onHome(pathname)) navigate('/app/discover', { replace: true })
+              await onSaved()
+            }}
+            submitLabel="Continue"
+            suggested={suggestedProfile(session?.user.user_metadata)}
+          />
           <p className="text-sm">
             <Link to="/app/account" className="font-semibold text-brand-700 underline underline-offset-2">
               Your account
@@ -407,19 +583,46 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   )
 }
 
+/**
+ * SP-ACT-001 R1.6: the name given at registration (user metadata) fills the
+ * first profile step, with a username suggested from it. Both stay editable;
+ * a taken username is reported on save as before.
+ */
+export function suggestedProfile(meta: Record<string, unknown> | undefined | null): { username: string; displayName: string } | undefined {
+  const raw = typeof meta?.display_name === 'string' ? meta.display_name.trim() : ''
+  if (!raw || displayNameProblem(raw)) return undefined
+  return { displayName: raw, username: suggestUsername(raw) }
+}
+
+export function suggestUsername(name: string): string {
+  const base = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 30)
+    .replace(/_+$/g, '')
+  if (base.length >= 3 && !usernameProblem(base)) return base
+  return ''
+}
+
 /** Username and display name. Used for setup and for editing later. */
 export function ProfileForm({
   onSaved,
   submitLabel,
   initial,
+  suggested,
 }: {
   onSaved: () => void | Promise<void>
   submitLabel: string
   initial?: { username: string; displayName: string }
+  /** Prefill for a new profile; unlike `initial`, not treated as saved values. */
+  suggested?: { username: string; displayName: string }
 }) {
   const api = useAppApi()
-  const [username, setUsername] = useState(initial?.username ?? '')
-  const [displayName, setDisplayName] = useState(initial?.displayName ?? '')
+  const [username, setUsername] = useState(initial?.username ?? suggested?.username ?? '')
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? suggested?.displayName ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -571,6 +774,8 @@ function MemberLayout() {
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
                 <Outlet />
+                {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
+                <EducationMoments />
               </div>
             </main>
 

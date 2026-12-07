@@ -100,15 +100,16 @@ const pct = (n: number, d: number) => (d > 0 ? Math.round((100 * n) / d) : 0)
 
 export function attentionStory(i: CreatorInsights): Story {
   const a = i.attention
-  const reachPct = pct(a.reached, a.followers)
+  // Since 20270124100000 a small reach is null from the server (fewer than 5): no share is worked out from it.
+  const reachPct = a.reached === null ? null : pct(a.reached, a.followers)
   const sources = Object.entries(a.sources).sort((x, y) => y[1] - x[1])
   const top = sources[0]
   const happened =
     a.followers === 0
       ? 'You have no followers yet. Everything you post will be in every future follower’s Home.'
       : a.followers === 1
-        ? `Every post was available to your follower. ${a.reached === 1 ? 'They saw at least one.' : "They haven't seen one yet."}`
-        : `Every post was available to all ${a.followers} followers. ${a.reached} of them saw at least one.`
+        ? `Every post was available to your follower.${a.reached === null ? '' : a.reached === 1 ? ' They saw at least one.' : " They haven't seen one yet."}`
+        : `Every post was available to all ${a.followers} followers. ${a.reached === null ? `Fewer than ${VIEWER_THRESHOLD}` : a.reached} of them saw at least one.`
   let means: string
   const nf = `${a.new_followers} new ${a.new_followers === 1 ? 'follower' : 'followers'}`
   if (a.new_followers > a.new_followers_before) means = `You're growing: ${nf}, up from ${a.new_followers_before} the period before.`
@@ -116,23 +117,25 @@ export function attentionStory(i: CreatorInsights): Story {
     means = `${nf}, ${a.new_followers_before > a.new_followers ? `down from ${a.new_followers_before}` : 'about the same as before'}.`
   else means = 'No new followers this period.'
   if (top) means += ` Most came from ${SOURCE_LABEL[top[0]] ?? top[0]}.`
-  if (a.followers > 0) means += ` ${reachPct}% of followers saw something.`
+  if (a.followers > 0 && reachPct !== null) means += ` ${reachPct}% of followers saw something.`
   let next: string
   if (a.posts === 0) next = 'Post something this week: followers can only see what you share.'
   else if ((a.sources.search ?? 0) === 0 && (a.sources.discover ?? 0) === 0) next = 'Give every post a topic so Discover and search can show it to new people.'
-  else if (a.followers > 0 && reachPct < 50) next = 'Post when your followers are around, and ask a question to bring them back.'
+  else if (a.followers > 0 && (reachPct === null || reachPct < 50)) next = 'Post when your followers are around, and ask a question to bring them back.'
   else next = 'Share your best post outside Splitpost: shared links bring new followers.'
   return { happened, means, next }
 }
 
 export function retentionStory(i: CreatorInsights): Story {
   const r = i.retention
-  const change = r.connections_this_week - r.connections_last_week
-  const happened = `${r.connections_this_week} ${r.connections_this_week === 1 ? 'follower' : 'followers'} connected with your posts this week (commented, saved, reposted, shared or opened one), ${change >= 0 ? `up ${change}` : `down ${-change}`} on last week.`
+  // Since 20270124100000 small counts of people are null from the server (fewer than 5): no change is worked out from them.
+  const people = (n: number | null) => (n === null ? `Fewer than ${VIEWER_THRESHOLD}` : `${n}`)
+  const change = r.connections_this_week === null || r.connections_last_week === null ? null : r.connections_this_week - r.connections_last_week
+  const happened = `${people(r.connections_this_week)} ${r.connections_this_week === 1 ? 'follower' : 'followers'} connected with your posts this week (commented, saved, reposted, shared or opened one)${change === null ? '' : `, ${change >= 0 ? `up ${change}` : `down ${-change}`} on last week`}.`
   const means =
     r.followers === 0
       ? 'Connections start with your first followers.'
-      : `${r.active_supporters} Active ${r.active_supporters === 1 ? 'Supporter' : 'Supporters'}, ${r.clique} in your Clique, and ${r.returning} returned on more than one day.`
+      : `${r.active_supporters} Active ${r.active_supporters === 1 ? 'Supporter' : 'Supporters'}, ${r.clique} in your Clique, and ${people(r.returning)} returned on more than one day.`
   const next =
     r.active_supporters === 0
       ? 'Reply to the first thoughtful comment you get: replies turn followers into supporters.'
@@ -275,6 +278,14 @@ export function peopleFigure(n: number | null | undefined, minimum: number = PEO
   const v = Math.max(0, Math.floor(n))
   if (v > 0 && v < minimum) return `Fewer than ${minimum}`
   return fmtCount(v)
+}
+/**
+ * A count of people from app_creator_insights. Since 20270124100000 the server itself answers null for 1 to 4 and
+ * says so (people_minimum): that reads "Fewer than 5", exactly as the raw count did before the migration.
+ */
+export function insightPeople(n: number | null | undefined, i: CreatorInsights | null | undefined): string | null {
+  if (n === null && typeof i?.people_minimum === 'number') return `Fewer than ${PEOPLE_MINIMUM}`
+  return peopleFigure(n)
 }
 const LOADING = '…'
 
@@ -487,7 +498,7 @@ function HubAudience({ d }: { d: HubData }) {
   const clique = a ? a.cliqueCount : i ? i.retention.clique : d.audience === undefined || d.i === undefined ? undefined : null
   const loading = i === undefined
   const reached = i ? i.attention.reached : null
-  const reachedShown = loading ? undefined : peopleFigure(reached)
+  const reachedShown = loading ? undefined : insightPeople(reached, i)
   const showRing = i && i.attention.followers > 0 && reached !== null && reached >= PEOPLE_MINIMUM
   const minimum = followSourceMinimum(a?.followSourceMinimum)
   const sources = i ? Object.entries(suppressFollowSources(i.attention.sources, minimum)).sort((x, y) => y[1] - x[1]) : []
@@ -496,17 +507,17 @@ function HubAudience({ d }: { d: HubData }) {
       <dl className="grid grid-cols-2 gap-2.5">
         <Metric label="Followers" value={followers === undefined ? undefined : followers === null ? null : fmtCount(followers)} testId="hub-audience-followers" />
         <Metric label="Clique members" value={clique === undefined ? undefined : clique === null ? null : fmtCount(clique)} testId="hub-clique" />
-        <Metric label="Returning audience" value={loading ? undefined : peopleFigure(i?.retention.returning)} info={RETURNING_INFO} testId="hub-returning" line="Viewed on 2 or more days" />
+        <Metric label="Returning audience" value={loading ? undefined : insightPeople(i?.retention.returning, i)} info={RETURNING_INFO} testId="hub-returning" line="Viewed on 2 or more days" />
         <Metric label="Followers who saw a post" value={reachedShown} info={FOLLOWERS_SAW_INFO} testId="hub-followers-reached" line={`Last ${d.days} days`} />
       </dl>
       {showRing && (
         <Block title="Share of followers reached" testId="reach-share">
           <div className="flex items-center gap-4">
-            <Ring share={i.attention.reached / i.attention.followers} testId="reach-ring">
-              {`${pct(i.attention.reached, i.attention.followers)}%`}
+            <Ring share={reached / i.attention.followers} testId="reach-ring">
+              {`${pct(reached, i.attention.followers)}%`}
             </Ring>
             <p className="text-meta text-ink-700" data-testid="coverage-vs-reach">
-              {fmtCount(i.attention.reached)} of {fmtCount(i.attention.followers)} followers saw a post.
+              {fmtCount(reached)} of {fmtCount(i.attention.followers)} followers saw a post.
             </p>
           </div>
         </Block>
@@ -614,8 +625,8 @@ function HubContent({ d }: { d: HubData }) {
             </div>
             <div data-testid="change-engaged">
               <dt className="text-caption text-sp-muted">Engaged followers this week</dt>
-              <dd className="font-display text-title font-extrabold tabular-nums text-sp-ink">{peopleFigure(r.connections_this_week)}</dd>
-              <dd className="text-caption text-sp-muted">{peopleFigure(r.connections_last_week)} last week</dd>
+              <dd className="font-display text-title font-extrabold tabular-nums text-sp-ink">{insightPeople(r.connections_this_week, i)}</dd>
+              <dd className="text-caption text-sp-muted">{insightPeople(r.connections_last_week, i)} last week</dd>
             </div>
           </dl>
         )}

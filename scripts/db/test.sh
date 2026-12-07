@@ -162,4 +162,5 @@ scripts/db/staging-config-test.sh
 # The staging loyalty scripts (activate, verify, trace, acceptance) on a staging-shaped database of their own:
 # the acceptance passes with and without policy requirements, leaves nothing behind, and refuses member Production.
 scripts/db/staging-loyalty-acceptance-test.sh
+scripts/db/staging-acceptance-test.sh
 echo "Database checks passed"

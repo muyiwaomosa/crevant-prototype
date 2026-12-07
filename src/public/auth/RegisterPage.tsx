@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { CAPTCHA_NEEDED, CaptchaBox, useCaptcha } from '../../auth/captcha'
@@ -10,6 +10,14 @@ import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, st
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
 import { POLICIES_PUBLISHED } from '../policies/published'
+import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offerPolicies, offeredVersions, type PolicyOffer, type RequiredVersions } from '../policies/served'
+import { requiredPolicyVersions } from '../policies/required'
+import { requiredKey, usePolicyOffer } from '../policies/usePolicyOffer'
+import { REGISTRATION_MESSAGES } from '../../app/registrationMessages'
+import { recordFunnelEvent, type FunnelReason } from '../../app/registrationFunnel'
+import { registrationLinkStatus, type LinkStatus } from './linkStatus'
+import { ResendConfirmation, noteConfirmationSent, pendingSignUp, rememberPendingSignUp } from './emailRecovery'
+import { rememberJoiningDestination, storedJoiningDestination } from '../../auth/joiningDestination'
 
 /**
  * Controlled registration through an invitation or referral link
@@ -39,6 +47,15 @@ import { POLICIES_PUBLISHED } from '../policies/published'
  * founder requires those versions (20261229000000). Publishing needs all four
  * texts publishable (1.0 or later, not draft, no unfilled placeholder); with
  * any missing, registration stays closed.
+ *
+ * SP-ACT-001 R1.9 (20270120000000): the page asks which versions the database
+ * requires and offers exactly those: the current text, or an earlier one kept
+ * in the app when the requirement hasn't moved to the newly deployed text yet
+ * (src/public/policies/served.ts). If this build doesn't carry a required
+ * version, it asks the visitor to reload instead of offering a sign-up the
+ * hook would refuse. The versions sent are always the ones shown when the
+ * visitor chose Create account; if they change before or during the sign-up,
+ * the new ones are shown, unaccepted, to be read and accepted again.
  */
 export { POLICIES_PUBLISHED }
 
@@ -50,6 +67,9 @@ export function registrationPolicies(published: boolean = POLICIES_PUBLISHED, po
   return published ? policies : null
 }
 
+/** How long the page waits for a link's status before showing the form anyway (the sign-up still checks). */
+export const LINK_STATUS_WAIT_MS = 4000
+
 /** Whether joining is open on this address: the documents are published, or this isn't the production address. */
 export function registrationOpenHere(): boolean {
   return registrationPolicies() !== null || !onProductionHost()
@@ -58,6 +78,11 @@ export function registrationOpenHere(): boolean {
 /** What the sign-up records: the wording shown and the version of each document accepted. */
 export function policyAcceptance(policies: ApprovedPolicy[]): Record<string, string> {
   return { wording: POLICY_ACCEPTANCE_WORDING, ...Object.fromEntries(policies.map((p) => [p.key, p.version])) }
+}
+
+/** Whether an offer shows exactly these documents at these versions. */
+export function sameOffer(offer: PolicyOffer, shown: ApprovedPolicy[]): boolean {
+  return offer.state === 'offer' && requiredKey(offeredVersions(offer.policies)) === requiredKey(offeredVersions(shown))
 }
 
 /** The hook refused the link itself (unknown, revoked, expired or used up), not the registration state. */
@@ -84,6 +109,32 @@ export function replacementCode(usedCode: string, linkCode: string | undefined, 
 export const REGISTER_SENT_MESSAGE =
   "Check your email. If this address can be used for Splitpost, we've sent a link to confirm it. The link works once and expires in one hour."
 
+/** SP-ACT-001 R1.5: shown for every address, new or not, so the page reveals nothing. */
+export const REGISTER_EXISTING_HINT =
+  "Nothing there? Check spam or promotions. If this address already has an account, the email we sent will help you sign in or reset your password instead."
+
+/** The display name asked at registration (D3): the profile's own rules still apply when it is saved. */
+export function registrationNameProblem(raw: string): string | null {
+  const d = raw.trim()
+  if (!d) return 'Add the name people will see on your profile.'
+  if ([...d].length > 50) return 'Names are at most 50 characters.'
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001F\u007F-\u009F]/.test(d)) return 'Remove any special control characters.'
+  return null
+}
+
+/**
+ * Supabase answers a sign-up for an address that already has a confirmed
+ * account with a stand-in user that has no identities, and sends nothing.
+ * The page still shows the same reply; the owner gets a password reset email
+ * instead, so the email in their inbox helps them sign in.
+ */
+export function alreadyRegistered(data: unknown, err: { code?: string } | null): boolean {
+  if (err?.code === 'user_already_exists') return true
+  const identities = (data as { user?: { identities?: unknown[] } | null } | null)?.user?.identities
+  return Array.isArray(identities) && identities.length === 0
+}
+
 /** Plain messages for the account creation hook's refusals (matched on the hook's wording). */
 export function registrationProblem(message: string | undefined): string | null {
   const m = (message ?? '').toLowerCase()
@@ -96,6 +147,29 @@ export function registrationProblem(message: string | undefined): string | null 
   if (m.includes('18 or older')) return 'Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.'
   if (m.includes('terms and policies')) return 'Please accept the current Splitpost terms and policies. Reload this page to see the latest versions.'
   return null
+}
+
+/** The funnel reason code for a refused sign-up (R1.8): the same cases as registrationProblem and the Auth error codes. */
+export function refusalReason(message: string | undefined, code: string | undefined, status: number | undefined): FunnelReason {
+  const m = (message ?? '').toLowerCase()
+  if (m.includes('paused')) return 'paused'
+  if (m.includes('not open to new members')) return 'closed'
+  if (m.includes('is full')) return 'full'
+  if (m.includes('used a lot today')) return 'referrer_limit'
+  if (m.includes('not valid')) return 'invalid'
+  if (m.includes('permanent email') || code === 'email_address_invalid') return 'email_invalid'
+  if (m.includes('18 or older')) return 'adult_required'
+  if (m.includes('terms and policies')) return 'policies_required'
+  if (status === 429 || code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') return 'rate_limited'
+  if (code === 'signup_disabled') return 'signup_disabled'
+  if (code === 'weak_password') return 'weak_password'
+  if (code === 'captcha_failed') return 'captcha_failed'
+  return 'error'
+}
+
+/** A link status that stops registration before the password (R1.7), with the members area's wording. */
+export function linkRefusal(status: LinkStatus | null): Exclude<LinkStatus, 'ok'> | null {
+  return status && status !== 'ok' ? status : null
 }
 
 export function confirmRedirect(): string {
@@ -113,24 +187,91 @@ export function onProductionHost(): boolean {
 export function RegisterPage({
   open = registrationOpenHere(),
   policies = registrationPolicies(),
-}: { open?: boolean; policies?: ApprovedPolicy[] | null } = {}) {
+  archived = ARCHIVED_POLICY_TEXTS,
+}: { open?: boolean; policies?: ApprovedPolicy[] | null; archived?: Record<string, () => Promise<string>> } = {}) {
   useEffect(() => preloadMemberArea(), [])
   const { status, client } = useAuth()
   const { code: fromLink } = useParams()
+  // Where joining started (?next=, a members-area page on this site only): kept on this device, so the confirmed
+  // sign-up lands there after first run (ConfirmPage). Without one, any page kept earlier stays (sign in, a post).
+  const [params] = useSearchParams()
+  const [destination] = useState(() => rememberJoiningDestination(params.get('next')) ?? storedJoiningDestination())
   const captcha = useCaptcha()
   const [code, setCode] = useState<string | null>(() => storedRegistrationCode())
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(() => pendingSignUp()?.email ?? '')
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
+  const [displayName, setDisplayName] = useState(() => pendingSignUp()?.displayName ?? '')
   const [adult, setAdult] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
+  // R1.7 (20270119000000): the link's coarse status, asked when it opens; null while unknown (or before the migration).
+  const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null)
+  // The code whose status has been answered (or given up on): until then the page says it is checking, so a full or
+  // paused link is told before any password field is shown (R1.7), never after a flash of the form.
+  const [checkedCode, setCheckedCode] = useState<string | null>(null)
+  // R1.9 (20270120000000): the versions the database requires; undefined until read, 'unknown' if it can't be read.
+  const [required, setRequired] = useState<RequiredVersions | null | 'unknown' | undefined>(undefined)
+  const requiredRead = useRef<Promise<RequiredVersions | null | 'unknown'> | null>(null)
+  const offer = usePolicyOffer(required === undefined ? undefined : required === 'unknown' ? null : required, policies, archived)
+  // What the page shows: the offer, or the published texts while the requirement is being read (as before R1.9).
+  const shown = !policies ? null : offer === undefined ? policies : offer.state === 'offer' ? offer.policies : null
+  const reloadNeeded = !!policies && offer?.state === 'reload'
+
+  useEffect(() => {
+    if (!open || !client || !policies) return
+    let live = true
+    const read = requiredPolicyVersions(client)
+    requiredRead.current = read
+    void read.then((r) => live && setRequired(r))
+    return () => {
+      live = false
+    }
+    // Read once per page (and again after a refusal, below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, client])
 
   useEffect(() => {
     if (fromLink) setCode(rememberRegistrationCode(fromLink) ?? (REGISTRATION_CODE.test(fromLink.toLowerCase()) ? fromLink.toLowerCase() : null))
   }, [fromLink])
+
+  // R1.8: the link was opened (recorded only while the founder's switch is on).
+  useEffect(() => {
+    if (open && fromLink) void recordFunnelEvent(client, 'link_opened')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!open || !client || !code) return
+    let live = true
+    void (async () => {
+      const s = await Promise.race([
+        registrationLinkStatus(client, code),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), LINK_STATUS_WAIT_MS)),
+      ])
+      // First-touch recovery, as at sign-up: a stored code that isn't valid gives way to a valid link opened now.
+      const linkCode = (fromLink ?? '').trim().toLowerCase()
+      if (s === 'invalid' && REGISTRATION_CODE.test(linkCode) && linkCode !== code) {
+        const other = await registrationLinkStatus(client, linkCode)
+        if (!live) return
+        if (other !== null && other !== 'invalid') {
+          forgetRegistrationCode()
+          rememberRegistrationCode(linkCode)
+          setCode(linkCode)
+          return
+        }
+      }
+      if (!live) return
+      setLinkStatus(s)
+      setCheckedCode(code)
+      const refusal = linkRefusal(s)
+      if (refusal) void recordFunnelEvent(client, 'refused', refusal)
+    })()
+    return () => {
+      live = false
+    }
+  }, [open, client, code, fromLink])
 
   if (status === 'unavailable' || !client) return <Unavailable />
   if (status === 'signed-in') return <Navigate to="/app" replace />
@@ -167,6 +308,34 @@ export function RegisterPage({
       </AuthCard>
     )
   }
+  if (code && checkedCode !== code && !sent) {
+    return (
+      <AuthCard title="Join Splitpost early access" intro={<p>You've been invited to a controlled pilot for adults.</p>}>
+        <p role="status" className="text-center text-sm text-ink-700" data-testid="register-checking">
+          Checking your link…
+        </p>
+      </AuthCard>
+    )
+  }
+  const refusedEarly = linkRefusal(linkStatus)
+  if (code && refusedEarly && !sent) {
+    return (
+      <AuthCard
+        title={refusedEarly === 'invalid' ? "This link can't be used" : "You can't join just now"}
+        intro={<p>Splitpost is a controlled pilot for adults. You can join through an invitation or a member's referral link.</p>}
+      >
+        <div className="space-y-4" data-testid="register-unavailable" data-status={refusedEarly}>
+          <Message tone="info">{REGISTRATION_MESSAGES[refusedEarly]}</Message>
+          <p className="text-center text-sm">
+            Already have an account?{' '}
+            <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </AuthCard>
+    )
+  }
   if (!code) {
     return (
       <AuthCard title="You need an invitation link" intro={<p>Splitpost is a controlled pilot for adults. You can join through an invitation or a member's referral link.</p>}>
@@ -184,38 +353,99 @@ export function RegisterPage({
     e.preventDefault()
     if (!client || busy || !code) return
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError('Enter your email address.')
-    const problem = passwordProblem(password, confirm)
+    const problem = passwordProblem(password, password)
     if (problem) return setError(problem)
+    const nameProblem = registrationNameProblem(displayName)
+    if (nameProblem) return setError(nameProblem)
     if (!adult) return setError('Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.')
+    if (policies && !shown) return setError(POLICY_RELOAD_MESSAGE)
     if (policies && !accepted) return setError('Please read and accept the Splitpost terms and policies to continue.')
     if (captcha.enabled && !captcha.token) return setError(CAPTCHA_NEEDED)
     setBusy(true)
     setError(null)
+    // R1.9: the versions shown must be the ones the database requires. While the requirement was still being read,
+    // finish reading it; if it differs from what was shown, show the required versions instead, unaccepted.
+    let accepting = shown
+    if (policies && shown && offer === undefined) {
+      const r = await (requiredRead.current ?? requiredPolicyVersions(client))
+      const o = await offerPolicies(r === 'unknown' ? null : r, policies, archived)
+      if (!sameOffer(o, shown)) {
+        setRequired(r)
+        setAccepted(false)
+        setBusy(false)
+        return setError(o.state === 'offer' ? POLICY_UPDATED_MESSAGE : POLICY_RELOAD_MESSAGE)
+      }
+      accepting = o.state === 'offer' ? o.policies : shown
+    }
+    void recordFunnelEvent(client, 'form_submitted')
+    // R1.7: the link is checked again just before the sign-up (the hook checks again too). An invalid stored
+    // code with a different link in the address bar goes on, so first-touch recovery below can use that link.
+    const early = linkRefusal(await registrationLinkStatus(client, code))
+    const linkCode = (fromLink ?? '').trim().toLowerCase()
+    if (early && !(early === 'invalid' && REGISTRATION_CODE.test(linkCode) && linkCode !== code)) {
+      setBusy(false)
+      void recordFunnelEvent(client, 'refused', early)
+      return setError(REGISTRATION_MESSAGES[early])
+    }
     const signUpWith = (registrationCode: string) =>
       client.auth.signUp({
         email: email.trim(),
         password,
         options: {
           emailRedirectTo: confirmRedirect(),
-          data: { registration_code: registrationCode, adult_attested: true, ...(policies ? { policies_accepted: policyAcceptance(policies) } : {}) },
+          data: {
+            registration_code: registrationCode,
+            adult_attested: true,
+            display_name: displayName.trim(),
+            ...(accepting ? { policies_accepted: policyAcceptance(accepting) } : {}),
+          },
           ...(captcha.token ? { captchaToken: captcha.token } : {}),
         },
       })
-    let { error: err } = await signUpWith(code)
+    let { data, error: err } = await signUpWith(code)
     const replacement = err ? replacementCode(code, fromLink, err.message) : null
     if (replacement) {
       forgetRegistrationCode()
       rememberRegistrationCode(replacement)
       setCode(replacement)
       // A CAPTCHA token works once, so with CAPTCHA on the member submits again with the new code.
-      if (!captcha.enabled) ({ error: err } = await signUpWith(replacement))
+      if (!captcha.enabled) ({ data, error: err } = await signUpWith(replacement))
     }
     setBusy(false)
     captcha.reset()
-    if (!err) return setSent(true)
+    const done = async () => {
+      rememberPendingSignUp({ email: email.trim(), displayName: displayName.trim() })
+      noteConfirmationSent()
+      // An existing account: the reset email is what helps its owner. Same screen either way.
+      if (alreadyRegistered(data, err as { code?: string } | null) && !captcha.enabled) {
+        try {
+          await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: confirmRedirect() })
+        } catch {
+          // Same reply either way.
+        }
+      }
+      setSent(true)
+    }
+    if (!err) {
+      void recordFunnelEvent(client, 'signup_sent')
+      return done()
+    }
     if (replacement && captcha.enabled) return setError('We updated your invitation to the link you opened. Complete the check and choose Create account again.')
     const errCode = (err as { code?: string }).code
     const refusal = registrationProblem(err.message)
+    const reason = refusalReason(err.message, errCode, err.status)
+    void recordFunnelEvent(client, 'refused', reason)
+    // R1.9: refused for the documents, so the requirement changed since it was read. Read it again and show the
+    // required versions, unaccepted; or, if this build doesn't carry them, ask for a reload.
+    if (reason === 'policies_required' && policies && accepting) {
+      const r = await requiredPolicyVersions(client)
+      if (r && r !== 'unknown' && requiredKey(r) !== requiredKey(offeredVersions(accepting))) {
+        const o = await offerPolicies(r, policies, archived)
+        setRequired(r)
+        setAccepted(false)
+        return setError(o.state === 'offer' && !sameOffer(o, accepting) ? POLICY_UPDATED_MESSAGE : POLICY_RELOAD_MESSAGE)
+      }
+    }
     if (refusal) setError(refusal)
     else if (err.status === 429 || errCode === 'over_request_rate_limit' || errCode === 'over_email_send_rate_limit') setError('Too many attempts. Please wait a few minutes and try again.')
     else if (errCode === 'signup_disabled') setError("Registration isn't open yet. Please check back soon.")
@@ -224,17 +454,32 @@ export function RegisterPage({
     else if (errCode === 'email_address_invalid') setError('Enter a valid email address.')
     // Anything else (including an address that already has an account) gets
     // the same reply as a success, so the page reveals nothing.
-    else setSent(true)
+    else return done()
   }
 
   if (sent) {
     return (
-      <AuthCard title="Confirm your email" intro={<p>One more step.</p>}>
+      <AuthCard title="Check your email" intro={<p>One more step to join.</p>}>
         <div className="space-y-4" data-testid="register-sent">
-          <Message tone="success">{REGISTER_SENT_MESSAGE}</Message>
+          <p className="text-[15px] text-ink-800">
+            We've sent a link to <strong className="font-semibold text-ink-900" data-testid="sent-to">{email.trim()}</strong>. Open it to finish joining. It works once, for one hour.
+          </p>
+          <ResendConfirmation client={client} email={email.trim()} label="Resend link" variant="secondary" startCooling />
+          <button
+            type="button"
+            onClick={() => {
+              setSent(false)
+              setError(null)
+            }}
+            className={`${buttonClass('secondary', 'lg')} w-full`}
+          >
+            Use a different email
+          </button>
+          <Message tone="info">{REGISTER_EXISTING_HINT}</Message>
           <p className="text-center text-sm">
-            <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
-              Back to sign in
+            Already confirmed?{' '}
+            <Link to={destination ? `/sign-in?next=${encodeURIComponent(destination)}` : '/sign-in'} className="font-semibold text-brand-700 underline underline-offset-2">
+              Sign in
             </Link>
           </p>
         </div>
@@ -244,23 +489,36 @@ export function RegisterPage({
 
   return (
     <AuthCard
-      title="Join Splitpost"
-      intro={<p>You've been invited to a controlled pilot for adults. Create your account with your email address and a password.</p>}
+      title="Join Splitpost early access"
+      intro={<p>You've been invited to a controlled pilot for adults. It takes under a minute; you'll confirm your email next.</p>}
     >
       <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate data-testid="register-form">
         {error && <Message tone="error">{error}</Message>}
         <Field id="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        <PasswordField id="confirm" label="Confirm password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        <Field
+          id="display-name"
+          label="Your name"
+          hint="Shown on your profile. We'll suggest a username, and you can change both later."
+          autoComplete="name"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          maxLength={50}
+          required
+        />
         <label className="flex items-start gap-3 text-sm text-ink-800">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>
         </label>
-        {policies ? (
+        {reloadNeeded ? (
+          <div data-testid="policies-reload">
+            <Message tone="info">{POLICY_RELOAD_MESSAGE}</Message>
+          </div>
+        ) : shown ? (
           <div className="space-y-2 text-sm text-ink-800" data-testid="policies">
             <p>Please read these before you join:</p>
             <ul className="list-disc space-y-1 pl-6">
-              {policies.map((p) => (
+              {shown.map((p) => (
                 <li key={p.key}>
                   <a href={p.path} target="_blank" rel="noopener" className="font-semibold text-brand-700 underline underline-offset-2">
                     {p.title}
@@ -280,7 +538,7 @@ export function RegisterPage({
           </p>
         )}
         <CaptchaBox captcha={captcha} />
-        <button type="submit" disabled={busy} className={`${buttonClass('primary', 'lg')} w-full`}>
+        <button type="submit" disabled={busy || reloadNeeded} className={`${buttonClass('primary', 'lg')} w-full`}>
           {busy ? 'Creating your account…' : 'Create account'}
         </button>
         <p className="text-center text-sm">

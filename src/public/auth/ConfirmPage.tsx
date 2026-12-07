@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { AuthCard, Message, Unavailable } from './AuthUi'
+import { clearFunnelSession, recordFunnelEvent } from '../../app/registrationFunnel'
+import { ResendConfirmation, forgetPendingSignUp, maskEmail, pendingSignUp } from './emailRecovery'
+import { takeJoiningDestination } from '../../auth/joiningDestination'
 
 export type EmailLinkType = 'invite' | 'recovery' | 'email'
 export type EmailLink = { tokenHash: string; type: EmailLinkType }
@@ -43,6 +46,8 @@ export function ConfirmPage() {
   // Read once, before the address bar is cleaned.
   const [link] = useState<EmailLink | null>(() => readEmailLink(location.hash))
   const [state, setState] = useState<'ready' | 'verifying' | 'verified' | 'expired' | 'failed'>('ready')
+  // A confirmed sign-up goes where joining started (a shared post, a creator profile), when this device kept it.
+  const [destination, setDestination] = useState('/app')
 
   useEffect(() => {
     if (location.search || location.hash) navigate('/auth/confirm', { replace: true })
@@ -50,13 +55,14 @@ export function ConfirmPage() {
 
   // Move on only once the new sign-in is registered, so the next page never
   // sees a signed-out visitor. A confirmed sign-up already has its password,
-  // so it goes straight to the members area, which claims membership.
+  // so it goes straight to the members area, which claims membership. First run
+  // (the name, the optional interests) is shown on that page, and ends there.
   useEffect(() => {
     if (state === 'verified' && status === 'signed-in' && link) {
-      if (link.type === 'email') navigate('/app', { replace: true })
+      if (link.type === 'email') navigate(destination, { replace: true })
       else navigate('/auth/set-password', { replace: true, state: { reason: link.type } })
     }
-  }, [state, status, link, navigate])
+  }, [state, status, link, navigate, destination])
 
   if (!client) return <Unavailable />
 
@@ -85,11 +91,23 @@ export function ConfirmPage() {
     if (!client || !link || state === 'verifying' || state === 'verified') return
     setState('verifying')
     const { error } = await client.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
+    const expired = !!error && (error.code === 'otp_expired' || error.status === 403)
+    // SP-ACT-001 R1.8, sign-up links only: confirmed (then this tab's funnel id is forgotten) or expired.
+    // Best effort, kept only while the founder's switch is on, and never delays the next page.
+    if (link.type === 'email' && (!error || expired)) {
+      void recordFunnelEvent(client, error ? 'link_expired' : 'confirmed', error ? 'expired' : null).finally(() => {
+        if (!error) clearFunnelSession()
+      })
+    }
     if (!error) {
+      if (link.type === 'email') {
+        forgetPendingSignUp()
+        setDestination(takeJoiningDestination() ?? '/app')
+      }
       setState('verified')
       return
     }
-    setState(error.code === 'otp_expired' || error.status === 403 ? 'expired' : 'failed')
+    setState(expired ? 'expired' : 'failed')
   }
 
   return (
@@ -106,12 +124,11 @@ export function ConfirmPage() {
       }
     >
       <div className="space-y-4">
-        {state === 'expired' && (
+        {state === 'expired' && isSignUp && <ExpiredSignUp />}
+        {state === 'expired' && !isSignUp && (
           <Message tone="error">
             This link has expired or was already used. Links work once and last one hour.{' '}
-            {isSignUp ? (
-              <Link to="/sign-in" className="font-semibold underline">Sign in to get a new confirmation email.</Link>
-            ) : isInvite ? (
+            {isInvite ? (
               'Ask the person who invited you to send a new invitation.'
             ) : (
               <Link to="/forgot-password" className="font-semibold underline">Request a new reset link.</Link>
@@ -126,5 +143,40 @@ export function ConfirmPage() {
         )}
       </div>
     </AuthCard>
+  )
+}
+
+/**
+ * SP-ACT-001 R1.3: an expired or used sign-up link recovers here, without
+ * starting registration again. The invitation stays with the account created
+ * at sign-up, so a new link keeps it. The address comes from this device when
+ * it was used to register; otherwise the member types it.
+ */
+function ExpiredSignUp() {
+  const { client } = useAuth()
+  const [pending] = useState(() => pendingSignUp())
+  if (!client) return null
+  return (
+    <div className="space-y-4" data-testid="expired-signup">
+      <Message tone="info">
+        This link has expired or was already used. Links work once and last one hour.{' '}
+        {pending ? (
+          <>
+            We can send a new one to <strong className="font-semibold">{maskEmail(pending.email)}</strong>. Your invitation and details are kept.
+          </>
+        ) : (
+          'Enter the email you joined with and we\'ll send a new one. Your invitation and details are kept.'
+        )}
+      </Message>
+      <ResendConfirmation client={client} email={pending?.email ?? null} />
+      <div className="flex flex-col gap-3 text-center text-sm">
+        <p>
+          Already confirmed on another device?{' '}
+          <Link to="/sign-in" className="font-semibold text-brand-700 underline underline-offset-2">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </div>
   )
 }

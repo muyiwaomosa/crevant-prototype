@@ -218,19 +218,18 @@ async function shows(locator, timeout = 5000) {
       await pageA.getByRole('button', { name: 'Save password' }).click()
       await pageA.waitForURL(`${APP}/app`)
       // Pilot membership (20261122000000): accepting an invitation creates the
-      // account, but access is granted separately by server code.
-      await pageA.getByRole('heading', { name: "Your pilot access isn't active" }).waitFor()
-      check('signed in without pilot membership, home says access is not active (no profile setup, no member data)',
+      // account, but access is granted separately by server code. SP-ACT-001 R1.6
+      // (20270119000000): an account without membership is offered "Finish joining"
+      // with an invitation or referral code, and nothing more.
+      await pageA.getByRole('heading', { name: 'Finish joining Splitpost' }).waitFor()
+      check('signed in without pilot membership, home offers to finish joining (no profile setup, no member data)',
         !(await pageA.locator('main').innerText()).includes('Your profile is ready'))
       const idA = userBy(emailA).split('|')[0]
       sql(`select ops.grant_member_access('${idA}', 'tester', 'auth-journey')`)
       await pageA.reload()
-      // SP-UX-002: before any setup, the value-first welcome.
-      const welcome = pageA.getByTestId('welcome')
-      await welcome.waitFor()
-      check('a new member first sees the welcome: "Don\'t just post. Get your split."', (await welcome.getByRole('heading', { level: 1 }).innerText()) === "Don't just post. Get your split.")
-      await welcome.getByRole('button', { name: 'Skip' }).click()
+      // SP-ACT-001 R1.10: no welcome cards on first run; straight to the name step (the cards are in Help).
       await pageA.getByText('Your profile is ready').waitFor()
+      check('a new member sees no welcome cards before setup', (await pageA.getByTestId('welcome').count()) === 0)
       check('once granted, home shows "Your profile is ready"', true)
       check('home shows the signed-in email', (await pageA.locator('main').innerText()).includes(emailA))
       await pageA.goto(`${APP}/`)
@@ -313,9 +312,8 @@ async function shows(locator, timeout = 5000) {
       await page.getByLabel('Type it again', { exact: true }).fill(NEW_PASSWORD)
       await page.getByRole('button', { name: 'Save password' }).click()
       await page.waitForURL(`${APP}/app`)
-      // An account that has not finished setup sees the welcome first on a new browser (SP-UX-002).
-      await page.getByTestId('welcome').or(page.getByText('Your password is saved.')).first().waitFor()
-      if (await page.getByTestId('welcome').isVisible()) await page.getByTestId('welcome').getByRole('button', { name: 'Skip' }).click()
+      // SP-ACT-001 R1.10: an account that has not finished setup goes straight to its name step (no welcome cards).
+      await page.getByText('Your password is saved.').waitFor()
       check('new password saved', await shows(page.getByText('Your password is saved.')))
       await page.goto(resetLink)
       await page.getByRole('button', { name: 'Continue' }).click()

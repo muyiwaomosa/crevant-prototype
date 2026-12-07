@@ -1,0 +1,15 @@
+{
+  "_comment": "TEST FIXTURE for scripts/db/sample-content-load.test.mjs. The real schedules are docs/sp-act-001/content/schedules.json.",
+  "timezone_default": "America/Toronto",
+  "creators": {
+    "food": {
+      "timezone": "America/Toronto",
+      "weekday": [["10:30", "12:00"], ["17:30", "19:00"]],
+      "weekend": [["09:00", "11:00"], ["16:00", "18:00"]]
+    },
+    "money": {
+      "weekday": [["07:00", "08:30"], ["19:30", "21:00"]],
+      "weekend": [["10:00", "12:00"], ["18:00", "20:00"]]
+    }
+  }
+}

@@ -18,7 +18,11 @@ const ALLOWED = new Set(['src/app/api/focus.ts', 'src/app/api/foundations.ts', '
   // Splitpost yours, shown only while focus_areas and member_preferences are on. Own data only; never Home,
   // Discover ranking, ads, insights or anyone else's profile.
   'src/app/api/memberPreferences.ts', 'src/app/preferencesModel.ts', 'src/app/memberSetup.tsx', 'src/app/makeYours.tsx',
-  'src/app/memberSetup.test.tsx'])
+  'src/app/memberSetup.test.tsx',
+  // SP-ACT-001 R1.10: the onboarding questions moved out of first run and are asked in context. The prompts read
+  // only the member's own answers (is an introduction or a focus selection there yet?) to decide whether to ask;
+  // they never rank, filter or show anything from the store. Same switches as the onboarding they replace.
+  'src/app/progressive.tsx'])
 const RPCS = ['app_my_focus', 'app_set_focus_intents', 'app_set_focus_areas', 'app_remove_focus_area', 'app_grant_focus_consent',
   'app_withdraw_focus_consent', 'app_clear_my_focus', 'app_set_focus_paused', 'app_set_member_introduction']
 const CLIENT = ['fetchMyFocus', 'setFocusIntents', 'setFocusAreas', 'removeFocusArea', 'grantFocusConsent', 'withdrawFocusConsent', 'clearMyFocus',
@@ -61,4 +65,15 @@ test('the rule catches a reader (self-test)', () => {
     assert.ok(FORBIDDEN.test(sample), sample)
   }
   for (const sample of ['pageFocus()', "useFocus('x')", 'focusAreas: []', 'app_taxonomy', 'onFocus={x}', "new Event('focus')", 'setFocus((f) => f)']) assert.ok(!FORBIDDEN.test(sample), sample)
+})
+
+// SP-ACT-001 R1.10 follow-up: the in-context prompts are on the list above only to read the member's own answers.
+// They reach the store through the member-scoped preferences API (app_my_focus, app_my_creator_profile and
+// app_set_member_introduction act on the signed-in member only), never a database call or client of their own.
+test('the in-context prompts use only the member-scoped preferences calls', () => {
+  const src = readFileSync(join(ROOT, 'src/app/progressive.tsx'), 'utf8')
+  assert.ok(!/\.rpc\(|\.from\(|\.schema\(|supabase|getSupabase/.test(src), 'no database call of its own')
+  assert.ok(!/^import (?!type )[^\n]*api\/focus['"]/m.test(src), 'types only from the focus api module')
+  const calls = [...new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))].sort()
+  assert.deepEqual(calls, ['myCreatorProfile', 'myFocus', 'setIntroduction'])
 })

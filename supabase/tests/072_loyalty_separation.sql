@@ -117,7 +117,12 @@ begin
                or (n.nspname = 'ops' and p.proname like 'set\_loyalty\_%')
                -- Rewards consolidation (20270117000000, founder Dec 5): confirmed loyalty points settle (read only, never
                -- written) and the founder sees the referral versus consumption mix.
-               or (n.nspname = 'sim' and p.proname in ('settlement_candidates', 'founder_points_mix')))
+               or (n.nspname = 'sim' and p.proname in ('settlement_candidates', 'founder_points_mix'))
+               -- SP-ACT-001 (20270122000000, check 090): the owner-only engagement facts and Boost reach read points and
+               -- awards by reporting class (never written); the owner-only settlement rehearsal writes controlled rewards
+               -- for synthetic fans inside a subtransaction that is always rolled back.
+               or (n.nspname = 'analytics' and p.proname in ('engagement_fact_rows', 'boost_rows'))
+               or (n.nspname = 'ops' and p.proname = 'synthetic_settlement_rehearsal'))
   loop
     bad := bad || (r.name || ' reads the loyalty records');
   end loop;

@@ -30,7 +30,7 @@ const { readFileSync } = require('node:fs')
 const { journey } = require('./lib/stakeholder.cjs')
 
 const J = journey('Founder journey', 'Founder-Journey-42-pass')
-const { APP, RUN, flat, sleep, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, idOf, nav } = J
+const { APP, RUN, flat, sleep, check, step, sql, sqlEventually, screenChecks, person, createMember, tokenFor, rpc, founderAccount, signIn, registerThrough, nameStep, finishInterests, idOf, nav } = J
 
 J.run(async (browser) => {
   const email = (k) => `sf-${k}-${RUN}@example.test`
@@ -99,14 +99,9 @@ J.run(async (browser) => {
   {
     const tryReg = await person(browser)
     await tryReg.page.goto(riaLink)
-    await tryReg.page.getByTestId('register-form').waitFor()
-    await tryReg.page.getByLabel('Email address', { exact: true }).fill(email('paused'))
-    await tryReg.page.getByLabel('Password', { exact: true }).fill(J.PASSWORD)
-    await tryReg.page.getByLabel('Confirm password').fill(J.PASSWORD)
-    await tryReg.page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
-    await tryReg.page.getByLabel(/I have read and agree to the Terms of Service/).check()
-    await tryReg.page.getByRole('button', { name: 'Create account' }).click()
-    await tryReg.page.getByText('Registration is paused right now. Please try again later, or join the waitlist.').waitFor()
+    // SP-ACT-001 R1.7 (20270119000000): the link is checked when it opens, before any form.
+    await tryReg.page.getByTestId('register-unavailable').getByText('Registration is paused right now. Please try again later, or join the waitlist.').waitFor()
+    check('while paused, the link says so when it opens, before any form', (await tryReg.page.getByTestId('register-form').count()) === 0)
     check('while paused, registration through a link is refused and no account is made', sql(`select count(*) from auth.users where email = '${email('paused')}'`) === '0')
     await tryReg.ctx.close()
   }
@@ -136,16 +131,14 @@ J.run(async (browser) => {
   await registerThrough(pat.page, giLink, email('p'))
   const p = idOf(email('p'))
   await nameStep(pat.page, user('p'), 'Pat Parent')
-  await pat.page.getByRole('button', { name: 'Skip the rest' }).click()
+  // SP-ACT-001 R1.10: skip the optional interests; first run lands on Discover, with who invited her.
+  await finishInterests(pat.page)
   const inviter = pat.page.getByTestId('inviter-card')
   await inviter.waitFor()
   check('Pat sees she is here because of the creator', flat(await inviter.innerText()).includes("You're here because of Gil Grows"))
   check('nobody is followed for her', sql(`select count(*) from social.follows where follower_id = '${p}'`) === '0')
   await inviter.getByRole('button', { name: 'Follow Gil Grows' }).click()
   await inviter.getByText("You're following Gil Grows.").waitFor()
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
-  await pat.page.getByRole('button', { name: 'Go to my feed' }).click()
-  await pat.page.getByRole('heading', { name: 'Home' }).waitFor()
   await pat.page.goto(`${APP}/app/post/${posts[0]}`)
   check('Pat opens the creator\'s post: a connection between two real members', await sqlEventually(`select count(*) from ops.connections(ops.week_start(now()), now()) where consumer = '${p}' and creator = '${gil}' and not test`, '1') === '1')
   await pat.ctx.close()
@@ -162,14 +155,10 @@ J.run(async (browser) => {
   {
     const late = await person(browser)
     await late.page.goto(giLink)
-    await late.page.getByTestId('register-form').waitFor()
-    await late.page.getByLabel('Email address', { exact: true }).fill(email('late'))
-    await late.page.getByLabel('Password', { exact: true }).fill(J.PASSWORD)
-    await late.page.getByLabel('Confirm password').fill(J.PASSWORD)
-    await late.page.getByLabel('I confirm that I am at least 18 years old and have reached the age of majority where I live.').check()
-    await late.page.getByLabel(/I have read and agree to the Terms of Service/).check()
-    await late.page.getByRole('button', { name: 'Create account' }).click()
-    await late.page.getByText("This invitation or referral link isn't valid. Ask the person who shared it for a new one.").waitFor()
+    // SP-ACT-001 R1.7 (20270119000000): a stopped link says so when it opens, before any form.
+    const stopped = late.page.getByTestId('register-unavailable')
+    await stopped.getByText("The invitation or referral link you used isn't valid any more. Ask for a new link, or join the waitlist.").waitFor()
+    check('a stopped link says so when it opens, with no form', (await stopped.getAttribute('data-status')) === 'invalid' && (await late.page.getByTestId('register-form').count()) === 0)
     check('a stopped link no longer registers anyone', sql(`select count(*) from auth.users where email = '${email('late')}'`) === '0')
     await late.ctx.close()
   }
@@ -181,10 +170,8 @@ J.run(async (browser) => {
   await registerThrough(rob.page, riaLink, email('o'))
   const o = idOf(email('o'))
   await nameStep(rob.page, user('o'), 'Rob Referred')
-  await rob.page.getByRole('button', { name: 'Skip the rest' }).click()
+  await finishInterests(rob.page)
   await rob.page.getByTestId('inviter-card').getByRole('button', { name: 'Not now' }).click()
-  // SP-UX-001 UX-01: setup has 4 steps; "People you might like" ends it.
-  await rob.page.getByRole('button', { name: 'Go to my feed' }).click()
   await rob.page.goto(`${APP}/app/u/${user('g')}`)
   await rob.page.getByRole('button', { name: 'Follow Gil Grows' }).click()
   await rob.page.getByTestId('follow-confirmation').waitFor()

@@ -48,10 +48,23 @@ grant execute on function pg_temp.expect_error(text, text, text) to authenticate
 -- Every public.app_* function, called with null arguments, as the current role.
 -- Expects each to refuse with `expected`, except those listed in `except_fns`.
 -- 309 member functions, plus the founder's settlement view once the Wave 2 rewards consolidation (20270117000000) is applied,
--- plus Discover's topics, a topic's posts and the People cards once D7 (20270118100000) is applied.
+-- plus Discover's topics, a topic's posts and the People cards once D7 (20270118100000) is applied,
+-- plus the sample creator list once SP-ACT-001 R2.2 (20270121000000) is applied,
+-- plus the founder's reporting classes, sample creators and activation measures once R3.3 (20270122000000) is applied,
+-- plus the member's referral visibility once SP-ACT-001 R2.9 (20270123000000) is applied.
 create function pg_temp.member_function_count() returns integer language sql stable as $$
   select 309 + case when to_regprocedure('public.app_founder_settlements()') is not null then 1 else 0 end
-             + case when to_regprocedure('public.app_discover_topics()') is not null then 3 else 0 end $$;
+             + case when to_regprocedure('public.app_discover_topics()') is not null then 3 else 0 end
+             + case when to_regprocedure('public.app_founder_registration_funnel(integer)') is not null then 1 else 0 end
+             + case when to_regprocedure('public.app_sample_creators()') is not null then 1 else 0 end
+             + case when to_regprocedure('public.app_founder_reporting_classes(integer)') is not null then 3 else 0 end
+             + case when to_regprocedure('public.app_my_referral_visibility()') is not null then 1 else 0 end $$;
+-- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
+-- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
+-- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it
+-- is left out of the lists below, like the link status, and isn't counted.
+create function pg_temp.joining_count() returns integer language sql stable as $$
+  select case when to_regprocedure('public.app_finish_joining(text, boolean, text, text, jsonb)') is not null then 2 else 0 end $$;
 create function pg_temp.every_member_function_refuses(expected text, except_fns text[])
 returns integer
 language plpgsql
@@ -138,7 +151,7 @@ begin
     raise exception 'FAIL: N''s access state is %', st;
   end if;
   -- app_claim_access is how membership is obtained (20261130000000), so it answers instead of refusing.
-  n := pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']);
+  n := pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post', 'app_finish_joining', 'app_joining_status', 'app_registration_link_status', 'app_record_funnel_event', 'app_required_policies']);
   if n <> pg_temp.member_function_count() then
     raise exception 'FAIL: expected % member functions to refuse, checked %', pg_temp.member_function_count(), n;
   end if;
@@ -156,7 +169,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 set local role authenticated;
 do $$
 begin
-  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> pg_temp.member_function_count() then
+  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post', 'app_finish_joining', 'app_joining_status', 'app_registration_link_status', 'app_record_funnel_event', 'app_required_policies']) <> pg_temp.member_function_count() then
     raise exception 'FAIL: not every member function was checked';
   end if;
   raise notice 'PASS: an account with no profile and no membership is refused by every member function';
@@ -169,10 +182,11 @@ set local role anon;
 do $$
 begin
   perform pg_temp.expect_error('select * from public.app_access_state()', 'permission denied', 'anon reading an access state');
-  if pg_temp.every_member_function_refuses('permission denied', array['app_public_post']) <> pg_temp.member_function_count() + 2 then
+  if pg_temp.every_member_function_refuses('permission denied', array['app_public_post', 'app_registration_link_status', 'app_record_funnel_event', 'app_required_policies'])
+     <> pg_temp.member_function_count() + 2 + pg_temp.joining_count() then
     raise exception 'FAIL: not every member function was checked for anon';
   end if;
-  raise notice 'PASS: anonymous visitors can call none of the % member functions', pg_temp.member_function_count() + 2;
+  raise notice 'PASS: anonymous visitors can call none of the % member functions', pg_temp.member_function_count() + 2 + pg_temp.joining_count();
 end $$;
 commit;
 
@@ -334,7 +348,7 @@ begin
   if (select status from public.app_access_state()) <> 'revoked' then
     raise exception 'FAIL: N''s state is not revoked';
   end if;
-  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> pg_temp.member_function_count() then
+  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post', 'app_finish_joining', 'app_joining_status', 'app_registration_link_status', 'app_record_funnel_event', 'app_required_policies']) <> pg_temp.member_function_count() then
     raise exception 'FAIL: not every member function was checked after revocation';
   end if;
   raise notice 'PASS: revocation takes effect on the next request, for all 56 member functions';
@@ -371,7 +385,7 @@ begin
   if st.status <> 'expired' then
     raise exception 'FAIL: B''s state is % after expiry', st;
   end if;
-  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post']) <> pg_temp.member_function_count() then
+  if pg_temp.every_member_function_refuses('no_pilot_access', array['app_access_state', 'app_claim_access', 'app_public_post', 'app_finish_joining', 'app_joining_status', 'app_registration_link_status', 'app_record_funnel_event', 'app_required_policies']) <> pg_temp.member_function_count() then
     raise exception 'FAIL: not every member function was checked after expiry';
   end if;
   raise notice 'PASS: an expired membership is refused by all 56 member functions, and the account sees "expired"';

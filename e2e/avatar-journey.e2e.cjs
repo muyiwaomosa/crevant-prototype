@@ -180,7 +180,7 @@ const pictureShown = (page, scope = page) =>
   await pageQ.waitForTimeout(800)
   check('Q now sees P\'s initials, not a picture', !(await pictureShown(pageQ)))
 
-  // 4. Setup's About you step offers the photo (optional), on a phone.
+  // 4. SP-ACT-001 R1.10: first run asks for no photo (it was the About you step); Edit profile offers it, on a phone.
   {
     const R = await member('avr', 'Rae New')
     sql(`delete from social.profile_details where user_id = '${R.id}'`)
@@ -191,13 +191,16 @@ const pictureShown = (page, scope = page) =>
     await pageR.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await pageR.getByRole('button', { name: 'Sign in' }).click()
     await pageR.getByRole('heading', { name: 'What are you into?' }).waitFor()
+    check('first run asks for no photo', (await pageR.getByRole('button', { name: 'Add a photo' }).count()) === 0)
     await pageR.getByRole('button', { name: 'Continue' }).click()
-    await pageR.getByRole('heading', { name: 'Tell people about you' }).waitFor()
-    check('the About you step offers "Add a photo" (optional)', await pageR.getByText('Profile picture (optional)').isVisible() && await pageR.getByRole('button', { name: 'Add a photo' }).isVisible())
+    await pageR.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+    await pageR.goto(`${APP}/app/profile?edit=1`)
+    await pageR.getByRole('button', { name: 'Add a photo' }).waitFor()
+    check('Edit profile offers "Add a photo"', await pageR.getByText('Profile picture', { exact: true }).isVisible() && await pageR.getByRole('button', { name: 'Add a photo' }).isVisible())
     const v = await axe(pageR)
-    check('the About you step, with the photo, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+    check('Edit profile, with the photo, has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
     const sideways = await pageR.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    check('at 320px, the About you step has no sideways scrolling', sideways <= 0, `${sideways}px`)
+    check('at 320px, Edit profile has no sideways scrolling', sideways <= 0, `${sideways}px`)
     await ctxR.close()
   }
 

@@ -13,9 +13,10 @@
 -- class), 26 (creator insights: 4 viewers come back hidden, 5 are shown, as each creator), and 23 (the sample
 -- economics acceptance, scripts/db/staging-sample-economics-acceptance.sql, included here so it has the sample
 -- creator made above). Its rehearsal makes synthetic fans tester members, so the launch gate is opened around it inside
--- this transaction (as for the acceptance accounts). While member documents are required, the rehearsal function
--- (20270122000000) refuses (policies_not_accepted: it grants membership before recording the fans' acceptances);
--- row 23 then fails with that reason and every other row still runs.
+-- this transaction (as for the acceptance accounts). Until 20270124200000 is applied, the rehearsal function
+-- (20270122000000) refuses while member documents are required (policies_not_accepted: it granted membership before
+-- recording the fans' acceptances); row 23 then fails with that reason, naming the migration, and every other row
+-- still runs. With 20270124200000 applied, row 23 passes with documents required too.
 --
 -- Nothing is kept. Every account, post, follow, award, queue row, switch change and launch gate switch below exists
 -- only inside this transaction and disappears at its end; no other session ever sees any of it (they read committed
@@ -479,7 +480,8 @@ begin
     perform pg_temp.sa_row('23', 'the synthetic settlement rehearsal runs here (needed by staging-sample-economics-acceptance.sql)', false,
       'the rehearsal refused: ' || e || case when e = 'policies_not_accepted' then
         ' (ops.synthetic_settlement_rehearsal grants its synthetic fans membership before it records their document acceptances,'
-        || ' so it refuses while member documents are required (ops.policy_requirements); a reviewed migration must fix the order)' else '' end);
+        || ' so it refuses while member documents are required (ops.policy_requirements); apply 20270124200000_rehearsal_acceptance_order,'
+        || ' which records them first)' else '' end);
   end if;
 end $$;
 select current_setting('sa.econ_probe') = 'sa-probe-ok' as sa_econ_runs \gset
