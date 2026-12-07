@@ -49,6 +49,8 @@ export const UNFILLED_PLACEHOLDERS: readonly RegExp[] = [
   /\[(parameter|Retention period):/i,
   // The interim policies' own placeholders (docs/policies/interim-1.0): the founder fills each one before publishing.
   /FOUNDER TO CONFIRM/i,
+  // The SP-ACT-001 drafts' date placeholder (docs/sp-act-001/policy-drafts/PUBLICATION-PLAN.md, step 1.4).
+  /\[to be set on publication\]/i,
 ]
 
 export function hasPlaceholders(text: string): boolean {
