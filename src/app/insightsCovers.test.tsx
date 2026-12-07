@@ -404,7 +404,7 @@ describe('UX-19: profile covers', () => {
 // ---------------------------------------------------------------------------
 
 describe('UX-50: covers switched on, end to end in the members area', () => {
-  it('the profile header: the cover across the column, the picture over its edge, then name, bio, counts and the actions; Add cover sits on the cover', async () => {
+  it('the profile header: the cover across the column, the picture over its edge, then name, bio, counts and the actions; the cover camera sits on the cover', async () => {
     const { api } = makeApi({ coverStatus: async () => STATUS(), coverLinks: async () => ({}) })
     renderAt('/app/profile', api)
     const band = await screen.findByTestId('profile-cover-band')
@@ -414,7 +414,11 @@ describe('UX-50: covers switched on, end to end in the members area', () => {
       .filter((t) => ['profile-cover-band', 'profile-picture', 'profile-identity', 'profile-counts', 'profile-actions'].includes(t!))
     expect(order).toEqual(['profile-cover-band', 'profile-picture', 'profile-identity', 'profile-counts', 'profile-actions'])
     const add = await within(band).findByRole('button', { name: 'Add cover' })
-    expect(add.className).toMatch(/bottom-3/)
+    // Founder directive B4: a small cobalt camera button at the top right of your own cover, with a 44px target.
+    expect(add.className).toMatch(/top-1\.5/)
+    expect(add.className).toMatch(/right-1\.5/)
+    expect(add.className).toMatch(/size-11/)
+    expect(add.querySelector('span')!.className).toMatch(/bg-brand-600 text-paper/)
     // Keyboard reachable: a real button, in the tab order.
     add.focus()
     expect(document.activeElement).toBe(add)

@@ -2,8 +2,9 @@
 // LOCAL Supabase with real Auth, with the production security headers.
 //
 //  1. A member follows a creator from the creator's profile (the follow records
-//     its source), joins their Clique, and the profile shows Followers, In Cliques,
-//     Active supporters and Published content with a labelled Support button.
+//     its source), joins their Clique, and the profile shows Followers and
+//     Following (founder profile directive), with a labelled Support button in
+//     the profile's "···" menu.
 //  2. The Support sheet records a non-binding Support Intent and says so.
 //  3. Home, Clique first: a new post from the Clique leads, then everything else
 //     newest first, each post once.
@@ -116,7 +117,7 @@ const profileLayout = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('[data-testid="profile"] [data-testid]')]
       .map((el) => el.getAttribute('data-testid'))
-      .filter((id) => ['profile-header', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts', 'profile-grid', 'profile-posts-empty'].includes(id)),
+      .filter((id) => ['profile-header', 'profile-identity', 'member-about', 'member-website', 'profile-topics', 'profile-counts', 'profile-actions', 'profile-more-about', 'profile-posts', 'profile-grid', 'profile-posts-empty'].includes(id)),
   )
 
 async function signIn(page, email) {
@@ -188,13 +189,15 @@ async function signIn(page, email) {
     await page.reload()
     await page.getByTestId('profile-counts').waitFor()
     const counts = await page.getByTestId('profile-counts').innerText()
-    check('the profile shows Followers, In Cliques, Active supporters and Published content', /Followers\s*1/.test(counts) && /In Cliques\s*1/.test(counts) && /Active supporters\s*0/.test(counts) && /Published content\s*0/.test(counts), counts.replace(/\s+/g, ' '))
+    check('the profile shows Followers and Following only (founder profile directive)', /Followers\s*1/.test(counts) && /Following\s*\d/.test(counts) && !/In Cliques|Active supporters|Published content/.test(counts), counts.replace(/\s+/g, ' '))
     // UX-004-04: one profile; a visitor never sees the owner's private entries, and there is no preview mode.
     check('a visitor sees no private entries, no Edit profile and no "See as others do"',
       (await page.getByTestId('owner-entries').count()) === 0 && (await page.getByTestId('insights-entry').count()) === 0 &&
       (await page.getByRole('link', { name: 'Edit profile' }).count()) === 0 && !/See as others/.test(await page.locator('main').innerText()))
+    check('the action row holds Follow, Join Clique and Share, not Support', (await page.getByTestId('profile-actions').getByTestId('support-button').count()) === 0 && (await page.getByTestId('profile-share').count()) === 1)
+    await page.getByRole('button', { name: 'More options for Amara Rel' }).click()
     await page.getByTestId('support-button').waitFor()
-    check('the Support button is labelled', /Support/.test(await page.getByTestId('support-button').innerText()))
+    check('the Support button, in the "···" menu, is labelled', /Support/.test(await page.getByTestId('support-button').innerText()))
     await screenChecks(page, 'a creator profile')
 
     // 2. Support Intent.
@@ -242,7 +245,7 @@ async function signIn(page, email) {
     await page.getByText('This was really helpful for planning my month').waitFor()
     await page.goto(`${APP}/app/u/${userA}`)
     await page.getByTestId('profile-counts').waitFor()
-    check('a meaningful comment makes the member an Active Supporter', /Active supporters\s*1/.test(await page.getByTestId('profile-counts').innerText()))
+    // The Active supporters count is no longer on the profile (founder profile directive): section 6 checks it in the audience insight.
     await page.getByTestId('post').first().waitFor()
     const visitorLayout = await profileLayout(page)
 
@@ -269,7 +272,7 @@ async function signIn(page, email) {
     const audience = await rpc(tokenA, 'app_my_audience')
     const row = (audience.body || [])[0] || {}
     check(
-      'the creator sees followers, Clique, Active Supporters and Support Intent (aggregates only)',
+      'the creator sees followers, Clique, Active Supporters (the meaningful comment counts) and Support Intent (aggregates only)',
       row.follower_count === 1 && row.clique_count === 1 && row.active_supporter_count === 1 && row.support_intent_count === 1 && row.support_by_choice?.usd_5 === 1,
       JSON.stringify(row),
     )
@@ -302,7 +305,7 @@ async function signIn(page, email) {
     await pageA.goto(`${APP}/app/profile`)
     await pageA.getByTestId('profile-header').waitFor()
     const own = (await pageA.getByTestId('profile-counts').innerText()).replace(/\s+/g, ' ')
-    check('her own profile shows the same four counts', /Followers 1/.test(own) && /In Cliques 1/.test(own) && /Active supporters 1/.test(own) && /Published content 1/.test(own), own)
+    check('her own profile shows the same two counts', /Followers 1/.test(own) && /Following \d/.test(own) && !/In Cliques|Active supporters|Published content/.test(own), own)
     check('her own profile has the same layout as the one her visitor saw', JSON.stringify(await profileLayout(pageA)) === JSON.stringify(visitorLayout), JSON.stringify([await profileLayout(pageA), visitorLayout]))
     // UX-51: no Insights / Help / Settings rows on the profile; Insights and Settings are in the header.
     check('her own profile offers Edit profile, no navigation rows, and no Follow or "See as others do"; Insights and Settings are in the header',

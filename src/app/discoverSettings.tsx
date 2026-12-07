@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { type DiscoverRankingSettings, type DiscoverSettings, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote } from './components'
 import { useTopicList } from './content'
+import { DetailsEditor } from './profileDetails'
 import { MakeSplitpostYoursPage, usePreferencesFlow } from './makeYours'
 import { useFeaturesState } from './onboarding'
 
@@ -234,30 +234,45 @@ export function ForYouChoices() {
   )
 }
 
-/** The interests the member chose, and the way to change them (Edit profile). */
+/**
+ * The interests the member chose, and the way to change them, here (founder directive A: interests are
+ * personalization, so they are edited here, not in Edit profile). They are never shown on the profile.
+ */
 function YourInterests({ mine, topics }: { mine: string[] | null | undefined; topics: Topic[] | null }) {
   const label = (slug: string) => topics?.find((t) => t.slug === slug)?.label ?? slug
+  const [editing, setEditing] = useState(false)
   return (
     <section aria-labelledby="discover-interests-title" data-testid="discover-settings-interests">
       <Card className="p-5">
-        <h2 id="discover-interests-title" className="font-display text-lg font-bold text-ink-900">
-          Your interests
-        </h2>
-        <p className="mt-2 text-body leading-relaxed text-ink-700">Discover starts from the interests you choose.</p>
-        {mine && mine.length > 0 ? (
-          <ul className="mt-3 flex flex-wrap gap-2" aria-label="Your interests">
-            {mine.map((slug) => (
-              <li key={slug} className="rounded-full bg-brand-50 px-3 py-1 text-meta font-semibold text-brand-800 ring-1 ring-brand-100">
-                {label(slug)}
-              </li>
-            ))}
-          </ul>
-        ) : mine !== undefined ? (
-          <p className="mt-3 text-meta text-ink-600">You haven’t chosen any interests yet.</p>
-        ) : null}
-        <Link to="/app/profile?edit=1" className={`${buttonClass('secondary', 'sm')} mt-4`} data-testid="discover-settings-edit-interests">
-          Edit your interests
-        </Link>
+        {editing ? (
+          <>
+            <DetailsEditor parts="interests" />
+            <button type="button" onClick={() => setEditing(false)} className={`${buttonClass('ghost', 'sm')} mt-3`}>
+              Done
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 id="discover-interests-title" className="font-display text-lg font-bold text-ink-900">
+              Your interests
+            </h2>
+            <p className="mt-2 text-body leading-relaxed text-ink-700">Discover starts from the interests you choose. They aren’t shown on your profile.</p>
+            {mine && mine.length > 0 ? (
+              <ul className="mt-3 flex flex-wrap gap-2" aria-label="Your interests">
+                {mine.map((slug) => (
+                  <li key={slug} className="rounded-full bg-brand-50 px-3 py-1 text-meta font-semibold text-brand-800 ring-1 ring-brand-100">
+                    {label(slug)}
+                  </li>
+                ))}
+              </ul>
+            ) : mine !== undefined ? (
+              <p className="mt-3 text-meta text-ink-600">You haven’t chosen any interests yet.</p>
+            ) : null}
+            <button type="button" onClick={() => setEditing(true)} className={`${buttonClass('secondary', 'sm')} mt-4`} data-testid="discover-settings-edit-interests">
+              Edit your interests
+            </button>
+          </>
+        )}
       </Card>
     </section>
   )

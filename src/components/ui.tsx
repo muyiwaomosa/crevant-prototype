@@ -95,7 +95,9 @@ export function Avatar({
       }}
     >
       {picture ? (
+        // Keyed by the link: a replaced picture (always a new signed link to a new file) gets a fresh element, so the old image is never kept.
         <img
+          key={src}
           src={src}
           onError={() => setFailed(src)}
           loading="lazy"

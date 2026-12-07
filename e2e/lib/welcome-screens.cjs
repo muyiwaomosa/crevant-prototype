@@ -14,11 +14,19 @@
  *
  * The registration journey checks the screens itself: it calls `globalThis.welcomeScreens?.pause(page)` first and
  * `resume(page)` afterwards. Without the preload these are no-ops.
+ *
+ * Founder profile directive (B3): first run now ends with an optional profile picture step. The same watch answers it
+ * as a member who leaves it for later would ("I'll do this later"). A journey that checks the step itself calls
+ * `globalThis.firstRunPhoto?.pause(page)` and `resume(page)`.
  */
 const playwright = require('playwright')
 
 const WELCOME = '[data-testid="welcome-screens"][data-first-run="true"]'
 const BINDING = '__splitpostWelcomeShown'
+const PHOTO = '[data-testid="first-run-photo"]'
+const PHOTO_BINDING = '__splitpostFirstRunPhotoShown'
+const photoPaused = new WeakSet()
+const skipping = new WeakMap() // page -> the skip in progress
 
 const paused = new WeakSet() // pages whose journey checks the screens itself
 const walking = new WeakMap() // page -> the walk in progress
@@ -31,6 +39,12 @@ const WATCH = `(() => {
     const el = document.querySelector(${JSON.stringify(WELCOME)})
     if (el && !seen.has(el)) { seen.add(el); window[${JSON.stringify(BINDING)}]?.().catch?.(() => {}) }
   }
+  const seenPhoto = new WeakSet()
+  const checkPhoto = () => {
+    const el = document.querySelector(${JSON.stringify(PHOTO)})
+    if (el && !seenPhoto.has(el)) { seenPhoto.add(el); window[${JSON.stringify(PHOTO_BINDING)}]?.().catch?.(() => {}) }
+  }
+  new MutationObserver(checkPhoto).observe(document, { subtree: true, childList: true })
   new MutationObserver(check).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-first-run'] })
 })()`
 
@@ -55,12 +69,30 @@ function walk(page) {
   return walking.get(page)
 }
 
+async function skipPhotoOnce(page) {
+  const later = page.locator(PHOTO).getByRole('button', { name: "I'll do this later" })
+  for (let i = 0; i < 3; i++) {
+    if (photoPaused.has(page) || page.isClosed()) return
+    if (!(await later.isVisible().catch(() => false))) return
+    await later.click({ timeout: 5000 }).catch(() => {})
+  }
+}
+
+function skipPhoto(page) {
+  if (photoPaused.has(page) || page.isClosed()) return Promise.resolve()
+  if (!skipping.has(page)) skipping.set(page, skipPhotoOnce(page).finally(() => skipping.delete(page)))
+  return skipping.get(page)
+}
+
 async function watchContext(ctx) {
   if (ready.has(ctx)) return
   ready.add(ctx)
   await ctx.exposeBinding(BINDING, ({ page }) => {
     // Not awaited by the page: the walk clicks in that page.
     if (page) walk(page).catch(() => {})
+  })
+  await ctx.exposeBinding(PHOTO_BINDING, ({ page }) => {
+    if (page) skipPhoto(page).catch(() => {})
   })
   await ctx.addInitScript(WATCH)
 }
@@ -76,6 +108,20 @@ globalThis.welcomeScreens = {
     if (!paused.has(page)) return
     paused.delete(page)
     await walk(page)
+  },
+}
+
+globalThis.firstRunPhoto = {
+  /** Stops skipping the photo step on this page, so the journey can check it itself. */
+  async pause(page) {
+    photoPaused.add(page)
+    await skipping.get(page)
+  },
+  /** Skips it again, starting with one on the page now. */
+  async resume(page) {
+    if (!photoPaused.has(page)) return
+    photoPaused.delete(page)
+    await skipPhoto(page)
   },
 }
 

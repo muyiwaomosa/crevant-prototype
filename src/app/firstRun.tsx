@@ -1,13 +1,14 @@
 import clsx from 'clsx'
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Camera, Check } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type MyDetails } from './api'
 import type { IntroductionChoice, MyFocus } from './api/focus'
 import type { CreatorProfile } from './api/creatorProfile'
 import type { Taxonomy } from './api/taxonomy'
-import { useAppApi } from './AppApiContext'
+import { useAppApi, useMyProfile } from './AppApiContext'
+import { AvatarEditor, PICTURE_UPDATED, PictureAvatar, useHasPicture } from './avatars'
 import { FocusConsentBox, PickChip } from './memberSetup'
 import {
   EVERYDAY_GROUP,
@@ -31,7 +32,9 @@ import { OfficialFollowNotice } from './official'
  * First run after the name step (founder-approved onboarding correction, on
  * SP-ACT-001 R1.10): what brings you to Splitpost, your interests, what
  * matters to you right now (optional) and, only for members who chose Create
- * and share, what they share; then Discover.
+ * and share, what they share; then an optional profile picture (founder
+ * profile directive, section B3: always last, skippable, uses the same
+ * avatar Edge Function as Edit profile); then Discover.
  *
  * Every question reuses what Settings already saves, with the same calls:
  *   * what brings you: app_set_member_introduction (memberPreferences.setIntroduction)
@@ -47,21 +50,22 @@ import { OfficialFollowNotice } from './official'
  * device until they finish: an interrupted member resumes there.
  */
 
-type Stage = 'intention' | 'interests' | 'aspirations' | 'creator'
+type Stage = 'intention' | 'interests' | 'aspirations' | 'creator' | 'photo'
+type Later = 'aspirations' | 'creator' | 'photo'
 
 const stageKey = (memberId: string) => `splitpost.first-run.${memberId}`
 
-/** A step after interests still to do on this device ('aspirations' or 'creator'), or null. */
-export function pendingFirstRunStage(memberId: string): 'aspirations' | 'creator' | null {
+/** A step after interests still to do on this device ('aspirations', 'creator' or the optional 'photo'), or null. */
+export function pendingFirstRunStage(memberId: string): Later | null {
   try {
     const v = window.localStorage.getItem(stageKey(memberId))
-    return v === 'aspirations' || v === 'creator' ? v : null
+    return v === 'aspirations' || v === 'creator' || v === 'photo' ? v : null
   } catch {
     return null
   }
 }
 
-function rememberStage(memberId: string, stage: 'aspirations' | 'creator' | null) {
+function rememberStage(memberId: string, stage: Later | null) {
   try {
     if (stage) window.localStorage.setItem(stageKey(memberId), stage)
     else window.localStorage.removeItem(stageKey(memberId))
@@ -71,7 +75,7 @@ function rememberStage(memberId: string, stage: 'aspirations' | 'creator' | null
 }
 
 /** The step labels of the progress bar. */
-const LABELS = { name: SETUP_STEPS[0], intention: 'What brings you', interests: SETUP_STEPS[1], aspirations: 'What matters', creator: 'What you share' }
+const LABELS = { name: SETUP_STEPS[0], intention: 'What brings you', interests: SETUP_STEPS[1], aspirations: 'What matters', creator: 'What you share', photo: 'Profile picture' }
 
 export function FirstRunFlow({
   memberId,
@@ -88,6 +92,9 @@ export function FirstRunFlow({
   const prefs = flow ? api.memberPreferences : undefined
   const [focus, setFocus] = useState<MyFocus | null | undefined>(prefs ? undefined : null)
   const [stage, setStage] = useState<Stage | null>(null)
+  // Resumed from this device's record (the server already says setup is done): the photo step is skipped if the
+  // member has a picture by now, added on another device, so a finished step is never shown again.
+  const [resumed, setResumed] = useState(false)
   const [intro, setIntro] = useState<IntroductionChoice[]>([])
   const [interests, setInterests] = useState<string[]>(details.topics)
   useEffect(() => {
@@ -106,7 +113,11 @@ export function FirstRunFlow({
     if (focus === undefined || stage !== null) return
     setIntro(focus?.introduction ?? [])
     const pending = details.onboarded ? pendingFirstRunStage(memberId) : null
-    if (pending && focusOn) setStage(pending)
+    // The photo step needs no switch; the others resume only while their switches are on.
+    if (pending === 'photo' || (pending && focusOn)) {
+      setResumed(true)
+      setStage(pending)
+    }
     else if (details.onboarded) {
       rememberStage(memberId, null)
       onFinished()
@@ -123,16 +134,33 @@ export function FirstRunFlow({
     )
 
   const creates = focusOn && !!flow?.creator && intro.includes('create_share')
-  const steps: Array<keyof typeof LABELS> = ['name', ...(focusOn ? (['intention'] as const) : []), 'interests', ...(focusOn ? (['aspirations'] as const) : []), ...(creates ? (['creator'] as const) : [])]
+  // Founder directive B3: the optional photo step is always the last, immediately before the member enters Splitpost.
+  const steps: Array<keyof typeof LABELS> = [
+    'name',
+    ...(focusOn ? (['intention'] as const) : []),
+    'interests',
+    ...(focusOn ? (['aspirations'] as const) : []),
+    ...(creates ? (['creator'] as const) : []),
+    'photo',
+  ]
   const progress = (s: Stage) => ({ step: steps.indexOf(s) + 1, total: steps.length })
   const finish = () => {
     rememberStage(memberId, null)
     onFinished()
   }
   const after = (s: Stage) => {
-    const next: Stage | null = s === 'intention' ? 'interests' : s === 'interests' && focusOn ? 'aspirations' : (s === 'interests' || s === 'aspirations') && creates ? 'creator' : null
+    const next: Stage | null =
+      s === 'intention'
+        ? 'interests'
+        : s === 'interests' && focusOn
+          ? 'aspirations'
+          : (s === 'interests' || s === 'aspirations') && creates
+            ? 'creator'
+            : s === 'photo'
+              ? null
+              : 'photo'
     if (!next) return finish()
-    if (next === 'aspirations' || next === 'creator') rememberStage(memberId, next)
+    if (next === 'aspirations' || next === 'creator' || next === 'photo') rememberStage(memberId, next)
     setStage(next)
   }
 
@@ -161,7 +189,105 @@ export function FirstRunFlow({
       />
     )
   if (stage === 'aspirations') return <AspirationsStep progress={progress('aspirations')} interests={interests} focus={focus} onDone={() => after('aspirations')} />
-  return <CreatorStep progress={progress('creator')} interests={interests} onDone={finish} />
+  if (stage === 'creator') return <CreatorStep progress={progress('creator')} interests={interests} onDone={() => after('creator')} />
+  return <PhotoStep progress={progress('photo')} resumed={resumed} onDone={finish} />
+}
+
+// ---------------------------------------------------------------------------
+// Let's put a face to your name (founder directive B3): optional, the last step, never required for anything.
+
+export const PHOTO_STEP = {
+  headline: "Let's put a face to your name.",
+  supporting: 'Help people recognize you and make your Splitpost profile feel like you.',
+  caption: 'Make your profile yours.',
+  primary: 'Add profile picture',
+  secondary: "I'll do this later",
+  skip: 'Skip for now',
+} as const
+
+function PhotoStep({ progress, resumed = false, onDone }: { progress: { step: number; total: number }; resumed?: boolean; onDone: () => void }) {
+  const { profile } = useMyProfile()
+  const known = useHasPicture(profile.id)
+  const has = known === true
+  const [checked, setChecked] = useState(!resumed)
+  const skipped = useRef(false)
+  useEffect(() => {
+    if (checked || known === undefined || skipped.current) return
+    if (known) {
+      skipped.current = true
+      onDone()
+    } else setChecked(true)
+  }, [checked, known, onDone])
+  const [open, setOpen] = useState(false)
+  const headingId = useId()
+  useEffect(() => {
+    if (checked) document.getElementById(headingId)?.focus()
+  }, [headingId, checked])
+  if (!checked)
+    return (
+      <main id="main" className="px-4 py-16">
+        <div className="mx-auto max-w-md">
+          <Spinner label="Getting things ready…" />
+        </div>
+      </main>
+    )
+  return (
+    <main id="main" className="px-4 py-8 sm:py-14" data-testid="first-run-photo">
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <SetupProgress step={progress.step} total={progress.total} label={LABELS.photo} note="optional" />
+          </div>
+          <button type="button" onClick={onDone} className="-mr-2 -mt-2 inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50" data-testid="photo-skip">
+            {PHOTO_STEP.skip}
+          </button>
+        </div>
+        <Card className="space-y-6 p-6 text-center sm:p-8">
+          <div className="space-y-2">
+            <h1 id={headingId} tabIndex={-1} className="font-display text-title-lg font-extrabold leading-tight tracking-[-0.015em] text-sp-identity-ink outline-none">
+              {PHOTO_STEP.headline}
+            </h1>
+            <p className="text-body leading-relaxed text-sp-identity-muted">{PHOTO_STEP.supporting}</p>
+          </div>
+          <div className="flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label={PHOTO_STEP.primary}
+              aria-haspopup="dialog"
+              className="relative grid size-40 place-items-center rounded-full bg-sp-topic-chip text-brand-600 ring-4 ring-paper focus:outline-none focus-visible:ring-brand-300"
+              data-testid="photo-placeholder"
+            >
+              {has ? <PictureAvatar id={profile.id} name={profile.displayName} size={160} /> : <Camera className="size-12" aria-hidden="true" strokeWidth={1.75} />}
+              <span className="absolute bottom-1 right-1 grid size-11 place-items-center rounded-full bg-brand-600 text-paper ring-4 ring-card" aria-hidden="true">
+                <Camera className="size-5" strokeWidth={2.25} />
+              </span>
+            </button>
+            <p className="text-meta font-semibold text-sp-identity-ink">{PHOTO_STEP.caption}</p>
+          </div>
+          <div className="grid gap-2">
+            <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={`${buttonClass('primary', 'lg')} w-full`} data-testid="photo-add">
+              {PHOTO_STEP.primary}
+            </button>
+            <button type="button" onClick={onDone} className={`${buttonClass('ghost', 'lg')} w-full text-brand-700`} data-testid="photo-later">
+              {PHOTO_STEP.secondary}
+            </button>
+          </div>
+        </Card>
+      </div>
+      {/* The one Profile picture sheet; after the server confirms a picture, the member goes straight in. */}
+      {open && (
+        <AvatarEditor
+          open
+          hasPicture={has}
+          onClose={(message) => {
+            setOpen(false)
+            if (message === PICTURE_UPDATED) onDone()
+          }}
+        />
+      )}
+    </main>
+  )
 }
 
 // ---------------------------------------------------------------------------
