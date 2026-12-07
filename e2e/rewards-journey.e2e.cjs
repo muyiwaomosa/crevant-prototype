@@ -255,7 +255,7 @@ async function signIn(page, email) {
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.waitForURL(`${APP}/app`)
       // SP-ACT-001 R1.10: no welcome cards; the name, the optional interests (one tap to skip), then Discover.
-      await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+      await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
       await page.getByLabel('Username').fill(`rwn${RUN}`)
       await page.getByLabel('Display name').fill('Nia New')
       await page.getByRole('button', { name: 'Continue' }).click()

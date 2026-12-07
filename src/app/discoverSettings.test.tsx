@@ -112,12 +112,14 @@ describe('Settings, Discover and interests (SP-UX-002 M6)', () => {
     ['while the discover_affinity switch is off', { ...ON, available: false, learnedTopics: [] }],
   ]
   for (const [name, settings] of cases) {
-    it(`${name}: only the interests and the edit link, no activity controls`, async () => {
+    it(`${name}: only the interests and the way to edit them, no activity controls`, async () => {
       renderAt('/app/settings/discover', makeApi(settings).api)
       const interests = await screen.findByTestId('discover-settings-interests')
       await waitFor(() => expect(within(interests).getByText('Food & cooking')).toBeTruthy())
       expect(within(interests).getByText('Music')).toBeTruthy()
-      expect(screen.getByTestId('discover-settings-edit-interests').getAttribute('href')).toBe('/app/profile?edit=1')
+      // Edited here, in place (founder directive A: interests are personalization, not part of Edit profile).
+      expect(screen.getByTestId('discover-settings-edit-interests').tagName).toBe('BUTTON')
+      expect(within(interests).getByText(/aren’t shown on your profile/)).toBeTruthy()
       await settle()
       expect(screen.queryByTestId('discover-settings-activity')).toBeNull()
       expect(screen.queryByText(/Use my activity/)).toBeNull()

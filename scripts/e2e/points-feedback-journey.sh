@@ -42,4 +42,4 @@ for _ in $(seq 1 60); do
   curl -fs "http://127.0.0.1:$APP_PORT/" >/dev/null 2>&1 && break
   sleep 0.5
 done
-APP_URL="http://127.0.0.1:$APP_PORT" node e2e/points-feedback-journey.e2e.cjs
+APP_URL="http://127.0.0.1:$APP_PORT" node --require "$PWD/e2e/lib/welcome-screens.cjs" e2e/points-feedback-journey.e2e.cjs

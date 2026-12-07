@@ -86,19 +86,17 @@ const SCREENS = {
   account: { url: '/app/account', ready: 'h1' },
   split: { url: '/app/split', ready: 'h1' },
   discover: { url: '/app/discover', ready: 'h1' },
-  // SP-UX-001 B: the welcome, setup, the tour and its replays. SP-ACT-001 R1.10: first run has no welcome cards
-  // or tour (a new account opens on the name step); both are in Help and Your account.
-  'welcome-1': { url: '/app/welcome', ready: '[data-testid="welcome"]' },
-  'welcome-2': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next'] },
-  'welcome-3': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next'] },
-  'welcome-4': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next'] },
-  'welcome-5': { url: '/app/welcome', ready: '[data-testid="welcome"]', steps: ['next', 'next', 'next', 'next'] },
+  // SP-UX-001 B: the welcome, setup, the tour and its replays. Onboarding correction: first run opens on the four
+  // welcome screens, then the name step; the screens replay from Help and Your account (/app/welcome).
+  'welcome-1': { url: '/app/welcome', ready: '[data-testid="welcome-screens"]' },
+  'welcome-2': { url: '/app/welcome', ready: '[data-testid="welcome-screens"]', steps: ['next'] },
+  'welcome-3': { url: '/app/welcome', ready: '[data-testid="welcome-screens"]', steps: ['next', 'next'] },
+  'welcome-4': { url: '/app/welcome', ready: '[data-testid="welcome-screens"]', steps: ['next', 'next', 'next'] },
   setup: {
     url: '/app?sp=welcome',
     ready: 'form',
     act: async (page) => {
-      if (await page.getByTestId('welcome').count()) throw new Error('welcome cards shown on first run')
-      if (!(await page.getByText('Step 1 of 2: Your name').count())) throw new Error('not on step 1 of 2')
+      if (!(await page.getByText(/Step 1: Your name/).count())) throw new Error('not on the name step')
     },
   },
   'tour-offer': { url: '/app/help?sp=tour', ready: '[data-testid="help-tour"]' },
@@ -143,7 +141,7 @@ const SCREENS = {
   },
   help: { url: '/app/help', ready: '[data-testid="help-tour"]' },
   'account-replays': { url: '/app/account', ready: '[data-testid="help-tour"]' },
-  'welcome-replay': { url: '/app/welcome', ready: '[data-testid="welcome"]' },
+  'welcome-replay': { url: '/app/welcome', ready: '[data-testid="welcome-replay"]' },
   'official-welcome': { url: '/app?sp=official', ready: '[data-testid="official-welcome"]' },
   // SP-UX-001 D: progressive Discovery and the composer's topic prompt.
   'discover-tiers': { url: '/app/discover?sp=tiers', ready: '[data-testid="for-you-creators"]', full: true },

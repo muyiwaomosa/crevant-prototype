@@ -10,7 +10,7 @@
 // lifestyle dimension is not repeated: everyday interests stand for it.
 import type { Features, Topic } from './api'
 import type { IntroductionChoice } from './api/focus'
-import type { TaxonomyNode } from './api/taxonomy'
+import type { TaxonomyMapping, TaxonomyNode } from './api/taxonomy'
 
 /** Which parts of the 08 flow are switched on. null: the BL-005 flow (a switch off, or the functions absent, as on member Production). */
 export type PreferencesFlow = { creator: boolean; observedSummary: boolean; loyalty: boolean }
@@ -149,10 +149,10 @@ export const MAX_PRIORITIES = 3
 
 /**
  * The kinds of posts as the previews word them, each standing for the taxonomy purposes it covers (08 open wording
- * question 2: asking questions folded into Start conversations, informing into Teach and explain).
+ * question 2: asking questions folded into Start conversations, informing into Teach and educate; founder-approved onboarding wording).
  */
 export const POST_KINDS: Array<{ id: string; name: string; blurb: string; purposes: string[] }> = [
-  { id: 'teach', name: 'Teach and explain', blurb: 'Tips, how-tos, explainers and updates', purposes: ['pur.educate', 'pur.equip'] },
+  { id: 'teach', name: 'Teach and educate', blurb: 'Tips, how-tos, explainers and updates', purposes: ['pur.educate', 'pur.equip'] },
   { id: 'inspire', name: 'Inspire and encourage', blurb: 'Stories and words that lift people up', purposes: ['pur.inspire'] },
   { id: 'life', name: 'Share my life', blurb: 'Moments, milestones and celebrations', purposes: ['pur.express'] },
   { id: 'entertain', name: 'Entertain', blurb: 'Comedy, music, art and fun', purposes: ['pur.entertain'] },
@@ -209,3 +209,32 @@ export const OBSERVED_WORDING = { recommendation_signal: 'observed-signal-v1', p
 
 /** The later prompt for background (00o10): after the third post. Illustrative. */
 export const LATER_PROMPT_AFTER_POSTS = 3
+
+// ---------------------------------------------------------------------------
+// First run's optional "What matters to you right now?" (onboarding correction).
+
+/**
+ * The life areas, those related to the interests just chosen first: a life area explores taxonomy topics
+ * (needs matrix `explores`), and a topic belongs to an interest that maps to a social.topics slug. Nothing is hidden;
+ * without mappings (or interests) the order is unchanged.
+ */
+export function relevantGroupsFirst(groups: MattersGroup[], nodes: TaxonomyNode[], mappings: TaxonomyMapping[], interestSlugs: string[]): MattersGroup[] {
+  if (interestSlugs.length === 0 || mappings.length === 0) return groups
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const interestOf = (id: string): TaxonomyNode | undefined => {
+    let n = byId.get(id)
+    for (let i = 0; n && n.kind !== 'interest' && i < 4; i++) n = n.parent ? byId.get(n.parent) : undefined
+    return n?.kind === 'interest' ? n : undefined
+  }
+  const relevant = new Set(
+    mappings
+      .filter((m) => m.relation === 'explores')
+      .filter((m) => {
+        const slug = interestOf(m.to)?.legacySlug
+        return !!slug && interestSlugs.includes(slug)
+      })
+      .map((m) => m.from),
+  )
+  if (relevant.size === 0) return groups
+  return [...groups.filter((g) => relevant.has(g.id)), ...groups.filter((g) => !relevant.has(g.id))]
+}
