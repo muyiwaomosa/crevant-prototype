@@ -1,7 +1,7 @@
 -- SP-ACT-001 owner session, step 4b: the official Splitpost account (F9, R2.1), with the existing audited
 -- procedure ops.setup_official_account (20261225000000, owner only, recorded in ops.official_actions).
 -- Before running: replace <mailbox> and <domain> on the two lines marked EDIT (the same values as step 5).
--- The account must exist in Authentication, Users as <mailbox>+official@<domain>, confirmed (Auto confirm).
+-- The account <mailbox>+official@<domain> was created by step 4a (04a-create-accounts.sql).
 do $$
 declare
   v_mailbox text := '<mailbox>';   -- EDIT: the mailbox name before the plus, for example ops

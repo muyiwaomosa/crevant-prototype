@@ -5,7 +5,7 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
 * **SQL Editor:** https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/sql/new (owner session). Open the file named in the step, copy all of it, paste, Run. The editor shows the result of the last statement.
 * **Files:** `docs/sp-act-001/owner-session/`. Each SQL step refuses with a message starting `STOP:` and changes nothing when something before it is missing.
 * **Simulation start date: 2026-12-12** (day 1). The 132 opening posts publish on December 9, 10 and 11; day 45 is January 25, 2027. The first post is due on December 9 at 06:50 Toronto, so step 7 must finish before then.
-* Time: about 90 minutes, most of it the 23 dashboard accounts.
+* Time: about 60 minutes. Steps 10 and 11 can wait for a later day (step 11 must run before December 12, 00:00 Toronto).
 
 ## Before the session
 
@@ -13,7 +13,6 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
 |---|---|---|
 | Founder | The Production database workflow has applied the eight SP-ACT-001 migrations (`plan`, backup, `apply`, `check`), with the hosted Auth settings verified first (ACCEPTANCE-PACKAGE section 7) | `check` passed |
 | Founder | Choose the mailbox and domain for the aliases, for example `ops` and `splitpost.ca`: one mailbox Splitpost controls (F3). Alias delivery was verified on staging (ACCEPTANCE-PACKAGE section 6); if not, do that first | You know `<mailbox>` and `<domain>` |
-| Founder | Decide the media question (ACCEPTANCE-PACKAGE section 11): recommended (a), launch text only | Decision noted to Claude |
 | Claude | Push `claude/sp-act-001-policy-publication` and open its PR (Terms 1.1-interim, Privacy Notice 1.3-interim, Rewards Rules 1.4-interim, effective December 8, 2026; earlier texts archived). CI green | PR link sent to the founder |
 | Claude | If the session moves past December 8: regenerate the content for a later start date (command at the end) and change the effective date in the PR | New files committed |
 
@@ -29,7 +28,7 @@ One sitting, in this order, on **December 8, 2026** (America/Toronto). Member Pr
   * `policies_required`: terms 1.0-interim, privacy 1.2-interim, standards 1.0-interim, rewards 1.3-interim;
   * `switches.registration_funnel` false, `switches.ads` false, `taxonomy_active` tx-0.2;
   * `official_account_set_up` false, `sample.creators` 0, `sample.queued` 0, `sample.queue_paused` true, `pg_cron_installed` true.
-* **Note:** if `registration.paused` is false and `external_access_approved` is true, registration is already open today, and step 9 only sets the pilot start. To keep sign-ups closed until step 9, pause now: `select ops.set_registration_settings('founder', 'SP-ACT-001: paused until the owner session ends', true);`.
+* **Note:** if `registration.paused` is false and `external_access_approved` is true, registration is already open today. To keep sign-ups closed until step 10, pause now: `select ops.set_registration_settings('founder', 'SP-ACT-001: paused until the owner session ends', true);`.
 * **Stop if:** a migration is missing, a held version is recorded, capacity is not 103, 50, 25, the gate trigger is off, or an official account, sample creator or queued post already exists. Send the output to Claude.
 
 The rule version check on its own, read only:
@@ -73,52 +72,26 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 * **Check:** SQL Editor, paste `03-funnel-check.sql`. **Expected:** `enabled` true, `last_event` with your reason, `versions_match` true.
 * **Stop if:** `versions_match` is false. Turn the switch off and go back to step 2.
 
-## 4. Official Splitpost account (F9, R2.1)
+## 4. The 23 Splitpost-managed accounts and the official account (F9, R2.1)
 
-**4a. Create the account.**
-* **Where:** https://supabase.com/dashboard/project/brfdqkondnnzsguailcc/auth/users, **Add user**, **Create new user**.
-* **Do:** email `<mailbox>+official@<domain>`; password: a long random string you do not save anywhere; tick **Auto Confirm User**; Create.
-
-**4b. Set it up.**
+**4a. Create the 23 accounts in one block** (the official account and the 22 sample creators, in place of the dashboard).
 * **Where:** SQL Editor.
-* **Paste:** `04-official-account.sql`, after replacing `<mailbox>` and `<domain>` on the two lines marked EDIT.
+* **Paste:** `04a-create-accounts.sql`, after replacing `<mailbox>` and `<domain>` on the two lines marked EDIT. Use the same two values in 4b and 5.
+* **What it does:** creates `<mailbox>+official@<domain>` and `<mailbox>+sample-<topic>@<domain>` for the 22 topics, confirmed, with no password and sign-in disabled. The profile row comes from the usual trigger; nothing else (no membership, registration or policy acceptance).
+* **Expected:** 23 rows, each `confirmed` true, `password_stored` false, `sign_in_disabled` true, `has_profile` true, `has_email_identity` true, `member` false.
+* **Stop if:** `STOP:`. It created nothing. "already exist" lists addresses made some other way (for example in the dashboard) or already provisioned: send the message to Claude. Running it again after a success is safe; it keeps the 23 it made.
+
+**4b. Set up the official account.**
+* **Paste:** `04b-official-account.sql` (same two EDIT lines).
 * **Expected:** one row: `username` splitpost, `sign_in_disabled` true, `welcome_post` true, `actions` "published, account_set_up".
-* **Stop if:** `STOP:` or "setup refused": the account is not new, not confirmed, or already active. Tell Claude.
+* **Stop if:** `STOP:` or "setup refused". Tell Claude.
 
-## 5. The 22 sample creators
+## 5. Provision the 22 sample creators
 
-**5a. Create 22 accounts,** exactly as in 4a (Add user, Create new user, random unsaved password, **Auto Confirm User** ticked), one per line:
-
-| Email | Becomes |
-|---|---|
-| `<mailbox>+sample-art@<domain>` | Noor Haddad, @noorsketches |
-| `<mailbox>+sample-books@<domain>` | Elena Petrova, @elenareads |
-| `<mailbox>+sample-career@<domain>` | Arjun Bhatt, @arjunatwork |
-| `<mailbox>+sample-comedy@<domain>` | Benny Cruz, @bennyjokes |
-| `<mailbox>+sample-community@<domain>` | Kofi Asante, @kofihelps |
-| `<mailbox>+sample-faith@<domain>` | Daniel Osei, @danielreflects |
-| `<mailbox>+sample-family@<domain>` | Tom Fischer, @tomathome |
-| `<mailbox>+sample-film@<domain>` | Sam Iqbal, @samwatches |
-| `<mailbox>+sample-fitness@<domain>` | Marcus Reid, @marcusmoves |
-| `<mailbox>+sample-food@<domain>` | Rosa Delgado, @rosacooks |
-| `<mailbox>+sample-gaming@<domain>` | Ayo Adebayo, @ayoplays |
-| `<mailbox>+sample-growth@<domain>` | Sofia Rossi, @sofiagrows |
-| `<mailbox>+sample-learning@<domain>` | Hannah Okoro, @hannahlearns |
-| `<mailbox>+sample-money@<domain>` | Kwame Mensah, @kwamemoney |
-| `<mailbox>+sample-music@<domain>` | Jules Moreau, @julesplays |
-| `<mailbox>+sample-relationships@<domain>` | Imani Carter, @imanitalks |
-| `<mailbox>+sample-sports@<domain>` | Diego Alvarez, @diegoplays |
-| `<mailbox>+sample-stories@<domain>` | Ruth Abernathy, @ruthremembers |
-| `<mailbox>+sample-style@<domain>` | Camille Laurent, @camillewears |
-| `<mailbox>+sample-tech@<domain>` | Lin Zhao, @linfixes |
-| `<mailbox>+sample-travel@<domain>` | Aiko Tanaka, @aikowanders |
-| `<mailbox>+sample-wellness@<domain>` | Grace Mwangi, @gracewell |
-
-**5b. Provision all 22 at once.**
 * **Where:** SQL Editor.
-* **Paste:** `05-provision-sample-creators.sql`, after replacing `<mailbox>` and `<domain>` on the two EDIT lines. Names, usernames, bios and topics come from `content/PERSONAS.md`.
+* **Paste:** `05-provision-sample-creators.sql` (same two EDIT lines). Names, usernames, bios and topics come from `content/PERSONAS.md`.
 * **Expected:** 22 rows, each `active` true, `publishing_paused` false, `sign_in_disabled` true.
-* **Stop if:** `STOP: ... not found` or `not confirmed`: the message lists the addresses. Fix them in the dashboard and run the file again. Nothing was provisioned.
+* **Stop if:** `STOP: ... not found` or `not confirmed`: step 4a did not complete. Run 4a again, then this file. Nothing was provisioned.
 
 ## 6. Content: 2,112 posts
 
@@ -150,15 +123,39 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 * **Do:** send the row to Claude, who records it in `docs/LEGAL-GOVERNANCE.md` section 7.
 * **Stop if:** any cap differs from D2. To restore D2: `select ops.set_registration_settings('founder', 'D2: total 103, 50 a day, 25 a day per referrer', null, 103, 50, 25);`, then run `08-capacity.sql` again.
 
-## 9. FINAL STEP: open member registration and start the pilot
+## 9. Smoke test
 
-**This opens Splitpost to new members on Production.** Run it only when you want registration open. It can be run on a later day (for example December 12, simulation day 1) without changing anything above.
+**9a. Read only.**
+* **Where:** SQL Editor.
+* **Paste:** `09-smoke-test.sql`.
+* **Expected:** every value true, and `cron_jobs` lists registration-funnel-retention and sample-publishing.
+
+**9b. In the app,** signed in as yourself:
+* https://app.splitpost.ca/app/u/splitpost shows the official Splitpost account and its welcome post.
+* https://app.splitpost.ca/app/u/rosacooks shows Rosa Delgado with the badge "Sample creator, run by Splitpost" and the disclosure in her bio.
+* https://app.splitpost.ca/app/about/sample-creators explains the sample creators.
+* https://app.splitpost.ca/terms, https://app.splitpost.ca/member-privacy and https://app.splitpost.ca/rewards-rules show 1.1-interim, 1.3-interim and 1.4-interim.
+
+* **Stop if:** any value is false or a page is wrong. Do not open registration; send it to Claude.
+
+## 10. Open controlled registration
+
+**This opens Splitpost to new members on Production.** Run it after the smoke test, when you want registration open; a later day is fine.
 
 * **Where:** SQL Editor.
-* **Paste:** `09-open-registration.sql`. It checks steps 2 to 8 first, then opens the launch gate if closed, unpauses registration if paused, and sets the formal pilot start to now if it is not set. Capacity stays 103, 50, 25.
-* **Expected:** `external_access_approved` true, `registration_paused` false, `pilot_starts_at` set, caps 103, 50, 25.
+* **Paste:** `10-open-registration.sql`. It checks steps 2 to 8 first, then opens the launch gate if closed and unpauses registration if paused. Capacity stays 103, 50, 25. It does not set the pilot start.
+* **Expected:** `external_access_approved` true, `registration_paused` false, caps 103, 50, 25.
 * **Then:** open a referral link `https://app.splitpost.ca/register/<code>` in a private window: the four documents show their new versions, and the form is offered.
 * **Emergency pause:** `select ops.set_registration_settings('founder', 'EMERGENCY PAUSE: <reason>', true);` (or untick Registration in Control Center). Hard stop: `select ops.set_external_access('founder', false);`.
+
+## 11. LAST STEP: set the pilot start
+
+The formal 60-day pilot measurement starts **2026-12-12 00:00 America/Toronto**, simulation day 1. A future time is accepted; it is fixed once reached and can be changed until then. Run this before that moment.
+
+* **Where:** SQL Editor.
+* **Paste:** `11-pilot-start.sql`.
+* **Expected:** `pilot_starts_at` 2026-12-12 05:00:00+00 (00:00 Toronto), `events` 1.
+* **Stop if:** `STOP:`: the time has passed or a different start is set. Tell Claude.
 
 ## After the session (Claude does this)
 
