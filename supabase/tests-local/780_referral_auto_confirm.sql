@@ -6,7 +6,7 @@
 --      decision as the founder's (status approved, 0 points, reverses the award, key review:<award>:system); 10 CP,
 --      in the pool; a repeat call, a second follow or the founder's late approval decides nothing twice;
 --   C  each integrity or eligibility concern keeps the referral pending for the founder with its reason recorded
---      (self referral by a shared mailbox, an integrity flag between the two, a suspension, a managed account, the
+--      (self referral by a shared mailbox, an integrity flag between the two, a suspension, the official account, the
 --      founder's account, attribution, no 18+ confirmation, an unconfirmed email, documents not accepted, earlier
 --      rules), and the founder's queue says why;
 --   D  no cap: 30 joiners through one referrer within a minute are all confirmed, and the referral lockstep flag that
@@ -151,17 +151,21 @@ end $$;
 \o /dev/null
 insert into sim.integrity_flags (kind, member_id, other_id, day) values ('reciprocal_engagement', pg_temp.u('0104'), pg_temp.u('0004'), current_date);
 insert into ops.enforcements (member_id, level, reason) values (pg_temp.u('0105'), 'suspension', 'spam');
-insert into ops.synthetic_accounts (user_id, run_label) values (pg_temp.u('0106'), 'rf test');
-select pg_temp.follow(n) from unnest(array['0103', '0104', '0105', '0106', '0107']) n;
+select pg_temp.follow(n) from unnest(array['0103', '0104', '0105', '0107']) n;
 -- Paths the follow never takes (sim.capture checks these first): the award written directly, as sim.referral_award does.
 select sim.referral_award(pg_temp.u('0004'), 'qualified_referral', 'referral:' || pg_temp.u(n), null) from unnest(array['0108', '0109', '0110']) n;
+-- 0106 is, for this award only, the official account (the real one is put back at once; rolled back anyway).
+create temp table rf_official as select user_id from social.official_account;
+update social.official_account set user_id = pg_temp.u('0106') where id;
+select sim.referral_award(pg_temp.u('0004'), 'qualified_referral', 'referral:' || pg_temp.u('0106'), null);
+update social.official_account set user_id = (select user_id from rf_official) where id;
 -- An award under earlier rules (100 points, not the consolidated award).
 insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key)
 values (pg_temp.u('0004'), 'qualified_referral', 100, true, 'pending_review', 'gam2-v1', 'referral:' || pg_temp.u('0114'));
 \o
 do $$
 declare
-  want jsonb := '{"0103": ["self_referral"], "0104": ["integrity_flag"], "0105": ["suspended"], "0106": ["managed_account"],
+  want jsonb := '{"0103": ["self_referral"], "0104": ["integrity_flag"], "0105": ["suspended"], "0106": ["official_account"],
                   "0107": ["founder_account"], "0108": ["attribution_mismatch"], "0109": ["adult_unconfirmed"],
                   "0110": ["email_unconfirmed"], "0114": ["earlier_rules"]}';
   k text;
@@ -189,7 +193,7 @@ begin
      or exists (select 1 from jsonb_array_elements(q) x where (x ->> 'award_id')::bigint = (pg_temp.ref('0102')).id) then
     raise exception 'FAIL: referral auto confirm: the founder''s queue: %', q;
   end if;
-  raise notice 'PASS: referral auto confirm: a shared mailbox, an integrity flag between the two, a suspension, a managed account, the founder''s account, attribution, no 18+ confirmation, an unconfirmed email, documents not accepted and earlier rules each keep the referral pending with its reason; the founder''s queue says why';
+  raise notice 'PASS: referral auto confirm: a shared mailbox, an integrity flag between the two, a suspension, the official account, the founder''s account, attribution, no 18+ confirmation, an unconfirmed email, documents not accepted and earlier rules each keep the referral pending with its reason; the founder''s queue says why';
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -248,21 +252,26 @@ begin
   end if;
 
   r1 := ops.reconcile_referral_auto_confirm('founder', 'rf test: the backlog');
-  -- 0101 (waiting since A) and 0301 now confirmed; 0302 (the founder's) untouched; the rest kept with reasons.
-  if (r1 -> 'confirmed_awards') <> jsonb_build_array((pg_temp.ref('0101')).id, (pg_temp.ref('0301')).id)
+  -- Of this test's referrals: 0101 (waiting since A), 0111 (its documents concern has since cleared) and 0301 now
+  -- confirmed; 0302 (the founder's) untouched; the rest
+  -- kept with reasons. (Other tests' committed referrals may also be waiting here: they are left out of the counts.)
+  if (select jsonb_agg(x order by x) from jsonb_array_elements(r1 -> 'confirmed_awards') x where x::bigint in (select (pg_temp.ref(n)).id from rf_joiners))
+       <> jsonb_build_array((pg_temp.ref('0101')).id, (pg_temp.ref('0111')).id, (pg_temp.ref('0301')).id)
      or pg_temp.decisions('0101') <> 'approved@system' or pg_temp.decisions('0301') <> 'approved@system'
      or pg_temp.decisions('0302') <> 'approved@' || pg_temp.u('0001')
      or pg_temp.reasons('0303') <> array['joiner_removed'] or pg_temp.reasons('0304') <> array['award_held']
      or pg_temp.reasons('0305') <> array['referrer_removed']
      or (select detected_by from sim.referral_escalations where award_id = (pg_temp.ref('0303')).id order by id desc limit 1) <> 'reconciliation'
-     or (r1 ->> 'kept_for_review')::int <> 13 or (r1 ->> 'considered')::int <> 15 or (r1 -> 'kept_by_reason' ->> 'self_referral')::int <> 1
+     or (select count(*) from jsonb_array_elements(r1 -> 'kept_awards') x where x::bigint in (select (pg_temp.ref(n)).id from rf_joiners)) <> 12
+     or (r1 -> 'kept_by_reason' ->> 'self_referral')::int < 1
+     or (r1 ->> 'considered')::int <> (r1 ->> 'confirmed')::int + (r1 ->> 'kept_for_review')::int + (r1 ->> 'already_decided')::int
      or sim.award_state((pg_temp.ref('0303')).id) <> 'pending_review' then
     raise exception 'FAIL: referral auto confirm: the first reconciliation: %', r1;
   end if;
   esc := (select count(*) from sim.referral_escalations);
   dec := (select count(*) from sim.points_ledger where status in ('approved', 'rejected'));
   r2 := ops.reconcile_referral_auto_confirm('founder', 'rf test: the backlog again');
-  if (r2 ->> 'confirmed')::int <> 0 or (r2 ->> 'kept_for_review')::int <> 13
+  if (r2 ->> 'confirmed')::int <> 0 or (r2 ->> 'kept_for_review')::int <> (r1 ->> 'kept_for_review')::int
      or (select count(*) from sim.referral_escalations) <> esc
      or (select count(*) from sim.points_ledger where status in ('approved', 'rejected')) <> dec then
     raise exception 'FAIL: referral auto confirm: a second run changed something: %', r2;
@@ -270,13 +279,14 @@ begin
   -- The founder still decides a kept one; the next run no longer sees it.
   perform pg_temp.as_founder(format('select public.app_founder_review_referral(%s, false)', (pg_temp.ref('0303')).id));
   if pg_temp.decisions('0303') <> 'rejected@' || pg_temp.u('0001')
-     or (ops.reconcile_referral_auto_confirm('founder', 'rf test: third') ->> 'considered')::int <> 12 then
+     or (ops.reconcile_referral_auto_confirm('founder', 'rf test: third') ->> 'considered')::int <> (r2 ->> 'considered')::int - 1 then
     raise exception 'FAIL: referral auto confirm: the founder''s decision after a reconciliation';
   end if;
-  if (select count(*) from sim.referral_reconciliations where actor = 'founder' and report ? 'confirmed_awards') <> 3 then
+  if (select count(*) from sim.referral_reconciliations where actor = 'founder' and report ? 'confirmed_awards'
+        and reason like 'rf test: %') <> 3 then
     raise exception 'FAIL: referral auto confirm: the runs are not recorded';
   end if;
-  raise notice 'PASS: referral auto confirm: the reconciliation refuses while off or paused; confirms the referrals already waiting that qualify, keeps the rest with reasons (joiner or referrer removed, a hold), never touches the founder''s decision; a second run confirms nothing and records nothing new; the founder still decides a kept one; every run is recorded';
+  raise notice 'PASS: referral auto confirm: the reconciliation refuses while off or paused; confirms the referrals already waiting that qualify (one whose concern has cleared included), keeps the rest with reasons (joiner or referrer removed, a hold), never touches the founder''s decision; a second run confirms nothing and records nothing new; the founder still decides a kept one; every run is recorded';
 end $$;
 
 -- ---------------------------------------------------------------------------

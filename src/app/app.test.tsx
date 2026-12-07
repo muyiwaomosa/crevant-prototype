@@ -229,7 +229,7 @@ function fakeApi(
       postId: string | null
     }>,
     earnings: null as null | Array<{ month: string; creatorCents: number }>,
-    queue: [] as Array<{ awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string }>,
+    queue: [] as Array<{ awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string; reviewReasons?: string[] | null }>,
     reviewed: [] as Array<{ id: number; approve: boolean }>,
     revenue: [] as Array<{ month: string; kind: string; creatorId: string | null; netCents: number; note: string }>,
     closed: [] as string[],
@@ -8259,6 +8259,29 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
     expect(csv).toMatch(/members,test_members,3,test/)
     expect(csv).toMatch(/hypothesis$/m)
     expect(founderStory(f.intel.overview).happened).toMatch(/^17 creator-consumer connections this week, up 6% on last week; 2 involve you\./)
+  })
+
+  it('the founder insight links its referral review recommendation to the referral review page', async () => {
+    const f = fakeApi('me', { founder: true })
+    f.intel.overview = overviewFixture()
+    // 2 referrals waiting, no open report: the recommendation is the referral review, and it is a link to it.
+    expect(founderStory(f.intel.overview)).toMatchObject({ next: 'Review 2 qualified referrals.', nextLink: '/app/split/review' })
+    // Other recommendations carry no link yet: open reports come first, and nothing waiting means no review link.
+    const reports = overviewFixture()
+    reports.governance.open_reports = 3
+    expect(founderStory(reports).nextLink).toBeUndefined()
+    const none = overviewFixture()
+    none.rewards.referrals_waiting = 0
+    expect(founderStory(none).nextLink).toBeUndefined()
+    f.rewards.queue = [{ awardId: 7, referrer: 'ada', referred: 'ben', firstFollow: 'cara', createdAt: '2026-12-07T00:00:00Z', reviewReasons: ['integrity_flag'] }]
+    renderApp('/app/control', f.api)
+    const link = await screen.findByTestId('insight-next-link')
+    expect(link.textContent).toBe('Review 2 qualified referrals.')
+    expect(link.getAttribute('href')).toBe('/app/split/review')
+    fireEvent.click(link)
+    expect(await screen.findByText('Qualified referrals waiting for review')).toBeTruthy()
+    // The review page says why the automatic confirmation kept it for the founder.
+    expect((await screen.findByTestId('referral-review-reasons')).textContent).toBe('Kept for your review: an integrity flag links the two accounts.')
   })
 
   it('the Control Center splits early access from the pilot by cohort and by period (20261228000000)', async () => {

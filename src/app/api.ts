@@ -198,7 +198,15 @@ export function toReferralVisibility(data: unknown): ReferralVisibility | null {
   }
 }
 
-export type ReferralReview = { awardId: number; referrer: string | null; referred: string | null; firstFollow: string | null; createdAt: string }
+export type ReferralReview = {
+  awardId: number
+  referrer: string | null
+  referred: string | null
+  firstFollow: string | null
+  createdAt: string
+  /** Why the automatic confirmation kept it for the founder (20270124300000); null before that migration or when it never looked. */
+  reviewReasons?: string[] | null
+}
 export type RewardsOverview = {
   recognized: number
   redeemablePending: number
@@ -919,6 +927,8 @@ export type SwitchFeature =
   | 'follow_lists_public'
   /** SP-ACT-001 R1.8 (20270119000000): registration funnel steps are kept (created off). */
   | 'registration_funnel'
+  /** 20270124300000: legitimate qualified referrals are confirmed automatically (created off; the founder's economic activation). */
+  | 'referral_auto_confirm'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -4301,6 +4311,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         referred: (r.referred_username as string | null) ?? null,
         firstFollow: (r.first_follow_username as string | null) ?? null,
         createdAt: String(r.created_at),
+        reviewReasons: Array.isArray(r.review_reasons) ? (r.review_reasons as unknown[]).map(String) : null,
       }))
     },
     founderReviewReferral: (awardId, approve) => rpc<void>('app_founder_review_referral', { p_award: awardId, p_approve: approve }),

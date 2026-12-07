@@ -44,8 +44,11 @@
 --        policies_not_accepted   either has a required document version not
 --                                accepted (ops.policies_outstanding);
 --        suspended               either is under an active suspension;
---        managed_account         either is a Splitpost-managed sample or
---                                synthetic account, or the official account;
+--        official_account        either is the official Splitpost account
+--                                (sample and synthetic accounts are not told
+--                                apart here, founder decisions F10 to F12:
+--                                sim.sample_award_guard already stops awards
+--                                to sample creators);
 --        founder_account         either is the founder;
 --        integrity_flag          an integrity flag links the two accounts
 --                                (sim.integrity_flags, either direction);
@@ -72,7 +75,9 @@
 --      system's decision key 'review:<award>:system' is unique in the ledger.
 --   7. public.app_founder_referral_queue gains review_reasons (the latest
 --      recorded concerns, or null), so the review page can say why a referral
---      is waiting. Same name and arguments; the first five columns unchanged.
+--      is waiting. Same name and arguments; the first five columns unchanged
+--      (an award whose key names no joiner now reads the joiner as null
+--      instead of failing the whole queue).
 --
 -- Unchanged: the 10 CP value, the attribution (the registration link, first
 -- touch), the one award per joiner (the unique key 'referral:<joiner>'),
@@ -81,8 +86,8 @@
 -- reject, and the emergency pause.
 --
 -- Forward compatible (docs/RELEASE-GOVERNANCE.md rule 2): no function the app
--- calls loses an argument or a column. Uses objects of held migrations
--- (ops.is_managed, 20270122000000), so it is held with them.
+-- calls loses an argument or a column. Held from member Production until the
+-- founder authorizes its release and its activation.
 -- Rollback (staging only): scripts/db/staging-rollback-referral-auto-confirm.sql.
 
 -- ---------------------------------------------------------------------------
@@ -116,7 +121,7 @@ create table sim.referral_escalations (
   award_id     bigint not null references sim.points_ledger (id),
   reasons      text[] not null check (pg_catalog.cardinality(reasons) > 0 and reasons <@ array[
                  'earlier_rules', 'attribution_mismatch', 'self_referral', 'referrer_removed', 'joiner_removed',
-                 'email_unconfirmed', 'adult_unconfirmed', 'policies_not_accepted', 'suspended', 'managed_account',
+                 'email_unconfirmed', 'adult_unconfirmed', 'policies_not_accepted', 'suspended', 'official_account',
                  'founder_account', 'integrity_flag', 'award_held']::text[]),
   detected_by  text not null check (detected_by in ('auto', 'reconciliation')),
   created_at   timestamptz not null default pg_catalog.now()
@@ -268,8 +273,8 @@ begin
                  and not exists (select 1 from ops.enforcement_lifts x where x.enforcement_id = e.id)) then
       c := c || 'suspended'::text;
     end if;
-    if ops.is_managed(p) or social.is_official(p) then
-      c := c || 'managed_account'::text;
+    if social.is_official(p) then
+      c := c || 'official_account'::text;
     end if;
     if p = v_founder or exists (select 1 from ops.member_access a where a.user_id = p and a.cohort = 'founder') then
       c := c || 'founder_account'::text;
@@ -436,7 +441,7 @@ begin
   perform v_uid;
   return query
   select l.id, rp.username,
-         (select p.username from social.visible_members p where p.id = pg_catalog.substr(l.source_key, 10)::uuid),
+         (select p.username from social.visible_members p where p.id = pg_catalog.substring(l.source_key, '^referral:([0-9a-f-]{36})$')::uuid),
          cp.username, l.created_at,
          (select e.reasons from sim.referral_escalations e where e.award_id = l.id order by e.id desc limit 1)
   from sim.points_ledger l

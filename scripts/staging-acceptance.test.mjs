@@ -165,7 +165,7 @@ test('the runner refuses a persisting script before anything connects, and the m
     }
     assert.ok(refused, 'a script that commits is refused')
     const listed = read('scripts/db/staging-acceptance/MANIFEST').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
-    assert.deepEqual(listed, ['scripts/db/staging-acceptance/sp-act-001.sql'])
+    assert.deepEqual(listed, ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql'])
     execFileSync(join(root, RUNNER), ['--check', ...listed], { cwd: root, stdio: 'pipe' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -190,7 +190,7 @@ test('nothing of the staging acceptance reaches member Production', () => {
     assert.doesNotMatch(read(p), /staging-acceptance|STAGING_VERCEL_BYPASS_SECRET|e2e\/hosted/, `${p} runs the staging acceptance`)
   }
   // The SQL refuses member Production and any database whose founder is not the staging founder.
-  for (const f of ['scripts/db/staging-acceptance/sp-act-001.sql', ACCOUNTS]) {
+  for (const f of ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', ACCOUNTS]) {
     const s = read(f)
     assert.match(s, /to_regclass\('env_identity\.marker'\)/, f)
     assert.match(s, /\\getenv sa_founder STAGING_FOUNDER_ACCOUNT_ID/, f)
