@@ -133,6 +133,11 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 * https://app.splitpost.ca/app/about/sample-creators explains the sample creators.
 * https://app.splitpost.ca/terms, https://app.splitpost.ca/member-privacy and https://app.splitpost.ca/rewards-rules show 1.1-interim, 1.3-interim and 1.4-interim.
 
+**9c. Supabase Auth settings** (member Production project, dashboard). On staging, registration failed until sign-ups were allowed (founder acceptance, December 7):
+* Authentication, Sign In / Providers: **Allow new users to sign up** is on, the Email provider is enabled and **Confirm email** is on.
+* Authentication, URL Configuration: Site URL `https://app.splitpost.ca`, and the redirect URLs include `https://app.splitpost.ca/auth/confirm` (no staging or localhost entries).
+* Authentication, Emails, SMTP Settings: custom SMTP (Resend) enabled.
+
 * **Stop if:** any value is false or a page is wrong. Do not open registration; send it to Claude.
 
 ## 10. Open controlled registration
