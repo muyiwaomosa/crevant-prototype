@@ -110,7 +110,7 @@ const pictureShown = (page, scope = page) =>
   await pageP.getByTestId('profile-picture-field').getByRole('button', { name: 'Add profile picture' }).click()
   const dialog = pageP.getByRole('dialog', { name: 'Profile picture' })
   await dialog.waitFor()
-  check('the Profile picture sheet offers Choose a photo and Cancel', await dialog.getByRole('button', { name: 'Choose a photo' }).isVisible() && await dialog.getByRole('button', { name: 'Cancel' }).isVisible())
+  check('the Profile picture sheet offers Choose a photo and Cancel', await dialog.getByRole('button', { name: 'Choose a photo', exact: true }).isVisible() && await dialog.getByRole('button', { name: 'Cancel', exact: true }).isVisible())
   await dialog.getByTestId('avatar-file').setInputFiles({ name: 'phone-photo.jpg', mimeType: 'image/jpeg', buffer: photo })
   const cropper = dialog.getByTestId('avatar-cropper')
   await cropper.waitFor()
