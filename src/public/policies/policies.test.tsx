@@ -76,14 +76,14 @@ function fill(accept: boolean | null) {
 }
 
 describe('member policies: published by a reviewed PR once the founder approved the interim texts', () => {
-  it('this build publishes the four interim texts: version 1.0-interim (Privacy Notice 1.2-interim and Rewards Rules 1.3-interim, SP-UX-003)', () => {
+  it('this build publishes the four interim texts: Terms 1.1-interim, Privacy Notice 1.3-interim, Community Standards 1.0-interim and Rewards Rules 1.4-interim (SP-ACT-001)', () => {
     expect(POLICIES_PUBLISHED).toBe(true)
     expect(registrationPolicies()?.map((p) => p.key)).toEqual(['terms', 'privacy', 'standards', 'rewards'])
     expect(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version, p.effectiveDate])).toEqual([
-      ['terms', '1.0-interim', 'November 29, 2026'],
-      ['privacy', '1.2-interim', 'December 5, 2026'],
+      ['terms', '1.1-interim', 'December 8, 2026'],
+      ['privacy', '1.3-interim', 'December 8, 2026'],
       ['standards', '1.0-interim', 'November 29, 2026'],
-      ['rewards', '1.3-interim', 'December 5, 2026'],
+      ['rewards', '1.4-interim', 'December 8, 2026'],
     ])
     expect(POLICY_TEXT_FILES).toHaveLength(4)
     // Each keeps its interim label, shown as written.
@@ -108,7 +108,7 @@ describe('member policies: published by a reviewed PR once the founder approved 
       Object.entries(REAL_TEXTS).map(([k, t]) => [k, t.replace(/\[FOUNDER TO CONFIRM: effective date\]/gi, '2026-12-15').replace(/\[FOUNDER TO CONFIRM:[^\]]*\]/gi, 'Confirmed')]),
     )
     for (const d of MEMBER_POLICY_DOCUMENTS)
-      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(d.key === 'rewards' ? /^1\.3/ : d.key === 'privacy' ? /^1\.2/ : /^1\.0/)
+      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(d.key === 'rewards' ? /^1\.4/ : d.key === 'privacy' ? /^1\.3/ : d.key === 'terms' ? /^1\.1/ : /^1\.0/)
     // And the app itself never shows a text with one, even with the switch on.
     for (const d of unconfirmed) expect(approvedPolicy(d, REAL_TEXTS), d.file).toBeNull()
     expect(publishable(`${text('Terms')}\nOperator: [FOUNDER TO CONFIRM: legal entity name]\n`)).toBe(false)
@@ -172,7 +172,7 @@ describe('what publishing changes', () => {
       registration_code: CODE,
       adult_attested: true,
       display_name: 'New Member',
-      policies_accepted: { wording: 'policies-v1', terms: '1.0-interim', privacy: '1.2-interim', standards: '1.0-interim', rewards: '1.3-interim' },
+      policies_accepted: { wording: 'policies-v1', terms: '1.1-interim', privacy: '1.3-interim', standards: '1.0-interim', rewards: '1.4-interim' },
     })
   })
 

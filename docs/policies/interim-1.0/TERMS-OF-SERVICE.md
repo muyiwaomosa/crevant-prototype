@@ -1,10 +1,16 @@
-> **Interim Early Access Policy v1.0. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.1. Not reviewed by legal counsel.**
 
 # Splitpost Terms of Service
 
-Version: 1.0-interim | Effective date: November 29, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada
+Version: 1.1-interim | Effective date: December 8, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada
 
 These are interim terms for controlled early access. They were prepared by Splitpost. They have not been reviewed by a lawyer, and they may change when they are.
+
+## What changed in version 1.1
+
+* **Sample creators:** during early access, Splitpost runs clearly labelled, fictional sample creator accounts that post on a schedule. You can follow and interact with them like any creator. They are not the fake or extra accounts members may not create, and that rule hasn't changed for members (section 6).
+* **Early access balances:** points and simulated earnings from early access don't carry over automatically into any balance that can be redeemed (section 4).
+* **Nothing else changes.**
 
 ## 1. Who we are
 
@@ -37,7 +43,7 @@ Membership costs nothing. We never ask you for payment or payment details, and n
 * **All earnings and money amounts you see on Splitpost are simulated.** They are illustrations, not real money, and nobody is paid.
 * **Connection Points have no monetary value.** They cannot be bought, sold, transferred, withdrawn or exchanged for money or anything of value.
 * There are **no real payments, deposits, withdrawals or monetary redemption** of any kind.
-* **Taking part creates no entitlement to future payments**, earnings, rewards or a place in any future program. If a real payment program is ever offered, it will need new terms that you choose to accept separately.
+* **Taking part creates no entitlement to future payments**, earnings, rewards or a place in any future program. If a real payment program is ever offered, it will need new terms that you choose to accept separately. Points and simulated earnings from early access don't carry over automatically into any balance that can be redeemed.
 
 The Rewards Rules explain this in full.
 
@@ -57,6 +63,10 @@ The Rewards Rules explain this in full.
 * Block members, report content, appeal moderation decisions, send feedback, ask for a copy or correction of your data, and delete your account.
 
 **Not available during early access:** public previews of posts for people without an account, advertising, the public waitlist, and any real payment. A shared link opened by someone without an account shows that the post isn't available, with a way to join if the link carries an invitation or referral. We will publish a new version of these documents before turning any of these on.
+
+**Sample creators.** During early access, Splitpost runs a small number of sample creator accounts so there is something worth reading from the start. They are fictional: the names, personas and stories are made up, and no real person is behind them. Each one is clearly labelled as a Splitpost-managed sample creator. Splitpost prepares their posts, a person reviews each one, and they are published on a schedule. You can follow them, add them to your Clique, and read, like, comment on, save, share and report their posts, as with any creator. They don't comment, reply or follow anyone. We can pause or retire them at any time.
+
+These accounts are run openly by Splitpost, so they are not the "fake or extra accounts" that section 8 and the Community Standards forbid. Those rules haven't changed: they apply to every member, and you have one account only (section 5).
 
 ## 7. Your account
 
