@@ -55,7 +55,7 @@ The committed `staging-sample-media-upload.yml` workflow is not used: it reads p
 
 ## Validation batch checks (media-test-1, before the other four)
 
-* Technical: 18 of 18 staged with matching sha256; `apply.sql` counts 3, 3 and 12; `ops.sample_media_status()` shows those three creators with no image missing; stored sizes 512 x 512, 1500 x 600, full photos at most 1600 px and feed copies at most 800 px.
+* Technical: 18 of 18 staged with matching sha256; `apply.sql` counts 3, 3 and 12; `ops.sample_media_status()` shows those three creators with picture and cover, and their opening photo posts carry their image (food and fitness 4 of 5, with food-s05 and fitness-s05 coming in `media-opening-2`; faith 4 of 4); stored sizes 512 x 512, 1500 x 600, full photos at most 1600 px and feed copies at most 800 px.
 * Visual, in the staging app: the three profiles show picture and cover with the subject in the centre band. With publishing paused no sample post is published on staging, so photos are checked from the stored files (sizes, sha256, the feed copy) and their attachment to the queued row (`media_approved_at`, alt text equal to the manifest), not in the feed.
 * Any failure stops the run before the next batch.
 
@@ -63,11 +63,15 @@ The committed `staging-sample-media-upload.yml` workflow is not used: it reads p
 
 * All 22 creators show picture and cover.
 * All 90 opening photo posts (queued, none published on staging) carry their approved photo for when publishing resumes (it stays paused).
-* travel-s05 and family-s06 are text posts: format text, no media, nothing waiting for an image (`ops.sample_media_status()` shows no image missing for their creators).
+* travel-s05 and family-s06 are text posts: format text, no media, nothing waiting for an image. (`images_missing` in `ops.sample_media_status()` also counts the 1,386 photo posts after the opening, which have no image in this inventory; the opening check is by content key.)
 * `ops.sample_publishing.paused` is still true and `ops.sample_actions` holds no `queue_resumed`.
 * The 132 opening posts are all still present, with their original text, creator and schedule.
 * Sample photo storage grows by about 26 MB, well inside the 1.75 GB available.
 * Sample badges and disclosures unchanged; no genuine member's content or counts change; nothing visible on member Production.
+
+## Outside Gate 3: photo posts after the opening
+
+The approved format plan has 1,476 photo posts; the Gate 2 inventory covers the 90 opening ones. The other 1,386 (December 12, 2026 to January 26, 2027, first `fitness-d01-1`) have no image, and by design a photo post without its image waits rather than publishing as text. On staging this changes nothing (publishing paused). Before publishing resumes anywhere past the opening posts, the founder needs a decision: images for them, or a format change. Recorded for Gate 4; no action in Gate 3.
 
 ## Stop rules
 
