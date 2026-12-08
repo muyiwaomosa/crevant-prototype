@@ -16,7 +16,7 @@
 * Keep one ChatGPT conversation per creator, so lighting and props carry over; start a new one for the next creator.
 * Natural phone-camera photographs: no text, letters or numbers anywhere, no logos, brands, real people, real places, artworks, certificates or awards.
 * People other than the creator: faces not shown or turned away. Children: never a face.
-* Covers lose about the top and bottom fifth when cropped to 2.5:1: keep the subject in the central band.
+* Covers lose about 3 percent at the top and bottom when cropped to 2.5:1: keep the subject in the central band.
 * Regenerate rather than edit when anything reads as text, a logo, extra fingers or a distorted face.
 
 ## Sizes
@@ -24,8 +24,8 @@
 | Image type | Ask ChatGPT for | Stored by the app | Smallest original accepted |
 |---|---|---|---|
 | Profile picture | Square, 1:1 (1024 x 1024) | 512 x 512 JPEG (cropped square, top kept) | 512 x 512 px |
-| Profile cover | Landscape, 3:2 (1536 x 1024) | 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut) | 1500 x 600 px |
-| Post photo | Landscape, 3:2 (1536 x 1024) | Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG | 1024 x 680 px |
+| Profile cover | Wide landscape, 21:9 (1584 x 672) | 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom) | 1500 x 600 px |
+| Post photo | Landscape, 3:2 (1264 x 848) | Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG | 1024 x 680 px |
 
 ## Noor Haddad (@noorsketches)
 
@@ -46,17 +46,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-108 · Profile cover
 
 * **Expected file name:** `cover-noorsketches.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @noorsketches
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a small kitchen table by a window in clear morning daylight: a stack of small worn sketchbooks, one lying open with loose black pen drawings of a mug and a plant, a cobalt blue mug, a jar of cheap plain pens and pencils, a spider plant on the sill, blurred city rooftops beyond the glass, nobody in frame. Cobalt blue, ink black and off-white tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Clear, cool north-facing daylight at a small kitchen table by a window over city rooftops; small worn sketchbooks with loose black pen drawings, a cheap plain pen, a cobalt blue mug and a spider plant; cobalt blue, ink black and off-white paper tones; overhead shots of open pages and close three-quarter angles at hand level; drawings always simple, wobbly and original, never polished art, copies of famous artworks or styles, brand marks on pens or paper, or recognisable faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a small kitchen table by a window in clear morning daylight: a stack of small worn sketchbooks, one lying open with loose black pen drawings of a mug and a plant, a cobalt blue mug, a jar of cheap plain pens and pencils, a spider plant on the sill, blurred city rooftops beyond the glass, nobody in frame. Cobalt blue, ink black and off-white tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Clear, cool north-facing daylight at a small kitchen table by a window over city rooftops; small worn sketchbooks with loose black pen drawings, a cheap plain pen, a cobalt blue mug and a spider plant; cobalt blue, ink black and off-white paper tones; overhead shots of open pages and close three-quarter angles at hand level; drawings always simple, wobbly and original, never polished art, copies of famous artworks or styles, brand marks on pens or paper, or recognisable faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-109 · Post photo · post art-s01
 
 * **Expected file name:** `art-s01.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Added in place to the published post art-s01 (the post is already live: the photo must match its text)
 * **Alt text (stored with the photo):** An open sketchbook with quick pen sketches of a mug, a plant, a coat and keys, spilling from a bag.
 
@@ -67,7 +67,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead photo of a small
 ### CRV-IMG-110 · Post photo · post art-s02
 
 * **Expected file name:** `art-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post art-s02
 * **Consistency:** attach the profile picture of @noorsketches as the reference for the person
 * **Alt text (stored with the photo):** A real leaf turned over beside a half-finished life-size pen drawing of it in a sketchbook.
@@ -79,7 +79,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead photo of an open
 ### CRV-IMG-111 · Post photo · post art-s03
 
 * **Expected file name:** `art-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post art-s03
 * **Alt text (stored with the photo):** A sketchbook comparing a symbol eye and lollipop tree with observed sketches of an eye and a messy tree.
 
@@ -90,7 +90,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead photo of an open
 ### CRV-IMG-112 · Post photo · post art-s05
 
 * **Expected file name:** `art-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post art-s05
 * **Alt text (stored with the photo):** A messy sketch of a cat with two heads and an extra leg, the real cat asleep behind it.
 
@@ -101,7 +101,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A sketchbook lying open o
 ### CRV-IMG-113 · Post photo · post art-s06
 
 * **Expected file name:** `art-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post art-s06
 * **Alt text (stored with the photo):** A blue mug and spider plant by a window, and a sketchbook with an older and a newer drawing of the mug.
 
@@ -128,17 +128,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-115 · Profile cover
 
 * **Expected file name:** `cover-camillewears.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @camillewears
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a small, airy bedroom corner in soft morning daylight: a slim open clothes rail holding a handful of navy, cream and rusty orange garments on wooden hangers, a plain wooden chair with a wicker mending basket on it, a pair of worn leather shoes on the pale wooden floor, no labels or logos, nobody in frame. Navy, cream and rust tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft, clear morning daylight in a small, airy bedroom and entryway with pale wooden floors; a slim open clothes rail with wooden hangers, a row of hooks by the door, a wicker mending basket and a plain wooden chair; navy, cream and rusty orange tones; straight-on shots of the rail and hooks and overhead flat lays; clothes only on hangers, hooks, chairs or folded, never anyone posing, bodies, mirror selfies, labels, logos or shop bags. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a small, airy bedroom corner in soft morning daylight: a slim open clothes rail holding a handful of navy, cream and rusty orange garments on wooden hangers, a plain wooden chair with a wicker mending basket on it, a pair of worn leather shoes on the pale wooden floor, no labels or logos, nobody in frame. Navy, cream and rust tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft, clear morning daylight in a small, airy bedroom and entryway with pale wooden floors; a slim open clothes rail with wooden hangers, a row of hooks by the door, a wicker mending basket and a plain wooden chair; navy, cream and rusty orange tones; straight-on shots of the rail and hooks and overhead flat lays; clothes only on hangers, hooks, chairs or folded, never anyone posing, bodies, mirror selfies, labels, logos or shop bags. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-116 · Post photo · post style-s01
 
 * **Expected file name:** `style-s01.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Added in place to the published post style-s01 (the post is already live: the photo must match its text)
 * **Alt text (stored with the photo):** A small open clothes rail with a few navy, cream and rust pieces spaced out on wooden hangers.
 
@@ -149,7 +149,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Straight-on photo of a sl
 ### CRV-IMG-117 · Post photo · post style-s02
 
 * **Expected file name:** `style-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post style-s02
 * **Alt text (stored with the photo):** Hooks by a front door holding a cardigan, shirt, jacket, scarf and belt above a folded top and jeans.
 
@@ -160,7 +160,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A row of wooden hooks on 
 ### CRV-IMG-118 · Post photo · post style-s03
 
 * **Expected file name:** `style-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post style-s03
 * **Alt text (stored with the photo):** Folded navy, cream and rusty orange clothes laid out by colour on a bedspread.
 
@@ -171,7 +171,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead flat lay on a pa
 ### CRV-IMG-119 · Post photo · post style-s05
 
 * **Expected file name:** `style-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post style-s05
 * **Alt text (stored with the photo):** Two striped tops on a rail beside a box of other folded striped tops ready to give away.
 
@@ -182,7 +182,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Two well-worn striped top
 ### CRV-IMG-120 · Post photo · post style-s06
 
 * **Expected file name:** `style-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post style-s06
 * **Alt text (stored with the photo):** A sweater and jeans airing over a chair and a jacket hanging by an open window.
 
@@ -209,17 +209,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-122 · Profile cover
 
 * **Expected file name:** `cover-aikowanders.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @aikowanders
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a quiet lakeside at the edge of a small generic town in early morning light: a wooden bench with a dark green roll-top canvas rucksack lying on its side, plain straps and a plain buckle, no patch, badge or emblem of any kind, and a plain metal water bottle beside it, calm water, low green hills and a few low rooftops on the far shore with a single railway line running along it, no signs or landmarks, nobody in frame. Pine green, sandstone and pale blue tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a quiet lakeside at the edge of a small generic town in early morning light: a wooden bench with a dark green roll-top canvas rucksack lying on its side, plain straps and a plain buckle, no patch, badge or emblem of any kind, and a plain metal water bottle beside it, calm water, low green hills and a few low rooftops on the far shore with a single railway line running along it, no signs or landmarks, nobody in frame. Pine green, sandstone and pale blue tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-123 · Post photo · post travel-s01
 
 * **Expected file name:** `travel-s01.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Added in place to the published post travel-s01 (the post is already live: the photo must match its text)
 * **Alt text (stored with the photo):** A backpack and water bottle on a train seat, a lake and small town passing outside the window.
 
@@ -230,7 +230,7 @@ Create a photorealistic image. Format: Landscape, 3:2. An empty train window sea
 ### CRV-IMG-124 · Post photo · post travel-s02
 
 * **Expected file name:** `travel-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post travel-s02
 * **Alt text (stored with the photo):** A weekend's packing laid out beside a small backpack: clothes, toiletries, charger, book, bottle and tote.
 
@@ -241,7 +241,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead flat lay on a pa
 ### CRV-IMG-125 · Post photo · post travel-s03
 
 * **Expected file name:** `travel-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post travel-s03
 * **Alt text (stored with the photo):** A backpack on a hilltop bench overlooking city rooftops, a covered market and a riverside path.
 
@@ -252,18 +252,18 @@ Create a photorealistic image. Format: Landscape, 3:2. View from a grassy hillto
 ### CRV-IMG-126 · Post photo · post travel-s05
 
 * **Expected file name:** `travel-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post travel-s05
-* **Alt text (stored with the photo):** A café with mismatched chairs, a backpack beside a coffee and an older man doing a jigsaw puzzle at the next table.
+* **Alt text (stored with the photo):** A café with mismatched chairs, a coffee on the nearest table and an older man doing a jigsaw puzzle at the next table.
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Inside a small, homely café near a station: mismatched wooden chairs around little tables, a small pine-green backpack on one chair beside a cup of coffee, and at the next table an older man seen from behind bent over a small wooden jigsaw puzzle, warm afternoon light through a window that looks onto a quiet residential street with trees and parked bicycles, no buildings with signs; plain walls with no chalkboards, menus, signs, posters, newspapers or anything written. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Landscape, 3:2. Inside a small, homely café: mismatched wooden chairs around little wooden tables, a plain cup of coffee on the nearest table, and at the next table an older man seen from behind bent over a small wooden jigsaw puzzle, warm afternoon light falling across plain whitewashed walls; no bags, no window to the street, nothing written, printed or branded anywhere. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-127 · Post photo · post travel-s06
 
 * **Expected file name:** `travel-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post travel-s06
 * **Alt text (stored with the photo):** A closed notebook with a pencil, a face-down phone, a mug of tea and a backpack waiting on a chair.
 
@@ -290,17 +290,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-129 · Profile cover
 
 * **Expected file name:** `cover-julesplays.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @julesplays
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a cramped bedroom at night: a small desk wedged between the end of a bed with a rumpled burgundy duvet and a wardrobe, a small plain keyboard with no markings, plain headphones, a closed plain black notebook and a pencil, no laptop or computer, a mug, a desk lamp and a string of warm white fairy lights, no logos or posters, nobody in frame. Burgundy, charcoal and warm white tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Late-night desk lamp light and a string of warm white fairy lights in a cramped bedroom and small apartment kitchen; a small plain keyboard with no markings, plain closed-back headphones, a laptop angled away, a mug and a rumpled duvet; deep burgundy, charcoal grey and soft warm white tones; close desk-level side angles, over-the-shoulder and hands; never brand marks on instruments or headphones, music software interfaces, readable screens, posters or album art. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a cramped bedroom at night: a small desk wedged between the end of a bed with a rumpled burgundy duvet and a wardrobe, a small plain keyboard with no markings, plain headphones, a closed plain black notebook and a pencil, no laptop or computer, a mug, a desk lamp and a string of warm white fairy lights, no logos or posters, nobody in frame. Burgundy, charcoal and warm white tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Late-night desk lamp light and a string of warm white fairy lights in a cramped bedroom and small apartment kitchen; a small plain keyboard with no markings, plain closed-back headphones, a laptop angled away, a mug and a rumpled duvet; deep burgundy, charcoal grey and soft warm white tones; close desk-level side angles, over-the-shoulder and hands; never brand marks on instruments or headphones, music software interfaces, readable screens, posters or album art. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-130 · Post photo · post music-s01
 
 * **Expected file name:** `music-s01.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Added in place to the published post music-s01 (the post is already live: the photo must match its text)
 * **Alt text (stored with the photo):** A tiny desk squeezed between a bed and a wardrobe with a small keyboard, headphones and a laptop.
 
@@ -311,7 +311,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A small desk wedged tight
 ### CRV-IMG-131 · Post photo · post music-s02
 
 * **Expected file name:** `music-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post music-s02
 * **Consistency:** attach the profile picture of @julesplays as the reference for the person
 * **Alt text (stored with the photo):** Hands caught mid-clap in a small kitchen, a phone face down on the counter.
@@ -323,7 +323,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Close-up of the hands of 
 ### CRV-IMG-132 · Post photo · post music-s03
 
 * **Expected file name:** `music-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post music-s03
 * **Consistency:** attach the profile picture of @julesplays as the reference for the person
 * **Alt text (stored with the photo):** A young man seen from behind on his bed with headphones, a hand on the keyboard's lowest keys.
@@ -335,7 +335,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Seen from behind, the sam
 ### CRV-IMG-133 · Post photo · post music-s05
 
 * **Expected file name:** `music-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post music-s05
 * **Alt text (stored with the photo):** A small kitchen with a radiator, a humming fridge, a steaming kettle and a phone propped up to record.
 
@@ -346,7 +346,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A small apartment kitchen
 ### CRV-IMG-134 · Post photo · post music-s06
 
 * **Expected file name:** `music-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post music-s06
 * **Consistency:** attach the profile picture of @julesplays as the reference for the person
 * **Alt text (stored with the photo):** Soapy hands washing a mug in the sink, one tapping a rhythm on the edge.
@@ -364,7 +364,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Close-up of the hands of 
 ### CRV-IMG-135 · Post photo · post food-s05
 
 * **Expected file name:** `food-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post food-s05
 * **Alt text (stored with the photo):** A plate of pasta beside a big pile of plain greens, with the pot and a dish of salt pushed aside.
 
@@ -381,7 +381,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead photo on a small
 ### CRV-IMG-136 · Post photo · post fitness-s05
 
 * **Expected file name:** `fitness-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post fitness-s05
 * **Consistency:** attach the profile picture of @marcusmoves as the reference for the person
 * **Alt text (stored with the photo):** A man holding a forearm plank on a living room rug with a good-humoured grimace.

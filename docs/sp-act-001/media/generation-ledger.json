@@ -5032,6 +5032,14 @@
     "serviceTier": "standard"
    },
    "extra_tokens": 436
+  },
+  {
+   "batch": "media-opening-2",
+   "name": "travel-s05",
+   "attempt": 1,
+   "outcome": "HTTP 402 RESOURCE_EXHAUSTED",
+   "at": "2026-12-08T18:29:21.065Z",
+   "usd": 0.034999999999999996
   }
  ]
 }

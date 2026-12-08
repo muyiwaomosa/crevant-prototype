@@ -16,7 +16,7 @@
 * Keep one ChatGPT conversation per creator, so lighting and props carry over; start a new one for the next creator.
 * Natural phone-camera photographs: no text, letters or numbers anywhere, no logos, brands, real people, real places, artworks, certificates or awards.
 * People other than the creator: faces not shown or turned away. Children: never a face.
-* Covers lose about the top and bottom fifth when cropped to 2.5:1: keep the subject in the central band.
+* Covers lose about 3 percent at the top and bottom when cropped to 2.5:1: keep the subject in the central band.
 * Regenerate rather than edit when anything reads as text, a logo, extra fingers or a distorted face.
 
 ## Sizes
@@ -24,8 +24,8 @@
 | Image type | Ask ChatGPT for | Stored by the app | Smallest original accepted |
 |---|---|---|---|
 | Profile picture | Square, 1:1 (1024 x 1024) | 512 x 512 JPEG (cropped square, top kept) | 512 x 512 px |
-| Profile cover | Landscape, 3:2 (1536 x 1024) | 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut) | 1500 x 600 px |
-| Post photo | Landscape, 3:2 (1536 x 1024) | Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG | 1024 x 680 px |
+| Profile cover | Wide landscape, 21:9 (1584 x 672) | 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom) | 1500 x 600 px |
+| Post photo | Landscape, 3:2 (1264 x 848) | Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG | 1024 x 680 px |
 
 ## Kofi Asante (@kofihelps)
 
@@ -46,17 +46,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-046 · Profile cover
 
 * **Expected file name:** `cover-kofihelps.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @kofihelps
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a quiet residential street in soft overcast daylight: a row of brick houses with front steps and small front gardens, a low wall with a pair of worn work gloves and a travel mug resting on it, raised vegetable beds of a small community garden in the middle distance, nobody in frame. Brick red and leaf green tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright overcast midday daylight on an ordinary residential street of brick houses, front steps and a small community garden; a canvas tote, worn work gloves, a cheap litter grabber, a travel mug; brick red, leaf green and faded denim blue tones; street-level and waist-height angles, often hands only; never branded or volunteer vests, charity logos, signs or faces of the people he helps. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a quiet residential street in soft overcast daylight: a row of brick houses with front steps and small front gardens, a low wall with a pair of worn work gloves and a travel mug resting on it, raised vegetable beds of a small community garden in the middle distance, nobody in frame. Brick red and leaf green tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright overcast midday daylight on an ordinary residential street of brick houses, front steps and a small community garden; a canvas tote, worn work gloves, a cheap litter grabber, a travel mug; brick red, leaf green and faded denim blue tones; street-level and waist-height angles, often hands only; never branded or volunteer vests, charity logos, signs or faces of the people he helps. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-047 · Post photo · post community-s02
 
 * **Expected file name:** `community-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post community-s02
 * **Alt text (stored with the photo):** A gloved hand uses a grabber to pick up a wrapper by the sidewalk, a bag of litter held open.
 
@@ -67,7 +67,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Close-up of a gloved hand
 ### CRV-IMG-048 · Post photo · post community-s03
 
 * **Expected file name:** `community-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post community-s03
 * **Alt text (stored with the photo):** An older man seen from behind wheels a neighbour's empty bin up a driveway on garbage day.
 
@@ -78,7 +78,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A residential street on g
 ### CRV-IMG-049 · Post photo · post community-s05
 
 * **Expected file name:** `community-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post community-s05
 * **Alt text (stored with the photo):** Worn pairs of work gloves hang on hooks in a garden tool shed, raised beds visible outside.
 
@@ -89,7 +89,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Inside a small wooden com
 ### CRV-IMG-050 · Post photo · post community-s06
 
 * **Expected file name:** `community-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post community-s06
 * **Alt text (stored with the photo):** Two people carry an empty stroller up a short flight of brick front steps.
 
@@ -116,17 +116,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-052 · Profile cover
 
 * **Expected file name:** `cover-samwatches.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @samwatches
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a cosy living room at night: a sagging brown corduroy sofa with a knitted throw in the centre, a low coffee table with a bowl of popcorn, a remote and two mugs, a warm floor lamp on one side and the soft blue glow of a TV off to the edge, nobody in frame. Navy and amber tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Dim evening living room lit by the cool glow of a TV and one warm floor lamp; a sagging brown corduroy sofa, a knitted throw, bowls of popcorn, a remote and mugs; deep navy, amber and mustard tones; low sofa-level and over-the-shoulder angles; the TV is always off-angle or shows only a soft abstract wash of colour, never a recognisable scene, title or interface. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a cosy living room at night: a sagging brown corduroy sofa with a knitted throw in the centre, a low coffee table with a bowl of popcorn, a remote and two mugs, a warm floor lamp on one side and the soft blue glow of a TV off to the edge, nobody in frame. Navy and amber tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Dim evening living room lit by the cool glow of a TV and one warm floor lamp; a sagging brown corduroy sofa, a knitted throw, bowls of popcorn, a remote and mugs; deep navy, amber and mustard tones; low sofa-level and over-the-shoulder angles; the TV is always off-angle or shows only a soft abstract wash of colour, never a recognisable scene, title or interface. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-053 · Post photo · post film-s02
 
 * **Expected file name:** `film-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post film-s02
 * **Consistency:** attach the profile picture of @samwatches as the reference for the person
 * **Alt text (stored with the photo):** A man sits in profile on a sofa in the dark with his eyes closed, lit by a TV's glow.
@@ -138,7 +138,7 @@ Create a photorealistic image. Format: Landscape, 3:2. The same fictional man in
 ### CRV-IMG-054 · Post photo · post film-s03
 
 * **Expected file name:** `film-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post film-s03
 * **Alt text (stored with the photo):** A TV across a dim room shows only a soft blur of colour, a mug and a remote on the sofa arm.
 
@@ -149,7 +149,7 @@ Create a photorealistic image. Format: Landscape, 3:2. View from behind a saggin
 ### CRV-IMG-055 · Post photo · post film-s05
 
 * **Expected file name:** `film-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post film-s05
 * **Alt text (stored with the photo):** Friends on a sofa from behind at film night: one on a phone, one asleep, one getting up.
 
@@ -160,7 +160,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Four friends on a sagging
 ### CRV-IMG-056 · Post photo · post film-s06
 
 * **Expected file name:** `film-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post film-s06
 * **Alt text (stored with the photo):** Three hands are raised over a coffee table of snacks and a remote, as if voting.
 
@@ -187,17 +187,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-058 · Profile cover
 
 * **Expected file name:** `cover-gracewell.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @gracewell
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a quiet tree-lined path through a small neighbourhood park in early morning, soft mist, a wooden bench beside the path, pale light through the leaves, nobody in frame. Sage green and oatmeal tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft pale early morning and late dusk light in a small tidy apartment and on a tree-lined walking route; a wooden doorway, a table lamp, a plain glass of water, an oatmeal cardigan, potted plants; sage green, oatmeal and dusky lilac tones; eye-level, unhurried compositions with lots of quiet space; never clinical, diet, food-as-health, body, weight, exercise or bedroom imagery. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a quiet tree-lined path through a small neighbourhood park in early morning, soft mist, a wooden bench beside the path, pale light through the leaves, nobody in frame. Sage green and oatmeal tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft pale early morning and late dusk light in a small tidy apartment and on a tree-lined walking route; a wooden doorway, a table lamp, a plain glass of water, an oatmeal cardigan, potted plants; sage green, oatmeal and dusky lilac tones; eye-level, unhurried compositions with lots of quiet space; never clinical, diet, food-as-health, body, weight, exercise or bedroom imagery. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-059 · Post photo · post wellness-s02
 
 * **Expected file name:** `wellness-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post wellness-s02
 * **Consistency:** attach the profile picture of @gracewell as the reference for the person
 * **Alt text (stored with the photo):** A woman seen from behind pauses in a wooden doorway, one hand resting on the frame.
@@ -209,7 +209,7 @@ Create a photorealistic image. Format: Landscape, 3:2. The same fictional woman 
 ### CRV-IMG-060 · Post photo · post wellness-s03
 
 * **Expected file name:** `wellness-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post wellness-s03
 * **Alt text (stored with the photo):** A tiny dog on a lead looks away while a crouching woman tries to get it to sit.
 
@@ -220,7 +220,7 @@ Create a photorealistic image. Format: Landscape, 3:2. On a sunny tree-lined res
 ### CRV-IMG-061 · Post photo · post wellness-s05
 
 * **Expected file name:** `wellness-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post wellness-s05
 * **Alt text (stored with the photo):** An armchair by a window with a blanket, a mug of tea and a phone face down beside it.
 
@@ -231,7 +231,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A quiet corner of a small
 ### CRV-IMG-062 · Post photo · post wellness-s06
 
 * **Expected file name:** `wellness-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post wellness-s06
 * **Alt text (stored with the photo):** A glass of water on a windowsill beside an open back door leading to a small garden step.
 
@@ -258,17 +258,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-064 · Profile cover
 
 * **Expected file name:** `cover-linfixes.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @linfixes
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a bright family kitchen table in daylight: two unbranded phones lying face down, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses, a mug of tea and a plate of biscuits on a honey wood surface, nobody in frame. Slate blue and white tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright, neutral midday daylight at a family kitchen table; ordinary unbranded phones, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses and a mug; slate blue, white and warm honey wood tones; close overhead and over-the-shoulder angles, mostly hands; screens are always dark, angled away or show only soft abstract shapes, never logos, app icons, numbers or readable interfaces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a bright family kitchen table in daylight: two unbranded phones lying face down, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses, a mug of tea and a plate of biscuits on a honey wood surface, nobody in frame. Slate blue and white tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright, neutral midday daylight at a family kitchen table; ordinary unbranded phones, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses and a mug; slate blue, white and warm honey wood tones; close overhead and over-the-shoulder angles, mostly hands; screens are always dark, angled away or show only soft abstract shapes, never logos, app icons, numbers or readable interfaces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-065 · Post photo · post tech-s02
 
 * **Expected file name:** `tech-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post tech-s02
 * **Alt text (stored with the photo):** A phone with a dark screen lies on a table beside a mug and a pushed-back chair.
 
@@ -279,7 +279,7 @@ Create a photorealistic image. Format: Landscape, 3:2. An unbranded phone lying 
 ### CRV-IMG-066 · Post photo · post tech-s03
 
 * **Expected file name:** `tech-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post tech-s03
 * **Alt text (stored with the photo):** A hand holds a phone showing a blurred message, thumb hovering without tapping.
 
@@ -290,7 +290,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Over-the-shoulder close-u
 ### CRV-IMG-067 · Post photo · post tech-s05
 
 * **Expected file name:** `tech-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post tech-s05
 * **Alt text (stored with the photo):** An older man's and a younger woman's hands over a sideways phone, her finger pointing at it.
 
@@ -301,7 +301,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Two pairs of hands at a k
 ### CRV-IMG-068 · Post photo · post tech-s06
 
 * **Expected file name:** `tech-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post tech-s06
 * **Alt text (stored with the photo):** A thumb holds the side button of a phone with a black screen, beside a closed laptop.
 
@@ -328,17 +328,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-070 · Profile cover
 
 * **Expected file name:** `cover-ruthremembers.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @ruthremembers
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of an old scrubbed wooden kitchen table in soft afternoon light: a floral teapot with a knitted cosy, mismatched cups and saucers, a plate of biscuits and a small jug of garden flowers, a window with lace curtains behind, nobody in frame. Faded rose and butter yellow tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft, slightly faded afternoon light in an old, lived-in kitchen and front room; a scrubbed wooden table, a floral teapot with a knitted cosy, mismatched cups, rain on windows, an old enamel oven; faded rose, butter yellow and chestnut brown tones; close still-life and gentle low angles with a timeless feel; no dated objects, calendars, readable newspapers, photographs of people or recognisable places. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of an old scrubbed wooden kitchen table in soft afternoon light: a floral teapot with a knitted cosy, mismatched cups and saucers, a plate of biscuits and a small jug of garden flowers, a window with lace curtains behind, nobody in frame. Faded rose and butter yellow tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft, slightly faded afternoon light in an old, lived-in kitchen and front room; a scrubbed wooden table, a floral teapot with a knitted cosy, mismatched cups, rain on windows, an old enamel oven; faded rose, butter yellow and chestnut brown tones; close still-life and gentle low angles with a timeless feel; no dated objects, calendars, readable newspapers, photographs of people or recognisable places. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-071 · Post photo · post stories-s02
 
 * **Expected file name:** `stories-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post stories-s02
 * **Alt text (stored with the photo):** Two women sit on a sunny curb holding hands, one fanning the other with a folded card.
 
@@ -349,7 +349,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Two women sitting side by
 ### CRV-IMG-072 · Post photo · post stories-s03
 
 * **Expected file name:** `stories-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post stories-s03
 * **Alt text (stored with the photo):** A folded piece of card wedged under the leg of an old wooden kitchen table.
 
@@ -360,7 +360,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Low close-up of one leg o
 ### CRV-IMG-073 · Post photo · post stories-s05
 
 * **Expected file name:** `stories-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post stories-s05
 * **Alt text (stored with the photo):** A raw chicken in a cold open oven beside a plate of toast and fried eggs.
 
@@ -371,7 +371,7 @@ Create a photorealistic image. Format: Landscape, 3:2. An old cream enamel oven 
 ### CRV-IMG-074 · Post photo · post stories-s06
 
 * **Expected file name:** `stories-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post stories-s06
 * **Alt text (stored with the photo):** A hand sets down a cup of tea beside an armchair by a rainy window.
 

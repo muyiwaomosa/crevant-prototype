@@ -16,7 +16,7 @@
 * Keep one ChatGPT conversation per creator, so lighting and props carry over; start a new one for the next creator.
 * Natural phone-camera photographs: no text, letters or numbers anywhere, no logos, brands, real people, real places, artworks, certificates or awards.
 * People other than the creator: faces not shown or turned away. Children: never a face.
-* Covers lose about the top and bottom fifth when cropped to 2.5:1: keep the subject in the central band.
+* Covers lose about 3 percent at the top and bottom when cropped to 2.5:1: keep the subject in the central band.
 * Regenerate rather than edit when anything reads as text, a logo, extra fingers or a distorted face.
 
 ## Sizes
@@ -24,8 +24,8 @@
 | Image type | Ask ChatGPT for | Stored by the app | Smallest original accepted |
 |---|---|---|---|
 | Profile picture | Square, 1:1 (1024 x 1024) | 512 x 512 JPEG (cropped square, top kept) | 512 x 512 px |
-| Profile cover | Landscape, 3:2 (1536 x 1024) | 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut) | 1500 x 600 px |
-| Post photo | Landscape, 3:2 (1536 x 1024) | Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG | 1024 x 680 px |
+| Profile cover | Wide landscape, 21:9 (1584 x 672) | 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom) | 1500 x 600 px |
+| Post photo | Landscape, 3:2 (1264 x 848) | Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG | 1024 x 680 px |
 
 ## Rosa Delgado (@rosacooks)
 
@@ -46,17 +46,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-002 · Profile cover
 
 * **Expected file name:** `cover-rosacooks.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @rosacooks
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a small, warm-lit rented kitchen counter in the evening: a dark cast-iron pan on the hob, a wooden board with half an onion, a tin of tomatoes, a jar of red lentils, a lemon, steam in the air. Terracotta and olive tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Warm evening tungsten light in a small rented kitchen; a well-used dark cast-iron pan and a speckled enamel tray; terracotta, olive and cream tones; overhead and three-quarter angles; slightly cluttered, lived-in counter. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a small, warm-lit rented kitchen counter in the evening: a dark cast-iron pan on the hob, a wooden board with half an onion, a tin of tomatoes, a jar of red lentils, a lemon, steam in the air. Terracotta and olive tones. Plenty of calm space on the left and right. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Warm evening tungsten light in a small rented kitchen; a well-used dark cast-iron pan and a speckled enamel tray; terracotta, olive and cream tones; overhead and three-quarter angles; slightly cluttered, lived-in counter. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-003 · Post photo · post food-s01
 
 * **Expected file name:** `food-s01.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Added in place to the published post food-s01 (the post is already live: the photo must match its text)
 * **Alt text (stored with the photo):** A small evening kitchen with one cast-iron pan on the hob and half an onion on a board.
 
@@ -67,7 +67,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A small, warm-lit rented 
 ### CRV-IMG-004 · Post photo · post food-s02
 
 * **Expected file name:** `food-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post food-s02
 * **Alt text (stored with the photo):** A roasting tray of chicken thighs, potatoes and lemon halves.
 
@@ -78,7 +78,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead photo of a speck
 ### CRV-IMG-005 · Post photo · post food-s03
 
 * **Expected file name:** `food-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post food-s03
 * **Alt text (stored with the photo):** A tin of tomatoes, a jar of red lentils and an onion on a counter.
 
@@ -89,7 +89,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Three pantry staples on a
 ### CRV-IMG-006 · Post photo · post food-s06
 
 * **Expected file name:** `food-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post food-s06
 * **Alt text (stored with the photo):** Cooked rice spread on a plate to cool beside the fridge.
 
@@ -116,17 +116,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-008 · Profile cover
 
 * **Expected file name:** `cover-marcusmoves.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @marcusmoves
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a bright, ordinary living room in soft morning light: a grey rug cleared in the middle of the floor, a worn sofa pushed back, a houseplant, a glass of water and a phone face down on the rug. Teal and warm grey tones, calm and inviting, nobody in frame. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft morning daylight in an ordinary small living room; a grey rug, a well-worn sofa, a houseplant; teal and warm grey tones; eye-level, unposed, everyday clothes (grey t-shirt, joggers); never gym equipment, never a sculpted physique. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a bright, ordinary living room in soft morning light: a grey rug cleared in the middle of the floor, a worn sofa pushed back, a houseplant, a glass of water and a phone face down on the rug. Teal and warm grey tones, calm and inviting, nobody in frame. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Soft morning daylight in an ordinary small living room; a grey rug, a well-worn sofa, a houseplant; teal and warm grey tones; eye-level, unposed, everyday clothes (grey t-shirt, joggers); never gym equipment, never a sculpted physique. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-009 · Post photo · post fitness-s02
 
 * **Expected file name:** `fitness-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post fitness-s02
 * **Consistency:** attach the profile picture of @marcusmoves as the reference for the person
 * **Alt text (stored with the photo):** A man in a kneeling lunge on a rug, about to stand up.
@@ -138,7 +138,7 @@ Create a photorealistic image. Format: Landscape, 3:2. The same fictional man in
 ### CRV-IMG-010 · Post photo · post fitness-s03
 
 * **Expected file name:** `fitness-s03.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post fitness-s03
 * **Alt text (stored with the photo):** A man at a desk rolling his shoulders back.
 
@@ -149,7 +149,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A man in a grey t-shirt s
 ### CRV-IMG-011 · Post photo · post fitness-s04
 
 * **Expected file name:** `fitness-s04.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post fitness-s04
 * **Alt text (stored with the photo):** A cleared living room rug ready for a ten-minute session.
 
@@ -160,7 +160,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A small living room floor
 ### CRV-IMG-012 · Post photo · post fitness-s06
 
 * **Expected file name:** `fitness-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post fitness-s06
 * **Consistency:** attach the profile picture of @marcusmoves as the reference for the person
 * **Alt text (stored with the photo):** A man doing a push-up against a kitchen counter.
@@ -188,17 +188,17 @@ Create a photorealistic image. Format: Square, 1:1. Head-and-shoulders portrait 
 ### CRV-IMG-014 · Profile cover
 
 * **Expected file name:** `cover-danielreflects.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about the top and bottom fifth are cut)
+* **Ask for:** Wide landscape, 21:9 (1584 x 672); stored as 1500 x 600 JPEG, 2.5:1 (centre band kept: about 3 percent cut at the top and bottom)
 * **Destination:** Profile cover of @danielreflects
 
 ```text
-Create a photorealistic image. Format: Landscape, 3:2. Wide shot of a kitchen window at dawn: pale blue sky, a steaming mug on the sill, an open notebook and a pen, a small plant, soft cream light falling across a table. Quiet and still, nobody in frame. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Early morning window light, soft blue and cream tones; a kitchen window, a mug, an open notebook, quiet streets and shared tables; still, gentle compositions; no specific religious symbols, no clergy dress, nothing ceremonial. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
+Create a photorealistic image. Format: Wide landscape, 21:9. Wide shot of a kitchen window at dawn: pale blue sky, a steaming mug on the sill, an open notebook and a pen, a small plant, soft cream light falling across a table. Quiet and still, nobody in frame. Wide panoramic composition. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Early morning window light, soft blue and cream tones; a kitchen window, a mug, an open notebook, quiet streets and shared tables; still, gentle compositions; no specific religious symbols, no clergy dress, nothing ceremonial. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-015 · Post photo · post faith-s02
 
 * **Expected file name:** `faith-s02.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post faith-s02
 * **Alt text (stored with the photo):** Morning light across a quiet kitchen counter.
 
@@ -209,7 +209,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Early morning sunlight fa
 ### CRV-IMG-016 · Post photo · post faith-s04
 
 * **Expected file name:** `faith-s04.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post faith-s04
 * **Alt text (stored with the photo):** An empty garden bench beside a path in soft morning light.
 
@@ -220,7 +220,7 @@ Create a photorealistic image. Format: Landscape, 3:2. A quiet garden bench besi
 ### CRV-IMG-017 · Post photo · post faith-s05
 
 * **Expected file name:** `faith-s05.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post faith-s05
 * **Alt text (stored with the photo):** An older woman listening closely to a man over cups of tea.
 
@@ -231,7 +231,7 @@ Create a photorealistic image. Format: Landscape, 3:2. Two people sharing tea at
 ### CRV-IMG-018 · Post photo · post faith-s06
 
 * **Expected file name:** `faith-s06.png`
-* **Ask for:** Landscape, 3:2 (1536 x 1024); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
+* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
 * **Destination:** Photo of the queued opening post faith-s06
 * **Alt text (stored with the photo):** Hands passing bread across a shared table.
 
