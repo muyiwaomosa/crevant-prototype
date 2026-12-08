@@ -143,11 +143,17 @@
   --color-sp-secondary-on-dark: #a8d9cf;
   --color-sp-link: #2447a6;
   --color-sp-accent: #f6b888;
+  /* Founder directive A (profile refinement, 2026-12-07): identity text and the creator topic chip. */
+  --color-sp-identity-ink: #192c49;
+  --color-sp-identity-muted: #657185;
+  --color-sp-topic-chip: #e5ede9;
   --color-sp-accent-text: #94481a;
   --color-sp-bg: #faf7f1;
   --color-sp-ink: #1b2430;
   --color-sp-muted: #4e5a68;
   --color-sp-muted-on-dark: #d3def3;
+  /* The inactive pagination dots on cobalt (the welcome screens). */
+  --color-sp-pagination: #7188c5;
 }
 
 @keyframes publish-travel {

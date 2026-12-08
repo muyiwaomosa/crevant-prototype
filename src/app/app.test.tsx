@@ -156,6 +156,25 @@ afterEach(() => {
   window.sessionStorage.clear()
 })
 
+/** A member who already went through the four welcome screens on this device (welcomeScreens.tsx). */
+const seenWelcome = (id = 'me') => window.localStorage.setItem(`splitpost.welcome-screens.${id}`, 'done')
+
+/** Walks the four welcome screens with Next, then "Let's get started". */
+async function walkWelcome() {
+  const region = await screen.findByTestId('welcome-screens')
+  for (let i = 0; i < 3; i++) fireEvent.click(within(region).getByRole('button', { name: 'Next' }))
+  fireEvent.click(within(region).getByRole('button', { name: "Let's get started" }))
+  await waitFor(() => expect(screen.queryByTestId('welcome-screens')).toBeNull())
+}
+
+/** Founder directive B3: the optional photo step ends first run; "I'll do this later" goes straight in without a picture. */
+async function skipPhotoStep() {
+  const step = await screen.findByTestId('first-run-photo')
+  expect(within(step).getByRole('heading', { name: "Let's put a face to your name." })).toBeTruthy()
+  fireEvent.click(within(step).getByRole('button', { name: "I'll do this later" }))
+  await waitFor(() => expect(screen.queryByTestId('first-run-photo')).toBeNull())
+}
+
 // ---------------------------------------------------------------------------
 // An in-memory stand-in for the database functions, with the same rules.
 
@@ -2300,61 +2319,54 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     }
   })
 
-  it('SP-ACT-001 R1.10: a brand-new member sees no welcome cards and no tour: straight to the name step, and nothing is recorded', async () => {
+  it('onboarding correction: a brand-new member sees the four welcome screens once, then the name step; no tour, and nothing is recorded on the account', async () => {
     window.localStorage.clear()
     const f = fakeApi('me', { profile: { username: null, displayName: null } })
     f.ux.milestones = { welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null }
     renderApp('/app', f.api)
+    expect(await screen.findByTestId('welcome-screens')).toBeTruthy()
+    expect(screen.queryByText('Your profile is ready')).toBeNull()
+    expect(screen.queryByTestId('app-tour')).toBeNull()
+    await walkWelcome()
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.getByText('Step 1 of 2: Your name')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
+    expect(screen.getByText('Step 1: Your name')).toBeTruthy()
     expect(screen.queryByTestId('app-tour')).toBeNull()
     expect(screen.queryByTestId('home-tour-entry')).toBeNull()
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
     })
-    // Nothing about the welcome is written: not on the account, not on this device.
+    // Seen on this device only: nothing about the welcome is written on the account.
     expect(f.ux.marks).toEqual([])
     expect(f.ux.milestones.welcomeCompletedAt).toBeNull()
-    expect(window.localStorage.getItem('splitpost.welcome.me')).toBeNull()
+    expect(window.localStorage.getItem('splitpost.welcome-screens.me')).toBe('done')
+    // Once: not again.
+    cleanup()
+    renderApp('/app', f.api)
+    expect(await screen.findByText('Your profile is ready')).toBeTruthy()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
   })
 
-  it('the five welcome cards, in the founder’s words, are in Help (/app/welcome), with Back, Next, Close, the arrow keys and a live region', async () => {
+  it('the four welcome screens can be replayed in Help (/app/welcome), with Back, Next, Close and the arrow keys; the old five cards are gone', async () => {
     const f = fakeApi()
     renderApp('/app/welcome', f.api)
-    const welcome = await screen.findByTestId('welcome')
-    const w = within(welcome)
-    expect(welcome.getAttribute('role')).toBe('dialog')
-    const title = () => w.getByRole('heading', { level: 1 }).textContent
-    const live = () => w.getByTestId('welcome-live').textContent
-    expect(title()).toBe("Don't just post. Get your split.")
-    expect(live()).toBe('Card 1 of 5')
-    expect((w.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(true)
-    const seen: Array<[string, string]> = []
-    for (let i = 0; i < 5; i++) {
-      seen.push([title() ?? '', welcome.querySelector('section p')?.textContent ?? ''])
-      if (i < 4) fireEvent.click(w.getByRole('button', { name: 'Next' }))
-    }
-    expect(seen).toEqual([
-      ["Don't just post. Get your split.", 'Welcome to a social network built around the people who make it valuable. A place where your content, connections and contributions matter.'],
-      ["Your audience shouldn't be a lottery.", "You've worked hard to build your audience. Staying connected with them shouldn't depend on luck. Build relationships you can count on."],
-      ["You're more than a user. You're a partner.", "Whether you're creating content or supporting someone who does, you're helping build this ecosystem. Your contribution deserves recognition."],
-      ['Make every connection count.', 'Find your people. Build your Clique. Create, connect and contribute. Earn Connection Points for eligible activities and track the value you’re creating.'],
-      ['When we grow, we grow together.', 'Build meaningful connections, grow your influence and unlock opportunities to share in the value you help create. This is your community. This is your Split.'],
-    ])
-    expect(live()).toBe('Card 5 of 5')
-    // No promise of income, payouts, reach or ownership.
-    expect(welcome.textContent).not.toMatch(/guarantee|income|payout|\bpaid\b|\breach\b|\bown(ership)?\b|\d+\s*%|\$/i)
-    fireEvent.click(w.getByRole('button', { name: 'Back' }))
-    expect(title()).toBe('Make every connection count.')
-    fireEvent.keyDown(welcome, { key: 'ArrowLeft' })
-    expect(title()).toBe("You're more than a user. You're a partner.")
-    fireEvent.keyDown(welcome, { key: 'ArrowRight' })
-    fireEvent.keyDown(welcome, { key: 'ArrowRight' })
-    expect(live()).toBe('Card 5 of 5')
-    fireEvent.click(w.getByRole('button', { name: 'Done' }))
+    const dialog = await screen.findByTestId('welcome-replay')
+    expect(dialog.getAttribute('role')).toBe('dialog')
+    const region = within(dialog).getByTestId('welcome-screens')
+    const title = () => within(region).getByRole('heading', { level: 1 }).textContent
+    expect(title()).toBe('You deserve a split.')
+    expect(within(region).queryByRole('button', { name: 'Back' })).toBeNull()
+    fireEvent.click(within(region).getByRole('button', { name: 'Next' }))
+    expect(title()).toBe('Built on connections. Not algorithms.')
+    fireEvent.keyDown(region, { key: 'ArrowRight' })
+    expect(title()).toBe('We grow together. We split together.')
+    fireEvent.click(within(region).getByRole('button', { name: 'Back' }))
+    expect(title()).toBe('Built on connections. Not algorithms.')
+    expect(screen.queryByText("Your audience shouldn't be a lottery.")).toBeNull()
+    fireEvent.click(within(region).getByRole('button', { name: 'Close' }))
     expect(await screen.findByRole('heading', { name: 'Help & getting started' })).toBeTruthy()
     expect(f.ux.marks).toEqual([])
+    // A replay never touches first run's record on this device.
+    expect(window.localStorage.getItem('splitpost.welcome-screens.me')).toBeNull()
   })
 
   it('the welcome can be replayed from Help & getting started and Your account, without changing the record', async () => {
@@ -2371,9 +2383,10 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(screen.getByTestId('help-tour')).toBeTruthy()
     cleanup()
     renderApp('/app/welcome', f.api)
-    const w = within(await screen.findByTestId('welcome'))
-    expect(w.getByRole('heading', { level: 1 }).textContent).toBe("Don't just post. Get your split.")
-    fireEvent.click(w.getByRole('button', { name: 'Close' }))
+    const w = within(await screen.findByTestId('welcome-screens'))
+    expect(w.getByRole('heading', { level: 1 }).textContent).toBe('You deserve a split.')
+    for (let i = 0; i < 3; i++) fireEvent.click(w.getByRole('button', { name: 'Next' }))
+    fireEvent.click(w.getByRole('button', { name: "Let's get started" }))
     expect(await screen.findByRole('heading', { name: 'Help & getting started' })).toBeTruthy()
     expect(f.ux.marks).toEqual([])
     expect(f.ux.milestones.welcomeCompletedAt).toBe('2026-11-01T10:00:00Z')
@@ -2386,11 +2399,11 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(account.getByTestId('help-welcome').getAttribute('href')).toBe('/app/welcome')
   })
 
-  it('an active member with no profile yet goes on to choose one', async () => {
+  it('an active member with no profile yet goes on to choose one, after the welcome screens', async () => {
     const { api } = fakeApi('me', { profile: { username: null, displayName: null } })
     renderApp('/app', api)
+    await walkWelcome()
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
   })
 
   it('if the membership check itself fails, nothing is shown but an error, and no profile or member data is loaded', async () => {
@@ -2424,9 +2437,9 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
 describe('first visit: choosing a username and display name', () => {
   it('shows the profile is ready, validates the form, then opens Discover', async () => {
     const { api } = fakeApi('me', { profile: { username: null, displayName: null } })
+    seenWelcome()
     renderApp('/app', api)
     expect(await screen.findByText('Your profile is ready')).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
     expect(screen.getByText('mia@example.test')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ad' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
@@ -2449,15 +2462,15 @@ describe('first visit: choosing a username and display name', () => {
 })
 
 describe('first-time setup and profile details (20261123000000)', () => {
-  it('SP-ACT-001 R1.10: a new member reaches Discover in 4 steps: the confirmation link, their name (prefilled), optional interests, Discover', async () => {
-    // Step 1, the confirmation link, signs the member in and lands on /app (auth-pages tests cover it); here the members area takes over.
+  it('onboarding correction: a new member reaches Discover through the welcome screens, their name (prefilled), optional interests (switches off)', async () => {
+    // The confirmation link signs the member in and lands on /app (auth-pages tests cover it); here the members area takes over.
     const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'new' })
     f.setDetails('c1', { identity: 'creator', bio: 'Budget recipes.', followReason: 'A new recipe every week', topics: ['food', 'music'] })
     renderApp('/app', f.api)
-    // Step 2: the name. No welcome cards, no tour, no other screen before it.
-    expect(await screen.findByText('Step 1 of 2: Your name')).toBeTruthy()
+    // The four welcome screens, then the name. No tour.
+    await walkWelcome()
+    expect(await screen.findByText('Step 1: Your name')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Set up your profile' })).toBeTruthy()
-    expect(screen.queryByTestId('welcome')).toBeNull()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mia' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -2469,9 +2482,11 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     const bar = screen.getByRole('progressbar', { name: 'Profile setup' })
     expect(bar.getAttribute('aria-valuenow')).toBe('2')
-    expect(bar.getAttribute('aria-valuemax')).toBe('2')
-    expect(screen.getByText(/Step 2 of 2: Your interests/)).toBeTruthy()
-    expect(await screen.findByText(/We suggest at least 3\. You can choose up to 5/)).toBeTruthy()
+    // The optional photo step is the last of first run (founder directive B3).
+    expect(bar.getAttribute('aria-valuemax')).toBe('3')
+    expect(screen.getByText(/Step 2 of 3: Your interests/)).toBeTruthy()
+    expect(screen.getByText("Choose what you'd like to see more of.")).toBeTruthy()
+    expect(await screen.findByText('You can always change these later.')).toBeTruthy()
     const progress = screen.getByTestId('topic-progress')
     expect(progress.textContent).toBe('Nothing chosen yet.')
     for (const t of ['Food & cooking', 'Music']) fireEvent.click(screen.getByRole('button', { name: t }))
@@ -2481,7 +2496,8 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    // Step 4: Discover. Bio, picture and people to follow are not asked on the way.
+    // Step 3 of 3: the optional photo, skipped. Then Discover. Bio and people to follow are not asked on the way.
+    await skipPhotoStep()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['food', 'music'] }])
     for (const gone of ['Tell people about you', 'People you might like', 'How My Split works']) expect(screen.queryByRole('heading', { name: gone })).toBeNull()
@@ -2493,6 +2509,7 @@ describe('first-time setup and profile details (20261123000000)', () => {
 
   it('"Skip for now" is shown twice, both as full buttons; while it saves, Continue and the other Skip wait, so a second tap changes nothing', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     let release!: () => void
     const save = f.api.saveDetails.bind(f.api)
     f.api.saveDetails = async (d) => {
@@ -2510,15 +2527,18 @@ describe('first-time setup and profile details (20261123000000)', () => {
     fireEvent.click(next)
     expect(screen.getByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     release()
+    await skipPhotoStep()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
   })
 
   it('Skip is one tap: with nothing picked it saves empty details, lands on Discover, and setup is not shown again', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     const view = renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     await screen.findByRole('button', { name: 'Tech' })
     fireEvent.click(screen.getByTestId('interests-skip-bottom'))
+    await skipPhotoStep()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: [] }])
     view.unmount()
@@ -2529,10 +2549,12 @@ describe('first-time setup and profile details (20261123000000)', () => {
 
   it('Skip keeps the interests already picked (founder decision): they are saved, setup is finished, and they stay on the profile', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     const view = renderApp('/app', f.api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     for (const t of ['Tech', 'Music']) fireEvent.click(await screen.findByRole('button', { name: t }))
     fireEvent.click(screen.getByTestId('interests-skip-top'))
+    await skipPhotoStep()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech', 'music'] }])
     view.unmount()
@@ -2543,6 +2565,7 @@ describe('first-time setup and profile details (20261123000000)', () => {
 
   it('a member who arrived on another page (a shared link) finishes the interests step there, not on Discover', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     renderApp('/app/clique', f.api)
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     fireEvent.click(screen.getByTestId('interests-skip-top'))
@@ -2552,17 +2575,20 @@ describe('first-time setup and profile details (20261123000000)', () => {
 
   it('interests are encouraged, not required: Continue works with none or one', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
     fireEvent.click(await screen.findByRole('button', { name: 'Tech' }))
     expect(screen.getByTestId('topic-progress').textContent).toBe('1 chosen. Pick 2 more for better suggestions.')
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await skipPhotoStep()
     await screen.findByRole('heading', { name: 'Discover', level: 1 })
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech'] }])
   })
 
   it('checks the limit before saving, and keeps the member on the step if saving fails', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
     await screen.findByRole('button', { name: 'Food & cooking' })
@@ -2579,14 +2605,17 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(f.savedDetails).toHaveLength(0)
     delete f.failures.saveDetails
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await skipPhotoStep()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['food', 'money', 'tech', 'music', 'travel'] }])
   })
 
   it('bio and follow reason, no longer asked in first run, are in Edit profile, where Getting started points', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     renderApp('/app', f.api)
     fireEvent.click(await screen.findByTestId('interests-skip-top'))
+    await skipPhotoStep()
     await screen.findByRole('heading', { name: 'Discover', level: 1 })
     cleanup()
     renderApp('/app/profile?edit=1', f.api)
@@ -2596,6 +2625,7 @@ describe('first-time setup and profile details (20261123000000)', () => {
 
   it('on a database without profile details, the member goes straight from the name to Discover and nothing new is shown', async () => {
     const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'absent' })
+    seenWelcome()
     renderApp('/app', f.api)
     fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'mia' } })
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mia' } })
@@ -2656,24 +2686,43 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(await screen.findByRole('link', { name: 'Creator 1' })).toBeTruthy()
   })
 
-  it("a member's page shows their identity, bio, why to follow and interests", async () => {
+  it("a member's page shows their bio and why to follow; their personal interests are never shown as creator topics (founder directive A)", async () => {
     const f = fakeApi()
     f.setDetails('c1', { identity: 'creator', bio: 'Budget recipes.', followReason: 'A new recipe every week', topics: ['food', 'music'] })
     renderApp('/app/u/creator_1', f.api)
     const about = await screen.findByTestId('member-about')
     expect(within(about).queryByText('Creator')).toBeNull()
     expect(within(about).getByText('Budget recipes.')).toBeTruthy()
-    expect(within(about).getByText('Why follow')).toBeTruthy()
-    expect(within(about).getByText('A new recipe every week')).toBeTruthy()
-    expect(
-      within(within(about).getByRole('list', { name: 'Interests' }))
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['Food & cooking', 'Music'])
+    expect(within(about).getByTestId('member-follow-reason').textContent).toBe('Why follow: A new recipe every week')
+    // Plain typography, no bordered box per attribute.
+    expect(within(about).queryByText('Why follow', { exact: true })).toBeNull()
+    // Interests are personalization (Make Splitpost yours), not what this member creates content about.
+    expect(screen.queryByRole('list', { name: 'Interests' })).toBeNull()
+    expect(screen.queryByTestId('profile-topics')).toBeNull()
+    expect(within(screen.getByTestId('profile')).queryByText('Food & cooking')).toBeNull()
     cleanup()
     renderApp('/app/u/creator_2', f.api)
     expect(await screen.findByRole('heading', { name: 'Creator 2' })).toBeTruthy()
     expect(screen.queryByTestId('member-about')).toBeNull()
+  })
+
+  it('founder directive A: the posting topics a creator chose are chips (#E5EDE9) on their profile, the first three then "+N more", which reveals and hides the rest', async () => {
+    const f = fakeApi()
+    f.setDetails('c1', { topics: ['travel'] })
+    f.api.memberCreatorTopics = async (id) => (id === 'c1' ? ['food', 'music', 'tech', 'books'] : [])
+    renderApp('/app/u/creator_1', f.api)
+    const chips = await screen.findByTestId('profile-topics')
+    const list = within(chips).getByRole('list', { name: 'Topics Creator 1 creates content about' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Food & cooking', 'Music', 'Tech'])
+    expect(within(list).getAllByRole('listitem')[0].className).toMatch(/bg-sp-topic-chip/)
+    const more = within(chips).getByRole('button', { name: '+1 more topic' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(more)
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Food & cooking', 'Music', 'Tech', 'Books & writing'])
+    fireEvent.click(within(chips).getByRole('button', { name: 'Show fewer topics' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    // Their personal interest (Travel) is never among them.
+    expect(within(chips).queryByText('Travel')).toBeNull()
   })
 
   it('SP-ACT-001 R2.5: a sample creator’s profile carries the badge and the disclosure; nobody else’s does', async () => {
@@ -2704,7 +2753,7 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(screen.queryByTestId('sample-creator-disclosure')).toBeNull()
   })
 
-  it('details are edited later from Profile: one interests picker, no creator or consumer question, and an earlier answer is kept as it was (BL-005)', async () => {
+  it('Edit profile has the bio and why follow, no interests and no creator or consumer question; an earlier answer is kept as it was (BL-005)', async () => {
     const f = fakeApi()
     f.setDetails('me', { identity: 'fan', bio: 'Old bio', topics: ['tech'] })
     renderApp('/app/profile?edit=1', f.api)
@@ -2712,12 +2761,14 @@ describe('first-time setup and profile details (20261123000000)', () => {
     expect(screen.queryByRole('radio', { name: /Find creators I'll love/ })).toBeNull()
     expect(screen.queryByTestId('creator-setup')).toBeNull()
     expect(screen.queryByText('Topics you post about')).toBeNull()
+    // Interests are personalization (founder directive A): not in Edit profile.
+    expect(within(screen.getByRole('form', { name: 'About you' })).queryByRole('button', { name: 'Music' })).toBeNull()
     expect((screen.getByLabelText('Short bio') as HTMLTextAreaElement).value).toBe('Old bio')
-    fireEvent.click(within(screen.getByRole('form', { name: 'About you' })).getByRole('button', { name: 'Music' }))
     fireEvent.change(screen.getByLabelText('Why should people follow you?'), { target: { value: 'Honest reviews' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save details' }))
     expect(await screen.findByText('Saved.')).toBeTruthy()
-    expect(f.savedDetails.at(-1)).toEqual({ identity: 'fan', bio: 'Old bio', followReason: 'Honest reviews', topics: ['tech', 'music'] })
+    // The stored interests are saved unchanged with the bio.
+    expect(f.savedDetails.at(-1)).toEqual({ identity: 'fan', bio: 'Old bio', followReason: 'Honest reviews', topics: ['tech'] })
   })
 
   it('BL-002: one optional link in bio, checked, shown as a safe clickable link, and removable', async () => {
@@ -3057,16 +3108,20 @@ describe('profile pictures (20261125000000)', () => {
     await waitFor(() => expect(d.container.querySelector('img[src="https://pics.test/c1.jpg"]')).toBeTruthy())
   })
 
-  it('the editor offers camera and gallery, refuses non-photos and huge files, and removes a picture after confirming', async () => {
+  it('the Profile picture sheet: Choose a photo, Remove profile picture and Cancel (no Take a photo where the device has no camera capture); refuses non-photos and huge files, and removes after confirming', async () => {
     const f = fakeApi()
     f.pictures.set('me', 'https://pics.test/me.jpg')
     renderApp('/app/profile?edit=1', f.api)
-    fireEvent.click(await screen.findByRole('button', { name: 'Change picture' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Change profile picture' }))
+    expect(await screen.findByRole('dialog', { name: 'Profile picture' })).toBeTruthy()
     const editor = within(await screen.findByTestId('avatar-editor'))
-    const input = editor.getByLabelText('Choose a new photo', { selector: 'input' }) as HTMLInputElement
+    const options = within(editor.getByRole('group', { name: 'Profile picture options' }))
+    expect(options.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a photo', 'Remove profile picture', 'Cancel'])
+    const input = editor.getByTestId('avatar-file') as HTMLInputElement
     expect(input.type).toBe('file')
     expect(input.getAttribute('accept')).toBe('image/*')
-    expect(input.hasAttribute('capture')).toBe(false) // phones offer camera AND gallery
+    expect(input.hasAttribute('capture')).toBe(false) // phones offer camera AND gallery from Choose a photo
+    expect(editor.queryByTestId('avatar-camera')).toBeNull()
     fireEvent.change(input, { target: { files: [new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' })] } })
     expect((await editor.findByRole('alert')).textContent).toMatch(/Please choose a photo/)
     const huge = new File(['x'], 'huge.jpg', { type: 'image/jpeg' })
@@ -3074,38 +3129,103 @@ describe('profile pictures (20261125000000)', () => {
     fireEvent.change(input, { target: { files: [huge] } })
     expect((await editor.findByRole('alert')).textContent).toMatch(/under 15 MB/)
     expect(f.pictureCalls).toEqual([])
-    fireEvent.click(editor.getByRole('button', { name: 'Remove picture' }))
+    fireEvent.click(editor.getByRole('button', { name: 'Remove profile picture' }))
     fireEvent.click(editor.getByRole('button', { name: 'Remove' }))
-    expect(await screen.findByText('Profile picture removed. Your initials show instead.')).toBeTruthy()
+    // Said in the field and in a toast.
+    expect((await screen.findAllByText('Profile picture removed. Your initials show instead.')).length).toBeGreaterThan(0)
     expect(f.pictureCalls).toEqual(['remove'])
     expect(f.pictures.has('me')).toBe(false)
   })
 
-  it('first run asks for no photo (SP-ACT-001 R1.10); the optional photo is in Edit profile', async () => {
+  it('the Profile picture sheet offers Take a photo (the camera itself) where the device supports it; no Remove without a picture', async () => {
+    const f = fakeApi()
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      renderApp('/app/profile?edit=1', f.api)
+      fireEvent.click(await screen.findByRole('button', { name: 'Add profile picture' }))
+      const editor = within(await screen.findByTestId('avatar-editor'))
+      const options = within(editor.getByRole('group', { name: 'Profile picture options' }))
+      expect(options.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a photo', 'Take a photo', 'Cancel'])
+      expect(editor.getByTestId('avatar-camera').getAttribute('capture')).toBe('user')
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+
+  it('founder directive B3: the photo is the last, optional step of first run, with the exact wording; both skips go straight in without a picture', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
-    expect(screen.queryByTestId('profile-picture-field')).toBeNull()
+    expect(screen.queryByTestId('first-run-photo')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    const step = within(await screen.findByTestId('first-run-photo'))
+    expect(step.getByRole('heading', { level: 1 }).textContent).toBe("Let's put a face to your name.")
+    expect(step.getByText('Help people recognize you and make your Splitpost profile feel like you.')).toBeTruthy()
+    expect(step.getByText('Make your profile yours.')).toBeTruthy()
+    expect(step.getByTestId('photo-add').textContent).toBe('Add profile picture')
+    expect(step.getByTestId('photo-later').textContent).toBe("I'll do this later")
+    expect(step.getByTestId('photo-skip').textContent).toBe('Skip for now')
+    // Last step: 3 of 3 (name, interests, photo), marked optional. Interests were already saved: onboarding is complete without a picture.
+    expect(screen.getByText(/Step 3 of 3: Profile picture/)).toBeTruthy()
+    expect(f.savedDetails).toHaveLength(1)
+    // "Skip for now" (upper right) enters Splitpost without a picture.
+    fireEvent.click(step.getByTestId('photo-skip'))
     await screen.findByRole('heading', { name: 'Discover', level: 1 })
-    expect(screen.queryByTestId('profile-picture-field')).toBeNull()
+    expect(f.pictureCalls).toEqual([])
+    // Not shown again.
+    cleanup()
+    renderApp('/app', f.api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(screen.queryByTestId('first-run-photo')).toBeNull()
     cleanup()
     renderApp('/app/profile?edit=1', f.api)
     const field = within(await screen.findByTestId('profile-picture-field'))
     expect(field.getByText('Profile picture')).toBeTruthy()
-    expect(field.getByRole('button', { name: 'Add a photo' })).toBeTruthy()
+    expect(field.getByRole('button', { name: 'Add profile picture' })).toBeTruthy()
+  })
+
+  it('founder directive B3: an interrupted member resumes on the photo step; Add profile picture opens the Profile picture sheet, and Cancel keeps them on the step', async () => {
+    const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
+    renderApp('/app', f.api)
+    fireEvent.click(await screen.findByTestId('interests-skip-top'))
+    await screen.findByTestId('first-run-photo')
+    // Interrupted here (a reload): the photo step again, never the interests or welcome.
+    cleanup()
+    renderApp('/app', f.api)
+    const step = within(await screen.findByTestId('first-run-photo'))
+    fireEvent.click(step.getByTestId('photo-add'))
+    const sheet = within(await screen.findByTestId('avatar-editor'))
+    expect(screen.getByRole('dialog', { name: 'Profile picture' })).toBeTruthy()
+    fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('avatar-editor')).toBeNull())
+    expect(screen.getByTestId('first-run-photo')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('photo-later'))
+    await screen.findByRole('heading', { name: 'Discover', level: 1 })
+    expect(f.pictureCalls).toEqual([])
+  })
+
+  it('founder directive B3: an existing member who finished first run is never sent to the photo step', async () => {
+    const f = fakeApi()
+    renderApp('/app', f.api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    expect(screen.queryByTestId('first-run-photo')).toBeNull()
   })
 
   it('when picture links fail (function unavailable), the feed, profiles and setup keep working with initials', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     f.failures.avatarLinks = new AppApiError('not_available')
     f.failures.removeAvatar = new AppApiError('not_available')
     f.pictures.set('me', 'https://pics.test/me.jpg')
     f.follows.add(f.key('me', 'c1'))
     f.seedPost('c1', 'Still readable')
     renderApp('/app', f.api)
-    // Setup still works: the interests step, then Discover.
+    // Setup still works: the interests step, the optional photo step, then Discover.
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    await skipPhotoStep()
     await screen.findByRole('heading', { name: 'Discover', level: 1 })
     cleanup()
     renderApp('/app', f.api)
@@ -3122,9 +3242,9 @@ describe('profile pictures (20261125000000)', () => {
     f.pictures.set('me', 'https://pics.test/me.jpg')
     f.failures.removeAvatar = new AppApiError('not_available')
     renderApp('/app/profile?edit=1', f.api)
-    fireEvent.click(await screen.findByRole('button', { name: 'Change picture' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Change profile picture' }))
     const editor = within(await screen.findByTestId('avatar-editor'))
-    fireEvent.click(editor.getByRole('button', { name: 'Remove picture' }))
+    fireEvent.click(editor.getByRole('button', { name: 'Remove profile picture' }))
     fireEvent.click(editor.getByRole('button', { name: 'Remove' }))
     expect((await editor.findByRole('alert')).textContent).toMatch(/isn't available yet/)
     expect(f.pictures.has('me')).toBe(true)
@@ -3499,15 +3619,13 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(fake.followSources.get(fake.key('me', 'c2'))).toBe('discover')
   })
 
-  it('a profile shows Followers, In Cliques, Active supporters and Published content, and a labelled Support button with the non-binding sheet', async () => {
+  it('a profile shows Followers and Following, and a labelled Support button (in the profile menu) with the non-binding sheet', async () => {
     const fake = fakeApi('me', { creators: 2 })
     fake.follows.add(fake.key('me', 'c1'))
     renderApp('/app/u/creator_1', fake.api)
     const counts = await screen.findByTestId('profile-counts')
-    expect(counts.textContent).toMatch(/Followers1/)
-    expect(counts.textContent).toMatch(/In Cliques0/)
-    expect(counts.textContent).toMatch(/Active supporters0/)
-    expect(counts.textContent).toMatch(/Published content0/)
+    expect(counts.textContent).toBe('Followers1Following0')
+    fireEvent.click(screen.getByRole('button', { name: 'More options for Creator 1' }))
     fireEvent.click(await screen.findByTestId('support-button'))
     const sheet = within(await screen.findByRole('dialog', { name: "Show Creator you'd support their work" }))
     expect(sheet.getByTestId('support-disclosure').textContent).toMatch(/Non-binding\. Nothing is charged, now or later\./)
@@ -3594,7 +3712,7 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     // It is no longer tucked inside Edit profile.
     cleanup()
     renderApp('/app/profile?edit=1', fake.api)
-    await screen.findByRole('heading', { name: 'Edit your profile' })
+    await screen.findByRole('heading', { name: 'Edit profile' })
     expect(screen.queryByTestId('hub-audience')).toBeNull()
   })
 
@@ -3891,6 +4009,7 @@ describe('member-facing copy never says "Inner Clique"', () => {
     expect(shownCopy()).not.toMatch(OLD)
     cleanup()
     renderApp('/app/u/creator_1', fake.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for Creator 1' }))
     fireEvent.click(await screen.findByTestId('support-button'))
     await screen.findByTestId('support-sheet')
     expect(shownCopy()).not.toMatch(OLD)
@@ -8400,12 +8519,17 @@ describe('intelligence (20261210000000): what happened, what it means, what to d
 describe('unified account and progressive onboarding (20261211000000, 20261212000000)', () => {
   it('who invited you is on Discover, where first run lands (follow only by choice); Not now is remembered; no My Split step (SP-ACT-001 R1.10, BL-005)', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     f.onb.inviter = { id: 'c1', username: 'creator_1', displayName: 'Creator 1', following: false, postingTopics: [] }
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
     // Not during first run itself.
     expect(screen.queryByTestId('inviter-card')).toBeNull()
     fireEvent.click(screen.getByTestId('interests-skip-top'))
+    // The optional photo step is not where the inviter is shown either.
+    expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
+    expect(screen.queryByTestId('inviter-card')).toBeNull()
+    await skipPhotoStep()
     await screen.findByRole('heading', { name: 'Discover', level: 1 })
     const card = await screen.findByTestId('inviter-card')
     expect(within(card).getAllByText(/Creator 1/).length).toBeGreaterThan(0)
@@ -8429,10 +8553,12 @@ describe('unified account and progressive onboarding (20261211000000, 2026121200
 
   it('following the inviter is one tap and is recorded; then the card is not shown again', async () => {
     const f = fakeApi('me', { details: 'new' })
+    seenWelcome()
     f.onb.inviter = { id: 'c1', username: 'creator_1', displayName: 'Creator 1', following: false, postingTopics: [] }
     renderApp('/app', f.api)
     await screen.findByRole('heading', { name: 'What are you into?' })
     fireEvent.click(screen.getByTestId('interests-skip-bottom'))
+    await skipPhotoStep()
     const card = await screen.findByTestId('inviter-card')
     fireEvent.click(within(card).getByRole('button', { name: 'Follow Creator 1' }))
     expect(await within(card).findByText("You're following Creator 1.")).toBeTruthy()
@@ -8862,7 +8988,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     return f
   }
   /** The page's structure, in document order: what is shown and where, never the actions inside. */
-  // UX-50: cover, picture, identity, bio and link, counts, then the actions, then the content.
+  // Founder directive A (the approved hierarchy): cover and picture, name and username, bio and link, counts, the actions, then the content tabs.
   const SECTIONS = ['profile-header', 'profile-cover', 'profile-picture', 'profile-identity', 'member-about', 'member-website', 'profile-counts', 'profile-actions', 'profile-posts']
   function layout() {
     const page = screen.getByTestId('profile')
@@ -8888,7 +9014,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(layout()).toEqual(owner)
     expect(owner).toEqual(SECTIONS)
     expect(countLabels()).toEqual(ownerCounts)
-    expect(ownerCounts).toEqual(['Followers', 'Following', 'In Cliques', 'Active supporters', 'Published content'])
+    expect(ownerCounts).toEqual(['Followers', 'Following'])
     // Text, photo and video posts as feed cards (the approved preview), the same for both.
     expect(within(screen.getByTestId('profile-posts')).getAllByTestId('post')).toHaveLength(ownerPosts)
     expect(ownerPosts).toBe(3)
@@ -8907,17 +9033,19 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(layout()).toEqual(there)
   })
 
-  it('the counts show Followers, Following (UX-44), In Cliques, Active supporters and Published content from the member’s data', async () => {
+  it('founder directive A: the counts are Followers and Following on one compact row, from the member’s data; no In Cliques, Active supporters or Published content', async () => {
     const f = profiled()
     await ready('/app/u/creator_1', f.api)
-    const counts = screen.getByTestId('profile-counts').textContent
-    expect(counts).toBe('Followers2Following1In Cliques1Active supporters0Published content3')
+    const counts = screen.getByTestId('profile-counts')
+    expect(counts.textContent).toBe('Followers2Following1')
+    expect(counts.className).toMatch(/flex/)
     cleanup()
     await ready('/app/profile', f.api)
-    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1Following1In Cliques0Active supporters0Published content3')
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers1Following1')
+    for (const gone of ['In Cliques', 'Active supporters', 'Published content']) expect(within(screen.getByTestId('profile-header')).queryByText(gone)).toBeNull()
   })
 
-  it('on a database without relationships, only the counts it has are shown', async () => {
+  it('on a database without relationships, the same two counts are shown', async () => {
     const f = profiled()
     const member = f.api.member.bind(f.api)
     f.api.member = async (u) => {
@@ -8927,14 +9055,15 @@ describe('one consolidated member profile (UX-004-04)', () => {
       return rest
     }
     await ready('/app/u/creator_1', f.api)
-    expect(countLabels()).toEqual(['Followers', 'Following', 'Published content'])
+    expect(countLabels()).toEqual(['Followers', 'Following'])
   })
 
-  it('only the actions change: Edit profile for you; Follow, Join Clique and Support for someone else', async () => {
+  it('only the actions change: Edit profile and Share for you; Follow, Join Clique and Share for someone else, Support in their menu', async () => {
     const f = profiled()
     await ready('/app/profile', f.api)
     const own = within(screen.getByTestId('profile-actions'))
     expect(own.getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/app/profile?edit=1')
+    expect(own.getByRole('button', { name: 'Share profile' })).toBeTruthy()
     expect(own.queryByRole('button', { name: /Follow|Join Clique/ })).toBeNull()
     expect(screen.queryByTestId('support-button')).toBeNull()
     // No profile menu (report, block) on your own profile; your posts keep their own menu (package C's post card).
@@ -8943,14 +9072,22 @@ describe('one consolidated member profile (UX-004-04)', () => {
     renderApp('/app/u/creator_2', f.api)
     await screen.findByRole('heading', { name: 'Creator 2' })
     const theirs = within(screen.getByTestId('profile-actions'))
-    expect(theirs.getByRole('button', { name: 'Follow Creator 2' })).toBeTruthy()
-    expect(await theirs.findByTestId('support-button')).toBeTruthy()
+    expect(theirs.getByRole('button', { name: 'Follow Creator 2' }).className).toMatch(/bg-brand-600 text-paper/)
+    expect(theirs.getByRole('button', { name: "Share Creator 2's profile" })).toBeTruthy()
+    // Join Clique only once following (eligibility unchanged); Support is in the profile menu.
+    expect(theirs.queryByRole('button', { name: /Join Clique/ })).toBeNull()
+    expect(theirs.queryByTestId('support-button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More options for Creator 2' }))
+    expect(await within(screen.getByTestId('profile-more')).findByTestId('support-button')).toBeTruthy()
     expect(theirs.queryByRole('link', { name: 'Edit profile' })).toBeNull()
+    // No editing control for visitors: no camera buttons, no Add profile picture.
+    for (const id of ['profile-picture-camera', 'profile-picture-open', 'profile-add-picture', 'cover-edit']) expect(screen.queryByTestId(id)).toBeNull()
     expect(screen.queryByRole('link', { name: 'Edit profile' })).toBeNull()
     cleanup()
     // Someone you follow: Join Clique.
     await ready('/app/u/creator_1', f.api)
-    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' })).toBeTruthy()
+    // Join Clique in seafoam with cobalt text (founder directive A, D).
+    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-brand-600/)
     expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
   })
 
@@ -9061,7 +9198,11 @@ describe('one consolidated member profile (UX-004-04)', () => {
     const header = screen.getByTestId('profile-header')
     const cover = within(header).getByTestId('profile-cover')
     expect(cover.getAttribute('aria-hidden')).toBe('true')
-    expect(header.querySelector('[data-avatar]')!.getAttribute('style')).toMatch(/border-radius: 28px/)
+    // Founder directive A: a circular picture (never an oval or a rounded square) in a clean ivory border.
+    const avatar = header.querySelector('[data-avatar]')!
+    expect(avatar.className).toMatch(/rounded-full/)
+    expect(avatar.getAttribute('style')).not.toMatch(/border-radius/)
+    expect(avatar.parentElement!.closest('.bg-paper')).toBeTruthy()
     expect(within(header).queryByRole('button', { name: /cover/i })).toBeNull()
     // Your own profile: Edit profile and Share profile.
     const own = within(screen.getByTestId('profile-actions'))
@@ -10546,6 +10687,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
 
   it('a new member whose confirmation link opened a shared post does first run there and lands on the post, not Discover', async () => {
     const f = fakeApi('me', { profile: { username: null, displayName: null }, details: 'new' })
+    seenWelcome()
     const id = f.seedPost('c1', 'The post they joined for')
     renderApp(`/app/post/${id}`, f.api)
     fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'mia' } })
@@ -10555,6 +10697,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(await screen.findByRole('heading', { name: 'What are you into?' })).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'Tech' }))
     fireEvent.click(screen.getByTestId('interests-skip-bottom'))
+    await skipPhotoStep()
     expect(await screen.findByText('The post they joined for')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Discover', level: 1 })).toBeNull()
     expect(f.savedDetails).toEqual([{ identity: null, bio: null, followReason: null, topics: ['tech'] }])

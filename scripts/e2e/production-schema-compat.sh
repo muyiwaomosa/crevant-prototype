@@ -123,4 +123,5 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 
-APP_URL="http://127.0.0.1:$APP_PORT" APPLIED_THROUGH="$APPLIED_THROUGH" node e2e/production-schema-compat.e2e.cjs
+# Onboarding correction: the four first-run welcome screens are walked as a member would (e2e/lib/welcome-screens.cjs).
+APP_URL="http://127.0.0.1:$APP_PORT" APPLIED_THROUGH="$APPLIED_THROUGH" node --require "$PWD/e2e/lib/welcome-screens.cjs" e2e/production-schema-compat.e2e.cjs

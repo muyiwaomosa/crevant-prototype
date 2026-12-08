@@ -195,8 +195,8 @@ function journey(name, password) {
     await home.waitFor()
   }
 
-  // Register through a link, confirm the email from Mailpit, and arrive at the name step (SP-ACT-001 R1.10: step 2 of
-  // the 4 to Discover; no welcome cards).
+  // Register through a link, confirm the email from Mailpit, and arrive at the name step (after the four welcome
+  // screens, walked by e2e/lib/welcome-screens.cjs).
   async function registerThrough(page, url, email) {
     await page.goto(url)
     await page.getByTestId('register-form').waitFor()
@@ -212,7 +212,7 @@ function journey(name, password) {
     await page.getByRole('heading', { name: 'Confirm your email' }).waitFor()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.waitForURL(`${APP}/app`)
-    await page.getByText('Step 1 of 2: Your name').waitFor({ timeout: 15000 })
+    await page.getByText('Step 1: Your name').waitFor({ timeout: 15000 })
     return { subject, confirmLink: href }
   }
   async function nameStep(page, username, displayName) {

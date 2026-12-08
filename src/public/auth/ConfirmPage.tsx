@@ -114,6 +114,8 @@ export function ConfirmPage() {
     <AuthCard
       title={isSignUp ? 'Confirm your email' : isInvite ? 'Welcome to Splitpost' : 'Reset your password'}
       intro={
+        // An expired or used link shows no Continue button (only how to get a new link), so the intro doesn't mention it.
+        state === 'expired' ? undefined : (
         <p>
           {isSignUp
             ? 'Press Continue to confirm your email address and start using Splitpost.'
@@ -121,6 +123,7 @@ export function ConfirmPage() {
               ? 'Press Continue to accept your invitation. Next, you will choose a password.'
               : 'Press Continue, then choose a new password.'}
         </p>
+        )
       }
     >
       <div className="space-y-4">

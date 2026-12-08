@@ -43,6 +43,7 @@ const PLACEHOLDERS = [
   /\[(Legal entity name|Registered address|Privacy contact email|Support contact email|Effective date|Processing locations)\]/i,
   /\[(parameter|Retention period):/i,
   /FOUNDER TO CONFIRM/i,
+  /\[to be set on publication\]/i,
 ]
 export function headerVersion(text) {
   const v = /^[*_]*Version[*_]*:?[*_]*\s*([0-9][0-9A-Za-z.-]*)\s*(\(([^)]*)\))?/im.exec(text)

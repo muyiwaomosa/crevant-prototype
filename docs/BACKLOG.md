@@ -52,3 +52,11 @@ deployments and acceptance gates.
 | Weekly audience growth chart | Intelligence | Followers gained per week, on the Audience view. Same per-week data need |
 | Trending content discovery | Discover | Posts gaining authentic engagement momentum (recent saves, meaningful comments, reposts from distinct members), not popularity or follower counts alone; same eligibility and safety rules as For you |
 | New creators discovery | Discover | Fair exposure for emerging creators, shown in the approved People grid |
+
+## Technical improvements (founder, Dec 7, 2026; assess before recommending)
+
+| Item | Area | Notes |
+|---|---|---|
+| GitHub merge queue feasibility | Delivery | Every merge into `main` makes other open PRs fall behind; the classic protection rule's "Require branches to be up to date before merging" then reruns their full CI (20 to 25 minutes) before they can merge. Branch protection stays as it is (founder, Dec 7). Assess, before recommending: availability for this repository's plan and visibility, cost (Actions minutes for queue runs), configuration (workflows need a `merge_group` trigger; the required checks must report on queue runs; the ruleset and the classic rule must agree), and compatibility with the Production protections: merging to `main` deploys `app.splitpost.ca` through Vercel, so the queue must test the exact merged result before it lands and keep pre-merge verification, with no post-merge detection in its place |
+| CI optimization without weakening verification | Delivery | Measured Dec 7: the member Production verify job grew from 17 to 26 minutes (limit raised to 45, #267), the browser journey takes 18 to 25 minutes (limit 35). Options to assess: caching the local Supabase images and npm, splitting the browser journey across parallel runners, and skipping jobs a change cannot affect only where the skipped job still reports a required result. No required check removed and no test skipped |
+| Release practice (in effect now) | Delivery | Related changes in fewer PRs; documentation, evidence and release records bundled with the release they describe; parallel work sequenced so one merge does not restart several runs; no standalone PRs where a bundle fits |

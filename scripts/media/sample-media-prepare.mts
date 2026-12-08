@@ -5,7 +5,8 @@
 //   node --experimental-transform-types scripts/media/sample-media-prepare.mts \
 //     --spec docs/sp-act-001/media/test-batch.json --in <generated dir> --out <prepared dir>
 //
-// <generated dir> holds one original per asset, any common format and size:
+// <generated dir> holds one original per asset, any common format and size (PNG, JPEG or WebP, from any
+// generator, ChatGPT included; the file name without its extension is what counts):
 //   avatar-<username>.<ext>, cover-<username>.<ext>, <post key>.<ext>
 // Output: avatar-<username>.jpg (512 x 512), cover-<username>.jpg (1500 x 600),
 // <key>.jpg (full, at most 1600 px) and <key>-feed.jpg (at most 800 px), each exactly as the
@@ -54,11 +55,14 @@ const put = (file: string, bytes: Uint8Array, e: Omit<Entry, 'file' | 'bytes' | 
 }
 
 for (const c of spec.creators) {
+  // A creator whose picture and cover came in an earlier batch is listed with "identity": false and photos only.
+  if (c.identity !== false) {
   // Faces sit in the upper middle of a portrait: keep the top when trimming to a square.
   put(`avatar-${c.username}.jpg`, reencode(keep(`avatar-${c.username}.jpg`, magick(original(`avatar-${c.username}`), fill(AVATAR.width, AVATAR.height, 'north'))), AVATAR),
     { upload: `upload/avatar-${c.username}.jpg`, kind: 'avatar', owner: c.username, width: AVATAR.width, height: AVATAR.height })
   put(`cover-${c.username}.jpg`, reencode(keep(`cover-${c.username}.jpg`, magick(original(`cover-${c.username}`), fill(COVER.width, COVER.height))), COVER),
     { upload: `upload/cover-${c.username}.jpg`, kind: 'cover', owner: c.username, width: COVER.width, height: COVER.height })
+  }
   for (const p of c.posts) {
     // At most 1600 px on the long edge and 2.6 megapixels (the server's decode limit), never enlarged.
     let input = magick(original(p.key), ['-resize', '1600x1600>', '-resize', '2560000@>'])

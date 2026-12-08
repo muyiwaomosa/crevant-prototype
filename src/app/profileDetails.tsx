@@ -33,25 +33,30 @@ import { LIFTED_TOPIC_LIMIT, topicLimit, topicLimitProblem } from './preferences
  * the member and never changed what they can do.
  */
 
-/** Step N of M, as text and a progress bar. */
-export function SetupProgress({ step, total, label, note }: { step: number; total: number; label: string; note?: string }) {
+/**
+ * Step N of M, as text and a progress bar. Without `total` (the name step: before the profile exists the switches that
+ * decide how many steps follow can't be read yet), "Step N: label" and no bar.
+ */
+export function SetupProgress({ step, total, label, note }: { step: number; total?: number; label: string; note?: string }) {
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-700">
-        Step {step} of {total}: {label}
+        {total ? `Step ${step} of ${total}: ${label}` : `Step ${step}: ${label}`}
         {note && <span className="font-medium text-ink-600"> · {note}</span>}
       </p>
-      <div
-        role="progressbar"
-        aria-label="Profile setup"
-        aria-valuemin={1}
-        aria-valuemax={total}
-        aria-valuenow={step}
-        aria-valuetext={`Step ${step} of ${total}: ${label}`}
-        className="h-2 overflow-hidden rounded-full bg-ink-100"
-      >
-        <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${(step / total) * 100}%` }} />
-      </div>
+      {total && (
+        <div
+          role="progressbar"
+          aria-label="Profile setup"
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={step}
+          aria-valuetext={`Step ${step} of ${total}: ${label}`}
+          className="h-2 overflow-hidden rounded-full bg-ink-100"
+        >
+          <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${(step / total) * 100}%` }} />
+        </div>
+      )}
     </div>
   )
 }
@@ -223,19 +228,32 @@ export function useTopics() {
 }
 
 // ---------------------------------------------------------------------------
-// First run, after the name step (SP-ACT-001 R1.10, progressive onboarding):
-// one optional interests screen, then Discover. "Skip for now" is shown at the
-// top and the bottom, styled as an equal choice, and is one tap; it keeps any
-// interests already picked on the screen (founder decision, R1.10 follow-up). Bio, picture,
-// people to follow, intent, what you share and the optional consents are no
-// longer asked here: each appears later, where it matters (Discover, Create,
-// Settings, Profile). One account, one experience (BL-005): nobody is asked
-// whether they create or consume; everyone can do both.
+// First run's interests step (SP-ACT-001 R1.10, onboarding correction): after
+// the welcome screens, the name and (switches on) what brings you to
+// Splitpost; then (switches on) what matters to you and, for members who
+// create and share, what they share (firstRun.tsx). "Skip for now" is shown at
+// the top and the bottom, styled as an equal choice, and is one tap; it keeps
+// any interests already picked on the screen (founder decision, R1.10
+// follow-up). One account, one experience (BL-005): no account types.
 
-/** The steps first run shows a progress bar for (the confirmation link before and Discover after are not screens to fill in). */
+/** The interests step's supporting text (onboarding correction). */
+export const INTERESTS_LATER = 'You can always change these later.'
+
+/** The steps first run always shows a progress bar for; firstRun.tsx adds the optional ones while the switches are on. */
 export const SETUP_STEPS = ['Your name', 'Your interests'] as const
 
-export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails; lifted?: { max: number }; onDone: () => void }) {
+export function InterestsSetup({
+  initial,
+  lifted,
+  onDone,
+  progress = { step: 2, total: SETUP_STEPS.length },
+}: {
+  initial: MyDetails
+  lifted?: { max: number }
+  /** Called with the interests saved. */
+  onDone: (topics: string[]) => void
+  progress?: { step: number; total: number }
+}) {
   const api = useAppApi()
   const { topics } = useTopics()
   const [chosen, setChosen] = useState<string[]>(initial.topics)
@@ -264,7 +282,7 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
       setBusy(false)
       return
     }
-    onDone()
+    onDone(t)
   }
   // Skip puts off the rest of onboarding, never the member's choices: interests already picked here are saved
   // (none, if nothing was picked), and setup is finished either way.
@@ -277,7 +295,7 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
   return (
     <main id="main" className="px-4 py-8 sm:py-14" data-testid="first-run-interests">
       <div className="mx-auto max-w-md space-y-5">
-        <SetupProgress step={2} total={SETUP_STEPS.length} label={SETUP_STEPS[1]} note="optional" />
+        <SetupProgress step={progress.step} total={progress.total} label={SETUP_STEPS[1]} note="optional" />
         <Card className="space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 id={headingId} tabIndex={-1} className="font-display text-2xl font-extrabold text-ink-900 outline-none">
@@ -285,10 +303,10 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
             </h1>
             {skip('top')}
           </div>
-          <p className="text-body leading-relaxed text-ink-700">Choose what you love and Discover starts from it. Or skip: Discover shows a varied mix, and you can add interests any time.</p>
+          <p className="text-body leading-relaxed text-ink-700">Choose what you'd like to see more of.</p>
           {topics === undefined && <Spinner label="Loading interests…" />}
           {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
-          {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} />}
+          {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} hint={INTERESTS_LATER} />}
           {problem && <Message tone="error">{problem}</Message>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {skip('bottom')}
@@ -306,7 +324,13 @@ export function InterestsSetup({ initial, lifted, onDone }: { initial: MyDetails
 // ---------------------------------------------------------------------------
 // Editing details later, from Profile.
 
-export function DetailsEditor() {
+/**
+ * The details form, in the part a page needs (founder directive A): Edit
+ * profile's Identity edits the bio, the link and why follow ('identity');
+ * Discover and interests edits the interests ('interests'). Either way the
+ * whole stored record is saved, so the other part is kept exactly as it was.
+ */
+export function DetailsEditor({ parts = 'all' }: { parts?: 'all' | 'identity' | 'interests' }) {
   const api = useAppApi()
   const { topics } = useTopics()
   // The interest limit: 5, or the server's 200 while member_preferences is on. Interests stored while it was on are
@@ -377,33 +401,40 @@ export function DetailsEditor() {
     }
   }
 
+  const identity = parts !== 'interests'
+  const interests = parts !== 'identity'
+  const titleId = parts === 'interests' ? 'your-interests-title' : 'about-you-title'
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate aria-labelledby="about-you-title">
-      <h2 id="about-you-title" className="font-display text-lg font-bold text-ink-900">
-        About you
+    <form onSubmit={submit} className="space-y-5" noValidate aria-labelledby={titleId}>
+      <h2 id={titleId} className={parts === 'identity' ? 'text-sm font-semibold text-ink-800' : 'font-display text-lg font-bold text-ink-900'}>
+        {parts === 'interests' ? 'Your interests' : 'About you'}
       </h2>
-      {topics && (
+      {interests && topics && (
         <TopicPicker topics={topics} value={draft.topics} onChange={(t) => set({ topics: t })} lifted={lifted ? { max: LIFTED_TOPIC_LIMIT } : undefined} />
       )}
-      <ShortText label="Short bio" hint="Optional. One line about you." value={draft.bio ?? ''} onChange={(bio) => set({ bio })} max={LIMITS.bio} />
-      <WebsiteField
-        value={website}
-        onChange={(v) => {
-          setSaved(false)
-          setWebsite(v)
-        }}
-      />
-      <ShortText
-        label="Why should people follow you?"
-        hint="Optional. Shown on your profile and in Discover."
-        value={draft.followReason ?? ''}
-        onChange={(followReason) => set({ followReason })}
-        max={LIMITS.followReason}
-      />
+      {identity && (
+        <>
+          <ShortText label="Short bio" hint="Optional. One line about you." value={draft.bio ?? ''} onChange={(bio) => set({ bio })} max={LIMITS.bio} />
+          <WebsiteField
+            value={website}
+            onChange={(v) => {
+              setSaved(false)
+              setWebsite(v)
+            }}
+          />
+          <ShortText
+            label="Why should people follow you?"
+            hint="Optional. Shown on your profile and in Discover."
+            value={draft.followReason ?? ''}
+            onChange={(followReason) => set({ followReason })}
+            max={LIMITS.followReason}
+          />
+        </>
+      )}
       {problem && <Message tone="error">{problem}</Message>}
       {saved && !problem && <Message tone="success">Saved.</Message>}
       <button type="submit" disabled={busy} className={`${buttonClass('primary')} w-full`}>
-        {busy ? 'Saving…' : 'Save details'}
+        {busy ? 'Saving…' : parts === 'interests' ? 'Save interests' : 'Save details'}
       </button>
     </form>
   )

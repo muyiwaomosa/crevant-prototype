@@ -41,6 +41,7 @@ After:
 > ## What changed in version 1.1
 >
 > * **Sample creators:** during early access, Splitpost runs clearly labelled, fictional sample creator accounts that post on a schedule. You can follow and interact with them like any creator. They are not the fake or extra accounts members may not create, and that rule hasn't changed for members (section 6).
+> * **Early access balances:** points and simulated earnings from early access don't carry over automatically into any balance that can be redeemed (section 4).
 > * **Nothing else changes.**
 
 ### 1.3 Section 6, new paragraphs at the end
@@ -54,6 +55,16 @@ After (added below it):
 > These accounts are run openly by Splitpost, so they are not the "fake or extra accounts" that section 8 and the Community Standards forbid. Those rules haven't changed: they apply to every member, and you have one account only (section 5).
 
 **Unchanged on purpose:** section 5 ("You have one account only"), section 8 ("create fake or extra accounts") and the Community Standards. The carve-out sits in section 6 and only describes Splitpost's own accounts.
+
+### 1.4 Section 4, last bullet (founder decision F1)
+
+Before:
+> * **Taking part creates no entitlement to future payments**, earnings, rewards or a place in any future program. If a real payment program is ever offered, it will need new terms that you choose to accept separately.
+
+After:
+> * **Taking part creates no entitlement to future payments**, earnings, rewards or a place in any future program. If a real payment program is ever offered, it will need new terms that you choose to accept separately. Points and simulated earnings from early access don't carry over automatically into any balance that can be redeemed.
+
+F1: pilot points and earnings must not carry over automatically into redeemable launch balances. Section numbering is unchanged.
 
 ---
 
@@ -161,7 +172,7 @@ Before (last bullet, unchanged):
 > * Nobody pays to join, refer, or earn points.
 
 After (added below it):
-> * **Points and earnings during early access are simulated, have no monetary value and cannot be redeemed. Any future redemption would be subject to separate eligibility requirements and the terms that apply at launch.**
+> * **Points and earnings during early access are simulated, have no monetary value and cannot be redeemed. They don't carry over automatically into any balance that can be redeemed at launch. Any future redemption would be subject to separate eligibility requirements and the terms that apply at launch.**
 
 Worded as a limit, not a promise. Nothing in the drafts says or implies that pilot balances will convert.
 
@@ -181,7 +192,7 @@ After:
 > * **Sample creators:** points you earn by reading the posts of Splitpost's sample creators are ordinary points, under the same rules as any creator's posts (section 2).
 > * **Sample creators' simulated earnings:** sample creators are run by Splitpost and may show simulated creator earnings like any creator (section 9).
 > * **Splitpost's own test activity** is kept separate from members' simulated settlements and never changes your share (section 9).
-> * **Early access balances:** points and earnings during early access are simulated, have no monetary value and cannot be redeemed (Read this first).
+> * **Early access balances:** points and earnings during early access are simulated, have no monetary value and cannot be redeemed, and they don't carry over automatically into a redeemable balance at launch (Read this first, section 11).
 > * **Nothing else changes.** Point values, Boost, referrals, slots, the cooldown, qualified views, limits and calculations are as in version 1.3. Points you already have stay exactly as they are.
 >
 > The changes of versions 1.2 and 1.3 (December 5, 2026), which moved earning to new posts from your Clique and made qualified views need real attention, are kept in the archived texts.
@@ -210,12 +221,20 @@ Assessment section 8: retirement revokes access and never reverses members' poin
 Before: *(nothing)*
 
 After:
-> * **Sample creators** are run by Splitpost and may show simulated creator earnings (the creator's 40%) like any creator. Like every amount here, they are simulated and nobody is paid. They come from the creator's share, never from the fan pool.
+> * **Sample creators** are run by Splitpost and may show simulated creator earnings (the creator's 40%) like any creator. They reach creator qualification only through the same creator goals as any creator, with no special treatment. Like every amount here, they are simulated and nobody is paid. They come from the creator's share, never from the fan pool.
 > * **Splitpost's own test activity.** To check that rewards and settlement work, Splitpost may run controlled, synthetic test activity using accounts it controls. That activity is kept separate from members' simulated settlements: it never enters the fan pool members share in, it isn't counted in the measures of genuine activity, and it never changes any member's share.
 
 D5 and implementation item R3.2.
 
-**Not changed:** section 11. It already says simulated balances "don't carry over unless new terms that you accept say so"; see the founder question in `PUBLICATION-PLAN.md`.
+### 3.7 Section 11, first bullet (founder decision F1)
+
+Before:
+> * If you delete your account, your points, Clique progress and simulated amounts are cancelled. If early access or a pilot ends, simulated balances end too and don't carry over unless new terms that you accept say so.
+
+After:
+> * If you delete your account, your points, Clique progress and simulated amounts are cancelled. If early access or a pilot ends, simulated balances end too. Points and simulated earnings from early access or a pilot don't carry over automatically into any balance that can be redeemed at launch.
+
+F1: pilot points and earnings must not carry over automatically into redeemable launch balances. The old wording ("unless new terms that you accept say so") left room to read it as a possible conversion; the new wording closes it. The same rule appears in Read this first (3.2) and Terms section 4 (1.4).
 
 ---
 

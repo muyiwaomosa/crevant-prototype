@@ -70,7 +70,7 @@ Each is named in `src/public/policies/registry.ts` and `approved.ts`. A later se
 
   ```sql
   select ops.required_policies() as required_now,
-         ops.required_policies() = '{"terms":"1.0-interim","privacy":"1.2-interim","standards":"1.0-interim","rewards":"1.3-interim"}'::jsonb as versions_match;
+         ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.3-interim","standards":"1.0-interim","rewards":"1.4-interim"}'::jsonb as versions_match;
   ```
 
   After the deploy and before step 4, `versions_match` is false: that is the window, and it should last minutes. After step 4 it must be true.

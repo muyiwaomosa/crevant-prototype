@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { Camera, ImageOff, Minus, Plus } from 'lucide-react'
-import { Avatar, Modal, buttonClass, type AvatarRing } from '../components/ui'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { Camera, ImageOff, ImagePlus, Minus, Plus } from 'lucide-react'
+import { Avatar, Modal, buttonClass, useToast, type AvatarRing } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { AppApiError, hueFor, messageFor, type StoragePlan } from './api'
 import { useAppApi, useMyProfile } from './AppApiContext'
@@ -166,12 +166,40 @@ function render(img: HTMLImageElement, x: number, y: number, scale: number): Pro
   )
 }
 
+/**
+ * Whether this device can open its camera straight from the page (the `capture` attribute): phones and tablets.
+ * Elsewhere "Take a photo" is not offered; "Choose a photo" still reaches any camera the system picker offers.
+ */
+export function cameraCaptureSupported(): boolean {
+  if (typeof document === 'undefined') return false
+  if ('capture' in document.createElement('input')) return true
+  return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+}
+
+/** The words members see while a picture is saved, and once the server has confirmed it (founder directive B2, exact). */
+export const PICTURE_UPLOADING = 'Uploading your profile picture…'
+export const PICTURE_UPDATED = 'Profile picture updated.'
+export const PICTURE_REMOVED = 'Profile picture removed. Your initials show instead.'
+
+/**
+ * "Profile picture" (founder directive B2): a bottom sheet on phones and a
+ * dialog on computers (the one signature Sheet). Choose a photo, Take a photo
+ * (where the device can), Remove profile picture (only when there is one) and
+ * Cancel; a chosen photo opens the existing crop (drag, zoom, arrow keys) and
+ * is sent to the avatar Edge Function. "Profile picture updated." only after
+ * the server has confirmed it; on a failure or Cancel the current picture
+ * stays exactly as it was. Every surface showing the member's picture reads
+ * the one AvatarProvider cache, refreshed here, so it changes everywhere.
+ */
 export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onClose: (message?: string) => void; hasPicture: boolean }) {
   const api = useAppApi()
   const { profile } = useMyProfile()
   const refresh = useRefreshAvatar()
+  const toast = useToast()
   const inputId = useId()
+  const cameraId = useId()
   const helpId = useId()
+  const [camera] = useState(cameraCaptureSupported)
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [zoom, setZoom] = useState(1)
   const [pos, setPos] = useState({ x: 0, y: 0 })
@@ -241,9 +269,11 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
     setProblem(null)
     try {
       const jpeg = await render(img, pos.x, pos.y, scale)
+      // Success is said only once the server has stored the picture.
       await api.uploadAvatar(jpeg)
       refresh(profile.id)
-      onClose('Profile picture saved.')
+      toast({ tone: 'success', title: PICTURE_UPDATED })
+      onClose(PICTURE_UPDATED)
     } catch (e) {
       setProblem(messageFor(e))
       setBusy(null)
@@ -257,7 +287,8 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
     try {
       await api.removeAvatar()
       refresh(profile.id)
-      onClose('Profile picture removed. Your initials show instead.')
+      toast({ tone: 'success', title: PICTURE_REMOVED })
+      onClose(PICTURE_REMOVED)
     } catch (e) {
       setProblem(messageFor(e))
       setBusy(null)
@@ -276,8 +307,16 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
     e.preventDefault()
   }
 
+  const row =
+    'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-2xl px-4 text-left text-body font-semibold text-ink-900 hover:bg-ink-50 focus-within:ring-2 focus-within:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60'
+  const icon = 'grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700'
+  const onFile = (e: ChangeEvent<HTMLInputElement>) => {
+    void choose(e.target.files?.[0])
+    e.target.value = ''
+  }
+
   return (
-    <Modal open={open} onClose={() => onClose()} title="Profile picture">
+    <Modal open={open} onClose={() => (busy === 'saving' || busy === 'removing' ? undefined : onClose())} title="Profile picture">
       <div className="space-y-4" data-testid="avatar-editor">
         {img ? (
           <>
@@ -337,81 +376,97 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
             </div>
           </>
         ) : (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <PictureAvatar id={profile.id} name={profile.displayName} size={112} />
-            <p className="text-sm text-ink-600">
-              {hasPicture ? 'Your current picture.' : 'No picture yet. Your initials are shown.'} Choose a photo from your camera or gallery.
-            </p>
+          <div className="flex flex-col items-center gap-2 pt-1 text-center">
+            <span className="rounded-full bg-paper p-1">
+              <PictureAvatar id={profile.id} name={profile.displayName} size={104} />
+            </span>
+            <p className="text-sm text-ink-600">{hasPicture ? 'Your current picture.' : 'No picture yet. Your initials are shown.'}</p>
           </div>
         )}
 
-        <div aria-live="polite">
+        <div aria-live="polite" data-testid="avatar-editor-status">
           {busy === 'reading' && <Spinner label="Opening your photo…" />}
-          {busy === 'saving' && <Spinner label="Saving your picture…" />}
-          {busy === 'removing' && <Spinner label="Removing your picture…" />}
+          {busy === 'saving' && <Spinner label={PICTURE_UPLOADING} />}
+          {busy === 'removing' && <Spinner label="Removing your profile picture…" />}
         </div>
         {problem && <Message tone="error">{problem}</Message>}
 
-        <div className="flex flex-col gap-2">
-          {/* No "capture" attribute: phones offer both the camera and the gallery. */}
-          <input
-            id={inputId}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => {
-              void choose(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
-          {img ? (
-            <>
-              <button type="button" onClick={() => void save()} disabled={busy !== null} className={`${buttonClass('primary')} w-full`}>
-                {busy === 'saving' ? 'Saving…' : 'Save picture'}
-              </button>
-              <label htmlFor={inputId} className={`${buttonClass('secondary')} w-full cursor-pointer`}>
-                <Camera className="h-4 w-4" aria-hidden="true" /> Choose a different photo
-              </label>
-            </>
-          ) : (
-            <label htmlFor={inputId} className={`${buttonClass('primary')} w-full cursor-pointer`}>
-              <Camera className="h-4 w-4" aria-hidden="true" /> {hasPicture ? 'Choose a new photo' : 'Choose a photo'}
-            </label>
-          )}
-          {!img && hasPicture && !confirmRemove && (
-            <button type="button" onClick={() => setConfirmRemove(true)} disabled={busy !== null} className={`${buttonClass('ghost')} w-full`}>
-              <ImageOff className="h-4 w-4" aria-hidden="true" /> Remove picture
+        {/* Two pickers: the gallery or files (no capture: phones offer both), and the camera itself where the device can. */}
+        <input id={inputId} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Photo file from this device" onChange={onFile} data-testid="avatar-file" />
+        {camera && <input id={cameraId} type="file" accept="image/*" capture="user" className="sr-only" tabIndex={-1} aria-label="Photo file from the camera" onChange={onFile} data-testid="avatar-camera" />}
+        {img ? (
+          <div className="flex flex-col gap-2">
+            <button type="button" onClick={() => void save()} disabled={busy !== null} className={`${buttonClass('primary')} w-full`}>
+              {busy === 'saving' ? 'Uploading…' : 'Save profile picture'}
             </button>
-          )}
-          {confirmRemove && (
-            <div className="rounded-2xl bg-ink-100/70 p-3 text-sm" role="group" aria-label="Remove your picture?">
-              <p className="mb-2 text-ink-800">Remove your picture? Your initials will show instead.</p>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => void remove()} disabled={busy !== null} className={buttonClass('danger', 'sm')}>
-                  {busy === 'removing' ? 'Removing…' : 'Remove'}
-                </button>
-                <button type="button" onClick={() => setConfirmRemove(false)} disabled={busy !== null} className={buttonClass('secondary', 'sm')}>
-                  Keep it
-                </button>
+            <button type="button" onClick={() => document.getElementById(inputId)?.click()} disabled={busy !== null} className={`${buttonClass('secondary')} w-full`}>
+              <ImagePlus className="h-4 w-4" aria-hidden="true" /> Choose a different photo
+            </button>
+            <button type="button" onClick={() => onClose()} disabled={busy === 'saving'} className={`${buttonClass('ghost')} w-full`}>
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1" role="group" aria-label="Profile picture options">
+            <button type="button" className={row} disabled={busy !== null} onClick={() => document.getElementById(inputId)?.click()} data-testid="avatar-choose">
+              <span className={icon} aria-hidden="true">
+                <ImagePlus className="size-[18px]" />
+              </span>
+              Choose a photo
+            </button>
+            {camera && (
+              <button type="button" className={row} disabled={busy !== null} onClick={() => document.getElementById(cameraId)?.click()} data-testid="avatar-take">
+                <span className={icon} aria-hidden="true">
+                  <Camera className="size-[18px]" />
+                </span>
+                Take a photo
+              </button>
+            )}
+            {hasPicture && !confirmRemove && (
+              <button type="button" className={clsx(row, 'text-danger')} disabled={busy !== null} onClick={() => setConfirmRemove(true)} data-testid="avatar-remove">
+                <span className={clsx(icon, 'bg-danger-tint text-danger')} aria-hidden="true">
+                  <ImageOff className="size-[18px]" />
+                </span>
+                Remove profile picture
+              </button>
+            )}
+            {confirmRemove && (
+              <div className="rounded-2xl bg-ink-100/70 p-3 text-sm" role="group" aria-label="Remove your profile picture?">
+                <p className="mb-2 text-ink-800">Remove your profile picture? Your initials will show instead.</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => void remove()} disabled={busy !== null} className={buttonClass('danger', 'sm')}>
+                    {busy === 'removing' ? 'Removing…' : 'Remove'}
+                  </button>
+                  <button type="button" onClick={() => setConfirmRemove(false)} disabled={busy !== null} className={buttonClass('secondary', 'sm')}>
+                    Keep it
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-          <button type="button" onClick={() => onClose()} disabled={busy === 'saving' || busy === 'removing'} className={`${buttonClass('ghost')} w-full`}>
-            Cancel
-          </button>
-        </div>
+            )}
+            <button type="button" onClick={() => onClose()} disabled={busy === 'removing'} className={clsx(row, 'justify-center text-ink-700')}>
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   )
 }
 
-/** Your picture with a button to add, change or remove it (setup's About you step, and Profile). */
+/** Whether the member has a picture: undefined while it loads, false for initials (the official account always has its icon). */
+export function useHasPicture(id: string): boolean | undefined {
+  const url = useAvatarUrl(id)
+  const official = useIsOfficial(id)
+  if (official) return true
+  return url === undefined ? undefined : Boolean(url)
+}
+
+/** Your picture with a button to add, change or remove it (Edit profile, Appearance). The same Profile picture sheet as on your profile. */
 export function ProfilePictureField() {
   const { profile } = useMyProfile()
-  const url = useAvatarUrl(profile.id)
+  const has = useHasPicture(profile.id) === true
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const has = Boolean(url)
   return (
     <div className="flex items-center gap-4" data-testid="profile-picture-field">
       <PictureAvatar id={profile.id} name={profile.displayName} size={72} />
@@ -424,8 +479,9 @@ export function ProfilePictureField() {
             setOpen(true)
           }}
           className={buttonClass('secondary', 'sm')}
+          aria-haspopup="dialog"
         >
-          <Camera className="h-4 w-4" aria-hidden="true" /> {has ? 'Change picture' : 'Add a photo'}
+          <Camera className="h-4 w-4" aria-hidden="true" /> {has ? 'Change profile picture' : 'Add profile picture'}
         </button>
         <div aria-live="polite">{notice && <p className="text-sm font-semibold text-brand-800">{notice}</p>}</div>
       </div>
@@ -440,6 +496,27 @@ export function ProfilePictureField() {
         />
       )}
     </div>
+  )
+}
+
+/**
+ * The small cobalt camera button on your own picture (founder directive B1):
+ * an ivory camera icon in a 34px cobalt circle, with a 44px touch target.
+ */
+export function PictureCameraButton({ onClick, hasPicture, className }: { onClick: () => void; hasPicture: boolean; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-label={hasPicture ? 'Change profile picture' : 'Add profile picture'}
+      className={clsx('group grid size-11 place-items-center rounded-full focus:outline-none', className)}
+      data-testid="profile-picture-camera"
+    >
+      <span className="grid size-[34px] place-items-center rounded-full bg-brand-600 text-paper shadow-[0_2px_6px_rgb(18_37_90/0.28)] ring-[3px] ring-paper transition-colors group-hover:bg-brand-500 group-focus-visible:ring-brand-300">
+        <Camera className="size-4" aria-hidden="true" strokeWidth={2.25} />
+      </span>
+    </button>
   )
 }
 

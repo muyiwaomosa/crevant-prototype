@@ -204,7 +204,12 @@ export function useCoverStatus(): [CoverStatus | null | undefined, () => void] {
   return [status, load]
 }
 
-/** The "Edit cover" button over your own cover. Nothing at all while the switch is off. */
+/**
+ * The small cobalt camera button at the top right of your own cover (founder
+ * directive B4): it opens the cover editor directly (upload, reposition,
+ * replace or remove). Named "Add cover" or "Edit cover" for screen readers.
+ * Nothing at all for visitors, or while the switch is off.
+ */
 export function OwnCoverButton() {
   const [status, reload] = useCoverStatus()
   const [open, setOpen] = useState(false)
@@ -214,11 +219,14 @@ export function OwnCoverButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="absolute bottom-3 right-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/90 px-3.5 text-sm font-semibold text-ink-900 shadow-sm backdrop-blur hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        aria-haspopup="dialog"
+        aria-label={status.cover ? 'Edit cover' : 'Add cover'}
+        className="group absolute right-1.5 top-1.5 grid size-11 place-items-center rounded-full focus:outline-none"
         data-testid="cover-edit"
       >
-        <Camera className="size-4" aria-hidden="true" />
-        {status.cover ? 'Edit cover' : 'Add cover'}
+        <span className="grid size-[34px] place-items-center rounded-full bg-brand-600 text-paper shadow-[0_2px_6px_rgb(18_37_90/0.28)] ring-2 ring-paper/80 transition-colors group-hover:bg-brand-500 group-focus-visible:ring-4 group-focus-visible:ring-brand-300">
+          <Camera className="size-4" aria-hidden="true" strokeWidth={2.25} />
+        </span>
       </button>
       {open && (
         <CoverEditor
@@ -230,6 +238,34 @@ export function OwnCoverButton() {
         />
       )}
     </>
+  )
+}
+
+/** Edit profile, Appearance: your cover as it shows, with the same editor. Nothing while covers are off. */
+export function CoverAppearanceField() {
+  const [status, reload] = useCoverStatus()
+  const { profile } = useMyProfile()
+  const [open, setOpen] = useState(false)
+  if (!status?.enabled) return null
+  return (
+    <div className="grid gap-2" data-testid="cover-field">
+      <p className="text-sm font-semibold text-ink-800">Cover image</p>
+      <div className="aspect-[5/2] w-full overflow-hidden rounded-media">
+        <MemberCover id={profile.id} name={profile.displayName} />
+      </div>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={clsx(buttonClass('secondary', 'sm'), 'w-fit')}>
+        <Camera className="h-4 w-4" aria-hidden="true" /> {status.cover ? 'Change cover image' : 'Add cover image'}
+      </button>
+      {open && (
+        <CoverEditor
+          status={status}
+          onClose={() => {
+            setOpen(false)
+            reload()
+          }}
+        />
+      )}
+    </div>
   )
 }
 

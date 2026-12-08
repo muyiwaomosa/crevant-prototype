@@ -1,0 +1,156 @@
+{
+ "batch": "media-opening-3",
+ "note": "Opening images, batch 3 of 5 (Dec 8, 2026): profile pictures, covers and caption-aligned opening post photos for Diego Alvarez, Tom Fischer, Elena Petrova, Ayo Adebayo. Generated in ChatGPT by a person from docs/sp-act-001/media/briefs/media-opening-3.md; same rules as the test batch: original, no text, logos, brands, certificates or real people. Scope change (founder decision, Dec 8, 2026): family-s06 is an intentional text-only post; its photo was removed from this batch and its identifier retired.",
+ "common": {
+  "photo_style": "Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people.",
+  "negative": "text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face"
+ },
+ "creators": [
+  {
+   "topic": "int.sports",
+   "username": "diegoplays",
+   "display_name": "Diego Alvarez",
+   "bio": "Average rec-league midfielder, above-average fan. Stories from the pitch, watching games with friends, and the rules explained without the shouting.",
+   "visual_identity": "Flat overcast or low late-afternoon light on a small local grass pitch; orange training cones, a mesh bag of balls, worn kit bags on a wooden bench; grass green, navy and safety orange tones; low pitch-level and wide sideline angles, players seen from behind or at a distance; never crests, shirt numbers, matching kits, stands, stadiums or signage.",
+   "avatar": "Head-and-shoulders portrait of a fictional man in his early thirties with short dark hair and light stubble, wearing a plain navy zip-up training jacket with no logo, cheerful slightly self-mocking grin, standing at the edge of a small local grass pitch on an overcast afternoon, a goal net softly out of focus behind him. Square, face centred.",
+   "cover": "Wide shot of an empty small community grass pitch on an overcast late afternoon: a small goal with a slightly sagging net, a few orange cones, a mesh bag of balls and a row of worn kit bags on a wooden bench, a line of trees beyond, no stands and no signage, nobody in frame. Green, navy and orange tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "sports-s01",
+     "published": true,
+     "prompt": "Sideline view of a small community grass pitch on a grey weekend morning before a recreational match: a loose group of amateur players of different ages and builds in mismatched plain t-shirts and shorts, seen from behind and at a distance, worn kit bags dumped on a wooden bench in the foreground, a ball on the grass, no stands and no signage.",
+     "description": "Amateur players in mismatched shirts gathering on a small community pitch, seen from the sideline."
+    },
+    {
+     "key": "sports-s02",
+     "prompt": "Wide sideline shot of a very casual pre-match warm-up on a local grass pitch: two players jogging a lap in the distance, three standing in a loose cluster half-stretching and chatting, one crouched rummaging through an open kit bag, and a goalkeeper in gloves sitting on the bench eating a sandwich, everyone seen from behind or side-on with faces not visible, overcast morning light.",
+     "description": "A relaxed warm-up: players jogging, chatting, searching a bag, and a goalkeeper eating a sandwich."
+    },
+    {
+     "key": "sports-s03",
+     "prompt": "Low pitch-level shot from behind of an amateur player in a plain navy t-shirt taking a throw-in on a local grass pitch: the ball held behind the head with both hands, both feet flat on the grass just behind the white side line, other players blurred in the distance, overcast light.",
+     "description": "A player taking a throw-in, ball behind his head and both feet flat behind the side line."
+    },
+    {
+     "key": "sports-s05",
+     "prompt": "A small huddle of amateur players in mismatched plain shirts on a muddy grass pitch late in the afternoon, arms around each other's shoulders, heads bowed inward and shoulders shaking with laughter, photographed from just outside the circle so no faces are visible, long low golden light.",
+     "description": "A small huddle of amateur players with arms around each other on a muddy pitch."
+    },
+    {
+     "key": "sports-s06",
+     "prompt": "Overhead photo of an open plain navy sports holdall on a wooden changing bench with its contents laid out beside it: two large refillable water bottles, a folded grey fleece, a rolled pair of spare socks, a plastic bag holding muddy boots, a banana and a wrapped sandwich, soft overcast light, no logos.",
+     "description": "An open sports bag with water bottles, a fleece, spare socks, bagged muddy boots and a snack."
+    }
+   ],
+   "text_only": [
+    "sports-s04"
+   ]
+  },
+  {
+   "topic": "int.family",
+   "username": "tomathome",
+   "display_name": "Tom Fischer",
+   "bio": "Dad of two, still working out mornings. Small wins, routine experiments and honest questions for other parents. Kids stay private: no names, no faces.",
+   "visual_identity": "Cool early morning daylight in a busy family hallway and kitchen; a low oak shoe shelf, coat hooks, plain fabric drawstring school bags with no patches, badges or emblems, water bottles and cereal bowls; mustard yellow, oak and chalk white tones; eye-level and slightly high angles on objects and traces of the morning; never children's faces, no names, school logos or crests on bags, no house numbers or street details.",
+   "avatar": "Head-and-shoulders portrait of a fictional man around forty with short sandy-brown hair, rectangular glasses and a little stubble, wearing a plain oatmeal knitted jumper, warm slightly tired smile, standing in a family hallway in early morning daylight with coat hooks softly out of focus behind him. Square, face centred.",
+   "cover": "Wide shot of a family front hallway in early morning light: a low oak shelf with two plain fabric drawstring school bags (no patches, badges or emblems) and water bottles, coats on a row of hooks above, a neat row of small and large shoes underneath, soft daylight through frosted glass in the front door, nobody in frame. Mustard, oak and white tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "family-s02",
+     "prompt": "A narrow family front hallway just after everyone has left in the morning: empty coat hooks, the low shoe shelf bare except for a pair of adult slippers, the front door closed with soft early daylight through its frosted glass, a half-drunk mug of coffee left on the side table, calm and quiet, nobody in frame.",
+     "description": "An empty front hallway with bare hooks, slippers and a half-drunk coffee after everyone left."
+    },
+    {
+     "key": "family-s03",
+     "prompt": "Eye-level photo of a simple launch pad by a front door: a low oak shelf with two small plain backpacks side by side in their own spots, a row of hooks above holding two children's coats, two pairs of small shoes lined up underneath, no names or logos, soft evening lamplight, nobody in frame.",
+     "description": "A low shelf by the front door with two bags, two coats on hooks above and shoes underneath."
+    },
+    {
+     "key": "family-s04",
+     "prompt": "Seen from behind, the same fictional man around forty with short sandy-brown hair and an oatmeal jumper standing at the open front door in early morning light, car keys in one hand, waiting patiently, two pairs of small children's shoes still on the doormat, a calm hallway.",
+     "description": "A man waiting at the open front door with keys while two small pairs of shoes sit on the mat."
+    },
+    {
+     "key": "family-s05",
+     "prompt": "Two cereal bowls side by side on a kitchen breakfast table, both half eaten, two small spoons and two glasses of milk, the bowls pushed slightly apart from each other, a parent's coffee mug at the edge of the frame, early morning light, nobody in frame.",
+     "description": "Two half-eaten cereal bowls and glasses of milk on a breakfast table, a coffee mug nearby."
+    }
+   ],
+   "text_only": [
+    "family-s01"
+   ]
+  },
+  {
+   "topic": "int.books",
+   "username": "elenareads",
+   "display_name": "Elena Petrova",
+   "bio": "Reads slowly and talks about it gladly. Reading habits, short writing prompts, and genre notes for people who used to read more.",
+   "visual_identity": "Soft overcast window light and warm evening lamplight in a small flat; worn paperbacks with plain blank covers, a linen notebook, a pencil, cloth bookmarks and a cup of tea; dusty rose, slate blue and paper cream tones; close-up and overhead angles, hands at most; never readable titles, spines, covers or page text.",
+   "avatar": "Head-and-shoulders portrait of a fictional woman in her late thirties with shoulder-length light-brown hair and reading glasses pushed up on her head, wearing a dusty-rose cardigan over a plain top, gentle dry half-smile, sitting in an armchair by a window in soft daylight, a bookshelf softly out of focus behind her. Square, face centred.",
+   "cover": "Wide shot of a quiet reading corner in a small flat: a worn armchair by a rain-softened window, a short stack of paperbacks with plain blank covers on a side table, a closed linen notebook with a pencil on it, a cup of tea and a small lamp, nobody in frame. Dusty rose, slate blue and cream tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "books-s01",
+     "published": true,
+     "prompt": "A window seat on a moving train: a worn paperback with a plain blank cover lying open face down on the seat, a dark switched-off phone beside it, countryside softly blurred through the window, soft grey daylight, nobody in frame.",
+     "description": "An open paperback and a dark phone on a train seat, countryside blurred through the window."
+    },
+    {
+     "key": "books-s02",
+     "prompt": "An old painted wooden window with slightly smudged glass looking out onto a small back garden in autumn, a few fallen leaves on the lawn, a closed notebook with a pencil resting on it on the sill, nothing written visible, soft overcast daylight.",
+     "description": "A closed notebook and pencil on the sill of an old window overlooking an autumn garden."
+    },
+    {
+     "key": "books-s05",
+     "prompt": "A cosy small living room with half-read paperbacks scattered in different places, each with a bookmark sticking out at a different depth: one on the sofa arm, one on the windowsill, one on a side table beside a lamp, one on the floor by an armchair, and one on a chair visible through a doorway, plain blank covers, soft afternoon light, nobody in frame.",
+     "description": "Several half-read paperbacks with bookmarks left around a cosy living room."
+    },
+    {
+     "key": "books-s06",
+     "prompt": "Close-up of a woman's hands holding a worn paperback with a plain blank cover half closed in warm lamplight, one finger keeping her place between the pages, a pencil tucked behind it, no page text visible, a cup of tea blurred in the background.",
+     "description": "Hands holding a worn paperback half closed, a finger keeping the place, tea in the background."
+    }
+   ],
+   "text_only": [
+    "books-s03",
+    "books-s04"
+   ]
+  },
+  {
+   "topic": "int.gaming",
+   "username": "ayoplays",
+   "display_name": "Ayo Adebayo",
+   "bio": "Cozy games, short games, couch co-op. Gaming for people with full lives and half an hour. Cheerful, unhurried, terrible at boss fights.",
+   "visual_identity": "Warm evening lamplight mixed with the soft cool glow of a TV in a small living room; a deep green sofa, a chunky knitted blanket, plain unbranded controllers and a mug of tea; moss green, plum and amber tones; low side and over-the-sofa angles; screens only ever show blurred abstract colour, never a recognisable game, console, interface or logo.",
+   "avatar": "Head-and-shoulders portrait of a fictional woman in her early thirties with dark brown skin and short natural hair, wearing a soft moss-green oversized sweatshirt, cheerful relaxed smile, sitting on a sofa in a cosy living room in warm evening lamplight, a knitted blanket and lamp softly out of focus behind her. Square, face centred.",
+   "cover": "Wide shot of a cosy living room in the evening: a deep green sofa with a chunky knitted blanket, two plain unbranded controllers resting on the cushions, a mug of tea on a low table, warm lamplight, a TV glowing with soft out-of-focus abstract colour, nobody in frame. Moss green, plum and amber tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "gaming-s01",
+     "published": true,
+     "prompt": "A deep green sofa after dinner in warm lamplight: a plain unbranded controller resting on a knitted blanket, a mug of tea gone cold with no steam on the side table, the TV in the background glowing with soft out-of-focus pastel shapes, a second cushion and blanket ready for someone else, nobody in frame.",
+     "description": "A controller on a blanket on a green sofa beside a mug of cold tea, the TV glowing softly."
+    },
+    {
+     "key": "gaming-s03",
+     "prompt": "Late evening in a living room: a plain unbranded controller set down neatly on a coffee table beside an empty mug, the TV in the background showing only a soft dark blue out-of-focus glow like a night falling in a game, a warm lamp still on, a calm sense of stopping for the night, nobody in frame.",
+     "description": "A controller set down beside an empty mug, the TV glowing dark blue in a lamplit room."
+    },
+    {
+     "key": "gaming-s05",
+     "prompt": "Over-the-shoulder view from behind the sofa of the same fictional woman with dark brown skin, short natural hair and a moss-green sweatshirt holding a plain controller, the TV beyond heavily out of focus showing only a soft blur of pastel colour where a tiny figure in an oversized wide-brimmed hat stands, no interface or text, warm lamplight.",
+     "description": "A woman on a sofa with a controller, the TV blurred with a tiny figure in a big hat."
+    },
+    {
+     "key": "gaming-s06",
+     "prompt": "Late at night from behind a deep green sofa: the same fictional woman with short natural hair and a moss-green sweatshirt and a friend sitting side by side with plain controllers lowered into their laps, one leaning into the other, shoulders shaking with laughter, faces not visible, the paused TV dimmed with blurred abstract colour, two empty mugs on the coffee table, warm lamplight.",
+     "description": "Two friends on a sofa seen from behind, controllers lowered, leaning together laughing."
+    }
+   ],
+   "text_only": [
+    "gaming-s02",
+    "gaming-s04"
+   ]
+  }
+ ]
+}
