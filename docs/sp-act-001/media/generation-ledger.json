@@ -564,6 +564,93 @@
     "serviceTier": "standard"
    },
    "extra_tokens": 417
+  },
+  {
+   "batch": "media-test-1",
+   "name": "faith-s05",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:38:16.773Z",
+   "usd": 0.04937,
+   "bytes": 762607,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 204,
+    "candidatesTokenCount": 1599,
+    "totalTokenCount": 1803,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 204
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 479
+  },
+  {
+   "batch": "media-test-1",
+   "name": "faith-s06",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:38:22.942Z",
+   "usd": 0.04754,
+   "bytes": 794005,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 200,
+    "candidatesTokenCount": 1538,
+    "totalTokenCount": 1738,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 200
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 418
+  },
+  {
+   "batch": "media-test-1",
+   "name": "food-s01",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:39:14.100Z",
+   "usd": 0.04916,
+   "bytes": 752795,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 226,
+    "candidatesTokenCount": 1592,
+    "totalTokenCount": 1818,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 226
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 472
   }
  ]
 }
