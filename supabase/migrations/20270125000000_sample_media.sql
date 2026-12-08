@@ -128,6 +128,11 @@ begin
      or (q.status = 'published' and exists (select 1 from social.post_media m where m.post_id = q.post_id)) then
     raise exception 'already_approved' using errcode = 'P0001';
   end if;
+  -- Sample photos share the members' photo cap (the whole bucket counts): they stop 256 MB short of it, so
+  -- genuine members always keep room. No cap set: refused.
+  if ops.photo_storage_used() + 819200 > coalesce((select s.photo_storage_cap_bytes from ops.media_settings s where s.id), 0) - 268435456 then
+    raise exception 'storage_full' using errcode = 'P0001';
+  end if;
   if q.upload_id is not null then
     update social.media_uploads x set status = 'expired', finished_at = pg_catalog.now()
     where x.id = q.upload_id and x.status in ('pending', 'stored')
