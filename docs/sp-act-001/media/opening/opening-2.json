@@ -114,12 +114,12 @@
     {
      "key": "travel-s05",
      "prompt": "Inside a small, homely café near a station: mismatched wooden chairs around little tables, a small pine-green backpack on one chair beside a cup of coffee, and at the next table an older man seen from behind bent over a small wooden jigsaw puzzle, warm afternoon light through a window that looks onto a quiet residential street with trees and parked bicycles, no buildings with signs; plain walls with no chalkboards, menus, signs, posters, newspapers or anything written.",
-     "description": "A café with mismatched chairs, a backpack beside a coffee and an older man doing a puzzle at the next table."
+     "description": "A café with mismatched chairs, a backpack beside a coffee and an older man doing a jigsaw puzzle at the next table."
     },
     {
      "key": "travel-s06",
      "prompt": "A trip-planning evening at a small kitchen table: a closed notebook with a pencil resting on it, a phone lying face down, a mug of tea and a small plain pine-green canvas backpack (unbranded, no patches, badges or logos) waiting on the chair, nothing written anywhere, warm lamp light.",
-     "description": "A notebook with a ticked three-item list, a pencil, a face-down phone and a backpack on a chair."
+     "description": "A closed notebook with a pencil, a face-down phone, a mug of tea and a backpack waiting on a chair."
     }
    ],
    "text_only": [

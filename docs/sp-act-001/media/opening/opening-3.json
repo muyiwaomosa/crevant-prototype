@@ -51,9 +51,9 @@
    "username": "tomathome",
    "display_name": "Tom Fischer",
    "bio": "Dad of two, still working out mornings. Small wins, routine experiments and honest questions for other parents. Kids stay private: no names, no faces.",
-   "visual_identity": "Cool early morning daylight in a busy family hallway and kitchen; a low oak shoe shelf, coat hooks, small backpacks, water bottles and cereal bowls; mustard yellow, oak and chalk white tones; eye-level and slightly high angles on objects and traces of the morning; never children's faces, no names, school logos or crests on bags, no house numbers or street details.",
+   "visual_identity": "Cool early morning daylight in a busy family hallway and kitchen; a low oak shoe shelf, coat hooks, plain fabric drawstring school bags with no patches, badges or emblems, water bottles and cereal bowls; mustard yellow, oak and chalk white tones; eye-level and slightly high angles on objects and traces of the morning; never children's faces, no names, school logos or crests on bags, no house numbers or street details.",
    "avatar": "Head-and-shoulders portrait of a fictional man around forty with short sandy-brown hair, rectangular glasses and a little stubble, wearing a plain oatmeal knitted jumper, warm slightly tired smile, standing in a family hallway in early morning daylight with coat hooks softly out of focus behind him. Square, face centred.",
-   "cover": "Wide shot of a family front hallway in early morning light: a low oak shelf with two small plain backpacks and water bottles, coats on a row of hooks above, a neat row of small and large shoes underneath, soft daylight through frosted glass in the front door, nobody in frame. Mustard, oak and white tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a family front hallway in early morning light: a low oak shelf with two plain fabric drawstring school bags (no patches, badges or emblems) and water bottles, coats on a row of hooks above, a neat row of small and large shoes underneath, soft daylight through frosted glass in the front door, nobody in frame. Mustard, oak and white tones. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "family-s02",
@@ -77,7 +77,7 @@
     },
     {
      "key": "family-s06",
-     "prompt": "A kitchen counter after a rough school morning: a full cereal bowl pushed aside next to a different coloured empty bowl, a forgotten library book with a plain blank cover in a clear protective jacket, car keys tossed beside a cold mug of coffee, slightly messy, grey early morning light, nobody in frame.",
+     "prompt": "A kitchen counter after a rough school morning: a full cereal bowl pushed aside next to a different coloured empty bowl, a forgotten library book lying face down so only its plain blank back cover shows, in a clear protective jacket, nothing pinned, printed or written anywhere in the room, car keys tossed beside a cold mug of coffee, slightly messy, grey early morning light, nobody in frame.",
      "description": "A messy counter with two cereal bowls, a forgotten library book, car keys and a cold coffee."
     }
    ],
@@ -103,7 +103,7 @@
     {
      "key": "books-s02",
      "prompt": "An old painted wooden window with slightly smudged glass looking out onto a small back garden in autumn, a few fallen leaves on the lawn, a closed notebook with a pencil resting on it on the sill, nothing written visible, soft overcast daylight.",
-     "description": "An open notebook and pencil on the sill of an old window overlooking an autumn garden."
+     "description": "A closed notebook and pencil on the sill of an old window overlooking an autumn garden."
     },
     {
      "key": "books-s05",
@@ -113,7 +113,7 @@
     {
      "key": "books-s06",
      "prompt": "Close-up of a woman's hands holding a worn paperback with a plain blank cover half closed in warm lamplight, one finger keeping her place between the pages, a pencil tucked behind it, no page text visible, a cup of tea blurred in the background.",
-     "description": "Hands holding an open paperback, a fingertip resting under a paragraph, tea in the background."
+     "description": "Hands holding a worn paperback half closed, a finger keeping the place, tea in the background."
     }
    ],
    "text_only": [

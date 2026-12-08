@@ -17,12 +17,12 @@
    "posts": [
     {
      "key": "community-s02",
-     "prompt": "Close-up of a gloved hand using a cheap plastic litter grabber to pick a crumpled plain wrapper off a grass verge beside a sidewalk, the other hand holding open a canvas bag with a few pieces of litter inside, an ordinary walk to the bus, overcast daylight.",
+     "prompt": "Close-up of a gloved hand using a cheap plastic litter grabber to pick a crumpled plain white wrapper off a grass verge beside a sidewalk, the other hand holding open a canvas bag with a few plain unprinted wrappers inside, an ordinary residential pavement with hedges and no bus stop, signs or vehicles, overcast daylight.",
      "description": "A gloved hand uses a grabber to pick up a wrapper by the sidewalk, a bag of litter held open."
     },
     {
      "key": "community-s03",
-     "prompt": "A residential street on garbage day after the truck has passed, empty wheeled bins standing at the curb, and in the middle distance an older man in a cardigan seen from behind wheeling a neighbour's bin back up a short driveway, morning light, quiet and unposed.",
+     "prompt": "A residential street on garbage day after the truck has passed, empty plain wheeled bins with no numbers or markings standing at the curb, no parked cars anywhere in frame, houses set back behind hedges with no house numbers, door numbers, letterboxes or signs visible, and in the middle distance an older man in a cardigan seen from behind wheeling a neighbour's bin back up a short driveway, morning light, quiet and unposed.",
      "description": "An older man seen from behind wheels a neighbour's empty bin up a driveway on garbage day."
     },
     {
@@ -57,8 +57,8 @@
     },
     {
      "key": "film-s03",
-     "prompt": "View from behind a sagging corduroy sofa towards a TV across a dim living room: the picture is a soft out-of-focus wash of colour with a thin pale blurred strip along its bottom edge suggesting subtitles, far too blurred to read, a mug and a remote on the sofa arm.",
-     "description": "A TV across a dim room shows a blurred picture with a pale strip of subtitles along the bottom."
+     "prompt": "View from behind a sagging corduroy sofa towards a TV across a dim living room: the picture is a soft out-of-focus wash of colour only, with no subtitles, captions or text of any kind on screen, a mug and a remote on the sofa arm.",
+     "description": "A TV across a dim room shows only a soft blur of colour, a mug and a remote on the sofa arm."
     },
     {
      "key": "film-s05",
@@ -92,7 +92,7 @@
     },
     {
      "key": "wellness-s03",
-     "prompt": "On a sunny residential street corner, a very small scruffy dog on a lead ignores a woman's raised hand signal to sit and gazes off sideways at a falling leaf; the woman crouches with her back to the camera, only her shoulder and outstretched hand visible, seen from a few metres away.",
+     "prompt": "On a sunny tree-lined residential pavement with hedges and no parked cars in frame, a very small scruffy dog on a lead ignores a woman's raised hand signal to sit and gazes off sideways at a falling leaf; the woman crouches with her back to the camera, only her shoulder and outstretched hand visible, seen from a few metres away.",
      "description": "A tiny dog on a lead looks away while a crouching woman tries to get it to sit."
     },
     {
@@ -158,7 +158,7 @@
     {
      "key": "stories-s02",
      "prompt": "Two women sitting side by side on a sunny curb on a hot summer day, shown from the shoulders down with no faces: one hand gently holding a young woman's hand, the other hand fanning her with a plain folded sheet of blank card, a paper cup of water on the curb beside them.",
-     "description": "Two women sit on a sunny curb holding hands, one fanning the other with a folded newspaper."
+     "description": "Two women sit on a sunny curb holding hands, one fanning the other with a folded card."
     },
     {
      "key": "stories-s03",
@@ -167,7 +167,7 @@
     },
     {
      "key": "stories-s05",
-     "prompt": "An old enamel oven with plain dials and its door open, a raw whole chicken sitting in a roasting dish inside, the oven clearly cold and unlit, and on the counter beside it a simple plate of buttered toast and fried eggs, soft afternoon light, gently comic.",
+     "prompt": "An old cream enamel oven with plain unmarked dials and no nameplate, badge or lettering anywhere on it, its door open, a raw whole chicken sitting in a roasting dish inside, the oven clearly cold and unlit, and on the counter beside it a simple plate of buttered toast and fried eggs, soft afternoon light, gently comic.",
      "description": "A raw chicken in a cold open oven beside a plate of toast and fried eggs."
     },
     {
