@@ -54,7 +54,13 @@ if (process.argv.includes('--check')) {
   console.log(`authentication OK: ${body.name} (${body.displayName}), methods ${body.supportedGenerationMethods?.join(', ')}`)
   process.exit(0)
 }
-const spec = JSON.parse(readFileSync(arg('spec') ?? fail('--spec is required'), 'utf8'))
+// Source: the finalized opening manifest (--manifest, with --batch), or a batch spec (--spec).
+let spec_batch = null
+const manifestFile = arg('manifest')
+const spec = manifestFile ? null : JSON.parse(readFileSync(arg('spec') ?? fail('--manifest with --batch, or --spec, is required'), 'utf8'))
+// The prepaid balance can be below the US$15 authorization: --budget lowers the cap, never raises it.
+const budget = Math.min(BUDGET_USD, Number(arg('budget') ?? BUDGET_USD))
+if (!(budget > 0)) fail('--budget must be a positive number of US dollars')
 const out = arg('out') ?? fail('--out is required')
 const only = arg('only') ? new Set(arg('only').split(',')) : null
 mkdirSync(out, { recursive: true })
@@ -65,7 +71,20 @@ const save = () => writeFileSync(LEDGER, JSON.stringify(ledger, null, 1) + '\n')
 
 // What to make: name, prompt, aspect ratio (the closest the model offers to the stored size).
 const jobs = []
-for (const c of spec.creators) {
+if (manifestFile) {
+  const m = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  const batch = arg('batch') ?? fail('--batch is required with --manifest')
+  const rows = m.images.filter((r) => r.batch === batch)
+  if (!rows.length) fail(`no images for batch ${batch} in ${manifestFile}`)
+  // The model makes 1K images only: a 21:9 cover (about 1584 x 672) is the one shape wide enough for the
+  // 1500 x 600 stored cover without enlarging. The prompt's own "Format: ..." sentence is for ChatGPT's sizes
+  // and is left out; the API's aspect ratio sets the shape. Everything else is the manifest prompt, verbatim.
+  const RATIO = { avatar: '1:1', cover: '21:9', photo: '3:2' }
+  for (const r of rows) jobs.push({ id: r.id, name: r.filename.replace(/\.png$/, ''), ratio: RATIO[r.type],
+    prompt: r.chatgpt_prompt.replace(/^Create a photorealistic image\. Format: [^.]*\. /, 'Create a photorealistic image. '),
+    reference: r.reference_avatar ? `avatar-${r.username}` : null })
+  spec_batch = batch
+} else for (const c of spec.creators) {
   const style = `${spec.common.photo_style} Visual identity: ${c.visual_identity}. Avoid: ${spec.common.negative}.`
   jobs.push({ name: `avatar-${c.username}`, ratio: '1:1', prompt: `${c.avatar} ${style} Fictional person, not a real individual.` })
   jobs.push({ name: `cover-${c.username}`, ratio: '21:9', prompt: `${c.cover} ${style}` })
@@ -75,8 +94,8 @@ const made_already = (name) => ['jpg', 'png', 'webp'].some((x) => existsSync(joi
 const todo = jobs.filter((j) => (!only || only.has(j.name)) && !made_already(j.name))
 // The whole run, with every retry it could make, must fit in what is left of the budget.
 const worst = spent() + todo.length * MAX_ATTEMPTS * (COST_PER_REQUEST + RESERVE_PER_REQUEST)
-console.log(`${todo.length} images to make; ledger so far US$${spent().toFixed(2)}; expected US$${(spent() + todo.length * COST_PER_REQUEST).toFixed(2)}, at most US$${worst.toFixed(2)} with every retry, of US$${BUDGET_USD}`)
-if (worst > BUDGET_USD) fail(`this run, with its retries, could pass the US$${BUDGET_USD} budget; nothing was sent`)
+console.log(`${todo.length} images to make; ledger so far US$${spent().toFixed(2)}; expected US$${(spent() + todo.length * COST_PER_REQUEST).toFixed(2)}, at most US$${worst.toFixed(2)} with every retry, of US$${budget.toFixed(2)}`)
+if (worst > budget) fail(`this run, with its retries, could pass the US$${budget.toFixed(2)} cap; nothing was sent`)
 
 // The image is the last inline image part of the answer (earlier ones can be thinking drafts).
 const lastImage = (body) => {
@@ -93,7 +112,7 @@ const extraTokens = (u) => {
 }
 
 const record = (name, attempt, outcome, extra = {}) => {
-  ledger.requests.push({ batch: spec.batch, name, attempt, outcome, at: new Date().toISOString(), usd: COST_PER_REQUEST, ...extra })
+  ledger.requests.push({ batch: spec_batch ?? spec.batch, name, attempt, outcome, at: new Date().toISOString(), usd: COST_PER_REQUEST, ...extra })
   save()
 }
 // Text or thinking tokens on the answer just recorded, at the image rate.
@@ -104,12 +123,20 @@ const bill = (tokens) => {
   last.usd = Number((last.usd + tokens * OUTPUT_PER_TOKEN).toFixed(6))
   save()
 }
+// The creator's approved profile picture, sent with prompts that show the creator, for the same face.
+const refPart = (j) => {
+  if (!j.reference) return []
+  const f = ['png', 'jpg', 'webp'].map((x) => join(out, `${j.reference}.${x}`)).find((x) => existsSync(x))
+  if (!f) fail(`${j.name} needs ${j.reference} as its reference, and it is not in ${out} yet`)
+  const mime = f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
+  return [{ inlineData: { mimeType: mime, data: readFileSync(f).toString('base64') } }]
+}
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let made = 0
 for (const j of todo) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    if (spent() + COST_PER_REQUEST + RESERVE_PER_REQUEST > BUDGET_USD) fail(`stopped at the budget after ${made} images`)
+    if (spent() + COST_PER_REQUEST + RESERVE_PER_REQUEST > budget) fail(`stopped at the budget after ${made} images`)
     let res, body
     try {
       res = await fetch(ENDPOINT, {
@@ -118,7 +145,7 @@ for (const j of todo) {
         signal: AbortSignal.timeout(120000),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: j.prompt }] }],
+          contents: [{ role: 'user', parts: [...refPart(j), { text: j.reference ? `The attached image is the approved profile picture of this fictional person: keep the same face, hair and build. ${j.prompt}` : j.prompt }] }],
           generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: j.ratio, imageSize: '1K' } },
         }),
       })
@@ -157,5 +184,5 @@ for (const j of todo) {
     break
   }
 }
-const sent = ledger.requests.filter((r) => r.batch === spec.batch).length
-console.log(`${made} images made from ${sent} requests in this batch so far; ledger total US$${spent().toFixed(2)} of US$${BUDGET_USD} (an upper estimate; the Google Cloud billing page is the record)`)
+const sent = ledger.requests.filter((r) => r.batch === (spec_batch ?? spec.batch)).length
+console.log(`${made} images made from ${sent} requests in this batch so far; ledger total US$${spent().toFixed(2)} of US$${budget.toFixed(2)} (an upper estimate; the Google Cloud billing page is the record)`)
