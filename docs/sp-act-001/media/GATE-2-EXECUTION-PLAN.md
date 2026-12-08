@@ -1,12 +1,12 @@
 # Gate 2: execution plan for the remaining 118 opening images
 
-Prepared Dec 8, 2026 for founder approval. Automated generation with the Gemini API (`gemini-3.1-flash-lite-image`, paid tier, key D5CQ through the network proxy) using the existing generator, manifest and review steps. No new development, infrastructure or services. No image original is committed to this repository (it is public); originals are kept in the private, owner-only artifact "media-test-1 originals" (slug `00a517d2-73ae-486e-9b7a-f92a0756414d`). Nothing is uploaded to the application or published; registration and sample publishing stay paused.
+Prepared Dec 8, 2026 for founder approval; updated the same day after the founder's simplification (all 136 images from Gemini, cumulative cap US$8.75 adopted). Automated generation with the Gemini API (`gemini-3.1-flash-lite-image`, paid tier, key D5CQ through the network proxy) using the existing generator, manifest and review steps. No new development, infrastructure or services. No image original is committed to this repository (it is public); originals are kept in the private, owner-only artifact "media-test-1 originals" (slug `00a517d2-73ae-486e-9b7a-f92a0756414d`). Nothing is uploaded to the application or published; registration and sample publishing stay paused.
 
 ## Preconditions (founder)
 
-1. Gate 2 approval of the `media-test-1` contact sheet (18 images, Rosa's two ChatGPT originals included).
-2. The available Google credit balance, read from AI Studio or Cloud billing, and the actual charge for the 19 images of Dec 8 (it fixes the real cost per image, below).
-3. One bounded authorization: a cumulative ledger cap (recommended US$8.75, below) for all of batches 2 to 5, first passes and regenerations.
+1. Gate 2 approval of the `media-test-1` contact sheet: 18 images, all from Gemini (Rosa's ChatGPT originals abandoned; CRV-IMG-001 and 002 generated from the manifest).
+2. Confirmation that the prepaid Google credit is sufficient (below). Credit is never bought automatically.
+3. Then one bounded authorization covers batches 2 to 5, first passes and regenerations, under the **adopted cumulative ledger cap of US$8.75**, every earlier ledger entry included. No individual approvals during the run.
 
 ## Inventory
 
@@ -23,26 +23,29 @@ Every reference picture is made earlier in the same run (manifest order puts eac
 ## Cost basis (observed, media-test-1)
 
 * Ledger cost per request that returns an image: US$0.0477 on average (US$0.045 to US$0.050): a 1K image (1,120 tokens) at US$30 per million, a prompt allowance, and 300 to 500 extra output tokens counted at the image rate.
-* Estimated actual Google charge per request: US$0.035 to US$0.048. The low end applies if the extra tokens are billed well below the image rate; the Dec 8 billing figure settles it.
-* Regeneration rate: 19 requests for 16 accepted images, 1.19 requests per accepted image (3 of 19 rejected: one no-text failure, two people and faces failures, all fixed at the second version).
+* Estimated actual Google charge per request: US$0.035 to US$0.048. The low end applies if the extra tokens are billed well below the image rate; the billing page settles it.
+* Regeneration rate: 22 requests for 18 accepted images, 1.22 requests per accepted image (4 of 22 rejected: two no-text failures, two people and faces failures, all passed at the second version).
 * Refused requests (quota, billing) are counted in the ledger but not billed by Google.
 
 ## Projection
 
 | | Requests | Ledger (US$) | Estimated actual (US$) |
 |---|---|---|---|
-| Spent to date | 25 (19 images) | 1.12 | 0.67 to 0.91 |
-| First pass, 118 images | 118 | 5.62 | 4.13 to 5.62 |
-| Regenerations at the observed rate | about 22 | 1.06 | 0.77 to 1.06 |
-| **Remaining, expected** | **about 140** | **6.68** | **4.90 to 6.68** |
-| **Cumulative, expected** | **about 165** | **7.80** | **5.57 to 7.58** |
-| **Recommended cap (cumulative ledger)** | | **8.75** | |
+| Spent to date | 28 (22 images, 6 refusals) | 1.26 | 0.77 to 1.05 |
+| First pass, 118 images | 118 | 5.63 | 4.13 to 5.63 |
+| Regenerations at the observed rate | about 26 | 1.25 | 0.92 to 1.25 |
+| **Remaining, expected** | **about 144** | **6.88** | **5.05 to 6.88** |
+| **Cumulative, expected** | **about 172** | **8.14** | **5.82 to 7.93** |
+| **Adopted cap (cumulative ledger)** | | **8.75** | |
 
-The cap leaves US$0.95 (about 12 percent, some 20 extra regenerations) above the expected total, inside the US$15 maximum authorization. The ledger always overstates the Google charge.
+Headroom above the expected total: US$0.61, about 12 more regenerations. The ledger always overstates the Google charge. If the cap is reached before the inventory is complete, the run stops under the cap rule and the founder is told how many images remain; nothing is sent past the cap.
 
-**Credit needed.** For the run to finish without a billing stop, the available balance should cover the remaining actual cost: at least US$6.70 (about CA$9.60 at 0.70) covers the expected high end; US$7.63 (about CA$10.90) covers the full cap. With less, the run stops cleanly at Google's billing refusal (no retry) and resumes later from where it stopped; files already made are kept and skipped.
+**Credit needed.** At least US$6.88 available (about CA$9.83 at 0.70) covers the expected remaining cost at its high end; US$7.49 (about CA$10.70) covers everything the cap allows. With less, the run stops cleanly at Google's billing refusal (no retry); images already made are kept and skipped when the run resumes after the founder adds credit.
 
 ## Execution (one authorization, no founder step until the final review)
+
+Claude manages generation, quality review, permitted regenerations, file naming (the manifest's names), attribution (manifest `generator`: Gemini 3.1 Flash Lite Image, paid API), private storage and progress tracking (register and ledger after each batch). Approved quality standards and the fictional creator disclosures are unchanged.
+
 
 1. **Free check:** `NODE_USE_ENV_PROXY=1 node scripts/media/sample-media-generate.mjs --check`.
 2. **First passes, batch by batch (2, 3, 4, 5)**, into one shared folder holding Marcus's approved picture:
@@ -52,7 +55,7 @@ The cap leaves US$0.95 (about 12 percent, some 20 extra regenerations) above the
 4. **Regeneration:** a rejected image is moved to `rejected/` (kept), its prompt revised only in the batch spec (`docs/sp-act-001/media/opening/opening-N.json`, rebuilt with `node scripts/media/image-brief.mjs`, `--check` passes), and sent once. At most two regenerations per image; an image still failing after its third version is held for the founder rather than sent again.
 5. **Preservation after each batch:** originals, rejected versions and checksums added to the private artifact, checksums verified against the stored files.
 6. **Register and ledger** updated and pushed after each batch (text only).
-7. **Final founder review:** one contact sheet per batch, the held images if any, the ledger and the estimated actual charge.
+7. **Final founder review:** the consolidated opening inventory: one contact sheet per batch, the held images if any, the ledger and the estimated actual charge.
 
 ## Stop rules (no retry, report to the founder)
 

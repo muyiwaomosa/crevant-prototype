@@ -651,6 +651,93 @@
     "serviceTier": "standard"
    },
    "extra_tokens": 472
+  },
+  {
+   "batch": "media-test-1",
+   "name": "avatar-rosacooks",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:56:41.471Z",
+   "usd": 0.04823,
+   "bytes": 760648,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 218,
+    "candidatesTokenCount": 1561,
+    "totalTokenCount": 1779,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 218
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 441
+  },
+  {
+   "batch": "media-test-1",
+   "name": "cover-rosacooks",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:56:44.064Z",
+   "usd": 0.04832,
+   "bytes": 795621,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 218,
+    "candidatesTokenCount": 1564,
+    "totalTokenCount": 1782,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 218
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 444
+  },
+  {
+   "batch": "media-test-1",
+   "name": "avatar-rosacooks",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:57:09.061Z",
+   "usd": 0.04841,
+   "bytes": 753176,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 243,
+    "candidatesTokenCount": 1567,
+    "totalTokenCount": 1810,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 243
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 447
   }
  ]
 }
