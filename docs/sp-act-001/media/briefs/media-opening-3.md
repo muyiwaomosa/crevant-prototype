@@ -2,10 +2,6 @@
 
 26 images (4 profile pictures, 4 covers, 18 post photos). Generated in ChatGPT; processed, validated and published by the existing sample media pipeline. Source: `docs/sp-act-001/media/opening/opening-3.json`; full list: `docs/sp-act-001/media/opening-manifest.csv`.
 
-## Before generating: founder decision
-
-* Profile pictures: docs/sp-act-001/content/PERSONAS.md says sample creator avatars are illustrations, never photographs of people, and the content review recommends never showing a photo presented as the creator. The approved test batch asks for photorealistic portraits, and a few post photos show the creator. Confirm photorealistic (as approved for the test batch) or switch every profile picture to an illustration, before generating CRV-IMG-001.
-
 ## How to work
 
 1. Work creator by creator, in the order below, one ChatGPT conversation per creator. Generate the profile picture first.

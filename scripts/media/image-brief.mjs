@@ -45,9 +45,7 @@ const CONSISTENCY = [
 ]
 
 // Open points the founder decides before the first image is made (removed once decided, with the register entry).
-const OPEN = [
-  'Profile pictures: docs/sp-act-001/content/PERSONAS.md says sample creator avatars are illustrations, never photographs of people, and the content review recommends never showing a photo presented as the creator. The approved test batch asks for photorealistic portraits, and a few post photos show the creator. Confirm photorealistic (as approved for the test batch) or switch every profile picture to an illustration, before generating CRV-IMG-001.',
-]
+const OPEN = []
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : undefined }
 const fail = (m) => { console.error(`REFUSED: ${m}`); process.exit(1) }
 
