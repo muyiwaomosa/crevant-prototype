@@ -112,7 +112,7 @@ export function MattersPicker({
         return (
           <fieldset key={g.id} data-group={g.id}>
             <legend className="text-sm font-semibold text-ink-900">{g.heading}</legend>
-            {everyday && <p className="mt-0.5 text-meta text-ink-600">Your interests. Shown on your profile, as they are today.</p>}
+            {everyday && <p className="mt-0.5 text-meta text-ink-600">Your interests. They aren't shown on your profile.</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {g.choices.map((c) => (
                 <PickChip key={c.id} on={(everyday ? topics : focus).includes(c.id)} onClick={() => (everyday ? onTopics(toggle(topics, c.id)) : onFocus(toggle(focus, c.id)))}>

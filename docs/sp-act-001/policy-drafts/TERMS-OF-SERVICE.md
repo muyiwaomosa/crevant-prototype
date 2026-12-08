@@ -9,6 +9,7 @@ These are interim terms for controlled early access. They were prepared by Split
 ## What changed in version 1.1
 
 * **Sample creators:** during early access, Splitpost runs clearly labelled, fictional sample creator accounts that post on a schedule. You can follow and interact with them like any creator. They are not the fake or extra accounts members may not create, and that rule hasn't changed for members (section 6).
+* **Early access balances:** points and simulated earnings from early access don't carry over automatically into any balance that can be redeemed (section 4).
 * **Nothing else changes.**
 
 ## 1. Who we are
@@ -42,7 +43,7 @@ Membership costs nothing. We never ask you for payment or payment details, and n
 * **All earnings and money amounts you see on Splitpost are simulated.** They are illustrations, not real money, and nobody is paid.
 * **Connection Points have no monetary value.** They cannot be bought, sold, transferred, withdrawn or exchanged for money or anything of value.
 * There are **no real payments, deposits, withdrawals or monetary redemption** of any kind.
-* **Taking part creates no entitlement to future payments**, earnings, rewards or a place in any future program. If a real payment program is ever offered, it will need new terms that you choose to accept separately.
+* **Taking part creates no entitlement to future payments**, earnings, rewards or a place in any future program. If a real payment program is ever offered, it will need new terms that you choose to accept separately. Points and simulated earnings from early access don't carry over automatically into any balance that can be redeemed.
 
 The Rewards Rules explain this in full.
 
