@@ -557,6 +557,7 @@ const IDENTITY_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const hex = async (b: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b as unknown as BufferSource)), (x) => x.toString(16).padStart(2, '0')).join('')
 const sampleRefused = (r: { status: number; code: string }) =>
   r.code === 'not_found' ? json(404, { error: 'not_found' }) : r.code === 'already_approved' ? json(409, { error: 'already_approved' })
+  : r.code === 'storage_full' ? json(507, { error: 'storage_full' })
   : r.code === 'invalid_request' ? json(400, { error: 'invalid_request' }) : json(r.status >= 500 ? 502 : 400, { error: 'unknown' })
 
 /** One sample image: encoded here first (a bad image creates nothing), then staged where the database says. */
