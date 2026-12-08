@@ -40,7 +40,7 @@ test('the avatar function is unchanged by Build 5.3 (its entry point changed onl
 })
 
 test('no remote or npm import', () => {
-  for (const f of ['index.ts', 'handler.ts', 'image.ts']) {
+  for (const f of ['index.ts', 'handler.ts', 'image.ts', 'identity.ts']) {
     const imports = [...code(read(`${dir}/${f}`)).matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1])
     for (const i of imports) assert.ok(i.startsWith('./') || i.startsWith('../_shared/'), `${f} imports ${i}`)
   }
@@ -54,19 +54,26 @@ test('the entry point serves only the projects the shared policy allows, verifie
   assert.match(index, /corsHeaders\(role, req\.headers\.get\('origin'\)\)/)
   assert.match(index, /if \(!configured\) \{\s*return respond\(new Response\(JSON\.stringify\(\{ error: 'unavailable' \}\), \{ status: 503/)
   const envs = [...index.matchAll(/env\('([A-Z_]+)'\)/g)].map((m) => m[1]).sort()
-  assert.deepEqual(envs, ['MEDIA_DRAIN_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL'])
+  assert.deepEqual(envs, ['MEDIA_DRAIN_KEY', 'SAMPLE_MEDIA_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL'])
   assert.match(read('supabase/config.toml'), /\[functions\.post-media\]\nverify_jwt = false/)
   assert.match(index, /fetch\(`\$\{url\}\/auth\/v1\/user`, \{ headers: \{ apikey: key \?\? anon, Authorization: `Bearer \$\{token\}` \} \}\)/)
   assert.match(index, /user\.aud === 'authenticated' && user\.role === 'authenticated'/)
-  assert.match(index, /if \(drainKey\.length < 32 \|\| presented\.length !== drainKey\.length\) return false/)
-  assert.match(index, /diff \|= drainKey\.charCodeAt\(i\) \^ presented\.charCodeAt\(i\)/, 'constant-time comparison')
+  // The drain key and the sample media key (20270125000000) share one constant-time comparison; a short or missing key never matches.
+  assert.match(index, /if \(secret\.length < 32 \|\| presented\.length !== secret\.length\) return false/)
+  assert.match(index, /diff \|= secret\.charCodeAt\(i\) \^ presented\.charCodeAt\(i\)/, 'constant-time comparison')
+  assert.match(index, /drainKeyMatches: \(presented\) => keyMatches\(drainKey, presented\)/)
+  assert.match(index, /sampleKeyMatches: \(presented\) => keyMatches\(sampleKey, presented\)/)
   for (const p of ["'/object/post-photos'", '`/object/post-photos/${path}`', "'/object/sign/post-photos'"]) assert.ok(index.includes(p), p)
   // Video posts (20261213000000): the private post-videos bucket only, spelled out (signed upload tokens and header reads included).
   for (const p of ["'/object/post-videos'", '`/object/post-videos/${path}`', "'/object/sign/post-videos'", '`/object/upload/sign/post-videos/${path}`', '`/object/authenticated/post-videos/${path}`']) {
     assert.ok(index.includes(p), p)
   }
   assert.ok(!/`\/object\/[a-z/]*\$\{bucket\}/.test(index), 'no bucket name is put together from a variable')
-  assert.ok(!/\/object\/(sign\/)?avatars/.test(index), 'never touches the avatars bucket')
+  // The avatars bucket: only the sample route's upload of a new file at the database's path (20270125000000), never
+  // overwriting, never a link, a read or a deletion.
+  assert.deepEqual([...index.matchAll(/\/object\/[a-z/]*avatars[^'`]*/g)].map((m) => m[0]), ['/object/avatars/${path}'])
+  const identity = index.slice(index.indexOf('async uploadIdentity('), index.indexOf('async uploadIdentity(') + 900)
+  assert.match(identity, /method: 'POST', headers: \{ 'Content-Type': 'image\/jpeg', 'x-upsert': 'false'/)
 })
 
 test('every member action is authenticated first; only the drain uses the drain key instead', () => {
@@ -76,6 +83,10 @@ test('every member action is authenticated first; only the drain uses the drain 
   const verify = h.indexOf('if (!(await deps.verifyUser(token, key))) return json(401', start)
   assert.ok(drainBlock > start && verify > drainBlock, 'the drain is handled before member authentication, and nothing else is')
   assert.match(h.slice(drainBlock, verify), /if \(!deps\.drainKeyMatches\(presented\)\) return json\(401/)
+  // The sample route (20270125000000) is the other keyed route: the key is checked before anything else it does.
+  const sampleBlock = h.indexOf("if (action === 'sample')", start)
+  assert.ok(sampleBlock > drainBlock && sampleBlock < verify, 'the sample route is keyed, before member authentication')
+  assert.match(h.slice(sampleBlock, verify), /^if \(action === 'sample'\) \{\s*if \(!deps\.sampleKeyMatches\(req\.headers\.get\('x-sample-media-key'\) \?\? ''\)\) return json\(401, \{ error: 'not_signed_in' \}\)\s*return await sampleUpload\(req, deps\)/)
   for (const later of ["action === 'photo'", "action === 'links'", "action === 'cleanup'", "action === 'mod-photo'", "action === 'mod-drain'", "action === 'check'", 'readBody(req', 'readJson(req']) {
     assert.ok(h.indexOf(later, start) > verify, `${later} comes after authentication`)
   }
@@ -125,4 +136,28 @@ test('the drain deletes profile covers from their own bucket and never treats an
   assert.match(h, /export const DRAIN_BUCKETS: readonly DrainBucket\[\] = \['post-photos', 'post-videos', 'profile-covers'\]/)
   assert.match(h, /\(r\.bucket === 'profile-covers' && COVER_FILE\.test\(r\.path\)\)/)
   assert.match(h, /for \(const bucket of DRAIN_BUCKETS\)/)
+})
+
+test('the sample route (20270125000000) encodes before it stages anything, and the database chooses every path', () => {
+  const h = code(read(`${dir}/handler.ts`))
+  const fn = h.slice(h.indexOf('export async function sampleUpload('))
+  assert.ok(fn.length > 0 && fn.indexOf('export async function sampleUpload(') === 0)
+  assert.ok(!/body\??\.|readJson\(/.test(fn), 'no JSON body: the image only')
+  assert.match(fn, /readBody\(req, kind === 'photo' \? MAX_INPUT_BYTES : IDENTITY_MAX_INPUT_BYTES\)/)
+  const photo = fn.slice(0, fn.indexOf('const spec = kind'))
+  const identity = fn.slice(fn.indexOf('const spec = kind'))
+  const inOrder = (part, steps) => { const at = steps.map((x) => part.indexOf(x)); return at.every((i) => i >= 0) && at.every((i, k) => k === 0 || i > at[k - 1]) }
+  assert.ok(inOrder(photo, ['makeVariants(bytes)', "deps.serviceRpc('svc_sample_photo_begin'", 'PHOTO_PATH.test(row.full_path)', 'deps.upload(row.full_path, v.full)', "deps.serviceRpc('svc_sample_photo_stored'"]), 'photo steps in order')
+  assert.ok(inOrder(identity, ['reencode(bytes, spec)', "deps.serviceRpc('svc_sample_identity_begin'", 'IDENTITY_FILE.test(row.path)', 'deps.uploadIdentity(bucket, row.path, out)', "deps.serviceRpc('svc_sample_identity_stored'"]), 'picture and cover steps in order')
+  assert.match(fn, /svc_sample_media_failed/)
+  // The sha256 recorded is computed here from the stored bytes, never taken from the request.
+  assert.match(fn, /const sha256 = await hex\(v\.full\)/)
+  assert.match(fn, /const sha256 = await hex\(out\)/)
+})
+
+test('the sample route encodes pictures and covers with exactly the avatar function\'s reviewed code (20270125000000)', () => {
+  // Same code once comments are set aside, except the jpeg-js import path (the shared copy, byte for byte the vendored one).
+  const strip = (t) => code(t).replace(/\.\/vendor\/jpeg-js-0\.4\.4\//g, '../_shared/jpeg-js-0.4.4/').split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() !== '').join('\n')
+  assert.equal(strip(read(`${dir}/identity.ts`)), strip(read('supabase/functions/avatar/image.ts')))
+  assert.match(code(read(`${dir}/handler.ts`)), /from '\.\/identity\.ts'/)
 })
