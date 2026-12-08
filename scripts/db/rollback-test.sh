@@ -16,7 +16,8 @@
 #   4. The migrations then apply again cleanly (supabase migration up), the
 #      staging-safe checks pass, and a new check run succeeds.
 #
-# Later migrations follow the waitlist: the referral auto confirmation 20270124300000,
+# Later migrations follow the waitlist: SP-ACT-001's sample media 20270125000000,
+# scripts/db/rollback-sample-media-test.sh; the referral auto confirmation 20270124300000,
 # scripts/db/rollback-referral-auto-confirm-test.sh; SP-ACT-001's rehearsal acceptance order 20270124200000,
 # scripts/db/rollback-rehearsal-acceptance-order-test.sh; its creator insights thresholds 20270124100000,
 # scripts/db/rollback-creator-insights-thresholds-test.sh; its founder reporting identity 20270124000000,
@@ -201,6 +202,7 @@ UXREF=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema
 VIEWSW=$("${PSQL[@]}" -c "select exists (select 1 from supabase_migrations.schema_migrations where version = '20261231600000')")
 # SP-UX-002's migrations, newest first: version|staging rollback|rollback test|label|what the test proves.
 UX2_CHAIN=(
+  "20270125000000|scripts/db/staging-rollback-sample-media.sql|scripts/db/rollback-sample-media-test.sh|the sample media|the rollback refuses while a later migration exists, another function uses it, or formats were set or sample images staged or applied, and otherwise removes the sample media functions, records and queue columns and restores the sample publisher and worker as 20270121000000, the photo cleanup as 20261231500000 and the picture cleanup list as 20261125000000 wrote them, keeping every member, post and switch"
   "20270124300000|scripts/db/staging-rollback-referral-auto-confirm.sql|scripts/db/rollback-referral-auto-confirm-test.sh|the referral auto confirmation|the rollback refuses while a later migration exists, another function uses it, the switch was changed or the system decided or kept a referral, and otherwise removes the trigger, functions, records and switch and restores the founder review and queue exactly as 20261205000000 wrote them, keeping every referral award and decision, member and other switch"
   "20270124200000|scripts/db/staging-rollback-rehearsal-acceptance-order.sql|scripts/db/rollback-rehearsal-acceptance-order-test.sh|the rehearsal acceptance order|the rollback refuses while a later migration exists, and otherwise restores ops.synthetic_settlement_rehearsal exactly as 20270122000000 wrote it (membership before documents), with its comment and grants, keeping every member, acceptance, required document, rehearsal report, sample account and switch"
   "20270124100000|scripts/db/staging-rollback-creator-insights-thresholds.sql|scripts/db/rollback-creator-insights-thresholds-test.sh|the creator insights thresholds|the rollback refuses while a later migration exists, and otherwise restores app_creator_insights exactly as 20270122000000 wrote it (raw counts; the app still hides small ones), with its grants, and removes only ops.creator_insights_thresholded, keeping every member, post, follow, view and switch"

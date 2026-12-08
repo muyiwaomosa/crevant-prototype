@@ -1,0 +1,116 @@
+{
+  "batch": "media-test-1",
+  "note": "Founder test batch (Dec 8, 2026): 3 creators, 3 profile pictures, 3 covers, 12 caption-aligned post photos. Prompts are provider-neutral. Every image is original, generated; no text, logos, brands, certificates or real people. Formats follow docs/sp-act-001/media/format-plan.json; food-s01 is already published (photo added in place).",
+  "common": {
+    "photo_style": "Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people.",
+    "negative": "text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face"
+  },
+  "creators": [
+    {
+      "topic": "int.food",
+      "username": "rosacooks",
+      "display_name": "Rosa's Kitchen",
+      "bio": "Weeknight cooking on a small budget, from one small kitchen. One-pan dinners, pantry staples and leftovers worth looking forward to.",
+      "visual_identity": "Warm evening tungsten light in a small rented kitchen; a well-used dark cast-iron pan and a speckled enamel tray; terracotta, olive and cream tones; overhead and three-quarter angles; slightly cluttered, lived-in counter.",
+      "avatar": "Head-and-shoulders portrait of a fictional woman in her late forties, curly dark hair loosely tied back, a canvas apron over a cream jumper, relaxed genuine smile, standing in her small warm-lit kitchen with shelves softly out of focus behind her. Square, face centred, eyes at upper third.",
+      "cover": "Wide shot of a small, warm-lit rented kitchen counter in the evening: a dark cast-iron pan on the hob, a wooden board with half an onion, a tin of tomatoes, a jar of red lentils, a lemon, steam in the air. Terracotta and olive tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+      "posts": [
+        {
+          "key": "food-s01",
+          "published": true,
+          "prompt": "A small, warm-lit rented kitchen in the evening: a single well-used dark cast-iron pan on the hob, a wooden board with half an onion, a humming older fridge in the corner, a tidy but lived-in counter, nobody in frame.",
+          "description": "A small evening kitchen with one cast-iron pan on the hob and half an onion on a board."
+        },
+        {
+          "key": "food-s02",
+          "prompt": "Overhead photo of a speckled enamel roasting tray straight from the oven: golden crisp-skinned chicken thighs tucked among small roasted potato chunks and charred lemon halves, juices bubbling, on a worn wooden counter in warm evening light.",
+          "description": "A roasting tray of chicken thighs, potatoes and lemon halves."
+        },
+        {
+          "key": "food-s03",
+          "prompt": "Three pantry staples on a small kitchen counter: an unlabelled tin of chopped tomatoes, a glass jar of red lentils and a brown onion, a wooden spoon beside them, warm side light, shallow depth of field.",
+          "description": "A tin of tomatoes, a jar of red lentils and an onion on a counter."
+        },
+        {
+          "key": "food-s06",
+          "prompt": "A white plate of cooked rice spread out thinly to cool on a kitchen counter next to an open fridge door glowing softly, evening, homely and unstyled.",
+          "description": "Cooked rice spread on a plate to cool beside the fridge."
+        }
+      ],
+      "text_only": [
+        "food-s04",
+        "food-s05"
+      ]
+    },
+    {
+      "topic": "int.fitness",
+      "username": "marcusmoves",
+      "display_name": "Move with Marcus",
+      "bio": "Ten-minute home workouts for beginners. No kit, no shouting, no trainer talk: just moving more because it feels good.",
+      "visual_identity": "Soft morning daylight in an ordinary small living room; a grey rug, a well-worn sofa, a houseplant; teal and warm grey tones; eye-level, unposed, everyday clothes (grey t-shirt, joggers); never gym equipment, never a sculpted physique.",
+      "avatar": "Head-and-shoulders portrait of a fictional man in his late thirties with a short neat beard and an ordinary build, wearing a plain grey t-shirt, friendly relaxed expression, slightly out of breath after a short home workout, soft morning window light, living room softly out of focus. Square, face centred.",
+      "cover": "Wide shot of a bright, ordinary living room in soft morning light: a grey rug cleared in the middle of the floor, a worn sofa pushed back, a houseplant, a glass of water and a phone face down on the rug. Teal and warm grey tones, calm and inviting, nobody in frame. Wide panoramic composition.",
+      "posts": [
+        {
+          "key": "fitness-s02",
+          "prompt": "The same fictional man in his late thirties with a short beard, grey t-shirt and joggers, in a kneeling lunge on a living room rug with both hands on his front knee, about to push up to standing, morning light, natural and unposed.",
+          "description": "A man in a kneeling lunge on a rug, about to stand up."
+        },
+        {
+          "key": "fitness-s03",
+          "prompt": "A man in a grey t-shirt sitting at a small home desk with a closed laptop, rolling his shoulders back with eyes closed, late afternoon window light, calm and ordinary.",
+          "description": "A man at a desk rolling his shoulders back."
+        },
+        {
+          "key": "fitness-s04",
+          "prompt": "A small living room floor with a rug cleared for a short workout, a phone showing a simple countdown timer face (no readable text), a water glass, morning light, nobody in frame.",
+          "description": "A cleared living room rug ready for a ten-minute session."
+        },
+        {
+          "key": "fitness-s06",
+          "prompt": "The same fictional man in his late thirties with a short beard and grey t-shirt doing an incline push-up against a kitchen counter, ordinary home kitchen, natural light, focused but relaxed.",
+          "description": "A man doing a push-up against a kitchen counter."
+        }
+      ],
+      "text_only": [
+        "fitness-s01",
+        "fitness-s05"
+      ]
+    },
+    {
+      "topic": "int.faith",
+      "username": "danielreflects",
+      "display_name": "Faith with Daniel",
+      "bio": "Quiet reflections on gratitude, stillness and faith in ordinary days. Shared from my own tradition, with a warm welcome to every tradition and none.",
+      "visual_identity": "Early morning window light, soft blue and cream tones; a kitchen window, a mug, an open notebook, quiet streets and shared tables; still, gentle compositions; no specific religious symbols, no clergy dress, nothing ceremonial.",
+      "avatar": "Head-and-shoulders portrait of a fictional man in his early fifties with close-cropped greying hair, wearing a soft blue knitted jumper, calm warm expression, standing by a kitchen window in early morning light. Square, face centred.",
+      "cover": "Wide shot of a kitchen window at dawn: pale blue sky, a steaming mug on the sill, an open notebook and a pen, a small plant, soft cream light falling across a table. Quiet and still, nobody in frame. Wide panoramic composition.",
+      "posts": [
+        {
+          "key": "faith-s02",
+          "prompt": "Early morning sunlight falling across a bare kitchen counter, a single glass of water catching the light, calm and empty, soft focus background.",
+          "description": "Morning light across a quiet kitchen counter."
+        },
+        {
+          "key": "faith-s04",
+          "prompt": "A quiet garden bench beside a gravel path in soft early morning light, a few trees, dew on the grass, an empty space to sit, calm and welcoming, no people and no religious symbols.",
+          "description": "An empty garden bench beside a path in soft morning light."
+        },
+        {
+          "key": "faith-s05",
+          "prompt": "Two people sharing tea at a small kitchen table seen over a shoulder: an older woman listening attentively to a younger man, hands around mugs, warm afternoon light, faces mostly turned away, gentle and unposed.",
+          "description": "An older woman listening closely to a man over cups of tea."
+        },
+        {
+          "key": "faith-s06",
+          "prompt": "A simple shared meal on a wooden table: bowls of soup, bread being passed between hands, several people of different ages only partly in frame, warm evening light, faces not shown.",
+          "description": "Hands passing bread across a shared table."
+        }
+      ],
+      "text_only": [
+        "faith-s01",
+        "faith-s03"
+      ]
+    }
+  ]
+}
