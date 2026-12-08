@@ -1,7 +1,11 @@
 {
  "generated_by": "scripts/media/format-plan.mjs",
- "photo": 1478,
- "text": 634,
+ "text_by_decision": {
+  "travel-s05": "Gate 2: no compliant image (branded backpacks); text-only by founder decision, Dec 8, 2026",
+  "family-s06": "Gate 2: no compliant image (branded key fob); text-only by founder decision, Dec 8, 2026"
+ },
+ "photo": 1476,
+ "text": 636,
  "formats": {
   "art-d01-1": "photo",
   "art-d01-2": "photo",
@@ -674,7 +678,7 @@
   "family-s03": "photo",
   "family-s04": "photo",
   "family-s05": "photo",
-  "family-s06": "photo",
+  "family-s06": "text",
   "film-d01-1": "photo",
   "film-d01-2": "photo",
   "film-d02-1": "photo",
@@ -2017,7 +2021,7 @@
   "travel-s02": "photo",
   "travel-s03": "photo",
   "travel-s04": "text",
-  "travel-s05": "photo",
+  "travel-s05": "text",
   "travel-s06": "photo",
   "wellness-d01-1": "photo",
   "wellness-d01-2": "photo",
