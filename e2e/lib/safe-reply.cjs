@@ -15,6 +15,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // The post-media function's codes (handler.ts, image.ts, index.ts), the Edge
 // runtime's, and the database's (raised as P0001, passed on by PostgREST).
 const SAFE_CODES = new Set([
+  // The post-media sample route (SP-ACT-001, 20270125000000).
+  'already_approved', 'invalid_image',
   'not_signed_in', 'no_pilot_access', 'profile_incomplete', 'rate_limited', 'not_moderator', 'not_found',
   'photos_unavailable', 'photo_limit', 'storage_full', 'upload_expired', 'too_many', 'invalid_request',
   'method_not_allowed', 'not_founder', 'storage_unavailable', 'too_large', 'unknown', 'unavailable',
