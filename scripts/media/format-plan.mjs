@@ -2,7 +2,9 @@
 // 1,476 photo and 636 text across the 2,112 posts (about 70:30), 90 photo and 42 text among the 132 opening
 // posts, the mix varied by subject, and the posts chosen by relevance (how-to and personal posts before
 // questions), then the founder's named text-only posts below. Deterministic: the same content always gives
-// the same plan.
+// the same plan. Gate 4 (founder, Dec 8, 2026, option A): the posts after the opening go back to text, as
+// written and approved, so the plan is 90 photo and 2,022 text, photo exactly where the reviewed opening
+// manifest has an approved image.
 //
 //   node scripts/media/format-plan.mjs            writes docs/sp-act-001/media/format-plan.json, the owner's
 //                                                 03-set-formats.sql (ops.sample_set_formats) and prints a summary
@@ -34,6 +36,11 @@ export const PUBLISHED_PHOTO = new Set(['food', 'music', 'art', 'style', 'travel
 // not. This is not a fallback: any other photo post without an image still waits for it, and a new entry
 // here needs its own founder decision.
 export const TEXT_BY_DECISION = { 'travel-s05': 'Gate 2: no compliant image (branded backpacks); text-only by founder decision, Dec 8, 2026', 'family-s06': 'Gate 2: no compliant image (branded key fob); text-only by founder decision, Dec 8, 2026' }
+// Founder decision, Dec 8, 2026 (Gate 4, option A): the 1,386 later posts the selection made photo posts have
+// no image and none will be generated, so they publish as text, the format they were written and approved in
+// (R2.7). Their text, creator and schedule do not change. Photo stays only where an approved image exists.
+export const LATER_POSTS_TEXT = 'Gate 4 option A: posts after the opening publish as text, as approved (founder decision, Dec 8, 2026)'
+const MANIFEST = 'docs/sp-act-001/media/opening-manifest.json'
 // How well a post's purpose suits a photo.
 const PURPOSE = { 'pur.equip': 5, 'pur.express': 4, 'pur.entertain': 4, 'pur.inspire': 3, 'pur.educate': 2, 'pur.connect': 1, 'pur.ask': 0 }
 
@@ -66,9 +73,16 @@ for (const k of Object.keys(TEXT_BY_DECISION)) {
 }
 const openingPhotos = posts.filter((p) => p.kind === 'seed' && plan[p.key] === 'photo').length
 if (openingPhotos !== 92 - Object.keys(TEXT_BY_DECISION).length) throw new Error(`opening photo posts: ${openingPhotos}`)
+const laterPhotos = posts.filter((p) => p.kind !== 'seed' && plan[p.key] === 'photo')
+if (laterPhotos.length !== 1386) throw new Error(`later photo posts before the Gate 4 decision: ${laterPhotos.length}`)
+for (const p of laterPhotos) plan[p.key] = 'text'
+// Every photo post has exactly one approved image in the reviewed manifest, and every manifest photo is a photo post.
+const imaged = JSON.parse(readFileSync(MANIFEST, 'utf8')).images.filter((i) => i.type === 'photo').map((i) => i.post_key).sort()
+const photoKeys = Object.keys(plan).filter((k) => plan[k] === 'photo').sort()
+if (imaged.length !== new Set(imaged).size || JSON.stringify(imaged) !== JSON.stringify(photoKeys)) throw new Error('photo posts and the manifest photos differ')
 
 const keys = Object.keys(plan).sort()
-const json = JSON.stringify({ generated_by: 'scripts/media/format-plan.mjs', text_by_decision: TEXT_BY_DECISION, photo: keys.filter((k) => plan[k] === 'photo').length, text: keys.filter((k) => plan[k] === 'text').length, formats: Object.fromEntries(keys.map((k) => [k, plan[k]])) }, null, 1) + '\n'
+const json = JSON.stringify({ generated_by: 'scripts/media/format-plan.mjs', text_by_decision: TEXT_BY_DECISION, later_posts: LATER_POSTS_TEXT, photo: keys.filter((k) => plan[k] === 'photo').length, text: keys.filter((k) => plan[k] === 'text').length, formats: Object.fromEntries(keys.map((k) => [k, plan[k]])) }, null, 1) + '\n'
 const photoN = keys.filter((k) => plan[k] === 'photo').length
 const formats = JSON.stringify(Object.fromEntries(keys.map((k) => [k, plan[k]])))
 if (formats.includes('$formats$')) throw new Error('the plan cannot contain the quoting tag')
@@ -77,13 +91,15 @@ const sql = [
   '-- scripts/media/format-plan.mjs; do not edit. Owner, SQL Editor of the target project (staging first), after',
   '-- 20270125000000 (sample media) is applied and before any image batch is applied. Only rows whose format differs',
   '-- change; running it again changes nothing.',
-  `-- ${photoN} photo and ${keys.length - photoN} text; ${Object.keys(TEXT_BY_DECISION).join(' and ')} are text-only by founder decision (Dec 8, 2026).`,
+  `-- ${photoN} photo and ${keys.length - photoN} text; ${Object.keys(TEXT_BY_DECISION).join(' and ')} are text-only by founder decision (Dec 8, 2026);`,
+  '-- the posts after the opening are text, as approved (Gate 4 option A, founder decision, Dec 8, 2026).',
   'begin;',
   `select ops.sample_set_formats('founder', $formats$${formats}$formats$::jsonb,`,
   `  'SP-ACT-001 format plan: ${photoN} photo, ${keys.length - photoN} text (format-plan.json)') as changed;`,
   'commit;',
-  `-- Expected on the first run: changed ${photoN} (text is the default), then ops.sample_actions holds 'formats_set'`,
-  `-- with photo ${photoN} and text ${keys.length - photoN}. On a second run: changed 0.`,
+  `-- Expected on a first run: changed ${photoN} (text is the default). Where the earlier plan (1,476 photo) was set,`,
+  `-- as on staging: changed 1386 (those posts back to text). Then ops.sample_actions holds 'formats_set' with`,
+  `-- photo ${photoN} and text ${keys.length - photoN}. On a second run: changed 0.`,
   '',
 ].join('\n')
 if (process.argv.includes('--check')) {
