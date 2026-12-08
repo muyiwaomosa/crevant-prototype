@@ -116,9 +116,9 @@
    "username": "linfixes",
    "display_name": "Lin Zhao",
    "bio": "The family's unofficial tech fixer. Plain-English help with phones, settings and staying safe online. No jargon, no judgement, no dumb questions.",
-   "visual_identity": "Bright, neutral midday daylight at a family kitchen table; ordinary unbranded phones, an older closed laptop, a coiled charging cable, a pair of reading glasses and a mug; slate blue, white and warm honey wood tones; close overhead and over-the-shoulder angles, mostly hands; screens are always dark, angled away or show only soft abstract shapes, never logos, app icons, numbers or readable interfaces.",
+   "visual_identity": "Bright, neutral midday daylight at a family kitchen table; ordinary unbranded phones, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses and a mug; slate blue, white and warm honey wood tones; close overhead and over-the-shoulder angles, mostly hands; screens are always dark, angled away or show only soft abstract shapes, never logos, app icons, numbers or readable interfaces.",
    "avatar": "Head-and-shoulders portrait of a fictional woman in her early thirties with shoulder-length straight black hair and round glasses, wearing a plain slate blue sweatshirt, patient, mildly amused smile, sitting at a bright family kitchen table with the room softly out of focus. Square, face centred.",
-   "cover": "Wide shot of a bright family kitchen table in daylight: two unbranded phones lying face down, an older closed laptop, a coiled charging cable, a pair of reading glasses, a mug of tea and a plate of biscuits on a honey wood surface, nobody in frame. Slate blue and white tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a bright family kitchen table in daylight: two unbranded phones lying face down, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses, a mug of tea and a plate of biscuits on a honey wood surface, nobody in frame. Slate blue and white tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "tech-s02",
@@ -137,7 +137,7 @@
     },
     {
      "key": "tech-s06",
-     "prompt": "Close-up of a thumb pressing and holding the side button of an unbranded phone whose screen is completely black, resting on a honey wood kitchen table beside an older closed laptop and a coiled charging cable, bright daylight.",
+     "prompt": "Close-up of a thumb pressing and holding the side button of an unbranded phone whose screen is completely black, resting on a honey wood kitchen table beside an older closed laptop with a completely plain lid and no logo and a coiled charging cable, bright daylight.",
      "description": "A thumb holds the side button of a phone with a black screen, beside a closed laptop."
     }
    ],
@@ -157,7 +157,7 @@
    "posts": [
     {
      "key": "stories-s02",
-     "prompt": "Two women sitting side by side on a sunny curb on a hot summer day, shown from the shoulders down with no faces: one hand gently holding a young woman's hand, the other hand fanning her with a folded newspaper whose print is too blurred to read, a paper cup of water on the curb beside them.",
+     "prompt": "Two women sitting side by side on a sunny curb on a hot summer day, shown from the shoulders down with no faces: one hand gently holding a young woman's hand, the other hand fanning her with a plain folded sheet of blank card, a paper cup of water on the curb beside them.",
      "description": "Two women sit on a sunny curb holding hands, one fanning the other with a folded newspaper."
     },
     {

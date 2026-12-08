@@ -13,11 +13,11 @@
    "bio": "Learning a new language in my thirties, badly and then a bit better. Honest notes on what helps an adult brain learn anything.",
    "visual_identity": "Early morning daylight at a small apartment kitchen table; a white kettle, a mug of tea, a spiral notebook and a stack of blank-looking index cards; mustard yellow, sage green and white tones; overhead and close three-quarter angles; never textbooks with titles, flags, classroom settings or app screens.",
    "avatar": "Head-and-shoulders portrait of a fictional Black woman in her mid thirties with short natural hair and round tortoiseshell glasses, wearing a mustard knitted cardigan over a plain white t-shirt, curious, slightly amused expression, sitting at her small kitchen table in early morning light with a kettle softly out of focus behind her. Square, face centred.",
-   "cover": "Wide shot of a small apartment kitchen table by a window in early morning light: a white kettle, a steaming mug of tea, an open spiral notebook with a pen, a loose stack of index cards and a small potted herb. Mustard and sage tones, nobody in frame. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a small apartment kitchen table by a window in early morning light: a white kettle, a steaming mug of tea, a closed spiral notebook with a pen on top, a loose stack of blank index cards and a small potted herb. Mustard and sage tones, nobody in frame. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "learning-s02",
-     "prompt": "A white kettle just switched off with a wisp of steam beside a fresh mug of tea and an open spiral notebook with a pen on a small kitchen table, early morning light, handwriting too small to read.",
+     "prompt": "A white kettle just switched off with a wisp of steam beside a fresh mug of tea and a closed spiral notebook with a pen on top on a small kitchen table, early morning light, nothing written visible.",
      "description": "A kettle, a mug of tea and an open notebook on a kitchen table in morning light."
     },
     {
@@ -32,7 +32,7 @@
     },
     {
      "key": "learning-s06",
-     "prompt": "The same fictional woman in her mid thirties with short natural hair and a mustard cardigan, seen from behind over her shoulder at her kitchen table in the evening, writing patiently in a notebook beside a few index cards and a mug, warm lamp light, handwriting too small to read.",
+     "prompt": "The same fictional woman in her mid thirties with short natural hair and a mustard cardigan, seen from behind over her shoulder at her kitchen table in the evening, writing patiently in a notebook beside a few blank index cards and a mug, warm lamp light, her hand and shoulder hiding the page so no writing is visible.",
      "description": "A woman seen from behind studying with a notebook and index cards at a kitchen table."
     }
    ],
@@ -52,17 +52,17 @@
    "posts": [
     {
      "key": "growth-s02",
-     "prompt": "An open linen-covered journal on a desk in evening lamp light with three short handwritten lines on the page, too small and soft to read, a pencil resting beside it and a ceramic cup of tea.",
+     "prompt": "A linen-covered journal on a desk in evening lamp light, open but seen from a low side angle so the page itself is not visible, a pencil resting in its fold and a ceramic cup of tea beside it.",
      "description": "An open journal with three short handwritten lines beside a pencil and a cup of tea."
     },
     {
      "key": "growth-s03",
-     "prompt": "A bedside table in morning light with an open paperback held by a ribbon bookmark, its cover not visible, and beside it a notebook with a single short handwritten sentence too small to read and a pencil.",
+     "prompt": "A bedside table in morning light with an open paperback held by a ribbon bookmark, its cover not visible, and beside it a closed notebook with a pencil resting on it, nothing written visible.",
      "description": "An open paperback and a notebook with one short line on a bedside table."
     },
     {
      "key": "growth-s05",
-     "prompt": "Overhead photo of a well-used, slightly dog-eared journal open on a linen bedspread: the left page half-filled with handwriting, then a wide blank gap, then a fresh short entry starting lower down, handwriting too small to read, a pencil in the fold.",
+     "prompt": "A well-used, slightly dog-eared journal lying open on a linen bedspread, seen edge-on from a low angle so the pages show only as soft curves with no writing visible, a ribbon marker and a pencil in the fold, morning light.",
      "description": "An open, worn journal with a blank gap between two handwritten entries."
     },
     {
@@ -81,13 +81,13 @@
    "username": "arjunatwork",
    "display_name": "Arjun Bhatt",
    "bio": "A dozen years of office jobs, most mistakes made at least once. Honest notes on first jobs, interviews and working with managers.",
-   "visual_identity": "Cool grey daylight and early evening light at a home dining table and on the commute; a closed silver laptop, index cards, a navy notebook, a travel coffee cup and a messenger bag; navy, slate blue and warm wood tones; straight-on and slightly high angles; never office logos, lanyards, ID badges, name plates or readable screens.",
+   "visual_identity": "Cool grey daylight and early evening light at a home dining table and on the commute; a closed dark grey laptop with a completely plain lid and no logo, blank index cards, a closed navy notebook, a travel coffee cup and a messenger bag; navy, slate blue and warm wood tones; straight-on and slightly high angles; never office logos, lanyards, ID badges, name plates or readable screens.",
    "avatar": "Head-and-shoulders portrait of a fictional South Asian man in his mid thirties with short black hair and a neatly trimmed short beard, wearing a navy crew-neck jumper over a plain light blue collared shirt, wry friendly half smile, sitting at a wooden dining table at home by a window in cool daylight, a closed laptop softly out of focus. Square, face centred.",
-   "cover": "Wide shot of a home dining table by a window in early evening light: a closed silver laptop, a navy notebook with a pen, a few index cards, a travel coffee cup and a messenger bag on a chair. Navy and warm wood tones, calm and ordinary, nobody in frame. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a home dining table by a window in early evening light: a closed dark grey laptop with a completely plain lid and no logo, a closed navy notebook with a pen on it, a few blank index cards, a travel coffee cup and a messenger bag on a chair. Navy and warm wood tones, calm and ordinary, nobody in frame. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "career-s02",
-     "prompt": "Three handwritten index cards laid in a neat row on a wooden dining table the evening before an interview, handwriting too small to read, a pen and a closed laptop beside them, a pressed shirt on a hanger over a chair behind, warm lamp light.",
+     "prompt": "Three index cards laid face down in a neat row on a wooden dining table the evening before an interview, only their plain backs showing, a pen and a closed laptop with a completely plain lid and no logo beside them, a pressed shirt on a hanger over a chair behind, warm lamp light.",
      "description": "Three handwritten index cards in a row on a table, with a shirt on a hanger behind."
     },
     {
@@ -97,7 +97,7 @@
     },
     {
      "key": "career-s06",
-     "prompt": "Two people at a kitchen table seen only from the shoulders down, one pointing gently at a printed page while the other listens, printed lines too small and blurred to read, two mugs of tea and a closed laptop, warm evening light, supportive and unhurried.",
+     "prompt": "Two people at a kitchen table seen only from the shoulders down, one pointing gently at a sheet of paper held so its printed side faces away from the camera while the other listens, two mugs of tea and a closed laptop with a completely plain lid and no logo, warm evening light, supportive and unhurried.",
      "description": "Two people's hands over a printed page and two mugs of tea at a kitchen table."
     }
    ],
@@ -149,7 +149,7 @@
    "posts": [
     {
      "key": "money-s02",
-     "prompt": "A small pocket notebook open on a kitchen table with a short handwritten line circled in pen, too small and blurred to read, a pen beside it, a mug of tea and a phone lying face down, warm late-afternoon light.",
+     "prompt": "A small pocket notebook lying closed on a kitchen table with a pen clipped to its cover, a mug of tea and a phone lying face down, warm late-afternoon light.",
      "description": "An open pocket notebook with one circled note beside a mug and a face-down phone."
     },
     {
@@ -159,7 +159,7 @@
     },
     {
      "key": "money-s06",
-     "prompt": "A single sticky note with one short handwritten word, too small and blurred to read, stuck to a fridge door beside a pen on a string, warm morning light, a quiet and uncluttered kitchen.",
+     "prompt": "A single plain yellow sticky note, seen at a steep angle so nothing on it is visible, stuck to a fridge door beside a pen on a string, warm morning light, a quiet and uncluttered kitchen.",
      "description": "A single sticky note on a fridge door beside a pen."
     }
    ],

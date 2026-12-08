@@ -33,12 +33,12 @@
     },
     {
      "key": "art-s05",
-     "prompt": "A sketchbook lying open on a sofa cushion showing a clumsy, overlapping black pen drawing of a curled-up cat with two heads in the wrong places and one leg too many, scribbled restarts around it, while a real tabby cat sleeps curled up in the soft-focus background, clear afternoon daylight.",
+     "prompt": "A sketchbook lying open on a sofa cushion showing a clumsy, overlapping black pen drawing of a curled-up cat with two heads in the wrong places and one leg too many, scribbled restarts around it, drawings only with no words, letters or captions anywhere on the page, while a real tabby cat sleeps curled up in the soft-focus background, clear afternoon daylight.",
      "description": "A messy sketch of a cat with two heads and an extra leg, the real cat asleep behind it."
     },
     {
      "key": "art-s06",
-     "prompt": "A kitchen windowsill in clear daylight with a cobalt blue mug, a spider plant on a small shelf beside it and blurred city rooftops through the window; in the foreground an open sketchbook shows two black pen drawings of the same mug, an older wobbly one whose handle looks like an ear and a newer, steadier one with a proper handle.",
+     "prompt": "A kitchen windowsill in clear daylight with a cobalt blue mug, a spider plant on a small shelf beside it and blurred city rooftops through the window; in the foreground an open sketchbook shows two black pen drawings of the same mug, an older wobbly one whose handle looks like an ear and a newer, steadier one with a proper handle; drawings only, no words, letters, dates or captions anywhere on the page.",
      "description": "A blue mug and spider plant by a window, and a sketchbook with an older and a newer drawing of the mug."
     }
    ],
@@ -68,7 +68,7 @@
     },
     {
      "key": "style-s03",
-     "prompt": "Overhead flat lay on a pale linen bedspread of neatly folded everyday clothes arranged by colour: navy pieces, cream pieces and two rusty orange pieces, including a knit jumper, a t-shirt, trousers and a scarf, soft morning daylight, no labels.",
+     "prompt": "Overhead flat lay on a pale linen bedspread of neatly folded everyday clothes arranged by colour: navy pieces, cream pieces and two rusty orange pieces, including a knit jumper, a t-shirt, trousers and a scarf, soft morning daylight; nothing printed or written anywhere, no words, labels, tags or cards on the bedspread.",
      "description": "Folded navy, cream and rusty orange clothes laid out by colour on a bedspread."
     },
     {
@@ -93,7 +93,7 @@
    "bio": "Small budget, big curiosity. Cheap weekend trips by train and bus, packing light, and being a tourist in my own city.",
    "visual_identity": "Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces.",
    "avatar": "Head-and-shoulders portrait of a fictional woman in her mid twenties with straight black shoulder-length hair tucked behind one ear, wearing a pine-green lightweight rain jacket over a plain grey hoodie with a backpack strap over one shoulder, bright curious smile, standing on a quiet riverside path on a breezy morning with trees and water softly out of focus behind her. Square, face centred.",
-   "cover": "Wide shot of a quiet lakeside at the edge of a small generic town in early morning light: a wooden bench with a small pine-green backpack and a refillable water bottle on it, calm water, low green hills and a few low rooftops on the far shore with a single railway line running along it, no signs or landmarks, nobody in frame. Pine green, sandstone and pale blue tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a quiet lakeside at the edge of a small generic town in early morning light: a wooden bench with a dark green roll-top canvas rucksack lying on its side, plain straps and a plain buckle, no patch, badge or emblem of any kind, and a plain metal water bottle beside it, calm water, low green hills and a few low rooftops on the far shore with a single railway line running along it, no signs or landmarks, nobody in frame. Pine green, sandstone and pale blue tones. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "travel-s01",
@@ -113,12 +113,12 @@
     },
     {
      "key": "travel-s05",
-     "prompt": "Inside a small, homely café near a station: mismatched wooden chairs around little tables, a small pine-green backpack on one chair beside a cup of coffee, and at the next table an older man seen from behind bent over a folded newspaper puzzle with a pencil, the print soft and unreadable, warm afternoon light through the window, no signs.",
+     "prompt": "Inside a small, homely café near a station: mismatched wooden chairs around little tables, a small pine-green backpack on one chair beside a cup of coffee, and at the next table an older man seen from behind bent over a small wooden jigsaw puzzle, warm afternoon light through a window that looks onto a quiet residential street with trees and parked bicycles, no buildings with signs; plain walls with no chalkboards, menus, signs, posters, newspapers or anything written.",
      "description": "A café with mismatched chairs, a backpack beside a coffee and an older man doing a puzzle at the next table."
     },
     {
      "key": "travel-s06",
-     "prompt": "A trip-planning evening at a small kitchen table: an open notebook with a short three-item handwritten list, each item ticked, the handwriting soft and unreadable, a pencil, a phone lying face down, a mug of tea and a small pine-green backpack waiting on the chair, warm lamp light.",
+     "prompt": "A trip-planning evening at a small kitchen table: a closed notebook with a pencil resting on it, a phone lying face down, a mug of tea and a small plain pine-green canvas backpack (unbranded, no patches, badges or logos) waiting on the chair, nothing written anywhere, warm lamp light.",
      "description": "A notebook with a ticked three-item list, a pencil, a face-down phone and a backpack on a chair."
     }
    ],
@@ -133,7 +133,7 @@
    "bio": "Bedroom producer, slow learner, happy noise-maker. Ten-minute practice ideas, listening homework, and a diary of one track from idea to done.",
    "visual_identity": "Late-night desk lamp light and a string of warm white fairy lights in a cramped bedroom and small apartment kitchen; a small plain keyboard with no markings, plain closed-back headphones, a laptop angled away, a mug and a rumpled duvet; deep burgundy, charcoal grey and soft warm white tones; close desk-level side angles, over-the-shoulder and hands; never brand marks on instruments or headphones, music software interfaces, readable screens, posters or album art.",
    "avatar": "Head-and-shoulders portrait of a fictional young man in his early twenties with messy shoulder-length light-brown hair tucked behind his ears, clean-shaven, wearing a burgundy sweatshirt with plain headphones with no logo resting around his neck, playful lopsided grin, sitting at a small desk in a cramped bedroom at night lit by a desk lamp, warm fairy lights softly out of focus behind him. Square, face centred.",
-   "cover": "Wide shot of a cramped bedroom at night: a small desk wedged between the end of a bed with a rumpled burgundy duvet and a wardrobe, a small plain keyboard with no markings, plain headphones, a laptop with its screen angled away, a mug, a desk lamp and a string of warm white fairy lights, no logos or posters, nobody in frame. Burgundy, charcoal and warm white tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a cramped bedroom at night: a small desk wedged between the end of a bed with a rumpled burgundy duvet and a wardrobe, a small plain keyboard with no markings, plain headphones, a closed plain black notebook and a pencil, no laptop or computer, a mug, a desk lamp and a string of warm white fairy lights, no logos or posters, nobody in frame. Burgundy, charcoal and warm white tones. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "music-s01",

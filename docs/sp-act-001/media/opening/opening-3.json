@@ -92,7 +92,7 @@
    "bio": "Reads slowly and talks about it gladly. Reading habits, short writing prompts, and genre notes for people who used to read more.",
    "visual_identity": "Soft overcast window light and warm evening lamplight in a small flat; worn paperbacks with plain blank covers, a linen notebook, a pencil, cloth bookmarks and a cup of tea; dusty rose, slate blue and paper cream tones; close-up and overhead angles, hands at most; never readable titles, spines, covers or page text.",
    "avatar": "Head-and-shoulders portrait of a fictional woman in her late thirties with shoulder-length light-brown hair and reading glasses pushed up on her head, wearing a dusty-rose cardigan over a plain top, gentle dry half-smile, sitting in an armchair by a window in soft daylight, a bookshelf softly out of focus behind her. Square, face centred.",
-   "cover": "Wide shot of a quiet reading corner in a small flat: a worn armchair by a rain-softened window, a short stack of paperbacks with plain blank covers on a side table, an open linen notebook with a pencil, a cup of tea and a small lamp, nobody in frame. Dusty rose, slate blue and cream tones. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "cover": "Wide shot of a quiet reading corner in a small flat: a worn armchair by a rain-softened window, a short stack of paperbacks with plain blank covers on a side table, a closed linen notebook with a pencil on it, a cup of tea and a small lamp, nobody in frame. Dusty rose, slate blue and cream tones. Plenty of calm space on the left and right. Wide panoramic composition.",
    "posts": [
     {
      "key": "books-s01",
@@ -102,7 +102,7 @@
     },
     {
      "key": "books-s02",
-     "prompt": "An old painted wooden window with slightly smudged glass looking out onto a small back garden in autumn, a few fallen leaves on the lawn, an open notebook and a pencil resting on the sill with the handwriting soft and unreadable, soft overcast daylight.",
+     "prompt": "An old painted wooden window with slightly smudged glass looking out onto a small back garden in autumn, a few fallen leaves on the lawn, a closed notebook with a pencil resting on it on the sill, nothing written visible, soft overcast daylight.",
      "description": "An open notebook and pencil on the sill of an old window overlooking an autumn garden."
     },
     {
@@ -112,7 +112,7 @@
     },
     {
      "key": "books-s06",
-     "prompt": "Close-up of a woman's hands holding a worn paperback open in warm lamplight, one fingertip resting under a paragraph, the printed text soft and unreadable, a light pencil mark in the margin, a cup of tea blurred in the background.",
+     "prompt": "Close-up of a woman's hands holding a worn paperback with a plain blank cover half closed in warm lamplight, one finger keeping her place between the pages, a pencil tucked behind it, no page text visible, a cup of tea blurred in the background.",
      "description": "Hands holding an open paperback, a fingertip resting under a paragraph, tea in the background."
     }
    ],
