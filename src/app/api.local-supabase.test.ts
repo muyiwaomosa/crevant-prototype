@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270125000000', name: 'sample_media', file: 'supabase/migrations/20270125000000_sample_media.sql', rollback: 'scripts/db/staging-rollback-sample-media.sql', phrase: 'REMOVE STAGING SAMPLE MEDIA' },
   { version: '20270124300000', name: 'referral_auto_confirm', file: 'supabase/migrations/20270124300000_referral_auto_confirm.sql', rollback: 'scripts/db/staging-rollback-referral-auto-confirm.sql', phrase: 'REMOVE STAGING REFERRAL AUTO CONFIRM' },
   { version: '20270124200000', name: 'rehearsal_acceptance_order', file: 'supabase/migrations/20270124200000_rehearsal_acceptance_order.sql', rollback: 'scripts/db/staging-rollback-rehearsal-acceptance-order.sql', phrase: 'REMOVE STAGING REHEARSAL ACCEPTANCE ORDER' },
   { version: '20270124100000', name: 'creator_insights_thresholds', file: 'supabase/migrations/20270124100000_creator_insights_thresholds.sql', rollback: 'scripts/db/staging-rollback-creator-insights-thresholds.sql', phrase: 'REMOVE STAGING CREATOR INSIGHTS THRESHOLDS' },
