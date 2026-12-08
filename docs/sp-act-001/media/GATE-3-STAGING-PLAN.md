@@ -1,46 +1,59 @@
 # Gate 3: staging execution plan for the opening media
 
-Prepared Dec 8, 2026 for founder approval. Scope: stage and apply the 136 opening images on the **staging** project only, then verify them end to end. No Production change, no publishing, no registration change. Gate 4 (member Production) stays reserved to the founder.
+Approved in principle by the founder on Dec 8, 2026, with Claude running the upload. Scope: stage and apply the 134 accepted opening images on the **staging** project only (`kpudeppgokpjhvaqrprn`), then verify them end to end. No Production change, no publishing, no registration change. Gate 4 (member Production) stays reserved to the founder.
 
-## Preconditions
+## Inventory going to staging
 
-1. **Gate 2 closed.** 134 of 136 accepted. Two still need the founder:
-   * **travel-s05**: no crop works (branded patches on two backpacks across the frame). The authorized final regeneration (simpler prompt, already in `opening/opening-2.json`) was refused by Google with HTTP 402: the prepaid credit is used up. It runs once credit is added.
-   * **family-s06**: the keys sit too far into the frame. Every crop that removes them is smaller than the 1024 x 680 minimum, so a crop would mean enlarging. A decision is needed: one final regeneration without car keys (recommended, same credit top-up), or another option.
-   * Cost of both: about US$0.10 on the ledger (US$8.27 now, US$8.37 after, under the US$8.75 cap). A top-up of US$1 is plenty.
-2. Provenance recorded for batches 2 and 3 once those two images are accepted (`image-brief.mjs --status ... --record`). Batches 1, 4 and 5 are recorded.
-3. Founder approval of this plan, including the transfer option below.
+134 images: 22 profile pictures, 22 covers and 90 post photos, in five batches (`media-test-1` 18, `media-opening-2` 29, `media-opening-3` 25, `media-opening-4` 30, `media-opening-5` 32). Prepared locally from the accepted originals: 134 upload files, about 26 MB, one `apply.sql` per batch. Every original has formal provenance (`provenance/*.json`, linked to its generation request). travel-s05 and family-s06 are text-only posts by founder decision: their images are kept privately for audit and appear in no upload, manifest or `apply.sql`.
 
 ## Steps
 
 | # | Step | Who | Check |
 |---|---|---|---|
-| 1 | PR `claude/sample-media-staging` into `staging`: migration 20270125000000, the post-media `/sample` route, upload script and workflows. One fix first: `scripts/db-tls.test.mjs` expects fifteen workflows that use a database secret and needs `staging-sample-media-upload.yml` added (it fails on this branch today, independent of the media work). | Claude | CI green, Claude merges per the release path |
-| 2 | Staging database apply of the migration (`deploy-db-staging`) | Founder | Staging DB suite passes |
-| 3 | Prepare each batch from the accepted originals (`sample-media-prepare.mts`): 136 upload files, about 27.4 MB, one `apply.sql` per batch | Claude | Done locally for all five batches; redone after Gate 2 closes |
-| 4 | Stage `media-test-1` first (18 files) as a canary, then batches 3, 4, 5 and 2 | See transfer below | The server re-encodes with the member upload code; every stored sha256 must equal the reviewed manifest, and the run stops at the first difference |
-| 5 | Apply each batch: its `apply.sql` in the staging SQL Editor (`ops.sample_media_apply`, all or nothing, safe to re-run) | Founder | One row of counts per batch: pictures, covers, queued photos, published photos |
-| 6 | End to end verification on staging (below) | Claude, then founder | Evidence recorded in the register |
-| 7 | Gate 3 acceptance | Founder | Opens Gate 4 for a separate decision |
+| 1 | PR `claude/sample-media-staging` into `staging`: migration 20270125000000, the post-media `/sample` route, upload script and workflows, the format plan with the two text-only posts, `03-set-formats.sql`, and the workflow test correction (`db-tls.test.mjs` expects sixteen workflows) | Claude | CI green, Claude merges per the release path |
+| 2 | Staging database apply (`deploy-db-staging`) | Founder (GitHub) | Staging DB suite passes |
+| 3 | Deploy post-media to staging and run `verify-functions` | Founder (Supabase) | The deployed build matches the merged commit |
+| 4 | Formats: `docs/sp-act-001/media/03-set-formats.sql` in the staging SQL Editor | Founder (SQL Editor) | `changed` 1,476 on the first run; travel-s05 and family-s06 are text |
+| 5 | The upload credential (below) | Founder | Claude confirms the proxy holds it, without seeing it |
+| 6 | Validation batch: stage `media-test-1` (18 files) | Claude | Every stored sha256 equals the reviewed manifest; the run stops at the first difference |
+| 7 | Apply `media-test-1`: its `apply.sql` in the staging SQL Editor | Founder | One row: 3 pictures, 3 covers and 12 photos (queued and published together) |
+| 8 | Technical and visual checks of the validation batch (below) | Claude | All pass, recorded in the register |
+| 9 | Remaining batches 3, 4, 5 and 2 under the consolidated authorization, each staged then applied | Claude stages, founder applies | Same checks per batch |
+| 10 | Remove the credential (below) and confirm the route refuses | Founder, then Claude | One request answered 401 |
+| 11 | Gate 3 acceptance | Founder | Opens Gate 4 for a separate decision |
 
-## Transfer of the prepared files (founder decision)
+`apply.sql` stays a founder step: it is owner-only by design (`ops.sample_media_apply`), and nothing staged is visible until it runs. The five files can be run back to back once each batch is staged, so the founder's part is three short SQL Editor sittings at most.
 
-The committed workflow `staging-sample-media-upload.yml` reads prepared batches from `docs/sp-act-001/media/batches/` in the repository. The repository is public and image files must not be committed, so the workflow cannot be used as it stands. Options, all using the same `sample-media-upload.mjs` and the same sha256 checks:
+## The upload credential
 
-* **A (recommended): Claude runs the upload from the session.** The staging key (`STAGING_SAMPLE_MEDIA_KEY`) is saved once as a network secret for the staging functions host (header `x-sample-media-key`), so the session never sees it. The script takes the project only from `config/supabase-projects.json`. What it loses compared with the workflow is the owner-only start and the protected branch check, which the founder's approval of each run replaces.
-* **B: the founder runs the upload locally.** Claude exports the prepared folders to the private artifact; the founder runs the script with the key on their own computer.
-* **C: commit the prepared files.** Not allowed under the standing rule.
+1. **What it is.** The staging project's `SAMPLE_MEDIA_KEY`: an Edge Function secret of the post-media function on staging only, presented in the `x-sample-media-key` header. It is not a database password, the service role key or a Supabase access token.
+2. **What it allows.** Only the `/sample` route of post-media on staging: stage one image for a sample creator's picture or cover, or for a queued sample photo post. The database refuses anything else (`svc_sample_photo_begin` refuses a text post, a cancelled row or an unknown key). It cannot read data, publish, apply a batch or touch a genuine member's content. A staged image is invisible until the founder runs `apply.sql`.
+3. **Temporary and restricted.** Supabase has no expiring function secret, so it is made temporary by procedure: the founder sets a brand-new random value (at least 32 characters, used nowhere else) on staging for this upload only, and unsets it afterwards. With it unset, the route refuses every request.
+4. **Why Production is out of reach.**
+   * The value exists only in the staging project's function secrets; member Production's function has its own secret (or none), so the staging value is refused there.
+   * The network secret is bound to the one host `kpudeppgokpjhvaqrprn.supabase.co`: the proxy adds it only to requests to that host.
+   * The upload script takes the project reference only from `config/supabase-projects.json` (`--target staging`), and Claude runs only `--target staging`.
+   * The post-media function serves only the projects listed in its policy and refuses anywhere else.
+5. **How it is kept out of logs, artifacts and the repository.** The founder enters the value twice, directly: in the Supabase dashboard (staging, Edge Functions, Secrets) and in the session's secure network secret form (personal environment "crevant development", header `x-sample-media-key`, no prefix). Claude never sees it. The script sends a placeholder that the proxy replaces, prints no headers, and records no key. The function logs only the kind of upload. Nothing is written to the repository, GitHub, the artifact or this conversation.
+6. **Removal.** After the last batch is applied: the founder unsets `SAMPLE_MEDIA_KEY` on staging (dashboard, or `supabase secrets unset SAMPLE_MEDIA_KEY --project-ref kpudeppgokpjhvaqrprn`), which revokes it at once, and deletes the network secret (the environment menu, Edit, Network secrets). Claude then sends one request and records the 401.
 
-## End to end verification on staging
+The committed `staging-sample-media-upload.yml` workflow is not used: it reads prepared images from the public repository, which the standing rule forbids.
 
-* Every sample creator shows its picture and cover; covers keep the subject in the centre band.
-* The 8 published openers with a photo show it in place; the 84 queued opening posts carry their photo for when publishing resumes (it stays paused).
-* Alt text is stored with every photo and matches the manifest.
-* Feed copies are at most 800 px; full photos at most 1600 px.
-* Sample photo storage grows by about 27 MB, well inside the 1.75 GB available.
-* Sample badges and disclosures are unchanged; no genuine member's content or counts change.
-* Nothing is visible on member Production.
+## Validation batch checks (media-test-1, before the other four)
+
+* Technical: 18 of 18 staged with matching sha256; `apply.sql` counts 3, 3 and 12; `ops.sample_media_status()` shows those three creators with no image missing; stored sizes 512 x 512, 1500 x 600, full photos at most 1600 px and feed copies at most 800 px.
+* Visual, in the staging app: the three profiles show picture and cover with the subject in the centre band; the published openers with a photo show it in place; alt text on each photo matches the manifest; no empty media placeholder anywhere.
+* Any failure stops the run before the next batch.
+
+## End to end verification on staging (all batches)
+
+* All 22 creators show picture and cover.
+* The 8 published openers with a photo show it in place; the 82 queued opening photo posts carry their photo for when publishing resumes (it stays paused).
+* travel-s05 and family-s06 are text posts: format text, no media, nothing waiting for an image (`ops.sample_media_status()` shows no image missing for their creators).
+* The 132 opening posts are all still present, with their original text, creator and schedule.
+* Sample photo storage grows by about 26 MB, well inside the 1.75 GB available.
+* Sample badges and disclosures unchanged; no genuine member's content or counts change; nothing visible on member Production.
 
 ## Stop rules
 
-Any sha256 difference, any refusal from the staging target check, or any unexpected count from `apply.sql`: stop, report, nothing more is sent. No step touches Production.
+Any sha256 difference, any refusal from the target, any unexpected count from `apply.sql` or a failed visual check: stop, report, nothing more is sent. No step touches Production.

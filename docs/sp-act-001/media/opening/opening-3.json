@@ -1,6 +1,6 @@
 {
  "batch": "media-opening-3",
- "note": "Opening images, batch 3 of 5 (Dec 8, 2026): profile pictures, covers and caption-aligned opening post photos for Diego Alvarez, Tom Fischer, Elena Petrova, Ayo Adebayo. Generated in ChatGPT by a person from docs/sp-act-001/media/briefs/media-opening-3.md; same rules as the test batch: original, no text, logos, brands, certificates or real people.",
+ "note": "Opening images, batch 3 of 5 (Dec 8, 2026): profile pictures, covers and caption-aligned opening post photos for Diego Alvarez, Tom Fischer, Elena Petrova, Ayo Adebayo. Generated in ChatGPT by a person from docs/sp-act-001/media/briefs/media-opening-3.md; same rules as the test batch: original, no text, logos, brands, certificates or real people. Scope change (founder decision, Dec 8, 2026): family-s06 is an intentional text-only post; its photo was removed from this batch and its identifier retired.",
  "common": {
   "photo_style": "Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people.",
   "negative": "text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face"
@@ -74,11 +74,6 @@
      "key": "family-s05",
      "prompt": "Two cereal bowls side by side on a kitchen breakfast table, both half eaten, two small spoons and two glasses of milk, the bowls pushed slightly apart from each other, a parent's coffee mug at the edge of the frame, early morning light, nobody in frame.",
      "description": "Two half-eaten cereal bowls and glasses of milk on a breakfast table, a coffee mug nearby."
-    },
-    {
-     "key": "family-s06",
-     "prompt": "A kitchen counter after a rough school morning: a full cereal bowl pushed aside next to a different coloured empty bowl, a forgotten library book lying face down so only its plain blank back cover shows, in a clear protective jacket, nothing pinned, printed or written anywhere in the room, car keys tossed beside a cold mug of coffee, slightly messy, grey early morning light, nobody in frame.",
-     "description": "A messy counter with two cereal bowls, a forgotten library book, car keys and a cold coffee."
     }
    ],
    "text_only": [

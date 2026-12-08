@@ -1,6 +1,6 @@
 {
  "batch": "media-opening-2",
- "note": "Opening images, batch 2 of 5 (Dec 8, 2026): profile pictures, covers and caption-aligned opening post photos for Noor Haddad, Camille Laurent, Aiko Tanaka, Jules Moreau, and the two opening photo posts not in the test batch (food-s05, fitness-s05; \"identity\": false: pictures and covers came in media-test-1). Generated in ChatGPT by a person from docs/sp-act-001/media/briefs/media-opening-2.md; same rules as the test batch.",
+ "note": "Opening images, batch 2 of 5 (Dec 8, 2026): profile pictures, covers and caption-aligned opening post photos for Noor Haddad, Camille Laurent, Aiko Tanaka, Jules Moreau, and the two opening photo posts not in the test batch (food-s05, fitness-s05; \"identity\": false: pictures and covers came in media-test-1). Generated in ChatGPT by a person from docs/sp-act-001/media/briefs/media-opening-2.md; same rules as the test batch. Scope change (founder decision, Dec 8, 2026): travel-s05 is an intentional text-only post; its photo was removed from this batch and its identifier retired.",
  "common": {
   "photo_style": "Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people.",
   "negative": "text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face"
@@ -110,11 +110,6 @@
      "key": "travel-s03",
      "prompt": "View from a grassy hilltop on a bright morning over an ordinary, unidentifiable mid-sized city: low rooftops, a few trees, a river curving through with a long riverside footpath, and the long low roof of an old covered market below, a small pine-green backpack resting on a bench in the foreground, no landmarks or signs, nobody in frame.",
      "description": "A backpack on a hilltop bench overlooking city rooftops, a covered market and a riverside path."
-    },
-    {
-     "key": "travel-s05",
-     "prompt": "Inside a small, homely café: mismatched wooden chairs around little wooden tables, a plain cup of coffee on the nearest table, and at the next table an older man seen from behind bent over a small wooden jigsaw puzzle, warm afternoon light falling across plain whitewashed walls; no bags, no window to the street, nothing written, printed or branded anywhere.",
-     "description": "A café with mismatched chairs, a coffee on the nearest table and an older man doing a jigsaw puzzle at the next table."
     },
     {
      "key": "travel-s06",

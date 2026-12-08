@@ -1,5 +1,5 @@
-// The image brief and manifest for the 136 opening images of the 22 sample creators (SP-ACT-001, Gate 2):
-// 22 profile pictures, 22 covers and the 92 opening photo posts of the format plan. Images are made with Gemini
+// The image brief and manifest for the 134 opening images of the 22 sample creators (SP-ACT-001, Gate 2):
+// 22 profile pictures, 22 covers and the 90 opening photo posts of the format plan. Images are made with Gemini
 // (scripts/media/sample-media-generate.mjs; founder decision, Dec 8, 2026, replacing manual ChatGPT generation),
 // then go through the unchanged pipeline: sample-media-prepare.mts, review, sample-media-upload.mjs, apply.sql.
 //
@@ -20,7 +20,8 @@ import { join } from 'node:path'
 
 const MEDIA = 'docs/sp-act-001/media'
 // Image identifiers follow this order and never change once released: batch 2 was written last, so it comes last
-// (CRV-IMG-107 to 136) and the identifiers of the batches released first (001 to 106) stay as they were.
+// (CRV-IMG-107 to 136) and the identifiers of the batches released first (001 to 106) stay as they were. Retired
+// identifiers (RETIRED below) are never reused.
 const BATCHES = [
   `${MEDIA}/test-batch.json`,
   `${MEDIA}/opening/opening-3.json`,
@@ -102,9 +103,17 @@ for (const spec of specs) {
     }
   }
 }
-rows.forEach((r, i) => { r.id = `CRV-IMG-${String(i + 1).padStart(3, '0')}` })
+// Identifiers never move: an image removed by a founder decision keeps its number, retired, and every other
+// image keeps the one it was released with.
+const RETIRED = {
+  'CRV-IMG-032': 'family-s06: the post became text-only (founder decision, Dec 8, 2026)',
+  'CRV-IMG-126': 'travel-s05: the post became text-only (founder decision, Dec 8, 2026)',
+}
+const idOf = (n) => `CRV-IMG-${String(n).padStart(3, '0')}`
+let next = 0
+for (const r of rows) { do next += 1; while (RETIRED[idOf(next)]); r.id = idOf(next) }
 
-// Coverage: exactly the 22 pictures, 22 covers and 92 opening photos, each once.
+// Coverage: exactly the 22 pictures, 22 covers and 90 opening photos, each once.
 const problems = []
 const coverage = [] // only an error once every batch spec exists
 const count = (k) => rows.filter((r) => r.type === k).length
@@ -119,12 +128,12 @@ for (const r of rows) {
   if (!r.prompt || r.prompt.length < 60) problems.push(`${r.id} ${r.filename}: prompt missing or too short`)
   if (r.type === 'photo' && (!r.alt_text || r.alt_text.length > 200)) problems.push(`${r.id} ${r.filename}: alt text missing or too long`)
 }
-const complete = specs.length === BATCHES.length && rows.length === 136 && count('avatar') === 22 && count('cover') === 22 && count('photo') === 92
+const complete = specs.length === BATCHES.length && rows.length === 134 && count('avatar') === 22 && count('cover') === 22 && count('photo') === 90
 
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s }
 const COLS = ['id', 'batch', 'creator', 'username', 'persona', 'type_label', 'post_key', 'published', 'destination', 'generate_as', 'stored_as', 'minimum_original', 'filename', 'also_accepted', 'reference_avatar', 'chatgpt_prompt', 'alt_text', 'generator']
 const csv = [COLS.join(','), ...rows.map((r) => COLS.map((k) => csvCell(r[k])).join(','))].join('\n') + '\n'
-const manifest = JSON.stringify({ generated_by: 'scripts/media/image-brief.mjs', generator: GENERATOR, totals: { images: rows.length, avatar: count('avatar'), cover: count('cover'), photo: count('photo') },
+const manifest = JSON.stringify({ generated_by: 'scripts/media/image-brief.mjs', generator: GENERATOR, retired: RETIRED, totals: { images: rows.length, avatar: count('avatar'), cover: count('cover'), photo: count('photo') },
   batches: specs.map((s) => ({ batch: s.batch, spec: s.file, images: rows.filter((r) => r.batch === s.batch).length })), images: rows }, null, 1) + '\n'
 
 const brief = (s) => {
@@ -208,10 +217,10 @@ if (process.argv.includes('--status')) {
 const outputs = { [`${MEDIA}/opening-manifest.json`]: manifest, [`${MEDIA}/opening-manifest.csv`]: csv, ...Object.fromEntries(specs.map((s) => [`${MEDIA}/briefs/${s.batch}.md`, brief(s)])) }
 if (process.argv.includes('--check')) {
   problems.push(...coverage)
-  if (!complete) problems.push(`not complete: ${specs.length} of ${BATCHES.length} batch specs, ${rows.length} of 136 images`)
+  if (!complete) problems.push(`not complete: ${specs.length} of ${BATCHES.length} batch specs, ${rows.length} of 134 images`)
   for (const [f, body] of Object.entries(outputs)) if (!existsSync(f) || readFileSync(f, 'utf8') !== body) problems.push(`${f} out of date: run node scripts/media/image-brief.mjs`)
   if (problems.length) fail(problems.join('\n'))
-  console.log(`brief and manifest up to date: 136 images, 22 pictures, 22 covers, 92 opening photos, ${specs.length} batches`)
+  console.log(`brief and manifest up to date: 134 images, 22 pictures, 22 covers, 90 opening photos, ${specs.length} batches`)
 } else {
   if (problems.length || (complete && coverage.length)) fail([...problems, ...coverage].join('\n'))
   mkdirSync(`${MEDIA}/briefs`, { recursive: true })

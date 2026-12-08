@@ -1,6 +1,6 @@
 # Image generation brief: media-opening-2
 
-30 images (4 profile pictures, 4 covers, 22 post photos). Generated in ChatGPT; processed, validated and published by the existing sample media pipeline. Source: `docs/sp-act-001/media/opening/opening-2.json`; full list: `docs/sp-act-001/media/opening-manifest.csv`.
+29 images (4 profile pictures, 4 covers, 21 post photos). Generated in ChatGPT; processed, validated and published by the existing sample media pipeline. Source: `docs/sp-act-001/media/opening/opening-2.json`; full list: `docs/sp-act-001/media/opening-manifest.csv`.
 
 ## How to work
 
@@ -247,17 +247,6 @@ Create a photorealistic image. Format: Landscape, 3:2. Overhead flat lay on a pa
 
 ```text
 Create a photorealistic image. Format: Landscape, 3:2. View from a grassy hilltop on a bright morning over an ordinary, unidentifiable mid-sized city: low rooftops, a few trees, a river curving through with a long riverside footpath, and the long low roof of an old covered market below, a small pine-green backpack resting on a bench in the foreground, no landmarks or signs, nobody in frame. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
-```
-
-### CRV-IMG-126 · Post photo · post travel-s05
-
-* **Expected file name:** `travel-s05.png`
-* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
-* **Destination:** Photo of the queued opening post travel-s05
-* **Alt text (stored with the photo):** A café with mismatched chairs, a coffee on the nearest table and an older man doing a jigsaw puzzle at the next table.
-
-```text
-Create a photorealistic image. Format: Landscape, 3:2. Inside a small, homely café: mismatched wooden chairs around little wooden tables, a plain cup of coffee on the nearest table, and at the next table an older man seen from behind bent over a small wooden jigsaw puzzle, warm afternoon light falling across plain whitewashed walls; no bags, no window to the street, nothing written, printed or branded anywhere. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Bright early morning and golden late-afternoon outdoor daylight on weekend trips; a small worn pine-green backpack, a refillable water bottle, a folding tote, train window seats and benches with a view; pine green, sandstone beige and pale sky blue tones; over-the-shoulder, window-seat and wide distant views of generic small towns, lakes and hills; never signs, station or place names, landmarks, recognisable cities, logos, tickets with text or strangers' faces. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ### CRV-IMG-127 · Post photo · post travel-s06

@@ -1,6 +1,6 @@
 # Image generation brief: media-opening-3
 
-26 images (4 profile pictures, 4 covers, 18 post photos). Generated in ChatGPT; processed, validated and published by the existing sample media pipeline. Source: `docs/sp-act-001/media/opening/opening-3.json`; full list: `docs/sp-act-001/media/opening-manifest.csv`.
+25 images (4 profile pictures, 4 covers, 17 post photos). Generated in ChatGPT; processed, validated and published by the existing sample media pipeline. Source: `docs/sp-act-001/media/opening/opening-3.json`; full list: `docs/sp-act-001/media/opening-manifest.csv`.
 
 ## How to work
 
@@ -177,17 +177,6 @@ Create a photorealistic image. Format: Landscape, 3:2. Seen from behind, the sam
 
 ```text
 Create a photorealistic image. Format: Landscape, 3:2. Two cereal bowls side by side on a kitchen breakfast table, both half eaten, two small spoons and two glasses of milk, the bowls pushed slightly apart from each other, a parent's coffee mug at the edge of the frame, early morning light, nobody in frame. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Cool early morning daylight in a busy family hallway and kitchen; a low oak shoe shelf, coat hooks, plain fabric drawstring school bags with no patches, badges or emblems, water bottles and cereal bowls; mustard yellow, oak and chalk white tones; eye-level and slightly high angles on objects and traces of the morning; never children's faces, no names, school logos or crests on bags, no house numbers or street details. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
-```
-
-### CRV-IMG-032 · Post photo · post family-s06
-
-* **Expected file name:** `family-s06.png`
-* **Ask for:** Landscape, 3:2 (1264 x 848); stored as Full at most 1600 px long edge (600 KB), feed copy at most 800 px (200 KB), JPEG
-* **Destination:** Photo of the queued opening post family-s06
-* **Alt text (stored with the photo):** A messy counter with two cereal bowls, a forgotten library book, car keys and a cold coffee.
-
-```text
-Create a photorealistic image. Format: Landscape, 3:2. A kitchen counter after a rough school morning: a full cereal bowl pushed aside next to a different coloured empty bowl, a forgotten library book lying face down so only its plain blank back cover shows, in a clear protective jacket, nothing pinned, printed or written anywhere in the room, car keys tossed beside a cold mug of coffee, slightly messy, grey early morning light, nobody in frame. Style: Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people. Visual identity: Cool early morning daylight in a busy family hallway and kitchen; a low oak shoe shelf, coat hooks, plain fabric drawstring school bags with no patches, badges or emblems, water bottles and cereal bowls; mustard yellow, oak and chalk white tones; eye-level and slightly high angles on objects and traces of the morning; never children's faces, no names, school logos or crests on bags, no house numbers or street details. Avoid: text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face.
 ```
 
 ## Elena Petrova (@elenareads)
