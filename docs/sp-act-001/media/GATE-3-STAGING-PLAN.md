@@ -21,7 +21,8 @@ Approved in principle by the founder on Dec 8, 2026, with Claude running the upl
 | 8 | Technical and visual checks of the validation batch (below) | Claude | All pass, recorded in the register |
 | 9 | Remaining batches 3, 4, 5 and 2 under the consolidated authorization, each staged then applied | Claude stages, founder applies | Same checks per batch |
 | 10 | Remove the credential (below) and confirm the route refuses | Founder, then Claude | One request answered 401 |
-| 11 | Gate 3 acceptance | Founder | Opens Gate 4 for a separate decision |
+| 10a | Staging synchronization: main's approved releases that never reached staging (frontend #265 onboarding and profile, #259 policy registry, the member Production release records and tests) plus the Gate 2 and 3 records, by PR #271 from `claude/opening-posts`. No migration, function or database test changes, so no database apply or function deploy | Claude (PR, merge when CI is green) | CI green; staging app deployment Ready |
+| 11 | Gate 3 acceptance (`GATE-3-ACCEPTANCE-CHECKLIST.md`) | Founder | Opens Gate 4 for a separate decision |
 
 `apply.sql` stays a founder step: it is owner-only by design (`ops.sample_media_apply`), and nothing staged is visible until it runs. The five files can be run back to back once each batch is staged, so the founder's part is three short SQL Editor sittings at most.
 
