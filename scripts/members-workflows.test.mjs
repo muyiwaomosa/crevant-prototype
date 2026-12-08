@@ -465,7 +465,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const heldBeforeM2 = heldNamesBefore('20261231500000')
   assert.ok(!heldBeforeM2.has('public.app_discover_feed'))
   for (const o of m2) assert.ok(!heldBeforeM2.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
-  assert.ok(!heldNames.has('public.svc_media_drain_claim'))
+  // (Only held migrations older than M2 constrain it: the held SP-ACT-001 sample media 20270125000000 replaces the
+  // drain claim after it, keeping every member rule and adding only its exemptions for staged sample images.)
+  assert.ok(heldNames.has('public.svc_media_drain_claim') && !heldBeforeM2.has('public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))
   // M3 (the viewer counts switch) replaces only M2's app_post_viewer_counts (same signature), creates nothing, and
   // touches nothing a held migration defines.

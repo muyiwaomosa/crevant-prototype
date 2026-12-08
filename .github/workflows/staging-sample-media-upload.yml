@@ -1,0 +1,77 @@
+name: Sample creator media upload on staging
+run-name: sample media upload on staging (${{ inputs.batch }})
+
+# Stages a reviewed, committed batch of sample creator images (SP-ACT-001, 20270125000000) on the STAGING
+# project through the post-media function's /sample route (scripts/media/sample-media-upload.mjs). Staging
+# a file makes nothing visible: pictures, covers and photos appear only once the batch's apply.sql is run.
+# The server re-encodes every image with the member upload code; the run stops at the first file whose
+# stored bytes differ from the reviewed manifest.
+#
+# Safeguards, none of which depend on the others:
+#   * Started by hand only, from the protected staging branch, by the repository owner, and only re-run by
+#     the repository owner (github.actor and github.triggering_actor), after the staging release gate.
+#   * The staging environment holds the only key (STAGING_SAMPLE_MEDIA_KEY).
+#   * The typed project reference must match the staging project (scripts/db/verify-staging-target.sh).
+#   * The upload script takes the project only from config/supabase-projects.json and sends the key only to
+#     that project's functions address; it never prints it.
+#   * The batch must be a committed folder under docs/sp-act-001/media/batches/ with a manifest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "The committed batch folder name under docs/sp-act-001/media/batches/ (for example media-test-1)"
+        type: string
+        required: true
+      confirm_project_ref:
+        description: "Type the staging project reference to confirm: kpudeppgokpjhvaqrprn"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sample-media-upload-staging
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may ever touch. Changing it requires a reviewed PR.
+  EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn
+
+jobs:
+  upload:
+    name: Stage sample media on staging
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - name: Stage the batch
+        env:
+          SAMPLE_MEDIA_KEY: ${{ secrets.STAGING_SAMPLE_MEDIA_KEY }}
+          BATCH: ${{ inputs.batch }}
+        run: |
+          set -euo pipefail
+          [[ "$BATCH" =~ ^[a-z0-9-]{3,40}$ ]] || { echo "::error::The batch name must be a folder name (lowercase letters, digits and hyphens). Nothing was done."; exit 1; }
+          dir="docs/sp-act-001/media/batches/$BATCH"
+          [ -f "$dir/manifest.json" ] && [ -d "$dir/upload" ] || { echo "::error::$dir has no prepared batch (manifest.json and upload/). Nothing was done."; exit 1; }
+          node scripts/media/sample-media-upload.mjs --target staging --batch "$dir"
