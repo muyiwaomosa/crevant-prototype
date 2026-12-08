@@ -65,7 +65,7 @@ Founder actions are marked **(F)**; everything else is Claude's. Each SQL file r
 | G4-5 | `03-set-formats.sql` on member Production | **F** | `formats_set` recorded; 90 photo, 2,022 text (A) |
 | G4-6 | Temporary upload key: a fresh `SAMPLE_MEDIA_KEY` in member Production's Edge Function secrets, and the same value as this session's network secret for `brfdqkondnnzsguailcc.supabase.co`, header `x-sample-media-key`, no prefix. Claude never sees it | **F** | No-op probe answers 400, not 401 |
 | G4-7 | Claude stages all five batches with `sample-media-upload.mjs --target members`, from the preserved files (section 6), stopping at the first checksum difference | Claude | 134 of 134, every sha256 equal to the reviewed manifest |
-| G4-8 | The five apply files, in order (`docs/sp-act-001/media/apply/`, unchanged from staging), then the consolidated check (section 7) | **F** | 22 pictures, 22 covers, 90 photos |
+| G4-8 | `docs/sp-act-001/media/gate-4/08-apply-all.sql`: one paste, one transaction. It records the 8 introductions' fingerprints, runs the five apply files' calls unchanged, and undoes everything unless every fingerprint is identical, each of the 8 has one photo and the totals are 22, 22, 90. Then the check in section 7 and `08-introductions-fingerprint.sql` | **F** | 22 pictures, 22 covers, 82 queued and 8 published photos; fingerprints unchanged |
 | G4-9 | Revoke: delete the Supabase secret; Claude verifies 401 twice; delete the network secret | **F**, Claude | 401; no credential left |
 | G4-10 | `07e` with its first time set (by December 10, 20:00), then the guarded resume (section 7) | **F** | `moved` 110, `photo_openers_missing_image` 0, overdue 0, queue running |
 | G4-11 | Profile and photo checks while the openers publish (section 8); `07d` after the last one | **F** | Every value true, `opening_published` 132 |
@@ -73,7 +73,7 @@ Founder actions are marked **(F)**; everything else is Claude's. Each SQL file r
 
 Steps G4-2 to G4-9 fit in one sitting of about 90 minutes. G4-10 must start by December 10, 20:00.
 
-**What changes on Production at G4-8, while publishing is still paused:** the 22 profile pictures and covers appear, and the 8 published introductions whose format is photo (art, books, food, gaming, music, sports, style and travel `s01`) get their photos added in place: same post, time, author, likes and points (G4-0 confirms which 22 are published; expected `published_photos` 8 and `queued_photos` 82 across the five apply results). On staging all 90 photos were on queued posts, so this in-place path runs on a hosted project for the first time. It is covered by the database suite, and the G4-8 check and the profile walk verify it. Registration is closed, so only the 7 current members can see it.
+**What changes on Production at G4-8, while publishing is still paused:** the 22 profile pictures and covers appear, and the 8 published introductions whose format is photo (art, books, food, gaming, music, sports, style and travel `s01`) get their photos added in place: same post, time, author, likes and points (G4-0 confirms which 22 are published; expected `published_photos` 8 and `queued_photos` 82 across the five apply results). On staging all 90 photos were on queued posts, so this in-place path runs on a hosted project for the first time. Correction (Dec 8): the database suite does **not** cover it, as this plan first said. It was rehearsed instead on a local stand-in of member Production in its current state (section 13), and `08-apply-all.sql` enforces the founder's condition on the 8 posts inside the transaction. Registration is closed, so only the 7 current members can see it.
 
 ## 6. Reuse of the 134 images
 
@@ -156,3 +156,15 @@ Gate 4 is complete when:
 2. The 1,386 posts: option A (recommended), B or C.
 3. The activation window: G4-2 to G4-10 completed by December 10, 20:00, or the schedule shift prepared instead.
 4. Registration opening: after `07d`, or a later day you name.
+
+## 13. Rehearsal of the database path (Dec 8, 2026)
+
+A throwaway local PostgreSQL 16 database built exactly as `scripts/db/owner-session-rehearsal.sh` builds its member Production stand-in (the member migration set without the held migrations), then owner session steps 1 to 9 and `07c`; the 22 `s01` introductions published by the worker and the queue paused, as on Production; a like and a comment from a member on each of the 8 introductions that get photos. Then the Gate 4 files, unchanged: 56 of 56 checks passed.
+
+* G4-0: `00-production-state.sql` reads the Production baseline (22 published, 110 waiting, 1,980 later, fingerprint true, sample media not applied).
+* G4-3: 20270125000000 applies on the member set without any held migration.
+* G4-5: the new `03-set-formats.sql`: `changed 90`; 90 photo, 2,022 text, no later post a photo post.
+* G4-7: the server's staging calls for all 134 files with the reviewed sha256 (a stand-in for the upload).
+* G4-8: a copy of `08-apply-all.sql` made to fail its last check rolled back everything (no picture, no photo). The real file committed 22 pictures, 22 covers, 82 queued and 8 published photos. Section 7's check read `22 22 132 90 42 0 0 2 t t`. `08-introductions-fingerprint.sql` before and after: post id, time, author, likes, comments, points and fingerprint identical for all 8; each now has `media_kind` photo and one photo with its approved alt text. A second run stops and changes nothing.
+* G4-10: `07e` moved 110 (from December 9, 07:15 to December 10, 08:03 when run on the evening of December 8), queue still paused, no opening photo without its image. The guarded resume refused while a post was overdue, then ran after `07e`.
+* G4-11: the worker published the 110 (50, 50, 10); `07d` all true with 132 published; 90 opening photo posts carry their image and alt text, 42 are text with no media; the 1,980 later posts are text, approved, from December 12.
