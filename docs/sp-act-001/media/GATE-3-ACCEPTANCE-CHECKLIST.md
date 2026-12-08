@@ -1,5 +1,7 @@
 # Gate 3: founder acceptance of the opening experience on staging
 
+**Result (Dec 8, 2026): all 26 checks passed at staging `f10e3f3`; safeguards `true, 0, 0, 2`. Accepted by the founder; Gate 3 closed.**
+
 After the staging synchronization (PR #271) is merged and the `splitpost-app` staging deployment is Ready. Staging only (`kpudeppgokpjhvaqrprn`, app https://splitpost-app-git-staging-crevant.vercel.app). Member Production untouched; registration and sample publishing paused; Gate 4 not authorized.
 
 Use a phone (about 390 px wide) and a laptop. Each row passes or fails; a failure is reported with the row number and a screenshot, and nothing else changes.
