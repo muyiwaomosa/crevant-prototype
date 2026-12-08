@@ -1,13 +1,17 @@
 // Generates the originals for a sample media batch with Gemini 3.1 Flash Lite Image on the PAID tier
 // (founder authorization, Dec 8, 2026: test budget at most US$15 in total, paid tier only).
 //
-//   node scripts/media/sample-media-generate.mjs --spec <batch spec.json> --out <generated dir> [--only <name,...>]
+//   NODE_USE_ENV_PROXY=1 node scripts/media/sample-media-generate.mjs --spec <batch spec.json> --out <generated dir> [--only <name,...>]
 //
-// The key comes from GEMINI_API_KEY, or from the environment's network secret (the proxy then adds it; set
-// GEMINI_API_KEY=proxy). EVERY request that is sent, whatever comes back (an image, a refusal, text, an error,
+// Authentication: by default the environment's network proxy adds the key (network secret, x-goog-api-key header),
+// so the script holds no secret and sends only a placeholder the proxy replaces; GEMINI_API_KEY, when set, is used
+// instead. The key is never printed or recorded. Check it first with the free model list (no image is made):
+//   NODE_USE_ENV_PROXY=1 node scripts/media/sample-media-generate.mjs --check
+// EVERY request that is sent, whatever comes back (an image, a refusal, text, an error,
 // a timeout, a retry), is recorded in docs/sp-act-001/media/generation-ledger.json and counted at a full image
-// (US$0.0336 per 1K image, Google's published standard price on Dec 8, 2026) plus an allowance for the prompt,
-// so the ledger can only overstate what Google bills. A run refuses to start, and stops, before the ledger's
+// (US$0.0336 per 1K image, Google's published standard price on Dec 8, 2026) plus an allowance for the prompt;
+// any text or thinking tokens the answer reports are added at the image rate (US$30 per million, above any text
+// rate), so the ledger can only overstate what Google bills. A run refuses to start, and stops, before the ledger's
 // total would pass the budget, reserving every retry it might make. Retries: at most 2 more per image, only after
 // a rate limit, a server error or a lost connection, with a pause. Files that already exist are skipped, so a run
 // can be repeated after a stop. Output names match scripts/media/sample-media-prepare.mts.
@@ -21,7 +25,10 @@ const COST_PER_REQUEST = PRICE_PER_IMAGE + PROMPT_ALLOWANCE
 const MAX_ATTEMPTS = 3
 const BUDGET_USD = 15
 const LEDGER = 'docs/sp-act-001/media/generation-ledger.json'
-const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions'
+const OUTPUT_PER_TOKEN = 30 / 1e6 // the image output rate, used for any text or thinking tokens too
+const RESERVE_PER_REQUEST = 0.01 // held back per possible request for such tokens when checking a run fits
+const API = 'https://generativelanguage.googleapis.com/v1beta'
+const ENDPOINT = `${API}/models/${MODEL}:generateContent`
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`)
@@ -31,8 +38,22 @@ const fail = (msg) => {
   console.error(`REFUSED: ${msg}`)
   process.exit(1)
 }
-const key = (process.env.GEMINI_API_KEY ?? '').trim()
-if (!key) fail('GEMINI_API_KEY is not set (use the paid-tier key, or "proxy" when the environment adds it)')
+const envKey = (process.env.GEMINI_API_KEY ?? '').trim()
+const proxied = !envKey || envKey === 'proxy'
+// Placeholder only: the proxy replaces this header with the stored key on its way to Google.
+const key = proxied ? 'proxy-injected' : envKey
+// Node's own fetch ignores HTTPS_PROXY unless told; without it the proxy never sees the request to add the key.
+if (proxied && (process.env.HTTPS_PROXY || process.env.https_proxy) && process.env.NODE_USE_ENV_PROXY !== '1')
+  fail('the key is added by the network proxy: run with NODE_USE_ENV_PROXY=1 so Node sends requests through it')
+console.log(`auth: ${proxied ? 'key added by the network proxy (none held here)' : 'GEMINI_API_KEY from the environment'}`)
+if (process.argv.includes('--check')) {
+  // Free: lists models, makes nothing.
+  const res = await fetch(`${API}/models/${MODEL}`, { headers: { 'x-goog-api-key': key }, redirect: 'error' })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) fail(`authentication check: HTTP ${res.status} ${body?.error?.status ?? ''}`)
+  console.log(`authentication OK: ${body.name} (${body.displayName}), methods ${body.supportedGenerationMethods?.join(', ')}`)
+  process.exit(0)
+}
 const spec = JSON.parse(readFileSync(arg('spec') ?? fail('--spec is required'), 'utf8'))
 const out = arg('out') ?? fail('--out is required')
 const only = arg('only') ? new Set(arg('only').split(',')) : null
@@ -50,28 +71,37 @@ for (const c of spec.creators) {
   jobs.push({ name: `cover-${c.username}`, ratio: '21:9', prompt: `${c.cover} ${style}` })
   for (const p of c.posts) jobs.push({ name: p.key, ratio: '4:3', prompt: `${p.prompt} ${style}` })
 }
-const todo = jobs.filter((j) => (!only || only.has(j.name)) && !existsSync(join(out, `${j.name}.jpg`)))
+const made_already = (name) => ['jpg', 'png', 'webp'].some((x) => existsSync(join(out, `${name}.${x}`)))
+const todo = jobs.filter((j) => (!only || only.has(j.name)) && !made_already(j.name))
 // The whole run, with every retry it could make, must fit in what is left of the budget.
-const worst = spent() + todo.length * MAX_ATTEMPTS * COST_PER_REQUEST
+const worst = spent() + todo.length * MAX_ATTEMPTS * (COST_PER_REQUEST + RESERVE_PER_REQUEST)
 console.log(`${todo.length} images to make; ledger so far US$${spent().toFixed(2)}; expected US$${(spent() + todo.length * COST_PER_REQUEST).toFixed(2)}, at most US$${worst.toFixed(2)} with every retry, of US$${BUDGET_USD}`)
 if (worst > BUDGET_USD) fail(`this run, with its retries, could pass the US$${BUDGET_USD} budget; nothing was sent`)
 
-// The image is the last inline image block anywhere in the response (the API's own output_image).
-const lastImage = (v) => {
-  let found = null
-  const walk = (x) => {
-    if (Array.isArray(x)) x.forEach(walk)
-    else if (x && typeof x === 'object') {
-      if (x.type === 'image' && typeof x.data === 'string') found = x
-      Object.values(x).forEach(walk)
-    }
-  }
-  walk(v)
-  return found
+// The image is the last inline image part of the answer (earlier ones can be thinking drafts).
+const lastImage = (body) => {
+  const parts = (body?.candidates ?? []).flatMap((c) => c?.content?.parts ?? [])
+  const img = parts.filter((p) => p?.inlineData?.mimeType?.startsWith('image/') && !p.thought).pop()
+  return img ? { data: img.inlineData.data, mime: img.inlineData.mimeType } : null
+}
+// Tokens billed beyond the one 1K image: anything else in the output, thinking included.
+const extraTokens = (u) => {
+  if (!u) return 0
+  const image = (u.candidatesTokensDetails ?? []).filter((d) => d.modality === 'IMAGE').reduce((a, d) => a + (d.tokenCount ?? 0), 0)
+  const other = Math.max(0, (u.candidatesTokenCount ?? 0) - Math.max(image, 1120))
+  return other + (u.thoughtsTokenCount ?? 0)
 }
 
 const record = (name, attempt, outcome, extra = {}) => {
   ledger.requests.push({ batch: spec.batch, name, attempt, outcome, at: new Date().toISOString(), usd: COST_PER_REQUEST, ...extra })
+  save()
+}
+// Text or thinking tokens on the answer just recorded, at the image rate.
+const bill = (tokens) => {
+  if (!tokens) return
+  const last = ledger.requests[ledger.requests.length - 1]
+  last.extra_tokens = tokens
+  last.usd = Number((last.usd + tokens * OUTPUT_PER_TOKEN).toFixed(6))
   save()
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -79,15 +109,18 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 let made = 0
 for (const j of todo) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    if (spent() + COST_PER_REQUEST > BUDGET_USD) fail(`stopped at the budget after ${made} images`)
+    if (spent() + COST_PER_REQUEST + RESERVE_PER_REQUEST > BUDGET_USD) fail(`stopped at the budget after ${made} images`)
     let res, body
     try {
       res = await fetch(ENDPOINT, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(120000),
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key, 'Api-Revision': '2026-05-20' },
-        body: JSON.stringify({ model: MODEL, input: j.prompt, response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: j.ratio, image_size: '1K' } }),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: j.prompt }] }],
+          generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: j.ratio, imageSize: '1K' } },
+        }),
       })
       body = await res.json().catch(() => ({}))
     } catch (e) {
@@ -97,20 +130,28 @@ for (const j of todo) {
       fail(`${j.name}: no answer after ${MAX_ATTEMPTS} attempts; ${made} made before it`)
     }
     if (!res.ok) {
-      record(j.name, attempt, `HTTP ${res.status} ${body?.error?.status ?? ''}`.trim())
-      if ((res.status === 429 || res.status >= 500) && attempt < MAX_ATTEMPTS) { await pause(10000 * attempt); continue }
+      // Google's own details (quota metric, limit, tier), never the key.
+      const quota = (body?.error?.details ?? []).flatMap((d) => d.violations ?? []).map((v) => ({ metric: v.quotaMetric, id: v.quotaId, value: v.quotaValue }))
+      record(j.name, attempt, `HTTP ${res.status} ${body?.error?.status ?? ''}`.trim(), quota.length ? { quota } : {})
+      // A spent or zero quota (plan or billing) is not a passing rate limit: retrying only adds requests.
+      const quotaBlock = res.status === 429 && /quota|billing/i.test(String(body?.error?.message ?? ''))
+      if (quota.length) console.log(`quota: ${JSON.stringify(quota)}`)
+      if ((res.status === 429 || res.status >= 500) && !quotaBlock && attempt < MAX_ATTEMPTS) { await pause(10000 * attempt); continue }
       fail(`${j.name}: HTTP ${res.status} ${body?.error?.status ?? ''} ${String(body?.error?.message ?? '').slice(0, 160)}; ${made} made before it`)
     }
     const img = lastImage(body)
     if (!img) {
       // Counted, not retried: a declined prompt is rewritten by a person, not sent again.
-      record(j.name, attempt, 'no image', { usage: body.usage ?? null })
+      record(j.name, attempt, 'no image', { usage: body.usageMetadata ?? null, finish: body?.candidates?.[0]?.finishReason ?? body?.promptFeedback?.blockReason ?? null })
+      bill(extraTokens(body.usageMetadata))
       console.log(`no image for ${j.name} (the model declined or returned text); counted, not retried`)
       break
     }
     const bytes = Buffer.from(img.data, 'base64')
-    writeFileSync(join(out, `${j.name}.jpg`), bytes)
-    record(j.name, attempt, 'image', { bytes: bytes.length, usage: body.usage ?? null })
+    const ext = img.mime === 'image/png' ? 'png' : img.mime === 'image/webp' ? 'webp' : 'jpg'
+    writeFileSync(join(out, `${j.name}.${ext}`), bytes)
+    record(j.name, attempt, 'image', { bytes: bytes.length, mime: img.mime, usage: body.usageMetadata ?? null })
+    bill(extraTokens(body.usageMetadata))
     made += 1
     console.log(`made ${j.name.padEnd(28)} ${(bytes.length / 1024).toFixed(0).padStart(5)} KB  total US$${spent().toFixed(2)}`)
     break
