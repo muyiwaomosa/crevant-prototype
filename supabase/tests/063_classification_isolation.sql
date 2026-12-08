@@ -34,7 +34,12 @@ declare
     'public.app_set_post_labels', 'public.app_post_creator_labels', 'discover.creator_subjects',
     -- SP-ACT-001 (20270121000000): the sample publishing worker writes its own new post's creator labels exactly as
     -- app_set_post_labels does (creator_profiles on, an active taxonomy; checked in 089). It reads no member data.
-    'ops.sample_publish_one'];
+    'ops.sample_publish_one',
+    -- SP-ACT-001 visual content (20270125000000): when the owner's batch apply adds a photo and its alt text to an
+    -- already-published sample post, these two helpers read the post's content hash and move that post's own
+    -- creator labels to the new hash (no job, no provider call, no other label). They read no member data and
+    -- write no post (the apply, which writes the post, never reads the intel schema itself; check 066).
+    'ops.sample_label_hash', 'ops.sample_rehash_labels'];
   readers text[];
   views text[];
   nosy text[];

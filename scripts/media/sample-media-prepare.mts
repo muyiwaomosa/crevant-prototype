@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { AVATAR, COVER, reencode } from '../../supabase/functions/avatar/image.ts'
+import { AVATAR, COVER, reencode } from '../../supabase/functions/post-media/identity.ts'
 import { makeVariants } from '../../supabase/functions/post-media/image.ts'
 
 const arg = (name: string) => {

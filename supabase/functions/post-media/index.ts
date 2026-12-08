@@ -21,10 +21,15 @@
 //   MEDIA_DRAIN_KEY            optional: at least 32 characters; lets the
 //                              schedule run the drain. Without it the drain
 //                              action refuses, and everything else works.
+//   SAMPLE_MEDIA_KEY           optional: at least 32 characters; lets the
+//                              founder's sample media upload workflow stage
+//                              sample creator images (20270125000000). Without
+//                              it the sample action refuses.
 //
 // Routes (POST): /post-media/photo, /links, /cleanup, /deletions, /mod-photo, /mod-drain,
 // /check, /video-begin, /video-verify, /video-poster, /video-links,
-// /video-test-link (signed-in members; the database decides), /drain (the schedule).
+// /video-test-link (signed-in members; the database decides), /drain (the schedule),
+// /sample (the founder's sample media upload workflow).
 import { handle, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
@@ -38,6 +43,7 @@ const url = env('SUPABASE_URL').replace(/\/+$/, '')
 const anon = env('SUPABASE_ANON_KEY')
 const service = env('SUPABASE_SERVICE_ROLE_KEY')
 const drainKey = env('MEDIA_DRAIN_KEY')
+const sampleKey = env('SAMPLE_MEDIA_KEY')
 const role = memberFunctionRole(url)
 const configured = role !== null && anon !== '' && service !== ''
 const log = (event: string, detail: Record<string, string | number | boolean> = {}) => console.log(JSON.stringify({ fn: 'post-media', event, ...detail }))
@@ -85,6 +91,14 @@ async function rpc(key: string, token: string, fn: string, body: Record<string, 
 
 const storage = (path: string, init: RequestInit) =>
   fetch(`${url}/storage/v1${path}`, { ...init, headers: { apikey: service, Authorization: `Bearer ${service}`, ...(init.headers ?? {}) } })
+
+// Constant time; a key shorter than 32 characters (or none) never matches.
+function keyMatches(secret: string, presented: string): boolean {
+  if (secret.length < 32 || presented.length !== secret.length) return false
+  let diff = 0
+  for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ presented.charCodeAt(i)
+  return diff === 0
+}
 
 const deps: Deps = {
   verifyUser,
@@ -179,11 +193,19 @@ const deps: Deps = {
       return null
     }
   },
-  drainKeyMatches(presented) {
-    if (drainKey.length < 32 || presented.length !== drainKey.length) return false
-    let diff = 0
-    for (let i = 0; i < drainKey.length; i++) diff |= drainKey.charCodeAt(i) ^ presented.charCodeAt(i)
-    return diff === 0
+  drainKeyMatches: (presented) => keyMatches(drainKey, presented),
+  sampleKeyMatches: (presented) => keyMatches(sampleKey, presented),
+  async uploadIdentity(bucket, path, bytes) {
+    try {
+      // Only the two identity buckets, spelled out; never overwriting (every file has a new path).
+      const target = bucket === 'avatars' ? `/object/avatars/${path}` : bucket === 'profile-covers' ? `/object/profile-covers/${path}` : null
+      if (!target) return false
+      const res = await storage(target, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'max-age=3600' }, body: bytes as unknown as BodyInit })
+      await res.body?.cancel()
+      return res.ok
+    } catch {
+      return false
+    }
   },
   log,
 }

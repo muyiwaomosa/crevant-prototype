@@ -60,6 +60,11 @@ begin
     -- app_set_post_labels does, only while creator_profiles is on (check 089); it reads no label.
     and not (n.nspname = 'ops' and p.proname = 'sample_publish_one'
              and p.prosrc ~ 'ops\.feature_on\(''creator_profiles''\)' and p.prosrc !~ 'from intel\.post_labels')
+    -- SP-ACT-001 visual content (20270125000000): when a photo and its alt text are added to a published sample post,
+    -- this helper moves that one post's own creator labels to its new content hash. One update, no read of labels.
+    and not (n.nspname = 'ops' and p.proname = 'sample_rehash_labels'
+             and p.prosrc ~ 'update intel\.post_labels l set content_hash' and p.prosrc ~ 'l\.post_id = p_post' and p.prosrc ~ 'l\.source = ''creator'''
+             and p.prosrc !~ 'from intel\.post_labels' and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1)
     and not (n.nspname = 'discover' and p.proname = 'creator_subjects'
              and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''(goal_discover|creator_profiles)''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1);
