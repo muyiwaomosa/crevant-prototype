@@ -66,3 +66,23 @@ Release path: feature branch, then PR into `staging` (Claude merges when CI is g
 | RA.1 | Legitimate qualified referrals confirmed automatically through the founder's own decision (system actor), concerns kept for the founder with reasons, idempotent owner-only reconciliation; D1: the founder's referrals confirm like anyone's, a founder-related referral kept for review is approved only through the owner-only `ops.approve_founder_referral` with a written justification; switch `referral_auto_confirm` created off (20270124300000, held from member Production) | Claude | R2.2 | Database tests (supabase/tests-local/780, supabase/tests/095, the two-session race test), staging acceptance `scripts/db/staging-acceptance/referral-auto-confirm.sql`, rollback and its test | Built on `claude/referral-auto-confirm` |
 | RA.2 | Founder Insights: the referral review recommendation links to the referral review page | Claude | | Unit test in src/app/app.test.tsx | Built on `claude/referral-auto-confirm` |
 | RA.F1 | Rewards Rules wording for automatic confirmation ([draft](policy-drafts/REFERRAL-AUTO-CONFIRMATION.md)); staging apply; switch on and the one-shot reconciliation (`select ops.reconcile_referral_auto_confirm('founder', '<reason>');`); member Production release | Founder | RA.1 | Recorded runs; Rules published and required under rule 6 before or with the switch | Open |
+
+## Founder authorization of December 8, 2026: four execution gates
+
+Supabase Pro retained; 2 GB photo cap with a 256 MB member reserve, egress review at 100 GB and pause at 200 GB; US$15 Gemini test budget as the maximum; no other expenditure. Sample publishing and registration stay paused.
+
+| Gate | Scope | Status |
+|---|---|---|
+| G1 | Genuine member publishing readiness and member Production verification | **Accepted by the founder, Dec 8, 2026** (evidence below) |
+| G2 | Representative image generation, quality and cost review (`scripts/media/sample-media-generate.mjs`: every request sent, retries and failures included, counted at a full image plus a prompt allowance within the US$15) | Next: waits for the paid-tier key in the environment settings |
+| G3 | Staging deployment and end-to-end verification (`claude/sample-media-staging`: migration 20270125000000, post-media sample route, upload workflows; staging DB suite 1,246 checks and the guard files pass) | Prepared; PR after G2 review |
+| G4 | Member Production release and opening experience acceptance | Reserved to the founder |
+
+**G1 evidence (founder, member Production, Dec 8, 2026).** Readiness query `docs/sp-act-001/media/02-member-publishing-readiness.sql` run before and after the change.
+
+* 7 active members, 6 of them not the founder; photo publishing open to all members (`photos_audience = members`).
+* Six hosted processing checks passed: 546, 638, 572, 552, 548 and 546 ms.
+* `ops.set_media_settings('founder', true, 2147483648, 100, 200)`: photo cap 1 GB to 2 GB, egress review 100 GB, pause 200 GB; photo storage used 1.6 MB.
+* A member who is not the founder published, viewed and deleted a text post, a photo post and a video post in the app, video playback included.
+* Equivalence of existing and newly registered members (text, photo and video start, delete) verified on a copy of the schema with the same switches.
+* Cost: spend cap on. Invoice of Dec 18, 2026 projected at US$48.21 before tax (US$36.11 incurred, US$12.10 to come), US$6.27 tax, US$54.48 in total. The spend cap does not cover compute; four projects are billed compute (see docs/INFRASTRUCTURE.md for `splitpost-members-rehearsal-v2`).
