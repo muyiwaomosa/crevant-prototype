@@ -92,6 +92,478 @@
      "id": "GenerateContentInputTokensPerModelPerMinute-FreeTier"
     }
    ]
+  },
+  {
+   "batch": "media-test-1",
+   "name": "food-s01",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:30:36.162Z",
+   "usd": 0.0482,
+   "bytes": 795597,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 199,
+    "candidatesTokenCount": 1560,
+    "totalTokenCount": 1759,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 199
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 440
+  },
+  {
+   "batch": "media-test-1",
+   "name": "food-s02",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:30:48.729Z",
+   "usd": 0.04778,
+   "bytes": 1033022,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 188,
+    "candidatesTokenCount": 1546,
+    "totalTokenCount": 1734,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 188
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 426
+  },
+  {
+   "batch": "media-test-1",
+   "name": "food-s03",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:30:54.568Z",
+   "usd": 0.04865,
+   "bytes": 724914,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 188,
+    "candidatesTokenCount": 1575,
+    "totalTokenCount": 1763,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 188
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 455
+  },
+  {
+   "batch": "media-test-1",
+   "name": "food-s06",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:30:57.040Z",
+   "usd": 0.04652,
+   "bytes": 729321,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 176,
+    "candidatesTokenCount": 1504,
+    "totalTokenCount": 1680,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 176
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 384
+  },
+  {
+   "batch": "media-test-1",
+   "name": "avatar-marcusmoves",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:30:59.443Z",
+   "usd": 0.0476,
+   "bytes": 718592,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 228,
+    "candidatesTokenCount": 1540,
+    "totalTokenCount": 1768,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 228
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 420
+  },
+  {
+   "batch": "media-test-1",
+   "name": "cover-marcusmoves",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:01.912Z",
+   "usd": 0.05003,
+   "bytes": 792878,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 220,
+    "candidatesTokenCount": 1621,
+    "totalTokenCount": 1841,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 220
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 501
+  },
+  {
+   "batch": "media-test-1",
+   "name": "fitness-s02",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:05.617Z",
+   "usd": 0.0443,
+   "bytes": 695638,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 1349,
+    "candidatesTokenCount": 1430,
+    "totalTokenCount": 2779,
+    "promptTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     },
+     {
+      "modality": "TEXT",
+      "tokenCount": 229
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 310
+  },
+  {
+   "batch": "media-test-1",
+   "name": "fitness-s03",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:08.234Z",
+   "usd": 0.04886,
+   "bytes": 739879,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 190,
+    "candidatesTokenCount": 1582,
+    "totalTokenCount": 1772,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 190
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 462
+  },
+  {
+   "batch": "media-test-1",
+   "name": "fitness-s04",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:11.011Z",
+   "usd": 0.04841,
+   "bytes": 825842,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 192,
+    "candidatesTokenCount": 1567,
+    "totalTokenCount": 1759,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 192
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 447
+  },
+  {
+   "batch": "media-test-1",
+   "name": "fitness-s06",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:13.720Z",
+   "usd": 0.04427,
+   "bytes": 649060,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 1335,
+    "candidatesTokenCount": 1429,
+    "totalTokenCount": 2764,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 215
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 309
+  },
+  {
+   "batch": "media-test-1",
+   "name": "avatar-danielreflects",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:16.250Z",
+   "usd": 0.04664,
+   "bytes": 740702,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 202,
+    "candidatesTokenCount": 1508,
+    "totalTokenCount": 1710,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 202
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 388
+  },
+  {
+   "batch": "media-test-1",
+   "name": "cover-danielreflects",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:18.523Z",
+   "usd": 0.04775,
+   "bytes": 724158,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 194,
+    "candidatesTokenCount": 1545,
+    "totalTokenCount": 1739,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 194
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 425
+  },
+  {
+   "batch": "media-test-1",
+   "name": "faith-s02",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:21.262Z",
+   "usd": 0.04595,
+   "bytes": 645464,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 170,
+    "candidatesTokenCount": 1485,
+    "totalTokenCount": 1655,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 170
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 365
+  },
+  {
+   "batch": "media-test-1",
+   "name": "faith-s04",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:24.683Z",
+   "usd": 0.04808,
+   "bytes": 1127576,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 183,
+    "candidatesTokenCount": 1556,
+    "totalTokenCount": 1739,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 183
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 436
+  },
+  {
+   "batch": "media-test-1",
+   "name": "faith-s05",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:27.097Z",
+   "usd": 0.04895,
+   "bytes": 701451,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 185,
+    "candidatesTokenCount": 1585,
+    "totalTokenCount": 1770,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 185
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 465
+  },
+  {
+   "batch": "media-test-1",
+   "name": "faith-s06",
+   "attempt": 1,
+   "outcome": "image",
+   "at": "2026-12-08T17:31:30.543Z",
+   "usd": 0.04751,
+   "bytes": 762626,
+   "mime": "image/jpeg",
+   "usage": {
+    "promptTokenCount": 180,
+    "candidatesTokenCount": 1537,
+    "totalTokenCount": 1717,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 180
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ],
+    "serviceTier": "standard"
+   },
+   "extra_tokens": 417
   }
  ]
 }
