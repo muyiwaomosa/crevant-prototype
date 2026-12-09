@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post layout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1720px; height: 1160px; box-sizing: border-box; padding: 48px; background: #faf7f1; font-family: Inter, system-ui, sans-serif; color: #1b2430; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font: 800 34px Archivo, sans-serif; color: #12255a">One post component, every format</h1>
+<p style="margin: 0; font: 400 17px/1.5 Inter, sans-serif; color: #424d5a; max-width: 980px">The same component renders on Home, Discover, profiles, topic feeds, search and reposts. Only the content changes. The top-right corner of the picture or video stays clean.</p>
+</div>
+
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<div style="width: 280px; flex: none; display: flex; flex-direction: column; gap: 18px">
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="7">
+<li style="display: flex; gap: 10px; align-items: flex-start">
+<span style="width: 24px; height: 24px; flex: none; border-radius: 999px; background: #2447a6; color: #faf7f1; display: grid; place-items: center; font: 800 12px Archivo, sans-serif">{{l.n}}</span>
+<span style="font: 400 14px/1.45 Inter, sans-serif; color: #262f3b; padding-top: 2px">{{l.text}}</span>
+</li>
+</sc-for>
+</ol>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: #ffffff; border: 1px solid #ece7dc">
+<span style="font: 650 14px Inter, sans-serif; color: #12255a">Engagement bar</span>
+<span style="font: 400 13px/1.5 Inter, sans-serif; color: #333d4a">Like, Comment, Repost, Share and Save stay exactly as they are today.</span>
+<span style="font: 400 13px/1.5 Inter, sans-serif; color: #333d4a">The eye count leaves the end of the bar and sits on the media instead, so it isn't shown twice. This needs your approval.</span>
+</div>
+</div>
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+<div style="width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px">
+<span style="font: 700 12px Inter, sans-serif; color: #566271; text-transform: uppercase; letter-spacing: 0.06em">{{c.label}}</span>
+<dc-import name="Post" post="{{c.post}}" hint-size="300px,460px"></dc-import>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; gap: 40px; align-items: flex-start">
+<div style="width: 280px; flex: none; display: flex; flex-direction: column; gap: 8px">
+<span style="font: 800 20px Archivo, sans-serif; color: #12255a">Preview size</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #424d5a">The same component at a smaller size, for Discover's horizontal rows. Tapping it opens the full post.</span>
+</div>
+<sc-for list="{{previews}}" as="p" hint-placeholder-count="2">
+<div style="width: 236px; flex: none">
+<dc-import name="Post" post="{{p}}" variant="preview" hint-size="236px,318px"></dc-import>
+</div>
+</sc-for>
+<div style="width: 520px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 22px; background: #ffffff; border: 1px solid #ece7dc">
+<span style="font: 800 20px Archivo, sans-serif; color: #12255a">Views everyone sees, and qualified views</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #333d4a">The eye shows public views: each member counted once, shown from 5 views up, with no names attached.</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #333d4a">Qualified views, the ones that can earn Connection Points, follow stricter reading rules and are never shown on the post. Nothing on the post suggests every view earns points.</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #333d4a">On your own posts the eye opens your private Insights. Text posts carry the same eye at the bottom-left of the text panel.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1720,"height":1160}}'>
+class Component extends DCLogic {
+  post(o) {
+    const noop = () => {};
+    const base = {
+      isText: false, isPhoto: true, isVideo: false, hasMedia: true, ratio: '4 / 3',
+      isRepost: false, reposterName: '', openReposter: noop, suggested: false, reason: '', canFollow: false, followLabel: 'Follow', follow: noop,
+      relClique: false, relFollowing: false, relYou: false, newCreator: false,
+      showViews: true, own: false, notOwn: true, liked: false, likeColor: '#424d5a', likeFill: 'none',
+      reposted: false, repostColor: '#424d5a', saved: false, saveColor: '#424d5a', saveFill: 'none', dur: '',
+      like: noop, save: noop, repost: noop, comment: noop, share: noop, more: noop, open: noop, author: noop, viewsTap: noop
+    };
+    const p = Object.assign(base, o);
+    p.hasTags = p.tags.length > 0;
+    p.tags = p.tags.map(t => ({ label: t, open: noop }));
+    return p;
+  }
+  renderVals() {
+    const amara = this.post({ name: 'Amara Okafor', handle: 'amaracooks', ini: 'AO', avBg: '#fde6d3', avFg: '#7a3a12', relClique: true, time: '2h', caption: 'Sunday jollof, the smoky party kind. Full recipe is in the comments.', tags: ['African cuisine', 'Home cooking & recipes'], viewsShort: '1.2k', viewsAria: '1,248 views', likesLabel: '312', commentsLabel: '48', repostsLabel: '21', bg: '#f6b888', ca: '#94481a', cb: '#fde6d3' });
+    const grace = this.post({ isPhoto: false, isVideo: true, ratio: '16 / 10', isRepost: true, reposterName: 'Maya Cole', name: 'Grace Mensah', handle: 'gracenotes', ini: 'GM', avBg: '#e7f4f1', avFg: '#1f5c50', relClique: true, time: '6h', dur: '2:48', caption: 'Rehearsal take of the new choir arrangement. Altos, the second verse is yours.', tags: ['Gospel', 'Worship', 'Singing'], viewsShort: '3.4k', viewsAria: '3,410 views', likesLabel: '702', commentsLabel: '88', repostsLabel: '140', bg: '#1f5c50', ca: '#a8d9cf', cb: '#12255a' });
+    const dev = this.post({ isText: true, isPhoto: false, hasMedia: false, name: 'Dev Patel', handle: 'devbuilds', ini: 'DP', avBg: '#dce4f6', avFg: '#172f70', relFollowing: true, time: '8h', caption: 'Three things I wish I knew before shipping my first AI feature:\n1. Write the evaluation before the prompt.\n2. Log every failure you can’t explain.\n3. Your users will find the edge case on day one.', tags: ['AI', 'Software & coding'], viewsShort: '846', viewsAria: '846 views', likesLabel: '154', commentsLabel: '37', repostsLabel: '22', liked: true, likeColor: '#e0483a', likeFill: '#e0483a' });
+    const kofi = this.post({ suggested: true, canFollow: true, followLabel: 'Follow', reason: 'Suggested for you · because you like Football (Soccer)', name: 'Kofi Asante', handle: 'kofiball', ini: 'KA', avBg: '#dce4f6', avFg: '#1d3a8a', newCreator: true, time: '9h', caption: 'Under-12s final. Ten passes before the winner, and every one of them was on purpose.', tags: ['Football (Soccer)'], viewsShort: '87', viewsAria: '87 views', likesLabel: '19', commentsLabel: '4', repostsLabel: '2', saved: true, saveColor: '#2447a6', saveFill: '#2447a6', bg: '#8aa4dd', ca: '#faf7f1', cb: '#24704f' });
+    const sofia = this.post({ name: 'Sofia Reyes', handle: 'sofiatravels', ini: 'SR', avBg: '#e7f4f1', avFg: '#1f5c50', time: '1d', caption: 'Lisbon on $40 a day: where I slept, what I ate and the free viewpoint.', tags: ['Budget travel'], viewsShort: '5.9k', viewsAria: '5,872 views', likesLabel: '911', commentsLabel: '140', repostsLabel: '205', bg: '#a8d9cf', ca: '#f6b888', cb: '#2447a6' });
+    return {
+      legend: [
+        'Profile picture, name, relationship (Clique, Following or New creator) and time',
+        'The three-dot menu, as today',
+        'Picture or video. Nothing in the top-right corner',
+        'Eye and public view count, bottom-left of the media',
+        'Caption, directly under the media',
+        'Up to three topic tags. Each one opens its topic feed',
+        'The engagement bar, unchanged'
+      ].map((t, i) => ({ n: String(i + 1), text: t })),
+      cols: [
+        { label: 'Photo · Clique', post: amara },
+        { label: 'Video · repost', post: grace },
+        { label: 'Text only', post: dev },
+        { label: 'Suggested · new creator', post: kofi }
+      ],
+      previews: [sofia, dev]
+    };
+  }
+}
+</script>
+</body>
+</html>
