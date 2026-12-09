@@ -43,7 +43,7 @@ begin
     where n.nspname = 'social' and c.relkind in ('r', 'p')
       and c.relname not in ('posts', 'follows', 'follow_events', 'clique_members', 'likes', 'comments', 'post_views',
                             -- profile details (20261123000000), once applied
-                            'topics', 'profile_details', 'member_topics',
+                            'topics', 'profile_details', 'member_topics', 'member_interest_nodes',
                             -- profile pictures (20261125000000), once applied
                             'avatars', 'avatar_uploads', 'avatar_events',
                             -- photo posts (20261127000000), once applied
@@ -104,7 +104,8 @@ declare
   -- (app_create_post gains a third version, with a photo.)
   photos text[] := array['app_create_post', 'app_mod_media_status', 'app_mod_report_media', 'app_photo_status', 'app_photo_upload_begin', 'app_post_photos'];
   -- Feedback (20261126000000), once applied.
-  feedback text[] := array['app_feedback_submit', 'app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status', 'app_is_founder'];
+  feedback text[] := array['app_feedback_submit', 'app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status', 'app_is_founder',
+                      'app_founder_feedback_link', 'app_my_feedback'];  -- SP-UX-002 v1.3 (20270126000000)
   -- Foundation v2 (20261130000000), once applied: adult confirmation, link
   -- registration, referral links, founder registration settings, keyset paging.
   foundation text[] := array['app_attest_adult', 'app_claim_access', 'app_feed_page', 'app_founder_create_invitation_link', 'app_founder_registration', 'app_founder_set_registration', 'app_member_posts_page', 'app_my_referral_link'];
@@ -168,7 +169,8 @@ declare
   -- SP-UX-001 refinement (20261231500000): profile covers, Boost your score, Post Insights detail, top posts, tour progress.
   ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
                                 'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
-                                'app_post_viewer_counts'];
+                                'app_post_viewer_counts',
+                                'app_post_topics'];  -- SP-UX-002 v1.3 public post topics (20270126000000)
   -- SP-UX-002 M5 (20261231800000): the founder's pilot economy observation (read only).
   pilot_caps text[] := array['app_founder_cohort_trends', 'app_founder_creator_cap', 'app_founder_engagement_vs_issuance', 'app_founder_pilot_caps',
                              'app_founder_pilot_concentration', 'app_founder_pilot_operations', 'app_founder_pilot_patterns', 'app_founder_time_to_qualify'];
@@ -514,7 +516,10 @@ begin
           when to_regprocedure('social.set_official_bio_and_link(uuid)') is null
           then array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'shares_are_append_only']
           -- The official account's acceptance refinements (20261227000000) add the official bio and link.
-          else array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
+          when to_regprocedure('social.member_interests_copy_legacy(bigint)') is null
+          then array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
+          -- SP-UX-002 v1.3 (20270126000000) adds the additive copy of legacy topics into member interests.
+          else array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'member_interests_copy_legacy', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
         end) then
     raise exception 'FAIL: the social helper and trigger functions are not the approved set (found %)', n;
   end if;

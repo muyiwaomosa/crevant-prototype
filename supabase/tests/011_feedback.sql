@@ -115,7 +115,7 @@ begin
                               'app_founder_registration_funnel',
                               -- 20270122000000 adds the reporting classes, sample creators and activation measures; checked in 090.
                               'app_founder_reporting_classes', 'app_founder_sample_creators', 'app_founder_activation_measures'))
-     is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
+     is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_link', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;
   for r in select p.proname, p.prosrc, p.prosecdef, p.proconfig, p.oid
@@ -161,7 +161,9 @@ begin
   where (n.nspname = 'public' or n.nspname = 'social')
     and p.prosrc ~ '\mops\.feedback(_notes|_actions)?\M'
     and p.proname not in ('app_feedback_submit', 'app_founder_feedback', 'app_founder_feedback_add_note',
-                          'app_founder_feedback_list', 'app_founder_feedback_set_status');
+                          'app_founder_feedback_list', 'app_founder_feedback_set_status',
+                          -- SP-UX-002 v1.3 (20270126000000): the founder's duplicate link, and the member's own items only.
+                          'app_founder_feedback_link', 'app_my_feedback');
   if cardinality(found) > 0 then
     raise exception 'FAIL: other functions read feedback: %', found;
   end if;

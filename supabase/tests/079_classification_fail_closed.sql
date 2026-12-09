@@ -65,6 +65,12 @@ begin
     and not (n.nspname = 'ops' and p.proname = 'sample_rehash_labels'
              and p.prosrc ~ 'update intel\.post_labels l set content_hash' and p.prosrc ~ 'l\.post_id = p_post' and p.prosrc ~ 'l\.source = ''creator'''
              and p.prosrc !~ 'from intel\.post_labels' and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1)
+    -- SP-UX-002 v1.3 (20270126000000): public post topics read only the creator's own topic labels of visible posts,
+    -- only while ux13_post_layout is on, in one read.
+    and not (n.nspname = 'public' and p.proname = 'app_post_topics'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet = ''topic'''
+             and p.prosrc ~ 'ops\.feature_on\(''ux13_post_layout''\)'
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1)
     and not (n.nspname = 'discover' and p.proname = 'creator_subjects'
              and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''(goal_discover|creator_profiles)''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1);

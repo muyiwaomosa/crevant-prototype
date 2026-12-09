@@ -510,6 +510,11 @@ begin
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := expected || array['public.app_my_referral_visibility()'];
   end if;
+  -- SP-UX-002 v1.3 (20270126000000): public post topics (visible posts only, switch on), the member's own feedback
+  -- (switch on) and the founder's duplicate link (founder only, switch on); tested in 790.
+  if to_regprocedure('public.app_post_topics(uuid[])') is not null then
+    expected := expected || array['public.app_post_topics(uuid[])', 'public.app_my_feedback(integer)', 'public.app_founder_feedback_link(uuid,uuid)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

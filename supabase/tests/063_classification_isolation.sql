@@ -39,7 +39,11 @@ declare
     -- already-published sample post, these two helpers read the post's content hash and move that post's own
     -- creator labels to the new hash (no job, no provider call, no other label). They read no member data and
     -- write no post (the apply, which writes the post, never reads the intel schema itself; check 066).
-    'ops.sample_label_hash', 'ops.sample_rehash_labels'];
+    'ops.sample_label_hash', 'ops.sample_rehash_labels',
+    -- SP-UX-002 v1.3 (20270126000000): public post topics, the topics a creator chose for their own post, shown on
+    -- the post to members who may see it; source creator only, only while ux13_post_layout is on (pinned in 079).
+    -- It reads no member data.
+    'public.app_post_topics'];
   readers text[];
   views text[];
   nosy text[];
