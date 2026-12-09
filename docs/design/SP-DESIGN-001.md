@@ -19,6 +19,8 @@ Outside the five: Settings and account (from Profile), Send feedback (header on 
 
 "Clique first" replaces the earlier "For you" label because it describes what the feed does and avoids any suggestion of algorithmic ranking.
 
+> **Approved direction, not yet implemented (founder, December 9, 2026; R1, R3).** Decision 4 returns "Help Shape Splitpost" to the header on every screen size, and decision 3 sets the header to Feedback + Create, with Insights and Settings in the owner area of your own profile. Decision 1 adds labelled recommendations to Home, so "Clique first" now means Clique content is always first, not that Home has no ranking. See the [SP-UX-002 v1.3 decision register](../sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+
 ## 2. Multi-face view component
 
 One reusable component, `FaceView`, used by Home, Discover, My Split and Profile.

@@ -1,16 +1,31 @@
 # SP-UX-002 v1.3 · Engagement & Experience Update: founder review pack
 
-Status: **for founder review, December 9, 2026.** Planning, assessment and design prototyping only. Nothing here changes the application, the database, Production configuration, economic rules or spending, and nothing in it is scheduled before Gate 4 (SP-ACT-001) closes and the pilot's first week has been reviewed.
-
-One approval covers the whole update. This page lists every decision that needs you, each with a recommendation, so you can approve, change or reject them in one pass rather than one by one.
+Status: **founder decisions received December 9, 2026.** Decisions 1 to 6 and 8 to 10 are decided; decision 7 (taxonomy) is pending. These decisions authorize revisions to the planning documents, governance drafts and prototype only. **Implementation is not yet authorized.** Nothing here changes the application, the database, Production, Gate 4 (SP-ACT-001) or spending.
 
 | # | Deliverable | Where |
 |---|---|---|
+| | **Founder decision register** (start here) | [00-DECISION-REGISTER.md](00-DECISION-REGISTER.md) |
 | D1 | Current-state assessment | [01-CURRENT-STATE-ASSESSMENT.md](01-CURRENT-STATE-ASSESSMENT.md) |
-| D2 | Integrated interactive prototype, mobile and desktop | https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (press Play on either prototype), guide in [02-PROTOTYPE.md](02-PROTOTYPE.md) |
-| D3 | Complete content taxonomy and its migration | [03-TAXONOMY.md](03-TAXONOMY.md), seed [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json) |
-| D4 | Technical impact assessment | [04-TECHNICAL-IMPACT.md](04-TECHNICAL-IMPACT.md) |
-| D5 | Consolidated implementation and release plan | [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md) |
+| D2 | Integrated interactive prototype, mobile and desktop, revised for the decisions | https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (press Play on either prototype), guide in [02-PROTOTYPE.md](02-PROTOTYPE.md) |
+| D3 | Complete content taxonomy, readable list for review | [03-TAXONOMY.md](03-TAXONOMY.md), seed [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json) |
+| D4 | Technical impact assessment, revised | [04-TECHNICAL-IMPACT.md](04-TECHNICAL-IMPACT.md) |
+| D5 | Implementation and release plan, revised | [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md) |
+| | Rewards Rules 1.5-interim, draft changes for approval | [governance/REWARDS-RULES-1.5-interim-DRAFT.md](governance/REWARDS-RULES-1.5-interim-DRAFT.md) |
+
+## Outstanding founder decisions (consolidated)
+
+Everything still needing you, in one place. None of these blocks development from starting once it is authorized; each blocks only the release named.
+
+| # | Decision | Our recommendation | Blocks |
+|---|---|---|---|
+| A | **Taxonomy tx-0.3** (decision 7) | Approve as listed in [03-TAXONOMY.md](03-TAXONOMY.md), or mark the names to change | R1 topic, interest and Discover parts |
+| B | **Recommendation suspension thresholds** | Coverage: suspend on any displacement (zero tolerance). Reach: suspend if 7-day reach falls more than 10% below the comparison group for 3 days; warn at 5%. [Register §1](00-DECISION-REGISTER.md) | R2 |
+| C | **Community Champions point categories** | Count confirmed Clique points and approved qualified referral points; exclude own-audience referrals, feedback recognition, legacy points and anything pending or reversed. [Register §2](00-DECISION-REGISTER.md) | R3 |
+| D | **Rewards Rules 1.5-interim** | Approve the [draft changes](governance/REWARDS-RULES-1.5-interim-DRAFT.md), then publish through the usual path with member re-acceptance | R3 |
+| E | **Member Privacy Notice line for Champions** | One sentence: name and counted points are shown to other members only if you opt in | R3 |
+| F | **R1 timing** | January 5, 2027 (no releases over the holidays); December 22 is possible if you prefer | R1 |
+| G | **Development authorization** | Give it once Gate 4 has closed and this pack is approved; earliest Monday, December 14 | All development |
+| H | **Navigation duplication fixes** | Hide the desktop rail's creators card on Discover; keep the other entry points ([04 §7](04-TECHNICAL-IMPACT.md)) | Nothing; folded into R1 if approved |
 
 ## What we found first
 
@@ -22,13 +37,13 @@ Several requirements are already true in the live app, which makes this update s
 * Every member can already upload a cover (`profile_covers` has been on since December 5).
 * **There are no Share or Save icons on pictures or videos in the member app.** Share and Save appear only in the bottom engagement bar (`src/app/components.tsx:347`). Requirement 4.3 is therefore already met in the code. If you saw them somewhere specific (a screenshot, the public site, an older build), point us to it and we'll remove that copy.
 
-## Decisions for your approval
+## Decisions as submitted on December 9 (superseded by the register)
 
-Each row is one decision. "Recommended" is what the prototype shows and the plan assumes.
+Kept for the record. Where the founder changed a recommendation, the [register](00-DECISION-REGISTER.md) wins: in particular, decision 1 keeps 100% coverage (not 99%), and decision 3 has no header alternative.
 
 | # | Decision | Recommended | Why |
 |---|---|---|---|
-| **1** | **Home recommendations and the distribution promise.** Today's approved rule is "Home is only people you follow, newest first; Discovery never changes Home" (RELATIONSHIPS.md CON-08, CONSTITUTION-DRAFT §3.2, SP-DESIGN-001). Adding suggested posts changes that promise. | **Approve with safeguards:** suggested posts are always labelled ("Suggested for you · because you like Football"), capped at 1 in every 5 positions, never placed above unseen Clique posts, never displace or reorder followed posts, and can be switched off in My Interests. Followed-post coverage is measured daily and suggestions switch off automatically if coverage falls below 99%. Update the three documents to the new wording. | Meets 3.1 and keeps the creator promise measurable instead of assumed. Details in D4 §2. |
+| **1** | **Home recommendations and the distribution promise.** Today's approved rule is "Home is only people you follow, newest first; Discovery never changes Home" (RELATIONSHIPS.md "One Home, Clique first", DISCOVERY.md, CONSTITUTION-DRAFT §3.2, SP-DESIGN-001). Adding suggested posts changes that promise. | **Approve with safeguards:** suggested posts are always labelled ("Suggested for you · because you like Football"), capped at 1 in every 5 positions, never placed above unseen Clique posts, never displace or reorder followed posts, and can be switched off in My Interests. Followed-post coverage is measured daily and suggestions switch off automatically if coverage falls below 99%. Update the three documents to the new wording. | Meets 3.1 and keeps the creator promise measurable instead of assumed. Details in D4 §2. |
 | **2** | **View count placement.** 4.4 puts the eye and count on the media. The bar currently ends with an eye "N viewers" button. Keeping both would show the count twice. | **Move the eye from the bar to the media** (bottom-left; on text posts, bottom-left of the text panel). Like, Comment, Repost, Share and Save stay exactly as they are. Keep today's meaning: unique members, shown from 5 views up. On your own posts the eye opens Insights. | 4.3 says the bar stays "exactly as it is". The eye is the only element that would move, so we're asking rather than assuming. |
 | **3** | **Home header.** 3.4 asks for Feedback and Create. Create is already the centre of the 5-item nav, and the header today holds Insights and Settings. | **Feedback + Create, as specified**, with Insights and Settings moving into the Profile owner area (the prototype has both; Tweaks › headerVariant shows the alternative, Feedback + Settings). | Matches the requirement. The alternative avoids two Create buttons on phones; your call. |
 | **4** | **Feedback back in the header.** It was removed by your decision on December 1 (commit 835421a) and a test asserts its absence. | **Restore it** as "Help Shape Splitpost" and retire that test. | 7.1 explicitly reverses the earlier decision; recording it keeps the history clear. |
@@ -43,4 +58,4 @@ Smaller choices, each shown in the prototype, that we'll take as approved unless
 
 ## What this update will not do
 
-No new paid services, infrastructure or recurring costs. No change to existing rewards, redemption or the fan pool beyond decision 8. No change to Gate 4, the publishing schedule, sample creator content, registration readiness or pilot operations. No implementation starts until you approve this pack.
+No new paid services, infrastructure or recurring costs. No change to existing rewards, redemption or the fan pool beyond decision 8. No change to Gate 4, the publishing schedule, sample creator content, registration readiness or pilot operations. No implementation starts until development is authorized, and no release reaches members without its own approval.

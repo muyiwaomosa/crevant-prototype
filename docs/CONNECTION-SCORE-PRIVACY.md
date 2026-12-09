@@ -45,6 +45,8 @@ Nothing else.
 * No leaderboards, rankings or comparisons between members.
 * Reaching a level or the 2500 qualification target unlocks nothing financial.
 
+> **Approved direction, not yet implemented (founder, December 9, 2026; R2).** Decision 9 reverses this for Community Champions only: opt-in, display name and counted points, no prizes, sample, test, team and under-review accounts excluded. No other ranking or comparison is introduced. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+
 ## Before turning it on
 
 * Mention in the Member Privacy Notice that other members can see a member's

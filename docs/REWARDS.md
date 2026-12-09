@@ -197,6 +197,8 @@ the action still happens but isn't rewarded. It is recorded in
 * The score never affects feed, discovery, search or advertising (check 046).
   There are no leaderboards.
 
+> **Approved direction, not yet implemented (founder, December 9, 2026; R2).** Decision 9 reverses the leaderboard prohibition for an opt-in, prize-free Community Champions board (weekly, monthly, all-time). Until it ships, the sentence above describes current behavior. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+
 ### Monthly settlement (the existing month close)
 
 * **Value.** Value = available pool funds / points in the pool. CP has no

@@ -192,6 +192,8 @@ enhancement (post-launch backlog).
 | BL-3 | Media backup and recovery approach for photos and videos | Required before any cohort beyond the controlled pilot |
 | BL-4 | App topic names aligned with launch market segments | Not needed (founder, Nov 27): segments need not match the app's topics |
 
+> **Approved direction, not yet implemented (founder, December 9, 2026; R2).** BL-1 is partly reversed by decision 9: an opt-in Community Champions leaderboard is approved. A weighted Connection Score and advanced achievements stay deferred. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+
 ## 6. Ready to release
 
 PB-4 can be authorized when: T3, T5 and T7 are accepted (T4 is done); O1 to O6 are done; L1 is signed off; there is no open

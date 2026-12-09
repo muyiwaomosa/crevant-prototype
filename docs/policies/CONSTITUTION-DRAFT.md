@@ -26,6 +26,8 @@ These principles are the test we apply to product, economic and policy decisions
 
 **3.2 Reliable audience distribution.** Creators have access to the audiences they build. Eligible content from creators a member follows is not suppressed by algorithm. The only limits are legitimate safety and eligibility rules, and each member's own controls (such as blocking).
 
+> **Approved direction, not yet implemented (founder, December 9, 2026; R3).** Decision 1 keeps this commitment in full: recommendations may be added to Home, labelled and capped, but never in place of eligible followed content, and distribution coverage stays at 100%. Proposed wording for the next draft: "Eligible content from creators a member follows is always delivered to their Home and is not suppressed by algorithm. Clearly labelled suggestions may appear alongside it, never in its place, and members can turn them off." See the [SP-UX-002 v1.3 decision register](../sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+
 **3.3 Simplicity of experience.** One account, one app, a small number of clear destinations, and one Home with Clique content first. A creator is also a member; a member can become a creator.
 
 **3.4 Fair economic participation.** The value from content-associated advertising is shared under an approved model: 40% to the creator, 20% to one platform-wide fan pool, and 40% to Splitpost, of eligible net content-associated advertising revenue. General feed advertising revenue goes 100% to Splitpost. During the pilot, all of these allocations are simulated, and members see simulated amounts, not the percentages. **Review note:** whether this section is published to members while the percentages are not shown in the app is for counsel's advice (Rewards Rules, section 10).

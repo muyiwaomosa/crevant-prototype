@@ -1,6 +1,6 @@
 # D1 · Current-state assessment
 
-SP-UX-002 v1.3, December 9, 2026. Read from the code on `claude/opening-posts` (main as of PR #276) and the approved documents. For each requirement: what exists, what we reuse, what changes, what is new, what it depends on, and any risk or conflict. Decision numbers refer to the [review pack](README.md).
+SP-UX-002 v1.3, December 9, 2026. Read from the code on `claude/opening-posts` (main as of PR #276) and the approved documents. For each requirement: what exists, what we reuse, what changes, what is new, what it depends on, and any risk or conflict. Decision numbers refer to the [review pack](README.md); the founder's decisions of the same day are in the [decision register](00-DECISION-REGISTER.md).
 
 Legend: **Exists** (already true), **Modify** (exists, needs change), **New** (nothing to build on).
 
@@ -36,7 +36,7 @@ Legend: **Exists** (already true), **Modify** (exists, needs change), **New** (n
 | Exists | Already one feed, no tabs (UX-49): unseen Clique posts first (7 days, cap 20), then followed posts newest first. Reposts from people you follow appear once, at the first repost. No ranking. One ad slot. |
 | Reuse | All of it. |
 | New | Suggested posts from a member's interests (decision 1). |
-| Conflict | "Home always stays the people you follow, newest first" and "Discovery never changes Home" are approved wording (RELATIONSHIPS.md CON-08, CONTENT.md, CONSTITUTION-DRAFT §3.2, SP-TA-001:254, SP-DESIGN-001:20). Needs your approval and a wording update. |
+| Conflict | "Home always stays the people you follow, newest first" and "Discovery never changes Home" are approved wording (RELATIONSHIPS.md "One Home, Clique first", DISCOVERY.md, CONTENT.md, CONSTITUTION-DRAFT §3.2, SP-TA-001:254, SP-DESIGN-001:20). Needs your approval and a wording update. |
 
 ### 3.2 Distribution protection
 
