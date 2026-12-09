@@ -1,0 +1,185 @@
+{
+ "batch": "media-opening-4",
+ "note": "Opening images, batch 4 of 5 (Dec 8, 2026): profile pictures, covers and caption-aligned opening post photos for Kofi Asante, Sam Iqbal, Grace Mwangi, Lin Zhao, Ruth Abernathy. Generated in ChatGPT by a person from docs/sp-act-001/media/briefs/media-opening-4.md; same rules as the test batch: original, no text, logos, brands, certificates or real people.",
+ "common": {
+  "photo_style": "Photorealistic, natural phone-camera photograph, believable everyday setting, natural imperfections, no text, no captions, no watermarks, no logos or brand names, no certificates or awards, no celebrities or recognisable real people.",
+  "negative": "text, letters, watermark, logo, brand label, signage text, certificate, trophy, medal, stock-photo grin, studio backdrop, glamour lighting, extra fingers, distorted hands, distorted face"
+ },
+ "creators": [
+  {
+   "topic": "int.community",
+   "username": "kofihelps",
+   "display_name": "Kofi Asante",
+   "bio": "Neighbourhood volunteer, part-time litter picker, full-time believer in small help. Easy ways to pitch in nearby, and stories from the block.",
+   "visual_identity": "Bright overcast midday daylight on an ordinary residential street of brick houses, front steps and a small community garden; a canvas tote, worn work gloves, a cheap litter grabber, a travel mug; brick red, leaf green and faded denim blue tones; street-level and waist-height angles, often hands only; never branded or volunteer vests, charity logos, signs or faces of the people he helps.",
+   "avatar": "Head-and-shoulders portrait of a fictional man in his mid thirties with short black hair and a neat short beard, wearing a faded denim jacket over a plain olive t-shirt, easy friendly smile, standing on a quiet tree-lined residential street with brick houses softly out of focus behind him, overcast daylight. Square, face centred.",
+   "cover": "Wide shot of a quiet residential street in soft overcast daylight: a row of brick houses with front steps and small front gardens, a low wall with a pair of worn work gloves and a travel mug resting on it, raised vegetable beds of a small community garden in the middle distance, nobody in frame. Brick red and leaf green tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "community-s02",
+     "prompt": "Close-up of a gloved hand using a cheap plastic litter grabber to pick a crumpled plain white wrapper off a grass verge beside a sidewalk, the other hand holding open a canvas bag with a few plain unprinted wrappers inside, an ordinary residential pavement with hedges and no bus stop, signs or vehicles, overcast daylight.",
+     "description": "A gloved hand uses a grabber to pick up a wrapper by the sidewalk, a bag of litter held open."
+    },
+    {
+     "key": "community-s03",
+     "prompt": "A residential street on garbage day after the truck has passed, empty plain wheeled bins with no numbers or markings standing at the curb, no parked cars anywhere in frame, houses set back behind hedges with no house numbers, door numbers, letterboxes or signs visible, and in the middle distance an older man in a cardigan seen from behind wheeling a neighbour's bin back up a short driveway, morning light, quiet and unposed.",
+     "description": "An older man seen from behind wheels a neighbour's empty bin up a driveway on garbage day."
+    },
+    {
+     "key": "community-s05",
+     "prompt": "Inside a small wooden community garden tool shed: a row of hooks each holding a well-worn pair of work gloves, a watering can and a stack of plant pots below, afternoon light through the open door onto the raised beds outside, nobody in frame, a steady, often-used feel.",
+     "description": "Worn pairs of work gloves hang on hooks in a garden tool shed, raised beds visible outside."
+    },
+    {
+     "key": "community-s06",
+     "prompt": "Two people carrying an empty stroller together up a short flight of outdoor brick steps to a front door, shown from the chest down so no faces are visible, everyday clothes, soft overcast midday light.",
+     "description": "Two people carry an empty stroller up a short flight of brick front steps."
+    }
+   ],
+   "text_only": [
+    "community-s01",
+    "community-s04"
+   ]
+  },
+  {
+   "topic": "int.film",
+   "username": "samwatches",
+   "display_name": "Sam Iqbal",
+   "bio": "Watches too much and talks about it gently. Spoiler-free film and TV habits, genre starter kits, and the small craft details worth noticing.",
+   "visual_identity": "Dim evening living room lit by the cool glow of a TV and one warm floor lamp; a sagging brown corduroy sofa, a knitted throw, bowls of popcorn, a remote and mugs; deep navy, amber and mustard tones; low sofa-level and over-the-shoulder angles; the TV is always off-angle or shows only a soft abstract wash of colour, never a recognisable scene, title or interface.",
+   "avatar": "Head-and-shoulders portrait of a fictional man in his early thirties with short dark wavy hair and light stubble, wearing a mustard hoodie, relaxed amused expression, sitting on a sagging corduroy sofa in a cosy living room lit by a warm lamp, background softly out of focus. Square, face centred.",
+   "cover": "Wide shot of a cosy living room at night: a sagging brown corduroy sofa with a knitted throw in the centre, a low coffee table with a bowl of popcorn, a remote and two mugs, a warm floor lamp on one side and the soft blue glow of a TV off to the edge, nobody in frame. Navy and amber tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "film-s02",
+     "prompt": "The same fictional man in his early thirties with short dark wavy hair and a mustard hoodie, seen in profile on a sagging sofa in a dark living room, eyes closed and head slightly tilted as he listens, his face lit softly by blue light from a TV out of frame, a remote resting loosely in his hand.",
+     "description": "A man sits in profile on a sofa in the dark with his eyes closed, lit by a TV's glow."
+    },
+    {
+     "key": "film-s03",
+     "prompt": "View from behind a sagging corduroy sofa towards a TV across a dim living room: the picture is a soft out-of-focus wash of colour only, with no subtitles, captions or text of any kind on screen, a mug and a remote on the sofa arm.",
+     "description": "A TV across a dim room shows only a soft blur of colour, a mug and a remote on the sofa arm."
+    },
+    {
+     "key": "film-s05",
+     "prompt": "Four friends on a sagging sofa during film night, seen from behind in a dark living room: one lit by the glow of a phone held low with its screen angled away, one slumped asleep against a cushion, one half-standing heading for the kitchen, TV glow soft and abstract, faces not shown.",
+     "description": "Friends on a sofa from behind at film night: one on a phone, one asleep, one getting up."
+    },
+    {
+     "key": "film-s06",
+     "prompt": "A coffee table on film night covered with bowls of popcorn and crisps and a remote in the middle, three hands raised casually above it from different sides as if voting, warm lamp light and a soft TV glow, faces out of frame.",
+     "description": "Three hands are raised over a coffee table of snacks and a remote, as if voting."
+    }
+   ],
+   "text_only": [
+    "film-s01",
+    "film-s04"
+   ]
+  },
+  {
+   "topic": "int.wellness",
+   "username": "gracewell",
+   "display_name": "Grace Mwangi",
+   "bio": "Gentle, everyday habits for feeling a bit more human: small resets, daily walks, softer evenings. Not a professional; please see one when you need to.",
+   "visual_identity": "Soft pale early morning and late dusk light in a small tidy apartment and on a tree-lined walking route; a wooden doorway, a table lamp, a plain glass of water, an oatmeal cardigan, potted plants; sage green, oatmeal and dusky lilac tones; eye-level, unhurried compositions with lots of quiet space; never clinical, diet, food-as-health, body, weight, exercise or bedroom imagery.",
+   "avatar": "Head-and-shoulders portrait of a fictional woman in her late thirties with short natural coiled hair, wearing a soft oatmeal cardigan over a plain top, calm gentle smile, standing by a window in her small apartment in soft morning light, potted plants softly out of focus behind her. Square, face centred.",
+   "cover": "Wide shot of a quiet tree-lined path through a small neighbourhood park in early morning, soft mist, a wooden bench beside the path, pale light through the leaves, nobody in frame. Sage green and oatmeal tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "wellness-s02",
+     "prompt": "The same fictional woman in her late thirties with short natural coiled hair and an oatmeal cardigan, seen from behind as she pauses in a wooden doorway between a hallway and a softly sunlit room, shoulders relaxed and lowered, one hand resting lightly on the door frame.",
+     "description": "A woman seen from behind pauses in a wooden doorway, one hand resting on the frame."
+    },
+    {
+     "key": "wellness-s03",
+     "prompt": "On a sunny tree-lined residential pavement with hedges and no parked cars in frame, a very small scruffy dog on a lead ignores a woman's raised hand signal to sit and gazes off sideways at a falling leaf; the woman crouches with her back to the camera, only her shoulder and outstretched hand visible, seen from a few metres away.",
+     "description": "A tiny dog on a lead looks away while a crouching woman tries to get it to sit."
+    },
+    {
+     "key": "wellness-s05",
+     "prompt": "A quiet corner of a small apartment in late afternoon: an armchair by a window with a folded lilac blanket, a mug of tea on a side table and a phone lying face down beside it, soft natural light, nobody in frame, calm and still.",
+     "description": "An armchair by a window with a blanket, a mug of tea and a phone face down beside it."
+    },
+    {
+     "key": "wellness-s06",
+     "prompt": "A plain glass of water on a windowsill beside a back door left open onto a small step and a patch of garden, soft ordinary morning light, a pair of shoes by the door, nobody in frame, simple and unstyled.",
+     "description": "A glass of water on a windowsill beside an open back door leading to a small garden step."
+    }
+   ],
+   "text_only": [
+    "wellness-s01",
+    "wellness-s04"
+   ]
+  },
+  {
+   "topic": "int.tech",
+   "username": "linfixes",
+   "display_name": "Lin Zhao",
+   "bio": "The family's unofficial tech fixer. Plain-English help with phones, settings and staying safe online. No jargon, no judgement, no dumb questions.",
+   "visual_identity": "Bright, neutral midday daylight at a family kitchen table; ordinary unbranded phones, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses and a mug; slate blue, white and warm honey wood tones; close overhead and over-the-shoulder angles, mostly hands; screens are always dark, angled away or show only soft abstract shapes, never logos, app icons, numbers or readable interfaces.",
+   "avatar": "Head-and-shoulders portrait of a fictional woman in her early thirties with shoulder-length straight black hair and round glasses, wearing a plain slate blue sweatshirt, patient, mildly amused smile, sitting at a bright family kitchen table with the room softly out of focus. Square, face centred.",
+   "cover": "Wide shot of a bright family kitchen table in daylight: two unbranded phones lying face down, an older closed laptop with a completely plain lid and no logo, a coiled charging cable, a pair of reading glasses, a mug of tea and a plate of biscuits on a honey wood surface, nobody in frame. Slate blue and white tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "tech-s02",
+     "prompt": "An unbranded phone lying face up on a kitchen table with its screen just gone dark, a chair pushed back and a half-finished mug beside it, as if its owner has just stepped away, bright daylight.",
+     "description": "A phone with a dark screen lies on a table beside a mug and a pushed-back chair."
+    },
+    {
+     "key": "tech-s03",
+     "prompt": "Over-the-shoulder close-up of a hand holding an unbranded phone, thumb hovering above the screen but not touching it, the screen showing only a soft blurred grey message bubble with no readable text, kitchen table in the background, bright daylight.",
+     "description": "A hand holds a phone showing a blurred message, thumb hovering without tapping."
+    },
+    {
+     "key": "tech-s05",
+     "prompt": "Two pairs of hands at a kitchen table, an older man's and a younger woman's in a slate blue sleeve, together over an unbranded phone held sideways, her finger pointing to a corner of the screen, which is angled away and shows only a soft glow, reading glasses beside them.",
+     "description": "An older man's and a younger woman's hands over a sideways phone, her finger pointing at it."
+    },
+    {
+     "key": "tech-s06",
+     "prompt": "Close-up of a thumb pressing and holding the side button of an unbranded phone whose screen is completely black, resting on a honey wood kitchen table beside an older closed laptop with a completely plain lid and no logo and a coiled charging cable, bright daylight.",
+     "description": "A thumb holds the side button of a phone with a black screen, beside a closed laptop."
+    }
+   ],
+   "text_only": [
+    "tech-s01",
+    "tech-s04"
+   ]
+  },
+  {
+   "topic": "int.stories",
+   "username": "ruthremembers",
+   "display_name": "Ruth Abernathy",
+   "bio": "Seventy-odd years of small stories: first jobs, first homes, kitchen tables and the kindness of strangers. Fictional tales, told warmly.",
+   "visual_identity": "Soft, slightly faded afternoon light in an old, lived-in kitchen and front room; a scrubbed wooden table, a floral teapot with a knitted cosy, mismatched cups, rain on windows, an old enamel oven; faded rose, butter yellow and chestnut brown tones; close still-life and gentle low angles with a timeless feel; no dated objects, calendars, readable newspapers, photographs of people or recognisable places.",
+   "avatar": "Head-and-shoulders portrait of a fictional woman in her mid seventies with short soft white hair, wearing a faded rose cardigan over a cream blouse, warm amused expression with laugh lines, sitting at her old wooden kitchen table with a floral teapot softly out of focus behind her, gentle afternoon light. Square, face centred.",
+   "cover": "Wide shot of an old scrubbed wooden kitchen table in soft afternoon light: a floral teapot with a knitted cosy, mismatched cups and saucers, a plate of biscuits and a small jug of garden flowers, a window with lace curtains behind, nobody in frame. Faded rose and butter yellow tones, subject kept in the central band. Plenty of calm space on the left and right. Wide panoramic composition.",
+   "posts": [
+    {
+     "key": "stories-s02",
+     "prompt": "Two women sitting side by side on a sunny curb on a hot summer day, shown from the shoulders down with no faces: one hand gently holding a young woman's hand, the other hand fanning her with a plain folded sheet of blank card, a paper cup of water on the curb beside them.",
+     "description": "Two women sit on a sunny curb holding hands, one fanning the other with a folded card."
+    },
+    {
+     "key": "stories-s03",
+     "prompt": "Low close-up of one leg of an old, worn wooden kitchen table with a small folded square of plain card wedged underneath it on a faded tiled floor, the edge of the table above holding a teapot and cups, soft afternoon light.",
+     "description": "A folded piece of card wedged under the leg of an old wooden kitchen table."
+    },
+    {
+     "key": "stories-s05",
+     "prompt": "An old cream enamel oven with plain unmarked dials and no nameplate, badge or lettering anywhere on it, its door open, a raw whole chicken sitting in a roasting dish inside, the oven clearly cold and unlit, and on the counter beside it a simple plate of buttered toast and fried eggs, soft afternoon light, gently comic.",
+     "description": "A raw chicken in a cold open oven beside a plate of toast and fried eggs."
+    },
+    {
+     "key": "stories-s06",
+     "prompt": "A cup of tea on a saucer being set down beside a worn armchair by a rain-streaked window, a hand just letting go of the saucer, soft grey afternoon light, raindrops on the glass, quiet and gentle.",
+     "description": "A hand sets down a cup of tea beside an armchair by a rainy window."
+    }
+   ],
+   "text_only": [
+    "stories-s01",
+    "stories-s04"
+   ]
+  }
+ ]
+}

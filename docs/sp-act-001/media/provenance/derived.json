@@ -1,0 +1,27 @@
+{
+ "note": "Reviewed crops that replace a generated original (founder decision, Dec 8, 2026). The original is kept unchanged in private storage; the crop is what goes to preparation. Read by scripts/media/image-brief.mjs --status and --record.",
+ "crops": {
+  "learning-s05": {
+   "batch": "media-opening-5",
+   "reason": "Wine bottle labels at the left edge (no-text standard)",
+   "decision": "Founder, Dec 8, 2026: crop out the wine bottle labels",
+   "operation": "ImageMagick: -crop 1072x715+192+64 +repage -strip -quality 95 (left 192 px, top 64 px and bottom 69 px removed; shape 3:2 kept; no enlarging)",
+   "original": {
+    "file": "learning-s05.jpg",
+    "sha256": "c5f3ce76f9bd8121cabb1c9c29db35bd69192cfeeb149c592845f277658facf3",
+    "bytes": 905278,
+    "width": 1264,
+    "height": 848,
+    "stored_as": "media-opening-5/originals/learning-s05.jpg in the private artifact"
+   },
+   "derived": {
+    "file": "learning-s05.jpg",
+    "sha256": "a5c4b1a3eb9f56e9abf3ca45e051f7bb9c0c1aa3fef1bf02014a2365d9d683bc",
+    "bytes": 315054,
+    "width": 1072,
+    "height": 715,
+    "stored_as": "media-opening-5/derived/learning-s05.jpg in the private artifact"
+   }
+  }
+ }
+}

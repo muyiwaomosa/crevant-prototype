@@ -142,6 +142,12 @@ from sim.reward_settings r cross join sim.legacy_handover h;
 
 * **Stop if:** any value is false or a page is wrong. Do not open registration; send it to Claude.
 
+## 9b. Opening posts before registration (founder-approved change, December 8)
+
+Run after step 9 and before step 10. `07c-opening-posts-now.sql` pauses the queue, brings the 132 opening posts (batch `seed-1`, six per creator) forward through the existing queue and worker, keeps the loader's spacing rules (4 hours per creator, 3 minutes between creators) and the other 1,980 posts' dates, and resumes the queue. Expected: `moved` 132, `first_due` about 5 minutes later, `last_due` about 21 hours later, `queue_paused` false, `rest_unchanged` true. After `last_due` passes, run `07d-opening-posts-check.sql` (read only): every value true, `opening_published` 132. Then step 10.
+
+**Paused on December 8 for visual content (22 introductions published, 110 waiting).** Before resuming, in this order: 20270125000000 (sample media) applied; formats set from `docs/sp-act-001/media/format-plan.json` by running `docs/sp-act-001/media/03-set-formats.sql` (`ops.sample_set_formats`; 90 photo and 2,022 text: travel-s05 and family-s06 text-only by founder decision, and the posts after the opening text as approved, Gate 4 option A); each reviewed image batch staged by the `Sample creator media upload` workflow and applied with the batch's `apply.sql`; then `07e-reschedule-opening-posts.sql` with its first time set (Toronto). It keeps the queue paused, plans the 110 waiting posts between 07:00 and 22:00 Toronto with the same spacing, keeps the other 1,980 dates, and stops, changing nothing, if the last post would fall after the pilot start. The latest first time that fits is about **December 10, 20:00 Toronto** (the 110 posts need about 24 waking hours). Expected: `moved` 110, `queue_paused` true, `photo_openers_missing_image` 0 before resuming. Resuming stays the founder's decision. Gate 4 runs this sequence: `docs/sp-act-001/media/GATE-4-PRODUCTION-PLAN.md`.
+
 ## 10. Open controlled registration
 
 **This opens Splitpost to new members on Production.** Run it after the smoke test, when you want registration open; a later day is fine. PR #265 must already be merged and deployed, so new members get the approved first run.

@@ -129,8 +129,10 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
-# The later referral auto confirmation (20270124300000) is rolled back first (its rollback, as on staging), and applied
-# again below.
+# The later sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
+# rollbacks, as on staging), and applied again below.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SAMPLE MEDIA' \
+  -f scripts/db/staging-rollback-sample-media.sql >/dev/null 2>&1 || fail "the sample media rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REFERRAL AUTO CONFIRM' \
   -f scripts/db/staging-rollback-referral-auto-confirm.sql >/dev/null 2>&1 || fail "the referral auto confirm rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REHEARSAL ACCEPTANCE ORDER' \
@@ -145,6 +147,8 @@ grep -q "^FAIL  scripts/db/staging-acceptance/sp-act-001.sql" <<<"$out" || fail 
 q "insert into supabase_migrations.schema_migrations values ('20270124200000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270124300000_referral_auto_confirm.sql >/dev/null || fail "20270124300000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270124300000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270125000000_sample_media.sql >/dev/null || fail "20270125000000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270125000000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
