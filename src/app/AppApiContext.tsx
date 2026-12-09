@@ -24,6 +24,11 @@ export function useAppApi(): AppApi {
   return api
 }
 
+/** The data layer, or null outside the members area (useLoad's list cache is kept per account with it). */
+export function useMaybeAppApi(): AppApi | null {
+  return useContext(ApiContext)
+}
+
 /** The signed-in member's own profile, once it is complete. */
 type ProfileState = { profile: OwnProfile & { username: string; displayName: string }; refresh: () => Promise<void> }
 const ProfileContext = createContext<ProfileState | null>(null)

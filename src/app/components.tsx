@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
@@ -9,7 +9,8 @@ import { Card, Chip, buttonClass, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
-import { useAppApi } from './AppApiContext'
+import { useAppApi, useMaybeAppApi } from './AppApiContext'
+import { cacheKeyOf, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
 import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
@@ -789,27 +790,53 @@ export function RelationshipButtons({
 
 export { LIMITS }
 
-/** Loads data for a page, with loading and error states and a reload function. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | undefined>(undefined)
+/**
+ * Loads data for a page, with loading and error states and a reload function.
+ * SP-UX-002 v1.3 S3: with `options.cacheKey` (src/app/loadCache.ts) the last
+ * answer for that key is shown at once and refreshed; `cache: false` bypasses
+ * the cache. Without options it behaves exactly as before.
+ */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: LoadCacheOptions) {
+  const scope = useMaybeAppApi()
+  const key = cacheKeyOf(options)
+  const keyRef = useRef(key)
+  keyRef.current = key
+  const [data, setState] = useState<T | undefined>(() => readLoadCache<T>(scope, key)?.value)
   const [error, setError] = useState<unknown>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => readLoadCache(scope, key) === undefined)
+  // Changes made by the page (a post removed, say) are kept with the cached answer too.
+  const setData = useCallback(
+    (next: SetStateAction<T | undefined>) =>
+      setState((prev) => {
+        const v = typeof next === 'function' ? (next as (p: T | undefined) => T | undefined)(prev) : next
+        if (keyRef.current && v !== undefined) writeLoadCache(scope, keyRef.current, v)
+        return v
+      }),
+    [scope],
+  )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps)
   const reload = useCallback(async () => {
+    const k = keyRef.current
     try {
       const d = await run()
-      setData(d)
+      setState(d)
       setError(null)
+      if (k) writeLoadCache(scope, k, d)
     } catch (e) {
       setError(e)
     } finally {
       setLoading(false)
     }
-  }, [run])
+  }, [run, scope])
   useEffect(() => {
-    setLoading(true)
+    const hit = readLoadCache<T>(scope, keyRef.current)
+    if (hit) {
+      setState(hit.value)
+      setLoading(false)
+    } else setLoading(true)
     void reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload])
   return { data, setData, error, loading, reload }
 }

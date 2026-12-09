@@ -1,0 +1,270 @@
+import clsx from 'clsx'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router-dom'
+import { ChevronLeft } from 'lucide-react'
+import { useAppApi } from './AppApiContext'
+import { loadFeatures, peekFeatures } from './onboarding'
+import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
+
+/**
+ * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, "Navigation"): Back that
+ * goes back inside the app, state in the address, kept scroll positions.
+ * Everything here is behind the ux13_navigation switch (app_features; absent
+ * means off): with it off, nothing in this file renders or runs.
+ */
+
+/** The two S3 switches, read the way every other switch is (app_features, once per page load). Absent means off. */
+export function useUx13(): { navigation: boolean; layout: boolean } {
+  const api = useAppApi()
+  // Read synchronously once loaded, so a page coming back renders its kept state in its first frame.
+  const [f, setF] = useState(() => peekFeatures(api))
+  useEffect(() => {
+    let live = true
+    loadFeatures(api).then((x) => live && setF(x))
+    return () => {
+      live = false
+    }
+  }, [api])
+  return { navigation: f?.ux13Navigation === true, layout: f?.ux13Layout === true }
+}
+
+/** A cacheKey for useLoad while ux13_navigation is on; undefined (no caching, as before) otherwise. */
+export function useListCacheKey(key: string | null | undefined): string | undefined {
+  return useUx13().navigation && key ? key : undefined
+}
+
+// ---------------------------------------------------------------------------
+// Back.
+
+/**
+ * For each history entry seen in this tab: the address it was opened from
+ * inside the members area (null: none). Filled by <HistoryTracker>.
+ */
+const openedFrom = new Map<string, string | null>()
+registerSessionCache(() => openedFrom.clear())
+
+/** Whether the entry before this one is a page of the app (so Back can simply go back). */
+export function canGoBackInApp(location: Pick<Location, 'key'>): boolean {
+  if (openedFrom.has(location.key)) {
+    const from = openedFrom.get(location.key)
+    return !!from && /^\/app(\/|\?|$)/.test(from)
+  }
+  // Not seen in this page load (after a reload): the router numbers its own entries; 0 is the one the tab opened on.
+  try {
+    const idx = (window.history.state as { idx?: unknown } | null)?.idx
+    return typeof idx === 'number' && idx > 0
+  } catch {
+    return false
+  }
+}
+
+/** The address (path and query) this entry was opened from inside the app, when known. */
+export function openedFromInApp(location: Pick<Location, 'key'>): string | null {
+  return openedFrom.get(location.key) ?? null
+}
+
+/** Remembers where each entry was opened from (mounted once, in the members area's shell). */
+export function HistoryTracker() {
+  const location = useLocation()
+  const type = useNavigationType()
+  const last = useRef<Location | null>(null)
+  useLayoutEffect(() => {
+    const prev = last.current
+    if (prev && prev.key !== location.key) {
+      if (type === 'PUSH') openedFrom.set(location.key, prev.pathname + prev.search)
+      // A replaced entry keeps the one before it.
+      else if (type === 'REPLACE' && openedFrom.has(prev.key)) openedFrom.set(location.key, openedFrom.get(prev.key) ?? null)
+    }
+    last.current = location
+  }, [location, type])
+  return null
+}
+
+/** Back: to the previous entry when it is a page of the app, else to the screen's parent. */
+export function useBack(parent: string): () => void {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return useCallback(() => {
+    if (canGoBackInApp(location)) navigate(-1)
+    else navigate(parent)
+  }, [location, navigate, parent])
+}
+
+/** The approved Back control: a 44px round button with a chevron ("cover": over a profile cover, 40px on a dark disc). */
+export function BackButton({ parent, label = 'Back', tone = 'plain', className }: { parent: string; label?: string; tone?: 'plain' | 'cover'; className?: string }) {
+  const back = useBack(parent)
+  return (
+    <button
+      type="button"
+      onClick={back}
+      aria-label={label}
+      title={label}
+      data-testid="nav-back"
+      className={clsx(
+        'grid shrink-0 place-items-center rounded-full transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500',
+        tone === 'cover' ? 'size-10 bg-brand-900/60 text-paper hover:bg-brand-900/75' : 'size-11 text-ink-900 hover:bg-ink-100',
+        className,
+      )}
+    >
+      <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+    </button>
+  )
+}
+
+/** A page's own Back: the approved Back while ux13_navigation is on, else the page's fixed link (children) as before. */
+export function NavBack({ parent, children, className }: { parent: string; children: ReactNode; className?: string }) {
+  const { navigation } = useUx13()
+  if (!navigation) return <>{children}</>
+  return <BackButton parent={parent} className={clsx('-ml-2.5 mb-1', className)} />
+}
+
+/** Pages with no Back of their own, and where Back goes when there is no page of the app to go back to. */
+const SHELL_BACK: Array<[RegExp, string]> = [
+  [/^\/app\/settings$/, '/app/profile'],
+  [/^\/app\/settings\/[^/]+$/, '/app/settings'],
+  [/^\/app\/(account|clique|saved|notices|moderation|ads|control)$/, '/app/settings'],
+  [/^\/app\/insights$/, '/app/profile'],
+]
+
+/** The parent of a page that gets its Back from the shell, or null. */
+export function shellBackParent(pathname: string): string | null {
+  const p = pathname.replace(/\/+$/, '') || '/'
+  for (const [re, parent] of SHELL_BACK) if (re.test(p)) return parent
+  return null
+}
+
+/** Back above Settings, every Settings page and Insights (they have no Back of their own). */
+export function ShellBack() {
+  const { pathname } = useLocation()
+  const parent = shellBackParent(pathname)
+  if (!parent) return null
+  return (
+    <div className="-ml-2.5 mb-1" data-testid="shell-back">
+      <BackButton parent={parent} />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// State in the address.
+
+/**
+ * One search parameter as state, kept in the address. While ux13_navigation is
+ * on a change is a new history entry (push), so Back undoes it and a reload
+ * keeps it; otherwise it replaces the entry, as before.
+ */
+export function useUrlParamSetter() {
+  const [params, setParams] = useSearchParams()
+  const { navigation } = useUx13()
+  return {
+    params,
+    push: navigation,
+    set: (next: URLSearchParams) => setParams(next, { replace: !navigation }),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kept scroll positions.
+
+const SCROLL_PREFIX = `${SESSION_STORAGE_PREFIX}nav.scroll.`
+const positions = new Map<string, number>()
+registerSessionCache(() => positions.clear())
+
+function readPosition(key: string): number | null {
+  if (positions.has(key)) return positions.get(key) ?? null
+  try {
+    const v = window.sessionStorage.getItem(SCROLL_PREFIX + key)
+    return v === null ? null : Number(v) || 0
+  } catch {
+    return null
+  }
+}
+
+function writePosition(key: string, y: number) {
+  const v = Math.max(0, Math.round(y))
+  positions.set(key, v)
+  try {
+    window.sessionStorage.setItem(SCROLL_PREFIX + key, String(v))
+  } catch {
+    /* storage blocked: kept for this page load only */
+  }
+}
+
+function scrollWindowTo(y: number) {
+  try {
+    window.scrollTo(0, y)
+  } catch {
+    /* scrolling is a nicety */
+  }
+}
+
+/**
+ * Per-entry scroll restoration: each history entry keeps its own position.
+ * Back (and a reload) returns to it, retrying for a moment while the page's
+ * data arrives, and stops as soon as the member scrolls themselves; a new
+ * page opens at the top.
+ */
+export function ScrollRestoration() {
+  const location = useLocation()
+  const type = useNavigationType()
+  const current = useRef(location.key)
+  const path = useRef<string | null>(null)
+  const cancel = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    const onScroll = () => writePosition(current.current, window.scrollY)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    let before: ScrollRestoration | undefined
+    try {
+      before = window.history.scrollRestoration
+      window.history.scrollRestoration = 'manual'
+    } catch {
+      /* not supported */
+    }
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancel.current?.()
+      try {
+        if (before) window.history.scrollRestoration = before
+      } catch {
+        /* not supported */
+      }
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    cancel.current?.()
+    cancel.current = null
+    current.current = location.key
+    const samePage = path.current === location.pathname
+    path.current = location.pathname
+    const y = type === 'POP' ? readPosition(location.key) : null
+    if (y !== null) {
+      cancel.current = restore(y)
+      return
+    }
+    // A new page opens at the top; a change within the same page (a tab, a search) stays where it is.
+    if (type !== 'POP' && !samePage) scrollWindowTo(0)
+  }, [location.key, location.pathname, type])
+  return null
+}
+
+/** Scrolls to y, retrying each frame (up to about a second) while the page grows; the member scrolling stops it. */
+function restore(y: number): () => void {
+  let stopped = false
+  let frames = 0
+  const events = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const
+  const stop = () => {
+    stopped = true
+    for (const e of events) window.removeEventListener(e, stop)
+  }
+  for (const e of events) window.addEventListener(e, stop, { passive: true })
+  const step = () => {
+    if (stopped) return
+    scrollWindowTo(y)
+    if (Math.abs(window.scrollY - y) <= 1 || frames++ > 60 || typeof window.requestAnimationFrame !== 'function') stop()
+    else window.requestAnimationFrame(step)
+  }
+  step()
+  return stop
+}
