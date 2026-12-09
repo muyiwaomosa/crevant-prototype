@@ -920,7 +920,19 @@ export type Features = {
    */
   ux13Navigation?: boolean
   ux13Layout?: boolean
+  /**
+   * SP-UX-002 v1.3 S2 (switch ux13_post_layout; created off, absent means off): the post layout of the approved
+   * baseline: media, then caption, then public topic tags, with the eye on the media's bottom-left corner.
+   * Off: every post renders exactly as before.
+   */
+  ux13PostLayout?: boolean
 }
+
+/**
+ * SP-UX-002 v1.3 S2: one public topic tag on a post (app_post_topics). Topics only, never the purpose or any private
+ * creator field; in the creator's display order, at most 3.
+ */
+export type PostTopicTag = { id: string; label: string; interest: string; interestLabel: string }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
@@ -1571,6 +1583,12 @@ export interface AppApi {
   myCampaignReport(campaignId: string): Promise<CampaignReport>
   /** Privacy requests and switches (20261212000000). */
   features(): Promise<Features | null>
+  /**
+   * SP-UX-002 v1.3 S2: the public topic tags of the posts on screen (app_post_topics), read in one call per page of
+   * cards, keyed by post id. A post without tags is absent. {} while ux13_post_layout is off or before the function
+   * exists. Optional, so an API without it shows no tags.
+   */
+  postTopics?(postIds: string[]): Promise<Record<string, PostTopicTag[]>>
   /**
    * SP-MVP-EXT-001 (C2, round 3): the member's own Clique loyalty account (app_loyalty_summary): each Clique
    * creator's Boost status. null while clique_loyalty is off or before 20270110000000 (member Production today).
@@ -2503,6 +2521,32 @@ export function toTourProgress(x: unknown): TourProgress {
  * with the same threshold; this stays for a server without that migration.
  */
 export const VIEWER_THRESHOLD = 5
+
+/** Most tags a post shows (SP-UX-002 v1.3: up to three topics). */
+export const POST_TOPIC_LIMIT = 3
+
+/**
+ * app_post_topics' answer ({ [postId]: [{ id, label, interest, interest_label }] }) as tags. Anything malformed is
+ * dropped rather than shown; at most POST_TOPIC_LIMIT per post, in the server's order, each topic once.
+ */
+export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
+  const out: Record<string, PostTopicTag[]> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [postId, list] of Object.entries(data as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue
+    const tags: PostTopicTag[] = []
+    for (const t of list as Array<Record<string, unknown> | null>) {
+      if (!t || typeof t !== 'object') continue
+      const { id, label, interest, interest_label } = t
+      if (typeof id !== 'string' || typeof label !== 'string' || id === '' || label.trim() === '') continue
+      if (tags.some((x) => x.id === id)) continue
+      tags.push({ id, label, interest: typeof interest === 'string' ? interest : '', interestLabel: typeof interest_label === 'string' ? interest_label : '' })
+      if (tags.length === POST_TOPIC_LIMIT) break
+    }
+    if (tags.length > 0) out[postId] = tags
+  }
+  return out
+}
 export function withThresholdedTopPosts(i: CreatorInsights): CreatorInsights {
   const top = i?.attention?.top_posts
   if (!Array.isArray(top)) return i
@@ -4132,6 +4176,22 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return out
     },
+    async postTopics(postIds) {
+      // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
+      const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      if (ids.length === 0) return {}
+      const out: Record<string, PostTopicTag[]> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_topics', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, posts simply carry no tags.
+          if (isMissingFunction(error, 'app_post_topics')) return {}
+          throw toAppError(error)
+        }
+        Object.assign(out, toPostTopics(data))
+      }
+      return out
+    },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
       const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
@@ -4811,7 +4871,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

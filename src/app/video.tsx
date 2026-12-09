@@ -162,7 +162,7 @@ export function clampRatio(r: number): number {
 }
 
 /** The player: no autoplay, nothing loaded before play, standard controls, never swiped away. */
-export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean }) {
+export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
   const media = post.media as VideoMedia
   const ctx = useContext(Ctx)
   const api = useAppApi()
@@ -278,6 +278,15 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
             }}
             data-testid="post-video-player"
           />
+        )}
+        {/*
+          SP-UX-002 v1.3 S2 (ux13_post_layout): the eye at the video's left edge, held just above the browser's own
+          controls bar so it never covers play, the timeline or the volume.
+        */}
+        {overlay && (
+          <div className="pointer-events-none absolute bottom-[52px] left-2.5 z-[1]" data-testid="media-overlay">
+            {overlay}
+          </div>
         )}
       </div>
       <p className="mt-1 text-meta text-ink-600">Video, {formatDuration(media.durationMs)}</p>

@@ -114,8 +114,11 @@ begin
                               -- 20270119000000 adds the registration funnel counts; checked in 087.
                               'app_founder_registration_funnel',
                               -- 20270122000000 adds the reporting classes, sample creators and activation measures; checked in 090.
-                              'app_founder_reporting_classes', 'app_founder_sample_creators', 'app_founder_activation_measures'))
-     is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_link', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
+                              'app_founder_reporting_classes', 'app_founder_sample_creators', 'app_founder_activation_measures',
+                              -- 20270126000000 (SP-UX-002 v1.3, held from member Production) adds the founder's duplicate link,
+                              -- behind ux13_feedback; checked in 790.
+                              'app_founder_feedback_link'))
+     is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;
   for r in select p.proname, p.prosrc, p.prosecdef, p.proconfig, p.oid

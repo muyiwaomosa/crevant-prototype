@@ -142,6 +142,23 @@ export const viewersLabel = (n: number) => `${fmtCount(n)} ${n === 1 ? 'viewer' 
 export const postInsightsPath = (postId: string) => `/app/post/${postId}/insights`
 
 /**
+ * Where the eye sits. bar: the action row, as before (ux13_post_layout off).
+ * SP-UX-002 v1.3 S2 (decision 2), with the switch on: media, a pill in the
+ * bottom-left corner of the picture or video (the caller places it); panel,
+ * the same pill at the bottom-left of a text post's panel; preview, the pill
+ * on a preview card, a plain label there because the whole card opens the
+ * post (preview-text: on a text preview's panel). Same data, threshold and
+ * words in every placement.
+ */
+export type ViewsPlacement = 'bar' | 'media' | 'panel' | 'preview' | 'preview-text'
+const pillClass: Record<Exclude<ViewsPlacement, 'bar'>, string> = {
+  media: 'inline-flex h-7 items-center gap-[5px] rounded-full bg-brand-900/65 pl-2 pr-2.5 text-caption font-[650] text-paper tabular-nums',
+  panel: 'inline-flex h-[26px] items-center gap-[5px] self-start rounded-full bg-ink-100 pl-[7px] pr-[9px] text-caption font-[650] text-ink-600 tabular-nums',
+  preview: 'inline-flex h-[26px] items-center gap-[5px] rounded-full bg-brand-900/65 pl-[7px] pr-[9px] text-caption font-[650] text-paper tabular-nums',
+  'preview-text': 'inline-flex h-[26px] items-center gap-[5px] rounded-full bg-ink-100 pl-[7px] pr-[9px] text-caption font-[650] text-ink-600 tabular-nums',
+}
+
+/**
  * The eye at the right of the action row (UX-23, decision F3, approved Dec
  * 1). Every member who may see the post sees its unique viewers once there
  * are 5 or more (app_post_viewer_counts): "48 viewers", never "views", never
@@ -151,10 +168,13 @@ export const postInsightsPath = (postId: string) => `/app/post/${postId}/insight
  * the migration, your own posts fall back to app_post_insights and other
  * posts show no eye.
  */
-export function PostViewsButton({ post }: { post: Post }) {
+export function PostViewsButton({ post, placement = 'bar' }: { post: Post; placement?: ViewsPlacement }) {
   const { count, available } = useViewerCount(post.id)
-  const [card] = useCardInsights(post, post.isMine && available === false)
-  if (post.isMine) {
+  const inPreview = placement === 'preview' || placement === 'preview-text'
+  const [card] = useCardInsights(post, post.isMine && !inPreview && available === false)
+  const pill = placement === 'bar' ? null : pillClass[placement]
+  const eye = <Eye className={pill ? 'size-[15px]' : 'size-5'} strokeWidth={pill ? 2.2 : undefined} aria-hidden="true" />
+  if (post.isMine && !inPreview) {
     const fallback = available === false && card && !card.suppressed && card.uniqueViewers !== null ? card.uniqueViewers : null
     const n = available === false ? fallback : (count ?? null)
     if (available === false && !card) return null
@@ -163,10 +183,11 @@ export function PostViewsButton({ post }: { post: Post }) {
         to={postInsightsPath(post.id)}
         aria-label={n === null ? 'Post insights: how this post is doing' : undefined}
         title="Post insights"
-        className={clsx(actionClass, 'ml-auto tabular-nums')}
+        className={pill ? clsx(pill, 'pointer-events-auto hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300') : clsx(actionClass, 'ml-auto tabular-nums')}
         data-testid="post-views"
+        data-placement={pill ? placement : undefined}
       >
-        <Eye className="size-5" aria-hidden="true" />
+        {eye}
         {n !== null && (
           <>
             <span>{compactCount(n)}</span>
@@ -179,11 +200,12 @@ export function PostViewsButton({ post }: { post: Post }) {
   if (typeof count !== 'number') return null
   return (
     <span
-      className={clsx(actionClass, 'ml-auto cursor-default tabular-nums hover:bg-transparent')}
+      className={pill ?? clsx(actionClass, 'ml-auto cursor-default tabular-nums hover:bg-transparent')}
       title={viewersLabel(count)}
       data-testid="post-views"
+      data-placement={pill ? placement : undefined}
     >
-      <Eye className="size-5" aria-hidden="true" />
+      {eye}
       <span aria-hidden="true">{compactCount(count)}</span>
       <span className="sr-only">{viewersLabel(count)}</span>
     </span>

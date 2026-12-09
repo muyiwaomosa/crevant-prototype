@@ -104,8 +104,7 @@ declare
   -- (app_create_post gains a third version, with a photo.)
   photos text[] := array['app_create_post', 'app_mod_media_status', 'app_mod_report_media', 'app_photo_status', 'app_photo_upload_begin', 'app_post_photos'];
   -- Feedback (20261126000000), once applied.
-  feedback text[] := array['app_feedback_submit', 'app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status', 'app_is_founder',
-                      'app_founder_feedback_link', 'app_my_feedback'];  -- SP-UX-002 v1.3 (20270126000000)
+  feedback text[] := array['app_feedback_submit', 'app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status', 'app_is_founder'];
   -- Foundation v2 (20261130000000), once applied: adult confirmation, link
   -- registration, referral links, founder registration settings, keyset paging.
   foundation text[] := array['app_attest_adult', 'app_claim_access', 'app_feed_page', 'app_founder_create_invitation_link', 'app_founder_registration', 'app_founder_set_registration', 'app_member_posts_page', 'app_my_referral_link'];
@@ -169,8 +168,7 @@ declare
   -- SP-UX-001 refinement (20261231500000): profile covers, Boost your score, Post Insights detail, top posts, tour progress.
   ux_refinement text[] := array['app_boost_overview', 'app_cover_begin', 'app_cover_remove', 'app_cover_set_focus', 'app_cover_status', 'app_covers',
                                 'app_mark_tour_step', 'app_mod_cover_remove', 'app_my_top_posts', 'app_my_tour_progress', 'app_post_insights_detail',
-                                'app_post_viewer_counts',
-                                'app_post_topics'];  -- SP-UX-002 v1.3 public post topics (20270126000000)
+                                'app_post_viewer_counts'];
   -- SP-UX-002 M5 (20261231800000): the founder's pilot economy observation (read only).
   pilot_caps text[] := array['app_founder_cohort_trends', 'app_founder_creator_cap', 'app_founder_engagement_vs_issuance', 'app_founder_pilot_caps',
                              'app_founder_pilot_concentration', 'app_founder_pilot_operations', 'app_founder_pilot_patterns', 'app_founder_time_to_qualify'];
@@ -235,6 +233,9 @@ declare
   sample_economics text[] := array['app_founder_activation_measures', 'app_founder_reporting_classes', 'app_founder_sample_creators'];
   -- SP-ACT-001 R2.9 (20270123000000): who joined through the member's own referral link and places left today (members only, read only).
   referral_visibility text[] := array['app_my_referral_visibility'];
+  -- SP-UX-002 v1.3 groundwork (20270126000000, held from member Production): public post topics, the member's own
+  -- feedback and the founder's duplicate link.
+  ux13_groundwork text[] := array['app_founder_feedback_link', 'app_my_feedback', 'app_post_topics'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -383,6 +384,9 @@ begin
   end if;
   if to_regprocedure('public.app_founder_reporting_classes(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sample_economics) x);
+  end if;
+  if to_regprocedure('public.app_post_topics(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_groundwork) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

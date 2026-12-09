@@ -93,13 +93,18 @@ export function usePostMeta(id: string): { meta: PostMeta | undefined; available
   return { meta: store?.get(id), available: store?.available ?? false, set: (change) => store?.set(id, change) }
 }
 
-/** Topic and "Edited" beside the time. */
-export function PostMetaLine({ postId }: { postId: string }) {
+/**
+ * Topic and "Edited" beside the time. hideTopic: the post shows its topic tags
+ * under the caption instead (SP-UX-002 v1.3 S2, ux13_post_layout), so the
+ * topic isn't said twice.
+ */
+export function PostMetaLine({ postId, hideTopic = false }: { postId: string; hideTopic?: boolean }) {
   const { meta } = usePostMeta(postId)
-  if (!meta || (!meta.topicLabel && !meta.editedAt)) return null
+  const topicLabel = hideTopic ? null : meta?.topicLabel
+  if (!meta || (!topicLabel && !meta.editedAt)) return null
   return (
     <>
-      {meta.topicLabel && <> · <span data-testid="post-topic">{meta.topicLabel}</span></>}
+      {topicLabel && <> · <span data-testid="post-topic">{topicLabel}</span></>}
       {meta.editedAt && <> · <span data-testid="post-edited">Edited</span></>}
     </>
   )

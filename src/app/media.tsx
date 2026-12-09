@@ -241,7 +241,7 @@ export function photoFrame(
   return { ratio, clamped: ratio !== r };
 }
 
-export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean }) {
+export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
   const media = post.media;
   const { links, retry, failed } = usePhotoLinks(post.id);
   const [open, setOpen] = useState(false);
@@ -310,6 +310,12 @@ export function PostPhoto({ post, bleed = false }: { post: Post; bleed?: boolean
               </span>
             )}
           </button>
+        )}
+        {/* SP-UX-002 v1.3 S2 (ux13_post_layout): the eye, in the bottom-left corner of the picture. */}
+        {overlay && (
+          <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[1]" data-testid="media-overlay">
+            {overlay}
+          </div>
         )}
       </div>
       <Modal

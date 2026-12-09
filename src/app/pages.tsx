@@ -14,7 +14,6 @@ import { useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
-import { PostTile } from './tiles'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
@@ -86,7 +85,6 @@ function PostList({
   loadOlder,
   onDeleted,
   hide,
-  grid = false,
   resurfaced,
   sharedAt = false,
   sharer,
@@ -99,8 +97,6 @@ function PostList({
   hide?: Set<string>
   /** Posts never shown here (Home's UX-43 fallback: the member's own); paging still counts them, so no page ends early. */
   skip?: (p: Post) => boolean
-  /** Profiles (SP-DESIGN-002): a three-column grid that opens each post, with the same paging. */
-  grid?: boolean
   /**
    * Home's "all" view only (UX-04): posts resurfaced by followed members' shares,
    * merged in by activity time. Each post shows once: the first (newest)
@@ -147,17 +143,8 @@ function PostList({
 
   return (
     <div className="space-y-3">
-      {grid ? (
-        <ul className="grid grid-cols-3 gap-1 overflow-hidden rounded-[18px]" data-testid="profile-grid">
-          {shown.map((p) => (
-            <li key={p.id}>
-              <PostTile post={p} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        shown.map((p) => {
-          const item = (
+      {shown.map((p) => {
+        const item = (
             <PostItem
               key={p.id}
               post={p}
@@ -179,8 +166,7 @@ function PostList({
               {item}
             </div>
           )
-        })
-      )}
+      })}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
