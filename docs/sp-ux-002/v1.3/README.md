@@ -54,3 +54,5 @@ Smaller choices, each shown in the prototype, that we'll take as approved unless
 ## What this update will not do
 
 No new paid services, infrastructure or recurring costs. No change to existing rewards, redemption or the fan pool beyond decision 8. No change to Gate 4, the publishing schedule, sample creator content, registration readiness or pilot operations. No implementation starts until development is authorized, and no release reaches members without its own approval.
+
+Delivery update (readiness-driven, December 9): [09-DELIVERY-UPDATE.md](09-DELIVERY-UPDATE.md).

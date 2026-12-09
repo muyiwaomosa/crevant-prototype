@@ -13,6 +13,8 @@ Note: an earlier deliverable named "SP-UX-002 Value-first welcome and tailored f
 | 2026-12-09 | Founder proposed final decisions; final approval pack prepared | [06-FINAL-APPROVAL-PACK.md](06-FINAL-APPROVAL-PACK.md), commit 406c336 | Founder |
 | 2026-12-09 | **Formal planning approval of all seven pack items**, with amendment P1 (immediate privacy enforcement). Taxonomy, prototype, technical impact, plan and traceability baselined; visual evidence preserved | [register](00-DECISION-REGISTER.md#formal-planning-approval-december-9-2026), [baseline/](baseline/README.md), [07-TRACEABILITY.md](07-TRACEABILITY.md), the commit that adds this entry | Founder |
 | 2026-12-09 | **Development authorized**, commencement brought forward from December 14 to December 9, on six isolation conditions; isolation confirmed (below); schedule revised | [register](00-DECISION-REGISTER.md#revised-development-commencement-december-9-2026), [05 calendar](05-IMPLEMENTATION-PLAN.md#calendar-toronto) | Founder |
+| 2026-12-09 | S1 groundwork part 1, S2 post and views and S3 navigation, header and profile built and integrated in `claude/sp-ux-002-v1.3-dev`; migration 20270126000000 held from member Production | Commits 1ecb8ba, 17907d0, e9dc489; local database suite, script tests, app tests and rollback test green | Claude, under development authorization |
+| 2026-12-09 | **Expedited Delivery Directive**: readiness-driven releases; dates become planning targets; one integrated Staging and one acceptance session; Releases 1 and 2 to be reassessed for consolidation; week-one dependency to be reassessed and any change brought for authorization | [09-DELIVERY-UPDATE.md](09-DELIVERY-UPDATE.md) | Founder |
 
 ## Development authorization, December 9, 2026
 
